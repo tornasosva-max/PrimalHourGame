@@ -721,6 +721,59 @@ local function traderStall(parent: Instance, terminals: Instance, center: Vector
 	end
 end
 
+-- Crafting station (v94): an open workshop next to the Salvage Trader, under an indigo awning with
+-- a striped valance, ferns and fossil bones around the deck. The stand inside is Stands "Crafting".
+local function craftingStall(parent: Instance, terminals: Instance, center: Vector3)
+	local old = parent:FindFirstChild("CraftingStation")
+	if old then
+		old:Destroy()
+	end
+	local oldStand = terminals:FindFirstChild("CraftingStand")
+	if oldStand then
+		oldStand:Destroy()
+	end
+	local INDIGO = Color3.fromRGB(85, 90, 215)
+	local CREAM = Color3.fromRGB(240, 230, 210)
+	local m = Kit.Model("CraftingStation", parent)
+	block(m, "Deck", CFrame.new(center + Vector3.new(0, 0.4, 0)), Vector3.new(16, 0.8, 21), Color3.fromRGB(96, 78, 56), Enum.Material.WoodPlanks)
+	for _, o in { Vector3.new(-7.4, 0, -10), Vector3.new(7.4, 0, -10), Vector3.new(-7.4, 0, 10), Vector3.new(7.4, 0, 10) } do
+		block(m, "Post", CFrame.new(center + o + Vector3.new(0, 7.5, 0)), Vector3.new(1, 15, 1), METAL, Enum.Material.Metal)
+	end
+	block(m, "Awning", CFrame.new(center + Vector3.new(0, 15.5, 0)) * CFrame.Angles(0, 0, math.rad(8)), Vector3.new(18, 0.4, 23), INDIGO, Enum.Material.Fabric)
+	-- striped valance along the open (east) side
+	for i = 0, 10 do
+		deco(m, "Valance", CFrame.new(center + Vector3.new(8.9, 14, -10.5 + i * 2.1)), Vector3.new(0.15, 1.4, 2.1), if i % 2 == 0 then INDIGO else CREAM, Enum.Material.Fabric)
+	end
+	local lamp = deco(m, "AwningLamp", CFrame.new(center + Vector3.new(1, 14.6, 0)), Vector3.new(1.4, 0.4, 1.4), Color3.fromRGB(255, 220, 170), Enum.Material.Neon)
+	local glow = Instance.new("PointLight")
+	glow.Range = 22
+	glow.Brightness = 1.6
+	glow.Color = Color3.fromRGB(255, 220, 180)
+	glow.Parent = lamp
+	local sign = block(m, "Sign", CFrame.new(center + Vector3.new(8.6, 16.8, 0)) * CFrame.Angles(0, math.rad(90), 0), Vector3.new(16, 2.4, 0.3), OLIVE_DARK, Enum.Material.SmoothPlastic)
+	Kit.Sign(sign, Enum.NormalId.Front, "CRAFTING STATION")
+	local Stands = require(script.Parent.Stands)
+	local stand = Stands.Build(terminals, "Crafting", center + Vector3.new(-2.2, 0.8, 0), Vector3.new(1, 0, 0), "CRAFTING · ARMOUR · KITS")
+	stand.Name = "CraftingStand"
+	-- jungle charm: ferns and fossil bones around the deck
+	local rng = Random.new(19)
+	local FERN = Color3.fromRGB(70, 150, 60)
+	for _, p in { Vector3.new(-8.6, 0, -11), Vector3.new(-8.6, 0, 11), Vector3.new(8.6, 0, 11.2), Vector3.new(8.6, 0, -11.2) } do
+		local base = CFrame.new(center + p + Vector3.new(0, 0.9, 0))
+		deco(m, "Pot", base, Vector3.new(1.6, 1.4, 1.6), Color3.fromRGB(160, 90, 50), Enum.Material.Slate)
+		for k = 0, 5 do
+			local a = k / 6 * math.pi * 2 + rng:NextNumber(-0.3, 0.3)
+			deco(m, "Frond", base * CFrame.Angles(0, a, 0) * CFrame.new(0, 1.5, -0.8) * CFrame.Angles(math.rad(-40), 0, 0), Vector3.new(0.6, 0.12, 2.6), FERN:Lerp(Color3.fromRGB(120, 190, 80), rng:NextNumber()), Enum.Material.Grass)
+		end
+	end
+	local BONE = Color3.fromRGB(232, 222, 196)
+	for k = 0, 2 do
+		local c = CFrame.new(center + Vector3.new(10.5, 0.4, -6 + k * 5.5)) * CFrame.Angles(0, rng:NextNumber(0, 6), math.rad(90))
+		deco(m, "Rib", c * CFrame.Angles(0.4, 0, 0), Vector3.new(0.4, 3.2, 0.4), BONE, Enum.Material.Limestone)
+	end
+end
+OutpostBuilder.CraftingStall = craftingStall
+
 -- Build ----------------------------------------------------------------------------------------------------
 
 function OutpostBuilder.Build(world: Instance)
@@ -870,6 +923,7 @@ function OutpostBuilder.Build(world: Instance)
 	block(garage, "TyreRack", CFrame.new(72.4, Y + 1, 820.4), Vector3.new(17, 0.4, 1.6), FRAME, Enum.Material.Metal)
 
 	traderStall(folder, terminals, Vector3.new(-78, Y, 902))
+	craftingStall(folder, terminals, Vector3.new(-52, Y, 903))
 	timeGate(folder, Vector3.new(78, Y, 930))
 
 	-- yard dressing

@@ -136,43 +136,24 @@ end
 function GearApp.Build(container: Frame)
 	UIKit.Label({ Text = "GEAR & LOADOUT", FontFace = Theme.Display, TextSize = 20, TextColor3 = Theme.Accent, Position = UDim2.fromOffset(14, 8), Size = UDim2.new(0.5, 0, 0, 24), Parent = container })
 
-	-- tabs
-	local tabs = Instance.new("Frame")
-	tabs.BackgroundTransparency = 1
-	tabs.Position = UDim2.fromOffset(14, 38)
-	tabs.Size = UDim2.new(1, -28, 0, 26)
-	tabs.Parent = container
-	local tl = Instance.new("UIListLayout")
-	tl.FillDirection = Enum.FillDirection.Horizontal
-	tl.Padding = UDim.new(0, 6)
-	tl.Parent = tabs
-	local tabButtons = {}
-	for _, name in { "Weapons", "Gadgets", "Consumables", "Backpacks" } do
-		local b = Instance.new("TextButton")
-		b.Text = string.upper(name)
-		b.FontFace = Theme.Mono
-		b.TextSize = 12
-		b.Size = UDim2.fromOffset(130, 26)
-		b.Parent = tabs
-		UIKit.Corner(b, 6)
-		tabButtons[name] = b
-		b.Activated:Connect(function()
-			tab = name
-			for n, tb in tabButtons do
-				tb.BackgroundColor3 = if n == tab then Theme.Accent else Theme.PanelLight
-				tb.TextColor3 = if n == tab then Theme.Panel else Theme.Text
-			end
+	-- tabs (v94): big cartoon tabs with a picture of what's inside
+	local Cartoon = require(UI.Cartoon)
+	local _, selectTab = Cartoon.TabRow(container, {
+		{ "Weapons", "WEAPONS", "Weapons" },
+		{ "Gadgets", "GADGETS", "Gadgets" },
+		{ "Consumables", "HEALS & BOMBS", "Consumables" },
+		{ "Backpacks", "BACKPACKS", "Backpacks" },
+	}, function(id)
+		tab = id
+		if grid then
 			render()
-		end)
-	end
-	for n, tb in tabButtons do
-		tb.BackgroundColor3 = if n == tab then Theme.Accent else Theme.PanelLight
-		tb.TextColor3 = if n == tab then Theme.Panel else Theme.Text
-	end
+		end
+	end, { Position = UDim2.fromOffset(16, 38), Width = 168, Height = 42 })
 
 	grid = ShopKit.Grid(container, Vector2.new(160, 150))
-	grid.Position = UDim2.fromOffset(10, 72)
-	grid.Size = UDim2.new(1, -20, 1, -150)
+	grid.Position = UDim2.fromOffset(10, 90)
+	grid.Size = UDim2.new(1, -20, 1, -168)
+	selectTab(tab)
 
 	-- loadout bar
 	local bar = Instance.new("Frame")
@@ -229,7 +210,6 @@ function GearApp.Build(container: Frame)
 
 	loadPending()
 	refreshSlots()
-	render()
 	ClientData.Changed:Connect(function(key)
 		if key == "Hotbar" then
 			loadPending()

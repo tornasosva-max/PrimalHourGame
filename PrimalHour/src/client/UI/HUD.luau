@@ -717,47 +717,41 @@ local function buildLaunch()
 	layout.Padding = UDim.new(0, 6)
 	layout.SortOrder = Enum.SortOrder.LayoutOrder
 	layout.Parent = frame
+	-- v94: chunky cartoon tiles, one colour each, a painted icon + the name (and the key to press)
+	local Cartoon = require(script.Parent.Cartoon)
 	for i, entry in LAUNCH do
-		local tile = Instance.new("TextButton")
-		tile.Name = entry.App
-		tile.Text = ""
-		tile.LayoutOrder = i
-		tile.Size = UDim2.fromOffset(62, 62)
-		tile.BackgroundColor3 = Theme.Panel
-		tile.BackgroundTransparency = 0.2
-		tile.AutoButtonColor = true
-		tile.Parent = frame
-		UIKit.Corner(tile, 8)
-		local stroke = UIKit.Stroke(tile, Theme.PanelLight, 1.5, 0)
-		local icon = Instance.new("ImageLabel")
-		icon.BackgroundTransparency = 1
-		icon.AnchorPoint = Vector2.new(0.5, 0)
-		icon.Position = UDim2.new(0.5, 0, 0, 5)
-		icon.Size = UDim2.fromOffset(36, 36)
-		icon.Parent = tile
-		Icons.SkillImage(icon, entry.Icon)
-		UIKit.Label({ Text = entry.Label, FontFace = Theme.Display, TextSize = 11, TextXAlignment = Enum.TextXAlignment.Center, AnchorPoint = Vector2.new(0, 1), Position = UDim2.new(0, 2, 1, -4), Size = UDim2.new(1, -4, 0, 14), Parent = tile })
+		local tile = Cartoon.Button({
+			Parent = frame,
+			Name = entry.App,
+			Text = entry.Label,
+			Icon = if Icons.HasUI(entry.App) then entry.App else nil,
+			Color = Cartoon.Colors[entry.App],
+			LayoutOrder = i,
+			Size = UDim2.fromOffset(62, 62),
+			Vertical = true,
+			IconSize = 38,
+			TextSize = 12,
+			Key = if entry.Key ~= "T" then entry.Key else nil,
+			Corner = 12,
+			Bright = true,
+		})
 		if entry.Dot then
 			local dot = Instance.new("Frame")
 			dot.BackgroundColor3 = Theme.Accent
 			dot.AnchorPoint = Vector2.new(0.5, 0.5)
-			dot.Position = UDim2.new(1, -6, 0, 6)
-			dot.Size = UDim2.fromOffset(12, 12)
+			dot.Position = UDim2.new(1, -4, 0, 4)
+			dot.Size = UDim2.fromOffset(16, 16)
+			dot.ZIndex = 4
+			dot.BackgroundColor3 = Color3.fromRGB(255, 70, 60)
 			dot.Parent = tile
-			UIKit.Corner(dot, 6)
-			UIKit.Stroke(dot, Theme.Panel, 2, 0)
+			UIKit.Corner(dot, 8)
+			UIKit.Stroke(dot, Color3.new(1, 1, 1), 2, 0)
 			local function refresh()
 				dot.Visible = player:GetAttribute(entry.Dot) == true
 			end
 			refresh()
 			player:GetAttributeChangedSignal(entry.Dot):Connect(refresh)
 		end
-		tile.MouseEnter:Connect(function()
-			stroke.Color = Theme.Accent
-		end)
-		tile.MouseLeave:Connect(function()
-			stroke.Color = Theme.PanelLight
-		end)
 		tile.Activated:Connect(function()
 			if entry.App == "Quests" and player:GetAttribute("StreakClaimable") then
 				require(script.Parent.DailyRewardsUI).Open()
@@ -766,6 +760,23 @@ local function buildLaunch()
 			require(script.Parent.Tablet).Open(entry.App)
 		end)
 	end
+	-- a fern and a fossil bone tucked behind the column
+	-- (a sibling frame, so the list layout doesn't treat the decor as a tile)
+	local deco = Instance.new("Frame")
+	deco.Name = "LaunchDecor"
+	deco.BackgroundTransparency = 1
+	deco.AnchorPoint = frame.AnchorPoint
+	deco.Position = frame.Position
+	deco.Size = frame.Size
+	deco.ZIndex = 0
+	deco.Parent = root
+	frame:GetPropertyChangedSignal("Visible"):Connect(function()
+		deco.Visible = frame.Visible
+	end)
+	Cartoon.Decorate(deco, {
+		{ "Fern", 0, 1, -6, 30, 52, -15 },
+		{ "Bone", 1, 0, 6, -16, 38, 30 },
+	}, 0)
 end
 
 -- Squad cards ----------------------------------------------------------------------------------------

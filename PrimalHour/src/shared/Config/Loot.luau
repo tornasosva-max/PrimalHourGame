@@ -23,6 +23,7 @@ Loot.Materials = {
 	Scales = { Name = "Hard Scales", Rarity = "Uncommon", Color = Color3.fromRGB(90, 140, 100), Desc = "From big and dangerous dinos." },
 	AncientResin = { Name = "Ancient Resin", Rarity = "Uncommon", Color = Color3.fromRGB(255, 170, 40), Desc = "Sticky amber resin. Mine amber or dig fossils." },
 	ApexTooth = { Name = "Apex Tooth", Rarity = "Rare", Color = Color3.fromRGB(240, 235, 215), Desc = "Only Apex predators and mutants drop it." },
+	Scrap = { Name = "Scrap Metal", Rarity = "Common", Color = Color3.fromRGB(150, 156, 166), Desc = "Bits of old gear. From dino kills, supply drops and digs." },
 
 	-- boss materials (one per night boss)
 	KingFang = { Name = "King's Fang", Rarity = "Epic", Boss = "RedKing", Color = Color3.fromRGB(230, 50, 40), Desc = "Torn from the Red King." },
@@ -39,7 +40,7 @@ Loot.Materials = {
 
 -- Display order in the inventory
 Loot.MaterialOrder = {
-	"Hide", "Bone", "Scales", "AncientResin", "ApexTooth",
+	"Scrap", "Hide", "Bone", "Scales", "AncientResin", "ApexTooth",
 	"KingFang", "ColossusPlate", "EmberScale", "ShadowPelt", "LureCrystal", "IronShell", "MagmaHorn", "WraithVeil",
 	"PrimalCore",
 }
@@ -48,17 +49,48 @@ Loot.MaterialOrder = {
 -- { Id, Chance (0..1), Min, Max }
 
 Loot.KillDrops = {
-	Docile = { { "Hide", 0.45, 1, 2 }, { "Bone", 0.3, 1, 1 } },
-	Territorial = { { "Hide", 0.6, 1, 2 }, { "Bone", 0.4, 1, 2 }, { "Scales", 0.12, 1, 1 } },
-	Predator = { { "Hide", 0.7, 1, 2 }, { "Bone", 0.45, 1, 2 }, { "Scales", 0.22, 1, 1 } },
-	Mutant = { { "Hide", 1, 2, 3 }, { "Scales", 0.6, 1, 2 }, { "ApexTooth", 0.08, 1, 1 } },
-	Apex = { { "Hide", 1, 3, 4 }, { "Scales", 1, 2, 3 }, { "ApexTooth", 0.5, 1, 1 } },
+	Docile = { { "Hide", 0.45, 1, 2 }, { "Bone", 0.3, 1, 1 }, { "Scrap", 0.2, 1, 1 } },
+	Territorial = { { "Hide", 0.6, 1, 2 }, { "Bone", 0.4, 1, 2 }, { "Scales", 0.12, 1, 1 }, { "Scrap", 0.3, 1, 2 } },
+	Predator = { { "Hide", 0.7, 1, 2 }, { "Bone", 0.45, 1, 2 }, { "Scales", 0.22, 1, 1 }, { "Scrap", 0.35, 1, 2 } },
+	Mutant = { { "Hide", 1, 2, 3 }, { "Scales", 0.6, 1, 2 }, { "ApexTooth", 0.08, 1, 1 }, { "Scrap", 0.6, 2, 3 } },
+	Apex = { { "Hide", 1, 3, 4 }, { "Scales", 1, 2, 3 }, { "ApexTooth", 0.5, 1, 1 }, { "Scrap", 1, 3, 5 } },
 }
 Loot.DefaultKillDrops = Loot.KillDrops.Territorial
 Loot.NightBonus = 1.25 -- drop chances x1.25 at night
 
-Loot.Fossil = { { "Bone", 0.6, 1, 2 }, { "AncientResin", 0.2, 1, 1 } }
+Loot.Fossil = { { "Bone", 0.6, 1, 2 }, { "AncientResin", 0.2, 1, 1 }, { "Scrap", 0.25, 1, 2 } }
 Loot.Amber = { { "AncientResin", 0.15, 1, 1 } }
+Loot.SupplyDrop = { { "Scrap", 1, 4, 7 }, { "AncientResin", 0.5, 1, 2 }, { "Scales", 0.3, 1, 2 } } -- (v94) looting
+
+-- Crafting station kits (v94): turn materials into consumables. Gives = how many you get (capped
+-- at the item's MaxStack). Order = display order at the station.
+Loot.Recipes = {
+	Bandage = { Gives = 2, Cost = { Hide = 3 } },
+	MeatBait = { Gives = 2, Cost = { Hide = 2, Bone = 1 } },
+	MedSyringe = { Gives = 1, Cost = { Hide = 2, AncientResin = 1, Scrap = 1 } },
+	Adrenaline = { Gives = 1, Cost = { AncientResin = 2, Scales = 1, Scrap = 1 } },
+	SmokeBomb = { Gives = 1, Cost = { Scrap = 2, AncientResin = 1 } },
+	Flashbang = { Gives = 1, Cost = { Scrap = 3, AncientResin = 1 } },
+	TarGrenade = { Gives = 1, Cost = { AncientResin = 3, Scrap = 1 } },
+	TripwireSnare = { Gives = 1, Cost = { Hide = 2, Scrap = 2 } },
+	FencePost = { Gives = 1, Cost = { Scrap = 5, Scales = 1 } },
+	AutoTurret = { Gives = 1, Cost = { Scrap = 8, Bone = 4, Scales = 2 } },
+}
+Loot.RecipeOrder = { "Bandage", "MeatBait", "MedSyringe", "Adrenaline", "SmokeBomb", "Flashbang", "TarGrenade", "TripwireSnare", "FencePost", "AutoTurret" }
+Loot.StationRange = 22 -- you have to stand at the Crafting Station to craft
+
+-- True when a position is close enough to a Crafting Station (the client uses it for the buttons;
+-- the server checks again in LootService).
+function Loot.NearStation(position: Vector3): boolean
+	for _, m in game:GetService("CollectionService"):GetTagged("Terminal") do
+		if m:GetAttribute("App") == "Crafting" and m:IsA("Model") and m.PrimaryPart then
+			if (m.PrimaryPart.Position - position).Magnitude <= Loot.StationRange then
+				return true
+			end
+		end
+	end
+	return false
+end
 
 -- Night bosses ---------------------------------------------------------------------------------------
 Loot.Boss = {

@@ -27,6 +27,7 @@ local ORDER = {
 local grid: ScrollingFrame
 local detail: Frame
 local selected = "SurveyPistol"
+local filter = "All" -- v94 tabs: All / Guns / Melee / Boss
 
 local function blueprintLog(weaponId: string): string?
 	for _, log in FieldLogs.Logs do
@@ -92,8 +93,19 @@ local function render()
 	end
 	local weapons = ClientData.Get("Weapons") or {}
 	local blueprints = ClientData.Get("Blueprints") or {}
+	local firstShown
+	local shown = {}
 	for i, id in ORDER do
 		local def = Weapons.List[id]
+		local show = filter == "All"
+			or (filter == "Boss" and def.BossDrop ~= nil)
+			or (filter == "Guns" and not def.BossDrop and def.Category ~= "Melee")
+			or (filter == "Melee" and not def.BossDrop and def.Category == "Melee")
+		if not show then
+			continue
+		end
+		firstShown = firstShown or id
+		shown[id] = true
 		local owned = weapons[id]
 		local locked = def.Blueprint and not blueprints[id] and not Players.LocalPlayer:GetAttribute("PassBlueprintArchive")
 		local buttonText, enabled, onClick
@@ -138,21 +150,35 @@ local function render()
 			end,
 		})
 	end
-	showDetail(selected)
+	showDetail(if shown[selected] then selected else (firstShown or selected))
 end
 
 function ArmoryApp.Build(container: Frame)
 	UIKit.Label({ Text = "ARMORY", FontFace = Theme.Display, TextSize = 20, TextColor3 = Theme.Accent, Position = UDim2.fromOffset(14, 8), Size = UDim2.new(0.5, 0, 0, 24), Parent = container })
 	UIKit.Label({ Text = "Buy at an outpost terminal. Upgrades cost Amber.", TextSize = 12, TextColor3 = Theme.TextDim, TextXAlignment = Enum.TextXAlignment.Right, Position = UDim2.new(0.4, 0, 0, 12), Size = UDim2.new(0.6, -14, 0, 18), Parent = container })
+	-- v94: big picture tabs so it's obvious what each group is
+	local Cartoon = require(UI.Cartoon)
+	local _, selectTab = Cartoon.TabRow(container, {
+		{ "All", "ALL", "All" },
+		{ "Guns", "GUNS", "Guns" },
+		{ "Melee", "MELEE", "Melee" },
+		{ "Boss", "BOSS DROPS", "Boss" },
+	}, function(id)
+		filter = id
+		if grid then
+			grid.CanvasPosition = Vector2.zero
+			render()
+		end
+	end, { Position = UDim2.fromOffset(16, 38), Width = 158, Height = 42 })
 	grid = ShopKit.Grid(container, Vector2.new(170, 150))
-	grid.Position = UDim2.fromOffset(10, 40)
-	grid.Size = UDim2.new(0.66, -10, 1, -50)
+	grid.Position = UDim2.fromOffset(10, 90)
+	grid.Size = UDim2.new(0.66, -10, 1, -100)
 	detail = Instance.new("Frame")
 	detail.BackgroundTransparency = 1
-	detail.Position = UDim2.new(0.66, 10, 0, 40)
-	detail.Size = UDim2.new(0.34, -24, 1, -50)
+	detail.Position = UDim2.new(0.66, 10, 0, 90)
+	detail.Size = UDim2.new(0.34, -24, 1, -100)
 	detail.Parent = container
-	render()
+	selectTab(filter)
 	ClientData.Changed:Connect(function(key)
 		if key == "Weapons" or key == "Blueprints" then
 			render()

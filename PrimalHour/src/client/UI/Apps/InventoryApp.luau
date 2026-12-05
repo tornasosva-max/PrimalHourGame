@@ -180,10 +180,18 @@ local function renderArmor()
 			end
 		else
 			local afford = canAfford(def)
-			buttonText = if afford then "CRAFT" else "NEED MATERIALS"
+			local char = Players.LocalPlayer.Character
+			local hrp = char and char:FindFirstChild("HumanoidRootPart") :: BasePart?
+			local here = hrp ~= nil and Loot.NearStation(hrp.Position)
+			buttonText = if not afford then "NEED MATERIALS" elseif here then "CRAFT" else "CRAFT AT STATION"
 			enabled = afford
 			onClick = function()
-				ShopKit.Invoke("Craft", "Craft", id)
+				if here then
+					ShopKit.Invoke("Craft", "Craft", id)
+				else
+					-- v94: crafting moved to the Crafting Station stall; open its screen
+					require(UI.Tablet).Open("Crafting")
+				end
 			end
 		end
 		local dr = if def.DR > 0 then ` · -{math.floor(def.DR * 100 + 0.5)}% dmg` else ""

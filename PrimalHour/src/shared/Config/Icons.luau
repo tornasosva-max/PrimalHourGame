@@ -6,7 +6,31 @@ local Icons = {
 	SkillSheet = "rbxassetid://80133957934675", -- 8x4 grid, 128px cells
 	HexFill = "rbxassetid://109423391652186",
 	HexRing = "rbxassetid://115475081287262",
+	-- v94 cartoon UI icons (tools/paint_ui_icons.py): 8x4 grid of 128px full-colour icons
+	UISheet = "rbxassetid://124717913769805",
+	Stripes = "rbxassetid://134644436923585", -- tileable diagonal white stripes
 }
+
+local UI_ORDER = { "Map", "Journal", "Armory", "Gear", "Garage", "Skills", "GeneLab", "Quests",
+	"Store", "Settings", "Inventory", "Crafting", "Weapons", "Gadgets", "Consumables", "Backpacks",
+	"Melee", "Guns", "Boss", "All", "Bone", "Leaf", "Ammonite", "Footprint",
+	"Fern", "Coin", "Amber", "Heart", "Scrap", "Armor", "Egg", "Lock" }
+local uiIndex = {}
+for i, id in UI_ORDER do
+	uiIndex[id] = i - 1
+end
+
+-- Points an ImageLabel at one cartoon UI icon (by name, e.g. "Armory", "Bone").
+function Icons.UIImage(label: ImageLabel, name: string)
+	local i = uiIndex[name] or uiIndex.All
+	label.Image = Icons.UISheet
+	label.ImageRectSize = Vector2.new(128, 128)
+	label.ImageRectOffset = Vector2.new((i % 8) * 128, math.floor(i / 8) * 128)
+end
+
+function Icons.HasUI(name: string): boolean
+	return uiIndex[name] ~= nil
+end
 
 local CLASS_ORDER = { "Ranger", "FieldMedic", "Wrangler", "PaleoEngineer", "Tracker", "PyroVulcanist", "ApexHunter", "Chronoshifter", "Beastmaster" }
 local SKILL_ORDER = { "WeaponDamage", "RangedDamage", "MeleeDamage", "WeakPointDamage", "ScopedDamage", "FireDamage", "ApexDamage", "UnawareDamage",

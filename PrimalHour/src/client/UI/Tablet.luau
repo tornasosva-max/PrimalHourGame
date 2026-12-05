@@ -56,19 +56,17 @@ local APP_ICONS = {
 	Inventory = "DamageReduction",
 }
 
+local Cartoon = require(script.Parent.Cartoon)
+local selectors: { [string]: (boolean) -> () } = {}
+
 local function refreshButtons()
-	for id, button in buttons do
-		local active = id == currentApp
-		button.BackgroundColor3 = if active then Color3.fromRGB(70, 58, 36) else Theme.PanelLight
-		button.BackgroundTransparency = if active then 0 else 0.25
-		local label = button:FindFirstChild("Label") :: TextLabel?
-		if label then
-			label.TextColor3 = if active then Theme.Accent else Theme.Text
-		end
-		local marker = button:FindFirstChild("Marker") :: Frame?
-		if marker then
-			marker.Visible = active
-		end
+	for id, set in selectors do
+		set(id == currentApp)
+	end
+	-- the header picks up the open app's colour
+	local color = Cartoon.Colors[currentApp or ""]
+	if color and Tablet._headerRule then
+		Tablet._headerRule.BackgroundColor3 = color
 	end
 end
 
@@ -175,45 +173,39 @@ function Tablet._rebuildBar()
 		b:Destroy()
 	end
 	table.clear(buttons)
+	table.clear(selectors)
+	-- v94: chunky cartoon buttons, a painted icon + the name, one colour per app
+	local rowH = math.clamp(math.floor(530 / math.max(#appOrder, 1)) - 6, 34, 44)
 	for i, app in appOrder do
-		local b = Instance.new("TextButton")
-		b.Name = app.Id
-		b.Text = ""
-		b.LayoutOrder = i
-		b.Size = UDim2.new(1, 0, 0, 42)
-		b.AutoButtonColor = true
-		b.Parent = appBar
-		UIKit.Corner(b, 6)
-		local marker = Instance.new("Frame")
-		marker.Name = "Marker"
-		marker.BackgroundColor3 = Theme.Accent
-		marker.BorderSizePixel = 0
-		marker.Position = UDim2.fromOffset(0, 6)
-		marker.Size = UDim2.new(0, 4, 1, -12)
-		marker.Visible = false
-		marker.Parent = b
-		local icon = Instance.new("ImageLabel")
-		icon.BackgroundTransparency = 1
-		icon.AnchorPoint = Vector2.new(0, 0.5)
-		icon.Position = UDim2.new(0, 10, 0.5, 0)
-		icon.Size = UDim2.fromOffset(26, 26)
-		icon.Parent = b
-		Icons.SkillImage(icon, APP_ICONS[app.Id] or "Ultimate")
-		local label = UIKit.Label({
-			Name = "Label",
+		local b, set = Cartoon.Button({
+			Parent = appBar,
+			Name = app.Id,
 			Text = string.upper(app.Title),
-			FontFace = Theme.Display,
-			TextSize = 15,
-			TextTruncate = Enum.TextTruncate.AtEnd,
-			Position = UDim2.fromOffset(44, 0),
-			Size = UDim2.new(1, -48, 1, 0),
-			Parent = b,
+			Icon = if Icons.HasUI(app.Id) then app.Id else nil,
+			Color = Cartoon.Colors[app.Id],
+			LayoutOrder = i,
+			Size = UDim2.new(1, -8, 0, rowH),
+			IconSize = rowH - 8,
+			TextSize = 14,
 		})
-		label.Active = false
+		if not Icons.HasUI(app.Id) then
+			-- apps without a cartoon icon fall back to the skill sheet
+			local icon = Instance.new("ImageLabel")
+			icon.BackgroundTransparency = 1
+			icon.AnchorPoint = Vector2.new(0, 0.5)
+			icon.Position = UDim2.new(0, 8, 0.5, 0)
+			icon.Size = UDim2.fromOffset(rowH - 12, rowH - 12)
+			icon.Parent = b
+			Icons.SkillImage(icon, APP_ICONS[app.Id] or "Ultimate")
+			local l = b:FindFirstChild("Label") :: TextLabel
+			l.Position = UDim2.fromOffset(rowH + 2, 0)
+			l.Size = UDim2.new(1, -rowH - 8, 1, 0)
+		end
 		b.Activated:Connect(function()
 			showApp(app.Id)
 		end)
 		buttons[app.Id] = b
+		selectors[app.Id] = set
 	end
 	refreshButtons()
 end
@@ -272,8 +264,19 @@ function Tablet.Init()
 	headerRule.BackgroundColor3 = Theme.Accent
 	headerRule.BorderSizePixel = 0
 	headerRule.Position = UDim2.new(0, 0, 1, -2)
-	headerRule.Size = UDim2.new(1, 0, 0, 2)
+	headerRule.Size = UDim2.new(1, 0, 0, 3)
 	headerRule.Parent = header
+	Tablet._headerRule = headerRule
+	-- fossils, leaves and ferns tucked around the tablet's edges (v94)
+	Cartoon.Decorate(device, {
+		{ "Fern", 0, 1, -14, 6, 78, -18 },
+		{ "Leaf", 0, 1, 34, 16, 50, 28 },
+		{ "Bone", 1, 1, -6, 12, 62, -20 },
+		{ "Leaf", 1, 1, -48, 18, 46, -30 },
+		{ "Ammonite", 1, 0, -54, -10, 40, 0 },
+		{ "Footprint", 0, 0, 120, -8, 30, -15 },
+		{ "Leaf", 0, 0, -12, 18, 44, -50 },
+	}, 6)
 	UIKit.Label({ Text = "CHRONOS", FontFace = Theme.Display, TextColor3 = Theme.Accent, TextSize = 13, Position = UDim2.fromOffset(16, 0), Size = UDim2.new(0, 90, 1, 0), Parent = header })
 	titleLabel = UIKit.Label({ Text = "", FontFace = Theme.Display, TextColor3 = Theme.Text, TextSize = 20, TextTruncate = Enum.TextTruncate.AtEnd, Position = UDim2.fromOffset(104, 0), Size = UDim2.new(1, -170, 1, 0), Parent = header })
 	local close = Instance.new("TextButton")
@@ -295,9 +298,13 @@ function Tablet.Init()
 	appBar.Size = UDim2.new(0, 148, 1, -60)
 	appBar.Parent = device
 	local layout = Instance.new("UIListLayout")
-	layout.Padding = UDim.new(0, 5)
+	layout.Padding = UDim.new(0, 6)
 	layout.SortOrder = Enum.SortOrder.LayoutOrder
 	layout.Parent = appBar
+	local barPad = Instance.new("UIPadding")
+	barPad.PaddingLeft = UDim.new(0, 4)
+	barPad.PaddingTop = UDim.new(0, 3)
+	barPad.Parent = appBar
 
 	content = Instance.new("Frame")
 	content.Name = "Content"

@@ -170,10 +170,69 @@ LootService.ApplyArmor = applyArmor
 
 local actions = {}
 
+-- Crafting station (v94): you have to stand at it (Config.Loot.StationRange) to craft.
+local function atStation(player: Player): boolean
+	local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart") :: BasePart?
+	if not root then
+		return false
+	end
+	for _, m in game:GetService("CollectionService"):GetTagged("Terminal") do
+		if m:GetAttribute("App") == "Crafting" and m:IsA("Model") and m.PrimaryPart then
+			if (m.PrimaryPart.Position - root.Position).Magnitude <= Loot.StationRange then
+				return true
+			end
+		end
+	end
+	return false
+end
+LootService.AtStation = atStation
+
+local STATION_MSG = "Go to the Crafting Station in the base to craft (next to the Salvage Trader)."
+
+actions.Kit = function(player, data, id)
+	local recipe = type(id) == "string" and Loot.Recipes[id]
+	local item = recipe and require(Shared.Config.Consumables)[id]
+	if not recipe or not item then
+		return result(false, "Unknown recipe.")
+	end
+	if not atStation(player) then
+		return result(false, STATION_MSG)
+	end
+	local have = (data.Consumables or {})[id] or 0
+	local room = (item.MaxStack or 99) - have
+	if room <= 0 then
+		return result(false, `Your {item.Name} pouch is full ({have}/{item.MaxStack}).`)
+	end
+	local lacking = {}
+	for mid, n in recipe.Cost do
+		local h = data.Materials[mid] or 0
+		if h < n then
+			local m = Loot.Materials[mid]
+			table.insert(lacking, `{n - h} {m and m.Name or mid}`)
+		end
+	end
+	if #lacking > 0 then
+		return result(false, "Missing: " .. table.concat(lacking, ", "))
+	end
+	for mid, n in recipe.Cost do
+		data.Materials[mid] -= n
+	end
+	local give = math.min(recipe.Gives or 1, room)
+	data.Consumables = data.Consumables or {}
+	data.Consumables[id] = have + give
+	DataService.Replicate(player, "Materials")
+	DataService.Replicate(player, "Consumables")
+	Net.Get("ItemFx"):FireClient(player, "Crafted", Vector3.zero, { Id = id })
+	return result(true, `Crafted {give} {item.Name}! ({have + give}/{item.MaxStack})`)
+end
+
 actions.Craft = function(player, data, id)
 	local def = Loot.Armor[id]
 	if not def then
 		return result(false, "Unknown armour.")
+	end
+	if not atStation(player) then
+		return result(false, STATION_MSG)
 	end
 	if data.Armor.Owned[id] then
 		return result(false, "Already crafted.")
@@ -233,6 +292,13 @@ function LootService.Init()
 	ResourceService.AmberMined:Connect(function(player)
 		LootService.AddMaterials(player, roll(Loot.Amber), "Amber")
 	end)
+	-- looting supply drops gives scrap (v94)
+	local okSupply, SupplyDropService = pcall(require, Services.SupplyDropService)
+	if okSupply and SupplyDropService.DropOpened then
+		SupplyDropService.DropOpened:Connect(function(player)
+			LootService.AddMaterials(player, roll(Loot.SupplyDrop), "SupplyDrop")
+		end)
+	end
 
 	Net.OnServerInvoke("Craft", 4, 10, function(player, action, id)
 		local handler = type(action) == "string" and actions[action]

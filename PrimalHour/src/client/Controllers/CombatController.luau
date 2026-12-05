@@ -362,6 +362,7 @@ local function useGadgetLocal(id: string, def): boolean
 			return true
 		end
 		gadgetCooldown[id] = os.clock() + def.Cooldown
+		require(Controllers.Parent.UI.Reticle).Progress("Grapple", def.Cooldown, "GRAPPLE RECHARGING")
 		-- fire the claw (drawn here, relayed to everyone else), then pull once it bites
 		local pullTime = math.clamp((target - root.Position).Magnitude / def.PullSpeed + 0.15, 0.3, 1.4)
 		local travel = CombatFx.Grapple(player.Character, target, pullTime)
@@ -526,6 +527,12 @@ function CombatController.Init()
 			Magazine = magazine,
 			ReloadUntil = if reloadSeconds then os.clock() + reloadSeconds else 0,
 		}
+		local Reticle = require(Controllers.Parent.UI.Reticle)
+		if reloadSeconds then
+			Reticle.Progress("Reload", reloadSeconds, "RELOADING")
+		else
+			Reticle.CancelProgress("Reload")
+		end
 		if reloadSeconds then
 			State.Set("Reloading", true)
 			task.delay(reloadSeconds, function()

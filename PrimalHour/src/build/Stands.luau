@@ -163,7 +163,7 @@ local function shell(parent: Instance, app: string, F: CFrame, label: string, op
 		prompt.ObjectText = label
 		CollectionService:AddTag(m, "Trader")
 	else
-		prompt.ActionText = "Browse"
+		prompt.ActionText = if app == "Crafting" then "Craft" else "Browse"
 		prompt.ObjectText = label
 		m:SetAttribute("App", app)
 		CollectionService:AddTag(m, "Terminal")
@@ -470,7 +470,80 @@ themes.Trader = function(m: Model, F: CFrame)
 	deco(m, "AmberChunk", F * CFrame.new(1.6, 4.75, -2.9) * CFrame.Angles(0.4, 0.3, 0.2), Vector3.new(0.5, 0.4, 0.4), AMBER, Enum.Material.Glass, { Transparency = 0.1 })
 end
 
+-- Crafting station (v94): a tool pegboard, a glowing forge, an anvil on the counter, bins of
+-- scrap / bones / hides, and an armour dummy wearing a crafted chest plate.
+themes.Crafting = function(m: Model, F: CFrame)
+	local INDIGO = Color3.fromRGB(130, 140, 255)
+	local BONE = Color3.fromRGB(232, 222, 196)
+	-- pegboard with hammers, saws and tongs
+	deco(m, "ToolBoard", F * CFrame.new(-1.5, 6.6, 4.2), Vector3.new(10, 6.4, 0.2), Color3.fromRGB(150, 110, 70), Enum.Material.WoodPlanks)
+	local rng = Random.new(77)
+	for i = 0, 6 do
+		local x = -5.6 + i * 1.35
+		local len = rng:NextNumber(1.4, 2.3)
+		deco(m, "Handle", F * CFrame.new(x, 7.2, 4.0) * CFrame.Angles(0, 0, rng:NextNumber(-0.12, 0.12)), Vector3.new(0.22, len, 0.14), WOOD, Enum.Material.Wood)
+		deco(m, "Head", F * CFrame.new(x, 7.2 + len / 2, 4.0), Vector3.new(if i % 2 == 0 then 0.9 else 0.5, 0.4, 0.2), STEEL, Enum.Material.Metal)
+	end
+	for i = 0, 2 do
+		local saw = deco(m, "Saw", F * CFrame.new(-4.6 + i * 3, 4.6, 4.05), Vector3.new(2.2, 0.7, 0.06), Color3.fromRGB(190, 196, 204), Enum.Material.Metal)
+		deco(m, "SawGrip", saw.CFrame * CFrame.new(1.25, 0, 0), Vector3.new(0.4, 0.7, 0.16), Color3.fromRGB(200, 60, 40), Enum.Material.SmoothPlastic)
+	end
+	-- forge in the right back corner: stone box, glowing coals, chimney
+	local forge = part(m, "Forge", F * CFrame.new(5.2, 1.8, 3.2), Vector3.new(3.6, 3.6, 2.6), Color3.fromRGB(90, 84, 80), Enum.Material.Cobblestone)
+	local coals = deco(m, "Coals", forge.CFrame * CFrame.new(0, 1.0, -1.32), Vector3.new(2.4, 1.2, 0.1), Color3.fromRGB(255, 110, 30), Enum.Material.Neon)
+	point(coals, 14, 2, Color3.fromRGB(255, 140, 60))
+	deco(m, "Chimney", F * CFrame.new(5.2, 6.6, 3.8), Vector3.new(1.6, 6, 1.4), Color3.fromRGB(70, 66, 64), Enum.Material.Cobblestone)
+	local fire = Instance.new("Fire")
+	fire.Size = 3
+	fire.Heat = 6
+	fire.Color = Color3.fromRGB(255, 120, 40)
+	fire.SecondaryColor = Color3.fromRGB(255, 220, 90)
+	fire.Parent = coals
+	local smoke = Instance.new("Smoke")
+	smoke.Size = 2
+	smoke.Opacity = 0.08
+	smoke.RiseVelocity = 3
+	smoke.Parent = deco(m, "ChimneyTop", F * CFrame.new(5.2, 9.7, 3.8), Vector3.new(1.2, 0.2, 1.0), DARK, Enum.Material.Metal)
+	-- anvil + hammer on the counter
+	local anvil = deco(m, "Anvil", F * CFrame.new(2.4, 4.35, -2.9), Vector3.new(1.8, 0.7, 0.9), Color3.fromRGB(70, 74, 82), Enum.Material.Metal)
+	deco(m, "AnvilHorn", anvil.CFrame * CFrame.new(-1.15, 0.15, 0), Vector3.new(0.7, 0.35, 0.5), Color3.fromRGB(70, 74, 82), Enum.Material.Metal)
+	deco(m, "AnvilFoot", anvil.CFrame * CFrame.new(0, -0.45, 0), Vector3.new(1.0, 0.3, 0.8), Color3.fromRGB(56, 58, 64), Enum.Material.Metal)
+	deco(m, "Hammer", F * CFrame.new(2.6, 4.85, -2.6) * CFrame.Angles(0, 0.5, math.rad(90)), Vector3.new(0.2, 1.4, 0.2), WOOD, Enum.Material.Wood)
+	deco(m, "HammerHead", F * CFrame.new(3.3, 4.85, -2.25) * CFrame.Angles(0, 0.5, 0), Vector3.new(0.45, 0.4, 0.8), STEEL, Enum.Material.Metal)
+	-- material bins at the front corners: scrap, bones, hides (what you bring here)
+	local bins = {
+		{ "SCRAP", Color3.fromRGB(150, 156, 166), Enum.Material.CorrodedMetal },
+		{ "BONES", BONE, Enum.Material.Limestone },
+	}
+	for i, b in bins do
+		local s = if i == 1 then -1 else 1
+		local c = F * CFrame.new(s * 6.3, 0, -2.6)
+		part(m, "Bin", c * CFrame.new(0, 1.2, 0), Vector3.new(2.2, 2.4, 2.2), Color3.fromRGB(110, 80, 50), Enum.Material.WoodPlanks)
+		for k = 0, 4 do
+			deco(m, "BinPile", c * CFrame.new(rng:NextNumber(-0.6, 0.6), 2.5 + k * 0.08, rng:NextNumber(-0.6, 0.6)) * CFrame.Angles(rng:NextNumber(-1, 1), rng:NextNumber(-1, 1), rng:NextNumber(-1, 1)), Vector3.new(0.9, 0.35, 0.45), b[2], b[3])
+		end
+		local tag = deco(m, "BinTag", c * CFrame.new(0, 1.5, -1.12), Vector3.new(1.8, 0.6, 0.05), DARK, Enum.Material.SmoothPlastic)
+		Kit.Sign(tag, Enum.NormalId.Front, b[1], INDIGO, DARK)
+	end
+	-- armour dummy wearing a crafted Bone Plate, on the left of the back wall
+	local d = F * CFrame.new(-5.6, 0, 2.6)
+	part(m, "DummyStand", d * CFrame.new(0, 0.3, 0), Vector3.new(1.6, 0.6, 1.6), DARK, Enum.Material.Metal)
+	deco(m, "DummyPole", d * CFrame.new(0, 2.2, 0), Vector3.new(0.3, 3.4, 0.3), STEEL, Enum.Material.Metal)
+	local torso = deco(m, "DummyTorso", d * CFrame.new(0, 4.6, 0) * CFrame.Angles(0, math.pi, 0), Vector3.new(2, 2, 1), Color3.fromRGB(176, 150, 106), Enum.Material.Fabric)
+	deco(m, "DummyHead", d * CFrame.new(0, 6.1, 0), Vector3.new(1.1, 1.1, 1.1), Color3.fromRGB(176, 150, 106), Enum.Material.Fabric, { Shape = Enum.PartType.Ball })
+	local okArmor, plate = pcall(function()
+		return require(ReplicatedStorage.Shared.Modules.ArmorModels).Build("BonePlate")
+	end)
+	if okArmor and plate then
+		showcase(m, plate, torso.CFrame)
+	end
+	-- fossil bones leaning on the counter + a fern pot, for a bit of jungle charm
+	deco(m, "FossilBone", F * CFrame.new(-6.9, 2.2, -4.4) * CFrame.Angles(0.25, 0, 0.3), Vector3.new(0.5, 3.4, 0.5), BONE, Enum.Material.Limestone)
+	deco(m, "FossilKnob", F * CFrame.new(-6.4, 3.8, -4.0), Vector3.new(0.9, 0.7, 0.7), BONE, Enum.Material.Limestone, { Shape = Enum.PartType.Ball })
+end
+
 local ACCENTS = {
+	Crafting = Color3.fromRGB(130, 140, 255),
 	GeneLab = Color3.fromRGB(90, 255, 160),
 	Map = Color3.fromRGB(90, 200, 255),
 	Codes = Color3.fromRGB(80, 255, 150),
@@ -481,7 +554,7 @@ function Stands.Build(parent: Instance, app: string, origin: Vector3, facing: Ve
 	local f = Vector3.new(facing.X, 0, facing.Z).Unit
 	local F = CFrame.lookAt(origin, origin + f)
 	local opts = { Accent = ACCENTS[app] }
-	if app == "Trader" or app == "Journal" then
+	if app == "Trader" or app == "Journal" or app == "Crafting" then
 		opts.Top = WOOD
 		opts.Counter = Color3.fromRGB(86, 66, 46)
 	end

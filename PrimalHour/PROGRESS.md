@@ -498,3 +498,21 @@ Tune it in `Config/Biomes.luau → Look`.
   - Server side: new AdminService commands; `ProgressionService.AddXP(..., raw)` skips multipliers; `ClassService.Recompute` is exposed.
 - Tested in a Studio playtest: upright cleaver and maul, drops tab opens with L, every Testing command (XP 1 -> 18, armour 180 max HP, level 40, materials, boss loot), no console errors.
 - v93b: the boss bar and drops tab now copy the HUD's screen-size UIScale (shrink on small windows, grow up to 1.1x on big monitors) instead of a fixed pixel size.
+## v94 (2026-12-05): cartoon UI, Crafting Station, reload ring
+- **Cartoon UI kit** (`client/UI/Cartoon.luau`): chunky buttons with a painted icon and the name next to it in bold white with a dark outline. Each app and tab has its own colour (`Cartoon.Colors`), plus a gloss gradient, faint diagonal stripes and a thick ink border. Unselected buttons are dimmed, and buttons bounce on hover and press. `Cartoon.TabRow` builds a row of tabs, and `Cartoon.Decorate` tucks ferns, leaves, bones and ammonites around a panel's edges.
+- **Icons**: `tools/paint_ui_icons.py` (Pillow) paints a sheet of 32 full-colour 128 px cartoon icons (`Icons.UISheet`, 8x4 grid) and a tileable stripes texture. Use `Icons.UIImage(label, name)` / `Icons.HasUI(name)`.
+- **Tablet**: the side bar is made of cartoon buttons, the header rule takes the open app's colour, and fossil and fern decor is placed around the device.
+- **Gear tabs**: Weapons / Gadgets / Heals & Bombs / Backpacks, each with a picture.
+- **Armory tabs**: All / Guns / Melee / Boss Drops; they filter the cards.
+- **HUD launch column**: the Map / Skills / Gear / Items / Quests / Store tiles are colourful cartoon tiles with M / I key badges. A red dot shows when a daily reward is ready, and a fern and a bone sit behind the column.
+- **Reload ring** (`Reticle.Progress(kind, seconds, text)`): a ring of white dots fills clockwise around the crosshair over the reload time, labelled "RELOADING". It pops and fades out when the reload is done, and the grapple cooldown ("GRAPPLE RECHARGING") uses the same ring. It is triggered from the AmmoUpdate reloadSeconds and is hidden while the mouse is free, like the reticle.
+- **Crafting Station**: a new stall in the base at (-52, 23, 903), next to the Salvage Trader (`OutpostBuilder.CraftingStall`, `Stands` theme "Crafting"). It has a tool pegboard, a forge with fire and an anvil, scrap and bone bins, and an armour dummy, plus an indigo awning, a lamp and a sign.
+- **Scrap Metal** material: dropped by every dino kill tier and by fossil digs, and opening a supply drop gives 4-7 (`Loot.SupplyDrop`).
+- **Kit recipes** (`Loot.Recipes`): Bandage, Meat Bait, Med-Syringe, Adrenaline, Smoke Bomb, Flashbang, Tar Grenade, Snare, Fence Post and Auto-Turret, made from scrap and materials.
+- **Crafting app** (`Apps/CraftingApp.luau`, opened from the station's prompt or the tablet):
+  - a status pill that says whether you are at the station;
+  - a materials strip with pictures;
+  - Heals & Bombs and Armour tabs;
+  - cards with the cost, and a recipe panel with a tick or cross for each material.
+- **Crafting only works at the station**: armour and kits need you within 22 studs (`Loot.NearStation`, checked again on the server in `LootService`). The Craft remote has a new "Kit" action. The Inventory's armour button says "CRAFT AT STATION" and opens the crafting screen when you are away.
+- Tested in a Studio playtest: Crafting, Armory (Melee filter) and Gear screens, HUD tiles, reload ring, and a Bandage crafted at the station (Ok). No script errors.

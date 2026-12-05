@@ -26,6 +26,102 @@ function Reticle.Hit(weak: boolean, killed: boolean)
 	TweenService:Create(markerScale, TweenInfo.new(0.2), { Scale = 1 }):Play()
 end
 
+-- Progress ring (v94) ----------------------------------------------------------------------------
+-- A ring of dots around the crosshair that fills clockwise over `seconds` (reloads, the grapple
+-- recharge), with a small word under it, then pops and fades. A newer ring replaces the old one;
+-- Reticle.CancelProgress(kind) clears it early (weapon switched, reload interrupted).
+
+local RING_DOTS = 36
+local RING_RADIUS = 21
+local ring: Frame
+local ringDots: { Frame } = {}
+local ringLabel: TextLabel
+local ringScale: UIScale
+local ringJob = { Kind = "", Start = 0, Duration = 0, Active = false, Color = Color3.new(1, 1, 1) }
+
+function Reticle.Progress(kind: string, seconds: number, text: string?, color: Color3?)
+	if not ring or type(seconds) ~= "number" or seconds <= 0 then
+		return
+	end
+	ringJob.Kind, ringJob.Start, ringJob.Duration, ringJob.Active = kind, os.clock(), seconds, true
+	ringJob.Color = color or Color3.new(1, 1, 1)
+	ringLabel.Text = text or ""
+	ringLabel.TextColor3 = ringJob.Color
+	ring.GroupTransparency = 0
+	ring.Visible = true
+	ringScale.Scale = 0.6
+	TweenService:Create(ringScale, TweenInfo.new(0.18, Enum.EasingStyle.Back), { Scale = 1 }):Play()
+end
+
+function Reticle.CancelProgress(kind: string?)
+	if ring and ringJob.Active and (kind == nil or kind == ringJob.Kind) then
+		ringJob.Active = false
+		TweenService:Create(ring, TweenInfo.new(0.15), { GroupTransparency = 1 }):Play()
+	end
+end
+
+local function buildRing(parent: Instance)
+	ring = Instance.new("CanvasGroup")
+	ring.Name = "ProgressRing"
+	ring.BackgroundTransparency = 1
+	ring.AnchorPoint = Vector2.new(0.5, 0.5)
+	ring.Position = UDim2.fromScale(0.5, 0.5)
+	ring.Size = UDim2.fromOffset(RING_RADIUS * 2 + 16, RING_RADIUS * 2 + 34)
+	ring.Visible = false
+	ring.GroupTransparency = 1
+	ring.Parent = parent
+	ringScale = Instance.new("UIScale")
+	ringScale.Parent = ring
+	local cy = RING_RADIUS + 8
+	for i = 1, RING_DOTS do
+		local a = (i - 0.5) / RING_DOTS * math.pi * 2 -- starts at 12 o'clock, goes clockwise
+		local dot = Instance.new("Frame")
+		dot.AnchorPoint = Vector2.new(0.5, 0.5)
+		dot.Position = UDim2.new(0.5, math.sin(a) * RING_RADIUS, 0, cy - math.cos(a) * RING_RADIUS)
+		dot.Size = UDim2.fromOffset(3, 6)
+		dot.Rotation = math.deg(a)
+		dot.BorderSizePixel = 0
+		dot.BackgroundColor3 = Color3.new(1, 1, 1)
+		dot.BackgroundTransparency = 0.8
+		dot.Parent = ring
+		UIKit.Corner(dot, 2)
+		UIKit.Stroke(dot, Color3.new(0, 0, 0), 1, 0.55)
+		ringDots[i] = dot
+	end
+	ringLabel = UIKit.Label({
+		Text = "",
+		FontFace = UIKit.Theme.Display,
+		TextSize = 11,
+		TextColor3 = Color3.new(1, 1, 1),
+		TextStrokeTransparency = 0.35,
+		TextXAlignment = Enum.TextXAlignment.Center,
+		AnchorPoint = Vector2.new(0.5, 1),
+		Position = UDim2.new(0.5, 0, 1, 0),
+		Size = UDim2.new(1, 40, 0, 14),
+		Parent = ring,
+	})
+end
+
+local function stepRing()
+	if not ringJob.Active then
+		return
+	end
+	local k = math.clamp((os.clock() - ringJob.Start) / ringJob.Duration, 0, 1)
+	local lit = k * RING_DOTS
+	for i, dot in ringDots do
+		local f = math.clamp(lit - (i - 1), 0, 1) -- the leading dot fades in smoothly
+		dot.BackgroundTransparency = 0.8 - 0.8 * f
+		dot.BackgroundColor3 = ringJob.Color
+	end
+	if k >= 1 then
+		-- done: a quick pop, then fade out
+		ringJob.Active = false
+		ringScale.Scale = 1
+		TweenService:Create(ringScale, TweenInfo.new(0.25, Enum.EasingStyle.Quad), { Scale = 1.35 }):Play()
+		TweenService:Create(ring, TweenInfo.new(0.25), { GroupTransparency = 1 }):Play()
+	end
+end
+
 -- Floating number at a world position.
 function Reticle.DamageNumber(position: Vector3, amount: number, weak: boolean)
 	local camera = workspace.CurrentCamera
@@ -110,8 +206,12 @@ function Reticle.Init()
 		table.insert(markerLines, line)
 	end
 
+	buildRing(gui)
+
 	local spread = 10
 	RunService.RenderStepped:Connect(function(dt)
+		stepRing()
+		ring.Visible = ring.GroupTransparency < 0.99 and not State.IsMouseFree() and not State.Cinematic
 		local target = if State.Aiming then 5 elseif State.Sprinting then 14 else 9
 		spread += (target - spread) * (1 - math.exp(-14 * dt))
 		for _, t in ticks do
