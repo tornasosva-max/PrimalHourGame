@@ -179,6 +179,18 @@ local commands: { [string]: (Player, any) -> () } = {
 			DataService.Replicate(player, key)
 		end
 	end,
+	GiveMaterials = function(player)
+		-- 20 of every crafting material (v92)
+		local gains = {}
+		for id in require(Shared.Config.Loot).Materials do
+			gains[id] = 20
+		end
+		require(ServerScriptService.Server.Services.LootService).AddMaterials(player, gains, "Debug")
+	end,
+	BossLoot = function(player, bossId)
+		-- roll a night boss' rewards without killing it (v92)
+		require(ServerScriptService.Server.Services.LootService).BossReward(player, if type(bossId) == "string" then bossId else "RedKing", "Test Boss")
+	end,
 	Loadout = function(player, name)
 		local loadouts = {
 			Guns = { "SurveyPistol", "VolcanicRepeater", "ScatterBlaster", "BigGameExpress", "ChronoRifle" },

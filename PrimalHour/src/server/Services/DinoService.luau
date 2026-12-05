@@ -1561,6 +1561,7 @@ function DinoService.SpawnNightBoss(id: string?, bloodMoon: boolean?): Model?
 	nightBossPin = MapPinService.Add("Boss", pos, { Label = cfg.DisplayName, Color = cfg.Color })
 	ReplicatedStorage:SetAttribute("NightBossAlive", true)
 	ReplicatedStorage:SetAttribute("NightBossName", cfg.DisplayName)
+	ReplicatedStorage:SetAttribute("NightBossId", id) -- the boss bar's loot panel (v92)
 	ReplicatedStorage:SetAttribute("NightBossPos", pos)
 	Net.Get("Announce"):FireAllClients({
 		Icon = "BloodMoon",

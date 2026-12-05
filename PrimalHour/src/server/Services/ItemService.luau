@@ -118,18 +118,48 @@ end
 
 local consumableHandlers: { [string]: (Player, any, Vector3) -> boolean } = {}
 
-local function heal(player: Player, def): boolean
+-- Character "Action" drives the client animations (PlayerPoseController) and puts the weapon
+-- away while it runs (CombatController). ActionAt = server time it started.
+local function setAction(character: Model?, action: string?, itemId: string?)
+	if not character then
+		return
+	end
+	character:SetAttribute("Action", action)
+	character:SetAttribute("ActionItem", itemId)
+	character:SetAttribute("ActionAt", if action then now() else nil)
+end
+
+local function clearAction(character: Model?, action: string)
+	if character and character:GetAttribute("Action") == action then
+		setAction(character, nil)
+	end
+end
+
+local function stillOk(character: Model?): boolean
+	local hum = character and character:FindFirstChildOfClass("Humanoid")
+	return character ~= nil and character.Parent ~= nil and hum ~= nil and hum.Health > 0 and not character:GetAttribute("Downed")
+end
+
+-- Heals play a full animation (bandage wrap / syringe jab); the HP lands when it finishes.
+local function heal(player: Player, def, _aim, itemId: string?): boolean
 	local character = player.Character
 	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
 	if not humanoid or humanoid.Health >= humanoid.MaxHealth or character:GetAttribute("Downed") then
 		return false
 	end
 	busy[player] = true
+	setAction(character, "Healing", itemId)
 	task.wait(def.UseTime)
 	busy[player] = nil
-	if character.Parent and not character:GetAttribute("Downed") then
-		local heal = def.Heal * (1 + (player:GetAttribute("PerkConsumableHeal") or 0))
-		humanoid.Health = math.min(humanoid.MaxHealth, humanoid.Health + heal)
+	clearAction(character, "Healing")
+	if stillOk(character) and player.Character == character then
+		local amount = def.Heal * (1 + (player:GetAttribute("PerkConsumableHeal") or 0))
+		local before = humanoid.Health
+		humanoid.Health = math.min(humanoid.MaxHealth, humanoid.Health + amount)
+		local root = rootOf(player)
+		if root then
+			Net.Get("ItemFx"):FireAllClients("Healed", root.Position, { Amount = math.floor(humanoid.Health - before + 0.5), Character = character })
+		end
 		return true
 	end
 	return false
@@ -215,48 +245,128 @@ consumableHandlers.TripwireSnare = function(player, def, aim)
 	return true
 end
 
+-- Deployed models (DeployModels) rise out of the ground, then work until they expire and sink.
+local function deployModel(model: Model, sinkDepth: number)
+	local root = model.PrimaryPart :: BasePart
+	local final = root.CFrame
+	-- parent first: WeldConstraints only hold once the parts are in the workspace, so moving the
+	-- anchored roots before that would leave the welded parts behind
+	model.Parent = workspace
+	local anchored = {}
+	for _, p in model:GetDescendants() do
+		if p:IsA("BasePart") and p.Anchored then
+			table.insert(anchored, { Part = p, Final = p.CFrame })
+			p.CFrame = p.CFrame - Vector3.new(0, sinkDepth, 0)
+		end
+	end
+	local TweenService = game:GetService("TweenService")
+	for _, a in anchored do
+		TweenService:Create(a.Part, TweenInfo.new(0.55, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { CFrame = a.Final }):Play()
+	end
+	return final
+end
+
+local function retireModel(model: Model, sinkDepth: number)
+	local TweenService = game:GetService("TweenService")
+	for _, p in model:GetDescendants() do
+		if p:IsA("BasePart") and p.Anchored then
+			TweenService:Create(p, TweenInfo.new(0.6, Enum.EasingStyle.Quad, Enum.EasingDirection.In), { CFrame = p.CFrame - Vector3.new(0, sinkDepth, 0) }):Play()
+		end
+	end
+	task.delay(0.65, function()
+		model:Destroy()
+	end)
+end
+
+local function facing(player: Player, pos: Vector3): CFrame
+	local root = rootOf(player)
+	local look = if root then Vector3.new(pos.X - root.Position.X, 0, pos.Z - root.Position.Z) else Vector3.zero
+	if look.Magnitude < 0.1 then
+		return CFrame.new(pos)
+	end
+	return CFrame.lookAt(pos, pos + look)
+end
+
 consumableHandlers.FencePost = function(player, def, aim)
 	local pos = groundAt(aim)
-	local post = placePart("FencePostDeploy", pos, Vector3.new(1, 6, 1), Color3.fromRGB(110, 220, 255), Enum.Material.Neon)
-	post.CanCollide = true
+	local DeployModels = require(Shared.Modules.DeployModels)
+	local rod = DeployModels.ShockRod(facing(player, pos))
+	CollectionService:AddTag(rod.PrimaryPart, "ShotIgnore")
+	deployModel(rod, 7)
+	local orb = rod:FindFirstChild("Orb") :: BasePart
+	-- constant electric hum from the orb
+	local hum = Instance.new("Sound")
+	hum.Name = "Hum"
+	hum.SoundId = "rbxassetid://" .. require(Shared.Config.Audio).Fx.ElectricHum.Id
+	hum.Volume = require(Shared.Config.Audio).Fx.ElectricHum.Volume or 0.3
+	hum.Looped = true
+	hum.RollOffMode = Enum.RollOffMode.InverseTapered
+	hum.RollOffMinDistance = 6
+	hum.RollOffMaxDistance = 45
+	hum.Parent = orb
+	hum:Play()
 	task.spawn(function()
+		task.wait(0.6)
 		local expires = os.clock() + def.Duration
-		while post.Parent and os.clock() < expires do
+		while rod.Parent and os.clock() < expires do
+			local hits = {}
 			for _, t in DamageService.TargetsInRadius(pos, 5) do
 				DamageService.Apply(t, def.Dps * 0.5 * (1 + (player:GetAttribute("PerkTurretPower") or 0)), { Player = player, Kind = "Shock" })
 				DamageService.Scare(t, 2)
+				table.insert(hits, t:GetPivot().Position)
+			end
+			if #hits > 0 and orb then
+				Net.Get("ItemFx"):FireAllClients("Zap", orb.Position, { To = hits })
 			end
 			task.wait(0.5)
 		end
-		post:Destroy()
+		if rod.Parent then
+			hum:Stop()
+			retireModel(rod, 7)
+		end
 	end)
 	return true
 end
 
 consumableHandlers.AutoTurret = function(player, def, aim)
 	local pos = groundAt(aim)
-	local base = placePart("AutoTurret", pos, Vector3.new(2, 2, 2), Color3.fromRGB(70, 78, 56), Enum.Material.Metal)
-	base.CanCollide = true
-	local head = placePart("TurretHead", pos + Vector3.new(0, 2, 0), Vector3.new(1.2, 1.2, 2.4), Color3.fromRGB(255, 122, 26), Enum.Material.Metal)
-	CollectionService:AddTag(base, "ShotIgnore")
-	CollectionService:AddTag(head, "ShotIgnore")
+	local DeployModels = require(Shared.Modules.DeployModels)
+	local turret = DeployModels.Turret(facing(player, pos))
+	local head = turret:FindFirstChild("Head") :: Model
+	local hroot = head.PrimaryPart :: BasePart
+	for _, p in turret:GetDescendants() do
+		if p:IsA("BasePart") then
+			CollectionService:AddTag(p, "ShotIgnore")
+		end
+	end
+	deployModel(turret, 4)
+	local TweenService = game:GetService("TweenService")
 	task.spawn(function()
+		task.wait(0.6)
+		local headBase = hroot.CFrame -- where the head turns around
 		local expires = os.clock() + def.Duration
 		local params = RaycastParams.new()
 		params.FilterType = Enum.RaycastFilterType.Exclude
-		params.FilterDescendantsInstances = { base, head }
-		while base.Parent and os.clock() < expires do
-			local muzzle = head.Position
+		params.FilterDescendantsInstances = { turret }
+		local left = true
+		local idleAngle = 0
+		while turret.Parent and os.clock() < expires do
+			local pivot = headBase.Position + Vector3.new(0, 0.55, 0)
 			local best, bestDist = nil, def.Range
-			for _, t in DamageService.TargetsInRadius(muzzle, def.Range) do
-				local d = (t:GetPivot().Position - muzzle).Magnitude
+			for _, t in DamageService.TargetsInRadius(pivot, def.Range) do
+				local d = (t:GetPivot().Position - pivot).Magnitude
 				if d < bestDist then
 					best, bestDist = t, d
 				end
 			end
 			if best then
 				local aimAt = best:GetPivot().Position
-				head.CFrame = CFrame.lookAt(muzzle, aimAt)
+				local look = CFrame.lookAt(headBase.Position, headBase.Position + (aimAt - pivot))
+				TweenService:Create(hroot, TweenInfo.new(0.1), { CFrame = look }):Play()
+				task.wait(0.1)
+				local att = hroot:FindFirstChild(if left then "MuzzleL" else "MuzzleR") :: Attachment?
+				left = not left
+				local muzzle = if att then att.WorldPosition else pivot
 				local hit = workspace:Raycast(muzzle, (aimAt - muzzle).Unit * def.Range, params)
 				if hit then
 					local target, zone = DamageService.TargetFromPart(hit.Instance)
@@ -266,13 +376,72 @@ consumableHandlers.AutoTurret = function(player, def, aim)
 					end
 					Net.Get("ShotFx"):FireAllClients(nil, "AutoTurret", muzzle, { hit.Position })
 				end
+				task.wait(math.max(0.05, 1 / def.FireRate - 0.1))
+			else
+				-- idle sweep
+				idleAngle += 0.6
+				TweenService:Create(hroot, TweenInfo.new(0.5, Enum.EasingStyle.Sine), { CFrame = headBase * CFrame.Angles(0, math.sin(idleAngle) * 0.9, 0) }):Play()
+				task.wait(0.5)
 			end
-			task.wait(1 / def.FireRate)
 		end
-		base:Destroy()
-		head:Destroy()
+		if turret.Parent then
+			retireModel(turret, 4)
+		end
 	end)
 	return true
+end
+
+-- Animated use ------------------------------------------------------------------------------------------
+-- Thrown: wind-up (weapon goes away) -> release -> the grenade arcs to the target (every client
+-- draws it from the "Thrown" ItemFx) -> lands, rolls, then goes off after its fuse.
+-- Placed: crouch and set it down. Heals animate inside heal() above.
+
+local THROW_RELEASE = 0.38 -- matches PlayerPoseController's throw keyframes
+local THROW_FUSE = { Flashbang = 0.6, SmokeBomb = 0.3, TarGrenade = 0.05 }
+local PLACE_TIME = 0.55
+
+local function runConsumable(player: Player, itemId: string, def, aim: Vector3, handler): boolean
+	local character = player.Character
+	if def.Thrown then
+		busy[player] = true
+		setAction(character, "Throwing", itemId)
+		task.wait(THROW_RELEASE)
+		local root = rootOf(player)
+		if not stillOk(character) or not root or player.Character ~= character then
+			busy[player] = nil
+			clearAction(character, "Throwing")
+			return false
+		end
+		-- from the throwing hand (up and to the right of the head) to the ground at the aim point
+		local from = (root.CFrame * CFrame.new(0.9, 2.1, -0.7)).Position
+		local to = groundAt(aim)
+		local flight = math.clamp((to - from).Magnitude / 40, 0.35, 1.3)
+		local fuse = THROW_FUSE[itemId] or 0.3
+		Net.Get("ItemFx"):FireAllClients("Thrown", from, { Item = itemId, To = to, Time = flight, Fuse = fuse, Thrower = player })
+		task.delay(0.4, function()
+			busy[player] = nil
+			clearAction(character, "Throwing")
+		end)
+		task.delay(flight + fuse, function()
+			handler(player, def, to, itemId)
+		end)
+		return true
+	elseif def.Placed then
+		busy[player] = true
+		setAction(character, "Placing", itemId)
+		task.wait(PLACE_TIME)
+		busy[player] = nil
+		if not stillOk(character) or player.Character ~= character then
+			clearAction(character, "Placing")
+			return false
+		end
+		local ok = handler(player, def, aim, itemId)
+		task.delay(0.3, function()
+			clearAction(character, "Placing")
+		end)
+		return ok
+	end
+	return handler(player, def, aim, itemId)
 end
 
 -- Request ---------------------------------------------------------------------------------------------
@@ -284,7 +453,7 @@ local function onUse(player: Player, slot: any, aim: any)
 	local data = DataService.GetData(player)
 	local character = player.Character
 	local root = rootOf(player)
-	if not data or not root or not character or character:GetAttribute("Downed") then
+	if not data or not root or not character or character:GetAttribute("Downed") or character:GetAttribute("Action") then
 		return
 	end
 	local itemId = data.Hotbar[slot]
@@ -311,7 +480,7 @@ local function onUse(player: Player, slot: any, aim: any)
 		if handler and not onCooldown(player, "consumable", 0.6) then
 			-- take the item first so it can't be duplicated by spamming
 			data.Consumables[itemId] -= 1
-			ok = handler(player, info.Def, aim)
+			ok = runConsumable(player, itemId, info.Def, aim, handler)
 			if not ok then
 				data.Consumables[itemId] += 1
 			end
@@ -338,7 +507,7 @@ local function onQuickUse(player: Player, kind: any, aim: any, preferred: any)
 	local data = DataService.GetData(player)
 	local character = player.Character
 	local root = rootOf(player)
-	if not data or not root or not character or character:GetAttribute("Downed") then
+	if not data or not root or not character or character:GetAttribute("Downed") or character:GetAttribute("Action") then
 		return
 	end
 	local order = if kind == "Throw" then THROW_ORDER else HEAL_ORDER
@@ -370,7 +539,7 @@ local function onQuickUse(player: Player, kind: any, aim: any, preferred: any)
 		aim = root.Position + offset.Unit * 60
 	end
 	data.Consumables[itemId] -= 1
-	local ok = handler(player, def, aim)
+	local ok = runConsumable(player, itemId, def, aim, handler)
 	if not ok then
 		data.Consumables[itemId] += 1
 	end
@@ -415,6 +584,19 @@ end
 function ItemService.Init()
 	Net.OnServerEvent("UseItem", 5, 5, onUse)
 	Net.OnServerEvent("QuickUse", 4, 4, onQuickUse)
+	-- Grapple hook visuals: the shooter draws their own; everyone else gets a relayed copy.
+	Net.OnServerEvent("GrappleFx", 2, 3, function(player, target, pull)
+		local root = rootOf(player)
+		if not root or typeof(target) ~= "Vector3" or (target - root.Position).Magnitude > 120 then
+			return
+		end
+		pull = if type(pull) == "number" then math.clamp(pull, 0.2, 1.5) else 1
+		for _, other in Players:GetPlayers() do
+			if other ~= player then
+				Net.Get("ItemFx"):FireClient(other, "Grapple", root.Position, { Player = player, To = target, Pull = pull })
+			end
+		end
+	end)
 	Players.PlayerRemoving:Connect(function(player)
 		cooldowns[player] = nil
 		busy[player] = nil

@@ -53,6 +53,7 @@ local APP_ICONS = {
 	Quests = "CaptureCredits",
 	Store = "KillCredits",
 	Settings = "TurretPower",
+	Inventory = "DamageReduction",
 }
 
 local function refreshButtons()
@@ -179,7 +180,7 @@ function Tablet._rebuildBar()
 		b.Name = app.Id
 		b.Text = ""
 		b.LayoutOrder = i
-		b.Size = UDim2.new(1, 0, 0, 44)
+		b.Size = UDim2.new(1, 0, 0, 42)
 		b.AutoButtonColor = true
 		b.Parent = appBar
 		UIKit.Corner(b, 6)
@@ -344,6 +345,12 @@ function Tablet.Init()
 		end
 		return Enum.ContextActionResult.Sink
 	end, false, Enum.KeyCode.M)
+	ContextActionService:BindAction("PH_Inventory", function(_, inputState)
+		if inputState == Enum.UserInputState.Begin then
+			Tablet.Toggle("Inventory")
+		end
+		return Enum.ContextActionResult.Sink
+	end, false, Enum.KeyCode.I)
 	ContextActionService:BindAction("PH_TabletClose", function(_, inputState)
 		if inputState == Enum.UserInputState.Begin and isOpen then
 			Tablet.Close()

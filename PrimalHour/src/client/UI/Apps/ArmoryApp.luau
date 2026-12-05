@@ -20,6 +20,8 @@ local ArmoryApp = {}
 local ORDER = {
 	"SurveyPistol", "Machete", "FlareRevolver", "BoneClub", "TranqRifle", "ObsidianSpear", "HarpoonGun",
 	"ScatterBlaster", "BolaLauncher", "VolcanicRepeater", "SonicEmitter", "RaptorClaws", "ChronoRifle", "BigGameExpress", "AmberCannon",
+	-- boss drops (v92)
+	"TyrantCleaver", "QuakeMaul", "EmberLance", "ShadowfangSMG", "Tidebreaker",
 }
 
 local grid: ScrollingFrame
@@ -69,6 +71,10 @@ local function showDetail(id: string)
 		end
 	end
 	line("TIER V: " .. def.TierV, if stats.TierV then Color3.fromRGB(110, 220, 140) else Theme.TextDim)
+	if def.BossDrop then
+		local chance = require(Shared.Config.Loot).Boss.WeaponChance * 100
+		line(`BOSS DROP: {chance}% from {def.BossDrop}`, Color3.fromRGB(255, 90, 100), 13, Theme.Mono)
+	end
 	if def.Blueprint then
 		local have = (ClientData.Get("Blueprints") or {})[id]
 		line(if have then "BLUEPRINT: unlocked" else `BLUEPRINT: find the Field Log "{blueprintLog(id) or "?"}"`, if have then Color3.fromRGB(110, 220, 140) else Color3.fromRGB(120, 200, 255))
@@ -102,6 +108,8 @@ local function render()
 					ShopKit.Invoke("Shop", "UpgradeWeapon", id)
 				end
 			end
+		elseif def.BossDrop then
+			buttonText, enabled = "BOSS DROP ONLY", false
 		elseif locked then
 			buttonText, enabled = "BLUEPRINT NEEDED", false
 		else

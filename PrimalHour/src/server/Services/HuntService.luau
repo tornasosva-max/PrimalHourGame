@@ -120,6 +120,10 @@ local function dropLoot(player: Player, def, biomeTier: number, isNight: boolean
 		-- loot goes in the cargo bag: sell it at a camp or the outpost
 		require(Services.CargoService).Add(player, { Amber = extra.Amber or 0, Shards = extra.FossilShards or 0 }, "DROPPED LOOT")
 	end
+	-- crafting materials (v92) go straight to the inventory
+	pcall(function()
+		require(Services.LootService).RollKill(player, def, isNight)
+	end)
 end
 
 local function onKilled(target: Model, killer: Player?, info)
@@ -151,6 +155,11 @@ local function onKilled(target: Model, killer: Player?, info)
 				RewardService.Grant(player, { Credits = credits }, "Apex", { Text = if bossId then `NIGHT BOSS SLAIN: {name}` else `APEX SLAIN: {def.DisplayName}` })
 				if bossId then
 					RewardService.Grant(player, { FossilShards = target:GetAttribute("BossShards") or 10 }, "Boss", { TimeOfDay = false, Exact = true, Text = "BOSS TROPHY" })
+					task.delay(1.5, function()
+						pcall(function()
+							require(Services.LootService).BossReward(player, bossId, name)
+						end)
+					end)
 				end
 				ProgressionService.AddXP(player, credits * DinosConfig.XPPerCredit, "Apex")
 				dropLoot(player, def, tier, isNight)

@@ -44,6 +44,7 @@ Items.RarityColors = {
 	Rare = Color3.fromRGB(80, 150, 255),
 	Epic = Color3.fromRGB(170, 90, 240),
 	Legendary = Color3.fromRGB(255, 150, 30),
+	Mythic = Color3.fromRGB(255, 60, 70), -- boss drops (v92)
 }
 
 return Items

@@ -22,6 +22,8 @@ type Rig = {
 	ToolKind: string?,
 	LastBeat: number,
 	Crawl: number?,
+	ActionKey: string?,
+	ActionT: number?,
 }
 
 local rigs: { [Model]: Rig } = {}
@@ -141,6 +143,84 @@ local DIG_FRAMES = {
 	{ DIG_CYCLE, DIG_READY },
 }
 
+-- Throw / heal / place (v92): timed, not looping. t = seconds since the server set ActionAt.
+-- The server releases the grenade at THROW_RELEASE (ItemService), so keep them in step.
+local THROW_RELEASE = 0.38
+local THROW_FRAMES = {
+	-- grenade at the chest in both hands
+	{ 0, { Waist = A(0, -0.1), Neck = A(0.2), RS = A(0.75, 0, -0.15), RE = A(1.0), LS = A(0.8, 0, 0.35), LE = A(1.0) } },
+	-- left hand yanks the pin out
+	{ 0.13, { Waist = A(0, -0.15), Neck = A(0.15), RS = A(0.8, 0, -0.1), RE = A(1.0), LS = A(0.6, 0, 0.85), LE = A(0.25) } },
+	-- wind-up: twist back, arm cocked behind the head, left arm points at the target
+	{ 0.3, {
+		Root = CFrame.new(0, -0.12, 0), Waist = A(0.2, -0.6), Neck = A(-0.1, 0.45),
+		RS = A(2.75, 0, -0.5), RE = A(1.55), RW = A(-0.3), LS = A(1.5, 0, 0.3), LE = A(0.1),
+		RH = A(-0.25), RK = A(-0.1), LH = A(0.4), LK = A(-0.35),
+	} },
+	-- release: whip through, arm extended forward and up
+	{ THROW_RELEASE, {
+		Root = CFrame.new(0, -0.2, 0), Waist = A(-0.25, 0.3), Neck = A(0.05, -0.2),
+		RS = A(2.0, 0, -0.1), RE = A(0.15), RW = A(0.4), LS = A(0.6, 0, 0.45), LE = A(0.4),
+		RH = A(-0.1), RK = A(-0.15), LH = A(0.5), LK = A(-0.45),
+	} },
+	-- follow-through
+	{ 0.56, {
+		Root = CFrame.new(0, -0.25, 0), Waist = A(-0.5, 0.5), Neck = A(0.2, -0.35),
+		RS = A(0.6, 0, 0.4), RE = A(0.35), LS = A(0.3, 0, 0.3), LE = A(0.55),
+		RH = A(0.15), RK = A(-0.35), LH = A(0.45), LK = A(-0.5),
+	} },
+	{ 0.85, {} },
+}
+
+local SYRINGE_FRAMES = {
+	{ 0, { Neck = A(0.15), RS = A(1.55, 0, -0.25), RE = A(1.7), RW = A(0.3), LS = A(0.25, 0, 0.2) } },
+	-- flick the needle
+	{ 0.28, { Neck = A(0.2), RS = A(1.65, 0, -0.2), RE = A(1.85), RW = A(-0.3), LS = A(0.25, 0, 0.2) } },
+	-- jab into the thigh
+	{ 0.45, {
+		Root = CFrame.new(0, -0.18, 0), Waist = A(-0.4, 0.25), Neck = A(0.5, 0.1),
+		RS = A(0.35, 0, 0.3), RE = A(0.45), RW = A(0.2), LS = A(0.4, 0, 0.35), LE = A(0.6),
+		RH = A(0.35), RK = A(-0.4), LH = A(-0.1),
+	} },
+	-- press the plunger
+	{ 0.8, {
+		Root = CFrame.new(0, -0.2, 0), Waist = A(-0.42, 0.25), Neck = A(0.5, 0.1),
+		RS = A(0.38, 0, 0.32), RE = A(0.5), RW = A(0.5), LS = A(0.4, 0, 0.35), LE = A(0.6),
+		RH = A(0.35), RK = A(-0.4), LH = A(-0.1),
+	} },
+	{ 1.05, {} },
+}
+
+local PLACE_CROUCH: Pose = {
+	Root = CFrame.new(0, -0.95, 0), Waist = A(-0.6), Neck = A(0.35),
+	RS = A(1.05, 0, -0.1), RE = A(0.55), LS = A(1.05, 0, 0.1), LE = A(0.55),
+	RH = A(1.15), RK = A(-1.65), LH = A(0.35), LK = A(-0.95),
+}
+local PLACE_FRAMES = {
+	{ 0, {} },
+	{ 0.3, PLACE_CROUCH },
+	{ 0.55, { Root = CFrame.new(0, -1, 0), Waist = A(-0.7), Neck = A(0.4), RS = A(0.75, 0, -0.1), RE = A(0.3), LS = A(0.75, 0, 0.1), LE = A(0.3), RH = A(1.2), RK = A(-1.7), LH = A(0.4), LK = A(-1.0) } },
+	{ 0.85, {} },
+}
+
+-- Bandage: left forearm up across the chest, right hand winds the roll around it, then a tug.
+local function bandagePose(t: number, total: number): Pose
+	local c = t * 9
+	local tug = smooth((t - (total - 0.35)) / 0.2)
+	local wrap: Pose = {
+		Root = CFrame.new(0, -0.1, 0), Waist = A(-0.15), Neck = A(0.45),
+		LS = A(1.25, 0, 0.55), LE = A(1.35),
+		RS = A(1.05 + math.sin(c) * 0.22, 0, -0.35 + math.cos(c) * 0.18), RE = A(1.2 + math.cos(c) * 0.2),
+		RW = A(math.sin(c) * 0.3),
+		RH = A(0.1), RK = A(-0.15), LH = A(0.1), LK = A(-0.15),
+	}
+	if tug > 0 then
+		wrap.RS = wrap.RS:Lerp(A(0.8, 0, -0.75), tug)
+		wrap.RE = wrap.RE:Lerp(A(0.55), tug)
+	end
+	return wrap
+end
+
 -- Props ---------------------------------------------------------------------------------------------
 
 local WOOD = Color3.fromRGB(120, 84, 52)
@@ -163,6 +243,13 @@ end
 
 -- Tools are built along -Z (the direction a held tool points out of the fist).
 local function buildTool(kind: string): Model
+	if string.sub(kind, 1, 5) == "Item:" then
+		-- the real item model (grenade, bandage roll, syringe, turret kit...)
+		local ItemModels = require(game:GetService("ReplicatedStorage").Shared.Modules.ItemModels)
+		local item = ItemModels.Build(string.sub(kind, 6))
+		item.Name = "PH_PoseTool"
+		return item
+	end
 	local m = Instance.new("Model")
 	m.Name = "PH_PoseTool"
 	local handle = prop(m, "Handle", Vector3.new(0.22, 0.22, 3.4), CFrame.new(0, 0, -1.2), WOOD, Enum.Material.Wood)
@@ -410,6 +497,7 @@ local function update(character: Model, dt: number)
 	local vehicle, seat = vehicleOf(hum)
 	local mode = if character:GetAttribute("Downed") then "Downed"
 		elseif action == "Mining" or action == "Digging" then action
+		elseif action == "Throwing" or action == "Healing" or action == "Placing" then action
 		elseif vehicle and seat and seat:IsA("VehicleSeat") then "Ride" -- passengers keep their arms free to shoot
 		elseif character:GetAttribute("Gliding") then "Glide"
 		else nil
@@ -427,9 +515,48 @@ local function update(character: Model, dt: number)
 		end
 	end
 	local active = mode ~= nil
-	rig.Weight = math.clamp(rig.Weight + (if active then dt * 6 else -dt * 5), 0, 1)
-	attachTool(character, rig, if active and (mode == "Mining" or mode == "Digging") then mode else nil)
-	setHeldItemHidden(character, active and (mode == "Mining" or mode == "Digging"))
+	local timed = mode == "Throwing" or mode == "Healing" or mode == "Placing"
+	rig.Weight = math.clamp(rig.Weight + (if active then dt * (if timed then 9 else 6) else -dt * 5), 0, 1)
+	local actionT = workspace:GetServerTimeNow() - (character:GetAttribute("ActionAt") or 0)
+	local actionItem = character:GetAttribute("ActionItem")
+	local toolKind = nil
+	if active and (mode == "Mining" or mode == "Digging") then
+		toolKind = mode
+	elseif timed and type(actionItem) == "string" then
+		-- the grenade leaves the hand at release; a placed item leaves it when it's set down
+		local holding = (mode == "Healing") or (mode == "Throwing" and actionT < THROW_RELEASE) or (mode == "Placing" and actionT < 0.55)
+		toolKind = if holding then "Item:" .. actionItem else nil
+	end
+	attachTool(character, rig, toolKind)
+	setHeldItemHidden(character, active and (mode == "Mining" or mode == "Digging" or timed))
+	-- one-shot sounds for the timed actions
+	if timed then
+		local key = tostring(character:GetAttribute("ActionAt"))
+		if rig.ActionKey ~= key then
+			rig.ActionKey = key
+			rig.ActionT = -1
+		end
+		local prevT = rig.ActionT or -1
+		rig.ActionT = actionT
+		local Sfx = require(script.Parent.SfxController)
+		local root = character:FindFirstChild("HumanoidRootPart") :: BasePart?
+		local function at(t: number): boolean
+			return prevT < t and actionT >= t
+		end
+		if root then
+			if mode == "Throwing" and at(0.1) then
+				Sfx.Fx("PinPull", root, 1, 1, 60)
+			elseif mode == "Healing" and actionItem == "Bandage" and at(0.05) then
+				Sfx.Fx("BandageWrap", root, 1, 1, 50)
+			elseif mode == "Healing" and actionItem == "Bandage" and at(1.0) then
+				Sfx.Fx("BandageWrap", root, 0.8, 1.15, 50)
+			elseif mode == "Healing" and actionItem ~= "Bandage" and at(0.45) then
+				Sfx.Fx("SyringeInject", root, 1, 1, 50)
+			elseif mode == "Placing" and at(0.45) then
+				Sfx.Fx("PlaceDown", root, 1, 1, 60)
+			end
+		end
+	end
 	if rig.Weight <= 0 then
 		rig.Mode = nil
 		return
@@ -487,6 +614,18 @@ local function update(character: Model, dt: number)
 		pose = downedPose(character, clock, rig, dt)
 	elseif m == "Glide" then
 		pose = glidePose(clock)
+	elseif m == "Throwing" then
+		pose = sample(THROW_FRAMES, math.clamp(actionT, 0, 0.85))
+	elseif m == "Healing" then
+		if actionItem == "Bandage" then
+			local Consumables = require(game:GetService("ReplicatedStorage").Shared.Config.Consumables)
+			local total = (Consumables.Bandage and Consumables.Bandage.UseTime) or 2
+			pose = bandagePose(math.max(0, actionT), total)
+		else
+			pose = sample(SYRINGE_FRAMES, math.clamp(actionT, 0, 1.05))
+		end
+	elseif m == "Placing" then
+		pose = sample(PLACE_FRAMES, math.clamp(actionT, 0, 0.85))
 	else
 		pose = {}
 	end

@@ -58,6 +58,13 @@ DEFS.SurveyPistol = {
 		b.Box(Vector3.new(0.1, 0.08, 0.08), at(0, 0.5, -1.0), DARK) -- front sight
 		b.Box(Vector3.new(0.22, 0.08, 0.08), at(0, 0.5, 0.12), DARK) -- rear sight
 		b.Cyl(0.08, 0.14, at(0, 0.32, -1.1), DARK)
+		for i = 0, 4 do
+			b.Box(Vector3.new(0.32, 0.22, 0.03), at(0, 0.33, 0.0 - i * 0.06), DARK) -- slide serrations
+		end
+		b.Box(Vector3.new(0.12, 0.16, 0.1), at(0, 0.46, 0.2) * CFrame.Angles(math.rad(-25), 0, 0), DARK) -- hammer
+		b.Box(Vector3.new(0.32, 0.08, 0.42), at(0, -0.56, 0.17), DARK) -- magazine base plate
+		b.Box(Vector3.new(0.18, 0.1, 0.12), at(0, 0.1, -0.85), ORANGE) -- light mount
+		b.Cyl(0.04, 0.2, at(0.16, 0.32, -0.2) * CFrame.Angles(0, math.rad(90), 0), STEEL, STEELMAT, 0.3) -- slide stop
 	end,
 }
 
@@ -73,6 +80,12 @@ DEFS.FlareRevolver = {
 		b.Cyl(0.12, 0.42, at(0, 0.32, -1.5), DARK)
 		b.Box(Vector3.new(0.07, 0.22, 0.32), at(0, -0.02, -0.2), DARK)
 		b.Box(Vector3.new(0.1, 0.18, 0.12), at(0, 0.48, 0.2) * CFrame.Angles(math.rad(-30), 0, 0), DARK) -- hammer
+		for k = 0, 5 do
+			b.Box(Vector3.new(0.05, 0.05, 0.53), at(0, 0.25, -0.35) * CFrame.Angles(0, 0, k * math.rad(60)) * CFrame.new(0, 0.26, 0), DARK) -- cylinder flutes
+		end
+		b.Cyl(0.06, 0.4, at(0, 0.25, -0.62), Color3.fromRGB(255, 90, 50), Enum.Material.Neon) -- flare rims glowing in the chambers
+		b.Cyl(0.45, 0.07, at(0, 0.08, -0.85), STEEL, STEELMAT, 0.2) -- ejector rod
+		b.Box(Vector3.new(0.05, 0.2, 0.3), at(0.16, -0.25, 0.12) * CFrame.Angles(math.rad(18), 0, 0), Color3.fromRGB(190, 150, 70), STEELMAT, 0.3) -- brass grip plate
 	end,
 }
 
@@ -93,6 +106,15 @@ DEFS.TranqRifle = {
 		b.Box(Vector3.new(0.08, 0.18, 0.12), at(0, 0.48, -0.2), DARK)
 		b.Box(Vector3.new(0.08, 0.18, 0.12), at(0, 0.48, -0.7), DARK)
 		b.Cyl(0.5, 0.2, at(0.18, 0.2, -0.5), Color3.fromRGB(200, 200, 210), STEELMAT, 0.2) -- CO2 canister
+		b.Cyl(0.3, 0.08, at(0.25, 0.3, 0.05) * CFrame.Angles(0, math.rad(90), 0), STEEL, STEELMAT, 0.3) -- bolt handle
+		b.Ball(Vector3.new(0.14, 0.14, 0.14), at(0.4, 0.3, 0.05), DARK)
+		-- dart magazine with darts visible
+		b.Box(Vector3.new(0.26, 0.4, 0.5), at(0, -0.15, -0.6), DARK)
+		for i = 0, 2 do
+			b.Box(Vector3.new(0.06, 0.06, 0.4), at(-0.06 + i * 0.06, 0.08, -0.6), Color3.fromRGB(90, 200, 255), Enum.Material.Neon)
+		end
+		b.Box(Vector3.new(0.1, 0.1, 0.1), at(0, -0.12, -1.8), DARK) -- sling swivel
+		b.Box(Vector3.new(0.1, 0.1, 0.1), at(0, -0.15, 1.1), DARK)
 	end,
 }
 
@@ -110,6 +132,13 @@ DEFS.HarpoonGun = {
 		b.Box(Vector3.new(0.5, 0.08, 0.15), at(0, 0.32, -3.05), STEEL, STEELMAT) -- barbs
 		b.Cyl(0.3, 0.6, at(0, 0.3, 0.25), DARK) -- reel
 		b.Cyl(0.6, 0.28, at(0.32, 0.05, 0.25), ORANGE, STEELMAT)
+		b.Box(Vector3.new(0.04, 0.04, 3.1), at(0.12, 0.36, -1.3), Color3.fromRGB(200, 190, 160), Enum.Material.Fabric) -- tether line to the reel
+		b.Cyl(0.6, 0.18, at(0, 0.7, -0.6), DARK, STEELMAT, 0.15) -- short scope
+		b.Box(Vector3.new(0.08, 0.2, 0.1), at(0, 0.56, -0.6), DARK)
+		b.Cyl(0.1, 0.16, at(-0.26, 0.3, -0.4) * CFrame.Angles(0, math.rad(90), 0), STEEL, STEELMAT, 0.3) -- pressure gauge
+		for i = 0, 2 do
+			b.Cyl(0.05, 0.54, at(0, 0.3, -0.2 - i * 0.45), DARK) -- tube bands
+		end
 	end,
 }
 
@@ -129,6 +158,13 @@ DEFS.ScatterBlaster = {
 		end
 		b.Box(Vector3.new(0.38, 0.1, 0.35), at(0, 0.02, -0.5), ORANGE) -- shell carrier
 		b.Box(Vector3.new(0.08, 0.1, 0.08), at(0, 0.52, -2.55), ORANGE) -- bead sight
+		b.Box(Vector3.new(0.3, 0.1, 1.3), at(0, 0.52, -1.75), DARK, STEELMAT) -- heat shield
+		for i = 0, 4 do
+			b.Box(Vector3.new(0.31, 0.11, 0.08), at(0, 0.52, -1.25 - i * 0.24), Color3.fromRGB(20, 20, 20)) -- shield holes
+		end
+		for i = 0, 3 do
+			b.Cyl(0.32, 0.12, at(0.22, 0.2, -0.05 - i * 0.12) * CFrame.Angles(0, math.rad(90), 0), Color3.fromRGB(200, 40, 40)) -- side saddle shells
+		end
 	end,
 }
 
@@ -145,6 +181,13 @@ DEFS.BolaLauncher = {
 		b.Box(Vector3.new(0.25, 0.5, 0.4), at(0, -0.1, -1.0), POLY) -- foregrip
 		b.Ball(Vector3.new(0.45, 0.45, 0.45), at(0, 0.38, -2.25), ORANGE)
 		b.Box(Vector3.new(0.4, 0.3, 0.5), at(0, 0.85, -0.6), DARK) -- sight box
+		b.Box(Vector3.new(0.3, 0.15, 0.06), at(0, 0.85, -0.87), Color3.fromRGB(120, 220, 255), Enum.Material.Neon) -- sight lens
+		-- the bola loaded in the mouth: two weights joined by cord
+		b.Ball(Vector3.new(0.3, 0.3, 0.3), at(-0.18, 0.42, -2.3), BONE, Enum.Material.Limestone)
+		b.Box(Vector3.new(0.36, 0.04, 0.04), at(0, 0.42, -2.3), Color3.fromRGB(200, 180, 140), Enum.Material.Fabric)
+		for i = 0, 2 do
+			b.Cyl(0.08, 0.8, at(0, 0.38, -0.6 - i * 0.5), ORANGE, STEELMAT) -- tube bands
+		end
 	end,
 }
 
@@ -165,6 +208,11 @@ DEFS.VolcanicRepeater = {
 		b.Box(Vector3.new(0.26, 0.9, 0.45), at(0, -0.3, -0.75) * CFrame.Angles(math.rad(12), 0, 0), Color3.fromRGB(255, 100, 20), Enum.Material.Neon) -- magma magazine
 		b.Box(Vector3.new(0.2, 0.25, 0.55), at(0, 0.55, -0.4), DARK) -- red dot
 		b.Box(Vector3.new(0.18, 0.4, 0.3), at(0, -0.1, -1.1), POLY) -- vertical foregrip
+		b.Box(Vector3.new(0.3, 0.08, 0.12), at(0.22, 0.3, 0.1), DARK) -- charging handle
+		for k = 0, 3 do
+			b.Box(Vector3.new(0.05, 0.05, 0.18), at(0, 0.3, -3.05) * CFrame.Angles(0, 0, k * math.rad(90)) * CFrame.new(0, 0.12, 0), DARK) -- flash hider prongs
+		end
+		b.Box(Vector3.new(0.1, 0.1, 0.06), at(0, 0.6, -0.65), Color3.fromRGB(255, 40, 30), Enum.Material.Neon) -- red dot
 	end,
 }
 
@@ -182,6 +230,10 @@ DEFS.SonicEmitter = {
 		b.Cyl(0.5, 0.3, at(0, 0.32, -1.6), DARK)
 		b.Box(Vector3.new(0.22, 0.4, 0.3), at(0, -0.1, -1.05), POLY)
 		b.Box(Vector3.new(0.3, 0.25, 0.9), at(0, 0.6, -0.5), Color3.fromRGB(80, 220, 255), Enum.Material.Neon, 0.4) -- power cell
+		b.Cyl(0.15, 1.15, at(0, 0.32, -2.15), STEEL, STEELMAT, 0.25) -- emitter dish rim
+		b.Cyl(0.05, 0.9, at(0, 0.32, -2.1), Color3.fromRGB(30, 34, 40)) -- dish face
+		b.Box(Vector3.new(0.05, 0.05, 1.0), at(0.22, 0.45, -1.0), Color3.fromRGB(255, 122, 26), Enum.Material.Fabric) -- power cable
+		b.Box(Vector3.new(0.05, 0.05, 1.0), at(-0.22, 0.45, -1.0), Color3.fromRGB(80, 220, 255), Enum.Material.Fabric)
 	end,
 }
 
@@ -203,6 +255,11 @@ DEFS.ChronoRifle = {
 		b.Box(Vector3.new(0.08, 0.2, 0.12), at(0, 0.5, -0.1), DARK)
 		b.Box(Vector3.new(0.08, 0.2, 0.12), at(0, 0.5, -0.9), DARK)
 		b.Box(Vector3.new(0.24, 0.6, 0.4), at(0, -0.2, -0.75), DARK) -- magazine
+		-- clock dial on the side of the receiver
+		b.Cyl(0.06, 0.42, at(0.2, 0.24, -0.45) * CFrame.Angles(0, math.rad(90), 0), Color3.fromRGB(220, 222, 230), STEELMAT, 0.3)
+		b.Cyl(0.07, 0.3, at(0.21, 0.24, -0.45) * CFrame.Angles(0, math.rad(90), 0), Color3.fromRGB(120, 200, 255), Enum.Material.Neon)
+		b.Box(Vector3.new(0.02, 0.12, 0.03), at(0.25, 0.28, -0.45), DARK) -- clock hand
+		b.Box(Vector3.new(0.02, 0.03, 0.1), at(0.25, 0.24, -0.48), DARK)
 	end,
 }
 
@@ -221,6 +278,12 @@ DEFS.BigGameExpress = {
 		b.Box(Vector3.new(0.12, 0.06, 2.5), at(0, 0.46, -1.95), DARK) -- rib
 		b.Box(Vector3.new(0.16, 0.12, 0.12), at(0, 0.52, -0.6), DARK) -- express sight
 		b.Box(Vector3.new(0.06, 0.1, 0.06), at(0, 0.52, -3.15), BONE) -- ivory bead
+		b.Box(Vector3.new(0.43, 0.2, 0.5), at(0, 0.22, -0.2), Color3.fromRGB(190, 150, 70), STEELMAT, 0.35).Size = Vector3.new(0.44, 0.16, 0.5) -- gold engraving panel
+		b.Box(Vector3.new(0.07, 0.22, 0.4), at(0, -0.02, -0.25), Color3.fromRGB(190, 150, 70), STEELMAT, 0.3) -- trigger guard
+		b.Box(Vector3.new(0.12, 0.1, 0.1), at(0, -0.12, -1.9), DARK) -- sling swivel
+		for _, x in { -0.1, 0.1 } do
+			b.Cyl(0.12, 0.2, at(x, 0.36, -3.25), DARK) -- muzzles
+		end
 	end,
 }
 
@@ -238,6 +301,10 @@ DEFS.AmberCannon = {
 		b.Cyl(0.3, 1.05, at(0, 0.42, -2.45), DARK)
 		b.Ball(Vector3.new(1.0, 1.0, 1.0), at(0, 1.1, -0.2), Color3.fromRGB(255, 150, 30), Enum.Material.Glass, 0.2) -- amber hopper
 		b.Box(Vector3.new(0.25, 0.55, 0.4), at(0, -0.2, -1.0), POLY) -- foregrip
+		b.Cyl(0.45, 0.2, at(0, 0.8, -0.2) * CFrame.Angles(math.rad(90), 0, 0), DARK, STEELMAT) -- hopper neck
+		b.Cyl(1.6, 0.12, at(0.45, 0.42, -1.0), Color3.fromRGB(190, 150, 70), STEELMAT, 0.3) -- pressure pipe
+		b.Cyl(0.1, 0.26, at(0.45, 0.6, -0.4) * CFrame.Angles(0, math.rad(90), 0), STEEL, STEELMAT, 0.3) -- gauge
+		b.Ball(Vector3.new(0.35, 0.35, 0.35), at(0, 0.42, -2.62), Color3.fromRGB(255, 150, 30), Enum.Material.Neon) -- loaded amber glow
 	end,
 }
 
@@ -251,6 +318,11 @@ DEFS.Machete = {
 		b.Box(Vector3.new(0.06, 0.45, 2.2), at(0, 0.05, -1.55), STEEL, STEELMAT, 0.3) -- blade
 		b.Wedge(Vector3.new(0.06, 0.45, 0.5), at(0, 0.05, -2.9) * CFrame.Angles(0, math.rad(180), 0), STEEL)
 		b.Box(Vector3.new(0.065, 0.08, 2.4), at(0, 0.26, -1.6), Color3.fromRGB(200, 204, 210), STEELMAT, 0.4) -- edge
+		for i = 0, 1 do
+			b.Cyl(0.3, 0.07, at(0, 0, 0.3 - i * 0.35) * CFrame.Angles(0, math.rad(90), 0), STEEL, STEELMAT, 0.3) -- handle rivets
+		end
+		b.Box(Vector3.new(0.08, 0.06, 1.6), at(0, -0.08, -1.4), DARK) -- fuller groove
+		b.Cyl(0.3, 0.06, at(0, -0.1, 0.65), Color3.fromRGB(255, 122, 26), Enum.Material.Fabric) -- lanyard loop
 	end,
 }
 
@@ -264,6 +336,13 @@ DEFS.BoneClub = {
 		for i = 0, 2 do
 			b.Wedge(Vector3.new(0.12, 0.35, 0.3), at(0, 0.4, -2.3 - i * 0.25), BONE, Enum.Material.Limestone) -- spikes
 		end
+		for i = 0, 2 do
+			b.Cyl(0.08, 0.36, at(0, 0, -0.2 + i * 0.25), Color3.fromRGB(140, 110, 70), Enum.Material.Fabric) -- grip bindings
+		end
+		for k = 0, 2 do
+			b.Wedge(Vector3.new(0.12, 0.3, 0.26), at(0, 0, -2.6) * CFrame.Angles(0, 0, math.rad(90 + k * 90)) * CFrame.new(0, 0.42, 0), BONE, Enum.Material.Limestone) -- more spikes
+		end
+		b.Cyl(0.1, 0.42, at(0, 0, -0.6), Color3.fromRGB(150, 30, 30), Enum.Material.Fabric) -- red wrap
 	end,
 }
 
@@ -276,6 +355,12 @@ DEFS.ObsidianSpear = {
 		b.Cyl(0.5, 0.26, at(0, 0, -3.6), DARK, Enum.Material.Fabric) -- binding
 		b.Wedge(Vector3.new(0.12, 0.45, 1.0), at(0, 0.11, -4.3) * CFrame.Angles(0, 0, 0), Color3.fromRGB(22, 18, 28), Enum.Material.Glass)
 		b.Wedge(Vector3.new(0.12, 0.45, 1.0), at(0, -0.11, -4.3) * CFrame.Angles(0, 0, math.pi), Color3.fromRGB(22, 18, 28), Enum.Material.Glass)
+		-- feathers + red tassel under the head
+		for i, a in { -25, 25 } do
+			b.Box(Vector3.new(0.04, 0.5, 0.18), at(0, -0.25, -3.5 - i * 0.05) * CFrame.Angles(0, 0, math.rad(a)), if i == 1 then Color3.fromRGB(220, 210, 190) else Color3.fromRGB(150, 40, 30), Enum.Material.Fabric)
+		end
+		b.Cyl(0.6, 0.24, at(0, 0, 0.5), DARK, Enum.Material.Fabric) -- grip wrap
+		b.Cyl(0.15, 0.24, at(0, 0, 1.75), Color3.fromRGB(22, 18, 28), Enum.Material.Glass) -- obsidian butt cap
 	end,
 }
 
@@ -286,6 +371,13 @@ DEFS.RaptorClaws = {
 		b.Box(Vector3.new(0.6, 0.55, 0.8), at(0, 0, 0), DARK, Enum.Material.Fabric)
 		for i, x in { -0.2, 0, 0.2 } do
 			b.Wedge(Vector3.new(0.1, 0.3, 1.5 + (if i == 2 then 0.3 else 0)), at(x, 0.05, -0.95) * CFrame.Angles(0.25, 0, 0), BONE)
+		end
+		b.Box(Vector3.new(0.65, 0.12, 0.5), at(0, 0.3, -0.05), Color3.fromRGB(58, 60, 64), STEELMAT, 0.1) -- back plate
+		for _, z in { 0.2, -0.25 } do
+			b.Box(Vector3.new(0.66, 0.6, 0.08), at(0, 0, z), Color3.fromRGB(110, 75, 45), Enum.Material.Fabric) -- straps
+		end
+		for _, x in { -0.2, 0, 0.2 } do
+			b.Ball(Vector3.new(0.14, 0.14, 0.14), at(x, 0.12, -0.4), STEEL, STEELMAT) -- knuckle studs
 		end
 	end,
 }
@@ -310,14 +402,312 @@ DEFS.DinoCall = {
 }
 DEFS.GrappleHook = {
 	Hold = "Pistol",
-	Muzzle = Vector3.new(0, 0.28, -1.8),
+	Muzzle = Vector3.new(0, 0.3, -2.05),
 	Foregrip = Vector3.new(-0.18, -0.15, 0.05),
 	Build = function(b)
-		b.Box(Vector3.new(0.3, 0.7, 0.4), at(0, -0.2, 0.1) * CFrame.Angles(math.rad(14), 0, 0), POLY)
-		b.Cyl(1.3, 0.42, at(0, 0.28, -0.7), ORANGE, STEELMAT)
-		b.Cyl(0.3, 0.6, at(0, 0.28, 0.1), DARK) -- winch
+		-- grip with finger grooves + trigger
+		b.Box(Vector3.new(0.3, 0.72, 0.4), at(0, -0.22, 0.12) * CFrame.Angles(math.rad(14), 0, 0), POLY)
+		for i = 0, 2 do
+			b.Box(Vector3.new(0.32, 0.05, 0.08), at(0, -0.05 - i * 0.18, -0.12 + i * 0.045), DARK)
+		end
+		b.Box(Vector3.new(0.07, 0.22, 0.34), at(0, 0.0, -0.22), DARK) -- trigger guard
+		-- launcher body: olive frame, orange pressure barrel with ribs
+		b.Box(Vector3.new(0.38, 0.34, 1.0), at(0, 0.22, -0.25), OLIVE, STEELMAT, 0.05)
+		b.Cyl(1.15, 0.36, at(0, 0.3, -1.15), ORANGE, STEELMAT)
+		for i = 0, 3 do
+			b.Cyl(0.06, 0.42, at(0, 0.3, -0.7 - i * 0.26), DARK, STEELMAT)
+		end
+		-- cable winch drum on the side with coiled cable + crank
+		b.Cyl(0.32, 0.62, at(0.24, 0.2, 0.1) * CFrame.Angles(0, math.rad(90), 0), GUNMETAL, STEELMAT, 0.1)
+		b.Cyl(0.26, 0.5, at(0.3, 0.2, 0.1) * CFrame.Angles(0, math.rad(90), 0), Color3.fromRGB(70, 66, 58), Enum.Material.Fabric) -- cable coil
+		b.Box(Vector3.new(0.06, 0.06, 0.32), at(0.46, 0.2, 0.22), STEEL, STEELMAT)
+		b.Ball(Vector3.new(0.12, 0.12, 0.12), at(0.46, 0.2, 0.38), ORANGE)
+		-- top sight rail + pressure gauge
+		b.Box(Vector3.new(0.16, 0.08, 0.8), at(0, 0.43, -0.4), DARK)
+		b.Cyl(0.08, 0.2, at(-0.24, 0.34, -0.15) * CFrame.Angles(0, math.rad(90), 0), STEEL, STEELMAT, 0.3)
+		b.Cyl(0.02, 0.16, at(-0.29, 0.34, -0.15) * CFrame.Angles(0, math.rad(90), 0), Color3.fromRGB(240, 240, 220))
+		-- the loaded claw at the muzzle
+		b.Cyl(0.3, 0.26, at(0, 0.3, -1.78), GUNMETAL, STEELMAT, 0.1)
 		for k = 0, 2 do
-			b.Box(Vector3.new(0.08, 0.08, 0.45), at(0, 0.28, -1.55) * CFrame.Angles(0, 0, k * math.rad(120)) * CFrame.new(0, 0.18, 0) * CFrame.Angles(-0.5, 0, 0), STEEL, STEELMAT)
+			local spin = at(0, 0.3, -1.85) * CFrame.Angles(0, 0, k * math.rad(120))
+			b.Box(Vector3.new(0.07, 0.07, 0.38), spin * CFrame.new(0, 0.14, -0.12) * CFrame.Angles(math.rad(30), 0, 0), STEEL, STEELMAT, 0.2)
+			b.Box(Vector3.new(0.07, 0.07, 0.18), spin * CFrame.new(0, 0.26, -0.3) * CFrame.Angles(math.rad(-45), 0, 0), Color3.fromRGB(200, 204, 210), STEELMAT, 0.3)
+		end
+	end,
+}
+
+-- Boss drops (v92) ----------------------------------------------------------------------------------------
+local BLOOD = Color3.fromRGB(150, 25, 25)
+local EMBER = Color3.fromRGB(255, 110, 30)
+local SHADOW = Color3.fromRGB(150, 70, 230)
+local TIDE = Color3.fromRGB(60, 230, 220)
+
+DEFS.TyrantCleaver = {
+	Hold = "Melee",
+	Muzzle = Vector3.new(0, 0.2, -3.2),
+	Build = function(b)
+		b.Cyl(1.0, 0.3, at(0, 0, 0.15), BLOOD, Enum.Material.Fabric) -- leather grip
+		for i = 0, 3 do
+			b.Cyl(0.05, 0.33, at(0, 0, -0.2 + i * 0.22), DARK)
+		end
+		b.Ball(Vector3.new(0.4, 0.4, 0.4), at(0, 0, 0.7), BONE, Enum.Material.Limestone) -- pommel knuckle
+		-- crossguard of teeth
+		b.Box(Vector3.new(0.9, 0.2, 0.22), at(0, 0, -0.4), Color3.fromRGB(50, 30, 28), STEELMAT)
+		for _, x in { -0.42, 0.42 } do
+			b.Wedge(Vector3.new(0.12, 0.35, 0.22), at(x, 0.2, -0.4), BONE, Enum.Material.Marble)
+		end
+		-- wide jawbone blade
+		b.Box(Vector3.new(0.12, 0.85, 2.4), at(0, 0.18, -1.7), Color3.fromRGB(60, 30, 28), Enum.Material.Basalt)
+		b.Wedge(Vector3.new(0.12, 0.85, 0.7), at(0, 0.18, -3.25) * CFrame.Angles(0, math.rad(180), 0), Color3.fromRGB(60, 30, 28), Enum.Material.Basalt)
+		b.Box(Vector3.new(0.13, 0.14, 2.6), at(0, -0.22, -1.8), Color3.fromRGB(210, 205, 200), STEELMAT, 0.3) -- cutting edge
+		b.Box(Vector3.new(0.135, 0.05, 2.3), at(0, 0.2, -1.7), Color3.fromRGB(255, 50, 40), Enum.Material.Neon) -- blood vein
+		-- the king's teeth along the spine
+		for i = 0, 5 do
+			b.Wedge(Vector3.new(0.1, 0.32, 0.24), at(0, 0.7, -0.75 - i * 0.42), BONE, Enum.Material.Marble)
+		end
+	end,
+}
+
+DEFS.QuakeMaul = {
+	Hold = "Melee",
+	Muzzle = Vector3.new(0, 0, -4.2),
+	Build = function(b)
+		b.Cyl(3.6, 0.26, at(0, 0, -1.4), GUNMETAL, STEELMAT, 0.1) -- haft
+		b.Cyl(1.0, 0.32, at(0, 0, 0.1), DARK, Enum.Material.Fabric) -- grip wrap
+		for i = 0, 2 do
+			b.Cyl(0.1, 0.34, at(0, 0, -1.0 - i * 0.6), Color3.fromRGB(190, 150, 70), STEELMAT, 0.2) -- brass bands
+		end
+		-- huge stone-and-iron head
+		b.Box(Vector3.new(1.7, 1.0, 1.0), at(0, 0, -3.6), Color3.fromRGB(110, 105, 120), Enum.Material.Slate)
+		b.Box(Vector3.new(1.75, 0.18, 1.05), at(0, 0.35, -3.6), Color3.fromRGB(70, 72, 76), STEELMAT, 0.1)
+		b.Box(Vector3.new(1.75, 0.18, 1.05), at(0, -0.35, -3.6), Color3.fromRGB(70, 72, 76), STEELMAT, 0.1)
+		for _, x in { -0.9, 0.9 } do
+			b.Box(Vector3.new(0.14, 0.8, 0.8), at(x, 0, -3.6), Color3.fromRGB(60, 62, 66), Enum.Material.DiamondPlate) -- striking faces
+		end
+		b.Box(Vector3.new(0.5, 0.5, 1.02), at(0, 0, -3.6), Color3.fromRGB(255, 120, 30), Enum.Material.Neon) -- glowing core seam
+		for _, x in { -0.55, 0.55 } do
+			for _, y in { -0.25, 0.25 } do
+				b.Ball(Vector3.new(0.14, 0.14, 0.14), at(x, y, -3.08), STEEL, STEELMAT) -- rivets
+			end
+		end
+	end,
+}
+
+DEFS.EmberLance = {
+	Hold = "Rifle",
+	Muzzle = Vector3.new(0, 0.32, -3.7),
+	Foregrip = Vector3.new(0, 0.02, -1.0),
+	Build = function(b)
+		stock(b, Color3.fromRGB(45, 32, 28), Enum.Material.Basalt)
+		pistolGrip(b, Color3.fromRGB(40, 30, 26))
+		b.Box(Vector3.new(0.38, 0.46, 1.7), at(0, 0.24, -0.45), Color3.fromRGB(55, 38, 32), Enum.Material.Basalt) -- receiver
+		b.Box(Vector3.new(0.4, 0.08, 1.5), at(0, 0.49, -0.45), EMBER, Enum.Material.Neon, 0) -- top seam
+		b.Box(Vector3.new(0.32, 0.3, 1.2), at(0, 0.16, -1.85), Color3.fromRGB(45, 32, 28), Enum.Material.Basalt) -- handguard
+		b.Cyl(1.9, 0.18, at(0, 0.32, -2.6), GUNMETAL, STEELMAT, 0.1) -- long barrel
+		for i = 0, 5 do
+			b.Cyl(0.06, 0.34, at(0, 0.32, -1.85 - i * 0.22), Color3.fromRGB(80, 40, 30), STEELMAT) -- heat fins
+		end
+		b.Cyl(0.35, 0.3, at(0, 0.32, -3.5), DARK, STEELMAT) -- muzzle brake
+		b.Box(Vector3.new(0.34, 0.1, 0.12), at(0, 0.32, -3.45), EMBER, Enum.Material.Neon)
+		-- ember crystal magazine
+		b.Box(Vector3.new(0.24, 0.7, 0.35), at(0, -0.25, -0.75) * CFrame.Angles(math.rad(10), 0, 0), EMBER, Enum.Material.Neon)
+		b.Box(Vector3.new(0.28, 0.12, 0.4), at(0, -0.62, -0.82), DARK)
+		-- long scope
+		b.Cyl(1.3, 0.24, at(0, 0.7, -0.45), DARK, STEELMAT, 0.15)
+		b.Cyl(0.12, 0.34, at(0, 0.7, -1.1), Color3.fromRGB(255, 160, 60), Enum.Material.Neon)
+		b.Box(Vector3.new(0.08, 0.2, 0.12), at(0, 0.54, -0.1), DARK)
+		b.Box(Vector3.new(0.08, 0.2, 0.12), at(0, 0.54, -0.8), DARK)
+		-- bipod legs folded under the handguard
+		for _, x in { -0.1, 0.1 } do
+			b.Box(Vector3.new(0.05, 0.05, 0.8), at(x, -0.02, -2.25), DARK, STEELMAT)
+		end
+	end,
+}
+
+DEFS.ShadowfangSMG = {
+	Hold = "Rifle",
+	Muzzle = Vector3.new(0, 0.28, -2.2),
+	Foregrip = Vector3.new(0, -0.15, -0.95),
+	Build = function(b)
+		-- folding wire stock
+		b.Box(Vector3.new(0.06, 0.06, 0.8), at(0.12, 0.25, 0.55), DARK, STEELMAT)
+		b.Box(Vector3.new(0.06, 0.06, 0.8), at(-0.12, 0.25, 0.55), DARK, STEELMAT)
+		b.Box(Vector3.new(0.3, 0.5, 0.1), at(0, 0.15, 0.95), DARK, STEELMAT)
+		pistolGrip(b, Color3.fromRGB(30, 26, 38))
+		b.Box(Vector3.new(0.34, 0.4, 1.3), at(0, 0.22, -0.4), Color3.fromRGB(35, 30, 45), STEELMAT, 0.08) -- receiver
+		b.Box(Vector3.new(0.36, 0.05, 1.2), at(0, 0.32, -0.4), SHADOW, Enum.Material.Neon) -- glowing side lines
+		b.Box(Vector3.new(0.2, 0.08, 0.9), at(0, 0.45, -0.4), DARK) -- rail
+		b.Cyl(0.9, 0.3, at(0, 0.28, -1.5), Color3.fromRGB(30, 26, 38), STEELMAT, 0.05) -- suppressor
+		for i = 0, 2 do
+			b.Cyl(0.05, 0.32, at(0, 0.28, -1.2 - i * 0.28), SHADOW, Enum.Material.Neon)
+		end
+		-- curved fang magazine
+		b.Wedge(Vector3.new(0.2, 0.9, 0.35), at(0, -0.4, -0.55) * CFrame.Angles(math.rad(165), 0, 0), BONE, Enum.Material.Marble)
+		b.Box(Vector3.new(0.18, 0.35, 0.3), at(0, -0.15, -0.95), POLY) -- foregrip
+		b.Box(Vector3.new(0.16, 0.16, 0.24), at(0, 0.55, -0.3), SHADOW, Enum.Material.Neon) -- holo sight
+	end,
+}
+
+DEFS.Tidebreaker = {
+	Hold = "Rifle",
+	Muzzle = Vector3.new(0, 0.34, -2.75),
+	Foregrip = Vector3.new(0, 0.05, -0.95),
+	Build = function(b)
+		stock(b, Color3.fromRGB(30, 60, 70))
+		pistolGrip(b, Color3.fromRGB(25, 50, 60))
+		b.Box(Vector3.new(0.44, 0.46, 1.0), at(0, 0.22, -0.25), Color3.fromRGB(40, 80, 90), STEELMAT, 0.15) -- receiver
+		for _, x in { -0.13, 0.13 } do
+			b.Cyl(1.9, 0.26, at(x, 0.34, -1.7), Color3.fromRGB(70, 80, 86), STEELMAT, 0.15) -- double barrel
+			b.Cyl(0.2, 0.32, at(x, 0.34, -2.6), DARK, STEELMAT)
+		end
+		b.Box(Vector3.new(0.5, 0.3, 0.9), at(0, 0.08, -1.2), Color3.fromRGB(30, 60, 70), Enum.Material.Slate) -- forend
+		-- glowing lure crystals
+		b.Box(Vector3.new(0.25, 0.25, 0.5), at(0, 0.62, -0.3) * CFrame.Angles(0, 0, math.rad(45)), TIDE, Enum.Material.Neon)
+		b.Ball(Vector3.new(0.3, 0.3, 0.3), at(0.27, 0.2, -0.3), TIDE, Enum.Material.Neon)
+		-- shell fins along the barrels
+		for i = 0, 2 do
+			b.Wedge(Vector3.new(0.08, 0.3, 0.35), at(0, 0.6, -1.0 - i * 0.45), Color3.fromRGB(230, 220, 200), Enum.Material.Marble)
+		end
+		b.Box(Vector3.new(0.42, 0.1, 0.4), at(0, 0.02, -0.55), TIDE, Enum.Material.Neon) -- shell carrier glow
+	end,
+}
+
+-- Throwables / heals / placeables (v92): each has its own look ---------------------------------------
+DEFS.Flashbang = {
+	Hold = "Gadget",
+	Muzzle = Vector3.new(0, 0, -0.6),
+	Build = function(b)
+		b.Cyl(0.85, 0.42, at(0, 0, -0.3) * CFrame.Angles(math.rad(90), 0, 0), Color3.fromRGB(225, 225, 220), STEELMAT, 0.1)
+		for i = 0, 3 do
+			b.Box(Vector3.new(0.44, 0.5, 0.06), at(0, 0.0, -0.3) * CFrame.Angles(0, i * math.rad(45), 0), DARK) -- vent slots
+		end
+		b.Cyl(0.1, 0.46, at(0, 0.35, -0.3) * CFrame.Angles(math.rad(90), 0, 0), Color3.fromRGB(255, 200, 40)) -- yellow band
+		b.Cyl(0.18, 0.3, at(0, 0.5, -0.3) * CFrame.Angles(math.rad(90), 0, 0), STEEL, STEELMAT, 0.2) -- fuse
+		b.Box(Vector3.new(0.08, 0.55, 0.1), at(0.2, 0.3, -0.3) * CFrame.Angles(0, 0, math.rad(-8)), STEEL, STEELMAT) -- spoon
+		b.Cyl(0.03, 0.24, at(-0.2, 0.56, -0.3), STEEL, STEELMAT) -- pin ring
+	end,
+}
+DEFS.SmokeBomb = {
+	Hold = "Gadget",
+	Muzzle = Vector3.new(0, 0, -0.6),
+	Build = function(b)
+		b.Cyl(0.95, 0.46, at(0, 0, -0.3) * CFrame.Angles(math.rad(90), 0, 0), Color3.fromRGB(90, 100, 80), STEELMAT, 0.05)
+		b.Cyl(0.14, 0.48, at(0, 0.28, -0.3) * CFrame.Angles(math.rad(90), 0, 0), Color3.fromRGB(220, 220, 220)) -- white band
+		b.Cyl(0.14, 0.48, at(0, -0.28, -0.3) * CFrame.Angles(math.rad(90), 0, 0), Color3.fromRGB(220, 220, 220))
+		for i = 0, 3 do
+			b.Cyl(0.06, 0.08, at(0, -0.49, -0.3) * CFrame.Angles(0, i * math.rad(90), 0) * CFrame.new(0.13, 0, 0) * CFrame.Angles(math.rad(90), 0, 0), DARK) -- bottom vent holes
+		end
+		b.Cyl(0.16, 0.3, at(0, 0.55, -0.3) * CFrame.Angles(math.rad(90), 0, 0), STEEL, STEELMAT, 0.2)
+		b.Box(Vector3.new(0.08, 0.6, 0.1), at(0.22, 0.3, -0.3), STEEL, STEELMAT)
+		b.Cyl(0.03, 0.24, at(-0.2, 0.6, -0.3), STEEL, STEELMAT)
+	end,
+}
+DEFS.TarGrenade = {
+	Hold = "Gadget",
+	Muzzle = Vector3.new(0, 0, -0.6),
+	Build = function(b)
+		b.Ball(Vector3.new(0.6, 0.6, 0.6), at(0, 0, -0.3), Color3.fromRGB(20, 16, 16), Enum.Material.Glass, 0.15) -- glass bulb of tar
+		b.Cyl(0.2, 0.34, at(0, 0.32, -0.3) * CFrame.Angles(math.rad(90), 0, 0), Color3.fromRGB(110, 80, 50), Enum.Material.Wood) -- cork neck
+		b.Cyl(0.12, 0.62, at(0, 0, -0.3) * CFrame.Angles(math.rad(90), 0, 0), Color3.fromRGB(120, 100, 70), Enum.Material.Fabric) -- twine band
+		b.Box(Vector3.new(0.05, 0.3, 0.05), at(0, 0.55, -0.3), Color3.fromRGB(200, 180, 140), Enum.Material.Fabric) -- wick
+		b.Ball(Vector3.new(0.1, 0.1, 0.1), at(0, 0.72, -0.3), ORANGE, Enum.Material.Neon)
+	end,
+}
+DEFS.Bandage = {
+	Hold = "Gadget",
+	Muzzle = Vector3.new(0, 0, -0.6),
+	Build = function(b)
+		b.Cyl(0.42, 0.55, at(0, 0, -0.3) * CFrame.Angles(0, math.rad(90), 0), Color3.fromRGB(240, 238, 228), Enum.Material.Fabric) -- roll
+		b.Cyl(0.44, 0.18, at(0, 0, -0.3) * CFrame.Angles(0, math.rad(90), 0), Color3.fromRGB(200, 196, 186), Enum.Material.Fabric) -- core
+		b.Box(Vector3.new(0.4, 0.03, 0.6), at(0, -0.26, -0.65), Color3.fromRGB(240, 238, 228), Enum.Material.Fabric) -- loose tail
+		b.Box(Vector3.new(0.12, 0.04, 0.3), at(0, -0.27, -0.85), Color3.fromRGB(220, 50, 50)) -- red cross stripe
+	end,
+}
+DEFS.MedSyringe = {
+	Hold = "Gadget",
+	Muzzle = Vector3.new(0, 0, -1.2),
+	Build = function(b)
+		b.Cyl(0.7, 0.2, at(0, 0, -0.45), Color3.fromRGB(230, 235, 240), Enum.Material.Glass, 0.1) -- barrel
+		b.Cyl(0.55, 0.14, at(0, 0, -0.45), Color3.fromRGB(230, 50, 60), Enum.Material.Neon) -- red serum
+		b.Cyl(0.06, 0.4, at(0, 0, -0.05), DARK) -- finger flange
+		b.Cyl(0.35, 0.06, at(0, 0, 0.15), Color3.fromRGB(200, 200, 205), STEELMAT) -- plunger rod
+		b.Cyl(0.05, 0.22, at(0, 0, 0.34), DARK) -- thumb pad
+		b.Cyl(0.35, 0.03, at(0, 0, -0.98), Color3.fromRGB(220, 225, 230), STEELMAT, 0.4) -- needle
+		b.Cyl(0.08, 0.1, at(0, 0, -0.82), ORANGE) -- hub
+	end,
+}
+DEFS.Adrenaline = {
+	Hold = "Gadget",
+	Muzzle = Vector3.new(0, 0, -0.9),
+	Build = function(b)
+		b.Cyl(0.9, 0.28, at(0, 0, -0.35), Color3.fromRGB(255, 200, 40), STEELMAT) -- auto-injector pen
+		b.Cyl(0.12, 0.3, at(0, 0, -0.85), ORANGE) -- tip cap
+		b.Cyl(0.2, 0.3, at(0, 0, 0.15), Color3.fromRGB(40, 140, 255)) -- safety cap
+		b.Box(Vector3.new(0.29, 0.06, 0.3), at(0, 0.1, -0.4), DARK) -- label
+	end,
+}
+DEFS.MeatBait = {
+	Hold = "Gadget",
+	Muzzle = Vector3.new(0, 0, -0.7),
+	Build = function(b)
+		b.Ball(Vector3.new(0.75, 0.55, 0.9), at(0, 0, -0.35), Color3.fromRGB(170, 50, 50), Enum.Material.SmoothPlastic)
+		b.Ball(Vector3.new(0.55, 0.35, 0.6), at(0.1, 0.18, -0.3), Color3.fromRGB(230, 200, 190), Enum.Material.SmoothPlastic) -- fat
+		b.Cyl(0.8, 0.14, at(0, 0.05, -0.35), BONE, Enum.Material.Limestone) -- bone
+		b.Ball(Vector3.new(0.2, 0.2, 0.2), at(0, 0.05, 0.05), BONE, Enum.Material.Limestone)
+		b.Ball(Vector3.new(0.2, 0.2, 0.2), at(0, 0.05, -0.75), BONE, Enum.Material.Limestone)
+	end,
+}
+DEFS.FernBundle = {
+	Hold = "Gadget",
+	Muzzle = Vector3.new(0, 0, -0.9),
+	Build = function(b)
+		for i = 0, 4 do
+			b.Box(Vector3.new(0.3, 0.04, 1.1), at((i - 2) * 0.08, 0.05, -0.55) * CFrame.Angles(math.rad(-8), math.rad((i - 2) * 9), 0), Color3.fromRGB(70, 150, 60), Enum.Material.Grass)
+		end
+		b.Cyl(0.15, 0.3, at(0, 0, -0.05), Color3.fromRGB(140, 110, 70), Enum.Material.Fabric) -- twine
+	end,
+}
+DEFS.TripwireSnare = {
+	Hold = "Gadget",
+	Muzzle = Vector3.new(0, 0, -0.7),
+	Build = function(b)
+		b.Cyl(0.18, 0.6, at(0, 0, -0.3) * CFrame.Angles(math.rad(90), 0, 0), Color3.fromRGB(140, 120, 90), Enum.Material.Fabric) -- coiled rope
+		b.Cyl(0.18, 0.42, at(0, 0.12, -0.3) * CFrame.Angles(math.rad(90), 0, 0), Color3.fromRGB(120, 100, 75), Enum.Material.Fabric)
+		b.Box(Vector3.new(0.08, 0.5, 0.08), at(0.32, 0.1, -0.3), WOOD, Enum.Material.Wood) -- stake
+		b.Wedge(Vector3.new(0.08, 0.16, 0.08), at(0.32, -0.2, -0.3) * CFrame.Angles(math.rad(180), 0, 0), STEEL, STEELMAT)
+	end,
+}
+DEFS.FencePost = {
+	-- folded shock rod: pole, coil and the orb, carried like a baton
+	Hold = "Gadget",
+	Muzzle = Vector3.new(0, 0, -1.9),
+	Build = function(b)
+		b.Cyl(1.8, 0.2, at(0, 0, -0.7), Color3.fromRGB(70, 72, 76), STEELMAT)
+		for i = 0, 2 do
+			b.Cyl(0.08, 0.36, at(0, 0, -0.55 - i * 0.1), Color3.fromRGB(235, 228, 210)) -- insulators
+		end
+		for i = 0, 4 do
+			b.Cyl(0.05, 0.3, at(0, 0, -1.25 - i * 0.07), Color3.fromRGB(190, 110, 60), Enum.Material.Metal) -- copper coil
+		end
+		b.Ball(Vector3.new(0.34, 0.34, 0.34), at(0, 0, -1.7), Color3.fromRGB(110, 220, 255), Enum.Material.Neon)
+		b.Box(Vector3.new(0.4, 0.35, 0.4), at(0, 0, 0.25), OLIVE, Enum.Material.CorrodedMetal) -- capacitor
+		b.Box(Vector3.new(0.42, 0.08, 0.42), at(0, 0.1, 0.25), Color3.fromRGB(240, 190, 40))
+	end,
+}
+DEFS.AutoTurret = {
+	-- folded turret in its carry case
+	Hold = "Gadget",
+	Muzzle = Vector3.new(0, 0.2, -1.0),
+	Build = function(b)
+		b.Box(Vector3.new(0.7, 0.55, 1.1), at(0, 0, -0.45), OLIVE, Enum.Material.CorrodedMetal) -- case
+		b.Box(Vector3.new(0.72, 0.08, 1.12), at(0, 0.1, -0.45), Color3.fromRGB(240, 190, 40)) -- hazard band
+		b.Box(Vector3.new(0.3, 0.1, 0.12), at(0, 0.34, -0.45), DARK) -- handle
+		for _, x in { -0.1, 0.1 } do
+			b.Cyl(0.6, 0.1, at(x, 0.12, -1.15), DARK, STEELMAT) -- barrel stubs poking out
+		end
+		b.Ball(Vector3.new(0.14, 0.14, 0.14), at(0.25, 0.2, -1.0), Color3.fromRGB(255, 50, 40), Enum.Material.Neon) -- sensor
+		for _, x in { -0.28, 0.28 } do
+			b.Box(Vector3.new(0.08, 0.5, 0.08), at(x, -0.15, 0.05) * CFrame.Angles(math.rad(25), 0, 0), DARK, STEELMAT) -- folded legs
 		end
 	end,
 }

@@ -80,6 +80,12 @@ local Audio = {
 			BolaLauncher = { Id = "70851649321506", Pitch = 1, Volume = 0.8, MaxSeconds = 1.6 },
 			SonicEmitter = { Id = "131848559180789", Pitch = 1, Volume = 0.8, MaxSeconds = 2, Restart = true },
 			AmberCannon = { Id = "70599989654197", Pitch = 1, Volume = 1, MaxSeconds = 3 },
+			-- boss drops (v92)
+			TyrantCleaver = { Id = "7118966167", Pitch = 0.78, Volume = 1, MaxSeconds = 1 },
+			QuakeMaul = { Id = "86787215839515", Pitch = 0.7, Volume = 1, MaxSeconds = 1.4 },
+			EmberLance = { Id = "118615484029122", Pitch = 0.82, Volume = 0.9, MaxSeconds = 1.6 },
+			ShadowfangSMG = { Id = "6224645687", Pitch = 1.1, Volume = 0.5, MaxSeconds = 0.35 },
+			Tidebreaker = { Id = "132711300701696", Pitch = 0.82, Volume = 1, MaxSeconds = 2 },
 			-- not player-held
 			AutoTurret = { Id = "5319503743", Pitch = 1.3, Volume = 0.4, MaxSeconds = 0.3 },
 			BaseTurret = { Id = "5319503743", Pitch = 1.15, Volume = 0.5, MaxSeconds = 0.35 }, -- outpost wall turrets
@@ -138,6 +144,28 @@ local Audio = {
 		SmokeHiss = { Id = "9116496074", Volume = 0.6 }, -- PSE pressure air release
 		TarSplat = { Id = "9120086770", Pitch = 0.7, Volume = 0.9, MaxSeconds = 1 },
 		SnareSnap = { Id = "9116702270", Pitch = 1.2, Volume = 0.8, MaxSeconds = 0.6 },
+		PinPull = { Id = "9114659833", Pitch = 1.1, Volume = 0.7, MaxSeconds = 0.5 }, -- grenade pin / spoon ping
+		GrenadeBounce = { Id = "9116537007", Volume = 0.6, MaxSeconds = 0.5 }, -- metal can hits the ground
+		-- heals / placing (v92)
+		BandageWrap = { Id = "9113836270", Volume = 0.55, MaxSeconds = 1 }, -- cloth wrap / rip
+		SyringeInject = { Id = "9116496074", Pitch = 1.8, Volume = 0.5, MaxSeconds = 0.4 }, -- short pressure hiss
+		Adrenaline = { Id = "9116496074", Pitch = 2.2, Volume = 0.55, MaxSeconds = 0.35 },
+		PlaceDown = { Id = "9119634730", Pitch = 1.6, Volume = 0.35, MaxSeconds = 0.5 }, -- kit set on the ground
+		BaitDrop = { Id = "9120086770", Pitch = 1.3, Volume = 0.6, MaxSeconds = 0.6 }, -- wet meat plop
+		SnareSet = { Id = "9116702270", Pitch = 0.85, Volume = 0.6, MaxSeconds = 0.5 },
+		-- deployables
+		TurretDeploy = { Id = "9118941667", Volume = 0.7, MaxSeconds = 1.6 }, -- servo motor whirr
+		ElectricZap = { Id = "9116275998", Volume = 0.6, MaxSeconds = 0.6 }, -- shock rod zaps a dino
+		ElectricHum = { Id = "9112823813", Volume = 0.25 }, -- shock rod idle buzz (looped)
+		-- grapple hook
+		GrappleFire = { Id = "109834909805935", Volume = 0.8, MaxSeconds = 1 },
+		GrappleLatch = { Id = "135577483608941", Volume = 0.8, MaxSeconds = 1 },
+		GrappleReel = { Id = "91159774426415", Volume = 0.45 }, -- winch (looped while pulling)
+		-- loot / crafting
+		Craft = { Id = "9118578917", Volume = 0.6, MaxSeconds = 1.5 },
+		ArmorEquip = { Id = "130560557198529", Volume = 0.6, MaxSeconds = 1.5 },
+		RareDrop = { Id = "132574644259001", Volume = 0.8 },
+		RareMaterial = { Id = "102917398394442", Pitch = 1.2, Volume = 0.5 },
 		-- melee
 		MeleeWhoosh = { Id = "5789211405", Volume = 0.7, MaxSeconds = 0.7 }, -- fast blade whoosh (pitched per weapon / combo step)
 		-- fossil excavation minigame

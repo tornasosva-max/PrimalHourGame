@@ -118,9 +118,336 @@ local function sphere(position: Vector3, radius: number, color: Color3, seconds:
 	return s
 end
 
+-- Thrown grenades (v92): the real item model arcs from the hand, spins, lands, bounces once,
+-- rolls to a stop and sits there (blinking / sputtering) until its fuse runs out.
+local function thrown(from: Vector3, data)
+	local to = data.To
+	local item = data.Item
+	if typeof(to) ~= "Vector3" or type(item) ~= "string" then
+		return
+	end
+	local cam = workspace.CurrentCamera
+	if cam and (cam.CFrame.Position - from).Magnitude > 400 then
+		return
+	end
+	local ItemModels = require(ReplicatedStorage.Shared.Modules.ItemModels)
+	local ok, model = pcall(ItemModels.Build, item)
+	if not ok or not model then
+		return
+	end
+	for _, p in model:GetDescendants() do
+		if p:IsA("BasePart") then
+			p.Anchored = true
+			p.CanCollide = false
+			p.CanQuery = false
+		end
+	end
+	model.Parent = folder
+	-- a faint trail behind it
+	local handle = model.PrimaryPart :: BasePart
+	local a0 = Instance.new("Attachment")
+	a0.Position = Vector3.new(0, 0.12, -0.3)
+	a0.Parent = handle
+	local a1 = Instance.new("Attachment")
+	a1.Position = Vector3.new(0, -0.12, -0.3)
+	a1.Parent = handle
+	local trail = Instance.new("Trail")
+	trail.Attachment0 = a0
+	trail.Attachment1 = a1
+	trail.Lifetime = 0.18
+	trail.Color = ColorSequence.new(Color3.fromRGB(255, 240, 210))
+	trail.Transparency = NumberSequence.new(0.5, 1)
+	trail.FaceCamera = true
+	trail.Parent = handle
+
+	local Sfx = require(script.Parent.SfxController)
+	local flight = math.max(0.2, data.Time or 0.6)
+	local fuse = data.Fuse or 0.3
+	local dist = (to - from).Magnitude
+	local arc = math.clamp(dist * 0.28, 2.5, 14)
+	local flat = Vector3.new(to.X - from.X, 0, to.Z - from.Z)
+	local dir = if flat.Magnitude > 0.01 then flat.Unit else Vector3.new(0, 0, -1)
+	local rest = to + dir * math.clamp(dist * 0.08, 0.6, 3) -- where it ends up after the bounce
+	local spinAxis = dir:Cross(Vector3.yAxis)
+	local start = os.clock()
+	local landed, bounced = false, false
+	local conn
+	local nextBlink = 0
+	conn = RunService.RenderStepped:Connect(function()
+		local t = os.clock() - start
+		local pos, rot
+		if t < flight then
+			local k = t / flight
+			pos = from:Lerp(to + Vector3.new(0, 0.25, 0), k) + Vector3.new(0, arc * 4 * k * (1 - k), 0)
+			rot = CFrame.fromAxisAngle(spinAxis, -t * 14)
+		else
+			if not landed then
+				landed = true
+				Sfx.Fx("GrenadeBounce", to, 1, 0.95 + math.random() * 0.1, 70)
+				-- dust puff where it hits
+				local puff = fxPart({ Shape = Enum.PartType.Ball, Size = Vector3.one * 0.6, CFrame = CFrame.new(to), Color = Color3.fromRGB(150, 135, 110), Material = Enum.Material.SmoothPlastic, Transparency = 0.4 })
+				TweenService:Create(puff, TweenInfo.new(0.35), { Size = Vector3.one * 2.4, Transparency = 1 }):Play()
+				Debris:AddItem(puff, 0.4)
+			end
+			local bt = t - flight
+			local bounceTime = 0.28
+			if bt < bounceTime then
+				local k = bt / bounceTime
+				pos = to:Lerp(rest, k) + Vector3.new(0, 0.25 + 1.1 * 4 * k * (1 - k), 0)
+				rot = CFrame.fromAxisAngle(spinAxis, -(flight + bt) * 10)
+			else
+				if not bounced then
+					bounced = true
+					Sfx.Fx("GrenadeBounce", rest, 0.55, 1.15, 50)
+				end
+				-- settle on its side and keep rolling a tiny bit
+				pos = rest + Vector3.new(0, 0.25, 0)
+				rot = CFrame.Angles(0, math.atan2(-dir.X, -dir.Z), 0) * CFrame.Angles(0, 0, math.rad(90))
+				-- fuse effects
+				if item == "Flashbang" and os.clock() >= nextBlink then
+					nextBlink = os.clock() + 0.15
+					local blink = fxPart({ Shape = Enum.PartType.Ball, Size = Vector3.one * 0.5, CFrame = CFrame.new(pos + Vector3.new(0, 0.35, 0)), Color = Color3.fromRGB(255, 60, 40), Transparency = 0.1 })
+					Debris:AddItem(blink, 0.06)
+				elseif item == "SmokeBomb" and os.clock() >= nextBlink then
+					nextBlink = os.clock() + 0.08
+					local puff = fxPart({ Shape = Enum.PartType.Ball, Size = Vector3.one * 0.5, CFrame = CFrame.new(pos + Vector3.new(0, 0.3, 0)), Color = Color3.fromRGB(200, 200, 200), Material = Enum.Material.SmoothPlastic, Transparency = 0.3 })
+					TweenService:Create(puff, TweenInfo.new(0.6), { Size = Vector3.one * 2.5, Transparency = 1, CFrame = puff.CFrame + Vector3.new(math.random() - 0.5, 1.5, math.random() - 0.5) }):Play()
+					Debris:AddItem(puff, 0.65)
+				end
+			end
+		end
+		model:PivotTo(CFrame.new(pos) * rot)
+		if t >= flight + math.max(fuse, 0.05) then
+			conn:Disconnect()
+			if item == "SmokeBomb" then
+				-- the canister stays a moment in the smoke
+				task.delay(4, function()
+					model:Destroy()
+				end)
+			else
+				model:Destroy()
+			end
+		end
+	end)
+end
+
+-- Heal landed: green crosses rise around the character and a "+70 HP" number pops.
+local function healed(position: Vector3, data)
+	local character = data.Character
+	local root = typeof(character) == "Instance" and character:FindFirstChild("HumanoidRootPart") :: BasePart?
+	local base = if root then root.Position else position
+	local ring = fxPart({ Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.2, 2, 2), CFrame = CFrame.new(base - Vector3.new(0, 2.6, 0)) * CFrame.Angles(0, 0, math.rad(90)), Color = Color3.fromRGB(90, 255, 140), Transparency = 0.35 })
+	TweenService:Create(ring, TweenInfo.new(0.6, Enum.EasingStyle.Quad), { Size = Vector3.new(0.2, 9, 9), Transparency = 1 }):Play()
+	Debris:AddItem(ring, 0.65)
+	for i = 1, 10 do
+		local a = i / 10 * math.pi * 2
+		local p0 = base + Vector3.new(math.cos(a) * 1.6, -1.5 + math.random() * 1.5, math.sin(a) * 1.6)
+		local cross = fxPart({ Size = Vector3.new(0.35, 0.12, 0.12), CFrame = CFrame.new(p0), Color = Color3.fromRGB(110, 255, 150), Transparency = 0.1 })
+		local bar = fxPart({ Size = Vector3.new(0.12, 0.35, 0.12), CFrame = CFrame.new(p0), Color = Color3.fromRGB(110, 255, 150), Transparency = 0.1 })
+		local rise = Vector3.new(0, 2.5 + math.random() * 1.5, 0)
+		TweenService:Create(cross, TweenInfo.new(0.9), { CFrame = cross.CFrame + rise, Transparency = 1 }):Play()
+		TweenService:Create(bar, TweenInfo.new(0.9), { CFrame = bar.CFrame + rise, Transparency = 1 }):Play()
+		Debris:AddItem(cross, 0.95)
+		Debris:AddItem(bar, 0.95)
+	end
+	if root and type(data.Amount) == "number" and data.Amount > 0 then
+		local bb = Instance.new("BillboardGui")
+		bb.Size = UDim2.fromOffset(120, 40)
+		bb.StudsOffset = Vector3.new(0, 3.2, 0)
+		bb.AlwaysOnTop = true
+		bb.Adornee = root
+		bb.Parent = folder
+		local label = Instance.new("TextLabel")
+		label.BackgroundTransparency = 1
+		label.Size = UDim2.fromScale(1, 1)
+		label.Text = `+{data.Amount} HP`
+		label.TextColor3 = Color3.fromRGB(120, 255, 150)
+		label.TextStrokeTransparency = 0.3
+		label.TextScaled = true
+		label.Font = Enum.Font.GothamBlack
+		label.Parent = bb
+		TweenService:Create(bb, TweenInfo.new(1.1), { StudsOffset = Vector3.new(0, 5, 0) }):Play()
+		TweenService:Create(label, TweenInfo.new(1.1, Enum.EasingStyle.Quad, Enum.EasingDirection.In), { TextTransparency = 1, TextStrokeTransparency = 1 }):Play()
+		Debris:AddItem(bb, 1.15)
+	end
+end
+
+-- Grapple hook (v92): a three-pronged claw flies out on a braided cable, bites into the surface
+-- with sparks, the winch reels you in, then the claw snaps back. Drawn on every client (the
+-- firing player draws it locally, others get it relayed through the server).
+-- Returns the time until the claw latches (the pull starts then).
+local function buildClaw(): Model
+	local m = Instance.new("Model")
+	m.Name = "GrappleClaw"
+	local function part(size: Vector3, cf: CFrame, color: Color3, shape: Enum.PartType?): BasePart
+		local p = Instance.new("Part")
+		p.Size = size
+		p.CFrame = cf
+		p.Color = color
+		p.Material = Enum.Material.SmoothPlastic
+		p.MaterialVariant = "PH_GunMetal"
+		p.Anchored = true
+		p.CanCollide = false
+		p.CanQuery = false
+		p.CanTouch = false
+		p.CastShadow = false
+		if shape then
+			p.Shape = shape
+		end
+		p.Parent = m
+		return p
+	end
+	-- built pointing along -Z
+	local hub = part(Vector3.new(0.5, 0.32, 0.32), CFrame.Angles(0, math.rad(90), 0), Color3.fromRGB(60, 62, 66), Enum.PartType.Cylinder)
+	m.PrimaryPart = hub
+	part(Vector3.new(0.18, 0.18, 0.7), CFrame.new(0, 0, -0.45), Color3.fromRGB(140, 144, 150))
+	part(Vector3.new(0.22, 0.22, 0.22), CFrame.new(0, 0, 0.3), Color3.fromRGB(255, 122, 26), Enum.PartType.Ball) -- cable eye
+	for k = 0, 2 do
+		local spin = CFrame.Angles(0, 0, k * math.rad(120))
+		part(Vector3.new(0.1, 0.1, 0.55), spin * CFrame.new(0, 0.22, -0.35) * CFrame.Angles(math.rad(35), 0, 0), Color3.fromRGB(150, 155, 160))
+		part(Vector3.new(0.1, 0.1, 0.3), spin * CFrame.new(0, 0.42, -0.6) * CFrame.Angles(math.rad(-40), 0, 0), Color3.fromRGB(190, 195, 200))
+	end
+	return m
+end
+
+function CombatFx.Grapple(character: Model, target: Vector3, pullTime: number): number
+	local Sfx = require(script.Parent.SfxController)
+	local held = character:FindFirstChild("HeldItem")
+	local muzzleAtt = held and held.PrimaryPart and held.PrimaryPart:FindFirstChild("Muzzle") :: Attachment?
+	local hand = character:FindFirstChild("RightHand") :: BasePart?
+	local root = character:FindFirstChild("HumanoidRootPart") :: BasePart?
+	local from = if muzzleAtt then muzzleAtt.WorldPosition elseif hand then hand.Position else target
+	local dist = (target - from).Magnitude
+	local travel = math.clamp(dist / 240, 0.06, 0.4)
+
+	local claw = buildClaw()
+	claw:PivotTo(CFrame.lookAt(from, target))
+	claw.Parent = folder
+	local clawAtt = Instance.new("Attachment")
+	clawAtt.Position = Vector3.new(0, 0, 0.3)
+	clawAtt.Parent = claw.PrimaryPart
+	-- the rope starts at the gun's muzzle (or the hand)
+	local startAtt = muzzleAtt
+	local tempAtt: Attachment? = nil
+	if not startAtt and hand then
+		tempAtt = Instance.new("Attachment")
+		tempAtt.Parent = hand
+		startAtt = tempAtt
+	end
+	local rope = Instance.new("Beam")
+	rope.Attachment0 = startAtt
+	rope.Attachment1 = clawAtt
+	rope.Width0 = 0.12
+	rope.Width1 = 0.12
+	rope.Segments = 24
+	rope.FaceCamera = true
+	rope.LightInfluence = 1
+	rope.Color = ColorSequence.new(Color3.fromRGB(70, 66, 58))
+	rope.Transparency = NumberSequence.new(0)
+	rope.Parent = claw.PrimaryPart
+	Sfx.Fx("GrappleFire", from, 1, 1, 120)
+
+	local start = os.clock()
+	local latched = false
+	local reel: Sound? = nil
+	local conn
+	conn = RunService.RenderStepped:Connect(function()
+		local t = os.clock() - start
+		local fromNow = if startAtt and startAtt.Parent then startAtt.WorldPosition else from
+		if t < travel then
+			local k = t / travel
+			local p = fromNow:Lerp(target, k)
+			claw:PivotTo(CFrame.lookAt(p, p + (target - fromNow)) * CFrame.Angles(0, 0, t * 25))
+			-- the cable whips out with a little sag
+			rope.CurveSize0 = -2 * (1 - k)
+			rope.CurveSize1 = 2 * (1 - k)
+		elseif t < travel + pullTime then
+			if not latched then
+				latched = true
+				claw:PivotTo(CFrame.lookAt(target - (target - fromNow).Unit * 0.3, target + (target - fromNow).Unit))
+				rope.CurveSize0, rope.CurveSize1 = 0, 0
+				Sfx.Fx("GrappleLatch", target, 1, 1, 140)
+				for _ = 1, 10 do
+					local s = fxPart({ Size = Vector3.new(0.08, 0.08, 0.5), CFrame = CFrame.lookAt(target, target + Vector3.new(math.random() - 0.5, math.random(), math.random() - 0.5)), Color = Color3.fromRGB(255, 200, 90) })
+					TweenService:Create(s, TweenInfo.new(0.25), { CFrame = s.CFrame * CFrame.new(0, 0, -2.5), Transparency = 1 }):Play()
+					Debris:AddItem(s, 0.3)
+				end
+				local dust = fxPart({ Shape = Enum.PartType.Ball, Size = Vector3.one, CFrame = CFrame.new(target), Color = Color3.fromRGB(150, 140, 120), Material = Enum.Material.SmoothPlastic, Transparency = 0.4 })
+				TweenService:Create(dust, TweenInfo.new(0.4), { Size = Vector3.one * 3, Transparency = 1 }):Play()
+				Debris:AddItem(dust, 0.45)
+				-- winch whirr while reeling in
+				local def = require(ReplicatedStorage.Shared.Config.Audio).Fx.GrappleReel
+				if root and def and def.Id ~= "" then
+					local s = Instance.new("Sound")
+					s.SoundId = "rbxassetid://" .. def.Id
+					s.Volume = def.Volume or 0.5
+					s.PlaybackSpeed = def.Pitch or 1
+					s.Looped = true
+					s.RollOffMaxDistance = 90
+					s.Parent = root
+					s:Play()
+					reel = s
+				end
+			end
+			-- taut cable vibrates a touch
+			local wob = math.sin(t * 60) * 0.15
+			rope.CurveSize0, rope.CurveSize1 = wob, -wob
+		else
+			-- release: the claw snaps back to the gun
+			local back = (t - travel - pullTime) / 0.15
+			if reel then
+				reel:Destroy()
+				reel = nil
+			end
+			if back >= 1 then
+				conn:Disconnect()
+				claw:Destroy()
+				if tempAtt then
+					tempAtt:Destroy()
+				end
+				return
+			end
+			local p = target:Lerp(fromNow, back)
+			claw:PivotTo(CFrame.lookAt(p, p + (target - fromNow)))
+		end
+	end)
+	return travel
+end
+
 function CombatFx.Item(kind: string, position: Vector3, data)
 	data = data or {}
-	if kind == "ScanPulse" then
+	if kind == "Grapple" then
+		local who = data.Player
+		if typeof(who) == "Instance" and who ~= Players.LocalPlayer and who:IsA("Player") and who.Character and typeof(data.To) == "Vector3" then
+			CombatFx.Grapple(who.Character, data.To, data.Pull or 1)
+		end
+	elseif kind == "Zap" and type(data.To) == "table" then
+		-- jagged lightning from the shock rod's orb to everything it hits
+		for _, to in data.To do
+			if typeof(to) == "Vector3" then
+				local points = { position }
+				local n = 6
+				for i = 1, n - 1 do
+					local p = position:Lerp(to, i / n)
+					table.insert(points, p + Vector3.new(math.random() - 0.5, math.random() - 0.5, math.random() - 0.5) * 1.6)
+				end
+				table.insert(points, to)
+				for i = 1, #points - 1 do
+					local a, b = points[i], points[i + 1]
+					local seg = fxPart({ Size = Vector3.new(0.14, 0.14, (b - a).Magnitude), CFrame = CFrame.lookAt((a + b) / 2, b), Color = Color3.fromRGB(170, 235, 255), Transparency = 0 })
+					TweenService:Create(seg, TweenInfo.new(0.15), { Transparency = 1 }):Play()
+					Debris:AddItem(seg, 0.16)
+				end
+				local flash = fxPart({ Shape = Enum.PartType.Ball, Size = Vector3.one * 1.2, CFrame = CFrame.new(to), Color = Color3.fromRGB(150, 230, 255), Transparency = 0.3 })
+				TweenService:Create(flash, TweenInfo.new(0.2), { Size = Vector3.one * 3, Transparency = 1 }):Play()
+				Debris:AddItem(flash, 0.22)
+			end
+		end
+	elseif kind == "Thrown" then
+		thrown(position, data)
+	elseif kind == "Healed" then
+		healed(position, data)
+	elseif kind == "ScanPulse" then
 		local ring = fxPart({ Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.3, 2, 2), CFrame = CFrame.new(position) * CFrame.Angles(0, 0, math.rad(90)), Color = Color3.fromRGB(60, 255, 140), Transparency = 0.4 })
 		TweenService:Create(ring, TweenInfo.new(1.2, Enum.EasingStyle.Quad), { Size = Vector3.new(0.3, data.Radius * 2, data.Radius * 2), Transparency = 1 }):Play()
 		Debris:AddItem(ring, 1.3)
@@ -141,6 +468,14 @@ function CombatFx.Item(kind: string, position: Vector3, data)
 		end
 	elseif kind == "Flash" then
 		sphere(position, data.Radius or 20, Color3.new(1, 1, 1), 0.15, Enum.Material.Neon)
+		local core = fxPart({ Shape = Enum.PartType.Ball, Size = Vector3.one * 2, CFrame = CFrame.new(position + Vector3.new(0, 0.5, 0)), Color = Color3.new(1, 1, 1), Transparency = 0 })
+		local light = Instance.new("PointLight")
+		light.Range = 60
+		light.Brightness = 12
+		light.Parent = core
+		TweenService:Create(light, TweenInfo.new(0.5), { Brightness = 0 }):Play()
+		TweenService:Create(core, TweenInfo.new(0.5), { Transparency = 1, Size = Vector3.one * 6 }):Play()
+		Debris:AddItem(core, 0.55)
 		local cam = workspace.CurrentCamera
 		local dist = (cam.CFrame.Position - position).Magnitude
 		if dist < (data.Radius or 20) * 1.5 then
@@ -154,6 +489,28 @@ function CombatFx.Item(kind: string, position: Vector3, data)
 				TweenService:Create(white, TweenInfo.new(1.2), { BackgroundTransparency = 1 }):Play()
 				Debris:AddItem(white, 1.3)
 			end
+		end
+	elseif kind == "TarSplat" then
+		-- glossy black splash + flying droplets
+		local disc = fxPart({ Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.15, 1, 1), CFrame = CFrame.new(position + Vector3.new(0, 0.1, 0)) * CFrame.Angles(0, 0, math.rad(90)), Color = Color3.fromRGB(18, 14, 14), Material = Enum.Material.Glass, Transparency = 0 })
+		TweenService:Create(disc, TweenInfo.new(0.25, Enum.EasingStyle.Back), { Size = Vector3.new(0.15, 9, 9) }):Play()
+		task.delay(2.5, function()
+			TweenService:Create(disc, TweenInfo.new(1), { Transparency = 1 }):Play()
+			Debris:AddItem(disc, 1.05)
+		end)
+		for _ = 1, 10 do
+			local drop = Instance.new("Part")
+			drop.Shape = Enum.PartType.Ball
+			drop.Size = Vector3.one * (0.25 + math.random() * 0.3)
+			drop.Color = Color3.fromRGB(20, 16, 16)
+			drop.Material = Enum.Material.Glass
+			drop.CanCollide = false
+			drop.CanQuery = false
+			drop.CanTouch = false
+			drop.CFrame = CFrame.new(position + Vector3.new(0, 0.5, 0))
+			drop.AssemblyLinearVelocity = Vector3.new((math.random() - 0.5) * 30, 12 + math.random() * 10, (math.random() - 0.5) * 30)
+			drop.Parent = folder
+			Debris:AddItem(drop, 0.9)
 		end
 	elseif kind == "Call" or kind == "SnareTrip" then
 		sphere(position, 4, Color3.fromRGB(255, 200, 80), 0.4, Enum.Material.Neon)

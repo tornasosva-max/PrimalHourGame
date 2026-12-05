@@ -21,6 +21,10 @@ return {
 
 	Vehicles = {}, -- [id] = { Paint = "Olive", Decal = "" }
 
+	-- Crafting (v92, Config.Loot): materials from kills / fossils / amber / bosses, and armour
+	Materials = {}, -- [materialId] = count
+	Armor = { Owned = {}, Equipped = "" }, -- Owned[armorId] = true
+
 	-- Backpacks (Config.Backpacks): owned packs and the one you wear
 	Backpacks = { FieldSatchel = true },
 	Backpack = "FieldSatchel",

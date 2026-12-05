@@ -697,6 +697,7 @@ local LAUNCH = {
 	{ App = "Map", Label = "MAP", Key = "M", Icon = "ScanRadius" },
 	{ App = "Skills", Label = "SKILLS", Key = "T", Icon = "XPGain" },
 	{ App = "Gear", Label = "GEAR", Key = "T", Icon = "GadgetCooldown" },
+	{ App = "Inventory", Label = "ITEMS", Key = "I", Icon = "DamageReduction" },
 	{ App = "Quests", Label = "QUESTS", Key = "T", Icon = "CaptureCredits", Dot = "StreakClaimable" },
 	{ App = "Store", Label = "STORE", Key = "T", Icon = "KillCredits" },
 }

@@ -114,6 +114,43 @@ local Weapons = {
 		Effects = { "Encase" },
 		TierV = "Fossilize: shattering a kill drops +1 Fossil Shard.",
 	},
+
+	-- Boss drops (v92): never sold. Low chance from night bosses (Config.Loot.BossWeapons). --------
+	TyrantCleaver = {
+		Name = "Tyrant Cleaver", Category = "Melee", Mode = "Melee", Rarity = "Mythic", Cost = 0, BossDrop = "The Red King", Short = "TYR",
+		Role = "A blade carved from the Red King's jaw. Heavy swings that bleed and stagger.",
+		Stats = { Damage = 48, SwingTime = 0.6, Range = 10, Stagger = 0.8, BleedDps = 10, BleedTime = 5 },
+		Effects = { "Bleed", "Stagger" },
+		TierV = "Regicide: hits on bosses bleed twice as hard.",
+	},
+	QuakeMaul = {
+		Name = "Quake Maul", Category = "Melee", Mode = "Melee", Rarity = "Mythic", Cost = 0, BossDrop = "Hollow Colossus / Iron Matriarch", Short = "QKM",
+		Role = "A slab of armour on a pole. Every swing knocks dinos back and staggers them.",
+		Stats = { Damage = 70, SwingTime = 1.0, Range = 11, Stagger = 1.6, Knockback = 55 },
+		Effects = { "Stagger", "Knockback" },
+		TierV = "Aftershock: knocked-back dinos take +15% damage for 3 s.",
+	},
+	EmberLance = {
+		Name = "Ember Lance", Category = "Ranged", Mode = "Hitscan", Rarity = "Mythic", Cost = 0, BossDrop = "Ash Tyrant / Ashborn Warlord", Short = "EMB",
+		Role = "Marksman rifle firing molten rounds. Sets targets on fire and leaves burning patches.",
+		Stats = { Damage = 75, FireRate = 1.4, Magazine = 6, Reload = 2.3, Range = 340, BurnDps = 10, BurnTime = 5, PatchDps = 10, PatchTime = 3, Spread = 0.08, Recoil = 4 },
+		Effects = { "Burn", "Patch" },
+		TierV = "Wildfire: burning targets spread fire to dinos near them.",
+	},
+	ShadowfangSMG = {
+		Name = "Shadowfang SMG", Category = "Ranged", Mode = "Hitscan", Rarity = "Mythic", Cost = 0, BossDrop = "Shadowback Alpha / Wraith Queen", Short = "SHF", Automatic = true,
+		Role = "Very fast automatic fire. Every hit makes the target bleed.",
+		Stats = { Damage = 9, FireRate = 13, Magazine = 40, Reload = 1.7, Range = 180, BleedDps = 4, BleedTime = 3, Spread = 1.6, Recoil = 0.6 },
+		Effects = { "Bleed" },
+		TierV = "Night Stalker: +20% damage at night.",
+	},
+	Tidebreaker = {
+		Name = "Tidebreaker", Category = "Ranged", Mode = "Hitscan", Rarity = "Mythic", Cost = 0, BossDrop = "Glowjaw Leviathan", Short = "TDB",
+		Role = "Crystal-charged shotgun. Huge close-range burst that blasts dinos back.",
+		Stats = { Damage = 14, Pellets = 10, Spread = 6, FireRate = 1.1, Magazine = 5, Reload = 2.6, Range = 55, Knockback = 70, Stagger = 0.8, Recoil = 7 },
+		Effects = { "Knockback", "Stagger" },
+		TierV = "Riptide: knockback pulls a second wave of pellets.",
+	},
 }
 
 -- Amber upgrade costs and per-tier bonuses (applied on top of base Stats).

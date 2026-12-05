@@ -345,11 +345,25 @@ local function onItemFx(kind: string, position: any, data: any)
 		local def = type(item) == "string" and require(Shared.Config.Consumables)[item]
 		if def and def.Thrown then
 			Fx("Throw", position, 1, 1, 80)
-		elseif def and (def.Heal or item == "Adrenaline") then
-			Fx("Heal", position, 1, 1, 60)
+		elseif item == "Adrenaline" then
+			Fx("Adrenaline", position, 1, 1, 60)
 		elseif def and def.Placed then
-			Fx("DoorClose", position, 0.6, 1.3, 60)
+			if item == "AutoTurret" then
+				Fx("TurretDeploy", position, 1, 1, 90)
+			elseif item == "FencePost" then
+				Fx("ElectricZap", position, 1, 1, 90)
+			elseif item == "MeatBait" or item == "FernBundle" then
+				Fx("BaitDrop", position, 1, 1, 50)
+			else
+				Fx("SnareSet", position, 1, 1, 60)
+			end
 		end
+	elseif kind == "Zap" then
+		Fx("ElectricZap", position, 1, 0.9 + math.random() * 0.2, 90)
+	elseif kind == "Healed" then
+		Fx("Heal", position, 1, 1, 60)
+	elseif kind == "Crafted" then
+		Fx("Craft", nil, 1, 1)
 	elseif kind == "DinoAbility" then
 		local k = data.Kind
 		local model = data.Model

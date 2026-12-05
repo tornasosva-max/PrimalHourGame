@@ -264,7 +264,32 @@ function SkillsApp.RenderTree()
 	header.Text = if entry
 		then `{string.upper(def.Name)}  ·  LEVEL {entry.Level}  ·  {entry.Points} SKILL POINT{if entry.Points == 1 then "" else "S"}`
 		else `{string.upper(def.Name)}  ·  NOT UNLOCKED`
-	local W = canvas.AbsoluteSize.X
+	-- The tree is drawn on a fixed-size board that is centred in the canvas and scaled to fit it.
+	-- (canvas.AbsoluteSize already includes the tablet's UIScale, so laying nodes out in it
+	-- directly pushed the tree off-centre and out of the clipped area, where nothing could be
+	-- clicked.)
+	local BW, BH = 540, 470
+	local inherited = 1
+	local p: Instance? = canvas
+	while p do
+		local s = p:FindFirstChildOfClass("UIScale")
+		if s then
+			inherited *= s.Scale
+		end
+		p = p.Parent
+	end
+	local logical = canvas.AbsoluteSize / math.max(inherited, 0.01)
+	local board = Instance.new("Frame")
+	board.Name = "Board"
+	board.BackgroundTransparency = 1
+	board.AnchorPoint = Vector2.new(0.5, 0.5)
+	board.Position = UDim2.fromScale(0.5, 0.5)
+	board.Size = UDim2.fromOffset(BW, BH)
+	board.Parent = canvas
+	local fit = Instance.new("UIScale")
+	fit.Scale = math.clamp(math.min((logical.X - 12) / BW, (logical.Y - 8) / BH), 0.3, 1.4)
+	fit.Parent = board
+	local W = BW
 	local cx = W / 2
 	local top = Vector2.new(cx, 46)
 	-- class emblem
@@ -274,7 +299,7 @@ function SkillsApp.RenderTree()
 	emblem.Position = UDim2.fromOffset(top.X, top.Y)
 	emblem.Size = UDim2.fromOffset(84, 84)
 	emblem.ZIndex = 3
-	emblem.Parent = canvas
+	emblem.Parent = board
 	Icons.ClassImage(emblem, classId)
 	emblem.Activated:Connect(function()
 		selected = ""
@@ -294,17 +319,17 @@ function SkillsApp.RenderTree()
 		local prev = top
 		local prevLit = entry ~= nil
 		UIKit.Label({ Text = string.upper(branch.Name), TextSize = 11, FontFace = Theme.Mono, TextColor3 = color, TextXAlignment = Enum.TextXAlignment.Center,
-			AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.fromOffset(cx + dir * spread, 418), Size = UDim2.fromOffset(150, 14), Parent = canvas })
+			AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.fromOffset(cx + dir * spread, 444), Size = UDim2.fromOffset(150, 14), Parent = board })
 		for n, nd in branch.Nodes do
 			local rank = entry and entry.Nodes[nd.Id] or 0
 			local unlocked = entry ~= nil and spent >= P.BranchGates[n]
 			local x = cx + dir * (spread * (0.45 + n * 0.17)) + (if n % 2 == 0 then dir * -12 else 0)
 			local y = 46 + n * 84
 			local pos = Vector2.new(x, y)
-			link(canvas, prev, pos, color, rank > 0 and prevLit)
+			link(board, prev, pos, color, rank > 0 and prevLit)
 			local size = if nd.Ultimate then 76 else 60
 			local fill = if rank > 0 then color:Lerp(Color3.new(0, 0, 0), 0.15) elseif unlocked then color:Lerp(Color3.new(0, 0, 0), 0.65) else LOCKED
-			local node, icon = hexNode(canvas, UDim2.fromOffset(x, y), size, fill, color, if rank > 0 then 0 elseif unlocked then 0.35 else 0.85)
+			local node, icon = hexNode(board, UDim2.fromOffset(x, y), size, fill, color, if rank > 0 then 0 elseif unlocked then 0.35 else 0.85)
 			Icons.SkillImage(icon, if nd.Ultimate then "Ultimate" else nd.Stat)
 			icon.ImageTransparency = if unlocked or rank > 0 then 0 else 0.6
 			if selected == nd.Id then

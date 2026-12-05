@@ -91,10 +91,11 @@ function ClassService.ApplyToCharacter(player: Player, character: Model)
 	local humanoid = character:FindFirstChildOfClass("Humanoid")
 	if humanoid then
 		local frac = if humanoid.MaxHealth > 0 then humanoid.Health / humanoid.MaxHealth else 1
-		humanoid.MaxHealth = 100 * (1 + ClassService.GetStat(player, "MaxHealth"))
+		-- crafted armour (LootService, v92) adds flat HP on top of the class perk
+		humanoid.MaxHealth = 100 * (1 + ClassService.GetStat(player, "MaxHealth")) + (player:GetAttribute("ArmorHP") or 0)
 		humanoid.Health = humanoid.MaxHealth * frac
 	end
-	character:SetAttribute("DamageReduction", math.min(0.6, ClassService.GetStat(player, "DamageReduction")))
+	character:SetAttribute("DamageReduction", math.min(0.6, ClassService.GetStat(player, "DamageReduction") + (player:GetAttribute("ArmorDR") or 0)))
 	character:SetAttribute("Stealth", math.min(0.6, ClassService.GetStat(player, "Stealth")))
 	character:SetAttribute("BleedOutBonus", ClassService.GetStat(player, "BleedOutTime"))
 	character:SetAttribute("LavaImmune", ClassService.HasFlag(player, "LavaImmune") or nil)

@@ -49,6 +49,45 @@ function BossBarUI.Init()
 	UIKit.Corner(fill, 3)
 	local hpText = UIKit.Label({ TextSize = 9, TextColor3 = Theme.Text, TextXAlignment = Enum.TextXAlignment.Center, Size = UDim2.fromScale(1, 1), Parent = track })
 
+	-- Loot panel (v92): within LOOT_RANGE of the boss, list what it can drop and the chances.
+	local Loot = require(ReplicatedStorage.Shared.Config.Loot)
+	local Items = require(ReplicatedStorage.Shared.Modules.Items)
+	local LOOT_RANGE = 300
+	local lootPanel = UIKit.Panel({ AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 1, 6), Size = UDim2.new(1, 0, 0, 0), AutomaticSize = Enum.AutomaticSize.Y, BackgroundTransparency = 0.2, Visible = false, Parent = panel })
+	UIKit.Stroke(lootPanel, Color3.fromRGB(255, 200, 80), 1, 0.4)
+	local lootPad = Instance.new("UIPadding")
+	lootPad.PaddingTop = UDim.new(0, 5)
+	lootPad.PaddingBottom = UDim.new(0, 6)
+	lootPad.PaddingLeft = UDim.new(0, 10)
+	lootPad.PaddingRight = UDim.new(0, 10)
+	lootPad.Parent = lootPanel
+	local lootList = Instance.new("UIListLayout")
+	lootList.SortOrder = Enum.SortOrder.LayoutOrder
+	lootList.Padding = UDim.new(0, 1)
+	lootList.Parent = lootPanel
+	local lootFor: string? = nil
+	local function buildLoot(bossId: string)
+		lootFor = bossId
+		for _, c in lootPanel:GetChildren() do
+			if c:IsA("GuiObject") then
+				c:Destroy()
+			end
+		end
+		UIKit.Label({ Text = "POSSIBLE DROPS  (everyone who deals damage rolls)", FontFace = Theme.Mono, TextSize = 10, TextColor3 = Color3.fromRGB(255, 200, 80), LayoutOrder = 0, Size = UDim2.new(1, 0, 0, 14), Parent = lootPanel })
+		for i, row in Loot.BossTable(bossId) do
+			local line = Instance.new("Frame")
+			line.BackgroundTransparency = 1
+			line.LayoutOrder = i
+			line.Size = UDim2.new(1, 0, 0, 14)
+			line.Parent = lootPanel
+			local color = Items.RarityColors[row.Rarity] or Theme.Text
+			local label = row.Name .. (if row.Note then "  " .. row.Note else "") .. (if row.Kind == "Weapon" then "  ★ WEAPON" else "")
+			UIKit.Label({ Text = label, FontFace = if row.Kind == "Weapon" then Theme.Display else Theme.MonoRegular, TextSize = 11, TextColor3 = color, TextXAlignment = Enum.TextXAlignment.Left, Size = UDim2.new(1, -60, 1, 0), Parent = line })
+			local pct = row.Chance * 100
+			UIKit.Label({ Text = if pct >= 100 then "100%" elseif pct >= 10 then string.format("%d%%", pct) else string.format("%g%%", pct), FontFace = Theme.Mono, TextSize = 11, TextColor3 = color, TextXAlignment = Enum.TextXAlignment.Right, AnchorPoint = Vector2.new(1, 0), Position = UDim2.fromScale(1, 0), Size = UDim2.new(0, 56, 1, 0), Parent = line })
+		end
+	end
+
 	local acc = 0
 	RunService.Heartbeat:Connect(function(dt)
 		acc += dt
@@ -64,11 +103,19 @@ function BossBarUI.Init()
 		name.Text = "☠ " .. string.upper(ReplicatedStorage:GetAttribute("NightBossName") or "NIGHT BOSS")
 		local pos = ReplicatedStorage:GetAttribute("NightBossPos")
 		local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart") :: BasePart?
+		local d = math.huge
 		if typeof(pos) == "Vector3" and root then
-			dist.Text = string.format("%d m away", math.floor((pos - root.Position).Magnitude))
+			d = (pos - root.Position).Magnitude
+			dist.Text = string.format("%d m away", math.floor(d))
 		end
 		-- health: the boss model only exists on our client when it's streamed in nearby
 		local boss = CollectionService:GetTagged("NightBoss")[1]
+		local bossId = boss and boss:GetAttribute("Boss") or ReplicatedStorage:GetAttribute("NightBossId")
+		local showLoot = d <= LOOT_RANGE and type(bossId) == "string" and Loot.BossMaterial[bossId] ~= nil
+		if showLoot and lootFor ~= bossId then
+			buildLoot(bossId)
+		end
+		lootPanel.Visible = showLoot
 		if boss then
 			local hp, max = boss:GetAttribute("Health") or 0, boss:GetAttribute("MaxHealth") or 1
 			fill.Size = UDim2.fromScale(math.clamp(hp / max, 0, 1), 1)

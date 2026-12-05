@@ -38,6 +38,7 @@ local ORDER = {
 	"VehicleService",
 	"ClassService",
 	"PetService",
+	"LootService",
 	"UltimateService",
 	"DinoModeService",
 	"QuestService",

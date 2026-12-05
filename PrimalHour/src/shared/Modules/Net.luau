@@ -64,6 +64,8 @@ local DEFINITIONS = {
 	QuickUse = "Event", -- c->s ("Throw" | "Heal", aimPosition)
 	SaveSettings = "Event", -- c->s ({ [settingKey] = value }) Settings app
 	Tutorial = "Event", -- c->s ("Skip" | "Opened", appId | "Restart"); s->c ("StepDone", step)
+	GrappleFx = "Event", -- c->s (target, pullTime) relayed to the other players as ItemFx "Grapple"
+	Craft = "Function", -- c->s ("Craft" | "Equip" | "Unequip", armorId) -> { Ok, Message, Missing? }
 	Admin = "Function", -- c->s (action, args) -> { Ok, Message, Data? }; server checks the caller is an admin
 }
 

@@ -1,0 +1,189 @@
+-- Loot: crafting materials, where they drop, and the armour they craft (v92).
+--
+-- Materials live in the profile's Materials table ([id] = count) and show in the tablet's
+-- INVENTORY app. They never take cargo space and are never sold: they are only for crafting.
+--
+--   Kills     every dino kill rolls its Danger tier's table below
+--   Fossils   every fossil dug rolls Fossil
+--   Amber     every deposit mined rolls Amber
+--   Bosses    every hunter who damaged a night boss gets its signature material (guaranteed),
+--             a chance at a second one, a small chance at a Primal Core and a LOW chance at
+--             that boss's weapon (BossWeapons below). The chances show when you get close.
+--
+-- Armour adds max HP (and the boss sets a little damage reduction). It is welded on as a
+-- chest plate. Only one piece is worn at a time.
+
+local Loot = {}
+
+-- Materials -----------------------------------------------------------------------------------------
+-- Color tints the icon chip; Icon is drawn by the inventory as a small 3D model.
+Loot.Materials = {
+	Hide = { Name = "Raw Hide", Rarity = "Common", Color = Color3.fromRGB(150, 105, 70), Desc = "Tough skin from any dino kill." },
+	Bone = { Name = "Old Bone", Rarity = "Common", Color = Color3.fromRGB(225, 215, 190), Desc = "From kills and fossil digs." },
+	Scales = { Name = "Hard Scales", Rarity = "Uncommon", Color = Color3.fromRGB(90, 140, 100), Desc = "From big and dangerous dinos." },
+	AncientResin = { Name = "Ancient Resin", Rarity = "Uncommon", Color = Color3.fromRGB(255, 170, 40), Desc = "Sticky amber resin. Mine amber or dig fossils." },
+	ApexTooth = { Name = "Apex Tooth", Rarity = "Rare", Color = Color3.fromRGB(240, 235, 215), Desc = "Only Apex predators and mutants drop it." },
+
+	-- boss materials (one per night boss)
+	KingFang = { Name = "King's Fang", Rarity = "Epic", Boss = "RedKing", Color = Color3.fromRGB(230, 50, 40), Desc = "Torn from the Red King." },
+	ColossusPlate = { Name = "Colossus Plate", Rarity = "Epic", Boss = "HollowColossus", Color = Color3.fromRGB(130, 125, 140), Desc = "A slab of the Hollow Colossus' hide." },
+	EmberScale = { Name = "Ember Scale", Rarity = "Epic", Boss = "AshTyrant", Color = Color3.fromRGB(255, 110, 30), Desc = "Still warm. From Cinderwing." },
+	ShadowPelt = { Name = "Shadow Pelt", Rarity = "Epic", Boss = "ShadowAlpha", Color = Color3.fromRGB(60, 40, 80), Desc = "Bends light. From the Shadowback Alpha." },
+	LureCrystal = { Name = "Lure Crystal", Rarity = "Epic", Boss = "AbyssJaw", Color = Color3.fromRGB(60, 230, 220), Desc = "The glowing lure of the Leviathan." },
+	IronShell = { Name = "Iron Shell", Rarity = "Epic", Boss = "IronMatriarch", Color = Color3.fromRGB(110, 120, 130), Desc = "Armour plate of the Iron Matriarch." },
+	MagmaHorn = { Name = "Magma Horn", Rarity = "Epic", Boss = "Warlord", Color = Color3.fromRGB(255, 70, 20), Desc = "Broken off the Ashborn Warlord." },
+	WraithVeil = { Name = "Wraith Veil", Rarity = "Epic", Boss = "WraithQueen", Color = Color3.fromRGB(150, 220, 160), Desc = "A ghostly frill of the Mire Wraith Queen." },
+
+	PrimalCore = { Name = "Primal Core", Rarity = "Legendary", Color = Color3.fromRGB(255, 220, 90), Desc = "The beating heart of a night boss. Very rare." },
+}
+
+-- Display order in the inventory
+Loot.MaterialOrder = {
+	"Hide", "Bone", "Scales", "AncientResin", "ApexTooth",
+	"KingFang", "ColossusPlate", "EmberScale", "ShadowPelt", "LureCrystal", "IronShell", "MagmaHorn", "WraithVeil",
+	"PrimalCore",
+}
+
+-- Drop tables ---------------------------------------------------------------------------------------
+-- { Id, Chance (0..1), Min, Max }
+
+Loot.KillDrops = {
+	Docile = { { "Hide", 0.45, 1, 2 }, { "Bone", 0.3, 1, 1 } },
+	Territorial = { { "Hide", 0.6, 1, 2 }, { "Bone", 0.4, 1, 2 }, { "Scales", 0.12, 1, 1 } },
+	Predator = { { "Hide", 0.7, 1, 2 }, { "Bone", 0.45, 1, 2 }, { "Scales", 0.22, 1, 1 } },
+	Mutant = { { "Hide", 1, 2, 3 }, { "Scales", 0.6, 1, 2 }, { "ApexTooth", 0.08, 1, 1 } },
+	Apex = { { "Hide", 1, 3, 4 }, { "Scales", 1, 2, 3 }, { "ApexTooth", 0.5, 1, 1 } },
+}
+Loot.DefaultKillDrops = Loot.KillDrops.Territorial
+Loot.NightBonus = 1.25 -- drop chances x1.25 at night
+
+Loot.Fossil = { { "Bone", 0.6, 1, 2 }, { "AncientResin", 0.2, 1, 1 } }
+Loot.Amber = { { "AncientResin", 0.15, 1, 1 } }
+
+-- Night bosses ---------------------------------------------------------------------------------------
+Loot.Boss = {
+	MaterialMin = 1,
+	SecondChance = 0.35, -- chance of a second signature material
+	CoreChance = 0.08, -- Primal Core
+	WeaponChance = 0.04, -- each listed weapon (4%)
+	BonusBasic = { { "Scales", 1, 2, 3 }, { "ApexTooth", 0.25, 1, 1 } },
+	DuplicateShards = 25, -- a weapon you already own turns into Fossil Shards
+}
+
+Loot.BossMaterial = {
+	RedKing = "KingFang",
+	HollowColossus = "ColossusPlate",
+	AshTyrant = "EmberScale",
+	ShadowAlpha = "ShadowPelt",
+	AbyssJaw = "LureCrystal",
+	IronMatriarch = "IronShell",
+	Warlord = "MagmaHorn",
+	WraithQueen = "WraithVeil",
+}
+
+-- Boss-only weapons (Config.Weapons, BossDrop = true)
+Loot.BossWeapons = {
+	RedKing = { "TyrantCleaver" },
+	HollowColossus = { "QuakeMaul" },
+	AshTyrant = { "EmberLance" },
+	ShadowAlpha = { "ShadowfangSMG" },
+	AbyssJaw = { "Tidebreaker" },
+	IronMatriarch = { "QuakeMaul" },
+	Warlord = { "EmberLance" },
+	WraithQueen = { "ShadowfangSMG" },
+}
+
+-- Armour -----------------------------------------------------------------------------------------
+-- HP: extra max health. DR: damage reduction (added to class perks, total still capped at 60%).
+-- Cost: materials + Credits. Look: chest plate colour / material for the welded model.
+Loot.Armor = {
+	HideVest = {
+		Name = "Hide Vest", Tier = "Basic", Rarity = "Common", HP = 15, DR = 0,
+		Cost = { Hide = 8, Bone = 4, Credits = 1500 },
+		Desc = "Stitched hides. Every hunter's first armour.",
+		Color = Color3.fromRGB(130, 90, 60), Trim = Color3.fromRGB(210, 195, 165), Material = Enum.Material.Leather,
+	},
+	BonePlate = {
+		Name = "Bone Plate", Tier = "Basic", Rarity = "Uncommon", HP = 25, DR = 0,
+		Cost = { Hide = 12, Bone = 14, Scales = 3, Credits = 5000 },
+		Desc = "Hide vest reinforced with ribs and shoulder bones.",
+		Color = Color3.fromRGB(220, 210, 180), Trim = Color3.fromRGB(120, 85, 55), Material = Enum.Material.Limestone,
+	},
+	ScaleMail = {
+		Name = "Scale Mail", Tier = "Advanced", Rarity = "Rare", HP = 35, DR = 0.02,
+		Cost = { Scales = 18, Hide = 15, AncientResin = 6, Credits = 15000 },
+		Desc = "Overlapping scales set in resin. Grind the big dinos.",
+		Color = Color3.fromRGB(70, 115, 85), Trim = Color3.fromRGB(255, 170, 40), Material = Enum.Material.Slate,
+	},
+	ApexHarness = {
+		Name = "Apex Harness", Tier = "Advanced", Rarity = "Epic", HP = 45, DR = 0.03,
+		Cost = { ApexTooth = 6, Scales = 25, AncientResin = 12, Credits = 30000 },
+		Desc = "Studded with Apex teeth. A real trophy.",
+		Color = Color3.fromRGB(85, 60, 45), Trim = Color3.fromRGB(245, 240, 220), Material = Enum.Material.Leather,
+	},
+
+	-- boss armour: each needs its boss' material
+	KingsMantle = { Name = "King's Mantle", Tier = "Boss", Boss = "RedKing", Rarity = "Legendary", HP = 60, DR = 0.05,
+		Cost = { KingFang = 6, Scales = 20, ApexTooth = 3, Credits = 40000 }, Desc = "Crimson plate lined with the Red King's fangs.",
+		Color = Color3.fromRGB(150, 25, 25), Trim = Color3.fromRGB(240, 230, 200), Material = Enum.Material.Metal },
+	ColossusBulwark = { Name = "Colossus Bulwark", Tier = "Boss", Boss = "HollowColossus", Rarity = "Legendary", HP = 70, DR = 0.03,
+		Cost = { ColossusPlate = 6, Bone = 25, Scales = 15, Credits = 40000 }, Desc = "Heavy grey slabs. The most raw HP.",
+		Color = Color3.fromRGB(110, 105, 120), Trim = Color3.fromRGB(60, 55, 65), Material = Enum.Material.Slate },
+	CinderMail = { Name = "Cinder Mail", Tier = "Boss", Boss = "AshTyrant", Rarity = "Legendary", HP = 60, DR = 0.05,
+		Cost = { EmberScale = 6, Scales = 20, AncientResin = 8, Credits = 40000 }, Desc = "Glowing ember scales that never cool.",
+		Color = Color3.fromRGB(60, 30, 25), Trim = Color3.fromRGB(255, 110, 30), Material = Enum.Material.Basalt },
+	ShadowWeave = { Name = "Shadow Weave", Tier = "Boss", Boss = "ShadowAlpha", Rarity = "Legendary", HP = 55, DR = 0.06,
+		Cost = { ShadowPelt = 6, Hide = 30, ApexTooth = 3, Credits = 40000 }, Desc = "Light, dark and hard to bite through.",
+		Color = Color3.fromRGB(35, 30, 45), Trim = Color3.fromRGB(170, 60, 220), Material = Enum.Material.Fabric },
+	AbyssCarapace = { Name = "Abyss Carapace", Tier = "Boss", Boss = "AbyssJaw", Rarity = "Legendary", HP = 60, DR = 0.05,
+		Cost = { LureCrystal = 6, Scales = 25, AncientResin = 8, Credits = 40000 }, Desc = "Deep-sea plates with a glowing crystal core.",
+		Color = Color3.fromRGB(25, 60, 75), Trim = Color3.fromRGB(60, 230, 220), Material = Enum.Material.Metal },
+	IronAegis = { Name = "Iron Aegis", Tier = "Boss", Boss = "IronMatriarch", Rarity = "Legendary", HP = 65, DR = 0.04,
+		Cost = { IronShell = 6, Bone = 25, Scales = 15, Credits = 40000 }, Desc = "Riveted shell plates. Built like a bunker.",
+		Color = Color3.fromRGB(95, 100, 110), Trim = Color3.fromRGB(190, 150, 70), Material = Enum.Material.DiamondPlate },
+	WarlordPlate = { Name = "Warlord Plate", Tier = "Boss", Boss = "Warlord", Rarity = "Legendary", HP = 60, DR = 0.05,
+		Cost = { MagmaHorn = 6, Scales = 20, ApexTooth = 3, Credits = 40000 }, Desc = "Horned pauldrons forged in the Cinder fields.",
+		Color = Color3.fromRGB(45, 35, 30), Trim = Color3.fromRGB(255, 70, 20), Material = Enum.Material.CorrodedMetal },
+	WraithShroud = { Name = "Wraith Shroud", Tier = "Boss", Boss = "WraithQueen", Rarity = "Legendary", HP = 55, DR = 0.06,
+		Cost = { WraithVeil = 6, Hide = 30, AncientResin = 8, Credits = 40000 }, Desc = "A pale mantle that whispers in the dark.",
+		Color = Color3.fromRGB(70, 90, 80), Trim = Color3.fromRGB(150, 220, 160), Material = Enum.Material.Fabric },
+
+	PrimalWarplate = {
+		Name = "Primal Warplate", Tier = "Mythic", Rarity = "Mythic", HP = 80, DR = 0.07,
+		Cost = { PrimalCore = 2, KingFang = 3, EmberScale = 3, IronShell = 3, WraithVeil = 3, Credits = 90000 },
+		Desc = "The best armour in the valley. Needs four different boss materials.",
+		Color = Color3.fromRGB(40, 35, 30), Trim = Color3.fromRGB(255, 210, 80), Material = Enum.Material.Metal,
+	},
+}
+
+Loot.ArmorOrder = {
+	"HideVest", "BonePlate", "ScaleMail", "ApexHarness",
+	"KingsMantle", "ColossusBulwark", "CinderMail", "ShadowWeave", "AbyssCarapace", "IronAegis", "WarlordPlate", "WraithShroud",
+	"PrimalWarplate",
+}
+
+-- Boss loot as a list for the proximity panel: { { Name, Chance, Rarity, Kind } }
+function Loot.BossTable(bossId: string): { any }
+	local out = {}
+	local matId = Loot.BossMaterial[bossId]
+	local mat = matId and Loot.Materials[matId]
+	if mat then
+		table.insert(out, { Name = mat.Name, Chance = 1, Rarity = mat.Rarity, Kind = "Material", Note = `x{Loot.Boss.MaterialMin}` })
+		table.insert(out, { Name = mat.Name .. " (2nd)", Chance = Loot.Boss.SecondChance, Rarity = mat.Rarity, Kind = "Material" })
+	end
+	for _, row in Loot.Boss.BonusBasic do
+		local m = Loot.Materials[row[1]]
+		table.insert(out, { Name = m.Name, Chance = row[2], Rarity = m.Rarity, Kind = "Material", Note = if row[3] ~= row[4] then `x{row[3]}-{row[4]}` else nil })
+	end
+	table.insert(out, { Name = Loot.Materials.PrimalCore.Name, Chance = Loot.Boss.CoreChance, Rarity = "Legendary", Kind = "Material" })
+	local Weapons = require(script.Parent.Weapons)
+	for _, wid in Loot.BossWeapons[bossId] or {} do
+		local w = Weapons.List[wid]
+		if w then
+			table.insert(out, { Name = w.Name, Chance = Loot.Boss.WeaponChance, Rarity = "Mythic", Kind = "Weapon" })
+		end
+	end
+	return out
+end
+
+return Loot

@@ -24,7 +24,47 @@ local KIND_COLORS = {
 	Danger = Theme.Danger,
 	Drop = Theme.Accent,
 	Reward = Theme.Accent,
+	Material = Color3.fromRGB(150, 230, 255), -- crafting materials (v92)
+	RareDrop = Color3.fromRGB(255, 80, 90), -- boss weapon drops
 }
+
+local function fx(name: string)
+	pcall(function()
+		require(script.Parent.Parent.Controllers.SfxController).Fx(name)
+	end)
+end
+
+-- Big centre banner for mythic boss drops.
+local function rareBanner(text: string)
+	local frame = UIKit.Panel({
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.fromScale(0.5, 0.32),
+		Size = UDim2.fromOffset(560, 70),
+		BackgroundTransparency = 0.1,
+		Parent = gui,
+	})
+	local stroke = UIKit.Stroke(frame, KIND_COLORS.RareDrop, 3, 0)
+	local grad = Instance.new("UIGradient")
+	grad.Color = ColorSequence.new(Color3.fromRGB(120, 20, 30), Color3.fromRGB(30, 10, 14))
+	grad.Rotation = 90
+	grad.Parent = frame
+	UIKit.Label({ Text = text, TextSize = 24, FontFace = Theme.Display, TextColor3 = Color3.fromRGB(255, 225, 200), TextXAlignment = Enum.TextXAlignment.Center, TextScaled = true, Size = UDim2.new(1, -24, 1, -16), Position = UDim2.fromOffset(12, 8), Parent = frame })
+	local scale = Instance.new("UIScale")
+	scale.Scale = 0.2
+	scale.Parent = frame
+	TweenService:Create(scale, TweenInfo.new(0.45, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = 1 }):Play()
+	task.spawn(function()
+		for _ = 1, 8 do
+			TweenService:Create(stroke, TweenInfo.new(0.25), { Color = Color3.fromRGB(255, 220, 90) }):Play()
+			task.wait(0.3)
+			TweenService:Create(stroke, TweenInfo.new(0.25), { Color = KIND_COLORS.RareDrop }):Play()
+			task.wait(0.3)
+		end
+		TweenService:Create(scale, TweenInfo.new(0.3), { Scale = 0 }):Play()
+		task.wait(0.32)
+		frame:Destroy()
+	end)
+end
 
 function NotifyUI.Toast(text: string, kind: string?)
 	local color = KIND_COLORS[kind or "Info"] or Theme.Text
@@ -138,8 +178,14 @@ function NotifyUI.Init()
 			if type(data.Text) == "string" and data.Text ~= "" then
 				NotifyUI.Toast(data.Text, "Reward")
 			end
+		elseif data.Kind == "RareDrop" and type(data.Text) == "string" then
+			rareBanner(data.Text)
+			fx("RareDrop")
 		elseif type(data.Text) == "string" then
 			NotifyUI.Toast(data.Text, data.Kind)
+			if data.Kind == "Material" then
+				fx(if data.Rarity == "Epic" or data.Rarity == "Legendary" then "RareMaterial" else "Pickup")
+			end
 		end
 	end)
 end

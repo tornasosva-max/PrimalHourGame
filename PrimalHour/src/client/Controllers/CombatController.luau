@@ -362,37 +362,34 @@ local function useGadgetLocal(id: string, def): boolean
 			return true
 		end
 		gadgetCooldown[id] = os.clock() + def.Cooldown
-		-- pull toward the point for a short burst
-		local att = Instance.new("Attachment")
-		att.Parent = root
-		local lv = Instance.new("LinearVelocity")
-		lv.Attachment0 = att
-		lv.MaxForce = 1e6
-		lv.RelativeTo = Enum.ActuatorRelativeTo.World
-		lv.Parent = root
-		local beam = Instance.new("Part")
-		beam.Anchored = true
-		beam.CanCollide = false
-		beam.CanQuery = false
-		beam.Material = Enum.Material.Neon
-		beam.Color = Color3.fromRGB(255, 122, 26)
-		beam.Parent = workspace.CurrentCamera
-		local started = os.clock()
-		local conn
-		conn = RunService.Heartbeat:Connect(function()
-			local to = target - root.Position
-			if to.Magnitude < 6 or os.clock() - started > 1.4 then
-				conn:Disconnect()
-				lv:Destroy()
-				att:Destroy()
-				beam:Destroy()
-				root.AssemblyLinearVelocity = root.AssemblyLinearVelocity * 0.4 + Vector3.new(0, 25, 0)
+		-- fire the claw (drawn here, relayed to everyone else), then pull once it bites
+		local pullTime = math.clamp((target - root.Position).Magnitude / def.PullSpeed + 0.15, 0.3, 1.4)
+		local travel = CombatFx.Grapple(player.Character, target, pullTime)
+		Net.Get("GrappleFx"):FireServer(target, pullTime)
+		task.delay(travel, function()
+			if not root.Parent then
 				return
 			end
-			lv.VectorVelocity = to.Unit * def.PullSpeed
-			local from = root.Position
-			beam.Size = Vector3.new(0.12, 0.12, (target - from).Magnitude)
-			beam.CFrame = CFrame.lookAt((from + target) / 2, target)
+			local att = Instance.new("Attachment")
+			att.Parent = root
+			local lv = Instance.new("LinearVelocity")
+			lv.Attachment0 = att
+			lv.MaxForce = 1e6
+			lv.RelativeTo = Enum.ActuatorRelativeTo.World
+			lv.Parent = root
+			local started = os.clock()
+			local conn
+			conn = RunService.Heartbeat:Connect(function()
+				local to = target - root.Position
+				if to.Magnitude < 6 or os.clock() - started > pullTime then
+					conn:Disconnect()
+					lv:Destroy()
+					att:Destroy()
+					root.AssemblyLinearVelocity = root.AssemblyLinearVelocity * 0.4 + Vector3.new(0, 25, 0)
+					return
+				end
+				lv.VectorVelocity = to.Unit * def.PullSpeed
+			end)
 		end)
 		return true
 	end
@@ -636,13 +633,15 @@ function CombatController.Init()
 		end
 	end)
 
-	-- Mining / digging: put the weapon away so it doesn't fight the pickaxe / shovel animation,
-	-- and take it back out when you're done.
+	-- Mining / digging / throwing / healing / placing: put the weapon away so it doesn't fight the
+	-- animation, and take it back out when you're done.
+	local HOLSTER_ACTIONS = { Mining = true, Digging = true, Throwing = true, Healing = true, Placing = true }
 	local stowedSlot = 0
 	local function watchAction(character: Model)
 		character:GetAttributeChangedSignal("Action"):Connect(function()
 			local action = character:GetAttribute("Action")
-			if action == "Mining" or action == "Digging" then
+			if HOLSTER_ACTIONS[action] then
+				firing = false
 				if State.ActiveSlot > 0 then
 					stowedSlot = State.ActiveSlot
 					holster()
