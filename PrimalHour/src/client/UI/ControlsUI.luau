@@ -33,7 +33,7 @@ local ON_FOOT = {
 	{ "P", "Photo a dino" },
 	{ "T / TAB", "Wrist tablet (shop, skills...)" },
 	{ "M", "Map" },
-	{ "ALT", "Free the mouse" },
+	{ "ALT", "Free / lock the mouse" },
 	{ "C", "Show / hide this card" },
 }
 

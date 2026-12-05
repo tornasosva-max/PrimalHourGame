@@ -536,3 +536,4 @@ Tune it in `Config/Biomes.luau → Look`.
   - FL_001 went back to (-40, 870); FL_002 moved to (48, 888).
   - The "CRAFTING STATION" sign was facing backwards: it now faces the runway, raised clear of the awning.
   - Hint texts now say "across the runway from the Salvage Trader".
+- **v95c**: **Alt is now a toggle**: press it once to unlock the mouse, press again to lock it (it used to only stay free while held). `MovementController.onFreeMouse`; the controls card says "Free / lock the mouse". Tested in a playtest: LockCenter -> Default -> LockCenter.

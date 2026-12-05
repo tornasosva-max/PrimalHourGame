@@ -1,5 +1,5 @@
 -- MovementController: sprint (with stamina), aim, walk speed, tar slow, downed crawl.
--- Keyboard: Shift = sprint, RMB = aim, hold Alt = free the cursor.
+-- Keyboard: Shift = sprint, RMB = aim, Alt = free / lock the cursor (toggle).
 -- Gamepad: L3 = sprint, L2 = aim. Touch: on-screen Sprint / Aim buttons.
 
 local ContextActionService = game:GetService("ContextActionService")
@@ -45,8 +45,13 @@ local function onAim(_, inputState)
 	return Enum.ContextActionResult.Pass
 end
 
+-- Alt toggles the free mouse: press once to unlock it, press again to lock it (no holding).
+local altFree = false
 local function onFreeMouse(_, inputState)
-	State.SetMouseFree("AltHeld", inputState == Enum.UserInputState.Begin)
+	if inputState == Enum.UserInputState.Begin then
+		altFree = not altFree
+		State.SetMouseFree("AltHeld", altFree)
+	end
 	return Enum.ContextActionResult.Pass
 end
 
