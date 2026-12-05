@@ -1,0 +1,75 @@
+-- PRIMAL HOUR client entry point.
+
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+require(ReplicatedStorage.Shared.Modules.Net) -- waits for the server's remotes
+
+-- Custom textures: overrides are applied locally too so they never depend on replication.
+pcall(function()
+	require(ReplicatedStorage.Shared.Modules.MaterialSkins).Apply()
+end)
+
+local Client = script.Parent
+local Controllers = Client.Controllers
+local UI = Client.UI
+
+local ORDER = {
+	Controllers.ClientData,
+	UI.TextFit,
+	Controllers.AudioController,
+	Controllers.SfxController,
+	Controllers.GameSfxController,
+	Controllers.CameraShake,
+	Controllers.SettingsController,
+	Controllers.CameraController,
+	Controllers.MovementController,
+	Controllers.LowHealthController,
+	Controllers.HitFeedbackController,
+	Controllers.LightingController,
+	Controllers.WorldFXController,
+	Controllers.PerfController,
+	Controllers.CombatFx,
+	Controllers.CombatController,
+	Controllers.PlayerPoseController,
+	Controllers.DinoClient,
+	Controllers.VehicleController,
+	Controllers.UltimateController,
+	Controllers.DinoModeController,
+	Controllers.BossFx,
+	UI.ShopKit,
+	UI.NotifyUI,
+	UI.StoreUI,
+	UI.CargoUI,
+	UI.BossBarUI,
+	UI.HUD,
+	UI.DownedUI,
+	UI.PhaseUI,
+	UI.Reticle,
+	UI.DiscoveryUI,
+	UI.AmberUI,
+	UI.TutorialUI,
+	UI.Tablet,
+	UI.DailyRewardsUI,
+	UI.ControlsUI,
+	UI.MobileControls,
+	UI.DebugPanel,
+	UI.AdminPanel,
+}
+
+-- Tablet apps register before the tablet builds its app bar.
+local Tablet = require(UI.Tablet)
+for _, appModule in UI.Apps:GetChildren() do
+	if appModule:IsA("ModuleScript") then
+		Tablet.RegisterApp(require(appModule))
+	end
+end
+
+for _, moduleScript in ORDER do
+	local module = require(moduleScript)
+	task.spawn(function()
+		local ok, err = pcall(module.Init)
+		if not ok then
+			warn(`[PRIMAL HOUR] {moduleScript.Name}.Init failed: {err}`)
+		end
+	end)
+end

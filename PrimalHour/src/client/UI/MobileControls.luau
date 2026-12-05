@@ -1,0 +1,753 @@
+-- MobileControls: the phone / tablet button pad.
+--  * Replaces Roblox's grey CAS circles (and its jump button) with big, colour-coded, LABELLED
+--    buttons in a right-thumb arc, so every button says what it does (FIRE, AIM, RELOAD...).
+--  * Swaps layout with what you're doing: on foot, Dino Mode (abilities named per species),
+--    flying, driving, gunner seat, downed. Hidden while a menu / minigame is open.
+--  * FIRE and BITE double as a look-pad: drag your thumb on them to turn while shooting.
+--  * MENU / MAP / PHOTO sit in the top-right strip.
+-- Each button calls the same ContextActionService action the keyboard key uses, so desktop and
+-- mobile always behave the same.
+
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
+local TweenService = game:GetService("TweenService")
+local UserInputService = game:GetService("UserInputService")
+
+local UI = script.Parent
+local Controllers = UI.Parent.Controllers
+local State = require(Controllers.State)
+local Device = require(Controllers.Device)
+local UIKit = require(UI.UIKit)
+local Theme = UIKit.Theme
+
+local player = Players.LocalPlayer
+
+local MobileControls = {}
+
+-- Button looks -----------------------------------------------------------------------------------------
+
+local C = {
+	Fire = Color3.fromRGB(255, 85, 60),
+	Aim = Color3.fromRGB(110, 195, 255),
+	Reload = Color3.fromRGB(255, 205, 70),
+	Sprint = Color3.fromRGB(110, 230, 150),
+	Heal = Color3.fromRGB(255, 110, 170),
+	Throw = Color3.fromRGB(255, 150, 40),
+	Alt = Color3.fromRGB(190, 150, 255),
+	Ult = Color3.fromRGB(255, 215, 90),
+	Jump = Color3.fromRGB(225, 228, 215),
+	Bite = Color3.fromRGB(255, 70, 100),
+	Ability = Color3.fromRGB(215, 90, 255),
+	Evolve = Color3.fromRGB(255, 170, 60),
+	Horn = Color3.fromRGB(255, 215, 90),
+	Flip = Color3.fromRGB(255, 150, 40),
+	Exit = Color3.fromRGB(255, 120, 90),
+	GiveUp = Color3.fromRGB(255, 60, 60),
+	Capture = Color3.fromRGB(110, 195, 255),
+	Menu = Color3.fromRGB(255, 150, 40),
+	Map = Color3.fromRGB(120, 220, 200),
+	Photo = Color3.fromRGB(150, 220, 255),
+}
+
+-- id -> { Label, Color, Kind = "Round" | "Pill" }
+local DEFS = {
+	Fire = { Label = "FIRE", Color = C.Fire },
+	Aim = { Label = "AIM", Color = C.Aim },
+	Reload = { Label = "RELOAD", Color = C.Reload },
+	Sprint = { Label = "SPRINT", Color = C.Sprint },
+	Heal = { Label = "HEAL", Color = C.Heal },
+	Throw = { Label = "THROW", Color = C.Throw },
+	Alt = { Label = "ALT", Color = C.Alt },
+	Ult = { Label = "ULT", Color = C.Ult },
+	Jump = { Label = "JUMP", Color = C.Jump },
+	Down = { Label = "DOWN", Color = C.Sprint },
+	Bite = { Label = "BITE", Color = C.Bite },
+	A1 = { Label = "1", Color = C.Ability },
+	A2 = { Label = "2", Color = C.Ability },
+	A3 = { Label = "3", Color = C.Ability },
+	Side = { Label = "SIDE", Color = C.Aim },
+	Evolve = { Label = "EVOLVE", Color = C.Evolve },
+	Horn = { Label = "HORN", Color = C.Horn },
+	Flip = { Label = "FLIP", Color = C.Flip },
+	GiveUp = { Label = "GIVE UP", Color = C.GiveUp },
+	Capture = { Label = "CAPTURE", Color = C.Capture },
+	Menu = { Label = "MENU", Color = C.Menu, Kind = "Pill" },
+	Map = { Label = "MAP", Color = C.Map, Kind = "Pill" },
+	Photo = { Label = "PHOTO", Color = C.Photo, Kind = "Pill" },
+}
+
+-- Layouts: offsets from the JUMP button's centre (bottom-right), in phone pixels ----------------------------
+-- { id, dx, dy, diameter }
+
+local LAYOUTS = {
+	Ranger = {
+		{ "Jump", 0, 0, 68 },
+		{ "Fire", -98, -14, 84 },
+		{ "Aim", -172, -60, 56 },
+		{ "Reload", -176, 6, 50 },
+		{ "Sprint", -36, -96, 52 },
+		{ "Heal", 28, -88, 46 },
+		{ "Alt", -118, -112, 46 },
+		{ "Throw", -60, -158, 46 },
+		{ "Ult", 8, -160, 56 },
+		{ "Capture", -186, -132, 60 },
+	},
+	Passenger = {
+		{ "Jump", 0, 0, 62 }, -- EXIT
+		{ "Fire", -98, -14, 84 },
+		{ "Aim", -172, -60, 56 },
+		{ "Reload", -176, 6, 50 },
+		{ "Heal", 28, -88, 46 },
+		{ "Throw", -60, -158, 46 },
+	},
+	Dino = {
+		{ "Jump", 0, 0, 68 },
+		{ "Bite", -98, -14, 86 },
+		{ "A1", -182, -20, 58 },
+		{ "A2", -166, -100, 58 },
+		{ "A3", -96, -128, 58 },
+		{ "Sprint", -22, -98, 52 }, -- becomes DOWN while flying
+		{ "Side", 30, -160, 46 },
+		{ "Evolve", -38, -172, 46 },
+	},
+	Drive = {
+		{ "Jump", 0, 0, 62 }, -- EXIT
+		{ "Horn", -96, -6, 64 },
+		{ "Flip", -42, -96, 58 },
+	},
+	Gunner = {
+		{ "Jump", 0, 0, 62 }, -- EXIT
+		{ "Fire", -98, -14, 86 },
+	},
+	Downed = {
+		{ "GiveUp", -70, -24, 84 },
+	},
+}
+
+local PILLS = { "Menu", "Map", "Photo" }
+
+-- Actions ------------------------------------------------------------------------------------------------
+
+local Actions = require(Controllers.Actions)
+local function callAction(name: string, state: Enum.UserInputState, input: InputObject?)
+	Actions.Call(name, state, input)
+end
+
+local function humanoid(): Humanoid?
+	local c = player.Character
+	return c and c:FindFirstChildOfClass("Humanoid")
+end
+
+local function lazy(name: string)
+	local mod
+	return function()
+		if not mod then
+			mod = require(Controllers:FindFirstChild(name) or UI:FindFirstChild(name))
+		end
+		return mod
+	end
+end
+local Vehicle = lazy("VehicleController")
+local DinoMode = lazy("DinoModeController")
+local Movement = lazy("MovementController")
+local Camera = lazy("CameraController")
+local Tablet = lazy("Tablet")
+
+local jumpHeld = false
+local jumpPulse = false
+local biteHeld = false
+local lastAutoBite = 0
+
+-- id -> { down = fn(input), up = fn(input), drag = bool }
+local ACTIONS = {
+	Fire = {
+		drag = true,
+		down = function(input)
+			if Vehicle().SeatRole() == "Gunner" then
+				State.MobileFire = true
+			else
+				callAction("PH_Fire", Enum.UserInputState.Begin, input)
+			end
+		end,
+		up = function(input)
+			State.MobileFire = false
+			callAction("PH_Fire", Enum.UserInputState.End, input)
+		end,
+	},
+	Aim = {
+		down = function(input)
+			-- tap to toggle (holding a second finger down the whole time is no fun on a phone)
+			callAction("PH_Aim", if State.Aiming then Enum.UserInputState.End else Enum.UserInputState.Begin, input)
+		end,
+	},
+	Reload = { down = function(input) callAction("PH_Reload", Enum.UserInputState.Begin, input) end },
+	Alt = {
+		down = function(input) callAction("PH_Alt", Enum.UserInputState.Begin, input) end,
+		up = function(input) callAction("PH_Alt", Enum.UserInputState.End, input) end,
+	},
+	Sprint = { down = function(input) callAction("PH_Sprint", Enum.UserInputState.Begin, input) end },
+	Down = {
+		down = function() State.MobileDown = true end,
+		up = function() State.MobileDown = false end,
+	},
+	Heal = { down = function(input) callAction("PH_Heal", Enum.UserInputState.Begin, input) end },
+	Throw = { down = function(input) callAction("PH_Throw", Enum.UserInputState.Begin, input) end },
+	Ult = { down = function(input) callAction("PH_Ultimate", Enum.UserInputState.Begin, input) end },
+	Jump = {
+		down = function()
+			jumpHeld = true
+			jumpPulse = true -- applied after Roblox's control script (see Init), which resets Jump every frame
+			local h = humanoid()
+			if h and h.SeatPart then
+				h.Sit = false -- EXIT: hop out of the vehicle
+			end
+			if DinoMode().IsFlying() then
+				State.MobileUp = true
+			end
+			Vehicle().JumpPressed() -- wingsuit: open / close in mid-air
+		end,
+		up = function()
+			jumpHeld = false
+			State.MobileUp = false
+		end,
+	},
+	Bite = {
+		drag = true,
+		down = function(input)
+			biteHeld = true
+			lastAutoBite = os.clock()
+			callAction("PH_DinoBite", Enum.UserInputState.Begin, input)
+		end,
+		up = function()
+			biteHeld = false
+		end,
+	},
+	A1 = { down = function(input) callAction("PH_DinoA1", Enum.UserInputState.Begin, input) end },
+	A2 = { down = function(input) callAction("PH_DinoA2", Enum.UserInputState.Begin, input) end },
+	A3 = { down = function(input) callAction("PH_DinoA3", Enum.UserInputState.Begin, input) end },
+	Side = { down = function(input) callAction("PH_DinoSide", Enum.UserInputState.Begin, input) end },
+	Evolve = { down = function(input) callAction("PH_DinoEvolve", Enum.UserInputState.Begin, input) end },
+	Horn = { down = function() Vehicle().Horn() end },
+	Flip = { down = function() Vehicle().Flip() end },
+	GiveUp = {
+		down = function() State.MobileGiveUp = true end,
+		up = function() State.MobileGiveUp = false end,
+	},
+	Capture = {
+		down = function() State.MobileCapture = true end,
+		up = function() State.MobileCapture = false end,
+	},
+	Menu = { down = function(input) callAction("PH_Tablet", Enum.UserInputState.Begin, input) end },
+	Map = { down = function() Tablet().Toggle("Map") end },
+	Photo = { down = function(input) callAction("PH_Photo", Enum.UserInputState.Begin, input) end },
+}
+
+-- Building -------------------------------------------------------------------------------------------------
+
+local gui: ScreenGui
+local buttons = {} :: { [string]: any }
+
+local function makeButton(id: string)
+	local def = DEFS[id]
+	local pill = def.Kind == "Pill"
+	local holder = Instance.new("TextButton")
+	holder.Name = id
+	holder.Text = ""
+	holder.AutoButtonColor = false
+	holder.BackgroundTransparency = 1
+	holder.AnchorPoint = Vector2.new(0.5, 0.5)
+	holder.Visible = false
+	holder.Parent = gui
+	local scale = Instance.new("UIScale")
+	scale.Parent = holder
+
+	local radius = if pill then UDim.new(0.3, 0) else UDim.new(0.5, 0)
+	local function rounded(f: GuiObject)
+		local c = Instance.new("UICorner")
+		c.CornerRadius = radius
+		c.Parent = f
+	end
+	local body = Instance.new("Frame")
+	body.Name = "Body"
+	body.Size = UDim2.fromScale(1, 1)
+	body.BackgroundColor3 = Color3.fromRGB(16, 18, 15)
+	body.BackgroundTransparency = 0.22
+	body.BorderSizePixel = 0
+	body.Parent = holder
+	rounded(body)
+	-- colour wash so each button reads at a glance
+	local wash = Instance.new("Frame")
+	wash.Name = "Wash"
+	wash.Size = UDim2.fromScale(1, 1)
+	wash.BackgroundColor3 = def.Color
+	wash.BackgroundTransparency = 0.72
+	wash.BorderSizePixel = 0
+	wash.ZIndex = 2
+	wash.Parent = holder
+	rounded(wash)
+	local grad = Instance.new("UIGradient")
+	grad.Rotation = 90
+	grad.Transparency = NumberSequence.new(0, 0.6)
+	grad.Parent = wash
+	-- cooldown: a dark sheet over the top part that shrinks downwards as the move recharges
+	-- (a gradient with a hard edge, so it stays inside the round shape)
+	local cd = Instance.new("Frame")
+	cd.Name = "Cooldown"
+	cd.BackgroundColor3 = Color3.new(0, 0, 0)
+	cd.BackgroundTransparency = 0.3
+	cd.BorderSizePixel = 0
+	cd.Size = UDim2.fromScale(1, 1)
+	cd.Visible = false
+	cd.ZIndex = 3
+	cd.Parent = holder
+	rounded(cd)
+	local cdGrad = Instance.new("UIGradient")
+	cdGrad.Rotation = 90
+	cdGrad.Parent = cd
+
+	local ring = Instance.new("UIStroke")
+	ring.Color = def.Color
+	ring.Thickness = if pill then 2 else 3
+	ring.Transparency = 0.05
+	ring.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+	ring.Parent = holder
+	rounded(holder)
+
+	local label = Instance.new("TextLabel")
+	label.Name = "Label"
+	label:SetAttribute("NoFit", true)
+	label.BackgroundTransparency = 1
+	label.AnchorPoint = Vector2.new(0.5, 0.5)
+	label.Position = UDim2.fromScale(0.5, if pill then 0.5 else 0.44)
+	label.Size = UDim2.fromScale(0.86, if pill then 0.6 else 0.3)
+	label.FontFace = Theme.Display
+	label.TextScaled = true
+	label.TextColor3 = Color3.new(1, 1, 1)
+	label.TextStrokeTransparency = 0.45
+	label.Text = def.Label
+	label.ZIndex = 4
+	label.Parent = holder
+	local limit = Instance.new("UITextSizeConstraint")
+	limit.MaxTextSize = 22
+	limit.MinTextSize = 7
+	limit.Parent = label
+
+	local sub = Instance.new("TextLabel")
+	sub.Name = "Sub"
+	sub:SetAttribute("NoFit", true)
+	sub.BackgroundTransparency = 1
+	sub.AnchorPoint = Vector2.new(0.5, 0)
+	sub.Position = UDim2.fromScale(0.5, 0.62)
+	sub.Size = UDim2.fromScale(0.8, 0.2)
+	sub.FontFace = Theme.Mono
+	sub.TextScaled = true
+	sub.TextColor3 = def.Color:Lerp(Color3.new(1, 1, 1), 0.45)
+	sub.TextStrokeTransparency = 0.6
+	sub.Text = ""
+	sub.ZIndex = 4
+	sub.Visible = not pill
+	sub.Parent = holder
+	local subLimit = Instance.new("UITextSizeConstraint")
+	subLimit.MaxTextSize = 13
+	subLimit.MinTextSize = 6
+	subLimit.Parent = sub
+
+	local b = {
+		Id = id, Holder = holder, Body = body, Wash = wash, Cd = cd, CdGrad = cdGrad, CdFrac = 0, Ring = ring, Label = label, Sub = sub,
+		Scale = scale, Color = def.Color, Input = nil :: InputObject?, Lit = false, Dim = false,
+	}
+	buttons[id] = b
+
+	return b
+end
+
+local function press(b, input: InputObject)
+	if b.Input then
+		return
+	end
+	b.Input = input
+	TweenService:Create(b.Scale, TweenInfo.new(0.06), { Scale = 0.88 }):Play()
+	b.Ring.Thickness = if DEFS[b.Id].Kind == "Pill" then 3 else 4.5
+	local action = ACTIONS[b.Id]
+	if action and action.down then
+		action.down(input)
+	end
+end
+
+-- which visible button (if any) is under a screen point; round buttons use their circle
+local function buttonAt(pos: Vector2)
+	for _, b in buttons do
+		local h = b.Holder
+		if h.Visible then
+			local p, s = h.AbsolutePosition, h.AbsoluteSize
+			local center = p + s / 2
+			if DEFS[b.Id].Kind == "Pill" then
+				if math.abs(pos.X - center.X) <= s.X / 2 + 4 and math.abs(pos.Y - center.Y) <= s.Y / 2 + 4 then
+					return b
+				end
+			elseif (pos - center).Magnitude <= s.X / 2 + 6 then -- a little forgiving at the edge
+				return b
+			end
+		end
+	end
+	return nil
+end
+
+local function release(b, input: InputObject?)
+	local held = b.Input
+	if not held then
+		return
+	end
+	b.Input = nil
+	TweenService:Create(b.Scale, TweenInfo.new(0.1), { Scale = 1 }):Play()
+	b.Ring.Thickness = if DEFS[b.Id].Kind == "Pill" then 2 else 3
+	local action = ACTIONS[b.Id]
+	if action and action.up then
+		action.up(input or held)
+	end
+end
+
+-- Context -------------------------------------------------------------------------------------------------
+
+-- menus / minigames own the screen while open (the downed overlay and dev panels don't)
+local KEEP = { Downed = true, AltHeld = true, AdminPanel = true, DebugPanel = true }
+
+local function context(): string
+	if not Device.IsMobile() then
+		return "Off"
+	end
+	if State.Cinematic or State.TabletOpen or State.MouseFreeExcept(KEEP) then
+		return "Hidden"
+	end
+	local h = humanoid()
+	if not h or h.Health <= 0 then
+		return "Hidden"
+	end
+	if State.Downed then
+		return "Downed"
+	end
+	local role = Vehicle().SeatRole()
+	if role == "Driver" then
+		return "Drive"
+	elseif role == "Gunner" then
+		return "Gunner"
+	elseif role == "Passenger" then
+		return "Passenger"
+	end
+	if State.DinoMode then
+		return "Dino"
+	end
+	return "Ranger"
+end
+
+local ALT_NAMES = { HarpoonGun = "REEL", RaptorClaws = "LUNGE", ObsidianSpear = "SPEAR" }
+
+local function activeItemId(): string?
+	local item = State.Hotbar and State.Hotbar[State.ActiveSlot]
+	return item and item.Id
+end
+
+-- per-frame: what each visible button says (and whether it shows at all)
+local function refresh(b, ctx: string): boolean
+	local id = b.Id
+	local label, sub, lit, dim, cdFrac = DEFS[id].Label, "", false, false, 0
+	if id == "Fire" then
+		local info = State.WeaponInfo
+		if ctx == "Gunner" then
+			label, sub = "GUN", "HOLD"
+		elseif not info then
+			label, sub = "USE", ""
+		elseif info.Melee then
+			label = "SWING"
+		elseif info.Ammo then
+			label = "FIRE"
+			sub = if info.Reserve then `{info.Ammo}/{info.Reserve}` else tostring(info.Ammo)
+			dim = info.Ammo <= 0
+		else
+			label = "USE"
+		end
+	elseif id == "Aim" then
+		lit = State.Aiming
+		sub = if State.Aiming then "ON" else ""
+		if not State.WeaponInfo or State.WeaponInfo.Melee then
+			return false
+		end
+	elseif id == "Reload" then
+		local info = State.WeaponInfo
+		if not info or info.Melee or not info.Ammo then
+			return false
+		end
+		lit = info.MaxAmmo ~= nil and info.Ammo <= math.ceil(info.MaxAmmo * 0.25)
+		sub = if State.Reloading then "..." elseif lit then "LOW" else ""
+	elseif id == "Alt" then
+		local name = ALT_NAMES[activeItemId() or ""]
+		if not name then
+			return false
+		end
+		label = name
+	elseif id == "Sprint" then
+		if ctx == "Dino" and DinoMode().IsFlying() then
+			-- flying: this spot becomes DOWN (hold to dive)
+			label, sub = "DOWN", "HOLD"
+			lit = State.MobileDown
+		else
+			lit = State.Sprinting or Movement().IsSprintToggled()
+			sub = if lit then "ON" else "TAP"
+		end
+	elseif id == "Ult" then
+		local charge = State.UltCharge or 0
+		if not player:GetAttribute("UltId") then
+			return false
+		end
+		cdFrac = 1 - math.clamp(charge, 0, 1)
+		lit = charge >= 1
+		sub = if lit then "READY" else `{math.floor(charge * 100)}%`
+		dim = not lit
+	elseif id == "Jump" then
+		if ctx == "Drive" or ctx == "Gunner" or ctx == "Passenger" then
+			label = "EXIT"
+		elseif ctx == "Dino" and DinoMode().IsFlying() then
+			label, sub = "UP", "HOLD"
+			lit = jumpHeld
+		else
+			local hint = Vehicle().GlideHint()
+			if hint == "Glide" then
+				label, sub, lit = "GLIDE", "WINGSUIT", true
+			elseif hint == "Drop" then
+				label, sub = "DROP", "WINGSUIT"
+			end
+		end
+	elseif id == "Bite" then
+		local _, left, total = DinoMode().AbilityInfo(0)
+		cdFrac = if left > 0 then left / total else 0
+	elseif id == "A1" or id == "A2" or id == "A3" then
+		local slot = tonumber(string.sub(id, 2))
+		local name, left, total = DinoMode().AbilityInfo(slot)
+		if not name then
+			return false
+		end
+		label = name
+		cdFrac = if left > 0 then left / total else 0
+		sub = if left > 0 then `{math.ceil(left)}s` else ""
+		dim = left > 0
+	elseif id == "Side" then
+		local c = player.Character
+		local good = not (c and c:GetAttribute("DinoSide") == "Bad")
+		label = if good then "GO ROGUE" else "GO GUARD"
+		sub = if good then "GUARDIAN" else "ROGUE"
+		b.Ring.Color = if good then Color3.fromRGB(110, 195, 255) else Color3.fromRGB(255, 70, 70)
+		b.Wash.BackgroundColor3 = b.Ring.Color
+	elseif id == "Evolve" then
+		local pts = player:GetAttribute("DinoPoints") or 0
+		lit = pts > 0
+		sub = if pts > 0 then `+{pts} PTS` else "STATS"
+	elseif id == "Capture" then
+		if not State.CaptureAvailable then
+			return false
+		end
+		sub = "HOLD"
+		lit = State.MobileCapture
+	elseif id == "GiveUp" then
+		sub = "HOLD"
+	elseif id == "Heal" then
+		sub = "MEDKIT"
+	elseif id == "Throw" then
+		sub = "GRENADE"
+	elseif id == "Photo" then
+		if ctx == "Dino" or ctx == "Drive" then
+			return false
+		end
+	end
+	b.Label.Text = label
+	b.Sub.Text = sub
+	cdFrac = math.clamp(math.floor(cdFrac * 40 + 0.5) / 40, 0, 1) -- 40 steps is smooth enough
+	if cdFrac ~= b.CdFrac then
+		b.CdFrac = cdFrac
+		b.Cd.Visible = cdFrac > 0
+		if cdFrac >= 1 then
+			b.CdGrad.Transparency = NumberSequence.new(0)
+		elseif cdFrac > 0 then
+			b.CdGrad.Transparency = NumberSequence.new({
+				NumberSequenceKeypoint.new(0, 0),
+				NumberSequenceKeypoint.new(cdFrac, 0),
+				NumberSequenceKeypoint.new(math.min(cdFrac + 0.01, 0.999), 1),
+				NumberSequenceKeypoint.new(1, 1),
+			})
+		end
+	end
+	if lit ~= b.Lit then
+		b.Lit = lit
+		b.Wash.BackgroundTransparency = if lit then 0.25 else 0.72
+	end
+	if dim ~= b.Dim then
+		b.Dim = dim
+		b.Label.TextTransparency = if dim then 0.45 else 0
+	end
+	return true
+end
+
+-- Layout ------------------------------------------------------------------------------------------------------
+
+local function hideRobloxButtons(mobile: boolean)
+	local pg = player:FindFirstChild("PlayerGui")
+	if not pg then
+		return
+	end
+	-- Roblox's grey CAS circles: our pad replaces them on phones
+	local cas = pg:FindFirstChild("ContextActionGui")
+	if cas and cas:IsA("ScreenGui") then
+		cas.Enabled = not mobile
+	end
+	local touch = pg:FindFirstChild("TouchGui")
+	local frame = touch and touch:FindFirstChild("TouchControlFrame")
+	local jump = frame and frame:FindFirstChild("JumpButton")
+	if jump and jump:IsA("GuiObject") and mobile then
+		jump.Visible = false
+	end
+end
+
+local shown: { [string]: boolean } = {}
+local jumpCtx = "Off"
+
+local function step()
+	local ctx = context()
+	local mobile = ctx ~= "Off"
+	hideRobloxButtons(mobile)
+	gui.Enabled = mobile
+	if not mobile then
+		return
+	end
+	local size = gui.AbsoluteSize
+	local s = math.clamp(size.Y / 381, 0.9, 1.5)
+	local jx, jy = size.X - 62 * s, size.Y - 60 * s
+
+	local want: { [string]: boolean } = {}
+	local layout = LAYOUTS[ctx]
+	if layout then
+		for _, entry in layout do
+			local id, dx, dy, d = entry[1], entry[2], entry[3], entry[4]
+			local b = buttons[id]
+			if b and refresh(b, ctx) then
+				want[id] = true
+				b.Holder.Position = UDim2.fromOffset(jx + dx * s, jy + dy * s)
+				b.Holder.Size = UDim2.fromOffset(d * s, d * s)
+			end
+		end
+	end
+	-- top-right pills (not while downed: nothing to open)
+	if ctx ~= "Hidden" and ctx ~= "Downed" then
+		local x = size.X - 8
+		local h = math.floor(34 * math.min(s, 1.25))
+		local w = math.floor(66 * math.min(s, 1.25))
+		for _, id in PILLS do
+			local b = buttons[id]
+			if refresh(b, ctx) then
+				want[id] = true
+				b.Holder.Size = UDim2.fromOffset(w, h)
+				b.Holder.Position = UDim2.fromOffset(x - w / 2, 6 + h / 2)
+				x -= w + 6
+			end
+		end
+	end
+	for id, b in buttons do
+		local on = want[id] == true
+		if shown[id] ~= on then
+			shown[id] = on
+			b.Holder.Visible = on
+			if not on then
+				release(b)
+			end
+		end
+	end
+
+	-- hold BITE to keep chomping (the cooldown paces it)
+	if biteHeld and ctx == "Dino" and os.clock() - lastAutoBite > 0.15 then
+		lastAutoBite = os.clock()
+		callAction("PH_DinoBite", Enum.UserInputState.Begin, nil)
+	end
+	jumpCtx = ctx
+end
+
+-- Runs right after Roblox's ControlModule (which writes Humanoid.Jump from its own buttons every
+-- frame): a tap jumps once, holding JUMP keeps hopping like Roblox's own button.
+local function applyJump()
+	if not jumpPulse and not jumpHeld then
+		return
+	end
+	local pulse = jumpPulse
+	jumpPulse = false
+	if jumpCtx == "Hidden" or jumpCtx == "Off" then
+		return
+	end
+	-- in a seat a single press is EXIT; don't keep re-jumping into the next seat
+	local seated = jumpCtx == "Drive" or jumpCtx == "Gunner" or jumpCtx == "Passenger"
+	local h = humanoid()
+	if h and (pulse or not seated) then
+		h.Jump = true
+	end
+end
+
+-- Init ---------------------------------------------------------------------------------------------------------
+
+function MobileControls.Init()
+	gui = Instance.new("ScreenGui")
+	gui.Name = "PH_MobileControls"
+	gui.ResetOnSpawn = false
+	gui.IgnoreGuiInset = true
+	gui.ScreenInsets = Enum.ScreenInsets.DeviceSafeInsets
+	gui.DisplayOrder = 35 -- above the HUD / boss bar, below the tablet and pop-up menus
+	gui.Enabled = false
+	gui.Parent = player:WaitForChild("PlayerGui")
+
+	for id in DEFS do
+		makeButton(id)
+	end
+
+	-- a finger landing on a button presses it (several fingers / buttons at once is fine)
+	UserInputService.InputBegan:Connect(function(input)
+		local t = input.UserInputType
+		if not gui.Enabled or (t ~= Enum.UserInputType.Touch and t ~= Enum.UserInputType.MouseButton1) then
+			return
+		end
+		local b = buttonAt(Vector2.new(input.Position.X, input.Position.Y))
+		if b then
+			press(b, input)
+		end
+	end)
+	-- finger lifted (anywhere, even after sliding off the button) = release; drag on FIRE / BITE = look
+	UserInputService.InputEnded:Connect(function(input)
+		for _, b in buttons do
+			local held = b.Input
+			if held and (held == input or (held.UserInputType == Enum.UserInputType.MouseButton1 and input.UserInputType == Enum.UserInputType.MouseButton1)) then
+				release(b, input)
+			end
+		end
+	end)
+	UserInputService.InputChanged:Connect(function(input)
+		if input.UserInputType ~= Enum.UserInputType.Touch then
+			return
+		end
+		for id, b in buttons do
+			if b.Input == input and ACTIONS[id] and ACTIONS[id].drag then
+				Camera().AddLook(Vector2.new(input.Delta.X, input.Delta.Y))
+			end
+		end
+	end)
+
+	-- landscape only: the layout is built for a sideways phone
+	pcall(function()
+		if Device.IsMobile() then
+			player:WaitForChild("PlayerGui").ScreenOrientation = Enum.ScreenOrientation.LandscapeSensor
+		end
+	end)
+
+	RunService.RenderStepped:Connect(step)
+	RunService:BindToRenderStep("PH_MobileJump", Enum.RenderPriority.Input.Value + 5, applyJump)
+end
+
+function MobileControls.IsActive(): boolean
+	return gui ~= nil and gui.Enabled
+end
+
+return MobileControls

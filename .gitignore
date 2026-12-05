@@ -1,0 +1,17 @@
+# Studio / Rojo local files
+*.rbxl.lock
+*.rbxlx.lock
+sourcemap.json
+
+# Python
+__pycache__/
+*.pyc
+
+# OS / editor junk
+.DS_Store
+Thumbs.db
+desktop.ini
+.vscode/
+
+# Claude Code local-only settings
+.claude/settings.local.json

@@ -1,0 +1,173 @@
+-- CampBuilder: one small safe trading camp per biome (Config.Biomes[*].Camp).
+-- A log palisade with two entrances, a trader hut (sell cargo), an armory crate (buy
+-- weapons), gear locker, campfire, lanterns and a tall beacon you can spot from afar.
+-- Dinos never enter or attack inside a camp (BaseService/DinoService use the "Camp" tag).
+
+local CollectionService = game:GetService("CollectionService")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Shared = ReplicatedStorage.Shared
+local BiomesConfig = require(Shared.Config.Biomes)
+local WorldShape = require(Shared.Modules.WorldShape)
+local Kit = require(script.Parent.Kit)
+local OutpostBuilder = require(script.Parent.OutpostBuilder)
+local Part = Kit.Part
+
+local CampBuilder = {}
+
+local WOOD = Color3.fromRGB(104, 78, 52)
+local WOOD_DARK = Color3.fromRGB(72, 54, 36)
+local CANVAS = Color3.fromRGB(196, 178, 140)
+local ORANGE = Color3.fromRGB(255, 122, 26)
+local WARM = Color3.fromRGB(255, 196, 120)
+
+local function light(parent: BasePart, range: number, brightness: number, color: Color3?)
+	local l = Instance.new("PointLight")
+	l.Range = range
+	l.Brightness = brightness
+	l.Color = color or WARM
+	l.Parent = parent
+	return l
+end
+
+local function lantern(parent: Instance, pos: Vector3)
+	Part({ Name = "LanternPole", Size = Vector3.new(0.6, 9, 0.6), CFrame = CFrame.new(pos + Vector3.new(0, 4.5, 0)), Color = WOOD_DARK, Material = Enum.Material.Wood, Parent = parent })
+	local glass = Part({ Name = "Lantern", Size = Vector3.new(1.2, 1.6, 1.2), CFrame = CFrame.new(pos + Vector3.new(0, 9.4, 0)), Color = WARM, Material = Enum.Material.Neon, CanCollide = false, Parent = parent })
+	light(glass, 22, 1.5)
+end
+
+local function buildCamp(parent: Instance, biome: string, def)
+	local floor = WorldShape.CampFloor(biome)
+	if not floor then
+		return
+	end
+	local m = Kit.Model(biome .. "Camp", parent)
+	-- real terrain surface (voxels round the pad height up a little); sample a few spots
+	local top = -math.huge
+	for _, o in { Vector2.zero, Vector2.new(8, 0), Vector2.new(-8, 0), Vector2.new(0, 8), Vector2.new(0, -8) } do
+		top = math.max(top, Kit.GroundY(floor.X + o.X, floor.Z + o.Y))
+	end
+	local c = Vector3.new(floor.X, top + 0.3, floor.Z)
+	local radius = BiomesConfig.CampRadius
+	local wallR = radius - 3
+	local accent = def.MapColor
+
+	-- ground: packed dirt disc + plank paths
+	local disc = Part({ Name = "Ground", Shape = Enum.PartType.Cylinder, Size = Vector3.new(1, wallR * 2 + 2, wallR * 2 + 2), CFrame = CFrame.new(c + Vector3.new(0, -0.35, 0)) * CFrame.Angles(0, 0, math.rad(90)), Color = Color3.fromRGB(110, 92, 70), Material = Enum.Material.Ground, Parent = m })
+	disc:SetAttribute("CampFloor", true)
+	Part({ Name = "Path", Size = Vector3.new(wallR * 2 + 10, 0.3, 6), CFrame = CFrame.new(c + Vector3.new(0, 0.2, 0)), Color = WOOD, Material = Enum.Material.WoodPlanks, Parent = m })
+
+	-- palisade with east + west entrances
+	local logs = Kit.Model("Palisade", m)
+	local count = math.floor(2 * math.pi * wallR / 2.1)
+	for i = 0, count - 1 do
+		local a = i / count * math.pi * 2
+		local nearEntrance = math.abs(math.cos(a)) > 0.975
+		if not nearEntrance then
+			local h = 10 + (i % 3) * 0.8
+			local p = c + Vector3.new(math.cos(a) * wallR, h / 2 - 1.5, math.sin(a) * wallR)
+			Part({ Name = "Log", Shape = Enum.PartType.Cylinder, Size = Vector3.new(h, 1.9, 1.9), CFrame = CFrame.new(p) * CFrame.Angles(0, 0, math.rad(90)), Color = if i % 2 == 0 then WOOD else WOOD_DARK, Material = Enum.Material.Wood, Parent = logs })
+			-- sharpened tip
+			Part({ Name = "Tip", ClassName = "WedgePart", Size = Vector3.new(1.7, 1.4, 1.7), CFrame = CFrame.new(p + Vector3.new(0, h / 2 + 0.7, 0)) * CFrame.Angles(0, -a, 0), Color = WOOD_DARK, Material = Enum.Material.Wood, CanCollide = false, Parent = logs })
+		end
+	end
+	-- entrance gateposts with torches
+	for _, side in { -1, 1 } do
+		for _, s2 in { -1, 1 } do
+			local p = c + Vector3.new(side * wallR, 6, s2 * 5.2)
+			Part({ Name = "GatePost", Size = Vector3.new(2.2, 14, 2.2), CFrame = CFrame.new(p), Color = WOOD_DARK, Material = Enum.Material.Wood, Parent = m })
+			local torch = Part({ Name = "Torch", Size = Vector3.new(0.8, 0.8, 0.8), CFrame = CFrame.new(p + Vector3.new(0, 7.6, 0)), Color = Color3.fromRGB(255, 140, 40), Material = Enum.Material.Neon, CanCollide = false, Parent = m })
+			local fire = Instance.new("Fire")
+			fire.Size = 2.5
+			fire.Heat = 6
+			fire.Parent = torch
+		end
+		Part({ Name = "GateBeam", Size = Vector3.new(2, 1.6, 12.6), CFrame = CFrame.new(c + Vector3.new(side * wallR, 12.6, 0)), Color = WOOD, Material = Enum.Material.Wood, Parent = m })
+	end
+	local sign = Part({ Name = "Sign", Size = Vector3.new(0.4, 2.4, 11), CFrame = CFrame.new(c + Vector3.new(wallR + 1.3, 10.4, 0)), Color = WOOD_DARK, Material = Enum.Material.Wood, Parent = m })
+	Kit.Sign(sign, Enum.NormalId.Right, string.upper(def.DisplayName) .. " CAMP", ORANGE, Color3.fromRGB(40, 30, 20))
+	local sign2 = Part({ Name = "Sign", Size = Vector3.new(0.4, 2.4, 11), CFrame = CFrame.new(c + Vector3.new(-wallR - 1.3, 10.4, 0)), Color = WOOD_DARK, Material = Enum.Material.Wood, Parent = m })
+	Kit.Sign(sign2, Enum.NormalId.Left, string.upper(def.DisplayName) .. " CAMP", ORANGE, Color3.fromRGB(40, 30, 20))
+
+	-- trader hut (north side) with a canvas roof
+	local hut = c + Vector3.new(0, 0, -11)
+	Part({ Name = "HutDeck", Size = Vector3.new(18, 0.8, 10), CFrame = CFrame.new(hut + Vector3.new(0, 0.4, 0)), Color = WOOD, Material = Enum.Material.WoodPlanks, Parent = m })
+	for _, o in { Vector3.new(-8.5, 0, -4.5), Vector3.new(8.5, 0, -4.5), Vector3.new(-8.5, 0, 4.5), Vector3.new(8.5, 0, 4.5) } do
+		Part({ Name = "HutPost", Size = Vector3.new(0.9, 10, 0.9), CFrame = CFrame.new(hut + o + Vector3.new(0, 5, 0)), Color = WOOD_DARK, Material = Enum.Material.Wood, Parent = m })
+	end
+	Part({ Name = "HutBack", Size = Vector3.new(18, 9, 0.6), CFrame = CFrame.new(hut + Vector3.new(0, 4.5, -4.6)), Color = WOOD, Material = Enum.Material.WoodPlanks, Parent = m })
+	for _, side in { -1, 1 } do
+		Part({ Name = "Canvas", Size = Vector3.new(20, 0.3, 6.4), CFrame = CFrame.new(hut + Vector3.new(0, 11, side * 2.6)) * CFrame.Angles(math.rad(side * 22), 0, 0), Color = if side < 0 then CANVAS else accent, Material = Enum.Material.Fabric, Parent = m })
+	end
+	local hutLamp = Part({ Name = "HutLamp", Size = Vector3.new(1, 1, 1), CFrame = CFrame.new(hut + Vector3.new(0, 9, 0)), Color = WARM, Material = Enum.Material.Neon, CanCollide = false, Parent = m })
+	light(hutLamp, 20, 1.4)
+	OutpostBuilder.Terminal(m, hut + Vector3.new(-4, 0.8, -2.5), Vector3.new(0, 0, 1), "Trader", "TRADER")
+	OutpostBuilder.Terminal(m, hut + Vector3.new(4, 0.8, -2.5), Vector3.new(0, 0, 1), "Armory", "ARMORY")
+
+	-- gear locker (south side)
+	OutpostBuilder.Terminal(m, c + Vector3.new(0, 0, 13), Vector3.new(0, 0, -1), "Gear", "GEAR")
+	Part({ Name = "Locker", Size = Vector3.new(8, 7, 2), CFrame = CFrame.new(c + Vector3.new(0, 3.5, 15.2)), Color = Color3.fromRGB(70, 78, 60), Material = Enum.Material.Metal, Parent = m })
+
+	-- campfire
+	local fireBase = Part({ Name = "FirePit", Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.8, 5, 5), CFrame = CFrame.new(c + Vector3.new(-9, 0.4, 5)) * CFrame.Angles(0, 0, math.rad(90)), Color = Color3.fromRGB(60, 58, 56), Material = Enum.Material.Slate, Parent = m })
+	local flame = Part({ Name = "Flame", Size = Vector3.new(1, 1, 1), CFrame = CFrame.new(c + Vector3.new(-9, 1.4, 5)), Transparency = 1, CanCollide = false, Parent = m })
+	local fire = Instance.new("Fire")
+	fire.Size = 5
+	fire.Heat = 9
+	fire.Parent = flame
+	light(flame, 24, 2, Color3.fromRGB(255, 150, 60))
+	for i = 1, 3 do
+		local a = i / 3 * math.pi * 2
+		Part({ Name = "Bench", Size = Vector3.new(5, 1, 1.4), CFrame = CFrame.new(c + Vector3.new(-9 + math.cos(a) * 5, 0.9, 5 + math.sin(a) * 5)) * CFrame.Angles(0, -a + math.pi / 2, 0), Color = WOOD, Material = Enum.Material.Wood, Parent = m })
+	end
+	_ = fireBase
+
+	-- crates, lanterns, flag + far-visible beacon
+	local rng = Random.new(#biome * 31)
+	for _ = 1, 5 do
+		local s = rng:NextNumber(2.4, 3.6)
+		local a = rng:NextNumber(0, math.pi * 2)
+		local r = rng:NextNumber(12, wallR - 4)
+		local p = c + Vector3.new(math.cos(a) * r, s / 2, math.sin(a) * r)
+		if math.abs(p.Z - c.Z) > 7 then
+			Part({ Name = "Crate", Size = Vector3.new(s, s, s), CFrame = CFrame.new(p) * CFrame.Angles(0, rng:NextNumber(0, 1.5), 0), Color = Color3.fromRGB(110, 96, 60), Material = Enum.Material.WoodPlanks, Parent = m })
+		end
+	end
+	for _, o in { Vector3.new(12, 0, 12), Vector3.new(-12, 0, -12), Vector3.new(12, 0, -12), Vector3.new(-14, 0, 12) } do
+		lantern(m, c + o)
+	end
+	Part({ Name = "FlagPole", Size = Vector3.new(0.6, 36, 0.6), CFrame = CFrame.new(c + Vector3.new(10, 18, 7)), Color = Color3.fromRGB(150, 150, 150), Material = Enum.Material.Metal, Parent = m })
+	Part({ Name = "Flag", Size = Vector3.new(0.2, 4, 7), CFrame = CFrame.new(c + Vector3.new(10, 33.5, 10.5)), Color = accent, Material = Enum.Material.Fabric, Parent = m })
+	local beacon = Part({ Name = "Beacon", Shape = Enum.PartType.Ball, Size = Vector3.new(2.2, 2.2, 2.2), CFrame = CFrame.new(c + Vector3.new(10, 37, 7)), Color = ORANGE, Material = Enum.Material.Neon, Parent = m })
+	light(beacon, 30, 1.5, ORANGE)
+
+	m.PrimaryPart = disc
+	m:SetAttribute("Biome", biome)
+	m:SetAttribute("Radius", radius)
+	m:SetAttribute("Center", c)
+	CollectionService:AddTag(m, "Camp")
+	return m
+end
+
+function CampBuilder.Build(world: Instance)
+	local folder = Kit.Folder("Camps", world)
+	for biome, def in BiomesConfig.List do
+		if def.Camp then
+			buildCamp(folder, biome, def)
+			task.wait()
+		end
+	end
+	return folder
+end
+
+-- Is (x, z) inside or right next to a camp (used to keep props out)?
+function CampBuilder.Near(x: number, z: number, extra: number?): boolean
+	for _, def in BiomesConfig.List do
+		if def.Camp and (def.Camp - Vector2.new(x, z)).Magnitude < BiomesConfig.CampPadRadius + (extra or 0) then
+			return true
+		end
+	end
+	return false
+end
+
+return CampBuilder

@@ -1,0 +1,366 @@
+-- HuntService: what happens when dinos are killed, sedated, captured, scanned,
+-- photographed or simply seen: payouts, XP, drops, kill feed, Dino Journal and
+-- research milestones.
+
+local CollectionService = game:GetService("CollectionService")
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local ServerScriptService = game:GetService("ServerScriptService")
+
+local Shared = ReplicatedStorage.Shared
+local DinosConfig = require(Shared.Config.Dinos)
+local Weapons = require(Shared.Config.Weapons)
+local Net = require(Shared.Modules.Net)
+local Signal = require(Shared.Modules.Signal)
+
+local Services = ServerScriptService.Server.Services
+local DataService = require(Services.DataService)
+local DamageService = require(Services.DamageService)
+local DayNightService = require(Services.DayNightService)
+local RewardService = require(Services.RewardService)
+local ProgressionService = require(Services.ProgressionService)
+local DinoService = require(Services.DinoService)
+local ItemService = require(Services.ItemService)
+
+local Dinos = DinosConfig.List
+
+local HuntService = {}
+HuntService.Killed = Signal.new() -- (player, species, isNight, wasApex)
+HuntService.Captured = Signal.new() -- (player, species, isNight)
+HuntService.Photographed = Signal.new() -- (player, species)
+
+-- Payout multiplier hooks (Double Hunt pass, Hauler truck, perks): fn(player, species, kind) -> number
+HuntService.PayoutModifiers = {} :: { (Player, string, string) -> number }
+
+local function payoutMult(player: Player, species: string, kind: string): number
+	local m = 1
+	for _, fn in HuntService.PayoutModifiers do
+		m *= fn(player, species, kind)
+	end
+	return m
+end
+
+-- DNA ------------------------------------------------------------------------------------------------
+-- Every kill / capture of a species collects its DNA. Enough DNA (Config.DinoMode.DNARequired, by
+-- rarity) unlocks sequencing that species' Primal Serum in the Gene Lab.
+
+function HuntService.AddDNA(player: Player, species: string, amount: number)
+	local data = DataService.GetData(player)
+	local def = Dinos[species]
+	if not data or not def or amount <= 0 then
+		return
+	end
+	data.DinoDNA = data.DinoDNA or {}
+	local DinoMode = require(Shared.Config.DinoMode)
+	local need = DinoMode.DNARequired[def.Danger] or 20
+	local before = data.DinoDNA[species] or 0
+	if data.DinoSpecies[species] or before >= need then
+		data.DinoDNA[species] = before + amount -- still counted (shown in the Gene Lab)
+		DataService.Replicate(player, "DinoDNA")
+		return
+	end
+	local now = math.min(need, before + amount)
+	data.DinoDNA[species] = now
+	DataService.Replicate(player, "DinoDNA")
+	if now >= need then
+		RewardService.Grant(player, {}, "DNA", { Text = `{string.upper(def.DisplayName)} DNA COMPLETE: sequence it at the Gene Lab!` })
+	else
+		Net.Get("Notify"):FireClient(player, { Kind = "Info", Text = `+{amount} {def.DisplayName} DNA ({now}/{need})` })
+	end
+end
+
+-- Journal ------------------------------------------------------------------------------------------
+
+local function entryFor(data, species: string)
+	local e = data.Journal[species]
+	if not e then
+		e = { Seen = false, Scanned = false, Kills = 0, Tranqs = 0, Photos = 0, Milestones = {} }
+		data.Journal[species] = e
+	end
+	return e
+end
+
+local function journal(player: Player, species: string, fn: (any) -> ())
+	local data = DataService.GetData(player)
+	if not data or not Dinos[species] then
+		return
+	end
+	local e = entryFor(data, species)
+	local wasDiscovered = e.Scanned or e.Kills > 0 or e.Tranqs > 0 or e.Photos > 0
+	fn(e)
+	local discovered = e.Scanned or e.Kills > 0 or e.Tranqs > 0 or e.Photos > 0
+	-- milestones
+	for _, m in DinosConfig.Milestones do
+		if not e.Milestones[m.Id] and (e[m.Stat] or 0) >= m.Need then
+			e.Milestones[m.Id] = true
+			RewardService.Grant(player, { FossilShards = m.Shards }, "Research", { TimeOfDay = false, Text = `RESEARCH: {Dinos[species].DisplayName} ({m.Id})` })
+		end
+	end
+	DataService.Replicate(player, "Journal." .. species)
+	Net.Get("JournalUpdate"):FireClient(player, species, e, discovered and not wasDiscovered)
+end
+
+-- Kills ---------------------------------------------------------------------------------------------
+
+local function dropLoot(player: Player, def, biomeTier: number, isNight: boolean)
+	local extra = {}
+	if math.random() < DinosConfig.AmberDropChance then
+		extra.Amber = math.max(1, biomeTier) * DinosConfig.AmberPerTier
+	end
+	local fossilChance = if isNight then DinosConfig.FossilChanceNight else DinosConfig.FossilChanceDay
+	if def.Danger == "Mutant" then
+		fossilChance *= 3
+	elseif def.Danger == "Apex" then
+		fossilChance = 1
+	end
+	if math.random() < fossilChance then
+		extra.FossilShards = if def.Danger == "Apex" then 5 else 1
+	end
+	if next(extra) then
+		-- loot goes in the cargo bag: sell it at a camp or the outpost
+		require(Services.CargoService).Add(player, { Amber = extra.Amber or 0, Shards = extra.FossilShards or 0 }, "DROPPED LOOT")
+	end
+end
+
+local function onKilled(target: Model, killer: Player?, info)
+	local d = DinoService.Get(target)
+	if not d or d.Dead then
+		return
+	end
+	d.Dead = true
+	local def = d.Def
+	local species = d.Species
+	local isNight = DayNightService.IsNight()
+	local tier = (require(Shared.Config.Biomes).List[d.Biome] or {}).Tier or 1
+	local weak = target:GetAttribute("LastHitWeak") == true
+
+	local bossId = target:GetAttribute("Boss")
+	if def.Danger == "Apex" or bossId then
+		-- Split the payout by damage share (night bosses pay their own, much bigger bounty)
+		local shares = DamageService.GetShares(target)
+		local total = 0
+		for _, dmg in shares do
+			total += dmg
+		end
+		local name = target:GetAttribute("DisplayName") or def.DisplayName
+		local payout = target:GetAttribute("BossPayout") or def.Payout
+		for player, dmg in shares do
+			if player.Parent == Players and total > 0 then
+				local frac = dmg / total
+				local credits = math.floor(payout * math.max(frac, 0.1) * payoutMult(player, species, "Kill"))
+				RewardService.Grant(player, { Credits = credits }, "Apex", { Text = if bossId then `NIGHT BOSS SLAIN: {name}` else `APEX SLAIN: {def.DisplayName}` })
+				if bossId then
+					RewardService.Grant(player, { FossilShards = target:GetAttribute("BossShards") or 10 }, "Boss", { TimeOfDay = false, Exact = true, Text = "BOSS TROPHY" })
+				end
+				ProgressionService.AddXP(player, credits * DinosConfig.XPPerCredit, "Apex")
+				dropLoot(player, def, tier, isNight)
+				journal(player, species, function(e)
+					e.Kills += 1
+				end)
+				-- apex / boss DNA: everyone who helped gets a sample (night bosses give a big one)
+				HuntService.AddDNA(player, species, if bossId then 5 else 3)
+				HuntService.Killed:Fire(player, species, isNight, true)
+			end
+		end
+		Net.Get("Feed"):FireAllClients({ Text = `{string.upper(name)} HAS FALLEN`, Color = Color3.fromRGB(255, 80, 80) })
+		if bossId then
+			Net.Get("Announce"):FireAllClients({ Icon = "Sun", Text = string.upper(name) .. " IS DEAD", Subtext = "The night boss has been slain. Every hunter who helped gets paid.", Color = Color3.fromRGB(255, 200, 80) })
+		end
+	elseif killer and (d.Owner or target:GetAttribute("Minion")) then
+		-- summoned pack dinos / boss minions: a small bounty, no DNA or journal credit (no farming)
+		RewardService.Grant(killer, { Credits = 15 }, "Kill", { Text = "" })
+	elseif killer then
+		-- tougher biome dinos pay more (+50% of their extra power)
+		local powerBonus = 1 + ((target:GetAttribute("Power") or 1) - 1) * 0.5
+		local credits = math.floor(def.Payout * powerBonus * (if weak then 1 + Weapons.WeakPointCreditBonus else 1) * payoutMult(killer, species, "Kill"))
+		local granted = RewardService.Grant(killer, { Credits = credits }, "Kill", { Text = "" })
+		ProgressionService.AddXP(killer, credits * DinosConfig.XPPerCredit, "Kill")
+		dropLoot(killer, def, tier, isNight)
+		journal(killer, species, function(e)
+			e.Kills += 1
+		end)
+		killer:SetAttribute("BiggestKill", math.max(killer:GetAttribute("BiggestKill") or 0, def.Size))
+		local data = DataService.GetData(killer)
+		if data then
+			data.Stats.Kills += 1
+			data.Stats.BiggestKill = math.max(data.Stats.BiggestKill, def.Size)
+		end
+		Net.Get("Feed"):FireAllClients({ Text = `{killer.DisplayName} killed a {def.DisplayName} (+{granted.Credits or credits} CR)`, Color = if weak then Color3.fromRGB(255, 150, 40) else nil })
+		HuntService.AddDNA(killer, species, 1)
+		HuntService.Killed:Fire(killer, species, isNight, false)
+	end
+
+	-- Death animation then cleanup
+	target:SetAttribute("Dead", true)
+	target:SetAttribute("DiedAt", workspace:GetServerTimeNow())
+	d.Align.Enabled = false
+	d.Orient.Enabled = false
+	CollectionService:RemoveTag(target, "Damageable")
+	task.delay(0.1, function()
+		local root = target.PrimaryPart
+		if not (target.Parent and root) then
+			return
+		end
+		root.Anchored = true
+		if def.Flyer then
+			-- flyers drop out of the sky instead of freezing mid-air
+			local params = RaycastParams.new()
+			params.FilterType = Enum.RaycastFilterType.Exclude
+			params.RespectCanCollide = true -- land on the ground, not on zone volumes / effects
+			local ignore = { target }
+			for _, p in Players:GetPlayers() do
+				if p.Character then
+					table.insert(ignore, p.Character)
+				end
+			end
+			params.FilterDescendantsInstances = ignore
+			local hit = workspace:Raycast(root.Position, Vector3.new(0, -600, 0), params)
+			if hit then
+				local fallTime = math.clamp((root.Position.Y - hit.Position.Y) / 60, 0.4, 1.6)
+				local goal = CFrame.new(hit.Position + Vector3.new(0, (target:GetAttribute("Size") or 6) * 0.15, 0)) * root.CFrame.Rotation
+				game:GetService("TweenService"):Create(root, TweenInfo.new(fallTime, Enum.EasingStyle.Quad, Enum.EasingDirection.In), { CFrame = goal }):Play()
+			end
+		end
+	end)
+	task.delay(10, function()
+		if target.Parent then
+			DinoService.Despawn(target)
+		end
+	end)
+end
+
+-- Capture -----------------------------------------------------------------------------------------------
+
+local function capture(target: Model, player: Player)
+	local d = DinoService.Get(target)
+	if not d or d.Dead or (target:GetAttribute("SleepingUntil") or 0) < workspace:GetServerTimeNow() then
+		return
+	end
+	d.Dead = true
+	local def = d.Def
+	local species = d.Species
+	local isNight = DayNightService.IsNight()
+	local powerBonus = 1 + ((d.Model:GetAttribute("Power") or 1) - 1) * 0.5
+	local credits = math.floor(def.Payout * powerBonus * DinosConfig.CaptureMultiplier * payoutMult(player, species, "Capture"))
+	RewardService.Grant(player, { Credits = credits }, "Capture", { Text = `CAPTURED: {def.DisplayName}` })
+	ProgressionService.AddXP(player, math.floor(credits * DinosConfig.XPPerCredit), "Capture")
+	journal(player, species, function(e)
+		e.Tranqs += 1
+	end)
+	local data = DataService.GetData(player)
+	if data then
+		data.Stats.Captures += 1
+	end
+	-- a live capture gives a clean sample: 3x the DNA of a kill
+	if not d.Owner and not target:GetAttribute("Minion") then
+		HuntService.AddDNA(player, species, 3)
+	end
+	Net.Get("Feed"):FireAllClients({ Text = `{player.DisplayName} captured a {def.DisplayName} (+{credits} CR)`, Color = Color3.fromRGB(90, 200, 255) })
+	Net.Get("ItemFx"):FireAllClients("Capture", target:GetPivot().Position, { Size = def.Size })
+	HuntService.Captured:Fire(player, species, isNight)
+	task.delay(0.6, function()
+		DinoService.Despawn(target)
+	end)
+end
+
+-- Sleeping dinos are captured by holding E next to them (client UI in DinoClient);
+-- the server checks the dino is asleep and the player is close enough.
+local function onSlept(target: Model, sedatedBy: Player?)
+	local d = DinoService.Get(target)
+	if not d then
+		return
+	end
+	if d.Def.Danger == "Apex" then
+		target:SetAttribute("SleepingUntil", 0) -- Apex shrug off full sedation
+		return
+	end
+	target:SetAttribute("Capturable", true)
+	if sedatedBy then
+		RewardService.Toast(sedatedBy, `{d.Def.DisplayName} is asleep. Hold E next to it to capture.`, "Reward")
+	end
+end
+
+local function onCaptureRequest(player: Player, model: any)
+	if typeof(model) ~= "Instance" or not model:IsA("Model") then
+		return
+	end
+	local d = DinoService.Get(model)
+	local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart") :: BasePart?
+	if not d or not root or not model:GetAttribute("Capturable") then
+		return
+	end
+	local reach = 14 + d.Def.Size * 0.8
+	if (model:GetPivot().Position - root.Position).Magnitude > reach then
+		return
+	end
+	capture(model, player)
+end
+
+-- Photos / scans / sightings -------------------------------------------------------------------------
+
+local lastPhoto: { [Player]: number } = {}
+
+local function onPhoto(player: Player, model: any)
+	if typeof(model) ~= "Instance" or not model:IsA("Model") then
+		return
+	end
+	local d = DinoService.Get(model)
+	local head = player.Character and player.Character:FindFirstChild("Head") :: BasePart?
+	if not d or d.Dead or not head or os.clock() - (lastPhoto[player] or 0) < 2 then
+		return
+	end
+	if (d.Root.Position - head.Position).Magnitude > 180 then
+		return
+	end
+	lastPhoto[player] = os.clock()
+	journal(player, d.Species, function(e)
+		e.Photos += 1
+		e.Seen = true
+	end)
+	RewardService.Toast(player, `PHOTO LOGGED: {d.Def.DisplayName}`, "Reward")
+	HuntService.Photographed:Fire(player, d.Species)
+end
+
+local function sightingsLoop()
+	while true do
+		task.wait(3)
+		for _, player in Players:GetPlayers() do
+			local data = DataService.GetData(player)
+			local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart") :: BasePart?
+			if data and root then
+				for _, d in DinoService.All() do
+					local e = data.Journal[d.Species]
+					if not (e and e.Seen) and (d.Root.Position - root.Position).Magnitude < 90 then
+						journal(player, d.Species, function(entry)
+							entry.Seen = true
+						end)
+					end
+				end
+			end
+		end
+	end
+end
+
+function HuntService.Init()
+	DamageService.Killed:Connect(onKilled)
+	DamageService.Slept:Connect(onSlept)
+	ItemService.Scanned:Connect(function(player, targets)
+		for _, target in targets do
+			local d = DinoService.Get(target)
+			if d then
+				journal(player, d.Species, function(e)
+					e.Scanned = true
+					e.Seen = true
+				end)
+			end
+		end
+	end)
+	Net.OnServerEvent("Photo", 1, 3, onPhoto)
+	Net.OnServerEvent("Capture", 1, 3, onCaptureRequest)
+	Players.PlayerRemoving:Connect(function(p)
+		lastPhoto[p] = nil
+	end)
+	task.spawn(sightingsLoop)
+end
+
+return HuntService

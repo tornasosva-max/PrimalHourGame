@@ -1,0 +1,462 @@
+# PRIMAL HOUR — build progress
+
+Each phase: what was built, how it was tested, how you can test it. Debug panel = **F2** in a Studio playtest.
+
+## Phase 1 — setup, saving, camera, day/night ✅
+See README.md. Tested: camera, phases, Blood Moon, weather, low-health FX, debug commands.
+
+## Phase 2 — world, landmarks, logs, drops, nodes, map ✅
+**Built**
+- 2400×2400 terrain valley generated from `Shared/Modules/WorldShape` (edit-time builders in `src/build`, mounted at ServerStorage.Build). Biomes: Outpost, Fernwood, Riverbend (river + water), Tar Pits (tar = slows you), Redstone mesas/slot canyons, Mirelight swamp (glowing fungi at night), Mount Cinder (volcano, lava rivers burn), secret Fracture (reached by a pass from the swamp's NE corner).
+- Chronos Outpost: fenced yard, broken sparking time gate, Armory, Labs/Gene Lab, Garage, Mess Hall, comms tower, spawn, shop terminals (open apps in Phase 6). Electric fence turns on at dusk.
+- 24 landmarks with fly-by camera + stamped "LANDMARK LOGGED" card + Credits.
+- 40 Field Logs (full lore written, `Config/FieldLogs.luau`) with typewriter reader; 5 unlock blueprints.
+- Supply drops every 3–5 min (parachute, smoke, toast, map pin; VIP keeps the pin).
+- 55 Amber deposits (need Pickaxe), 36 fossil digs (timing minigame), 12 nests (steal eggs), methane vents (erupt), lava.
+- Tablet (Tab / M for Map): topographic map coloured by biome, animated "NO SIGNAL" fog that clears as you explore, landmark/drop/teammate/you icons, legend + progress.
+- Studio streaming enabled.
+
+**Tested in Studio**: landmark discovery (+CR, fly-by, card), map + fog reveal, Field Log reader + blueprint unlock, amber mining (blocked without pickaxe, then +Amber), supply drop land/open/reward/pin removal, night fungi glow + live fence, fossil minigame start.
+
+**You test**: Play → walk to the time gate (fly-by). Press M for the map. F2 → "TP: …" buttons to jump around biomes; "Give Pickaxe" then hold E on orange crystals; "Spawn supply drop".
+
+## Phase 3 — HUD, downed/revive, death screen ✅
+**Built**: wrist-tablet HUD (heart-rate health ring that beats faster when hurt, stamina arc, armor pips, class + level ring, weapon card with ammo/tier stars/ultimate ring, fading hex quick bar, compass with landmarks/drops/teammates/outpost, rolling currency counters with +ticker, squad cards, kill feed, threat border pulse). Sprint now uses stamina. Downed instead of dying: crawl, 30 s bleed-out, teammates hold E to revive, hold X to give up. "SIGNAL LOST" glitch death screen with respawn countdown at the outpost.
+**Tested**: HUD layout, currency ticker, feed, threat pulse, damage → downed → give up → death screen → respawn.
+**You test**: F2 → "Take 25 damage", "Get downed" (then hold X), "Threat pulse", "Feed test".
+
+## Phase 4 — weapons, gadgets, consumables ✅
+**Built**: custom 5-slot quick bar (1–5 / wheel / L1-R1), server-authoritative combat (fire-rate, ammo, origin and ownership checks; server raycasts). All 15 weapons with their mechanics: melee swings (Machete cuts vines, Club staggers, Spear jab + hold-G charged throw/pin + G recall, Claws lunge + bleed), hitscan (Pistol, Flare burn + light + Tier V ping, Tranq sedation, Scatter pellets + knockback, Repeater automatic + magma patches, Chrono slow bubble, Express weak-point ×3), projectiles (Harpoon tether + hold-G reel / double-tap release, Bola root/slow, Amber Cannon encase → shatter), cone (Sonic stun/scare, ×2.5 vs flyers). Weak-point zones (Head ×2, Belly ×1.5, Crest ×1.75, Tail ×0.8) with orange hit markers + damage numbers. Amber/Credit tier upgrades I→V with per-tier bonuses and Tier V perks. Gadgets: Motion Scanner, Dino Call, Grapple Hook, Night-Vision, Scent Mask (+ passive Pickaxe/Brush). All 11 consumables (heals, adrenaline, baits, smoke, flashbang, tar, snare, fence post, auto-turret). Held item models built from parts, raised-arm pose (works on both classic and new avatar joints), tracers/muzzle flash/recoil.
+**Tested**: every weapon and most items against a training target (damage, zones, all status effects, shatter kill + respawn, turret, scanner).
+**You test**: F2 → "Give ALL items", "Spawn training target", "Loadout: …" buttons, "Upgrade held weapon". Then 1–5, click to fire, R reload, G alt.
+
+## Phase 5 — dinos, AI, spawns, bosses, Blood Moon, Journal ✅
+**Built**: 19 species built from parts with a procedural rig (`Shared/Modules/DinoBuilder`): bipeds, quadrupeds, sauropod, flyers, croc; crests, frills, horns, sails, plates, clubs, feathers, glowing mutant cracks/eyes/lures. Server AI (`DinoService`): graze/wander → alerted → stalk → attack → flee/regroup, territorial charges + return home, docile herds stampede, packs flank, flyers circle and dive, aquatic dinos stay in water; sight/hearing (louder at night, rain, gunshots, sprinting), scent mask, smoke, bait/lures, calming ferns; status effects from weapons. Abilities: Dilophosaurus blinding spit, Ashborn/Cinderwing fire breath, T-Rex 3 phases + roar stun + tail sweep, Hollow Titan earthquake stomp, Mire Wraith voice mimic, Shadowback night stealth, Glowjaw lure light. Spawning by biome × time of day (day/night tables), group sizes, despawn when far, night species retreat at dawn, Apex at nightfall (guaranteed on Blood Moon) with server-wide announcement + map pin, stolen eggs spawn an enraged parent, supply drops attract carnivores. Rewards: kill payouts (weak-point +25%, night ×1.75), Apex split by damage share, XP + level-ups, Amber/Fossil drops, captures (hold E by a sleeping dino) pay ×1.5. Dino Journal app with sketch art (silhouette until discovered), research milestones → Fossil Shards; [P] takes photos. Nametags with danger badge/level/health/sedation; footstep shake for big dinos.
+**Tested**: natural + debug spawns, raptor pack stalk→flank→attack, kill payout + XP + drops, tranq → sleep → capture, Tyrannus Rex attack/tail sweep, Journal UI.
+**Tuned**: raptor damage lowered after they downed a fresh player in 2 s.
+**Note**: screenshots don't render BillboardGuis, so nametags weren't visually checked; they exist and are enabled.
+**You test**: F2 → "Spawn: …", "Sedate nearest dino", then hold E next to it. M / T opens the tablet (Map, Journal).
+
+## Phase 6 — tablet shops, vehicles, blueprints ✅
+**Built**: `ShopService` (server-validated buys/upgrades, blueprint locks, outpost-only purchases, returns missing amounts for the Phase 10 smart top-up). Tablet apps: **Armory** (15 weapons, rarity cards with rotating 3D previews, Amber tier upgrades, detail panel with stats and Tier V perk, blueprint hints), **Gear** (gadgets, consumables, quick-bar loadout editor), **Garage** (buy/deploy/recall, 8 paints + 4 stripe styles). Outpost terminals open their app. Vehicles built from parts with arcade raycast suspension driven on the driver's client: Mud Runner, Ranger Jeep (4 seats + rear gunner seat with a mounted gun), Swamp Airboat (water only), Hauler Truck (armored, rams dinos, +25% captures nearby), Glider Wingsuit (Space mid-fall). Big dinos damage and flip vehicles; the Repair prompt fixes them; F flip, H horn (scares small dinos); vehicle camera.
+**Tested**: every shop action incl. blueprint lock, jeep buy → deploy → drive out of the gate, Armory UI.
+**Fixed**: vehicle spawn faced a wall; a fence post blocked the gate.
+
+## Phase 7 — classes, skill trees, Ultimates ✅
+**Built**: 9 classes (Ranger free; 5 Specialists for Credits; 3 Elites for Credits + Fossil Shards), each with 3 branches × (3 perks of 3 ranks + 1 Ultimate). Node gates 0/3/6/9 points, so an Ultimate costs 10 points in one branch. 1 point per class level, only the active class earns XP, one Ultimate equipped on F, respec for Credits. 27 Ultimates implemented (Eagle Eye, Second Wind, Trailblazer, Field Hospital, Lazarus, Stampede, Sleep Mist, Pack Leader, Lockdown, Turret Drop, Arc Barrier, Predator's Eye, Vanish, Snare Field, Eruption, Inferno, Ash Cloud, Trophy Shot, Mark the Beast, Fortitude, Rewind, Time Stop, Overclock, Alpha Roar, Pack Call, Feral Link, Adrenal Surge). Perks plug into damage, payouts, XP, Amber, health/regen, damage reduction, stealth, bleed-out, sprint/stamina, gadget cooldowns, scanner radius, heals, turrets, sedation and pets. Ultimate charge fills over time and per kill (HUD ring). Pets: Beastmaster companion (raptor → Triceratops calf at level 20, damage scales with level), Wrangler "Tame" turns captured small dinos into 3-minute pets, summoned packs. Skills app with class roster + tree.
+**Tested**: spending points incl. gate and no-points errors, auto-equip Ultimate, buying/switching to Beastmaster, companion follows, Alpha Roar growth, Skills UI.
+**You test**: F2 → "Class +10 levels / points", "Fill ultimate"; open Skills (M → SKILLS), spend points, press F.
+
+## Phase 8 — Dino Mode (Gene Lab) ✅
+**Built**: Gene Lab app (outpost terminal): sequence a genome with Fossil Shards once the species is researched in the Journal (Apex needs all research milestones), then inject Primal Serum. You keep your Humanoid (smooth movement/camera) with the avatar hidden and the species model welded on; Rangers shoot you like any dino, weak points included; AI dinos ignore you. Bite (LMB) + 3 abilities per species (1/2/3, mobile buttons): pounce, pack call, sprint, roar stun, tail sweep, bite-and-shake, spit, fire breath, stomp, shell, stealth, herd hum, glow lure, flight, dive bomb, snatch-carry, charge. Hunger meter (drains, bites refill it, starving hurts, well-fed bites harder). Credits for damaging/downing Rangers; Rangers earn 2× payout for hunting you. Caps (1 + 1 per 4 players, +1 at night), 3-minute cooldown after dying, the outpost fence throws dinos out. Revert anytime in the Gene Lab.
+**Tested**: unlock → inject → transformed (HUD, speed, hp), abilities via keys + remote, pack call spawns hunting raptors, revert back to Ranger.
+**Fixed**: small-dino camera was inside the tail.
+**You test**: F2 → "Genome: …", then at the outpost M → GENE LAB → INJECT SERUM.
+
+## Phase 9 — quests, leaderboards, squad bonus, login streak ✅
+**Built**: `QuestService`: 3 daily contracts per day, rolled from a pool of 14 so everyone gets the same ones (kill / night kill / capture / photo / supply drop / landmark / field log / amber / fossil / earn credits / survive a night), plus a 5-step weekly expedition chain (25 FS + 5000 CR). There's a 7-day login streak (day 7 gives the Amber Stalker outfit), "Nights survived" for players who stay the whole night without dying, and a squad bonus of +10% Credits per friend in the server (max +30%, cached `IsFriendsWith`). `LeaderboardService` keeps 4 global OrderedDataStore top-10s (Biggest Kill, Captures, Nights Survived, Credits Earned), refreshed every 2 min. It falls back to the players in the current server when DataStores aren't reachable. Boards show on the mess hall wall and in the new **Quests** tablet app (contracts with claim buttons, expedition steps, streak, squad bonus).
+**Tested**: completing contracts, claiming, the double-claim block, the weekly claim staying locked, the mess hall wall render, and the Quests UI.
+**You test**: F2 → "Complete contracts + weekly step", then M → QUESTS → CLAIM.
+
+## Phase 10 — monetization ✅
+**Built**: `MonetizationService`.
+- **Game passes**: ownership is checked on join and on purchase.
+  - Chronos VIP: +25% Credits, and supply drops stay on your map.
+  - Double Hunt: 2× kill Credits.
+  - Amber Magnet: +50% Amber.
+  - Blueprint Archive: skips blueprint locks.
+  - Extra Loadouts and Pet Companion Plus: these only set player attributes. Their loadout and pet systems aren't built yet.
+- **Developer products**: Credit / Amber / Fossil packs, Revive Here, Server Boost (×1.5 Credits for everyone for 30 min, with a timer pill) and Summon Blood Moon (1 h server cooldown; refunds 15 FS if it's on cooldown).
+- **ProcessReceipt is idempotent**:
+  - Purchase ids are stored in the profile (last 100).
+  - It returns PurchaseGranted only once the saved data contains the id.
+  - A repeat receipt never grants twice.
+  - Purchases ignore every multiplier, so you get exactly what's listed.
+- **Smart top-up**: any "not enough Credits" buy offers the smallest pack that covers the gap, then retries the buy when the Credits arrive.
+- **Store app**: reachable from the tablet, the Supply Store terminal, or the Codes terminal. It has passes, packs, server items, redeem codes (PRIMALHOUR, FIRSTNIGHT, AMBERRUSH, FOSSILFIND) and the Like + Join group reward (`IsInGroup`).
+- **Revive Here** button on the downed screen.
+- **AnalyticsService**:
+  - Economy events on every currency change (IAP / TimedReward / Shop / Gameplay).
+  - An onboarding funnel: joined → left the outpost → first kill/capture → first shop buy → first Robux purchase → survived a night.
+  - Robux purchase custom events.
+
+**Tested**:
+- The same receipt id granted only once, and both calls returned PurchaseGranted after the save.
+- Codes: valid, already used, and invalid.
+- The group reward while not set up.
+- Prompt blocked while Id = 0.
+- Revive only allowed while downed.
+- Boost, VIP, Blood Moon and its cooldown refund, Revive Here.
+- The Store UI and the top-up popup.
+
+**YOU NEED TO DO** (before publishing):
+1. Create the passes and products on the Creator Dashboard (Monetization → Passes / Developer Products). Prices are in `src/shared/Config/Products.luau`.
+2. Paste each Id into that file. Items with Id = 0 say "not on sale yet".
+3. Set `GroupId` for the Like + Join reward.
+4. Edit or add codes in the same file.
+
+**You test**: F2 → "Buy: …" / "Pass: …" (runs the real receipt path with a fake purchase id). M → STORE.
+
+## Phase 11 — polish ✅
+**Built**:
+- **Audio**: music for each phase (calm dawn and day, a building dusk cue, a tense night track, an orchestral Blood Moon track), crossfaded between phases. Also day birdsong, night insects, rain, a dusk siren, a nightfall horn, and a low-health heartbeat. All ids are free Creator Store audio (mostly APM / Pro Sound Effects / DistroKid) and every one was checked to load. Swap any of them in `Config/Audio.luau`.
+- **Mobile**:
+  - Hotbar slots are tappable.
+  - New on-screen Photo button, plus Horn and Flip buttons while in a vehicle.
+  - The downed screen frees the cursor so Revive Here can be tapped.
+  - Already in place: Fire, Aim, Reload, Alt, Sprint, Ultimate, Tablet, Dino abilities, and UI scaling.
+- **Performance**: a client light LOD, since the world has 240 glow-fungus and lava lights. Only nearby lights are on: 160 studs on desktop, 70 on phones or low graphics. StreamingEnabled is on, and no lights cast shadows. Measured server heartbeat was about 0.5 ms with 21 dinos.
+- **Anti-exploit**:
+  - Every RemoteEvent and RemoteFunction is rate-limited, and NaN/inf numbers, vectors and over-long strings are rejected (`Net.ArgsAreSane`).
+  - A server movement check pulls players back after repeated impossible speeds. Vehicles, Dino Mode, server teleports and Rewind are excused, and it never kicks.
+  - Everything that pays out or costs money was already server-validated.
+
+**Tested**:
+- Music and ambience play.
+- A simulated speed hack was pulled back, and a debug teleport was not flagged.
+- RemoteFunction spam got "Slow down."
+- The light LOD near the fungus cluster.
+- Hotbar tap buttons exist and the Photo action is bound.
+
+**Sound effects (added after Phase 11, with your IDs)**: `SfxController` plays 3D sounds.
+- **Gunshot**: every hitscan gun, the turret and the jeep gun. Each weapon has its own pitch and volume in `Config/Audio.luau → Sfx.Weapons`.
+- **Roar**: when a dino roars, plus a quieter growl when a predator turns hostile. It's pitched by body size, so compies squeal and Apex predators rumble. Dino Mode roars use it too.
+- **Gravel footstep**: for players (replaces the default Roblox step), and big dinos get it as heavy, low footfalls.
+- **Second batch (your IDs)**:
+  - Every weapon now has its own sound. Melee and Sonic Emitter swings are sent to other players too. Projectiles play for everyone, and the shooter hears them instantly.
+  - Obsidian Spear and Raptor Claws restart their sound on each use, cut at 1.2 s. Long sounds are cut with a short fade (Amber Cannon 3 s, Express 2.5 s, Sonic 2 s, and so on). Volcanic Repeater plays one short shot per round fired.
+  - Small / mid / big roars by dino size.
+  - Wet steps on mud and in shallow water.
+  - Reload sound when a reload starts, a hit marker (higher pitch on weak points, deeper on kills), and a click on every UI button.
+- Everything is tunable in `Config/Audio.luau → Sfx` (Id, Pitch, Volume, MaxSeconds, Restart).
+- Also fixed: the Map app threw an error once the whole map was revealed.
+
+**Not done / your call**:
+- `Lighting.Technology` can't be set any more; Roblox hid that setting, and the game didn't need it.
+
+## Map overhaul — fortress, camps, cargo, biome lighting ✅
+**Main base (`build/OutpostBuilder`)**:
+- 24-stud concrete walls with a walkway on top and stairs up (two by the gate, one at the back), plus 4 corner towers with floodlights.
+- A big sliding gate on the north wall. Panels inside, outside and on the gatehouse open/close it, and red beacons flash while it's open. It shuts itself after 2 min if nobody is near it (`Config/World.luau → Base.Gate.AutoCloseSeconds`).
+- Two-story Command HQ:
+  - Ground floor: Store, Codes, Contracts and the leaderboard wall.
+  - Balcony + 2nd floor: Map, Dino Journal, Skills and Gene Lab.
+- Armory (Armory + Gear), Garage, Salvage Trader stall, and the Time Gate.
+- Every tablet app now has a terminal in the base.
+
+**Turrets (`BaseService`)**:
+- 9 turrets (towers, gate, side walls, HQ roof). They only shoot dinos *inside* the walls.
+- Damage drops steeply with size. Tested: compy and raptor died instantly, Utahraptor in a few seconds, T-rex lost 5 of 21,250 HP. Tune with `Base.Turrets`.
+
+**Gate and dinos**:
+- Gate shut: dinos ignore players in the base and can't get in.
+- Gate open: dinos within ~160 studs of the gate that spot you come through the opening. They walk around the walls to reach it.
+- Dinos caught inside when it shuts are trapped.
+- Tested: an allosaurus came through the open gate and attacked. With the gate shut it ignored me.
+
+**Biome camps (`build/CampBuilder`)**: a small palisade camp per biome with a Trader, Armory and Gear terminal, a campfire, lanterns and a tall beacon. Dinos never enter and can't hurt you inside. Each camp shows on the map. Dino Mode players get pushed out.
+
+**Cargo (`CargoService`)**:
+- Amber, fossils and dino loot go into a carried bag (shown under your currencies) instead of your wallet.
+- Sell at any trader: **Cash in** (fossils → Credits, keep the Amber) or **Sell everything for Credits**.
+- Die and the bag drops as a glowing satchel on the map for 2.5 min, and anyone can grab it.
+
+**Richer = deadlier**: each biome has `Richness` (share of Amber/Fossil nodes) and `DinoPower` (dino health + damage) in `Config/Biomes.luau`:
+- Tar Pits: most fossils, ×1.4
+- Mount Cinder: most Amber, ×1.75
+- Fernwood: ×1
+
+There are now 75 Amber and 55 fossil nodes.
+
+**Per-biome lighting**: each biome has its own look (tint, fog color, haze, saturation) plus ambient particles, blended over ~1 s on *your* client only:
+- Fernwood: green, pollen
+- Riverbend: cool blue
+- Tar Pits: brown murk, dust
+- Redstone: orange desert haze, dust
+- Mirelight: teal fog, glowing spores
+- Cinder: red smoke, embers
+- Fracture: purple
+
+Tune it in `Config/Biomes.luau → Look`.
+
+**You test**: F2 → "Open / close main gate", "Intruders in base (turret test)", "Give cargo", "Camp: …" (then press E on the TRADER terminal).
+
+**Detail pass (`build/OutpostDetail`)**:
+- **Walls:** outer buttresses and a dark plinth, pipe runs with brackets on the inner face, junction boxes, warning signs, grime streaks, and flags on the towers.
+- **Yard:** two-tone concrete slabs with joints, road edge lines, hazard striping at the gate and garage, parking bays with a parked jeep, manholes and oil stains.
+- **Props:**
+  - Fuel depot, shipping containers, and a smoking generator with a cable run to the HQ.
+  - Barrels and tire stacks, sandbag gun nests by the gate, and tarped pallets.
+  - Roof AC units, a satellite dish, a lit door canopy, a ladder, the garage shutter and a workbench.
+- **Fixes:**
+  - Terrain voxels had been covering the concrete yard the whole time. The builder now clears terrain inside the walls.
+  - Removed the old randomly scattered crates.
+- **Tested:** walked from spawn to the gate, trader, HQ, garage side and armory with nothing in the way.
+
+## Fixes + night bosses ✅
+- **Gear "Save loadout" did nothing.** The server read the wrong argument and silently saved nothing (while still saying "Loadout saved."). Fixed in `ShopService`. Tested: the saved slots now show on the quick bar.
+- **Hit feedback (`HitFeedbackController`)**: whenever a dino or a Dino Mode player hurts you, you get:
+  - a red flash on the screen edges, strongest on the side the hit came from, plus a red tint over the whole screen
+  - screen shake and a low thud
+  - a knockback push away from the attacker (not while driving, downed or in Dino Mode)
+  
+  Everything scales with damage and attacker size.
+- **Biome music**: each biome has its own theme from dawn to dusk (`Config/Audio.luau → Music.Biomes`), crossfaded when you cross a border. Nights keep the tense night / Blood Moon tracks. The base plays the time-of-day tracks. Boss battle music plays when you're within 220 studs of the night boss.
+- **Night bosses (`Config/NightBosses.luau`)**:
+  - Every nightfall exactly one boss spawns somewhere random in the valley (any biome, away from the outpost and camps).
+  - It's never the same boss two nights in a row.
+  - The 8 bosses: The Red King, Hollow Colossus, Cinderwing Ash Tyrant, Shadowback Alpha, Glowjaw Leviathan, The Iron Matriarch, Ashborn Warlord, Mire Wraith Queen.
+  - Each is a scaled-up species with its own name, health that grows with player count, damage, speed and bounty.
+  - It can't be tranquilized.
+- **When a boss rises**:
+  - a big announcement, a kill-feed line, and a screen shake
+  - a **red glow visible through walls for 30 s**
+  - a map/compass pin that follows it, and a ☠ nametag
+  - a boss health bar under the compass with its distance
+- **When it dies**: the bounty is split by damage share (min 10% each), and everyone who helped gets Fossil Shards. Blood Moon bosses have ×1.5 health and pay ×1.5. Bosses leave at dawn if nobody kills them. They replaced the old random Apex spawns.
+- **Tested**: loadout save, hits (flash, shake, knockback measured), music per biome, Iron Matriarch spawn (announcement, glow, bar, music).
+- **You test**: F2 → "Night boss: random" / "Night boss: Iron Matriarch", then "Bring night boss to me" (step outside the base first).
+
+**Rebuild the world** (after editing builders): run in the command bar  
+`require(game.ServerStorage.Build.TerrainBuilder).BuildAsync(); require(game.ServerStorage.Build.WorldBuilder).BuildAsync()`
+
+## Custom textures (v42)
+- User-supplied textures, made tileable (scratchpad tex_make.py: wrap-blend seams, period-aligned for patterns) and resized to 1024px; normal maps generated from luminance. Source PNGs: `assets/textures/`.
+- `Config/Materials.luau` lists material -> Color/Normal asset IDs, StudsPerTile, Tint. Covered: Concrete, DiamondPlate, CorrodedMetal, WoodPlanks, Wood, Fabric, Rubber, Sandstone + Sand (desert terrain).
+- `Modules/MaterialSkins.luau`: `Apply()` creates MaterialVariants `PH_<Material>` in MaterialService + SetBaseMaterialOverride + lightens terrain tint; `TintParts(root)` lightens part colors toward white by Tint (original kept in `BaseColor` attribute, idempotent).
+- Called from server and client Main at startup, and at the end of `WorldBuilder.BuildAsync`.
+- Not textured yet (no image): Metal, Grass, LeafyGrass, Ground, Mud, Rock, Slate, Basalt, CrackedLava, Limestone, Salt, Asphalt, Brick.
+## Admin panel (live, owner-only)
+- `Config/Admins.luau`: extra admin UserIds + GroupMinRank. Owner (game.CreatorId, user-owned) is always admin; Studio = everyone admin.
+- `Services/AdminService.luau`: `Admin` RemoteFunction (Net), rate-limited; IsAdmin checked server-side on every call; args flattened (strings cut to 200, NaN dropped); non-admin attempts logged. Sets player attribute `IsAdmin`.
+  Commands: Info, Goto, Bring, Heal, Down, Respawn, Freeze, God (hidden ForceField "AdminGod", survives respawn), Invisible, GiveCurrency (+/-), GiveAllItems, Kick, Ban (Players:BanAsync, days 0 = permanent), Unban, SetPhase, Skip, BloodMoon, NightBoss(Id), BossToMe, KillBoss, SpawnDino, ClearDinos, Weather (all biomes), SupplyDrop, Gate, TeleportTo, Announce (TextService-filtered), Shutdown.
+- `UI/AdminPanel.luau`: F4 or the ADMIN edge tab; tabs Players / World / Server; dangerous buttons need a 2nd click.
+- Tested in Studio: all commands via remote, F4 open, player row select. Ban/Unban only fully work in live servers.
+## Animation, movement, settings and balance pass (v44)
+- **Stamina removed**: sprint is unlimited (State.Stamina stays 1). Walk 17 / sprint 27. Stamina perks now add sprint speed (descriptions updated).
+- **Road slowdown bug**: tar slow (World.Hazards.TarSlow) only applies when a down-raycast hits Terrain Asphalt; base road parts made of Asphalt no longer slow you to 45%.
+- **Settings app** (tablet, Order 20): `Config/Settings.luau` (keys, ranges, defaults), `Controllers/SettingsController` (apply + debounced save), `Services/SettingsService` (SaveSettings remote, validated). Music / SFX / Ambience SoundGroups (AudioController.SetVolumes, GetSfxGroup), CameraShake.Scale (default 0.6), hit flash / knockback toggles, dino tags toggle (bosses always tagged), shoulder side.
+- **Flyer hitboxes**: invisible "Hitbox" part on Flyer-form dinos (DinoBuilder) + WeaponService.flyerAssist (hitscan and projectiles count a hit when the shot passes within size*0.55+3.5 studs of a flyer now or 0.2 s ago). Dead flyers drop to the ground (HuntService, RespectCanCollide raycast).
+- **Dino rig**: new invisible "Pelvis" part + Motor6D between Root and everything else. DinoClient animator rewritten: pelvis bob/lean/bank/breathing, shaped strides with lean counter, footfall dust for Size >= 10, travelling tail wave + turn curl, head tracking nearest Ranger, idle glances, grazing chew, 3-stage bite (wind-up, lunge, snap), roar rear-up, hit flinch, sedation droop, stunned wobble, lie-down sleep, fall-over death; flyers flap/glide/bank/pitch with tucked legs. Far dinos (>350 studs) animate at ~10 fps.
+- **Player poses** (`Controllers/PlayerPoseController`): character attribute `Action` = "Mining" (set by ResourceService while the Mine prompt is held) -> two-handed pickaxe swings + amber chips; "Digging" (during the fossil dig) -> shovel plunge/lift/toss + dirt. Mud Runner rider: speed-scaled racing tuck, leans into turns, idle hand-on-knee; other drivers steer a wheel; wingsuit spread pose. Tools are local visual models. CombatController skips its arm pose while busy/seated.
+- **Balance**: herbivore payouts up (Parasaur 12, Galli 9, Trike 45, Ankylo 45, Theri 110, Deino 110), Compy 8; Utahraptor dmg 11, packs 2-3; Mire Wraith dmg 18 / 1.4 s. Biome scaling softened: health (1 + (tier-1)*0.08) * (1 + (power-1)*0.8), damage 1 + (power-1)*0.6; kills/captures pay +50% of extra power.
+## Game sound effects pass (v47)
+- 35 new sounds in `Config/Audio.luau` -> `Fx` table (free Creator Store, mostly Pro Sound Effects / APM). All verified to load in a playtest (ContentProvider preload 35/35). AutoTurret gadget now has a shot sound.
+- `SfxController.Fx(name, at?, volMul?, pitchMul?, maxDist?)` plays an Fx entry (2D when `at` is nil); `SfxController.RoarFor` exported. Big dinos (Size >= 14) use the PSE dinosaur footstep.
+- `Controllers/GameSfxController`: dino bite (AttackAt), hurt yelp (Health drop, throttled), death cry + body fall (Dead), flyer wing flaps; vehicle engine loops (pitch/volume by speed, driver present), crash (vehicle Health drop), wingsuit wind loop; gate grind + alarm (MainGateOpen); ItemFx sounds (Spit, Breath, Stomp, Burst explosion, Flash, Smoke, TarSplat, SnareTrip, DropLanded, Horn); local player pickup / sell / purchase / level up / named rewards / tablet open; downed + revived for everyone; boss risen / killed stings from Announce text.
+- PlayerPoseController plays PickaxeHit on the swing impact and ShovelDig / ShovelToss on the plunge / toss.
+- Server: ItemService fires ItemFx "Smoke" and "TarSplat"; SupplyDropService "DropLanded"; VehicleService "Horn".
+## Hand-painted texture pass (v48)
+- `tools/paint_textures.py` draws 13 seamless 1024px textures + normal maps in a graphic-novel painted style (flat value bands, mottled paint, ink linework, crosshatch clusters): Metal (corrugated panels), Roof, Road, Brick, Grass, LeafyGrass, Ground, Rock, Slate, Mud, Basalt, CrackedLava, Crystal (Salt + Pavement). Output: `assets/textures/painted/` (+ All_Painted_Textures.png sheet).
+- `Config/Materials.luau` gained `Base`, `Override = false` + `Parts` (part-specific variants: Road on parts "Road"/"OuterRoad" so tar-pit terrain keeps Asphalt; Roof on parts "Roof" so barrels keep the rusty plate) and `Pattern = "Organic"` for natural materials (breaks up tiling; uses MaterialVariant.MaterialPattern).
+- MaterialSkins assigns part-specific variants in TintParts.
+- OutpostBuilder: RoofTrim is now a 4-strip orange border (`roofTrim`) instead of a slab covering the roof; existing map converted.
+## Downed animation + treasure nodes (v50)
+- PlayerPoseController "Downed" mode (character attribute Downed): body lowered and laid prone; moving = arm-over-arm crawl with leg pushes (cycle by dt + speed); still = clutching side, head up, breathing, occasional twitch. Blends in/out like the other poses.
+- `build/NodeBuilder.luau` replaces the old amber/fossil models:
+  - Amber: granite outcrop with a cleft, 6-8 two-prism amber crystals with caps + neon cores, a big amber chunk with a mosquito inside, loose nuggets, warm PointLight + sparkle particles.
+  - Fossil: dirt pit with spoil heaps, skull (eye sockets, teeth, jaw), 9-vertebra spine with spikes, arched two-segment ribs, femur; survey stakes + sagging orange tape, shovel, bucket, brush, bone glint.
+  - Both oriented to the real terrain slope (groundFrame raycasts) and store a `Ground` attribute.
+- Tags: AmberCrystal (hidden when mined), FossilBone (hidden when dug; pit/stakes stay). ResourceService also disables ParticleEmitters while depleted.
+- `WorldBuilder.RebuildNodes()` rebuilds all nodes in place (used to update the saved map: 131 nodes).
+## Big polish pass (v62)
+- **Loading screen** (`src/first/LoadingScreen.client.luau`, ReplicatedFirst mount `Loading`): cinematic letterboxed flyover of the outpost and biomes (StreamingEnabled areas requested), PRIMAL HOUR title, tips, progress bar. Waits for game load, map, `ServerReady` (set by server Main), `DataLoaded`, character, then preloads MaterialVariants / icons / sounds (4 s per batch, 25 s cap). DEPLOY button (Space/Enter/A, auto after 25 s). Hides other ScreenGuis while up and restores what scripts wanted; sets player attribute `PH_Loaded`.
+- **Daily Supply** (`UI/DailyRewardsUI.luau`): 7 crates (day 7 = wide Chronos Cache), claim button. Server `QuestService` now uses a claim action `Quest:"ClaimStreak"` (no auto-grant); attributes StreakDay/StreakCount/StreakClaimable. Pops up after loading when claimable; also from Quests app and HUD Quests tile (orange dot).
+- **Controls card** (`UI/ControlsUI.luau`): bottom-right list of keys, swaps to vehicle / gamepad sets; ✕ hides it (setting `ShowControls`), C toggles.
+- **UI**: `UI/TextFit.luau` makes every label shrink to fit (TextScaled + max = designed size). Tablet restyled (header strip, icon sidebar with active marker, red close). HUD quick-launch tiles (Map/Skills/Gear/Quests/Store) on the left; squad cards moved right.
+- **Sounds**: Equip on slot change, airboat Splash (landing + skimming), landing thump, repair clanks, backpack-full Warning.
+- **Textures**: new painted Bone (Limestone), Granite (amber rock), CarPaint (worn paint on vehicle body panels, `PH_CarPaint`), GunMetal (steel gun parts, `PH_GunMetal`).
+- Admin GiveAllItems also gives every vehicle + backpack.
+- Verified in play: loading -> deploy -> daily supply + controls; claim (250 CR, second claim refused); jeep ride height 2.96 vs rest 3.1 with a driver; vehicle HP HUD; repair prompt off while occupied; Flashbang buy + G throw; all tablet apps build without errors.
+
+## Vehicle + loading fixes (v63)
+- Loading screen: title, progress bar, DEPLOY button (320x72) and tips are all centered; title up to 160px.
+- Can't get in: the invisible Chassis box surrounded the seats and was solid. Chassis is now non-colliding; a low Hull under the seats and the Skid do collision. New E prompt 'Get in' (owner takes the wheel, others ride).
+- Vehicles not driving: with a rider the suspension sagged onto the Skid plate, whose friction beat the engine. Springs now carry the weight up front, and Skid/Hull are frictionless on the driver's client.
+- Tested in play: E enters bike and jeep, dropping onto a passenger seat sits you, bike reaches 33 studs/s, jeep 56 studs/s.
+
+## Loadout bar + money strip (v65)
+- Hotbar rebuilt as a loadout bar: five 92px tiles with a 3D render of each item, key badge, stack count, rarity stripe, corner brackets; the active slot lifts, glows orange and its full name shows above the bar. Hidden while driving.
+- Credits / Amber / Fossils moved from top-right (under the player list) to a centered strip just above the loadout bar, bigger numbers, gain ticker floats up.
+- HUD scale now goes up to 1.3x on big monitors (root resized 1/scale so edge panels stay put). Controls card moved up to clear the weapon card. Vehicle panel sits at the bottom for drivers, above the bars for passengers.
+
+## Base + map visual pass (v68)
+- New build/Stands.luau: themed shopfronts replace the console terminals (same App attribute / Terminal + Trader tags, prompt on the Counter). Armory gun pegboard, Gear shelves + backpacks, Motor Pool tool wall, Supply Store crates + ad screen, Contracts cork board, Radio/Codes, Map wall + holo table, Journal bookshelves, Skills banners + dummy, Gene Lab tanks + DNA helix, Salvage Trader amber jars.
+- Buildings: concrete pilasters + footing, framed windows, door awnings + lamps, parapet + roof vents, finished interiors (panelled walls, wainscot, I-beam ceilings, pendant lamps, floor lines). Armory gun lockers + Amber Cannon display; Garage service bays with lifts, display bike + jeep on turntables, tool chests, hoist, tyre rack; HQ mess tables, vending machine, lab benches, flagpoles.
+- Trees: CanopyTree rebuilt from low-poly leaf clumps (no more balls), new Araucaria (monkey puzzle) and TreeFern; Cypress uses clumps; boulders are chunky low-poly rocks with moss; grass tufts + flower patches in Fernwood/Riverbend.
+- Clock tower: stone plinth, quoins, cornices, arched windows, four detailed clock faces, belfry with bell, copper roof + spire + vane, ivy, rubble.
+- Rebuild: require(ServerStorage.Build.WorldBuilder).BuildAsync() in Edit (about 20 s). World is ~60k parts.
+
+## v70: bug-fix pass (map overlaps, hauler, dinos, nests, vehicles, wingsuit)
+- `build/Polish.luau` (new, runs at the end of WorldBuilder.BuildAsync):
+  - FixZFighting: buckets every block face by normal + plane, finds same-facing coplanar overlapping faces, lifts the smaller part 0.06 along the normal (~2.8k fixes).
+  - TagProps: small parts (<7.5 magnitude), plants, fungus, bones, field boulders, and tree parts other than trunks go in collision group "Props". "Vehicles" (Skid/Hull) and "Props" don't collide. Groups are also registered in VehicleService.Init.
+- Hauler: hollow cab (floor, roof at y 6, back wall, firewall, doors, pillars, windows, dash, steering wheel). A seated driver's head is ~1.4 studs under the roof.
+- Vehicles:
+  - Hull clearance is ground*0.5 and 0.8 of the length. The client turns off Skid collision while driving.
+  - Driving: power tapers toward top speed, extra low-end torque, hard braking, engine braking, slope hold (gravity cancel), stronger side grip.
+  - Self-righting spring toward the ground normal; upward speed capped at 10 when grounded.
+  - Accel: MudRunner 52, Jeep 32, Airboat 38, Hauler 15.
+  - Dino hits: Armored vehicles aren't shoved. The shove is sent to the driver via the `VehicleShove` remote, because the driver's client owns the physics.
+- Dinos:
+  - Bipeds have arms (ArmL/ArmR Motor6Ds: upper arm, elbow, forearm, hand, claws), animated in DinoClient.
+  - DinoService: `steer()` raycasts against World (RespectCanCollide) and tries ±30..135°; `separation()` pushes packmates apart, also while idle.
+  - Spawns: `goodGround` (slope + nothing built) and a `nearBase` buffer (x ±220, z 730..1400). Groups spawn in a ring.
+  - Damage sets `HurtAt`; being shot from any range sets the target, extends the territorial leash to max(territory*2.5, sight*4, 260), and keeps the chase alive for 15 s.
+- Nests: the "tiny eggs" were white flowers. No more white in the Flowers palette; plants are cleared within 10 studs of nests; the prompt shows eggs left / "Empty Nest" and disables when empty.
+- Wingsuit: glide stops on a real ground raycast (<4.5) or on ground states. It can only start >12 studs up and not while tumbling. Stopping stands the body up and kills the glide speed.
+
+## v73: Dino Mode overhaul (sides, stamina, abilities, prices, levels)
+- Sides:
+  - Guardian (Good, blue neon eyes) and Rogue (Bad, red neon eyes). G (gamepad D-pad left) or the HUD chip switches side, with a 20 s cooldown.
+  - The Gene Lab has Guardian/Rogue buttons that set `PreferredDinoSide`.
+  - Guardians:
+    - can't hurt Rangers, and player weapons can't hurt them (DamageService.Apply checks `DinoSide`);
+    - heal Rangers within 24 studs at 3 HP/s, and Hum heals Rangers too;
+    - earn Credits for damaging wild dinos;
+    - camps don't push them out;
+    - show as Docile on nametags.
+- Movement:
+  - `DinoMode.Movement`: walk = clamp(Walk*1.7, 18, 26), run = clamp(Run*1.25, 30, 50).
+  - Dinos have their own stamina in MovementController: 160 max, 8/s drain, 26/s regen.
+- Abilities:
+  - Server handlers worked, but there was no feedback. Now:
+    - every ability sets AbilityKind/AbilityAt/AbilityDuration on DinoForm, and DinoClient poses it (sweep spin, stomp rear-up, charge head-down, pounce crouch, bite-shake);
+    - `DinoAbility` ItemFx draws an area ring (and a Highlight for Shell/Sprint);
+    - the server tallies hits and sends `DinoHits`, so the attacker sees "HIT ×n DMG" / "MISS".
+  - Abilities now also hit wild dinos (Spit, FireBreath, Snatch fallback).
+  - Inputs are bound with BindActionAtPriority (1/2/3, ButtonX/Y/B, G, P) and sink while a dino, so Ranger binds can't swallow them.
+  - Leap enters the Jumping state first so the Humanoid doesn't eat the impulse.
+  - Bite damage is max(14, Damage*1.4).
+- Prices:
+  - Shards: Docile 6, Territorial 15, Predator 30, Mutant 75, Apex 160.
+  - Credits: 1.5k, 4k, 12k, 40k, 120k.
+  - Mutants and Apex need every Journal milestone.
+- Levels:
+  - `data.DinoLevels[species] = {Level, XP, Points, Speed, Damage, Durability}`.
+  - XP for level L = 120*L^1.45, max level 30, 2 points per level, 20 points max per stat.
+  - XP: 0.6 per damage dealt, 1 per HP healed, 150 per Ranger downed.
+  - Speed +2.5% move and -2% drain per point; Damage +5% per point; Durability +5% HP and +1.5% resist (`DinoResist`) per point.
+  - UI: `client/UI/DinoEvolveUI.luau` (hex tree) opens with P or the card's EVOLVE button. The HUD shows HP, stamina, hunger and XP bars and ability cooldown fills.
+- Admin GiveAllItems also unlocks every dino species.
+
+## v79: melee animations, dig + amber minigames, boss powers, sounds
+- Melee (`client/Controllers/MeleeAnim.luau`):
+  - Keyed combos per weapon, posed after the Animator (arm transform = Ry(yaw) * Rx(pitch) * Rz(roll), mirrored for the left arm, plus waist):
+    - Machete: 3 hits (chop / backhand / spin sweep).
+    - Bone Club: 2 hits, two-handed (overhead smash / haymaker).
+    - Spear: 3 thrusts via the two-handed weld offset.
+    - Claws: 3 hits (right rake / left rake / double X).
+  - Blade trails during the strike.
+  - WeaponService.swing sets SwingAt/SwingCombo, so everyone sees the swing. Combo finishers do +25-30% damage. Hit box width differs per weapon.
+  - Raptor Claws now have a mirrored second gauntlet, `HeldItemL`, on the left hand.
+- Fossil dig: `client/UI/DigUI.luau` replaces the bar in DiscoveryUI.
+  - A bone buried under dirt clods that clear with each good hit.
+  - PERFECT core, slips crack the bone, sounds on every stroke, a lift-out shine at the end.
+  - `World.Fossil.Hits` raised from 3 to 4.
+- Amber:
+  - Click minigame: `AmberMineStart`/`AmberMineHit`/`AmberMineEnd` (ResourceService) and `client/UI/AmberUI.luau`.
+  - Random 4-7 hits; targets with a closing ring (Space also hits).
+  - Each hit sets `MineSwingAt` so PlayerPoseController plays one pickaxe swing (`MineClick` mode).
+  - The deposit shakes and glows as it cracks; the shatter bursts amber for everyone.
+  - Prompt hold is now 0.3 s.
+- Bosses: `server/Services/BossPowers.luau`, called from DinoService's Attack state for night bosses and Apex species.
+  - Three telegraphed powers per boss, plus an enrage at 50% HP (powers 35% faster, extra waves). Client visuals are in `client/Controllers/BossFx.luau`.
+  - Red King / T-Rex: Tyrant Charge, Quake Roar, Call the Pack.
+  - Colossus / Titan: Earthsplitter (jump the rings), Boulder Rain, Quake Roar.
+  - Ash Tyrant / Cinderwing: Firestorm, Ember Dive, Terror Howl.
+  - Shadow Alpha: Vanish Strike, Shadow Clones, Terror Howl.
+  - Glowjaw: Hypnotic Lure, Abyssal Pools, Charge.
+  - Iron Matriarch: Spin Fortress, Iron Hide, Bulldoze.
+  - Warlord: Burning Charge, Magma Eruption, Quake Roar.
+  - Wraith Queen: Swarm, Phase Pounce, Mimic Scream.
+- Sounds (`Audio.Fx`): MeleeWhoosh, DigSuccess / DigPerfect / DigMiss / DigComplete / DigFail, AmberTap / AmberCrack / AmberShatter, DinoAbility / DinoBuff / DinoHeal, BossWarn, BossPower.
+  - Wired into dino abilities, hit/miss popups, side switch, stat invest, dino level up, vehicle shove, and both minigames.
+
+## v81: holster, tablet + store redesign
+- Holster: pressing the slot you're holding again sends `EquipSlot(0)`. WeaponService.EquipSlot accepts 0 and leaves the hands empty. The controls card says so.
+- Auto-holster: CombatController watches the character's `Action`. On Mining/Digging it holsters and remembers the slot; when Action clears it re-equips that slot.
+- Tablet:
+  - Centred on screen (AnchorPoint 0.5,0.5), with a dim backdrop (click it to close).
+  - UIScale = clamp(min((vpX-40)/980, (vpY-70)/600), 0.45, 1.55), so it scales up on big monitors and every app's text gets bigger.
+  - Bigger sidebar. Close glyphs "✕"/"□" (missing in the font) replaced with "X".
+- ShopKit.Card redesign:
+  - Art fills the card (white base + rarity gradient), rarity tag and OWNED tag.
+  - Display-font title at 16, wrapped 12 pt description, 28 px button.
+  - Hover lift (`ShopKit.HoverLift`).
+  - Grid cells are 1.12× wider and +64 tall, centred.
+  - `ShopKit.Preview(parent, model, zoom?)`.
+- StoreApp rewrite:
+  - Featured Chronos VIP banner with a spinning 3D crown, perks and price.
+  - Five big game-pass cards with 3D pictures, ribbons, ✓ perk lists and a shine sweep:
+    - crossed rifles;
+    - magnet + amber;
+    - blueprint + rifle;
+    - two raptors;
+    - weapon fan.
+  - Pack cards with coin stacks / amber clusters / fossil shards that grow per tier, big amounts and bonus badges.
+  - Server boost / Blood Moon cards; larger codes row.
+
+## v82: death satchel fix
+- CargoService.dropSatchel stores the owner's UserId on the prompt; the server refuses the owner's pickup ("You lost this cargo...").
+- CargoUI hides that prompt locally for the owner. Other Rangers can still loot it.
+
+## v83 (2026-12-04): first-minute onboarding (tutorial)
+- Goal: a new player understands the game within 30-60 s ("fix your first 10 seconds").
+- `server/Services/TutorialService.luau`:
+  - `data.Tutorial` (Template: 0 = not started, 1..5 = step, 6 = done), mirrored to the player attribute `TutorialStep`.
+  - Veterans (kills, >1500 Credits earned, or Journal entries) skip it automatically.
+  - Steps: LeaveBase (InMainBase false) -> HitDino (DamageService.Damaged on a wild dino) -> MineAmber (AmberMined) -> SellCargo (CargoService.Sold) -> OpenArmory (Tablet reports "Opened" Armory/Gear, or any ShopService purchase).
+  - Rewards 100/150/200/250/300 CR, +500 at the end.
+  - Step 2 spawns a 3-Parasaurolophus practice herd outside the gate if nothing is near.
+  - Step 3 grants a free Pickaxe. Skipping also grants it.
+  - Remote `Tutorial` (Skip / Opened / Restart; s->c StepDone).
+- `client/UI/TutorialUI.luau` (DisplayOrder 45):
+  - Welcome card after deploy: HUNT -> MINE & SELL -> UPGRADE, "LET'S GO" / skip.
+  - Top-left tracker: step n/5, title, hint with keys that adapt to touch, progress pips, distance, SKIP.
+  - Waypoint: billboard marker + distance over the goal, ground guide beam from your feet, and an edge arrow when the goal is off screen.
+  - STEP COMPLETE bursts; "YOU'RE READY" card (go deeper / night bosses / skills + contracts), shown after the tablet closes.
+- The DailyRewardsUI popup waits until the tutorial is done (+12 s).
+- The CombatController auto re-equip after mining/digging also checks for empty hands.
+- v87: tutorial step 5 now points at the Armory stand inside the main base (camps have Armory terminals too). Its hint says to walk to the base Armory or press T anywhere.
+
+## v88 (2026-12-04): dino overhaul (progression, fairness, animation, skins)
+- Progression / grind:
+  - `Config.DinoMode.Rarity` by Danger: Common 1.0, Uncommon 1.2, Rare 1.45, Epic 1.8, Legendary 2.3. Power multiplies player-dino HP and all damage.
+  - `DNARequired`: 6 / 15 / 30 / 45 / 60.
+  - `data.DinoDNA[species]`, added by `HuntService.AddDNA`: kill 1, capture 3, apex kill 3, night boss 5 (boss species). Toast per sample, banner when complete.
+  - Unlocking needs DNA + Shards + Credits; the Journal research gate is gone.
+- Gene Lab rewrite:
+  - Path chips (hunt DNA → sequence → inject → evolve).
+  - Spinning 3D dino per card (dark silhouette until you have its DNA).
+  - Rarity tag, POWER xN, DNA bar, cost; button states: HUNT IT FOR DNA / NEED N MORE / SEQUENCE / INJECT / REVERT, plus EVOLVE.
+- Tutorial step 6 "BECOME A DINOSAUR" (open the Gene Lab, +300 CR). DONE is now 7, so players who had finished get this step once.
+  - Welcome and "you're ready" cards mention dinos. Daily popup waits for step 7.
+- Fairness:
+  - Wild dinos now target dino players of either side (`validTarget`). `damagePlayer` applies DamageService damage (x1.1) to the dino's Health attribute.
+  - Rogue Pack Call minions are real targets: HP = clamp(def.Health*0.3, 12, 45), Damageable, `Minion`. Minion / pet kills pay 15 CR and give no DNA.
+  - Guardian packs fight wild dinos and can't be shot by Rangers.
+- Animation (DinoClient):
+  - Attack styles from `AttackStyle` (server picks per species): Bite / Swipe (arms rake) / Headbutt / TailWhip (body + tail crack).
+  - Bigger hit stagger, and slash VFX on hits by big / boss / player dinos.
+  - Wild/boss SweepAt / StompAt map to TailSweep / BigStomp poses.
+  - New poses: Spin, Windup, Power, Dive.
+  - BossPowers drive poses: Power on every announce, Windup → Charge, Spin, Dive, Pounce, Hum. Bosses think at 0.1 s while fighting.
+  - Enraged bosses get a fire aura; Epic/Legendary player dinos get a sparkle aura (`DinoRarity`).
+  - Player ability VFX: stomp dust + rock spikes, sweep dust ring, roar shockwave, charge/sprint/pounce trails, hum rings, shell bubble, bite-shake slashes.
+  - Player bites combo with swipe / headbutt / tail whip.
+- Skins: painted `PaintDinoScales` / `PaintDinoHide` (tools/paint_textures.py) → `Config.Materials` DinoScales / DinoHide (MaterialVariant PH_Dino*). DinoBuilder applies them to plain block parts: hide on belly/jaw/snout/secondary, scales elsewhere.
+
+## v90 - Mobile overhaul (phones + tablets)
+- `Controllers/Device.luau`: one shared "is this mobile?" check (touch + no keyboard; in Studio also touch + small viewport so the Device Simulator counts). `IsPhone()` for short screens.
+- `UI/MobileControls.luau` (new): labelled, colour-coded touch buttons in a right-thumb arc, replacing Roblox's grey CAS circles (which also capped at 7 buttons, so TABLET/AIM/SPRINT were silently missing before) and Roblox's jump button.
+  - Layouts by context: Ranger (FIRE w/ ammo, AIM toggle, RELOAD, SPRINT, HEAL, THROW, ALT only for Harpoon/Claws/Spear with its real name, ULT w/ charge %, CAPTURE hold when a sleeping dino is near, JUMP), Dino (BITE hold-to-chomp, 3 abilities named per species with cooldown sweep, SPRINT, GO ROGUE/GO GUARD, EVOLVE w/ points), flying (JUMP->UP hold, SPRINT->DOWN hold), Drive (EXIT, HORN, FLIP), Gunner (GUN hold, EXIT), Passenger, Downed (GIVE UP hold). JUMP becomes GLIDE/DROP for the wingsuit.
+  - MENU / MAP / PHOTO pills in the top-right strip. Pad hides while the tablet, a minigame or any menu owns the screen.
+  - Presses are detected from UserInputService (GuiObject.InputBegan doesn't fire for simulated touch); drag on FIRE/BITE turns the camera.
+  - Jump is applied in a BindToRenderStep after Roblox's ControlModule (it rewrites Humanoid.Jump every frame); EXIT also sets Sit=false.
+- `Controllers/Actions.luau` (new): every CAS action is bound through `Actions.Bind/BindAtPriority`, so the pad can run the same handler (`ContextActionService:CallFunction` is engine-only).
+- HUD on mobile: stats top-left, wallet top-right (0.75), slimmer compass, phase dial in the top strip, kill feed bottom-centre, smaller loadout bar without number badges, no weapon card (ammo on FIRE, charge on ULT), no launch column (MENU/MAP), vitals hidden in Dino Mode (dino panel takes top-left). Backpack pill tracks the bottom of the stats/dino panel. Boss bar, capture bar, downed panel, Evolve panel and tutorial tracker resized/moved; tracker hides under menus and while downed.
+- ControlsUI keybind card never shows on mobile. Key hints swap to button names (tutorial, dino panel, capture, downed, serum/wingsuit messages).
+- StarterGui.ScreenOrientation = LandscapeSensor; PlayerGui is set to it on mobile too.
+- Admin toggle moves to the top strip on mobile.
+- Tested in the Device Simulator: iPhone 17 Pro, iPhone 13 Pro Max, Galaxy A06, a tablet-size viewport.

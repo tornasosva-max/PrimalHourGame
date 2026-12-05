@@ -1,0 +1,675 @@
+-- CombatController: quick bar + weapon/gadget input on the client.
+--  1-5 / mouse wheel / L1-R1: pick a slot      LMB / R2: fire, swing or use
+--  R / X(gamepad): reload                      G / Y(gamepad): weapon alt action
+--     Spear: hold G to charge, release to throw; G again to recall
+--     Claws: G = lunge dash      Harpoon: hold G = reel in, double-tap G = cut the line
+--  Night-Vision Goggles and Grapple Hook run locally; everything else asks the server.
+
+local ContextActionService = game:GetService("ContextActionService")
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
+local StarterGui = game:GetService("StarterGui")
+local UserInputService = game:GetService("UserInputService")
+
+local Shared = ReplicatedStorage.Shared
+local Weapons = require(Shared.Config.Weapons)
+local Gadgets = require(Shared.Config.Gadgets)
+local Items = require(Shared.Modules.Items)
+local ItemModels = require(Shared.Modules.ItemModels)
+local Net = require(Shared.Modules.Net)
+
+local Controllers = script.Parent
+local State = require(Controllers.State)
+local Actions = require(Controllers.Actions)
+local ClientData = require(Controllers.ClientData)
+local CameraController = require(Controllers.CameraController)
+local CameraShake = require(Controllers.CameraShake)
+local MovementController = require(Controllers.MovementController)
+local CombatFx = require(Controllers.CombatFx)
+local MeleeAnim = require(Controllers.MeleeAnim)
+
+local player = Players.LocalPlayer
+
+local CombatController = {}
+
+local ammo: { [string]: { Ammo: number, Magazine: number?, ReloadUntil: number } } = {}
+local firing = false
+local lastFire: { [string]: number } = {}
+local altDownAt: number? = nil
+local lastAltTap = 0
+local nvg = { On = false, Battery = Gadgets.NightVision.Battery, Effect = nil :: ColorCorrectionEffect? }
+local gadgetCooldown: { [string]: number } = {}
+
+-- Helpers -----------------------------------------------------------------------------------------
+
+local function currentItem(): (string?, any)
+	local slot = State.ActiveSlot
+	local item = State.Hotbar[slot]
+	if not item then
+		return nil, nil
+	end
+	return item.Id, Items.Get(item.Id)
+end
+
+local function head(): BasePart?
+	local character = player.Character
+	return character and character:FindFirstChild("Head") :: BasePart?
+end
+
+local function muzzlePosition(): Vector3?
+	local character = player.Character
+	local held = character and character:FindFirstChild("HeldItem")
+	local att = held and held.PrimaryPart and held.PrimaryPart:FindFirstChild("Muzzle")
+	return att and att.WorldPosition
+end
+
+-- Where the reticle points in the world.
+local aimParams = RaycastParams.new()
+aimParams.FilterType = Enum.RaycastFilterType.Exclude
+local function aimPoint(maxDistance: number): Vector3
+	local cam = workspace.CurrentCamera
+	local ignore = { cam }
+	if player.Character then
+		table.insert(ignore, player.Character)
+	end
+	if State.Vehicle then
+		table.insert(ignore, State.Vehicle)
+	end
+	aimParams.FilterDescendantsInstances = ignore
+	local origin = cam.CFrame.Position
+	local dir = cam.CFrame.LookVector
+	local hit = workspace:Raycast(origin, dir * (maxDistance + 30), aimParams)
+	return if hit then hit.Position else origin + dir * (maxDistance + 30)
+end
+
+-- Seated as driver or on the jeep's mounted gun (passengers can use their own weapons).
+local function drivingOrGunner(): boolean
+	local hum = player.Character and player.Character:FindFirstChildOfClass("Humanoid")
+	local seat = hum and hum.SeatPart
+	return seat ~= nil and (seat:IsA("VehicleSeat") or seat.Name == "GunnerSeat")
+end
+
+local function canAct(): boolean
+	return not State.Downed and not State.TabletOpen and not State.Cinematic and not State.IsMouseFree() and not drivingOrGunner() and not State.DinoMode
+end
+
+-- Hotbar --------------------------------------------------------------------------------------------
+
+local function rebuildHotbar()
+	local hotbar = ClientData.Get("Hotbar") or {}
+	local consumables = ClientData.Get("Consumables") or {}
+	local slots = {}
+	for i = 1, 5 do
+		local id = hotbar[i]
+		local info = Items.Get(id)
+		if info then
+			slots[i] = {
+				Id = id,
+				Name = info.Def.Name,
+				Short = info.Def.Short or string.sub(info.Def.Name, 1, 4),
+				Count = if info.Kind == "Consumable" then (consumables[id] or 0) else nil,
+			}
+		end
+	end
+	State.Hotbar = slots
+	State.Changed:Fire("Hotbar", slots)
+end
+
+local function refreshWeaponInfo()
+	local id, info = currentItem()
+	if not info then
+		State.Set("WeaponInfo", nil)
+		return
+	end
+	local weapons = ClientData.Get("Weapons") or {}
+	local tier = if info.Kind == "Weapon" and weapons[id] then weapons[id].Tier or 1 else 1
+	local a = ammo[id]
+	local wi = {
+		Name = info.Def.Name,
+		Tier = if info.Kind == "Weapon" then tier else nil,
+		Melee = info.Kind ~= "Weapon" or info.Def.Mode == "Melee",
+		Ammo = a and a.Ammo,
+		MaxAmmo = a and a.Magazine,
+		Reserve = nil,
+	}
+	if info.Kind == "Consumable" then
+		wi.Melee = false
+		wi.Ammo = (ClientData.Get("Consumables") or {})[id] or 0
+		wi.MaxAmmo = info.Def.MaxStack
+	end
+	State.WeaponInfo = wi
+	State.Changed:Fire("WeaponInfo", wi)
+end
+
+local function holster()
+	State.Set("ActiveSlot", 0)
+	Net.Get("EquipSlot"):FireServer(0)
+	firing = false
+	refreshWeaponInfo()
+end
+
+-- Picks a quick-bar slot. Picking the slot you already hold puts the item away (empty hands).
+local function selectSlot(slot: number, force: boolean?)
+	if slot < 1 or slot > 5 or State.DinoMode then
+		return
+	end
+	if slot == State.ActiveSlot and not force then
+		holster()
+		return
+	end
+	State.Set("ActiveSlot", slot)
+	Net.Get("EquipSlot"):FireServer(slot)
+	firing = false
+	refreshWeaponInfo()
+end
+
+-- Arm pose ---------------------------------------------------------------------------------------------
+
+local swingUntil = 0
+local holdBlend: { [Model]: number } = setmetatable({}, { __mode = "k" }) :: any
+local recoilKick = 0 -- studs the gun jumps back on a shot (decays)
+local function poseCharacters()
+	for _, p in Players:GetPlayers() do
+		local character = p.Character
+		local upper = character and character:FindFirstChild("RightUpperArm")
+		-- Motor6D and AnimationConstraint (upgraded avatar joints) both expose Transform,
+		-- which the Animator writes each frame; we overwrite it after animation runs.
+		local joint = upper and upper:FindFirstChild("RightShoulder") :: any
+		if joint and (joint:IsA("Motor6D") or joint:IsA("AnimationConstraint")) then
+			local equipped = character:GetAttribute("Equipped")
+			-- (PlayerPoseController owns the arms while mining / digging / driving)
+			local hum = character:FindFirstChildOfClass("Humanoid")
+			local seatPart = hum and hum.SeatPart
+			local busy = character:GetAttribute("Action") ~= nil or (seatPart ~= nil and (seatPart:IsA("VehicleSeat") or seatPart.Name == "GunnerSeat"))
+				if equipped and equipped ~= "" and not character:GetAttribute("Downed") and not busy then
+					local pitch = 0
+					local swing = 0
+					local aiming = false
+					if p == player then
+						local look = workspace.CurrentCamera.CFrame.LookVector
+						pitch = math.asin(math.clamp(look.Y, -1, 1))
+						aiming = State.Aiming
+						if os.clock() < swingUntil then
+							swing = (swingUntil - os.clock()) / 0.25
+						end
+					end
+					local style = character:GetAttribute("HoldStyle") or "Gadget"
+					if style == "Melee" then
+						-- every melee weapon has its own keyed combo (MeleeAnim)
+						MeleeAnim.PoseArms(character, equipped, p == player, pitch)
+						continue
+					end
+					local hold = ItemModels.HoldOffsets[style]
+					if hold then
+						-- two-handed: IK puts the hands on the weapon; we only move the weapon
+						-- (raise to the shoulder when aiming, follow the camera's pitch)
+						local held = character:FindFirstChild("HeldItem")
+						local weld = held and held.PrimaryPart and held.PrimaryPart:FindFirstChild("GunWeld") :: Weld?
+						if weld and weld.Part0 and weld.Part0.Name == "UpperTorso" then
+							local k = holdBlend[character] or 0
+							k += ((if aiming then 1 else 0) - k) * 0.25
+							holdBlend[character] = k
+							local base = hold.Ready:Lerp(hold.Aim, k)
+							local pv = hold.Pivot
+							local pitchCf = CFrame.new(pv) * CFrame.Angles(pitch * (0.5 + k * 0.5), 0, 0) * CFrame.new(-pv)
+							local kick = if p == player then recoilKick else 0
+							-- bladed stance: turn the chest so the support shoulder comes forward, and
+							-- counter-rotate the weapon so it still points where you look
+							local blade = math.rad(hold.Blade or 0)
+							local waistJ = character:FindFirstChild("UpperTorso") and character.UpperTorso:FindFirstChild("Waist") :: any
+							if waistJ and (waistJ:IsA("Motor6D") or waistJ:IsA("AnimationConstraint")) then
+								waistJ.Transform = waistJ.Transform * CFrame.Angles(0, blade, 0)
+							end
+							local thrust = if style == "Spear" then MeleeAnim.SpearOffset(character, p == player) else CFrame.identity
+							weld.C0 = CFrame.Angles(0, -blade, 0) * pitchCf * base * thrust * CFrame.new(0, 0, kick) * CFrame.Angles(math.rad(kick * 25), 0, 0)
+						end
+						continue
+					end					local rig = upper.Parent
+					local elbowJ = rig:FindFirstChild("RightLowerArm") and rig.RightLowerArm:FindFirstChild("RightElbow") :: any
+					local wristJ = rig:FindFirstChild("RightHand") and rig.RightHand:FindFirstChild("RightWrist") :: any
+					local waistJ = rig:FindFirstChild("UpperTorso") and rig.UpperTorso:FindFirstChild("Waist") :: any
+					local sh, el, wr, yaw, twist
+					local ab, wz = 0, 0
+					if style == "Rifle" then
+						-- low ready at the hip, shouldered when aiming; the gun stays level because
+						-- shoulder + elbow + wrist add up to 90 degrees
+						if aiming then
+							sh, el, wr, yaw, twist = 72, 18, 0, 32, -14
+						else
+							sh, el, wr, yaw, twist = 38, 52, 0, 26, -10
+						end
+					elseif style == "Pistol" then
+						-- two-handed isosceles grip, arms out toward the target
+						if aiming then
+							sh, el, wr, yaw, twist = 86, 4, 0, 18, 0
+						else
+							sh, el, wr, yaw, twist = 60, 22, 8, 16, 0
+						end
+					elseif style == "Spear" then
+						sh, el, wr, yaw, twist = 30 + swing * 50, 55, 5, 18, -12
+					elseif style == "Melee" then
+						-- blade held up and ready; the swing whips it down
+						sh, el, wr, yaw, twist = 40 + swing * 70, 70 - swing * 50, -20, 10, 0
+					else
+						sh, el, wr, yaw, twist = 55, 35, 0, 8, 0
+					end
+					local tune = character:GetAttribute("DebugPose")
+					if type(tune) == "string" then
+						local v = string.split(tune, ",")
+						sh, yaw, ab, el, wr, wz, twist = tonumber(v[1]) or sh, tonumber(v[2]) or yaw, tonumber(v[3]) or ab, tonumber(v[4]) or el, tonumber(v[5]) or wr, tonumber(v[6]) or wz, tonumber(v[7]) or twist
+					end
+					local p0 = math.deg(pitch)
+					joint.Transform = CFrame.Angles(math.rad(sh + p0), math.rad(yaw), math.rad(ab))
+					local function ok(j: any): boolean
+						return j ~= nil and (j:IsA("Motor6D") or j:IsA("AnimationConstraint"))
+					end
+					if ok(elbowJ) then
+						elbowJ.Transform = CFrame.Angles(math.rad(el), 0, 0)
+					end
+					if ok(wristJ) then
+						wristJ.Transform = CFrame.Angles(math.rad(wr), 0, math.rad(wz))
+					end
+					if ok(waistJ) and twist ~= 0 then
+						-- blade the body slightly toward the weapon side, like a real shooting stance
+						waistJ.Transform = waistJ.Transform * CFrame.Angles(0, math.rad(twist), 0)
+					end
+				end
+		end
+	end
+end
+
+-- Firing -------------------------------------------------------------------------------------------------
+
+local function fireWeapon(id: string, def)
+	local stats = Weapons.StatsFor(id, ((ClientData.Get("Weapons") or {})[id] or {}).Tier)
+	local now = os.clock()
+	local interval = if def.Mode == "Melee" then stats.SwingTime else 1 / stats.FireRate
+	if now - (lastFire[id] or 0) < interval then
+		return
+	end
+	local a = ammo[id]
+	if def.Mode ~= "Melee" then
+		if not a or a.Ammo <= 0 or now < a.ReloadUntil then
+			if a and a.Ammo <= 0 and now >= a.ReloadUntil then
+				Net.Get("Reload"):FireServer()
+			end
+			return
+		end
+		a.Ammo -= 1
+	end
+	lastFire[id] = now
+	local h = head()
+	if not h then
+		return
+	end
+	local range = stats.Range or 100
+	local target = aimPoint(range)
+	local origin = h.Position
+	local dir = (target - origin).Unit
+	local seed = math.random(1, 2 ^ 30)
+	Net.Get("Fire"):FireServer(origin, dir, seed, 0)
+
+	-- local feedback (sound plays instantly here; the server tells everyone else)
+	require(script.Parent.SfxController).Gunshot(id, muzzlePosition() or origin, player.Character)
+	if def.Mode == "Melee" then
+		swingUntil = now + 0.25
+		local combo = MeleeAnim.LocalSwing(id)
+		require(script.Parent.SfxController).Fx("MeleeWhoosh", h, 1, 0.9 + combo * 0.08 + (if id == "BoneClub" then -0.25 elseif id == "RaptorClaws" then 0.2 else 0))
+	else
+		CameraController.AddRecoil(stats.Recoil or 1)
+		recoilKick = math.min(0.35, recoilKick + (stats.Recoil or 1) * 0.05)
+		CameraShake.AddTrauma(math.min(0.25, (stats.Recoil or 1) * 0.03))
+		local muzzle = muzzlePosition() or origin
+		CombatFx.MuzzleFlash(muzzle)
+		if def.Mode == "Hitscan" then
+			-- draw local tracers with the same seed the server uses
+			local rng = Random.new(seed)
+			local params = RaycastParams.new()
+			params.FilterType = Enum.RaycastFilterType.Exclude
+			params.FilterDescendantsInstances = { player.Character, workspace.CurrentCamera }
+			for _ = 1, stats.Pellets or 1 do
+				local d = dir
+				if (stats.Spread or 0) > 0 then
+					local cf = CFrame.lookAt(Vector3.zero, dir)
+					local a2 = rng:NextNumber(0, math.pi * 2)
+					local r = math.rad(stats.Spread) * math.sqrt(rng:NextNumber())
+					d = (cf * CFrame.Angles(math.sin(a2) * r, math.cos(a2) * r, 0)).LookVector
+				end
+				local hit = workspace:Raycast(origin, d * stats.Range, params)
+				CombatFx.Tracer(muzzle, if hit then hit.Position else origin + d * stats.Range, id)
+			end
+		end
+	end
+	refreshWeaponInfo()
+end
+
+local function useGadgetLocal(id: string, def): boolean
+	if id == "NightVision" then
+		nvg.On = not nvg.On and nvg.Battery > 5
+		return true
+	elseif id == "GrappleHook" then
+		if os.clock() < (gadgetCooldown[id] or 0) then
+			return true
+		end
+		local h = head()
+		local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart") :: BasePart?
+		if not h or not root then
+			return true
+		end
+		local target = aimPoint(def.Range)
+		if (target - h.Position).Magnitude > def.Range then
+			return true
+		end
+		gadgetCooldown[id] = os.clock() + def.Cooldown
+		-- pull toward the point for a short burst
+		local att = Instance.new("Attachment")
+		att.Parent = root
+		local lv = Instance.new("LinearVelocity")
+		lv.Attachment0 = att
+		lv.MaxForce = 1e6
+		lv.RelativeTo = Enum.ActuatorRelativeTo.World
+		lv.Parent = root
+		local beam = Instance.new("Part")
+		beam.Anchored = true
+		beam.CanCollide = false
+		beam.CanQuery = false
+		beam.Material = Enum.Material.Neon
+		beam.Color = Color3.fromRGB(255, 122, 26)
+		beam.Parent = workspace.CurrentCamera
+		local started = os.clock()
+		local conn
+		conn = RunService.Heartbeat:Connect(function()
+			local to = target - root.Position
+			if to.Magnitude < 6 or os.clock() - started > 1.4 then
+				conn:Disconnect()
+				lv:Destroy()
+				att:Destroy()
+				beam:Destroy()
+				root.AssemblyLinearVelocity = root.AssemblyLinearVelocity * 0.4 + Vector3.new(0, 25, 0)
+				return
+			end
+			lv.VectorVelocity = to.Unit * def.PullSpeed
+			local from = root.Position
+			beam.Size = Vector3.new(0.12, 0.12, (target - from).Magnitude)
+			beam.CFrame = CFrame.lookAt((from + target) / 2, target)
+		end)
+		return true
+	end
+	return false
+end
+
+local function useCurrent()
+	if not canAct() then
+		return
+	end
+	local id, info = currentItem()
+	if not id or not info then
+		return
+	end
+	if info.Kind == "Weapon" then
+		fireWeapon(id, info.Def)
+	elseif info.Kind == "Gadget" then
+		if info.Def.Passive then
+			return
+		end
+		if not useGadgetLocal(id, info.Def) then
+			Net.Get("UseItem"):FireServer(State.ActiveSlot, aimPoint(60))
+		end
+	else
+		Net.Get("UseItem"):FireServer(State.ActiveSlot, aimPoint(if info.Def.Placed then 25 else 60))
+	end
+end
+
+-- Alt action (G) -----------------------------------------------------------------------------------------
+
+local function onAlt(_, inputState)
+	if not canAct() then
+		return Enum.ContextActionResult.Pass
+	end
+	local id = currentItem()
+	local h = head()
+	if not id or not h then
+		return Enum.ContextActionResult.Pass
+	end
+	if inputState == Enum.UserInputState.Begin then
+		altDownAt = os.clock()
+		if id == "HarpoonGun" then
+			if os.clock() - lastAltTap < 0.3 then
+				Net.Get("WeaponAlt"):FireServer("Release")
+			else
+				Net.Get("WeaponAlt"):FireServer("ReelStart")
+			end
+			lastAltTap = os.clock()
+		elseif id == "RaptorClaws" then
+			local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart") :: BasePart?
+			if root and os.clock() > (gadgetCooldown.Lunge or 0) then
+				gadgetCooldown.Lunge = os.clock() + 3
+				local look = workspace.CurrentCamera.CFrame.LookVector * Vector3.new(1, 0, 1)
+				root.AssemblyLinearVelocity = look.Unit * Weapons.List.RaptorClaws.Stats.LungeDistance * 3 + Vector3.new(0, 12, 0)
+				swingUntil = os.clock() + 0.25
+				MeleeAnim.LocalSwing("RaptorClaws", 3)
+				require(script.Parent.SfxController).Fx("MeleeWhoosh", h, 1.1, 1.25)
+				task.delay(0.25, function()
+					Net.Get("Fire"):FireServer(h.Position, look.Unit, 0, 0)
+				end)
+			end
+		elseif id == "ObsidianSpear" and player.Character and player.Character:FindFirstChild("HeldItem") == nil then
+			Net.Get("WeaponAlt"):FireServer("Recall")
+			altDownAt = nil
+		end
+	elseif inputState == Enum.UserInputState.End then
+		if id == "HarpoonGun" then
+			Net.Get("WeaponAlt"):FireServer("ReelStop")
+		elseif id == "ObsidianSpear" and altDownAt and player.Character and player.Character:FindFirstChild("HeldItem") then
+			local charge = math.clamp((os.clock() - altDownAt) / 0.8, 0, 1)
+			local target = aimPoint(120)
+			local origin = h.Position
+			Net.Get("WeaponAlt"):FireServer("Throw", origin, (target - origin).Unit, charge)
+			require(script.Parent.SfxController).Gunshot("ObsidianSpear", origin, player.Character)
+			swingUntil = os.clock() + 0.25
+		end
+		altDownAt = nil
+	end
+	return Enum.ContextActionResult.Sink
+end
+
+-- Night vision ---------------------------------------------------------------------------------------------
+
+local function updateNightVision(dt: number)
+	local def = Gadgets.NightVision
+	if nvg.On then
+		nvg.Battery = math.max(0, nvg.Battery - dt)
+		if nvg.Battery <= 0 then
+			nvg.On = false
+		end
+	else
+		nvg.Battery = math.min(def.Battery, nvg.Battery + dt * def.Recharge * 0.5)
+	end
+	if not nvg.Effect then
+		nvg.Effect = Instance.new("ColorCorrectionEffect")
+		nvg.Effect.Name = "PH_NightVision"
+		nvg.Effect.Parent = workspace.CurrentCamera
+	end
+	nvg.Effect.Enabled = nvg.On
+	nvg.Effect.TintColor = Color3.fromRGB(120, 255, 130)
+	nvg.Effect.Brightness = 0.35
+	nvg.Effect.Contrast = 0.3
+	nvg.Effect.Saturation = -1
+	State.NightVision = nvg.On -- LightingController adds exposure while this is on
+end
+
+-- Init --------------------------------------------------------------------------------------------------------
+
+function CombatController.Init()
+	-- quick-bar taps from the HUD (mobile)
+	State.Changed:Connect(function(key, value)
+		if key == "RequestSlot" and type(value) == "table" then
+			selectSlot(value.Slot)
+		end
+	end)
+	pcall(function()
+		StarterGui:SetCoreGuiEnabled(Enum.CoreGuiType.Backpack, false)
+	end)
+
+	ClientData.Changed:Connect(function(key)
+		if key == "Hotbar" or key == "Consumables" or key == "Weapons" or key == "Gadgets" then
+			rebuildHotbar()
+			refreshWeaponInfo()
+		end
+	end)
+	ClientData.Wait()
+	rebuildHotbar()
+	State.Set("ActiveSlot", 1)
+	refreshWeaponInfo()
+
+	Net.Get("AmmoUpdate").OnClientEvent:Connect(function(weaponId, current, magazine, reloadSeconds)
+		ammo[weaponId] = {
+			Ammo = current or 0,
+			Magazine = magazine,
+			ReloadUntil = if reloadSeconds then os.clock() + reloadSeconds else 0,
+		}
+		if reloadSeconds then
+			State.Set("Reloading", true)
+			task.delay(reloadSeconds, function()
+				State.Set("Reloading", false)
+			end)
+		end
+		refreshWeaponInfo()
+	end)
+	Net.Get("HitConfirm").OnClientEvent:Connect(function(position, damage, weak, killed)
+		local Reticle = require(Controllers.Parent.UI.Reticle)
+		Reticle.Hit(weak, killed)
+		if typeof(position) == "Vector3" and type(damage) == "number" and damage > 0 then
+			Reticle.DamageNumber(position, damage, weak)
+		end
+	end)
+	Net.Get("ItemFx").OnClientEvent:Connect(function(kind, _, data)
+		if kind == "Adrenaline" then
+			MovementController.InfiniteStamina = true
+			MovementController.SpeedMultiplier = data.Multiplier or 1.2
+			task.delay(data.Duration or 12, function()
+				MovementController.InfiniteStamina = false
+				MovementController.SpeedMultiplier = 1
+			end)
+		end
+	end)
+
+	-- slot keys
+	UserInputService.InputBegan:Connect(function(input, processed)
+		if processed then
+			return
+		end
+		local n = input.KeyCode.Value - Enum.KeyCode.One.Value + 1
+		if n >= 1 and n <= 5 then
+			selectSlot(n)
+		elseif input.KeyCode == Enum.KeyCode.ButtonR1 then
+			selectSlot(State.ActiveSlot % 5 + 1)
+		elseif input.KeyCode == Enum.KeyCode.ButtonL1 then
+			selectSlot((State.ActiveSlot - 2) % 5 + 1)
+		end
+	end)
+	UserInputService.InputChanged:Connect(function(input, processed)
+		if processed or input.UserInputType ~= Enum.UserInputType.MouseWheel or State.TabletOpen then
+			return
+		end
+		local step = if input.Position.Z > 0 then -1 else 1
+		selectSlot((State.ActiveSlot - 1 + step) % 5 + 1)
+	end)
+
+	Actions.Bind("PH_Fire", function(_, inputState)
+		if inputState == Enum.UserInputState.Begin then
+			firing = true
+			useCurrent()
+		elseif inputState == Enum.UserInputState.End or inputState == Enum.UserInputState.Cancel then
+			firing = false
+		end
+		return Enum.ContextActionResult.Pass
+	end, true, Enum.UserInputType.MouseButton1, Enum.KeyCode.ButtonR2)
+	ContextActionService:SetTitle("PH_Fire", "Fire")
+	ContextActionService:SetPosition("PH_Fire", UDim2.new(1, -95, 1, -150))
+
+	Actions.Bind("PH_Reload", function(_, inputState)
+		if inputState == Enum.UserInputState.Begin and canAct() then
+			Net.Get("Reload"):FireServer()
+		end
+		return Enum.ContextActionResult.Sink
+	end, true, Enum.KeyCode.R, Enum.KeyCode.ButtonX)
+	ContextActionService:SetTitle("PH_Reload", "R")
+	ContextActionService:SetPosition("PH_Reload", UDim2.new(1, -245, 1, -150))
+
+	Actions.Bind("PH_Alt", onAlt, true, Enum.KeyCode.Q, Enum.KeyCode.ButtonY)
+	ContextActionService:SetTitle("PH_Alt", "Alt")
+	ContextActionService:SetPosition("PH_Alt", UDim2.new(1, -245, 1, -230))
+
+	-- Quick keys: G = throw your throwable, H = patch up (no quick-bar slot needed)
+	local function quick(kind: string)
+		return function(_, inputState)
+			if inputState == Enum.UserInputState.Begin and kind == "Heal" and drivingOrGunner() then
+				Net.Get("VehicleInput"):FireServer("Horn") -- H is the horn while driving
+				return Enum.ContextActionResult.Sink
+			end
+			if inputState == Enum.UserInputState.Begin and canAct() and not State.TabletOpen then
+				Net.Get("QuickUse"):FireServer(kind, aimPoint(60))
+			end
+			return Enum.ContextActionResult.Sink
+		end
+	end
+	Actions.Bind("PH_Throw", quick("Throw"), true, Enum.KeyCode.G, Enum.KeyCode.DPadLeft)
+	ContextActionService:SetTitle("PH_Throw", "Throw")
+	ContextActionService:SetPosition("PH_Throw", UDim2.new(1, -320, 1, -150))
+	Actions.Bind("PH_Heal", quick("Heal"), true, Enum.KeyCode.H)
+	ContextActionService:SetTitle("PH_Heal", "Heal")
+	ContextActionService:SetPosition("PH_Heal", UDim2.new(1, -320, 1, -230))
+
+	-- PreSimulation runs after the Animator has written this frame's joint transforms.
+	RunService.PreSimulation:Connect(poseCharacters)
+	RunService.RenderStepped:Connect(function(dt)
+		updateNightVision(dt)
+		recoilKick *= math.exp(-dt * 12)
+		-- automatic weapons keep firing while held
+		if firing then
+			local id, info = currentItem()
+			if info and info.Kind == "Weapon" and info.Def.Automatic then
+				useCurrent()
+			end
+		end
+	end)
+
+	-- Mining / digging: put the weapon away so it doesn't fight the pickaxe / shovel animation,
+	-- and take it back out when you're done.
+	local stowedSlot = 0
+	local function watchAction(character: Model)
+		character:GetAttributeChangedSignal("Action"):Connect(function()
+			local action = character:GetAttribute("Action")
+			if action == "Mining" or action == "Digging" then
+				if State.ActiveSlot > 0 then
+					stowedSlot = State.ActiveSlot
+					holster()
+				end
+			elseif action == nil and stowedSlot > 0 then
+				local s = stowedSlot
+				stowedSlot = 0
+				-- (also when the client thinks a slot is out but the hands are actually empty)
+				if State.ActiveSlot == 0 or (character:GetAttribute("Equipped") or "") == "" then
+					selectSlot(s, true)
+				end
+			end
+		end)
+	end
+	if player.Character then
+		watchAction(player.Character)
+	end
+	player.CharacterAdded:Connect(function(character)
+		firing = false
+		nvg.On = false
+		stowedSlot = 0
+		watchAction(character)
+		task.wait(1)
+		if State.ActiveSlot > 0 then
+			selectSlot(State.ActiveSlot, true)
+		end
+	end)
+end
+
+return CombatController

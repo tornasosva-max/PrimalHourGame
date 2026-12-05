@@ -1,0 +1,163 @@
+-- Sound asset ids. Leave a value as "" to keep that sound silent.
+-- Code never crashes on a missing id; it just skips the sound.
+-- Current picks are free Creator Store audio (mostly APM Music / Pro Sound Effects /
+-- DistroKid, licensed for all Roblox experiences). Swap any id for your own uploads.
+
+local Audio = {
+	Music = {
+		-- One looping track per phase. Crossfaded on phase change.
+		Dawn = "1836015779", -- Thoughtful Occasion (APM)
+		Day = "140669874804098", -- Peaceful Nature Walk
+		Dusk = "9046506025", -- Imminent Closure, underscore (APM): organ + strings build
+		Night = "138001651207846", -- Dark Ambient Scary Horror Suspense
+		BloodMoon = "136589058650858", -- Last Judgment (APM)
+		Volume = 0.3,
+		FadeSeconds = 4,
+		-- Each biome has its own theme from dawn to dusk; at night every biome switches to the
+		-- Night / BloodMoon track above (same tension everywhere). Biomes not listed (the
+		-- Outpost) play the time-of-day tracks above.
+		Biomes = {
+			Fernwood = "139511913811960", -- Jungle's Lost Secrets
+			Riverbend = "139140953638078", -- River Forest Flute
+			TarPits = "1838974004", -- Mysterious (APM)
+			Redstone = "127802153849725", -- Desert Trails and Distant Whispers
+			Mirelight = "113217829083625", -- Swamp Waters
+			Cinder = "9045937563", -- Volcanoes On Mars (APM)
+			Fracture = "73731220283940", -- Mysterious Magic Underscore (APM)
+		},
+		Boss = "1837301451", -- Epic Battle Simulator (APM): plays near a living night boss
+		BossRadius = 220,
+	},
+	Ambience = {
+		Birdsong = "9114892930", -- Jungle Birds Ambience 3 (Pro Sound Effects)
+		NightInsects = "9117114084", -- Night Jungle 6 (Pro Sound Effects)
+		Rain = "5911952995", -- Rain seamless loop
+		Volume = 0.4,
+	},
+	Stingers = {
+		DuskSiren = "9073808042", -- outpost siren at dusk
+		Nightfall = "115253554508615", -- dark horn
+		BloodMoon = "115253554508615",
+	},
+	Player = {
+		Heartbeat = "9043365842", -- Heartbeat 96 BPM (APM); loops faster as health drops
+	},
+
+	-- 3D sound effects (played by SfxController). Pitch < 1 = deeper/heavier, > 1 = lighter/snappier.
+	Sfx = {
+		Footstep = "74732964293646", -- gravel step (players; big dinos use it pitched way down)
+		WetStep = "106996643110996", -- mud / shallow water / swamp
+		Roar = "140520408524334", -- mid-size dinos (raptors, dilos, herbivores...)
+		SmallRoar = "257002167", -- size <= 6 (compies, gallimimus, raptors)
+		BigRoar = "89654743385917", -- size >= 12 (T-rex, mutants, Apex)
+		Gunshot = "82375898235574", -- fallback for any gun with Id = ""
+		Reload = "127374386997069",
+		HitMarker = "124972635680154", -- 2D, only you hear it
+		UiClick = "15675059323", -- 2D, every button in the UI
+
+		-- Per weapon:
+		--   Id        sound id ("" = use Gunshot)
+		--   Pitch     1 = as uploaded
+		--   Volume    0..1+
+		--   MaxSeconds  cut the sound off (with a short fade) after this long
+		--   Restart   reuse one sound per player and restart it on every use instead of layering
+		Weapons = {
+			-- melee
+			Machete = { Id = "7118966167", Pitch = 1, Volume = 0.8 },
+			BoneClub = { Id = "86787215839515", Pitch = 1, Volume = 0.9 },
+			ObsidianSpear = { Id = "98314099917500", Pitch = 1, Volume = 0.9, MaxSeconds = 1.2, Restart = true },
+			RaptorClaws = { Id = "78858462817589", Pitch = 1, Volume = 0.85, MaxSeconds = 1.2, Restart = true },
+			-- guns
+			SurveyPistol = { Id = "", Pitch = 1.1, Volume = 0.7 },
+			FlareRevolver = { Id = "3634981288", Pitch = 1, Volume = 0.8 },
+			TranqRifle = { Id = "111839206301052", Pitch = 1, Volume = 0.7 },
+			ScatterBlaster = { Id = "132711300701696", Pitch = 1, Volume = 1 },
+			VolcanicRepeater = { Id = "5319503743", Pitch = 1, Volume = 0.6, MaxSeconds = 0.45 }, -- one shot per round fired
+			ChronoRifle = { Id = "118615484029122", Pitch = 1, Volume = 0.75, MaxSeconds = 1.8 },
+			BigGameExpress = { Id = "136523485", Pitch = 1, Volume = 1, MaxSeconds = 2.5 },
+			-- launchers / special
+			HarpoonGun = { Id = "94601065295612", Pitch = 1, Volume = 0.85, MaxSeconds = 1.6 },
+			BolaLauncher = { Id = "70851649321506", Pitch = 1, Volume = 0.8, MaxSeconds = 1.6 },
+			SonicEmitter = { Id = "131848559180789", Pitch = 1, Volume = 0.8, MaxSeconds = 2, Restart = true },
+			AmberCannon = { Id = "70599989654197", Pitch = 1, Volume = 1, MaxSeconds = 3 },
+			-- not player-held
+			AutoTurret = { Id = "5319503743", Pitch = 1.3, Volume = 0.4, MaxSeconds = 0.3 },
+			BaseTurret = { Id = "5319503743", Pitch = 1.15, Volume = 0.5, MaxSeconds = 0.35 }, -- outpost wall turrets
+		},
+	},
+
+	-- Game event sounds (GameSfxController / SfxController.Fx). Same fields as Weapons above.
+	-- Picked from free Creator Store audio (mostly Pro Sound Effects / APM); swap any Id freely.
+	Fx = {
+		-- mining / cargo / shops
+		PickaxeHit = { Id = "9116676213", Pitch = 1.35, Volume = 0.55, MaxSeconds = 0.6 }, -- railroad hammer ring, pitched up = pick on crystal
+		ShovelDig = { Id = "9114083260", Volume = 0.75, MaxSeconds = 1 }, -- Dirt Dig / Throws From Shovel 1
+		ShovelToss = { Id = "9114083746", Volume = 0.65, MaxSeconds = 0.8 }, -- Dirt Dig / Throws From Shovel 12
+		Pickup = { Id = "7381723507", Volume = 0.5 }, -- cargo added (amber, fossils, loot)
+		Sell = { Id = "90531793028786", Volume = 0.6 }, -- cash register "ka-ching" when cargo is sold
+		Purchase = { Id = "134821092416328", Volume = 0.5 }, -- spending Credits / Amber / Shards
+		-- progress / UI
+		LevelUp = { Id = "112485797063762", Volume = 0.7 },
+		Reward = { Id = "102917398394442", Volume = 0.45 }, -- contracts, discoveries, named rewards
+		TabletOpen = { Id = "107252455676581", Volume = 0.3, MaxSeconds = 1 }, -- hologram blip
+		BossRisen = { Id = "1837950656", Volume = 0.8 }, -- APM "Brute Force Sting 3"
+		BossKilled = { Id = "9067124098", Volume = 0.7 }, -- victory fanfare
+		Downed = { Id = "122835002033356", Volume = 0.7 }, -- body hits the ground
+		Revived = { Id = "90531047892742", Volume = 0.6 },
+		-- dinos
+		DinoBite = { Id = "9125466705", Volume = 0.9 }, -- PSE Creature Bite crunch / wet snap
+		DinoBigStep = { Id = "9114078861", Volume = 1, MaxSeconds = 1.6 }, -- PSE Dinosaur Footsteps Boomy Thumps
+		DinoBodyFall = { Id = "9125404769", Volume = 1, MaxSeconds = 2.2 }, -- PSE giant thumpy impact
+		WingFlap = { Id = "9120773574", Volume = 0.7 }, -- PSE Wing Flaps, giant leathery
+		Spit = { Id = "9120086770", Volume = 0.8, MaxSeconds = 0.8 },
+		FireBreath = { Id = "9120009360", Volume = 1 }, -- PSE Thruster Blast, fiery bursts
+		Stomp = { Id = "9114362625", Volume = 1 }, -- PSE dull thuddy explosion
+		-- vehicles (engines loop; pitch rises with speed)
+		BikeEngine = { Id = "134638037198140", Volume = 0.5 }, -- Motorcycle Idle 450cc
+		CarEngine = { Id = "76770609315880", Volume = 0.55 }, -- Truck Engine Idle (looping)
+		AirboatEngine = { Id = "4690306390", Volume = 0.55 },
+		Horn = { Id = "127513531122725", Volume = 0.8, MaxSeconds = 1.5 },
+		VehicleCrash = { Id = "9116546593", Volume = 0.8, MaxSeconds = 2 }, -- PSE Metal Crash
+		GlideWind = { Id = "88113568272089", Volume = 0.6 }, -- wind rush loop (wingsuit)
+		EngineStart = { Id = "104166405240929", Volume = 0.7, MaxSeconds = 2.5 },
+		DoorClose = { Id = "121381393291287", Volume = 0.6, MaxSeconds = 1.5 },
+		Skid = { Id = "103723782639124", Volume = 0.5, MaxSeconds = 1.4 }, -- dirt skid when sliding through turns
+		Splash = { Id = "9119481921", Volume = 0.7, MaxSeconds = 2 }, -- airboat hitting the water
+		-- items
+		Throw = { Id = "127385391673824", Volume = 0.6, MaxSeconds = 0.6 },
+		Heal = { Id = "90485274470422", Volume = 0.6 },
+		Warning = { Id = "77365376516479", Pitch = 1.25, Volume = 0.35, MaxSeconds = 0.7 }, -- backpack full / errors (short alarm blip)
+		Equip = { Id = "127374386997069", Pitch = 1.4, Volume = 0.3, MaxSeconds = 0.4 }, -- weapon swap click (reload sound, short + high)
+		-- base / world
+		GateMove = { Id = "9116799448", Volume = 1 }, -- PSE huge steel rolling groan
+		GateAlarm = { Id = "77365376516479", Volume = 0.45, MaxSeconds = 3 },
+		SupplyDropLand = { Id = "9119634730", Volume = 1, MaxSeconds = 3 }, -- PSE steel pallet drop
+		-- throwables
+		Explosion = { Id = "138533090376585", Volume = 1 },
+		Flashbang = { Id = "130435518414889", Volume = 0.9 },
+		SmokeHiss = { Id = "9116496074", Volume = 0.6 }, -- PSE pressure air release
+		TarSplat = { Id = "9120086770", Pitch = 0.7, Volume = 0.9, MaxSeconds = 1 },
+		SnareSnap = { Id = "9116702270", Pitch = 1.2, Volume = 0.8, MaxSeconds = 0.6 },
+		-- melee
+		MeleeWhoosh = { Id = "5789211405", Volume = 0.7, MaxSeconds = 0.7 }, -- fast blade whoosh (pitched per weapon / combo step)
+		-- fossil excavation minigame
+		DigSuccess = { Id = "4612374393", Volume = 0.55, MaxSeconds = 1.2 }, -- clean brush stroke chime
+		DigPerfect = { Id = "79130903404606", Volume = 0.6, MaxSeconds = 1.5 }, -- perfect stroke sparkle
+		DigMiss = { Id = "9114083746", Pitch = 0.65, Volume = 0.7, MaxSeconds = 0.6 }, -- rough scrape
+		DigComplete = { Id = "102917398394442", Volume = 0.7 }, -- fossil lifted out
+		DigFail = { Id = "9125404769", Pitch = 1.4, Volume = 0.6, MaxSeconds = 1.2 }, -- crumble
+		-- amber mining minigame
+		AmberTap = { Id = "4612374495", Volume = 0.35, MaxSeconds = 0.6 }, -- 2D click confirm
+		AmberCrack = { Id = "86693923170549", Volume = 0.8, MaxSeconds = 0.8 }, -- crystal cracking
+		AmberShatter = { Id = "103542464561281", Pitch = 0.8, Volume = 1, MaxSeconds = 2 }, -- the deposit bursts
+		-- dino mode
+		DinoAbility = { Id = "74248579135630", Pitch = 0.8, Volume = 0.8, MaxSeconds = 0.8 }, -- swipes, sweeps, charges, pounces
+		DinoBuff = { Id = "80273888863922", Volume = 0.6, MaxSeconds = 1.5 }, -- shell / sprint / fade / side switch / stat point
+		DinoHeal = { Id = "113813942754476", Volume = 0.6, MaxSeconds = 2 }, -- herd hum, guardian healing
+		-- bosses
+		BossWarn = { Id = "77365376516479", Pitch = 0.8, Volume = 0.5, MaxSeconds = 0.6 }, -- red telegraph appears
+		BossPower = { Id = "1837950656", Volume = 0.6, MaxSeconds = 2.5 }, -- a boss uses a signature power
+	},
+}
+
+return Audio

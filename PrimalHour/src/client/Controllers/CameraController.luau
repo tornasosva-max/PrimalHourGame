@@ -1,0 +1,345 @@
+-- CameraController: cinematic over-the-shoulder third-person camera.
+--  * spring-damped follow (alpha = 1 - exp(-k*dt)) so it trails and never snaps
+--  * smoothed look with pitch clamp, mouse / gamepad / touch
+--  * shoulder swap (Q / D-pad right), aim zoom (RMB / L2), sprint FOV + bob, turn/strafe roll
+--  * spherecast wall collision: pulls in instantly, eases back out (no clipping, no jitter)
+--  * character faces the aim direction while aiming or holding a tool
+--  * camera profiles for Dino Mode (DinoLarge / DinoSmall)
+
+local ContextActionService = game:GetService("ContextActionService")
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
+local UserInputService = game:GetService("UserInputService")
+local CollectionService = game:GetService("CollectionService")
+
+local Shared = ReplicatedStorage.Shared
+local Cfg = require(Shared.Config.Camera)
+
+local Controllers = script.Parent
+local State = require(Controllers.State)
+local CameraShake = require(Controllers.CameraShake)
+
+local player = Players.LocalPlayer
+local camera = workspace.CurrentCamera
+
+local CameraController = {}
+
+-- Look state (radians). target* follow input directly; current values are smoothed.
+local targetYaw, targetPitch = 0, math.rad(-10)
+local yaw, pitch = targetYaw, targetPitch
+local lastYaw = yaw
+
+local pivot: Vector3? = nil
+local offset = Cfg.Profiles.Ranger.Offset
+local distance = offset.Magnitude
+local fov = Cfg.Profiles.Ranger.FOV
+local roll = 0
+local bobTime, bobWeight = 0, 0
+local facingYaw: number? = nil
+
+local flyby: {
+	Center: Vector3,
+	Radius: number,
+	Height: number,
+	Duration: number,
+	Started: number,
+	Angle: number,
+	Done: (() -> ())?,
+}? = nil
+
+local gamepadLook = Vector2.zero
+local activeTouches: { [InputObject]: boolean } = {}
+
+local castParams = RaycastParams.new()
+castParams.FilterType = Enum.RaycastFilterType.Exclude
+castParams.RespectCanCollide = true -- see-through decorations (CanCollide off) don't block
+
+local function alpha(k: number, dt: number): number
+	return 1 - math.exp(-k * dt)
+end
+
+local function lerpAngle(a: number, b: number, t: number): number
+	local diff = (b - a + math.pi) % (2 * math.pi) - math.pi
+	return a + diff * t
+end
+
+local function getRoot(): BasePart?
+	local character = player.Character
+	return character and character:FindFirstChild("HumanoidRootPart") :: BasePart?
+end
+
+local function getHumanoid(): Humanoid?
+	local character = player.Character
+	return character and character:FindFirstChildOfClass("Humanoid")
+end
+
+local function holdingTool(): boolean
+	local character = player.Character
+	return character ~= nil and character:FindFirstChildOfClass("Tool") ~= nil
+end
+
+-- Input --------------------------------------------------------------------------
+
+local function onShoulderSwap(_, inputState)
+	if inputState == Enum.UserInputState.Begin then
+		State.Set("ShoulderRight", not State.ShoulderRight)
+	end
+	return Enum.ContextActionResult.Sink
+end
+
+local function readLookInput(dt: number)
+	local aimMul = State.Aiming and Cfg.AimSensitivityMultiplier or 1
+
+	if UserInputService.MouseBehavior == Enum.MouseBehavior.LockCenter then
+		local delta = UserInputService:GetMouseDelta()
+		local gameSens = UserInputService.MouseDeltaSensitivity
+		targetYaw -= delta.X * Cfg.MouseSensitivity * aimMul * gameSens
+		targetPitch -= delta.Y * Cfg.MouseSensitivity * aimMul * gameSens
+	end
+
+	if gamepadLook.Magnitude > 0.15 then
+		targetYaw -= gamepadLook.X * Cfg.GamepadSpeed * aimMul * dt
+		targetPitch += gamepadLook.Y * Cfg.GamepadSpeed * 0.7 * aimMul * dt
+	end
+
+	targetPitch = math.clamp(targetPitch, math.rad(Cfg.PitchMin), math.rad(Cfg.PitchMax))
+end
+
+local function bindInput()
+	ContextActionService:BindAction("PH_ShoulderSwap", onShoulderSwap, false, Enum.KeyCode.V, Enum.KeyCode.DPadRight)
+	ContextActionService:SetTitle("PH_ShoulderSwap", "Swap")
+	ContextActionService:SetPosition("PH_ShoulderSwap", UDim2.new(1, -170, 1, -150))
+
+	UserInputService.InputChanged:Connect(function(input)
+		if input.KeyCode == Enum.KeyCode.Thumbstick2 then
+			gamepadLook = Vector2.new(input.Position.X, input.Position.Y)
+		elseif input.UserInputType == Enum.UserInputType.Touch and activeTouches[input] then
+			local aimMul = State.Aiming and Cfg.AimSensitivityMultiplier or 1
+			targetYaw -= input.Delta.X * Cfg.TouchSensitivity * aimMul
+			targetPitch -= input.Delta.Y * Cfg.TouchSensitivity * aimMul
+		end
+	end)
+
+	-- Touch look: any drag that starts on the right ~60% of the screen and not on a button.
+	UserInputService.InputBegan:Connect(function(input, processed)
+		if input.UserInputType == Enum.UserInputType.Touch and not processed then
+			if input.Position.X > camera.ViewportSize.X * 0.4 then
+				activeTouches[input] = true
+			end
+		end
+	end)
+	UserInputService.InputEnded:Connect(function(input)
+		activeTouches[input] = nil
+	end)
+end
+
+-- Per-frame update ------------------------------------------------------------------
+
+local function updateMouse()
+	if UserInputService.TouchEnabled and not UserInputService.MouseEnabled then
+		return
+	end
+	if State.IsMouseFree() then
+		UserInputService.MouseBehavior = Enum.MouseBehavior.Default
+		UserInputService.MouseIconEnabled = true
+	else
+		UserInputService.MouseBehavior = Enum.MouseBehavior.LockCenter
+		UserInputService.MouseIconEnabled = false
+	end
+end
+
+local function update(dt: number)
+	dt = math.min(dt, 1 / 15) -- avoid huge jumps after a hitch
+	camera.CameraType = Enum.CameraType.Scriptable
+	updateMouse()
+
+	local root = getRoot()
+	local humanoid = getHumanoid()
+	local profile = Cfg.Profiles[State.CameraProfile] or Cfg.Profiles.Ranger
+
+	-- Look smoothing
+	readLookInput(dt)
+	local lookAlpha = alpha(Cfg.LookSmoothK, dt)
+	yaw = lerpAngle(yaw, targetYaw, lookAlpha)
+	pitch += (targetPitch - pitch) * lookAlpha
+
+	-- Follow pivot (spring-damped; snaps on respawn/teleport)
+	if root then
+		local targetPivot = root.Position + Vector3.new(0, profile.PivotHeight, 0)
+		if not pivot or (pivot - targetPivot).Magnitude > 40 then
+			pivot = targetPivot
+		else
+			pivot = pivot:Lerp(targetPivot, alpha(Cfg.FollowK, dt))
+		end
+	end
+	if not pivot then
+		return
+	end
+
+	-- Shoulder / aim offset blend
+	local side = State.ShoulderRight and 1 or -1
+	local baseOffset = State.Aiming and profile.AimOffset or profile.Offset
+	local targetOffset = Vector3.new(baseOffset.X * side, baseOffset.Y, baseOffset.Z)
+	offset = offset:Lerp(targetOffset, alpha(Cfg.OffsetK, dt))
+
+	local rotation = CFrame.Angles(0, yaw, 0) * CFrame.Angles(pitch, 0, 0)
+
+	-- Collision: spherecast from the pivot to where the camera wants to be.
+	local desired = pivot + rotation:VectorToWorldSpace(offset)
+	local toDesired = desired - pivot
+	local wanted = toDesired.Magnitude
+	local allowed = wanted
+	local ignore = { player.Character, camera }
+	for _, inst in CollectionService:GetTagged("CameraIgnore") do
+		table.insert(ignore, inst)
+	end
+	castParams.FilterDescendantsInstances = ignore
+	if wanted > 0.01 then
+		local hit = workspace:Spherecast(pivot, Cfg.CollisionRadius, toDesired, castParams)
+		if hit then
+			allowed = math.max(hit.Distance - 0.1, Cfg.MinDistance)
+		end
+	end
+	if allowed < distance then
+		distance = allowed -- pull in immediately so we never clip into the wall
+	else
+		distance += (allowed - distance) * alpha(Cfg.CollisionOutK, dt)
+	end
+	distance = math.min(distance, wanted)
+	local cameraPos = if wanted > 0.01 then pivot + toDesired.Unit * distance else pivot
+
+	-- Movement-driven feel: sprint bob, FOV, roll
+	local moving = humanoid and humanoid.MoveDirection.Magnitude > 0.1 or false
+	local sprinting = State.Sprinting and moving
+	bobWeight += ((sprinting and 1 or 0) - bobWeight) * alpha(6, dt)
+	if bobWeight > 0.01 then
+		bobTime += dt * Cfg.SprintBobFrequency
+	end
+	local bob = Vector3.new(
+		math.cos(bobTime * 0.5) * Cfg.SprintBobAmplitude * 0.6,
+		math.abs(math.sin(bobTime)) * Cfg.SprintBobAmplitude,
+		0
+	) * bobWeight
+
+	local targetFov = if State.Aiming then profile.AimFOV elseif sprinting then profile.SprintFOV else profile.FOV
+	fov += (targetFov - fov) * alpha(Cfg.FOVK, dt)
+	camera.FieldOfView = fov
+
+	local yawSpeed = math.deg(yaw - lastYaw) / math.max(dt, 1e-3)
+	lastYaw = yaw
+	local strafe = 0
+	if humanoid and moving then
+		strafe = rotation.RightVector:Dot(humanoid.MoveDirection)
+	end
+	local targetRoll = math.clamp(-yawSpeed * Cfg.RollFromTurn - strafe * Cfg.RollFromStrafe, -Cfg.RollMaxDegrees, Cfg.RollMaxDegrees)
+	roll += (targetRoll - roll) * alpha(Cfg.RollK, dt)
+
+	-- Shake
+	local shakeOffset, shakeRotation = CameraShake.Step(dt, cameraPos)
+
+	local finalCFrame = CFrame.new(cameraPos)
+		* rotation
+		* CFrame.new(bob + shakeOffset)
+		* CFrame.Angles(0, 0, math.rad(roll))
+		* shakeRotation
+
+	-- Cinematic fly-by blends over the gameplay camera.
+	if flyby then
+		local t = (os.clock() - flyby.Started) / flyby.Duration
+		if t >= 1 then
+			local done = flyby.Done
+			flyby = nil
+			State.Set("Cinematic", false)
+			if done then
+				task.spawn(done)
+			end
+		else
+			local angle = flyby.Angle + t * 1.7
+			local orbitPos = flyby.Center + Vector3.new(math.cos(angle) * flyby.Radius, flyby.Height, math.sin(angle) * flyby.Radius)
+			local orbit = CFrame.lookAt(orbitPos, flyby.Center)
+			local w = math.min(1, t / 0.15, (1 - t) / 0.15)
+			w = w * w * (3 - 2 * w)
+			finalCFrame = finalCFrame:Lerp(orbit, w)
+			camera.FieldOfView = fov + (60 - fov) * w
+		end
+	end
+
+	camera.CFrame = finalCFrame
+	camera.Focus = CFrame.new(if flyby then flyby.Center else pivot)
+
+	-- Face the aim direction while aiming or holding a tool.
+	if root and humanoid and humanoid.Health > 0 then
+		local faceAim = State.Aiming or holdingTool()
+		humanoid.AutoRotate = not faceAim
+		if faceAim and not humanoid.Sit then
+			local _, currentYaw, _ = root.CFrame:ToOrientation()
+			facingYaw = lerpAngle(facingYaw or currentYaw, yaw, alpha(Cfg.FaceAimK, dt))
+			root.CFrame = CFrame.new(root.Position) * CFrame.Angles(0, facingYaw :: number, 0)
+		else
+			facingYaw = nil
+		end
+	end
+end
+
+-- Public API --------------------------------------------------------------------------
+
+function CameraController.SetProfile(name: string)
+	if Cfg.Profiles[name] then
+		State.Set("CameraProfile", name)
+	end
+end
+
+-- Orbit a point of interest (landmark discovery), then blend back. onDone runs after.
+function CameraController.PlayFlyby(center: Vector3, radius: number, height: number, duration: number, onDone: (() -> ())?)
+	local camPos = camera.CFrame.Position
+	flyby = {
+		Center = center,
+		Radius = radius,
+		Height = height,
+		Duration = duration,
+		Started = os.clock(),
+		Angle = math.atan2(camPos.Z - center.Z, camPos.X - center.X),
+		Done = onDone,
+	}
+	State.Set("Cinematic", true)
+end
+
+function CameraController.IsCinematic(): boolean
+	return flyby ~= nil
+end
+
+-- Weapon recoil: kicks the view up (degrees) with a little random yaw.
+function CameraController.AddRecoil(degrees: number)
+	targetPitch = math.clamp(targetPitch + math.rad(degrees), math.rad(Cfg.PitchMin), math.rad(Cfg.PitchMax))
+	targetYaw += math.rad(degrees) * (math.random() - 0.5) * 0.6
+end
+
+-- Mobile: dragging a held button (FIRE) also turns the camera, like a look-pad.
+function CameraController.AddLook(delta: Vector2)
+	local aimMul = State.Aiming and Cfg.AimSensitivityMultiplier or 1
+	targetYaw -= delta.X * Cfg.TouchSensitivity * aimMul
+	targetPitch = math.clamp(targetPitch - delta.Y * Cfg.TouchSensitivity * aimMul, math.rad(Cfg.PitchMin), math.rad(Cfg.PitchMax))
+end
+
+-- Current look direction (used by weapons in Phase 4).
+function CameraController.GetAimRay(maxDistance: number): (Vector3, Vector3)
+	local cf = camera.CFrame
+	return cf.Position, cf.LookVector * maxDistance
+end
+
+function CameraController.Init()
+	bindInput()
+
+	-- Start looking where the character faces after each spawn.
+	player.CharacterAdded:Connect(function(character)
+		local root = character:WaitForChild("HumanoidRootPart") :: BasePart
+		local _, y, _ = root.CFrame:ToOrientation()
+		targetYaw, yaw, lastYaw = y, y, y
+		pivot = nil
+	end)
+
+	RunService:BindToRenderStep("PH_Camera", Enum.RenderPriority.Camera.Value + 1, update)
+end
+
+return CameraController

@@ -1,0 +1,357 @@
+-- LightingController: renders the day/night cycle locally from the server clock.
+--  * Lighting.ClockTime every frame (smooth sun/moon movement)
+--  * Atmosphere / ColorCorrection / Bloom / SunRays blended between phase presets
+--  * Blood Moon override that fades in over the night
+--  * per-biome weather overlay + camera-following particles (rain, ash, fireflies)
+
+local Lighting = game:GetService("Lighting")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
+
+local Shared = ReplicatedStorage.Shared
+local DayNight = require(Shared.Config.DayNight)
+local Clock = require(Shared.Modules.DayNightClock)
+
+local Controllers = script.Parent
+local State = require(Controllers.State)
+local AudioController = require(Controllers.AudioController)
+
+local LightingController = {}
+
+local Presets = DayNight.Presets
+local WeatherTypes = DayNight.Weather.Types
+
+local atmosphere: Atmosphere
+local grade: ColorCorrectionEffect
+local bloom: BloomEffect
+local sunRays: SunRaysEffect
+
+local bloodWeight = 0 -- 0..1, smoothed
+local weather = { Density = 0, Haze = 0, Saturation = 0 } -- smoothed overlay
+local currentWeatherName = "Clear"
+
+-- Per-biome look (Config.Biomes[*].Look), smoothed so crossing a border fades over ~3 s.
+-- This runs on each player's own client, so everyone sees the biome THEY are in.
+local Biomes = require(Shared.Config.Biomes).List
+local LOOK_KEYS = { "Blend", "Density", "Haze", "Glare", "Saturation", "Contrast" }
+local look = {
+	Tint = Vector3.new(1, 1, 1),
+	AtmosColor = Color3.fromRGB(200, 200, 200),
+	Blend = 0, Density = 0, Haze = 0, Glare = 0, Saturation = 0, Contrast = 0,
+}
+local lookBiome = ""
+
+local function luminance(c: Color3): number
+	return c.R * 0.3 + c.G * 0.59 + c.B * 0.11
+end
+
+-- `target` recolored to the brightness of `like` (keeps night dark, day bright).
+local function matchBrightness(target: Color3, like: Color3, gain: number?): Color3
+	local lt, ll = luminance(target), luminance(like)
+	if lt < 0.001 then
+		return like
+	end
+	local k = ll / lt * (gain or 1)
+	return Color3.new(math.clamp(target.R * k, 0, 1), math.clamp(target.G * k, 0, 1), math.clamp(target.B * k, 0, 1))
+end
+
+local function tintColor(c: Color3, t: Vector3): Color3
+	return Color3.new(math.clamp(c.R * t.X, 0, 1), math.clamp(c.G * t.Y, 0, 1), math.clamp(c.B * t.Z, 0, 1))
+end
+
+local function stepLook(step: number)
+	local def = Biomes[State.Biome or ""] or Biomes.Outpost
+	local target = def.Look or {}
+	local a = math.min(1, step / 1.2)
+	look.Tint = look.Tint:Lerp(target.Tint or Vector3.new(1, 1, 1), a)
+	look.AtmosColor = look.AtmosColor:Lerp(target.AtmosColor or Color3.fromRGB(200, 200, 200), a)
+	for _, k in LOOK_KEYS do
+		look[k] += ((target[k] or 0) - look[k]) * a
+	end
+end
+
+local fx = {} :: {
+	Anchor: Part,
+	FireflyVolume: Part,
+	Rain: ParticleEmitter,
+	Ash: ParticleEmitter,
+	Fireflies: ParticleEmitter,
+	BiomeFX: ParticleEmitter,
+}
+
+-- Blending helpers -------------------------------------------------------------------
+
+local function lerp(a: any, b: any, t: number): any
+	if typeof(a) == "number" then
+		return a + (b - a) * t
+	elseif typeof(a) == "Color3" then
+		return a:Lerp(b, t)
+	end
+	return if t < 0.5 then a else b
+end
+
+-- Blend two preset tables (recursing into sub-tables like Atmosphere).
+local function blend(a: { [string]: any }, b: { [string]: any }, t: number): { [string]: any }
+	local out = {}
+	for key, value in a do
+		if type(value) == "table" then
+			out[key] = blend(value, b[key], t)
+		else
+			out[key] = lerp(value, b[key], t)
+		end
+	end
+	return out
+end
+
+local function findOrCreate(className: string, name: string): any
+	local existing = Lighting:FindFirstChild(name) or Lighting:FindFirstChildOfClass(className)
+	if existing then
+		existing.Name = name
+		return existing
+	end
+	local inst = Instance.new(className)
+	inst.Name = name
+	inst.Parent = Lighting
+	return inst
+end
+
+-- Particles ----------------------------------------------------------------------------
+
+local SPARKLE = "rbxasset://textures/particles/sparkles_main.dds"
+local SMOKE = "rbxasset://textures/particles/smoke_main.dds"
+
+-- Ambient particle styles for Config.Biomes[*].Look.Particles
+local BIOME_PARTICLES = {
+	Dust = { Color = Color3.fromRGB(235, 190, 140), Size = 0.12, Speed = { 1, 3 }, Accel = Vector3.new(2.5, 0, 0.8), Glow = 0, Life = { 4, 7 }, Rate = 70 },
+	Pollen = { Color = Color3.fromRGB(230, 240, 150), Size = 0.1, Speed = { 0.3, 1 }, Accel = Vector3.new(0.3, 0.15, 0), Glow = 0.4, Life = { 5, 8 }, Rate = 35 },
+	Spores = { Color = Color3.fromRGB(150, 255, 190), Size = 0.14, Speed = { 0.2, 0.8 }, Accel = Vector3.new(0, 0.25, 0), Glow = 1, Life = { 5, 9 }, Rate = 45 },
+	Embers = { Color = Color3.fromRGB(255, 120, 40), Size = 0.13, Speed = { 1, 3 }, Accel = Vector3.new(0.6, 2.2, 0), Glow = 1, Life = { 2, 4 }, Rate = 60 },
+	Motes = { Color = Color3.fromRGB(210, 230, 255), Size = 0.09, Speed = { 0.2, 0.7 }, Accel = Vector3.new(0, 0.1, 0), Glow = 0.6, Life = { 5, 8 }, Rate = 25 },
+}
+
+local function buildParticles()
+	local anchor = Instance.new("Part")
+	anchor.Name = "PH_AmbientFX"
+	anchor.Anchored = true
+	anchor.CanCollide = false
+	anchor.CanQuery = false
+	anchor.CanTouch = false
+	anchor.Transparency = 1
+	anchor.Size = Vector3.new(90, 1, 90)
+	anchor.Parent = workspace.CurrentCamera
+
+	local rain = Instance.new("ParticleEmitter")
+	rain.Name = "Rain"
+	rain.Texture = SPARKLE
+	rain.Color = ColorSequence.new(Color3.fromRGB(190, 210, 230))
+	rain.LightEmission = 0.2
+	rain.Transparency = NumberSequence.new(0.45)
+	rain.Size = NumberSequence.new(0.12)
+	rain.Squash = NumberSequence.new(-3) -- stretch into streaks
+	rain.Orientation = Enum.ParticleOrientation.VelocityParallel
+	rain.EmissionDirection = Enum.NormalId.Bottom
+	rain.Speed = NumberRange.new(90, 110)
+	rain.Lifetime = NumberRange.new(0.6, 0.8)
+	rain.Rate = 0
+	rain.Parent = anchor
+
+	local ash = Instance.new("ParticleEmitter")
+	ash.Name = "Ash"
+	ash.Texture = SMOKE
+	ash.Color = ColorSequence.new(Color3.fromRGB(70, 66, 62))
+	ash.Transparency = NumberSequence.new(0.35)
+	ash.Size = NumberSequence.new(0.25)
+	ash.EmissionDirection = Enum.NormalId.Bottom
+	ash.Speed = NumberRange.new(6, 10)
+	ash.SpreadAngle = Vector2.new(40, 40)
+	ash.RotSpeed = NumberRange.new(-90, 90)
+	ash.Lifetime = NumberRange.new(4, 6)
+	ash.Rate = 0
+	ash.Parent = anchor
+
+	local fireflies = Instance.new("ParticleEmitter")
+	fireflies.Name = "Fireflies"
+	fireflies.Texture = SPARKLE
+	fireflies.Color = ColorSequence.new(Color3.fromRGB(210, 255, 120))
+	fireflies.LightEmission = 1
+	fireflies.LightInfluence = 0
+	fireflies.Brightness = 3
+	fireflies.Transparency = NumberSequence.new({
+		NumberSequenceKeypoint.new(0, 1),
+		NumberSequenceKeypoint.new(0.3, 0.1),
+		NumberSequenceKeypoint.new(0.7, 0.3),
+		NumberSequenceKeypoint.new(1, 1),
+	})
+	fireflies.Size = NumberSequence.new(0.18)
+	fireflies.EmissionDirection = Enum.NormalId.Top
+	fireflies.Speed = NumberRange.new(0.5, 1.5)
+	fireflies.SpreadAngle = Vector2.new(180, 180)
+	fireflies.Acceleration = Vector3.new(0, 0.2, 0)
+	fireflies.Lifetime = NumberRange.new(3, 5)
+	fireflies.Rate = 0
+	fireflies.Shape = Enum.ParticleEmitterShape.Box
+	fireflies.ShapeStyle = Enum.ParticleEmitterShapeStyle.Volume
+
+	-- Fireflies float around head height, so they get their own volume.
+	local volume = Instance.new("Part")
+	volume.Name = "PH_FireflyVolume"
+	volume.Anchored = true
+	volume.CanCollide = false
+	volume.CanQuery = false
+	volume.CanTouch = false
+	volume.Transparency = 1
+	volume.Size = Vector3.new(70, 10, 70)
+	volume.Parent = workspace.CurrentCamera
+	fireflies.Parent = volume
+	fx.FireflyVolume = volume
+
+	-- per-biome ambient particles, floating around the player (configured on biome change)
+	local biomeFx = Instance.new("ParticleEmitter")
+	biomeFx.Name = "BiomeFX"
+	biomeFx.Texture = SPARKLE
+	biomeFx.LightInfluence = 0.4
+	biomeFx.Transparency = NumberSequence.new({
+		NumberSequenceKeypoint.new(0, 1),
+		NumberSequenceKeypoint.new(0.25, 0.35),
+		NumberSequenceKeypoint.new(0.75, 0.45),
+		NumberSequenceKeypoint.new(1, 1),
+	})
+	biomeFx.SpreadAngle = Vector2.new(180, 180)
+	biomeFx.RotSpeed = NumberRange.new(-40, 40)
+	biomeFx.Shape = Enum.ParticleEmitterShape.Box
+	biomeFx.ShapeStyle = Enum.ParticleEmitterShapeStyle.Volume
+	biomeFx.Rate = 0
+	biomeFx.Parent = volume
+
+	fx.Anchor = anchor
+	fx.Rain = rain
+	fx.Ash = ash
+	fx.Fireflies = fireflies
+	fx.BiomeFX = biomeFx
+end
+
+-- Update -------------------------------------------------------------------------------
+
+local function apply(preset: { [string]: any })
+	Lighting.Ambient = tintColor(preset.Ambient, look.Tint)
+	Lighting.OutdoorAmbient = tintColor(preset.OutdoorAmbient, look.Tint)
+	Lighting.Brightness = preset.Brightness
+	Lighting.ExposureCompensation = preset.ExposureCompensation + (if State.NightVision then 1.6 else 0)
+	Lighting.EnvironmentDiffuseScale = preset.EnvironmentDiffuseScale
+	Lighting.EnvironmentSpecularScale = preset.EnvironmentSpecularScale
+
+	local a = preset.Atmosphere
+	local blendAmt = math.clamp(look.Blend, 0, 1)
+	atmosphere.Density = math.clamp(a.Density + weather.Density + look.Density, 0, 1)
+	atmosphere.Offset = a.Offset
+	atmosphere.Color = a.Color:Lerp(matchBrightness(look.AtmosColor, a.Color, 1.05), blendAmt)
+	atmosphere.Decay = a.Decay:Lerp(matchBrightness(look.AtmosColor, a.Decay, 0.95), blendAmt * 0.8)
+	atmosphere.Glare = math.clamp(a.Glare + look.Glare, 0, 10)
+	atmosphere.Haze = math.clamp(a.Haze + weather.Haze + look.Haze, 0, 10)
+
+	local c = preset.ColorCorrection
+	grade.Brightness = c.Brightness
+	grade.Contrast = c.Contrast + look.Contrast
+	grade.Saturation = c.Saturation + weather.Saturation + look.Saturation
+	grade.TintColor = tintColor(c.TintColor, look.Tint)
+
+	bloom.Intensity = preset.Bloom.Intensity
+	bloom.Size = preset.Bloom.Size
+	bloom.Threshold = preset.Bloom.Threshold
+
+	sunRays.Intensity = preset.SunRays.Intensity
+	sunRays.Spread = preset.SunRays.Spread
+end
+
+local function currentWeather(): string
+	local name = ReplicatedStorage:GetAttribute(`WX_{State.Biome}`)
+	if type(name) == "string" and WeatherTypes[name] then
+		return name
+	end
+	return "Clear"
+end
+
+local accumulator = 0
+local function update(dt: number)
+	local cycleTime = Clock.GetCycleTime()
+	Lighting.ClockTime = Clock.GetClockTime(cycleTime)
+
+	-- Camera-following particles
+	local cameraPos = workspace.CurrentCamera.CFrame.Position
+	fx.Anchor.CFrame = CFrame.new(cameraPos + Vector3.new(0, 28, 0))
+	fx.FireflyVolume.CFrame = CFrame.new(cameraPos + Vector3.new(0, -3, 0))
+
+	accumulator += dt
+	if accumulator < 0.1 then
+		return -- presets change slowly; 10 Hz is plenty
+	end
+	local step = accumulator
+	accumulator = 0
+
+	local info = Clock.GetPhaseInfo(cycleTime)
+	local fromName, toName, t = Clock.GetPresetBlend(cycleTime)
+	local preset = blend(Presets[fromName], Presets[toName], t)
+
+	-- Blood Moon replaces whatever part of the blend is "Night".
+	local nightness = (fromName == "Night" and 1 - t or 0) + (toName == "Night" and t or 0)
+	local bloodTarget = if Clock.IsBloodMoon() then 1 else 0
+	bloodWeight += (bloodTarget - bloodWeight) * math.min(1, step / DayNight.BloodMoon.BlendSeconds * 3)
+	local bloodAmount = bloodWeight * nightness
+	if bloodAmount > 0.001 then
+		preset = blend(preset, Presets.BloodMoon, bloodAmount)
+	end
+
+	-- Weather overlay
+	local weatherName = currentWeather()
+	if weatherName ~= currentWeatherName then
+		currentWeatherName = weatherName
+		AudioController.SetRain(weatherName == "Rain")
+	end
+	local def = WeatherTypes[weatherName]
+	local wa = math.min(1, step / DayNight.Weather.BlendSeconds * 3)
+	weather.Density += ((def.AtmosphereDensityAdd or 0) - weather.Density) * wa
+	weather.Haze += ((def.HazeAdd or 0) - weather.Haze) * wa
+	weather.Saturation += ((def.SaturationAdd or 0) - weather.Saturation) * wa
+
+	stepLook(step)
+	apply(preset)
+
+	-- Particles
+	fx.Rain.Rate = if def.Particles == "Rain" then 900 else 0
+	fx.Ash.Rate = if def.Particles == "Ash" then 120 else 0
+	fx.Fireflies.Rate = if DayNight.Fireflies.Phases[info.Name] then DayNight.Fireflies.Rate else 0
+
+	-- biome ambient particles (dust, spores, embers...)
+	if State.Biome ~= lookBiome then
+		lookBiome = State.Biome or ""
+		local biomeDef = Biomes[lookBiome]
+		local kind = biomeDef and biomeDef.Look and biomeDef.Look.Particles
+		local p = BIOME_PARTICLES[kind or ""]
+		local e = fx.BiomeFX
+		if p then
+			e.Color = ColorSequence.new(p.Color)
+			e.Size = NumberSequence.new(p.Size)
+			e.Speed = NumberRange.new(p.Speed[1], p.Speed[2])
+			e.Acceleration = p.Accel
+			e.LightEmission = p.Glow
+			e.Brightness = 1 + p.Glow * 2
+			e.Lifetime = NumberRange.new(p.Life[1], p.Life[2])
+			e.Rate = p.Rate
+		else
+			e.Rate = 0
+		end
+	end
+end
+
+function LightingController.Init()
+	atmosphere = findOrCreate("Atmosphere", "PH_Atmosphere")
+	grade = findOrCreate("ColorCorrectionEffect", "PH_Grade")
+	bloom = findOrCreate("BloomEffect", "PH_Bloom")
+	sunRays = findOrCreate("SunRaysEffect", "PH_SunRays")
+	grade.Enabled, bloom.Enabled, sunRays.Enabled = true, true, true
+
+	buildParticles()
+	RunService.RenderStepped:Connect(update)
+end
+
+return LightingController

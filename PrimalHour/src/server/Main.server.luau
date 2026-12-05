@@ -1,0 +1,61 @@
+-- PRIMAL HOUR server entry point. Services are initialised in dependency order.
+
+local ServerScriptService = game:GetService("ServerScriptService")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+-- Creates all remotes before any client asks for them.
+require(ReplicatedStorage.Shared.Modules.Net)
+
+-- Custom textures (Config.Materials) for parts and terrain.
+pcall(function()
+	require(ReplicatedStorage.Shared.Modules.MaterialSkins).Apply()
+end)
+
+local Services = ServerScriptService.Server.Services
+
+local ORDER = {
+	"DataService",
+	"SettingsService",
+	"DayNightService",
+	"WeatherService",
+	"EffectsService",
+	"RewardService",
+	"MapPinService",
+	"ExplorationService",
+	"HazardService",
+	"ResourceService",
+	"SupplyDropService",
+	"DownedService",
+	"DamageService",
+	"WeaponService",
+	"ItemService",
+	"ProgressionService",
+	"DinoService",
+	"HuntService",
+	"BaseService",
+	"CargoService",
+	"ShopService",
+	"VehicleService",
+	"ClassService",
+	"PetService",
+	"UltimateService",
+	"DinoModeService",
+	"QuestService",
+	"TutorialService",
+	"LeaderboardService",
+	"MonetizationService",
+	"AntiExploitService",
+	"AdminService",
+	"DebugService",
+}
+
+for _, name in ORDER do
+	local service = require(Services[name])
+	local ok, err = pcall(service.Init)
+	if not ok then
+		warn(`[PRIMAL HOUR] {name}.Init failed: {err}`)
+	end
+end
+
+ReplicatedStorage:SetAttribute("ServerReady", true) -- the loading screen waits for this
+print(`[PRIMAL HOUR] Server ready ({require(ReplicatedStorage.Shared.Config.Game).Version})`)

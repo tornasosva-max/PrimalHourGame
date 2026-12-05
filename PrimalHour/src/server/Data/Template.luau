@@ -1,0 +1,75 @@
+-- Default player profile. ProfileStore:Reconcile() fills any missing keys from
+-- this table, so new fields can be added here at any time without migrations.
+-- Rules: no Instances, no Vector3/Color3, no mixed array/dictionary tables.
+
+return {
+	Currencies = {
+		Credits = 0,
+		Amber = 0,
+		FossilShards = 0,
+	},
+
+	-- Owned items. Key = config id.
+	Weapons = {
+		SurveyPistol = { Tier = 1 },
+	},
+	Gadgets = {}, -- [id] = true
+	Consumables = {}, -- [id] = count
+	Blueprints = {}, -- [weaponId] = true
+	Hotbar = { "SurveyPistol", "", "", "", "" }, -- item ids per quick-bar slot ("" = empty)
+	Loadouts = {}, -- array of { Name, Slots = { id x5 } } (Extra Loadout Slots pass)
+
+	Vehicles = {}, -- [id] = { Paint = "Olive", Decal = "" }
+
+	-- Backpacks (Config.Backpacks): owned packs and the one you wear
+	Backpacks = { FieldSatchel = true },
+	Backpack = "FieldSatchel",
+
+	Classes = {
+		Active = "Ranger",
+		Owned = {
+			Ranger = { Level = 1, XP = 0, Points = 0, Nodes = {} },
+		},
+	},
+
+	-- Exploration / lore
+	FieldLogs = {}, -- [logId] = os.time() found
+	Landmarks = {}, -- [landmarkId] = os.time() found
+	MapRevealed = "", -- fog of war: one "0"/"1" char per map cell (Config.World.Map.Grid^2)
+	Journal = {}, -- [species] = { Scanned, Kills, Tranqs, Photos, Milestones = {} }
+
+	-- Dino Mode
+	DinoSpecies = {}, -- [species] = true
+	DinoDNA = {}, -- [species] = DNA samples collected (kills 1, captures 3, apex/boss 3-5)
+	DinoLevels = {}, -- [species] = { Level, XP, Points, Speed, Damage, Durability } (Dino Mode evolution)
+
+	Cosmetics = {
+		Owned = {}, -- [cosmeticId] = true
+		Equipped = {}, -- [slot] = cosmeticId
+	},
+
+	-- Retention
+	RedeemedCodes = {}, -- [code] = os.time()
+	DailyStreak = { Count = 0, LastClaimDay = 0 },
+	Contracts = { Day = 0, List = {} }, -- List = { { Pool, Progress, Done, Claimed, Seen = {} } }
+	Weekly = { Week = 0, Step = 1, Progress = 0, Claimed = false },
+	GroupRewardClaimed = false,
+	Tutorial = 0, -- first-session guide step (0 = not started, 6 = done; TutorialService)
+
+	-- Purchase ids already granted (idempotent ProcessReceipt, Phase 10). Capped list.
+	GrantedReceipts = {},
+
+	Stats = {
+		CreditsEarned = 0,
+		Kills = 0,
+		Captures = 0,
+		NightsSurvived = 0,
+		BiggestKill = 0,
+		PlayTime = 0,
+	},
+
+	Settings = {
+		ShoulderRight = true,
+		MusicVolume = 1,
+	},
+}

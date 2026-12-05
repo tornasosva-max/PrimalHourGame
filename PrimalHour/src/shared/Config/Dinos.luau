@@ -1,0 +1,194 @@
+-- Dino roster: stats, behaviour and look (built from parts by Shared.Modules.DinoBuilder).
+-- Payout = Credits for a day kill (night x1.75, capture x1.5). Size ~ body length in studs / 2
+-- and drives model scale, footstep camera shake and "small dino" rules (Size <= 6).
+--
+-- Form: Biped | Quad | Sauropod | Flyer | Croc
+-- Behavior: Docile (flees) | Territorial (charges if close/hurt) | Predator (stalks, attacks)
+--           | Mutant (predator, extra tricks) | Apex (boss)
+-- Group: Solo | Herd | Pack | Flock | Swarm | Boss  (GroupSize = {min, max})
+
+local DangerClasses = {
+	Docile = { Color = Color3.fromRGB(40, 190, 180), Order = 1 },
+	Territorial = { Color = Color3.fromRGB(240, 200, 40), Order = 2 },
+	Predator = { Color = Color3.fromRGB(255, 130, 30), Order = 3 },
+	Mutant = { Color = Color3.fromRGB(220, 50, 200), Order = 4 },
+	Apex = { Color = Color3.fromRGB(200, 20, 40), Order = 5 },
+}
+
+local C = Color3.fromRGB
+
+local Dinos = {
+	-- Day roster ------------------------------------------------------------------------------------
+	Parasaurolophus = {
+		Danger = "Docile", Diet = "Herbivore", Health = 160, Payout = 12, Size = 9, Group = "Herd", GroupSize = { 3, 5 },
+		Times = { "Dawn", "Day" }, Biomes = { "Fernwood", "Riverbend" },
+		Speed = { Walk = 8, Run = 24 }, Damage = 0, Sight = 70,
+		Form = "Biped", Look = { Primary = C(120, 140, 90), Secondary = C(210, 200, 160), Accent = C(200, 90, 50), Crest = "Tube", Neck = 0.9 },
+		Description = "Herds that hum to each other through hollow crests.",
+	},
+	Gallimimus = {
+		Danger = "Docile", Diet = "Omnivore", Health = 70, Payout = 9, Size = 5, Group = "Flock", GroupSize = { 4, 6 },
+		Times = { "Dawn", "Day" }, Biomes = { "Fernwood" },
+		Speed = { Walk = 10, Run = 34 }, Damage = 0, Sight = 80,
+		Form = "Biped", Look = { Primary = C(170, 150, 110), Secondary = C(230, 220, 190), Accent = C(120, 90, 60), Neck = 1.4, Slim = true, Beak = true },
+		Description = "Fast, skittish ostrich-dinos. Hard to catch, easy to spook.",
+	},
+	Pachycephalosaurus = {
+		Danger = "Territorial", Diet = "Herbivore", Health = 140, Payout = 18, Size = 5, Group = "Solo", GroupSize = { 1, 2 },
+		Times = { "Day" }, Biomes = { "Fernwood", "Redstone" },
+		Speed = { Walk = 7, Run = 26 }, Damage = 22, AttackRange = 6, AttackCooldown = 2.2, Sight = 45, Territory = 28,
+		Form = "Biped", Look = { Primary = C(150, 110, 80), Secondary = C(220, 190, 150), Accent = C(240, 230, 210), Dome = true },
+		Description = "Charges with a bone-dome skull if you get too close.",
+	},
+	Triceratops = {
+		Danger = "Territorial", Diet = "Herbivore", Health = 600, Payout = 45, Size = 14, Group = "Herd", GroupSize = { 2, 3 },
+		Times = { "Day", "Dusk" }, Biomes = { "Riverbend", "TarPits" },
+		Speed = { Walk = 6, Run = 20 }, Damage = 35, AttackRange = 10, AttackCooldown = 2.5, Sight = 60, Territory = 40,
+		Form = "Quad", Look = { Primary = C(110, 100, 80), Secondary = C(170, 160, 130), Accent = C(170, 60, 40), Frill = true, Horns = 3 },
+		Description = "Three horns, one temper. Will charge anything inside its personal space.",
+	},
+	Ankylosaurus = {
+		Danger = "Territorial", Diet = "Herbivore", Health = 750, Payout = 45, Size = 12, Group = "Solo", GroupSize = { 1, 1 },
+		Times = { "Day" }, Biomes = { "TarPits", "Mirelight", "Cinder" },
+		Speed = { Walk = 5, Run = 14 }, Damage = 40, AttackRange = 12, AttackCooldown = 3, Sight = 40, Territory = 30, SedationResist = 2,
+		Form = "Quad", Look = { Primary = C(100, 90, 70), Secondary = C(150, 140, 110), Accent = C(70, 60, 50), Plates = true, Club = true, LowBody = true },
+		Description = "A walking tank. Belly shots only; the tail club breaks bones.",
+	},
+	Dilophosaurus = {
+		Danger = "Predator", Diet = "Carnivore", Health = 180, Payout = 45, Size = 6, Group = "Solo", GroupSize = { 1, 2 },
+		Times = { "Day", "Dusk" }, Biomes = { "TarPits", "Mirelight", "Cinder" },
+		Speed = { Walk = 8, Run = 24 }, Damage = 16, AttackRange = 6, AttackCooldown = 1.6, Sight = 60,
+		Spit = { Range = 30, Damage = 10, Blind = 3, Cooldown = 6 },
+		Form = "Biped", Look = { Primary = C(110, 120, 70), Secondary = C(200, 190, 120), Accent = C(230, 70, 40), DoubleCrest = true },
+		Description = "Spits blinding venom before it closes in.",
+	},
+	Compsognathus = {
+		Danger = "Territorial", Diet = "Carnivore", Health = 15, Payout = 8, Size = 1.5, Group = "Swarm", GroupSize = { 5, 8 },
+		Times = { "Day", "Dusk" }, Biomes = { "Fernwood", "Mirelight" },
+		Speed = { Walk = 10, Run = 26 }, Damage = 2, AttackRange = 3, AttackCooldown = 1.2, Sight = 40, Territory = 20,
+		Form = "Biped", Look = { Primary = C(100, 130, 70), Secondary = C(200, 200, 150), Accent = C(60, 80, 40), Slim = true },
+		Description = "One is cute. Eight is a problem.",
+	},
+	Pteranodon = {
+		Danger = "Predator", Diet = "Piscivore", Health = 120, Payout = 40, Size = 6, Group = "Flock", GroupSize = { 2, 4 },
+		Times = { "Dawn", "Day" }, Biomes = { "Redstone", "Riverbend" }, Flyer = true,
+		Speed = { Walk = 26, Run = 50 }, Damage = 14, AttackRange = 7, AttackCooldown = 3, Sight = 110,
+		Form = "Flyer", Look = { Primary = C(150, 120, 100), Secondary = C(220, 200, 170), Accent = C(200, 80, 40), Crest = "Back" },
+		Description = "Circles the canyons and dives on anything that looks like lunch.",
+	},
+	Velociraptor = {
+		Danger = "Predator", Diet = "Carnivore", Health = 110, Payout = 55, Size = 3, Group = "Pack", GroupSize = { 3, 4 },
+		Times = { "Day", "Dusk", "Night" }, Biomes = { "Fernwood", "Redstone", "Cinder" },
+		Speed = { Walk = 10, Run = 28 }, Damage = 7, AttackRange = 5, AttackCooldown = 1.6, Sight = 90,
+		Form = "Biped", Look = { Primary = C(130, 100, 70), Secondary = C(210, 190, 150), Accent = C(60, 40, 30), Stripes = true, Feathers = true, Claws = true },
+		Description = "Coordinated pack hunters. If you see one, the other two see you.",
+	},
+
+	-- Night roster ------------------------------------------------------------------------------------
+	Utahraptor = {
+		Danger = "Predator", Diet = "Carnivore", Health = 260, Payout = 90, Size = 6, Group = "Pack", GroupSize = { 2, 3 },
+		Times = { "Night" }, Biomes = { "Fernwood", "TarPits", "Redstone", "Riverbend", "Cinder" },
+		Speed = { Walk = 10, Run = 28 }, Damage = 11, AttackRange = 6, AttackCooldown = 1.6, Sight = 100,
+		Form = "Biped", Look = { Primary = C(70, 60, 60), Secondary = C(150, 130, 110), Accent = C(180, 40, 30), Stripes = true, Feathers = true, Claws = true },
+		Description = "Night ambush packs. They wait in the ferns until you pass.",
+	},
+	ShadowbackAllosaurus = {
+		DisplayName = "Shadowback Allosaurus", Danger = "Mutant", Diet = "Carnivore", Health = 1400, Payout = 220, Size = 18, Group = "Solo", GroupSize = { 1, 1 },
+		Times = { "Night" }, Biomes = { "Fernwood", "TarPits", "Redstone", "Cinder" }, NightStealth = true,
+		Speed = { Walk = 8, Run = 24 }, Damage = 55, AttackRange = 12, AttackCooldown = 2, Sight = 120,
+		Form = "Biped", Look = { Primary = C(28, 28, 36), Secondary = C(50, 50, 60), Accent = C(120, 255, 200), BrowRidges = true, GlowEyes = true },
+		Description = "Mutated hide drinks the moonlight. Almost invisible until it's too late.",
+	},
+	GlowjawSpinosaurus = {
+		DisplayName = "Glowjaw Spinosaurus", Danger = "Mutant", Diet = "Piscivore", Health = 1800, Payout = 280, Size = 22, Group = "Solo", GroupSize = { 1, 1 },
+		Times = { "Night" }, Biomes = { "Mirelight", "Riverbend" }, Lure = true,
+		Speed = { Walk = 7, Run = 20 }, Damage = 60, AttackRange = 14, AttackCooldown = 2.4, Sight = 90,
+		Form = "Biped", Look = { Primary = C(50, 80, 80), Secondary = C(120, 150, 140), Accent = C(80, 255, 220), Sail = true, LongSnout = true, GlowLure = true },
+		Description = "A glowing lure under its jaw draws in the curious. Don't follow the light.",
+	},
+	Therizinosaurus = {
+		Danger = "Predator", Diet = "Herbivore", Health = 900, Payout = 110, Size = 16, Group = "Solo", GroupSize = { 1, 1 },
+		Times = { "Dusk", "Night" }, Biomes = { "Fernwood", "Mirelight" },
+		Speed = { Walk = 6, Run = 18 }, Damage = 45, AttackRange = 12, AttackCooldown = 2, Sight = 60, Territory = 45,
+		Form = "Biped", Look = { Primary = C(120, 110, 90), Secondary = C(190, 180, 150), Accent = C(240, 230, 210), Feathers = true, BigClaws = true, Neck = 1.3, Beak = true },
+		Description = "A herbivore with meter-long claws and no patience.",
+	},
+	AshbornCarnotaurus = {
+		DisplayName = "Ashborn Carnotaurus", Danger = "Mutant", Diet = "Carnivore", Health = 1100, Payout = 200, Size = 15, Group = "Solo", GroupSize = { 1, 1 },
+		Times = { "Night" }, Biomes = { "Cinder" }, FireCharge = true, LavaImmune = true,
+		Speed = { Walk = 9, Run = 30 }, Damage = 50, AttackRange = 11, AttackCooldown = 2, Sight = 110,
+		Breath = { Range = 28, Angle = 40, Dps = 30, Duration = 1.6, Cooldown = 9 },
+		Form = "Biped", Look = { Primary = C(60, 30, 26), Secondary = C(120, 60, 40), Accent = C(255, 110, 30), Horns = 2, GlowCracks = true },
+		Description = "Volcanic mutant. Charges through fire it breathes itself.",
+	},
+	Deinosuchus = {
+		Danger = "Predator", Diet = "Carnivore", Health = 800, Payout = 110, Size = 12, Group = "Solo", GroupSize = { 1, 1 },
+		Times = { "Dusk", "Night" }, Biomes = { "Riverbend", "Mirelight" }, Aquatic = true,
+		Speed = { Walk = 5, Run = 22 }, Damage = 45, AttackRange = 9, AttackCooldown = 2.2, Sight = 50,
+		Form = "Croc", Look = { Primary = C(60, 70, 50), Secondary = C(150, 150, 110), Accent = C(40, 45, 35) },
+		Description = "A crocodile the size of a bus. Watch the riverbanks.",
+	},
+	MireWraith = {
+		DisplayName = "Mire Wraith", Danger = "Mutant", Diet = "Carnivore", Health = 450, Payout = 160, Size = 5, Group = "Pack", GroupSize = { 2, 3 },
+		Times = { "Night" }, Biomes = { "Mirelight" }, Mimic = true,
+		Speed = { Walk = 11, Run = 32 }, Damage = 18, AttackRange = 6, AttackCooldown = 1.4, Sight = 90,
+		Form = "Biped", Look = { Primary = C(40, 50, 45), Secondary = C(90, 110, 100), Accent = C(170, 255, 140), Feathers = true, Claws = true, GlowEyes = true, Slim = true },
+		Description = "A mutant raptor that mimics Ranger voices. If someone calls for help in the swamp, it isn't someone.",
+	},
+
+	-- Apex bosses ---------------------------------------------------------------------------------------
+	TyrannusRex = {
+		DisplayName = "Tyrannus Rex", Danger = "Apex", Diet = "Carnivore", Health = 25000, Payout = 2500, Size = 30, Group = "Boss", GroupSize = { 1, 1 },
+		Times = { "Night" }, Biomes = { "Fernwood", "TarPits" },
+		Speed = { Walk = 9, Run = 26 }, Damage = 70, AttackRange = 20, AttackCooldown = 2.4, Sight = 160, SedationResist = 8,
+		Phases = { 0.66, 0.33 }, Roar = { Radius = 60, Stun = 1.5, Cooldown = 18 }, TailSweep = { Radius = 22, Damage = 40, Cooldown = 9 },
+		Form = "Biped", Look = { Primary = C(90, 70, 55), Secondary = C(170, 150, 120), Accent = C(120, 40, 30), BrowRidges = true, BigHead = true },
+		Description = "The king of the valley. Three phases, each angrier than the last.",
+	},
+	HollowTitan = {
+		DisplayName = "The Hollow Titan", Danger = "Apex", Diet = "Herbivore", Health = 80000, Payout = 5000, Size = 60, Group = "Boss", GroupSize = { 1, 1 },
+		Times = { "Night" }, Biomes = { "Riverbend", "Redstone" },
+		Speed = { Walk = 5, Run = 9 }, Damage = 90, AttackRange = 30, AttackCooldown = 4, Sight = 200, SedationResist = 20,
+		Stomp = { Radius = 45, Damage = 45, Cooldown = 10 },
+		Form = "Sauropod", Look = { Primary = C(110, 105, 95), Secondary = C(170, 160, 140), Accent = C(120, 255, 220), GlowCracks = true },
+		Description = "A mutated Argentinosaurus. Its footsteps are earthquakes. Raid boss.",
+	},
+	Cinderwing = {
+		Danger = "Apex", Diet = "Carnivore", Health = 30000, Payout = 3000, Size = 34, Group = "Boss", GroupSize = { 1, 1 },
+		Times = { "Night" }, Biomes = { "Cinder" }, Flyer = true, LavaImmune = true,
+		Speed = { Walk = 30, Run = 55 }, Damage = 60, AttackRange = 18, AttackCooldown = 3, Sight = 220, SedationResist = 10,
+		Breath = { Range = 40, Angle = 30, Dps = 35, Duration = 2, Cooldown = 12 },
+		Form = "Flyer", Look = { Primary = C(50, 30, 28), Secondary = C(110, 50, 30), Accent = C(255, 120, 30), Crest = "Back", GlowCracks = true },
+		Description = "A volcanic Quetzalcoatlus with wings like embers. It hunts the amber you carry.",
+	},
+}
+
+for id, def in Dinos do
+	def.Id = id
+	def.DisplayName = def.DisplayName or id
+	def.AttackRange = def.AttackRange or 6
+	def.AttackCooldown = def.AttackCooldown or 2
+	def.SedationResist = def.SedationResist or math.max(1, def.Size / 8)
+end
+
+return {
+	List = Dinos,
+	DangerClasses = DangerClasses,
+	CaptureMultiplier = 1.5,
+	SmallSize = 6,
+	-- XP per kill = Payout * this (captures x1.5)
+	XPPerCredit = 2,
+	-- Amber / Fossil drops on kill
+	AmberDropChance = 0.35, AmberPerTier = 3,
+	FossilChanceDay = 0.03, FossilChanceNight = 0.08,
+	-- Journal research milestones -> Fossil Shard rewards
+	Milestones = {
+		{ Id = "Kill10", Stat = "Kills", Need = 10, Shards = 2 },
+		{ Id = "Tranq5", Stat = "Tranqs", Need = 5, Shards = 3 },
+		{ Id = "Photo1", Stat = "Photos", Need = 1, Shards = 1 },
+	},
+	-- Level shown on nametags = biome tier based
+	LevelForTier = function(tier: number): number
+		return 1 + tier * 5
+	end,
+}

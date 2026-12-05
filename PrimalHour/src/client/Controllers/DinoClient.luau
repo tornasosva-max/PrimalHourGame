@@ -1,0 +1,1115 @@
+-- DinoClient: everything dinos look like on the client.
+--  * procedural animation: leg cycles from speed, tail sway, head bob, bite, wing flaps,
+--    grazing head-down, sleeping slump, death roll
+--  * nametags: danger badge, species, level, health bar (only for nearby dinos)
+--  * Shadowback night stealth, ability visuals (spit, fire breath, stomp ring, capture beam)
+--  * player effects: blinded by spit, stunned by a roar
+--  * [P] photographs the dino under the reticle (Journal research)
+
+local CollectionService = game:GetService("CollectionService")
+local Debris = game:GetService("Debris")
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
+local TweenService = game:GetService("TweenService")
+local UserInputService = game:GetService("UserInputService")
+
+local Shared = ReplicatedStorage.Shared
+local DinosConfig = require(Shared.Config.Dinos)
+local Clock = require(Shared.Modules.DayNightClock)
+local Net = require(Shared.Modules.Net)
+
+local Controllers = script.Parent
+local State = require(Controllers.State)
+local MovementController = require(Controllers.MovementController)
+local SettingsController = require(Controllers.SettingsController)
+local UIKit = require(Controllers.Parent.UI.UIKit)
+
+local player = Players.LocalPlayer
+
+local DinoClient = {}
+
+type Anim = {
+	Model: Model,
+	Root: BasePart,
+	Motors: { [string]: Motor6D },
+	Phase: number,
+	LastPos: Vector3?,
+	Speed: number,
+	Tag: BillboardGui?,
+	Bar: Frame?,
+	Stealth: boolean,
+	Warned: boolean?,
+	TagName: string?,
+	-- animation state
+	Seed: number,
+	LastLook: Vector3?,
+	YawRate: number,
+	VSpeed: number,
+	LookYaw: number,
+	LookPitch: number,
+	LastHealth: number,
+	HitAt: number,
+	HitSide: number,
+	HitBig: number?,
+	Aura: boolean?,
+	LastAttackAt: number?,
+	LastStep: number,
+	Dust: ParticleEmitter?,
+	DustAtt: Attachment?,
+	Accum: number,
+}
+
+local anims: { [Model]: Anim } = {}
+local tagGui: Instance
+
+local function now(): number
+	return workspace:GetServerTimeNow()
+end
+
+-- Nametag -----------------------------------------------------------------------------------------
+
+local function buildTag(a: Anim)
+	local model = a.Model
+	local def = DinosConfig.List[model:GetAttribute("Species")]
+	if not def then
+		return
+	end
+	-- night bosses override name / danger / size through attributes
+	local boss = model:GetAttribute("Boss") ~= nil
+	local displayName = model:GetAttribute("DisplayName") or def.DisplayName
+	local size = model:GetAttribute("Size") or def.Size
+	local danger = DinosConfig.DangerClasses[if boss then "Apex" else def.Danger]
+	a.TagName = displayName
+	local gui = Instance.new("BillboardGui")
+	gui.Name = "PH_DinoTag"
+	gui.ResetOnSpawn = false
+	gui.Adornee = a.Root
+	gui.Size = if boss then UDim2.fromOffset(260, 46) else UDim2.fromOffset(170, 40)
+	gui.StudsOffsetWorldSpace = Vector3.new(0, size * 0.6 + 2, 0)
+	gui.AlwaysOnTop = true
+	gui.MaxDistance = if boss then 600 else 120 + def.Size * 4
+	gui.Parent = tagGui
+	local badge = Instance.new("Frame")
+	badge.Size = UDim2.fromOffset(10, 10)
+	badge.Position = UDim2.fromOffset(0, 3)
+	badge.BackgroundColor3 = danger.Color
+	badge.Rotation = 45
+	badge.BorderSizePixel = 0
+	badge.Parent = gui
+	UIKit.Label({
+		Text = if boss then `☠ {string.upper(displayName)} ☠  NIGHT BOSS` else `{string.upper(displayName)}  Lv{model:GetAttribute("Level") or 1}`,
+		TextSize = if boss then 14 else 12,
+		TextColor3 = danger.Color,
+		TextStrokeTransparency = 0.4,
+		Position = UDim2.fromOffset(16, 0),
+		Size = UDim2.new(1, -16, 0, 16),
+		Parent = gui,
+	})
+	local track = Instance.new("Frame")
+	track.BackgroundColor3 = Color3.fromRGB(30, 30, 28)
+	track.BorderSizePixel = 0
+	track.Position = UDim2.fromOffset(16, 19)
+	track.Size = UDim2.new(1, -16, 0, 5)
+	track.Parent = gui
+	local bar = Instance.new("Frame")
+	bar.BackgroundColor3 = danger.Color
+	bar.BorderSizePixel = 0
+	bar.Size = UDim2.fromScale(1, 1)
+	bar.Parent = track
+	UIKit.Label({ Name = "Status", Text = "", TextSize = 10, TextColor3 = Color3.fromRGB(150, 210, 255), TextStrokeTransparency = 0.5, Position = UDim2.fromOffset(16, 25), Size = UDim2.new(1, -16, 0, 12), Parent = gui })
+	a.Tag = gui
+	a.Bar = bar
+end
+
+local function updateTag(a: Anim)
+	-- rebuild if the gui was cleared, or the name changed (a night boss's attributes arrive after it spawns)
+	local wantName = a.Model:GetAttribute("DisplayName")
+	if a.Tag and wantName and wantName ~= a.TagName then
+		a.Tag:Destroy()
+		a.Tag = nil
+	end
+	if not a.Tag or not a.Tag.Parent then
+		buildTag(a)
+	end
+	if not a.Tag or not a.Bar then
+		return
+	end
+	local model = a.Model
+	local hp, max = model:GetAttribute("Health") or 0, model:GetAttribute("MaxHealth") or 1
+	a.Bar.Size = UDim2.fromScale(math.clamp(hp / max, 0, 1), 1)
+	local t = now()
+	local status = ""
+	if (model:GetAttribute("SleepingUntil") or 0) > t then
+		status = "ASLEEP - CAPTURE"
+	elseif (model:GetAttribute("Sedation") or 0) > 0 then
+		status = `SEDATION {math.floor(model:GetAttribute("Sedation"))}%`
+	elseif model:GetAttribute("Enraged") then
+		status = "ENRAGED"
+	end
+	local statusLabel = a.Tag:FindFirstChild("Status") :: TextLabel?
+	if statusLabel then
+		statusLabel.Text = status
+	end
+	local showTags = SettingsController.Get("DinoTags") ~= false or model:GetAttribute("Boss") ~= nil
+	a.Tag.Enabled = showTags and not model:GetAttribute("Dead") and not (a.Stealth and not CollectionService:HasTag(model, "PingedDino"))
+end
+
+-- Animation ---------------------------------------------------------------------------------------
+
+local function register(model: Instance)
+	if not model:IsA("Model") or anims[model] then
+		return
+	end
+	local root = model:WaitForChild("Root", 5) :: BasePart?
+	if not root then
+		return
+	end
+	local motors = {}
+	for _, m in model:GetDescendants() do
+		if m:IsA("Motor6D") then
+			motors[m.Name] = m
+		end
+	end
+	local a: Anim = {
+		Model = model, Root = root, Motors = motors, Phase = math.random() * 10, LastPos = nil, Speed = 0, Tag = nil, Bar = nil, Stealth = false,
+		Seed = math.random() * 100, LastLook = nil, YawRate = 0, VSpeed = 0, LookYaw = 0, LookPitch = 0,
+		LastHealth = model:GetAttribute("Health") or 0, HitAt = -10, HitSide = 1, LastStep = 0, Accum = 0,
+	}
+	-- dust puffs under big feet
+	local size = model:GetAttribute("Size") or 4
+	if size >= 10 and model:GetAttribute("Form") ~= "Flyer" then
+		local att = Instance.new("Attachment")
+		att.Name = "PH_Dust"
+		att.Parent = root
+		local e = Instance.new("ParticleEmitter")
+		e.Texture = "rbxasset://textures/particles/smoke_main.dds"
+		e.Color = ColorSequence.new(Color3.fromRGB(150, 130, 105))
+		e.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.55), NumberSequenceKeypoint.new(1, 1) })
+		e.Size = NumberSequence.new(size * 0.12, size * 0.35)
+		e.Lifetime = NumberRange.new(0.7, 1.2)
+		e.Speed = NumberRange.new(size * 0.15, size * 0.35)
+		e.SpreadAngle = Vector2.new(80, 80)
+		e.EmissionDirection = Enum.NormalId.Top
+		e.Drag = 3
+		e.Rate = 0
+		e.LightInfluence = 1
+		e.Parent = att
+		a.Dust, a.DustAtt = e, att
+	end
+	anims[model] = a
+	buildTag(a)
+end
+
+local function unregister(model: Instance)
+	local a = anims[model :: Model]
+	if a then
+		if a.Tag then
+			a.Tag:Destroy()
+		end
+		anims[model :: Model] = nil
+	end
+end
+
+local function setT(a: Anim, name: string, cf: CFrame)
+	local m = a.Motors[name]
+	if m then
+		m.Transform = cf
+	end
+end
+
+-- Rotation `rot` (expressed in the parent's space) applied at a joint whose C0 is rotated:
+-- Transform lives in the C0 frame, so conjugate by C0's rotation.
+local function inJointSpace(m: Motor6D?, rot: CFrame): CFrame
+	if not m then
+		return rot
+	end
+	local c = m.C0.Rotation
+	return c:Inverse() * rot * c
+end
+
+local function smooth(x: number): number
+	x = math.clamp(x, 0, 1)
+	return x * x * (3 - 2 * x)
+end
+
+-- piecewise-linear keyframes: times {..}, values {..}
+local function keys(t: number, times: { number }, values: { number }): number
+	if t <= times[1] then
+		return values[1]
+	end
+	for i = 2, #times do
+		if t <= times[i] then
+			local k = smooth((t - times[i - 1]) / (times[i] - times[i - 1]))
+			return values[i - 1] + (values[i] - values[i - 1]) * k
+		end
+	end
+	return values[#values]
+end
+
+local function nearestPlayerHead(pos: Vector3, range: number): Vector3?
+	local best, bestD = nil, range
+	for _, p in Players:GetPlayers() do
+		local c = p.Character
+		local head = c and (c:FindFirstChild("Head") or c:FindFirstChild("HumanoidRootPart")) :: BasePart?
+		if head and not (c :: Model):GetAttribute("IsDino") then
+			local d = (head.Position - pos).Magnitude
+			if d < bestD then
+				best, bestD = head.Position, d
+			end
+		end
+	end
+	return best
+end
+
+local ATTACK_T = { 0, 0.16, 0.3, 0.4, 0.62 }
+
+-- Impact effects ---------------------------------------------------------------------------------------
+
+local function vfxPart(props): BasePart
+	local p = Instance.new("Part")
+	p.Anchored = true
+	p.CanCollide = false
+	p.CanQuery = false
+	p.CanTouch = false
+	p.CastShadow = false
+	p.Material = Enum.Material.Neon
+	for k, v in props do
+		(p :: any)[k] = v
+	end
+	p.Parent = workspace.CurrentCamera
+	return p
+end
+
+-- Three glowing claw / tooth streaks across the spot in front of the dino that just struck.
+local function slashFx(model: Model, style: string, size: number)
+	local root = model.PrimaryPart
+	if not root then
+		return
+	end
+	local cf = root.CFrame * CFrame.new(0, size * 0.1, -size * 0.55 - 2)
+	local color = if style == "Headbutt" then Color3.fromRGB(255, 230, 170) else Color3.fromRGB(255, 70, 60)
+	local len = math.clamp(size * 0.7, 3, 16)
+	for i = -1, 1 do
+		local tilt = if style == "Swipe" then 0.9 elseif style == "TailWhip" then 1.45 else 0.35
+		local slash = vfxPart({ Size = Vector3.new(0.12, len * 0.15, 0.12), CFrame = cf * CFrame.new(i * len * 0.18, 0, 0) * CFrame.Angles(0, 0, tilt), Color = color, Transparency = 0.05 })
+		TweenService:Create(slash, TweenInfo.new(0.09, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), { Size = Vector3.new(0.35, len, 0.35) }):Play()
+		TweenService:Create(slash, TweenInfo.new(0.3, Enum.EasingStyle.Quad, Enum.EasingDirection.In, 0, false, 0.1), { Transparency = 1, Size = Vector3.new(0.05, len * 1.1, 0.05) }):Play()
+		Debris:AddItem(slash, 0.45)
+	end
+	-- a quick ring of air at the impact point
+	local ring = vfxPart({ Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.2, 1, 1), CFrame = cf * CFrame.Angles(0, math.rad(90), 0), Color = Color3.new(1, 1, 1), Transparency = 0.5 })
+	TweenService:Create(ring, TweenInfo.new(0.25), { Size = Vector3.new(0.2, len * 0.9, len * 0.9), Transparency = 1 }):Play()
+	Debris:AddItem(ring, 0.3)
+end
+
+-- Sparkle aura (Epic / Legendary player dinos) or fire aura (enraged bosses).
+local RARITY_COLORS = { EPIC = Color3.fromRGB(190, 90, 255), LEGENDARY = Color3.fromRGB(255, 180, 40) }
+local function addAura(model: Model, root: BasePart, size: number, kind: string, color: Color3)
+	local att = Instance.new("Attachment")
+	att.Name = "PH_Aura"
+	att.Parent = root
+	local e = Instance.new("ParticleEmitter")
+	if kind == "Fire" then
+		e.Texture = "rbxasset://textures/particles/fire_main.dds"
+		e.Size = NumberSequence.new(size * 0.25, 0)
+		e.Rate = 40
+		e.Speed = NumberRange.new(size * 0.2, size * 0.5)
+		e.Lifetime = NumberRange.new(0.5, 0.9)
+	else
+		e.Texture = "rbxasset://textures/particles/sparkles_main.dds"
+		e.Size = NumberSequence.new(size * 0.1, 0)
+		e.Rate = 18
+		e.Speed = NumberRange.new(size * 0.05, size * 0.15)
+		e.Lifetime = NumberRange.new(0.8, 1.4)
+	end
+	e.Color = ColorSequence.new(color)
+	e.LightEmission = 1
+	e.SpreadAngle = Vector2.new(180, 180)
+	e.Shape = Enum.ParticleEmitterShape.Box
+	e.ShapeStyle = Enum.ParticleEmitterShapeStyle.Volume
+	att.Position = Vector3.zero
+	e.Parent = att
+	local light = Instance.new("PointLight")
+	light.Color = color
+	light.Range = size * 1.2
+	light.Brightness = if kind == "Fire" then 2 else 1
+	light.Parent = att
+end
+
+local function animate(a: Anim, dt: number)
+	local model = a.Model
+	local root = a.Root
+	local rootCF = root.CFrame
+	local pos = rootCF.Position
+	if a.LastPos then
+		local d = pos - a.LastPos
+		local v = Vector3.new(d.X, 0, d.Z).Magnitude / math.max(dt, 1e-3)
+		a.Speed += (v - a.Speed) * math.min(1, dt * 8)
+		a.VSpeed += (d.Y / math.max(dt, 1e-3) - a.VSpeed) * math.min(1, dt * 5)
+	end
+	a.LastPos = pos
+	-- turning rate (rad/s, + = turning left)
+	local look = rootCF.LookVector
+	if a.LastLook then
+		local cross = a.LastLook:Cross(look).Y
+		local yawRate = math.asin(math.clamp(cross, -1, 1)) / math.max(dt, 1e-3)
+		a.YawRate += (yawRate - a.YawRate) * math.min(1, dt * 6)
+	end
+	a.LastLook = look
+
+	local size = model:GetAttribute("Size") or 4
+	local hip = model:GetAttribute("HipHeight") or size * 0.6
+	local form = model:GetAttribute("Form") or "Biped"
+	local flyer = form == "Flyer"
+	local t = now()
+	local clock = os.clock()
+	local dead = model:GetAttribute("Dead")
+	local asleep = (model:GetAttribute("SleepingUntil") or 0) > t
+	local stunned = (model:GetAttribute("StunnedUntil") or 0) > t or (model:GetAttribute("EncasedUntil") or 0) > t
+	local sedation = math.clamp((model:GetAttribute("Sedation") or 0) / 100, 0, 1)
+
+	-- flinch when hurt
+	local hp = model:GetAttribute("Health") or 0
+	if hp < a.LastHealth - 0.5 then
+		a.HitAt = clock
+		a.HitSide = if math.random() < 0.5 then -1 else 1
+		-- a big chunk of health staggers it harder
+		local maxHp = model:GetAttribute("MaxHealth") or 100
+		a.HitBig = math.clamp((a.LastHealth - hp) / maxHp * 25, 0.6, 2.2)
+	end
+	a.LastHealth = hp
+	local hitK = math.clamp(1 - (clock - a.HitAt) / 0.35, 0, 1)
+	hitK = hitK * hitK * (a.HitBig or 1)
+
+	-- gait: run factor 0 (idle) .. 1 (full run)
+	local run = math.clamp(a.Speed / math.max(size * 1.6, 8), 0, 1)
+	local moving = a.Speed > 0.8
+	local stride = math.clamp(a.Speed / math.max(size * 0.35, 1), 0, 3.5)
+	if not stunned then
+		a.Phase += dt * (1.6 + stride * 2.3) * (1 - sedation * 0.5)
+	end
+	local s = math.sin(a.Phase)
+	local swing = math.clamp(a.Speed / (size * 1.1), 0, 1.0)
+	-- feet push back slower than they swing forward: a punchier stride
+	local function leg(sign: number, amp: number): CFrame
+		local x = sign * s
+		local shaped = if x > 0 then x else x * 0.85
+		return CFrame.Angles(shaped * amp, 0, 0)
+	end
+
+	local attackSince = t - (model:GetAttribute("AttackAt") or -10)
+	local roarSince = t - (model:GetAttribute("RoarAt") or -10)
+	local attacking = attackSince < ATTACK_T[#ATTACK_T]
+	local roaring = roarSince < 1.6
+
+	-- PELVIS: bob, lean, bank, breathe, lunge -------------------------------------------------
+	local bob = -math.abs(math.cos(a.Phase)) * size * 0.035 * swing
+	local lean = -0.14 * run
+	local bank = math.clamp(a.YawRate * 0.12 * (0.3 + run), -0.3, 0.3) -- lean into turns
+	local breathe = math.sin(clock * (1.4 + a.Seed % 0.4)) * 0.015 * (1 - run)
+	local push = 0
+	local attackYaw = 0
+	local style = model:GetAttribute("AttackStyle") or "Bite"
+	if attacking then
+		if style == "Headbutt" then
+			-- rear back, then ram forward head-first
+			push = keys(attackSince, ATTACK_T, { 0, 0.12, -0.3, -0.22, 0 }) * size
+			lean += keys(attackSince, ATTACK_T, { 0, 0.14, -0.32, -0.2, 0 })
+		elseif style == "Swipe" then
+			-- wind the shoulders back, then rake across with the claws
+			push = keys(attackSince, ATTACK_T, { 0, 0.04, -0.12, -0.08, 0 }) * size
+			attackYaw = keys(attackSince, ATTACK_T, { 0, 0.4, -0.5, -0.25, 0 }) * (if a.Seed % 2 < 1 then 1 else -1)
+			lean += keys(attackSince, ATTACK_T, { 0, 0.05, -0.1, -0.06, 0 })
+		elseif style == "TailWhip" then
+			-- whip the whole body round so the tail slams through
+			attackYaw = keys(attackSince, ATTACK_T, { 0, -0.5, 1.5, 1.1, 0 })
+		else
+			push = keys(attackSince, ATTACK_T, { 0, 0.08, -0.2, -0.14, 0 }) * size
+			lean += keys(attackSince, ATTACK_T, { 0, 0.1, -0.16, -0.1, 0 })
+		end
+	end
+	if roaring then
+		local k = math.sin(math.clamp(roarSince / 1.6, 0, 1) * math.pi)
+		lean += 0.16 * k
+		push += 0.06 * size * k
+	end
+	local pelvis = CFrame.new(0, bob + breathe * size * 0.5, push + hitK * size * 0.04)
+		* CFrame.Angles(lean + breathe + hitK * 0.06, attackYaw, bank + hitK * 0.07 * a.HitSide)
+
+	if flyer then
+		-- pitch with climb / dive, strong banking
+		local pitch = math.clamp(a.VSpeed / 60, -0.45, 0.35)
+		bank = math.clamp(a.YawRate * 0.45, -0.7, 0.7)
+		pelvis = CFrame.new(0, math.sin(clock * 2 + a.Seed) * size * 0.04, 0) * CFrame.Angles(pitch, 0, bank)
+	end
+	if asleep then
+		pelvis = CFrame.new(0, -hip * 0.45, 0) * CFrame.Angles(-0.05 + math.sin(clock * 0.9) * 0.02, 0, 0.1)
+	end
+	if dead then
+		local k = math.clamp((t - (model:GetAttribute("DiedAt") or t)) / 0.9, 0, 1)
+		local fall = 1 - (1 - k) ^ 3
+		local bounce = math.sin(math.clamp((k - 0.7) / 0.3, 0, 1) * math.pi) * 0.06
+		local side = if a.Seed % 2 < 1 then 1 else -1
+		pelvis = CFrame.new(0, -hip * 0.6 * fall + bounce * size, 0) * CFrame.Angles(0, 0, side * 1.45 * fall)
+	end
+	-- Dino Mode abilities: a readable pose for each (spin sweep, rear-up stomp, head-down charge...)
+	local abilityKind = model:GetAttribute("AbilityKind")
+	local abilitySince = t - (model:GetAttribute("AbilityAt") or -10)
+	local abilityDur = math.max(model:GetAttribute("AbilityDuration") or 0.8, 0.6)
+	-- wild dino / boss moves use the same poses (server sets SweepAt / StompAt)
+	local sweepSince = t - (model:GetAttribute("SweepAt") or -10)
+	local stompSince = t - (model:GetAttribute("StompAt") or -10)
+	if sweepSince < 0.8 and sweepSince < abilitySince and not model:GetAttribute("PlayerDino") then
+		abilityKind, abilitySince, abilityDur = "TailSweep", sweepSince, 0.8
+	end
+	if stompSince < 1.2 and stompSince < abilitySince then
+		abilityKind, abilitySince, abilityDur = "BigStomp", stompSince, 1.2
+	end
+	local abilityActive = abilityKind ~= nil and not dead and abilitySince < abilityDur
+	if abilityActive then
+		if abilityKind == "TailSweep" then
+			pelvis = pelvis * CFrame.Angles(0, smooth(abilitySince / 0.55) * math.pi * 2, 0)
+		elseif abilityKind == "Spin" then
+			-- a whirling fortress: keeps spinning for the whole power
+			pelvis = pelvis * CFrame.new(0, -size * 0.04, 0) * CFrame.Angles(0, abilitySince * 9, math.sin(abilitySince * 9) * 0.05)
+		elseif abilityKind == "Stomp" then
+			local up = keys(abilitySince, { 0, 0.3, 0.42, 0.8 }, { 0, 0.55, -0.12, 0 })
+			pelvis = pelvis * CFrame.new(0, math.max(up, 0) * size * 0.18, 0) * CFrame.Angles(up, 0, 0)
+		elseif abilityKind == "BigStomp" then
+			-- slow, huge rear-up, then the slam lands with the shockwave
+			local up = keys(abilitySince, { 0, 0.55, 0.75, 0.85, 1.2 }, { 0, 0.6, 0.65, -0.16, 0 })
+			pelvis = pelvis * CFrame.new(0, math.max(up, 0) * size * 0.2, -math.max(up, 0) * size * 0.05) * CFrame.Angles(up, 0, 0)
+		elseif abilityKind == "Windup" then
+			-- crouched, pawing the ground, about to charge
+			pelvis = pelvis * CFrame.new(0, -size * 0.06, size * 0.05) * CFrame.Angles(-0.18, math.sin(abilitySince * 14) * 0.05, 0)
+		elseif abilityKind == "Power" then
+			-- rears up and roars to show it's about to do something big
+			local k = math.sin(math.clamp(abilitySince / abilityDur, 0, 1) * math.pi)
+			pelvis = pelvis * CFrame.new(0, k * size * 0.08, k * size * 0.04) * CFrame.Angles(0.35 * k, 0, 0)
+		elseif abilityKind == "Dive" then
+			pelvis = pelvis * CFrame.Angles(-0.5, 0, 0)
+		elseif abilityKind == "Charge" then
+			pelvis = pelvis * CFrame.Angles(-0.22, 0, math.sin(clock * 20) * 0.03)
+		elseif abilityKind == "Pounce" then
+			pelvis = pelvis * CFrame.Angles(keys(abilitySince, { 0, 0.12, 0.45, 0.9 }, { 0, -0.3, 0.3, 0 }), 0, 0)
+		elseif abilityKind == "Sprint" then
+			pelvis = pelvis * CFrame.Angles(-0.1, 0, 0)
+		elseif abilityKind == "BiteShake" then
+			pelvis = pelvis * CFrame.Angles(0, 0, math.sin(abilitySince * 30) * 0.12 * (1 - math.clamp(abilitySince, 0, 1)))
+		end
+	end
+	setT(a, "Pelvis", pelvis)
+
+	-- LEGS -------------------------------------------------------------------------------------
+	if flyer then
+		-- tucked back while flying
+		setT(a, "LegL", CFrame.Angles(-1.1, 0, 0))
+		setT(a, "LegR", CFrame.Angles(-1.1, 0, 0))
+	elseif dead then
+		local k = math.clamp((t - (model:GetAttribute("DiedAt") or t)) / 0.9, 0, 1)
+		for name in a.Motors do
+			if string.sub(name, 1, 3) == "Leg" then
+				setT(a, name, CFrame.Angles(math.rad(25) * k, 0, math.rad(15) * k))
+			end
+		end
+	elseif asleep then
+		setT(a, "LegL", CFrame.Angles(math.rad(70), 0, 0))
+		setT(a, "LegR", CFrame.Angles(math.rad(70), 0, 0))
+		setT(a, "LegFL", CFrame.Angles(math.rad(-60), 0, math.rad(-20)))
+		setT(a, "LegFR", CFrame.Angles(math.rad(-60), 0, math.rad(20)))
+		setT(a, "LegBL", CFrame.Angles(math.rad(60), 0, math.rad(-20)))
+		setT(a, "LegBR", CFrame.Angles(math.rad(60), 0, math.rad(20)))
+	else
+		local amp = swing * (0.75 + run * 0.35)
+		-- legs counter the body lean so feet stay under the body
+		local counter = CFrame.Angles(-lean * 0.8, 0, 0)
+		setT(a, "LegL", counter * leg(1, amp))
+		setT(a, "LegR", counter * leg(-1, amp))
+		-- quadrupeds: diagonal pairs (trot); sauropods walk with a slower, heavier sway
+		local qa = amp * (if form == "Sauropod" then 0.6 else 0.8)
+		setT(a, "LegFL", counter * leg(1, qa))
+		setT(a, "LegBR", counter * leg(1, qa))
+		setT(a, "LegFR", counter * leg(-1, qa))
+		setT(a, "LegBL", counter * leg(-1, qa))
+		-- footfall: dust under big feet (only when someone's close enough to see it)
+		if a.Dust and moving then
+			local step = if s >= 0 then 1 else -1
+			if step ~= a.LastStep then
+				a.LastStep = step
+				local cam = workspace.CurrentCamera
+				if cam and (cam.CFrame.Position - pos).Magnitude < 220 then
+					local footName = if form == "Biped" then (if step > 0 then "LegLFoot" else "LegRFoot") else (if step > 0 then "LegFLFoot" else "LegFRFoot")
+					local foot = model:FindFirstChild(footName) :: BasePart?
+					if foot and a.DustAtt then
+						a.DustAtt.WorldPosition = foot.Position - Vector3.new(0, foot.Size.Y * 0.5, 0)
+						a.Dust:Emit(math.clamp(math.floor(size / 5), 2, 8))
+					end
+				end
+			end
+		end
+	end
+
+	-- ARMS: swing gently with the stride, rake forward on attacks, tuck in when asleep/dead -----
+	if a.Motors.ArmL then
+		local armSwing = s * 0.22 * swing + math.sin(clock * 1.3 + a.Seed) * 0.04 * (1 - run)
+		local reach = 0
+		local spread = 0
+		if attacking then
+			if style == "Swipe" then
+				-- claws pulled way back, then a big raking slash
+				reach = keys(attackSince, ATTACK_T, { 0, -1.0, 1.6, 1.1, 0 })
+				spread = keys(attackSince, ATTACK_T, { 0, 0.5, -0.3, -0.2, 0 })
+			else
+				reach = keys(attackSince, ATTACK_T, { 0, -0.5, 0.9, 0.6, 0 })
+			end
+		end
+		if abilityActive and (abilityKind == "Pounce" or abilityKind == "BiteShake") then
+			reach += 0.9 * math.sin(math.clamp(abilitySince / abilityDur, 0, 1) * math.pi)
+		end
+		if roaring then
+			reach += 0.35 * math.sin(math.clamp(roarSince / 1.6, 0, 1) * math.pi)
+		end
+		local flinch = 0.3 * hitK
+		local l, r
+		if dead or asleep then
+			l, r = CFrame.Angles(0.7, 0, -0.2), CFrame.Angles(0.7, 0, 0.2)
+		else
+			l = CFrame.Angles(-armSwing + reach - flinch, 0, -spread)
+			r = CFrame.Angles(armSwing + reach - flinch, 0, spread)
+		end
+		setT(a, "ArmL", l)
+		setT(a, "ArmR", r)
+	end
+
+	-- TAIL: a wave travelling down the tail, curling against turns, counter-bobbing -------------
+	local tailAmp = (0.1 + swing * 0.18) * (if flyer then 0.4 else 1)
+	local tailFreq = if moving then 1 else 0.45
+	local curl = math.clamp(-a.YawRate * 0.18, -0.35, 0.35)
+	for i = 1, 3 do
+		local yaw = math.sin(a.Phase * 0.5 * tailFreq + clock * (if moving then 0 else 1.1) - i * 0.7 + a.Seed) * tailAmp * (0.7 + i * 0.25) + curl * i * 0.5
+		local pitch = math.cos(a.Phase * 2 - i * 0.6) * 0.05 * swing
+		if dead or asleep then
+			yaw, pitch = 0.12 * i * (if a.Seed % 2 < 1 then 1 else -1), -0.08
+		end
+		if attacking and style == "TailWhip" then
+			yaw += keys(attackSince, ATTACK_T, { 0, 0.3, -0.6, -0.4, 0 }) * i * 0.45 -- the tail lags, then cracks like a whip
+		elseif abilityActive and (abilityKind == "TailSweep" or abilityKind == "Spin") then
+			yaw += -0.25 * i -- flung out by the spin
+		end
+		setT(a, "Tail" .. i, CFrame.Angles(pitch, yaw + hitK * 0.25 * a.HitSide, 0))
+	end
+
+	-- HEAD / NECK ------------------------------------------------------------------------------
+	local neckM = a.Motors.Neck
+	-- look at the nearest Ranger (strong when idle/walking, weaker at a full run)
+	local wantYaw, wantPitch = 0, 0
+	if not (dead or asleep or model:GetAttribute("Grazing")) then
+		local target = nearestPlayerHead(pos, 40 + size * 3)
+		if target and neckM then
+			local jointPos = rootCF * (neckM.C0.Position)
+			local d = rootCF:VectorToObjectSpace(target - jointPos)
+			local yaw = math.atan2(-d.X, -d.Z)
+			local pitch = math.atan2(d.Y, Vector2.new(d.X, d.Z).Magnitude)
+			if math.abs(yaw) < 1.7 then
+				local w = 1 - run * 0.6
+				wantYaw = math.clamp(yaw, -0.8, 0.8) * w
+				wantPitch = math.clamp(pitch, -0.4, 0.45) * w
+			end
+		elseif not moving then
+			-- idle: glance around now and then
+			wantYaw = math.sin(clock * 0.35 + a.Seed) * 0.45 * math.clamp(math.sin(clock * 0.13 + a.Seed * 2) * 2, 0, 1)
+		end
+	end
+	local follow = math.min(1, dt * 5)
+	a.LookYaw += (wantYaw - a.LookYaw) * follow
+	a.LookPitch += (wantPitch - a.LookPitch) * follow
+
+	local neckLocal = CFrame.Angles(math.sin(a.Phase * 2) * 0.05 * swing - lean * 0.6, 0, 0) -- head stays level-ish
+	local jaw = 0
+	-- idle: a lazy jaw flex every few seconds
+	local idleJaw = math.max(0, math.sin(clock * 0.6 + a.Seed * 3) - 0.92) * 4
+	jaw = idleJaw * 0.35
+	if model:GetAttribute("Grazing") then
+		neckLocal = CFrame.Angles(math.rad(-38) + math.sin(clock * 1.7) * 0.06, math.sin(clock * 0.8 + a.Seed) * 0.15, 0)
+		jaw = 0.1 + math.max(0, math.sin(clock * 9)) * 0.18 -- chewing
+	end
+	if attacking then
+		-- wind-up (head back, jaw cracks open) -> lunge (head snaps down/forward, jaw wide) -> SNAP shut
+		if style == "Headbutt" then
+			neckLocal = CFrame.Angles(keys(attackSince, ATTACK_T, { 0, 0.3, -0.7, -0.5, 0 }), 0, 0)
+			jaw = 0.1
+		elseif style == "TailWhip" then
+			neckLocal = CFrame.Angles(0.1, keys(attackSince, ATTACK_T, { 0, 0.3, -0.5, -0.3, 0 }), 0)
+			jaw = 0.4
+		elseif style == "Swipe" then
+			neckLocal = CFrame.Angles(keys(attackSince, ATTACK_T, { 0, 0.3, -0.2, -0.1, 0 }), 0, 0)
+			jaw = keys(attackSince, ATTACK_T, { 0, 0.6, 0.7, 0.3, 0 }) -- snarl
+		else
+			neckLocal = CFrame.Angles(keys(attackSince, ATTACK_T, { 0, 0.45, -0.55, -0.38, 0 }), 0, 0)
+			jaw = keys(attackSince, ATTACK_T, { 0, 0.4, 0.95, 0, 0 })
+		end
+	end
+	if roaring then
+		local k = smooth(roarSince / 0.25) * (1 - smooth((roarSince - 1.3) / 0.3))
+		neckLocal = CFrame.Angles(0.5 * k, math.sin(clock * 28) * 0.04 * k, 0)
+		jaw = 0.95 * k
+	end
+	if stunned then
+		neckLocal = CFrame.Angles(-0.25, math.sin(clock * 5) * 0.3, math.sin(clock * 3.3) * 0.15)
+		jaw = 0.25
+	end
+	if sedation > 0.3 and not asleep then
+		neckLocal = neckLocal * CFrame.Angles(-sedation * 0.35, math.sin(clock * 1.5) * sedation * 0.15, 0)
+	end
+	if asleep then
+		neckLocal = CFrame.Angles(math.rad(-45), 0.3, 0)
+		jaw = 0.05 + math.sin(clock * 0.9) * 0.03
+	end
+	if dead then
+		local k = math.clamp((t - (model:GetAttribute("DiedAt") or t)) / 0.9, 0, 1)
+		neckLocal = CFrame.Angles(math.rad(-30) * k, 0.4 * k, 0)
+		jaw = 0.35 * k
+	end
+	if abilityActive then
+		if abilityKind == "Charge" then
+			neckLocal = CFrame.Angles(-0.45, 0, 0)
+		elseif abilityKind == "Hum" or abilityKind == "Lure" then
+			neckLocal = CFrame.Angles(0.55, 0, 0)
+			jaw = 0.5
+		elseif abilityKind == "Spit" or abilityKind == "FireBreath" then
+			neckLocal = CFrame.Angles(0.15, 0, 0)
+			jaw = 0.9
+		elseif abilityKind == "BiteShake" then
+			neckLocal = CFrame.Angles(-0.2, math.sin(abilitySince * 30) * 0.35, 0)
+			jaw = 0.2
+		elseif abilityKind == "Windup" then
+			neckLocal = CFrame.Angles(-0.35, math.sin(abilitySince * 7) * 0.15, 0)
+			jaw = 0.5
+		elseif abilityKind == "Power" or abilityKind == "BigStomp" then
+			neckLocal = CFrame.Angles(0.5, math.sin(clock * 26) * 0.04, 0)
+			jaw = 0.95
+		elseif abilityKind == "Spin" then
+			neckLocal = CFrame.Angles(-0.2, 0, 0)
+			jaw = 0.6
+		end
+	end
+	-- flinch: head jerks away from the hit
+	neckLocal = neckLocal * CFrame.Angles(0.15 * hitK, 0.3 * hitK * a.HitSide, 0)
+	local lookRot = inJointSpace(neckM, CFrame.Angles(0, a.LookYaw, 0) * CFrame.Angles(a.LookPitch, 0, 0))
+	setT(a, "Neck", lookRot * neckLocal)
+	setT(a, "Jaw", CFrame.Angles(math.rad(50) * jaw, 0, 0))
+
+	-- WINGS ------------------------------------------------------------------------------------
+	if a.Motors.WingL then
+		local climbing = a.VSpeed > 2 or a.Speed < 8
+		local gliding = not climbing and a.VSpeed < -1
+		local flap, freq
+		if dead then
+			flap, freq = -0.9, 0
+		elseif gliding then
+			-- wings out, small adjustments
+			flap, freq = 0.12 + math.sin(clock * 1.5 + a.Seed) * 0.05, 0
+		else
+			freq = if climbing then 7 else 4.5
+			flap = math.sin(clock * freq + a.Seed) * (if climbing then 0.75 else 0.5)
+		end
+		-- a flap is fast on the downstroke, slow coming back up
+		if freq > 0 and flap < 0 then
+			flap *= 1.2
+		end
+		local fold = if attacking then keys(attackSince, ATTACK_T, { 0, 0.4, -0.3, -0.2, 0 }) else 0
+		setT(a, "WingL", CFrame.Angles(0, fold, -flap))
+		setT(a, "WingR", CFrame.Angles(0, -fold, flap))
+	end
+
+	-- impact slashes where big / boss / player dinos land a hit
+	local attackAt = model:GetAttribute("AttackAt")
+	if attackAt and attackAt ~= a.LastAttackAt then
+		local fresh = a.LastAttackAt ~= nil
+		a.LastAttackAt = attackAt
+		if fresh and not dead and (model:GetAttribute("PlayerDino") or model:GetAttribute("Boss") or size >= 10) and (workspace.CurrentCamera.CFrame.Position - pos).Magnitude < 220 then
+			task.delay(0.24, slashFx, model, style, size)
+		end
+	end
+	-- auras: rare player dinos sparkle, enraged bosses burn
+	if not a.Aura and not dead then
+		local rarity = model:GetAttribute("DinoRarity")
+		if RARITY_COLORS[rarity] then
+			a.Aura = true
+			addAura(model, a.Root, size, "Sparkle", RARITY_COLORS[rarity])
+		elseif model:GetAttribute("BossEnraged") then
+			a.Aura = true
+			addAura(model, a.Root, size, "Fire", Color3.fromRGB(255, 80, 30))
+		end
+	end
+
+	-- Shadowback: nearly invisible at night unless pinged / close.
+	-- Dino players: invisible to others while their stealth ability is up.
+	local owner = model.Parent
+	local playerStealth = (owner ~= nil and owner ~= player.Character and owner:GetAttribute("IsDino") and (owner:GetAttribute("DinoStealthUntil") or 0) > t)
+		or (model:GetAttribute("VanishUntil") or 0) > t -- boss Vanish Strike
+	if CollectionService:HasTag(model, "NightStealth") or playerStealth or a.Stealth then
+		local phase = Clock.GetPhaseInfo(Clock.GetCycleTime()).Name
+		local camDist = (workspace.CurrentCamera.CFrame.Position - pos).Magnitude
+		local stealth = playerStealth or (CollectionService:HasTag(model, "NightStealth") and phase == "Night" and not CollectionService:HasTag(model, "PingedDino") and camDist > 25)
+		if stealth ~= a.Stealth then
+			a.Stealth = stealth
+			for _, p in model:GetDescendants() do
+				if p:IsA("BasePart") and p.Name ~= "Root" and p.Name ~= "Eye" then
+					p.LocalTransparencyModifier = if stealth then 0.85 else 0
+				end
+			end
+		end
+	end
+	updateTag(a)
+end
+
+-- Ability visuals ----------------------------------------------------------------------------------------
+
+local function screenOverlay(color: Color3, transparency: number, seconds: number)
+	local gui = player.PlayerGui:FindFirstChild("PH_Notify")
+	if not gui then
+		return
+	end
+	local f = Instance.new("Frame")
+	f.BackgroundColor3 = color
+	f.BackgroundTransparency = transparency
+	f.Size = UDim2.fromScale(1, 1)
+	f.ZIndex = 0
+	f.Parent = gui
+	TweenService:Create(f, TweenInfo.new(seconds, Enum.EasingStyle.Quad, Enum.EasingDirection.In), { BackgroundTransparency = 1 }):Play()
+	Debris:AddItem(f, seconds + 0.1)
+end
+
+local function fxPart(props): BasePart
+	local p = Instance.new("Part")
+	p.Anchored = true
+	p.CanCollide = false
+	p.CanQuery = false
+	p.CanTouch = false
+	p.Material = Enum.Material.Neon
+	for k, v in props do
+		(p :: any)[k] = v
+	end
+	p.Parent = workspace.CurrentCamera
+	return p
+end
+
+local function onItemFx(kind: string, position: Vector3, data)
+	data = data or {}
+	if kind == "Spit" and typeof(data.To) == "Vector3" then
+		local blob = fxPart({ Shape = Enum.PartType.Ball, Size = Vector3.one * 1.2, CFrame = CFrame.new(position), Color = Color3.fromRGB(150, 230, 60) })
+		TweenService:Create(blob, TweenInfo.new(0.4), { CFrame = CFrame.new(data.To) }):Play()
+		Debris:AddItem(blob, 0.45)
+	elseif kind == "Blind" then
+		screenOverlay(Color3.fromRGB(150, 220, 70), 0.05, data.Duration or 3)
+	elseif kind == "Stun" then
+		screenOverlay(Color3.new(1, 1, 1), 0.6, 0.6)
+		MovementController.SpeedMultiplier = 0.05
+		task.delay(data.Duration or 1.5, function()
+			MovementController.SpeedMultiplier = 1
+		end)
+	elseif kind == "Breath" and typeof(data.Model) == "Instance" then
+		local model = data.Model :: Model
+		local head = model:FindFirstChild("Skull", true) :: BasePart?
+		if head then
+			local att = Instance.new("Attachment")
+			att.Parent = head
+			att.Position = Vector3.new(0, 0, -head.Size.Z / 2)
+			local fire = Instance.new("ParticleEmitter")
+			fire.Texture = "rbxasset://textures/particles/fire_main.dds"
+			fire.Color = ColorSequence.new(Color3.fromRGB(255, 200, 60), Color3.fromRGB(255, 60, 20))
+			fire.LightEmission = 1
+			fire.Size = NumberSequence.new(2, 8)
+			fire.Speed = NumberRange.new((data.Range or 30) * 1.2)
+			fire.SpreadAngle = Vector2.new(15, 15)
+			fire.Lifetime = NumberRange.new(0.6, 0.9)
+			fire.Rate = 200
+			fire.EmissionDirection = Enum.NormalId.Front
+			fire.Parent = att
+			task.delay(data.Duration or 1.5, function()
+				fire.Enabled = false
+				Debris:AddItem(att, 1)
+			end)
+		end
+	elseif kind == "Stomp" then
+		local ring = fxPart({ Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.5, 4, 4), CFrame = CFrame.new(position) * CFrame.Angles(0, 0, math.rad(90)), Color = Color3.fromRGB(200, 170, 120), Transparency = 0.3, Material = Enum.Material.Sand })
+		TweenService:Create(ring, TweenInfo.new(0.7), { Size = Vector3.new(0.5, (data.Radius or 40) * 2, (data.Radius or 40) * 2), Transparency = 1 }):Play()
+		Debris:AddItem(ring, 0.75)
+	elseif kind == "DinoAbility" then
+		local color = typeof(data.Color) == "Color3" and data.Color or Color3.new(1, 1, 1)
+		local radius = tonumber(data.Radius)
+		if radius and radius > 0 then
+			-- the attack's reach, as a fast expanding ring on the ground
+			local ring = fxPart({ Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.3, 2, 2), CFrame = CFrame.new(position - Vector3.new(0, 2, 0)) * CFrame.Angles(0, 0, math.rad(90)), Color = color, Transparency = 0.35 })
+			TweenService:Create(ring, TweenInfo.new(0.45, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), { Size = Vector3.new(0.3, radius * 2, radius * 2), Transparency = 1 }):Play()
+			Debris:AddItem(ring, 0.5)
+		end
+		local model = data.Model
+		local k = data.Kind
+		local root = typeof(model) == "Instance" and model:IsA("Model") and model.PrimaryPart
+		local size = if root then (model:GetAttribute("Size") or 6) else 6
+		local camNear = (workspace.CurrentCamera.CFrame.Position - position).Magnitude < 250
+		if camNear then
+			local ground = position - Vector3.new(0, (if root then model:GetAttribute("HipHeight") else 2) or 2, 0)
+			if k == "Stomp" or k == "TailSweep" then
+				-- dust thrown up all the way round, and rocks for a stomp
+				for i = 1, 12 do
+					local ang = i / 12 * math.pi * 2
+					local r = (radius or size) * 0.5
+					local puff = fxPart({ Shape = Enum.PartType.Ball, Size = Vector3.one * size * 0.25, CFrame = CFrame.new(ground + Vector3.new(math.cos(ang) * r * 0.3, 0.5, math.sin(ang) * r * 0.3)), Color = Color3.fromRGB(170, 150, 120), Material = Enum.Material.SmoothPlastic, Transparency = 0.3 })
+					TweenService:Create(puff, TweenInfo.new(0.6, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), { CFrame = CFrame.new(ground + Vector3.new(math.cos(ang) * r, size * 0.15, math.sin(ang) * r)), Size = Vector3.one * size * 0.6, Transparency = 1 }):Play()
+					Debris:AddItem(puff, 0.65)
+				end
+				if k == "Stomp" then
+					for i = 1, 8 do
+						local ang = i / 8 * math.pi * 2 + math.random()
+						local spike = fxPart({ Size = Vector3.new(size * 0.18, size * 0.5, size * 0.18), CFrame = CFrame.new(ground + Vector3.new(math.cos(ang) * size * 0.9, -size * 0.3, math.sin(ang) * size * 0.9)) * CFrame.Angles(math.random() * 0.5, ang, math.random() * 0.5), Color = Color3.fromRGB(110, 95, 75), Material = Enum.Material.Slate, Transparency = 0 })
+						TweenService:Create(spike, TweenInfo.new(0.15, Enum.EasingStyle.Back), { CFrame = spike.CFrame + Vector3.new(0, size * 0.35, 0) }):Play()
+						TweenService:Create(spike, TweenInfo.new(0.5, Enum.EasingStyle.Quad, Enum.EasingDirection.In, 0, false, 0.6), { Transparency = 1, CFrame = spike.CFrame - Vector3.new(0, size * 0.2, 0) }):Play()
+						Debris:AddItem(spike, 1.2)
+					end
+				end
+			elseif k == "Roar" then
+				-- a visible shockwave of sound
+				for i = 0, 1 do
+					local wave = fxPart({ Shape = Enum.PartType.Ball, Size = Vector3.one * size, CFrame = CFrame.new(position), Color = color, Material = Enum.Material.ForceField, Transparency = 0.2 })
+					TweenService:Create(wave, TweenInfo.new(0.7 + i * 0.25, Enum.EasingStyle.Quad, Enum.EasingDirection.Out, 0, false, i * 0.15), { Size = Vector3.one * (radius or 30) * 2, Transparency = 1 }):Play()
+					Debris:AddItem(wave, 1.2)
+				end
+			elseif k == "Charge" or k == "Sprint" or k == "Pounce" then
+				-- speed trail behind the body
+				if root then
+					local a0 = Instance.new("Attachment")
+					a0.Position = Vector3.new(0, size * 0.2, 0)
+					a0.Parent = root
+					local a1 = Instance.new("Attachment")
+					a1.Position = Vector3.new(0, -size * 0.2, 0)
+					a1.Parent = root
+					local tr = Instance.new("Trail")
+					tr.Attachment0 = a0
+					tr.Attachment1 = a1
+					tr.Color = ColorSequence.new(color)
+					tr.LightEmission = 0.8
+					tr.Transparency = NumberSequence.new(0.4, 1)
+					tr.Lifetime = 0.35
+					tr.Parent = root
+					local dur = math.min(model:GetAttribute("AbilityDuration") or 1, 6)
+					Debris:AddItem(tr, dur + 0.4)
+					Debris:AddItem(a0, dur + 0.4)
+					Debris:AddItem(a1, dur + 0.4)
+				end
+			elseif k == "Hum" then
+				for i = 0, 2 do
+					local ring = fxPart({ Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.3, 4, 4), CFrame = CFrame.new(ground + Vector3.new(0, 0.5, 0)) * CFrame.Angles(0, 0, math.rad(90)), Color = Color3.fromRGB(120, 255, 160), Transparency = 0.2 })
+					TweenService:Create(ring, TweenInfo.new(1.1, Enum.EasingStyle.Quad, Enum.EasingDirection.Out, 0, false, i * 0.25), { CFrame = ring.CFrame + Vector3.new(0, size * 0.8, 0), Size = Vector3.new(0.3, (radius or 20) * 2, (radius or 20) * 2), Transparency = 1 }):Play()
+					Debris:AddItem(ring, 1.8)
+				end
+			elseif k == "BiteShake" then
+				if root then
+					task.delay(0.15, slashFx, model, "Bite", size)
+					task.delay(0.4, slashFx, model, "Swipe", size)
+				end
+			end
+		end
+		if root and k == "Shell" then
+			-- a hard shell bubble
+			local bubble = fxPart({ Shape = Enum.PartType.Ball, Size = Vector3.one * size * 1.3, CFrame = root.CFrame, Color = Color3.fromRGB(180, 210, 255), Material = Enum.Material.ForceField, Transparency = 0.1 })
+			local weld = Instance.new("WeldConstraint")
+			bubble.Anchored = false
+			bubble.Massless = true
+			weld.Part0 = root
+			weld.Part1 = bubble
+			weld.Parent = bubble
+			bubble.Parent = model
+			Debris:AddItem(bubble, math.min(model:GetAttribute("AbilityDuration") or 2, 12))
+		end
+		if typeof(model) == "Instance" and model:IsA("Model") and (data.Kind == "Shell" or data.Kind == "Sprint") then
+			local h = Instance.new("Highlight")
+			h.FillColor = if data.Kind == "Shell" then Color3.fromRGB(200, 220, 255) else color
+			h.FillTransparency = if data.Kind == "Shell" then 0.55 else 0.8
+			h.OutlineColor = color
+			h.DepthMode = Enum.HighlightDepthMode.Occluded
+			h.Adornee = model
+			h.Parent = workspace.CurrentCamera
+			Debris:AddItem(h, math.min(model:GetAttribute("AbilityDuration") or 2, 12))
+		end
+	elseif kind == "DinoLevelUp" then
+		for i = 1, 3 do
+			local ring = fxPart({ Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.3, 6, 6), CFrame = CFrame.new(position - Vector3.new(0, 2, 0)) * CFrame.Angles(0, 0, math.rad(90)), Color = Color3.fromRGB(255, 210, 80), Transparency = 0.2 })
+			TweenService:Create(ring, TweenInfo.new(0.9 + i * 0.2), { CFrame = ring.CFrame + Vector3.new(0, 10 + i * 4, 0), Size = Vector3.new(0.3, 16, 16), Transparency = 1 }):Play()
+			Debris:AddItem(ring, 1.6)
+		end
+	elseif kind == "Capture" then
+		local beam = fxPart({ Size = Vector3.new(data.Size or 6, 200, data.Size or 6), CFrame = CFrame.new(position + Vector3.new(0, 100, 0)), Color = Color3.fromRGB(120, 200, 255), Transparency = 0.4 })
+		TweenService:Create(beam, TweenInfo.new(0.8), { Transparency = 1 }):Play()
+		Debris:AddItem(beam, 0.85)
+	end
+end
+
+-- Capture (hold E next to a sleeping dino) --------------------------------------------------------------------
+
+local capture = { Gui = nil :: ScreenGui?, Label = nil :: TextLabel?, Bar = nil :: Frame?, Held = 0, Target = nil :: Model?, TouchHeld = false }
+local CAPTURE_TIME = 2.5
+
+local function buildCaptureGui()
+	local gui = Instance.new("ScreenGui")
+	gui.Name = "PH_Capture"
+	gui.ResetOnSpawn = false
+	gui.DisplayOrder = 26
+	gui.Enabled = false
+	gui.Parent = player:WaitForChild("PlayerGui")
+	local panel = UIKit.Panel({ AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.fromScale(0.5, 0.62), Size = UDim2.fromOffset(320, 56), Parent = gui })
+	UIKit.Stroke(panel, Color3.fromRGB(120, 200, 255), 1.5, 0.2)
+	if require(Controllers.Device).IsMobile() then
+		-- phones: the CAPTURE thumb button does the holding; this is just the progress bar
+		panel.Position = UDim2.fromScale(0.5, 0.36)
+		local sc = Instance.new("UIScale")
+		sc.Scale = 0.8
+		sc.Parent = panel
+	end
+	capture.Label = UIKit.Label({ Text = "", TextSize = 14, TextXAlignment = Enum.TextXAlignment.Center, Position = UDim2.fromOffset(0, 8), Size = UDim2.new(1, 0, 0, 18), Parent = panel })
+	local track = Instance.new("Frame")
+	track.BackgroundColor3 = UIKit.Theme.PanelLight
+	track.BorderSizePixel = 0
+	track.Position = UDim2.fromOffset(16, 34)
+	track.Size = UDim2.new(1, -32, 0, 8)
+	track.Parent = panel
+	local bar = Instance.new("Frame")
+	bar.BackgroundColor3 = Color3.fromRGB(120, 200, 255)
+	bar.BorderSizePixel = 0
+	bar.Size = UDim2.fromScale(0, 1)
+	bar.Parent = track
+	-- touch: tap-and-hold the panel
+	local button = Instance.new("TextButton")
+	button.BackgroundTransparency = 1
+	button.Text = ""
+	button.Size = UDim2.fromScale(1, 1)
+	button.Parent = panel
+	button.MouseButton1Down:Connect(function()
+		capture.TouchHeld = true
+	end)
+	button.MouseButton1Up:Connect(function()
+		capture.TouchHeld = false
+	end)
+	capture.Gui = gui
+	capture.Bar = bar
+end
+
+local function updateCapture(dt: number)
+	local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart") :: BasePart?
+	local best, bestDist = nil, math.huge
+	if root then
+		local t = now()
+		for model, a in anims do
+			if model:GetAttribute("Capturable") and (model:GetAttribute("SleepingUntil") or 0) > t and not model:GetAttribute("Dead") then
+				local size = model:GetAttribute("Size") or 4
+				local d = (a.Root.Position - root.Position).Magnitude
+				if d < 14 + size * 0.8 and d < bestDist then
+					best, bestDist = model, d
+				end
+			end
+		end
+	end
+	if best ~= capture.Target then
+		capture.Target = best
+		capture.Held = 0
+	end
+	State.CaptureAvailable = best ~= nil -- mobile shows a CAPTURE button
+	local gui = capture.Gui :: ScreenGui
+	gui.Enabled = best ~= nil and not State.TabletOpen
+	if not best then
+		return
+	end
+	local def = DinosConfig.List[best:GetAttribute("Species")]
+	local holding = UserInputService:IsKeyDown(Enum.KeyCode.E) or UserInputService:IsGamepadButtonDown(Enum.UserInputType.Gamepad1, Enum.KeyCode.ButtonY) or capture.TouchHeld or State.MobileCapture
+	capture.Held = if holding then capture.Held + dt else math.max(0, capture.Held - dt * 2)
+	local label = capture.Label :: TextLabel
+	local bar = capture.Bar :: Frame
+	local how = if require(Controllers.Device).IsMobile() then "HOLD CAPTURE" else "HOLD [E]"
+	label.Text = `{how} TO CAPTURE {string.upper(def and def.DisplayName or "")}`
+	bar.Size = UDim2.fromScale(math.clamp(capture.Held / CAPTURE_TIME, 0, 1), 1)
+	if capture.Held >= CAPTURE_TIME then
+		capture.Held = 0
+		Net.Get("Capture"):FireServer(best)
+	end
+end
+
+-- Photo ------------------------------------------------------------------------------------------------------
+
+local function takePhoto()
+	local cam = workspace.CurrentCamera
+	local best, bestScore = nil, math.huge
+	for model, a in anims do
+		if not model:GetAttribute("Dead") then
+			local to = a.Root.Position - cam.CFrame.Position
+			local dist = to.Magnitude
+			if dist < 180 then
+				local angle = math.acos(math.clamp(to.Unit:Dot(cam.CFrame.LookVector), -1, 1))
+				if angle < math.rad(12) and angle * dist < bestScore then
+					best, bestScore = model, angle * dist
+				end
+			end
+		end
+	end
+	screenOverlay(Color3.new(1, 1, 1), 0.2, 0.35)
+	if best then
+		Net.Get("Photo"):FireServer(best)
+	end
+end
+
+function DinoClient.Init()
+	-- BillboardGuis only render as direct children of PlayerGui (not inside a Folder).
+	tagGui = player:WaitForChild("PlayerGui")
+
+	for _, m in CollectionService:GetTagged("Dino") do
+		task.spawn(register, m)
+	end
+	CollectionService:GetInstanceAddedSignal("Dino"):Connect(function(m)
+		task.spawn(register, m)
+	end)
+	CollectionService:GetInstanceRemovedSignal("Dino"):Connect(unregister)
+
+	-- PreSimulation: after the Animator, so our Transforms stick
+	RunService.PreSimulation:Connect(function(dt)
+		local cam = workspace.CurrentCamera
+		local camPos = if cam then cam.CFrame.Position else Vector3.zero
+		for model, a in anims do
+			if model.Parent and a.Root.Parent then
+				-- far-away dinos animate at ~10 fps to save time
+				a.Accum += dt
+				local far = (a.Root.Position - camPos).Magnitude > 350
+				if far and a.Accum < 0.1 then
+					continue
+				end
+				local step = a.Accum
+				a.Accum = 0
+				local ok, err = pcall(animate, a, step)
+				if not ok and not a.Warned then
+					a.Warned = true
+					warn("[DinoClient]", model.Name, err)
+				end
+			else
+				unregister(model)
+			end
+		end
+	end)
+
+	Net.Get("ItemFx").OnClientEvent:Connect(onItemFx)
+
+	buildCaptureGui()
+	RunService.RenderStepped:Connect(updateCapture)
+
+	-- P / D-pad down / on-screen button (mobile) takes a photo
+	require(Controllers.Actions).Bind("PH_Photo", function(_, inputState)
+		if inputState == Enum.UserInputState.Begin and not State.TabletOpen then
+			takePhoto()
+		end
+		return Enum.ContextActionResult.Pass
+	end, true, Enum.KeyCode.P, Enum.KeyCode.DPadDown)
+	game:GetService("ContextActionService"):SetTitle("PH_Photo", "Photo")
+	game:GetService("ContextActionService"):SetPosition("PH_Photo", UDim2.new(1, -95, 0, 125))
+end
+
+return DinoClient

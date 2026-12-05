@@ -1,0 +1,476 @@
+-- ItemModels: part-built models for every weapon / gadget / consumable.
+-- Convention: model forward is -Z, the "Handle" part sits at the pistol grip (origin),
+-- a "Muzzle" attachment marks where shots/effects come from, and two-handed items have a
+-- "Foregrip" attachment where the left hand goes (IK, see WeaponService).
+-- Model attribute Hold = "Rifle" | "Pistol" | "Melee" | "Spear" | "Gadget" picks the arm pose.
+-- Used for held items (server welds them to the hand) and tablet previews.
+
+local ItemModels = {}
+
+local OLIVE = Color3.fromRGB(70, 78, 56)
+local DARK = Color3.fromRGB(34, 35, 34)
+local GUNMETAL = Color3.fromRGB(58, 60, 64)
+local STEEL = Color3.fromRGB(140, 144, 150)
+local ORANGE = Color3.fromRGB(255, 122, 26)
+local WOOD = Color3.fromRGB(110, 70, 40)
+local WOOD_DARK = Color3.fromRGB(78, 50, 30)
+local BONE = Color3.fromRGB(226, 216, 190)
+local POLY = Color3.fromRGB(46, 48, 44) -- polymer furniture
+
+-- Gun steel uses SmoothPlastic + a little reflectance so it doesn't pick up the painted
+-- corrugated "Metal" wall texture.
+local STEELMAT = Enum.Material.SmoothPlastic
+
+type Builder = {
+	Box: (Vector3, CFrame, Color3, Enum.Material?, number?) -> BasePart,
+	Cyl: (number, number, CFrame, Color3, Enum.Material?, number?) -> BasePart, -- along Z
+	Ball: (Vector3, CFrame, Color3, Enum.Material?, number?) -> BasePart,
+	Wedge: (Vector3, CFrame, Color3, Enum.Material?) -> BasePart,
+}
+
+local function at(x: number, y: number, z: number): CFrame
+	return CFrame.new(x, y, z)
+end
+
+-- each entry: function(b) ... end, muzzle, foregrip (or nil), hold style
+local DEFS: { [string]: { Build: (Builder) -> (), Muzzle: Vector3, Foregrip: Vector3?, Hold: string } } = {}
+
+-- Rifle parts shared by several guns
+local function stock(b: Builder, color: Color3, mat: Enum.Material?)
+	b.Box(Vector3.new(0.32, 0.55, 1.0), at(0, 0.12, 0.75) * CFrame.Angles(math.rad(-6), 0, 0), color, mat)
+	b.Box(Vector3.new(0.34, 0.72, 0.18), at(0, 0.06, 1.3), DARK) -- butt pad
+end
+local function pistolGrip(b: Builder, color: Color3?)
+	b.Box(Vector3.new(0.28, 0.75, 0.38), at(0, -0.28, 0.08) * CFrame.Angles(math.rad(18), 0, 0), color or POLY)
+	b.Box(Vector3.new(0.08, 0.3, 0.45), at(0, -0.02, -0.3), DARK) -- trigger guard
+end
+
+DEFS.SurveyPistol = {
+	Hold = "Pistol",
+	Muzzle = Vector3.new(0, 0.32, -1.15),
+	Foregrip = Vector3.new(-0.18, -0.15, 0.05),
+	Build = function(b)
+		b.Box(Vector3.new(0.3, 0.7, 0.4), at(0, -0.2, 0.08) * CFrame.Angles(math.rad(14), 0, 0), POLY)
+		b.Box(Vector3.new(0.3, 0.3, 1.25), at(0, 0.32, -0.45), OLIVE, STEELMAT, 0.05) -- slide
+		b.Box(Vector3.new(0.31, 0.06, 0.6), at(0, 0.48, -0.15), ORANGE) -- slide stripe
+		b.Box(Vector3.new(0.26, 0.18, 0.95), at(0, 0.1, -0.45), POLY) -- frame
+		b.Box(Vector3.new(0.07, 0.22, 0.32), at(0, -0.05, -0.2), DARK) -- trigger guard
+		b.Box(Vector3.new(0.1, 0.08, 0.08), at(0, 0.5, -1.0), DARK) -- front sight
+		b.Box(Vector3.new(0.22, 0.08, 0.08), at(0, 0.5, 0.12), DARK) -- rear sight
+		b.Cyl(0.08, 0.14, at(0, 0.32, -1.1), DARK)
+	end,
+}
+
+DEFS.FlareRevolver = {
+	Hold = "Pistol",
+	Muzzle = Vector3.new(0, 0.32, -1.55),
+	Foregrip = Vector3.new(-0.18, -0.15, 0.05),
+	Build = function(b)
+		b.Box(Vector3.new(0.3, 0.72, 0.42), at(0, -0.22, 0.12) * CFrame.Angles(math.rad(18), 0, 0), WOOD, Enum.Material.Wood)
+		b.Box(Vector3.new(0.3, 0.38, 0.7), at(0, 0.25, -0.15), GUNMETAL, STEELMAT, 0.08) -- frame
+		b.Cyl(0.5, 0.52, at(0, 0.25, -0.35), STEEL, STEELMAT, 0.15) -- cylinder
+		b.Cyl(1.0, 0.36, at(0, 0.32, -1.05), ORANGE, STEELMAT) -- wide flare barrel
+		b.Cyl(0.12, 0.42, at(0, 0.32, -1.5), DARK)
+		b.Box(Vector3.new(0.07, 0.22, 0.32), at(0, -0.02, -0.2), DARK)
+		b.Box(Vector3.new(0.1, 0.18, 0.12), at(0, 0.48, 0.2) * CFrame.Angles(math.rad(-30), 0, 0), DARK) -- hammer
+	end,
+}
+
+DEFS.TranqRifle = {
+	Hold = "Rifle",
+	Muzzle = Vector3.new(0, 0.3, -3.05),
+	Foregrip = Vector3.new(0, 0.05, -0.9),
+	Build = function(b)
+		stock(b, WOOD, Enum.Material.Wood)
+		pistolGrip(b, WOOD_DARK)
+		b.Box(Vector3.new(0.32, 0.36, 1.4), at(0, 0.22, -0.35), OLIVE, STEELMAT, 0.05) -- receiver
+		b.Box(Vector3.new(0.3, 0.3, 1.5), at(0, 0.1, -1.4), WOOD, Enum.Material.Wood) -- forend
+		b.Cyl(1.9, 0.16, at(0, 0.3, -2.05), GUNMETAL, STEELMAT, 0.1) -- barrel
+		b.Cyl(0.35, 0.22, at(0, 0.3, -2.95), Color3.fromRGB(90, 200, 255), Enum.Material.Neon) -- dart tip glow
+		b.Cyl(1.1, 0.24, at(0, 0.62, -0.4), DARK, STEELMAT, 0.15) -- scope tube
+		b.Cyl(0.12, 0.34, at(0, 0.62, -0.95), DARK)
+		b.Cyl(0.12, 0.3, at(0, 0.62, 0.15), DARK)
+		b.Box(Vector3.new(0.08, 0.18, 0.12), at(0, 0.48, -0.2), DARK)
+		b.Box(Vector3.new(0.08, 0.18, 0.12), at(0, 0.48, -0.7), DARK)
+		b.Cyl(0.5, 0.2, at(0.18, 0.2, -0.5), Color3.fromRGB(200, 200, 210), STEELMAT, 0.2) -- CO2 canister
+	end,
+}
+
+DEFS.HarpoonGun = {
+	Hold = "Rifle",
+	Muzzle = Vector3.new(0, 0.32, -3.2),
+	Foregrip = Vector3.new(0, -0.05, -0.9),
+	Build = function(b)
+		stock(b, POLY)
+		pistolGrip(b)
+		b.Cyl(2.2, 0.5, at(0, 0.3, -0.9), OLIVE, STEELMAT, 0.05) -- pressure tube
+		b.Box(Vector3.new(0.22, 0.5, 0.5), at(0, -0.15, -1.0), POLY) -- foregrip
+		b.Cyl(1.5, 0.12, at(0, 0.32, -2.6), STEEL, STEELMAT, 0.2) -- harpoon shaft
+		b.Wedge(Vector3.new(0.1, 0.4, 0.4), at(0, 0.32, -3.35) * CFrame.Angles(math.rad(-90), 0, 0), STEEL)
+		b.Box(Vector3.new(0.5, 0.08, 0.15), at(0, 0.32, -3.05), STEEL, STEELMAT) -- barbs
+		b.Cyl(0.3, 0.6, at(0, 0.3, 0.25), DARK) -- reel
+		b.Cyl(0.6, 0.28, at(0.32, 0.05, 0.25), ORANGE, STEELMAT)
+	end,
+}
+
+DEFS.ScatterBlaster = {
+	Hold = "Rifle",
+	Muzzle = Vector3.new(0, 0.3, -2.75),
+	Foregrip = Vector3.new(0, 0.05, -0.9),
+	Build = function(b)
+		stock(b, WOOD, Enum.Material.Wood)
+		pistolGrip(b, WOOD_DARK)
+		b.Box(Vector3.new(0.36, 0.4, 1.1), at(0, 0.2, -0.3), GUNMETAL, STEELMAT, 0.08) -- receiver
+		b.Cyl(1.95, 0.24, at(0, 0.36, -1.75), GUNMETAL, STEELMAT, 0.1) -- barrel
+		b.Cyl(1.6, 0.22, at(0, 0.1, -1.55), DARK, STEELMAT) -- magazine tube
+		b.Box(Vector3.new(0.4, 0.3, 0.8), at(0, 0.08, -1.15), WOOD, Enum.Material.Wood) -- pump
+		for i = 0, 3 do
+			b.Box(Vector3.new(0.42, 0.04, 0.05), at(0, 0.08 + (i - 1.5) * 0.06, -1.5 - 0.3 + i * 0.2), WOOD_DARK)
+		end
+		b.Box(Vector3.new(0.38, 0.1, 0.35), at(0, 0.02, -0.5), ORANGE) -- shell carrier
+		b.Box(Vector3.new(0.08, 0.1, 0.08), at(0, 0.52, -2.55), ORANGE) -- bead sight
+	end,
+}
+
+DEFS.BolaLauncher = {
+	Hold = "Rifle",
+	Muzzle = Vector3.new(0, 0.38, -2.3),
+	Foregrip = Vector3.new(0, -0.1, -0.9),
+	Build = function(b)
+		stock(b, POLY)
+		pistolGrip(b)
+		b.Cyl(2.1, 0.75, at(0, 0.38, -1.15), OLIVE, STEELMAT, 0.05) -- launch tube
+		b.Cyl(0.2, 0.85, at(0, 0.38, -2.15), DARK)
+		b.Cyl(0.2, 0.85, at(0, 0.38, -0.2), DARK)
+		b.Box(Vector3.new(0.25, 0.5, 0.4), at(0, -0.1, -1.0), POLY) -- foregrip
+		b.Ball(Vector3.new(0.45, 0.45, 0.45), at(0, 0.38, -2.25), ORANGE)
+		b.Box(Vector3.new(0.4, 0.3, 0.5), at(0, 0.85, -0.6), DARK) -- sight box
+	end,
+}
+
+DEFS.VolcanicRepeater = {
+	Hold = "Rifle",
+	Muzzle = Vector3.new(0, 0.32, -3.0),
+	Foregrip = Vector3.new(0, -0.05, -0.9),
+	Build = function(b)
+		stock(b, POLY)
+		pistolGrip(b)
+		b.Box(Vector3.new(0.36, 0.44, 1.6), at(0, 0.24, -0.5), Color3.fromRGB(52, 40, 36), Enum.Material.Basalt) -- receiver
+		b.Box(Vector3.new(0.32, 0.32, 1.1), at(0, 0.22, -1.7), Color3.fromRGB(44, 36, 32), Enum.Material.Basalt) -- handguard
+		for i = 0, 3 do
+			b.Box(Vector3.new(0.34, 0.06, 0.12), at(0, 0.42, -1.3 - i * 0.25), Color3.fromRGB(255, 110, 30), Enum.Material.Neon) -- vents
+		end
+		b.Cyl(0.9, 0.16, at(0, 0.3, -2.55), GUNMETAL, STEELMAT)
+		b.Cyl(0.3, 0.26, at(0, 0.3, -2.9), DARK) -- muzzle brake
+		b.Box(Vector3.new(0.26, 0.9, 0.45), at(0, -0.3, -0.75) * CFrame.Angles(math.rad(12), 0, 0), Color3.fromRGB(255, 100, 20), Enum.Material.Neon) -- magma magazine
+		b.Box(Vector3.new(0.2, 0.25, 0.55), at(0, 0.55, -0.4), DARK) -- red dot
+		b.Box(Vector3.new(0.18, 0.4, 0.3), at(0, -0.1, -1.1), POLY) -- vertical foregrip
+	end,
+}
+
+DEFS.SonicEmitter = {
+	Hold = "Rifle",
+	Muzzle = Vector3.new(0, 0.32, -2.2),
+	Foregrip = Vector3.new(0, -0.05, -0.9),
+	Build = function(b)
+		stock(b, Color3.fromRGB(200, 200, 205))
+		pistolGrip(b)
+		b.Box(Vector3.new(0.4, 0.45, 1.6), at(0, 0.25, -0.6), STEEL, STEELMAT, 0.1)
+		for i = 0, 2 do
+			b.Cyl(0.08, 0.6 + i * 0.25, at(0, 0.32, -1.55 - i * 0.22), Color3.fromRGB(80, 220, 255), Enum.Material.Neon, 0.2) -- emitter rings
+		end
+		b.Cyl(0.5, 0.3, at(0, 0.32, -1.6), DARK)
+		b.Box(Vector3.new(0.22, 0.4, 0.3), at(0, -0.1, -1.05), POLY)
+		b.Box(Vector3.new(0.3, 0.25, 0.9), at(0, 0.6, -0.5), Color3.fromRGB(80, 220, 255), Enum.Material.Neon, 0.4) -- power cell
+	end,
+}
+
+DEFS.ChronoRifle = {
+	Hold = "Rifle",
+	Muzzle = Vector3.new(0, 0.32, -3.2),
+	Foregrip = Vector3.new(0, 0.05, -0.9),
+	Build = function(b)
+		stock(b, Color3.fromRGB(220, 222, 230), Enum.Material.SmoothPlastic)
+		pistolGrip(b, Color3.fromRGB(40, 44, 60))
+		b.Box(Vector3.new(0.36, 0.42, 1.5), at(0, 0.24, -0.45), Color3.fromRGB(60, 70, 110), STEELMAT, 0.15)
+		b.Box(Vector3.new(0.3, 0.3, 1.2), at(0, 0.18, -1.6), Color3.fromRGB(220, 222, 230))
+		b.Cyl(1.0, 0.18, at(0, 0.32, -2.65), Color3.fromRGB(60, 70, 110), STEELMAT, 0.2)
+		for i = 0, 2 do
+			b.Cyl(0.06, 0.44, at(0, 0.32, -0.6 - i * 0.55), Color3.fromRGB(120, 200, 255), Enum.Material.Neon)
+		end
+		b.Cyl(1.3, 0.24, at(0, 0.66, -0.5), DARK, STEELMAT, 0.15) -- long scope
+		b.Cyl(0.12, 0.36, at(0, 0.66, -1.15), Color3.fromRGB(120, 200, 255), Enum.Material.Neon)
+		b.Box(Vector3.new(0.08, 0.2, 0.12), at(0, 0.5, -0.1), DARK)
+		b.Box(Vector3.new(0.08, 0.2, 0.12), at(0, 0.5, -0.9), DARK)
+		b.Box(Vector3.new(0.24, 0.6, 0.4), at(0, -0.2, -0.75), DARK) -- magazine
+	end,
+}
+
+DEFS.BigGameExpress = {
+	Hold = "Rifle",
+	Muzzle = Vector3.new(0, 0.34, -3.3),
+	Foregrip = Vector3.new(0, 0.08, -0.9),
+	Build = function(b)
+		stock(b, WOOD, Enum.Material.Wood)
+		pistolGrip(b, WOOD)
+		b.Box(Vector3.new(0.42, 0.42, 0.9), at(0, 0.22, -0.2), STEEL, STEELMAT, 0.25) -- engraved action
+		b.Box(Vector3.new(0.4, 0.28, 1.5), at(0, 0.1, -1.4), WOOD, Enum.Material.Wood) -- splinter forend
+		for _, x in { -0.1, 0.1 } do
+			b.Cyl(2.6, 0.18, at(x, 0.36, -1.95), GUNMETAL, STEELMAT, 0.15) -- side-by-side barrels
+		end
+		b.Box(Vector3.new(0.12, 0.06, 2.5), at(0, 0.46, -1.95), DARK) -- rib
+		b.Box(Vector3.new(0.16, 0.12, 0.12), at(0, 0.52, -0.6), DARK) -- express sight
+		b.Box(Vector3.new(0.06, 0.1, 0.06), at(0, 0.52, -3.15), BONE) -- ivory bead
+	end,
+}
+
+DEFS.AmberCannon = {
+	Hold = "Rifle",
+	Muzzle = Vector3.new(0, 0.42, -2.6),
+	Foregrip = Vector3.new(0, -0.15, -0.9),
+	Build = function(b)
+		stock(b, POLY)
+		pistolGrip(b)
+		b.Cyl(2.4, 0.9, at(0, 0.42, -1.2), OLIVE, STEELMAT, 0.05) -- heavy barrel
+		for i = 0, 3 do
+			b.Cyl(0.12, 1.0, at(0, 0.42, -0.3 - i * 0.55), DARK) -- bands
+		end
+		b.Cyl(0.3, 1.05, at(0, 0.42, -2.45), DARK)
+		b.Ball(Vector3.new(1.0, 1.0, 1.0), at(0, 1.1, -0.2), Color3.fromRGB(255, 150, 30), Enum.Material.Glass, 0.2) -- amber hopper
+		b.Box(Vector3.new(0.25, 0.55, 0.4), at(0, -0.2, -1.0), POLY) -- foregrip
+	end,
+}
+
+-- Melee ----------------------------------------------------------------------------------------------------
+DEFS.Machete = {
+	Hold = "Melee",
+	Muzzle = Vector3.new(0, 0.1, -2.6),
+	Build = function(b)
+		b.Box(Vector3.new(0.26, 0.32, 0.95), at(0, 0, 0.1), DARK, Enum.Material.Fabric) -- wrapped handle
+		b.Box(Vector3.new(0.3, 0.12, 0.12), at(0, 0, -0.42), STEEL, STEELMAT)
+		b.Box(Vector3.new(0.06, 0.45, 2.2), at(0, 0.05, -1.55), STEEL, STEELMAT, 0.3) -- blade
+		b.Wedge(Vector3.new(0.06, 0.45, 0.5), at(0, 0.05, -2.9) * CFrame.Angles(0, math.rad(180), 0), STEEL)
+		b.Box(Vector3.new(0.065, 0.08, 2.4), at(0, 0.26, -1.6), Color3.fromRGB(200, 204, 210), STEELMAT, 0.4) -- edge
+	end,
+}
+
+DEFS.BoneClub = {
+	Hold = "Melee",
+	Muzzle = Vector3.new(0, 0, -2.8),
+	Build = function(b)
+		b.Cyl(1.0, 0.32, at(0, 0, 0.1), DARK, Enum.Material.Fabric) -- leather grip
+		b.Cyl(2.2, 0.38, at(0, 0, -1.4), BONE, Enum.Material.Limestone)
+		b.Ball(Vector3.new(0.9, 0.8, 0.9), at(0, 0, -2.6), BONE, Enum.Material.Limestone)
+		for i = 0, 2 do
+			b.Wedge(Vector3.new(0.12, 0.35, 0.3), at(0, 0.4, -2.3 - i * 0.25), BONE, Enum.Material.Limestone) -- spikes
+		end
+	end,
+}
+
+DEFS.ObsidianSpear = {
+	Hold = "Spear",
+	Muzzle = Vector3.new(0, 0, -4.6),
+	Foregrip = Vector3.new(0, 0, -1.3),
+	Build = function(b)
+		b.Cyl(5.6, 0.2, at(0, 0, -1.0), WOOD, Enum.Material.Wood)
+		b.Cyl(0.5, 0.26, at(0, 0, -3.6), DARK, Enum.Material.Fabric) -- binding
+		b.Wedge(Vector3.new(0.12, 0.45, 1.0), at(0, 0.11, -4.3) * CFrame.Angles(0, 0, 0), Color3.fromRGB(22, 18, 28), Enum.Material.Glass)
+		b.Wedge(Vector3.new(0.12, 0.45, 1.0), at(0, -0.11, -4.3) * CFrame.Angles(0, 0, math.pi), Color3.fromRGB(22, 18, 28), Enum.Material.Glass)
+	end,
+}
+
+DEFS.RaptorClaws = {
+	Hold = "Melee",
+	Muzzle = Vector3.new(0, 0, -1.8),
+	Build = function(b)
+		b.Box(Vector3.new(0.6, 0.55, 0.8), at(0, 0, 0), DARK, Enum.Material.Fabric)
+		for i, x in { -0.2, 0, 0.2 } do
+			b.Wedge(Vector3.new(0.1, 0.3, 1.5 + (if i == 2 then 0.3 else 0)), at(x, 0.05, -0.95) * CFrame.Angles(0.25, 0, 0), BONE)
+		end
+	end,
+}
+
+-- Gadgets ----------------------------------------------------------------------------------------------------
+DEFS.MotionScanner = {
+	Hold = "Gadget",
+	Muzzle = Vector3.new(0, 0.2, -1),
+	Build = function(b)
+		b.Box(Vector3.new(0.8, 0.28, 1.2), at(0, 0, -0.4), OLIVE)
+		b.Box(Vector3.new(0.65, 0.05, 0.75), at(0, 0.16, -0.5), Color3.fromRGB(60, 255, 140), Enum.Material.Neon)
+		b.Cyl(0.5, 0.08, at(0.3, 0.2, 0.2), DARK)
+	end,
+}
+DEFS.DinoCall = {
+	Hold = "Gadget",
+	Muzzle = Vector3.new(0, 0, -1.6),
+	Build = function(b)
+		b.Cyl(1.3, 0.35, at(0, 0, -0.5), WOOD, Enum.Material.Wood)
+		b.Ball(Vector3.new(0.55, 0.55, 0.55), at(0, 0, -1.25), BONE, Enum.Material.Limestone)
+	end,
+}
+DEFS.GrappleHook = {
+	Hold = "Pistol",
+	Muzzle = Vector3.new(0, 0.28, -1.8),
+	Foregrip = Vector3.new(-0.18, -0.15, 0.05),
+	Build = function(b)
+		b.Box(Vector3.new(0.3, 0.7, 0.4), at(0, -0.2, 0.1) * CFrame.Angles(math.rad(14), 0, 0), POLY)
+		b.Cyl(1.3, 0.42, at(0, 0.28, -0.7), ORANGE, STEELMAT)
+		b.Cyl(0.3, 0.6, at(0, 0.28, 0.1), DARK) -- winch
+		for k = 0, 2 do
+			b.Box(Vector3.new(0.08, 0.08, 0.45), at(0, 0.28, -1.55) * CFrame.Angles(0, 0, k * math.rad(120)) * CFrame.new(0, 0.18, 0) * CFrame.Angles(-0.5, 0, 0), STEEL, STEELMAT)
+		end
+	end,
+}
+DEFS.NightVision = {
+	Hold = "Gadget",
+	Muzzle = Vector3.new(0, 0, -0.7),
+	Build = function(b)
+		b.Box(Vector3.new(0.9, 0.45, 0.45), at(0, 0, -0.3), DARK)
+		b.Cyl(0.35, 0.28, at(-0.22, 0, -0.65), Color3.fromRGB(80, 255, 80), Enum.Material.Neon)
+		b.Cyl(0.35, 0.28, at(0.22, 0, -0.65), Color3.fromRGB(80, 255, 80), Enum.Material.Neon)
+	end,
+}
+DEFS.ScentMask = {
+	Hold = "Gadget",
+	Muzzle = Vector3.new(0, 0, -0.7),
+	Build = function(b)
+		b.Box(Vector3.new(0.8, 0.8, 0.4), at(0, 0, -0.3), OLIVE)
+		b.Cyl(0.4, 0.4, at(0, -0.2, -0.6), STEEL, STEELMAT)
+	end,
+}
+
+local CONSUMABLE_COLORS = {
+	Bandage = Color3.fromRGB(240, 240, 230), MedSyringe = Color3.fromRGB(220, 60, 60), Adrenaline = Color3.fromRGB(255, 200, 40),
+	MeatBait = Color3.fromRGB(170, 50, 50), FernBundle = Color3.fromRGB(70, 140, 60), SmokeBomb = Color3.fromRGB(150, 150, 150),
+	Flashbang = Color3.fromRGB(230, 230, 230), TarGrenade = Color3.fromRGB(20, 18, 18), TripwireSnare = Color3.fromRGB(140, 120, 90),
+	FencePost = Color3.fromRGB(110, 220, 255), AutoTurret = OLIVE, Pickaxe = STEEL, FossilBrush = WOOD,
+}
+
+-- Grenade-style throwables get a proper canister look
+local GRENADES = { SmokeBomb = true, Flashbang = true, TarGrenade = true }
+
+local function finishPart(p: BasePart, handle: BasePart, model: Model)
+	p.CanCollide = false
+	p.CanQuery = false
+	p.CanTouch = false
+	p.Massless = true
+	p.Anchored = false
+	p.CastShadow = false
+	p.TopSurface = Enum.SurfaceType.Smooth
+	p.BottomSurface = Enum.SurfaceType.Smooth
+	p.Parent = model
+	local weld = Instance.new("WeldConstraint")
+	weld.Part0 = handle
+	weld.Part1 = p
+	weld.Parent = p
+	return p
+end
+
+local function builderFor(handle: BasePart, model: Model): Builder
+	local function base(class: string, size: Vector3, cf: CFrame, color: Color3, mat: Enum.Material?, refl: number?)
+		local p = Instance.new(class) :: BasePart
+		p.Size = size
+		p.CFrame = handle.CFrame * cf
+		p.Color = color
+		p.Material = mat or Enum.Material.SmoothPlastic
+		p.Reflectance = refl or 0
+		-- steel parts get the painted gunmetal texture (worn edges, brushed grain)
+		if mat == STEELMAT then
+			p.MaterialVariant = "PH_GunMetal"
+		end
+		return finishPart(p, handle, model)
+	end
+	return {
+		Box = function(size, cf, color, mat, refl)
+			return base("Part", size, cf, color, mat, refl)
+		end,
+		Cyl = function(length, diameter, cf, color, mat, refl)
+			local p = base("Part", Vector3.new(length, diameter, diameter), cf * CFrame.Angles(0, math.rad(90), 0), color, mat, refl)
+			p.Shape = Enum.PartType.Cylinder
+			return p
+		end,
+		Ball = function(size, cf, color, mat, refl)
+			local p = base("Part", size, cf, color, mat, refl)
+			p.Shape = Enum.PartType.Ball
+			return p
+		end,
+		Wedge = function(size, cf, color, mat)
+			return base("WedgePart", size, cf, color, mat)
+		end,
+	}
+end
+
+-- Two-handed weapons are anchored to the UpperTorso (not the hand) and both hands reach for
+-- the grips with IK. Offsets are in UpperTorso space; Ready = low ready, Aim = shouldered.
+-- Pivot = the point the gun swings around for aim pitch (the right shoulder).
+ItemModels.HoldOffsets = {
+	Rifle = {
+		Ready = CFrame.new(0.3, -0.5, -0.85) * CFrame.Angles(math.rad(-8), 0, 0),
+		Aim = CFrame.new(0.3, 0.18, -1.05),
+		Pivot = Vector3.new(0.5, 0.35, 0),
+		Blade = -32,
+	},
+	Pistol = {
+		Ready = CFrame.new(0.15, -0.25, -1.3) * CFrame.Angles(math.rad(-18), 0, 0),
+		Aim = CFrame.new(0.08, 0.3, -1.8),
+		Pivot = Vector3.new(0.2, 0.35, 0),
+		Blade = -12,
+	},
+	Spear = {
+		Ready = CFrame.new(0.45, -0.45, -0.55) * CFrame.Angles(math.rad(12), 0, 0),
+		Aim = CFrame.new(0.4, -0.15, -0.9) * CFrame.Angles(math.rad(4), 0, 0),
+		Pivot = Vector3.new(0.5, 0.35, 0),
+		Blade = -25,
+	},
+}
+
+-- Builds the model for an item id. Returns Model with PrimaryPart "Handle" (unanchored).
+function ItemModels.Build(id: string): Model
+	local model = Instance.new("Model")
+	model.Name = id
+	local handle = Instance.new("Part")
+	handle.Name = "Handle"
+	handle.Size = Vector3.new(0.2, 0.2, 0.2)
+	handle.Transparency = 1
+	handle.CanCollide = false
+	handle.CanQuery = false
+	handle.CanTouch = false
+	handle.Massless = true
+	handle.CFrame = CFrame.new()
+	handle.Parent = model
+	model.PrimaryPart = handle
+
+	local b = builderFor(handle, model)
+	local def = DEFS[id]
+	if def then
+		def.Build(b)
+		model:SetAttribute("Hold", def.Hold)
+	elseif GRENADES[id] then
+		local color = CONSUMABLE_COLORS[id]
+		b.Cyl(0.8, 0.5, at(0, 0, -0.3) * CFrame.Angles(math.rad(90), 0, 0), color, Enum.Material.SmoothPlastic)
+		b.Cyl(0.15, 0.3, at(0, 0.45, -0.3) * CFrame.Angles(math.rad(90), 0, 0), STEEL, STEELMAT, 0.2) -- fuse
+		b.Box(Vector3.new(0.1, 0.5, 0.12), at(0.18, 0.2, -0.3), STEEL, STEELMAT) -- spoon
+		b.Cyl(0.04, 0.26, at(-0.2, 0.5, -0.3), STEEL, STEELMAT) -- pin ring
+		b.Box(Vector3.new(0.52, 0.1, 0.52), at(0, 0.05, -0.3), ORANGE)
+		model:SetAttribute("Hold", "Gadget")
+	else
+		-- generic consumable / pouch
+		local color = CONSUMABLE_COLORS[id] or ORANGE
+		b.Ball(Vector3.new(0.7, 0.7, 0.7), at(0, 0, -0.3), color, Enum.Material.SmoothPlastic)
+		b.Box(Vector3.new(0.75, 0.15, 0.75), at(0, 0.2, -0.3), ORANGE)
+		model:SetAttribute("Hold", "Gadget")
+	end
+	local muzzle = Instance.new("Attachment")
+	muzzle.Name = "Muzzle"
+	muzzle.Position = if def then def.Muzzle else Vector3.new(0, 0, -0.8)
+	muzzle.Parent = handle
+	if def and def.Foregrip then
+		local fg = Instance.new("Attachment")
+		fg.Name = "Foregrip"
+		fg.Position = def.Foregrip
+		fg.Parent = handle
+	end
+	return model
+end
+
+return ItemModels

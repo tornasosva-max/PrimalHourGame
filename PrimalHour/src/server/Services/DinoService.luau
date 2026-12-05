@@ -1,0 +1,1736 @@
+-- DinoService: spawning (biome x time-of-day tables, groups, Apex bosses) and AI.
+--
+-- Each dino is a DinoBuilder model whose invisible Root is moved by AlignPosition /
+-- AlignOrientation (server-owned physics, so movement replicates smoothly). Visual parts
+-- are animated procedurally on clients.
+--
+-- AI states: Wander/Graze -> Alerted -> Stalk -> Attack -> Flee/Regroup, plus Charge
+-- (territorial), Return (go home), Retreat (night dinos at dawn), Bait (lured), Sleep.
+
+local CollectionService = game:GetService("CollectionService")
+local PathfindingService = game:GetService("PathfindingService")
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
+local ServerScriptService = game:GetService("ServerScriptService")
+
+local Shared = ReplicatedStorage.Shared
+local DinosConfig = require(Shared.Config.Dinos)
+local SpawnTables = require(Shared.Config.SpawnTables)
+local BiomesConfig = require(Shared.Config.Biomes)
+local DayNightConfig = require(Shared.Config.DayNight)
+local WorldShape = require(Shared.Modules.WorldShape)
+local DinoBuilder = require(Shared.Modules.DinoBuilder)
+local Net = require(Shared.Modules.Net)
+local Signal = require(Shared.Modules.Signal)
+
+local Services = ServerScriptService.Server.Services
+local DamageService = require(Services.DamageService)
+local DayNightService = require(Services.DayNightService)
+local EffectsService = require(Services.EffectsService)
+local MapPinService = require(Services.MapPinService)
+local HazardService = require(Services.HazardService)
+local WeatherService = require(Services.WeatherService)
+
+local Dinos = DinosConfig.List
+
+local DinoService = {}
+DinoService.Spawned = Signal.new() -- (model)
+DinoService.Despawned = Signal.new() -- (model)
+
+export type Dino = {
+	Model: Model,
+	Root: BasePart,
+	Def: any,
+	Species: string,
+	Biome: string,
+	Home: Vector3,
+	State: string,
+	StateSince: number,
+	Target: Player?,
+	Goal: Vector3?,
+	Path: { Vector3 }?,
+	PathIndex: number,
+	PathAt: number,
+	LastAttack: number,
+	LastSpecial: { [string]: number },
+	NextThink: number,
+	Group: { Dino }?,
+	GroupIndex: number,
+	Align: AlignPosition,
+	Orient: AlignOrientation,
+	LastSeenTarget: number,
+	FarSince: number?,
+	Enraged: boolean,
+	BossPhase: number,
+	Altitude: number,
+	Dead: boolean,
+	Owner: Player?, -- set for allied pets
+	AllyTarget: any?,
+	AvoidSide: number?,
+	AvoidUntil: number?,
+	PowerCooldowns: { [string]: number }?, -- BossPowers
+	NextPower: number?,
+	Scripted: boolean?, -- driven by an ultimate (stampede), AI skipped
+}
+
+local dinos: { [Model]: Dino } = {}
+local folder: Folder
+local apexPins: { [Model]: string } = {}
+local heardShots: { { Pos: Vector3, At: number } } = {}
+local rng = Random.new()
+
+local THINK = 0.2
+local SMALL = DinosConfig.SmallSize
+
+local function now(): number
+	return workspace:GetServerTimeNow()
+end
+
+-- World helpers -------------------------------------------------------------------------------------
+
+local groundParams = RaycastParams.new()
+groundParams.FilterType = Enum.RaycastFilterType.Include
+groundParams.IgnoreWater = true
+
+local function groundY(x: number, z: number): number
+	groundParams.FilterDescendantsInstances = { workspace.Terrain }
+	local hit = workspace:Raycast(Vector3.new(x, 600, z), Vector3.new(0, -800, 0), groundParams)
+	return if hit then hit.Position.Y else WorldShape.Height(x, z)
+end
+
+local function isWater(x: number, z: number): boolean
+	return WorldShape.WaterLevel(x, z, WorldShape.Height(x, z)) ~= nil
+end
+
+-- No-spawn zone: the base, its surroundings and the camps.
+local function inOutpost(pos: Vector3): boolean
+	return HazardService.IsInSafeZone(pos) or HazardService.InCamp(pos, 30) or WorldShape.BiomeAt(pos.X, pos.Z) == "Outpost"
+end
+
+local BaseService -- required lazily (BaseService loads after us)
+local function base()
+	BaseService = BaseService or require(Services.BaseService)
+	return BaseService
+end
+
+local losParams = RaycastParams.new()
+losParams.FilterType = Enum.RaycastFilterType.Include
+local function lineOfSight(from: Vector3, to: Vector3): boolean
+	losParams.FilterDescendantsInstances = { workspace.Terrain }
+	return workspace:Raycast(from, to - from, losParams) == nil
+end
+
+local function flat(v: Vector3): Vector3
+	return Vector3.new(v.X, 0, v.Z)
+end
+
+-- Obstacles: collidable world geometry (buildings, rocks, trunks, walls, props).
+local obstacleParams = RaycastParams.new()
+obstacleParams.FilterType = Enum.RaycastFilterType.Include
+obstacleParams.RespectCanCollide = true
+local function worldFolders(): { Instance }
+	local list = {}
+	for _, name in { "World", "Map", "Outpost" } do
+		local f = workspace:FindFirstChild(name)
+		if f then
+			table.insert(list, f)
+		end
+	end
+	return list
+end
+
+-- Keep wild spawns and wander goals off the base hill and its surroundings.
+local BASE_BUFFER = { MinX = -110 - 110, MaxX = 110 + 110, MinZ = 800 - 70, MaxZ = 1000 + 400 }
+local function nearBase(p: Vector3): boolean
+	return p.X > BASE_BUFFER.MinX and p.X < BASE_BUFFER.MaxX and p.Z > BASE_BUFFER.MinZ and p.Z < BASE_BUFFER.MaxZ
+end
+
+-- Flat-enough open ground with nothing built on it.
+local function goodGround(p: Vector3, maxSlope: number): boolean
+	local h = WorldShape.Height(p.X, p.Z)
+	for _, o in { Vector3.new(8, 0, 0), Vector3.new(-8, 0, 0), Vector3.new(0, 0, 8), Vector3.new(0, 0, -8) } do
+		if math.abs(WorldShape.Height(p.X + o.X, p.Z + o.Z) - h) > maxSlope then
+			return false
+		end
+	end
+	obstacleParams.FilterDescendantsInstances = worldFolders()
+	local hit = workspace:Raycast(Vector3.new(p.X, h + 80, p.Z), Vector3.new(0, -78, 0), obstacleParams)
+	return hit == nil
+end
+
+local function charRoot(player: Player): BasePart?
+	local c = player.Character
+	return c and c:FindFirstChild("HumanoidRootPart") :: BasePart?
+end
+
+-- d (optional): the dino asking. Camps are always safe. The main base is safe only while
+-- the gate is shut, unless the dino is already inside the walls.
+local function validTarget(player: Player, d: any?): boolean
+	local c = player.Character
+	local h = c and c:FindFirstChildOfClass("Humanoid")
+	if not c or not h or h.Health <= 0 or c:GetAttribute("Downed") or c:GetAttribute("Dead") then
+		return false
+	end
+	-- dino players (Guardian or Rogue) are fair game for wild dinos: predators hunt them and
+	-- anything they bite bites back
+	if c:GetAttribute("IsDino") then
+		return (c:GetAttribute("Health") or 0) > 0 and not (d and d.Owner == player)
+	end
+	if player:GetAttribute("InCamp") then
+		return false
+	end
+	if player:GetAttribute("InMainBase") then
+		local dinoInside = d ~= nil and d.Root ~= nil and HazardService.InMainBase(d.Root.Position)
+		if not dinoInside and not base().IsGateOpen() then
+			return false
+		end
+		-- with the gate open, only dinos fairly close to the base notice you inside
+		if not dinoInside and d ~= nil and d.Root ~= nil and (d.Root.Position - base().GateOutside()).Magnitude > 160 then
+			return false
+		end
+	end
+	return true
+end
+
+local function smokeCovers(pos: Vector3): boolean
+	for _, cloud in CollectionService:GetTagged("SmokeCloud") do
+		if cloud:IsA("BasePart") and (cloud.Position - pos).Magnitude < (cloud:GetAttribute("Radius") or 10) then
+			return true
+		end
+	end
+	return false
+end
+
+-- Status -----------------------------------------------------------------------------------------------
+
+local function status(d: Dino, attr: string): boolean
+	return (d.Model:GetAttribute(attr) or 0) > now()
+end
+
+local function speedFactor(d: Dino): number
+	local f = 1
+	if status(d, "SlowUntil") then
+		f *= d.Model:GetAttribute("SlowFactor") or 1
+	end
+	if d.Enraged then
+		f *= 1.3
+	end
+	if d.BossPhase >= 2 then
+		f *= 1.15
+	end
+	f *= d.Model:GetAttribute("SpeedMult") or 1
+	return f
+end
+
+local function immobile(d: Dino): boolean
+	return status(d, "SleepingUntil") or status(d, "StunnedUntil") or status(d, "RootedUntil") or status(d, "EncasedUntil") or status(d, "StaggerUntil")
+end
+
+-- Movement ----------------------------------------------------------------------------------------------
+
+local function setState(d: Dino, state: string)
+	if d.State ~= state then
+		d.State = state
+		d.StateSince = os.clock()
+		d.Path = nil
+		d.Model:SetAttribute("State", state)
+	end
+end
+
+local function hoverY(d: Dino, x: number, z: number): number
+	local g = groundY(x, z)
+	if d.Def.Aquatic then
+		local water = WorldShape.WaterLevel(x, z, WorldShape.Height(x, z))
+		if water then
+			return water - 0.4 + (d.Model:GetAttribute("HipHeight") or 2) * 0.3
+		end
+	end
+	if d.Def.Flyer then
+		return g + d.Altitude
+	end
+	return g + (d.Model:GetAttribute("HipHeight") or 3)
+end
+
+-- Request a path when the straight line crosses steep terrain (cliffs, mesas).
+local function needsPath(from: Vector3, to: Vector3): boolean
+	local steps = math.clamp(math.floor((to - from).Magnitude / 12), 2, 12)
+	local last = WorldShape.Height(from.X, from.Z)
+	for i = 1, steps do
+		local p = from:Lerp(to, i / steps)
+		local h = WorldShape.Height(p.X, p.Z)
+		if math.abs(h - last) > 9 then
+			return true
+		end
+		last = h
+	end
+	return false
+end
+
+local function computePath(d: Dino, to: Vector3)
+	if os.clock() - d.PathAt < 3 then
+		return
+	end
+	d.PathAt = os.clock()
+	task.spawn(function()
+		local size = d.Model:GetAttribute("Size") or 4
+		local path = PathfindingService:CreatePath({
+			AgentRadius = math.clamp(size * 0.3, 2, 12),
+			AgentHeight = math.clamp(size * 0.6, 4, 30),
+			AgentCanJump = false,
+			WaypointSpacing = 12,
+		})
+		local ok = pcall(function()
+			path:ComputeAsync(d.Root.Position, to)
+		end)
+		if ok and path.Status == Enum.PathStatus.Success and dinos[d.Model] then
+			local points = {}
+			for _, wp in path:GetWaypoints() do
+				table.insert(points, wp.Position)
+			end
+			d.Path = points
+			d.PathIndex = 2
+		end
+	end)
+end
+
+local function bodyRadius(d: Dino): number
+	local s = d.Model:GetAttribute("Size") or 4
+	local form = d.Def.Form
+	if form == "Sauropod" then
+		return s * 0.35
+	end
+	return s * 0.45
+end
+
+-- Push away from other ground dinos that are too close. Returns a flat vector (0..~1.5).
+local function separation(d: Dino): Vector3
+	local pos = d.Root.Position
+	local r = bodyRadius(d)
+	local push = Vector3.zero
+	for _, other in dinos do
+		if other ~= d and not other.Dead and not other.Def.Flyer and other.Root then
+			local off = flat(pos - other.Root.Position)
+			local need = r + bodyRadius(other)
+			local dist = off.Magnitude
+			if dist < need then
+				local away = if dist > 0.05 then off.Unit else Vector3.new(math.cos(d.GroupIndex), 0, math.sin(d.GroupIndex))
+				push += away * (1 - dist / need)
+			end
+		end
+	end
+	return push
+end
+
+-- Find a clear heading near `dir` for a step of `len`. Returns nil if boxed in.
+local function steer(d: Dino, dir: Vector3, len: number): Vector3?
+	local pos = d.Root.Position
+	local hip = d.Model:GetAttribute("HipHeight") or 3
+	local radius = bodyRadius(d) * 0.8
+	local ground = WorldShape.Height(pos.X, pos.Z)
+	local origin = Vector3.new(pos.X, math.max(ground + math.clamp(hip * 0.45, 1.6, 9), pos.Y - hip + 1.6), pos.Z)
+	obstacleParams.FilterDescendantsInstances = worldFolders()
+	local reach = radius + len + 1
+	local side = d.AvoidSide or 1
+	for _, deg in { 0, 30, -30, 60, -60, 95, -95, 135, -135 } do
+		local a = math.rad(deg * side)
+		local c, s = math.cos(a), math.sin(a)
+		local v = Vector3.new(dir.X * c - dir.Z * s, 0, dir.X * s + dir.Z * c)
+		local hit = workspace:Raycast(origin, v * reach, obstacleParams)
+		-- low walls/rocks a big dino can step over don't count
+		if hit and hit.Instance and (hit.Instance.Position.Y + hit.Instance.Size.Y * 0.5) < ground + hip * 0.35 then
+			hit = nil
+		end
+		if not hit then
+			if deg ~= 0 then
+				d.AvoidUntil = os.clock() + 1.2
+			elseif (d.AvoidUntil or 0) < os.clock() then
+				d.AvoidSide = if rng:NextNumber() < 0.5 then 1 else -1
+			end
+			return v
+		end
+	end
+	return nil
+end
+
+-- Move toward a point at the given speed. Returns horizontal distance remaining.
+local function moveTo(d: Dino, goal: Vector3, speed: number): number
+	local pos = d.Root.Position
+	local target = goal
+	-- Getting into / out of the main base means going through the gate.
+	local insideNow = HazardService.InMainBase(pos)
+	local goalInside = HazardService.InMainBase(goal)
+	local routed = false
+	if insideNow ~= goalInside and not d.Def.Flyer then
+		local B = base()
+		local outPt, inPt = B.GateOutside(), B.GateInside()
+		local open = B.IsGateOpen()
+		if insideNow then
+			if not open then
+				-- trapped inside: stay in the yard
+				goal = Vector3.new(math.clamp(goal.X, -95, 95), goal.Y, math.clamp(goal.Z, 815, 985))
+				target = goal
+			elseif B.InGatePassage(pos) or pos.Z < inPt.Z - 2 then
+				target = outPt
+			elseif (flat(inPt) - flat(pos)).Magnitude > 5 then
+				target = inPt
+			else
+				target = outPt
+			end
+		else
+			local gateX = outPt.X
+			local o = require(Shared.Config.World).Outpost
+			if pos.Z > o.Max.Y and math.abs(pos.X) < o.Max.X + 15 then
+				target = Vector3.new(if pos.X >= gateX then o.Max.X + 18 else o.Min.X - 18, pos.Y, o.Max.Y + 15) -- behind: round the back corner
+			elseif pos.Z > o.Min.Y - 10 and math.abs(pos.X) > o.Max.X - 2 then
+				target = Vector3.new(if pos.X >= gateX then o.Max.X + 18 else o.Min.X - 18, pos.Y, o.Min.Y - 20) -- beside: round the front corner
+			elseif B.InGatePassage(pos) then
+				target = if open then inPt else outPt
+			elseif (flat(outPt) - flat(pos)).Magnitude > 5 then
+				target = outPt + (if open then Vector3.zero else Vector3.new(d.GroupIndex * 4 - 6, 0, -10))
+			else
+				target = if open then inPt else outPt
+			end
+			if not open then
+				goal = target -- locked out: wait in front of the gate
+			end
+		end
+		routed = true
+		d.Path = nil
+	end
+	if not routed and d.Path and d.PathIndex <= #d.Path then
+		target = d.Path[d.PathIndex]
+		if (flat(target) - flat(pos)).Magnitude < 6 then
+			d.PathIndex += 1
+		end
+	elseif not routed and not d.Def.Flyer and (flat(goal) - flat(pos)).Magnitude > 40 and needsPath(pos, goal) then
+		computePath(d, goal)
+	end
+	local to = flat(target) - flat(pos)
+	local dist = (flat(goal) - flat(pos)).Magnitude
+	if to.Magnitude < 0.5 then
+		d.Align.MaxVelocity = 0.01
+		return dist
+	end
+	local dir = to.Unit
+	if not d.Def.Flyer then
+		-- spread out from packmates so the herd doesn't merge into one blob
+		local push = separation(d)
+		if push.Magnitude > 0 then
+			local mixed = dir + push * 1.4
+			if mixed.Magnitude > 0.05 then
+				dir = mixed.Unit
+			end
+		end
+		-- steer around buildings, rocks and trees instead of walking through them
+		local free = steer(d, dir, math.min(to.Magnitude, speed * 0.6))
+		if not free then
+			d.Goal = nil
+			d.Path = nil
+			d.Align.MaxVelocity = 0.01
+			return dist
+		end
+		dir = free
+	end
+	local step = dir * math.min(to.Magnitude, speed * 0.6)
+	local nextPos = pos + step
+	-- Land dinos avoid water; aquatic dinos stay in it.
+	if not d.Def.Flyer then
+		local wet = isWater(nextPos.X, nextPos.Z)
+		if (d.Def.Aquatic and not wet and not d.Target) or (not d.Def.Aquatic and wet and d.State ~= "Attack") then
+			d.Goal = nil
+			d.Align.MaxVelocity = 0.01
+			return dist
+		end
+	end
+	-- walls: only through the open gate; camps: never (pets go anywhere)
+	if not d.Owner and not base().CanCross(pos, nextPos) then
+		if HazardService.InCamp(nextPos, 2) then
+			d.Goal = nil
+			setState(d, "Return")
+		end
+		d.Align.MaxVelocity = 0.01
+		return dist
+	end
+	d.Align.Position = Vector3.new(nextPos.X, hoverY(d, nextPos.X, nextPos.Z), nextPos.Z)
+	d.Align.MaxVelocity = speed * speedFactor(d)
+	d.Orient.CFrame = CFrame.lookAt(Vector3.zero, dir)
+	return dist
+end
+
+local function stop(d: Dino)
+	local pos = d.Root.Position
+	if not d.Def.Flyer then
+		-- standing still but overlapping a packmate: shuffle apart
+		local push = separation(d)
+		if push.Magnitude > 0.08 then
+			local free = steer(d, push.Unit, 2)
+			if free then
+				local p = pos + free * 2
+				d.Align.Position = Vector3.new(p.X, hoverY(d, p.X, p.Z), p.Z)
+				d.Align.MaxVelocity = math.max(3, d.Def.Speed.Walk * 0.5)
+				return
+			end
+		end
+	end
+	d.Align.Position = Vector3.new(pos.X, hoverY(d, pos.X, pos.Z), pos.Z)
+	d.Align.MaxVelocity = 0.01
+end
+
+local function face(d: Dino, at: Vector3)
+	local dir = flat(at - d.Root.Position)
+	if dir.Magnitude > 0.1 then
+		d.Orient.CFrame = CFrame.lookAt(Vector3.zero, dir.Unit)
+	end
+end
+
+-- Perception --------------------------------------------------------------------------------------------
+
+local function detectionRange(d: Dino, player: Player): number
+	local range = d.Def.Sight
+	local phase = DayNightService.GetPhase()
+	local weather = WeatherService.Get(d.Biome)
+	local vis = (DayNightConfig.Weather.Types[weather] or {}).VisibilityMultiplier or 1
+	range *= vis
+	if phase == "Night" and not (d.Def.Times and table.find(d.Def.Times, "Night")) then
+		range *= 0.6 -- day dinos see poorly at night
+	end
+	local c = player.Character
+	if c and (c:GetAttribute("ScentMaskUntil") or 0) > now() then
+		range *= 0.35
+	end
+	if c and (c:GetAttribute("StealthUntil") or 0) > now() then
+		range *= 0.4
+	end
+	if c and (c:GetAttribute("VanishUntil") or 0) > now() then
+		return 0
+	end
+	if c then
+		range *= 1 - math.clamp(c:GetAttribute("Stealth") or 0, 0, 0.6)
+	end
+	return range
+end
+
+-- Returns the best visible/heard player, or nil.
+local function perceive(d: Dino): Player?
+	local pos = d.Root.Position
+	local best, bestDist = nil, math.huge
+	local hearing = DayNightService.GetHearingMultiplier()
+	for _, player in Players:GetPlayers() do
+		if validTarget(player, d) then
+			local root = charRoot(player)
+			if root then
+				local dist = (root.Position - pos).Magnitude
+				local range = detectionRange(d, player)
+				local seen = dist < range and not smokeCovers(root.Position) and lineOfSight(pos + Vector3.new(0, 2, 0), root.Position)
+				local sprinting = root.AssemblyLinearVelocity.Magnitude > 20
+				local heard = sprinting and dist < range * 0.5 * hearing
+				local touching = dist < 12 and range > 0
+				if (seen or heard or touching) and dist < bestDist then
+					best, bestDist = player, dist
+				end
+			end
+		end
+	end
+	-- gunshots
+	if not best then
+		for i = #heardShots, 1, -1 do
+			local shot = heardShots[i]
+			if now() - shot.At > 2 then
+				table.remove(heardShots, i)
+			elseif (shot.Pos - pos).Magnitude < 160 * hearing then
+				d.Goal = shot.Pos
+				d.Model:SetAttribute("AlertedAt", now())
+			end
+		end
+	end
+	return best
+end
+
+-- Combat ------------------------------------------------------------------------------------------------
+
+local function damagePlayer(d: Dino, player: Player, amount: number)
+	local c = player.Character
+	local h = c and c:FindFirstChildOfClass("Humanoid")
+	if not h or h.Health <= 0 then
+		return
+	end
+	if d.Enraged then
+		amount *= 1.5
+	end
+	-- a player dino: its health lives in the Health attribute (DamageService handles resist)
+	if c:GetAttribute("IsDino") then
+		if d.BossPhase >= 2 then
+			amount *= 1.25
+		end
+		amount *= 1 + ((d.Model:GetAttribute("Power") or 1) - 1) * 0.6
+		c:SetAttribute("LastHitBy", d.Def.DisplayName)
+		DamageService.Apply(c, amount * 1.1, { Kind = "DinoBite", Zone = "Body" })
+		Net.Get("PlayerHit"):FireClient(player, d.Root.Position, amount, d.Model:GetAttribute("Size") or d.Def.Size)
+		return
+	end
+	if d.BossPhase >= 2 then
+		amount *= 1.25
+	end
+	-- biome power bites harder, but less than 1:1 (Fracture x1.6 instead of x2)
+	amount *= 1 + ((d.Model:GetAttribute("Power") or 1) - 1) * 0.6
+	-- Riders: the vehicle soaks the hit, and big dinos can flip it
+	local seat = h.SeatPart
+	local vehicle = seat and seat.Parent
+	if vehicle and vehicle:IsA("Model") and vehicle:GetAttribute("VehicleId") and not vehicle:GetAttribute("Wrecked") then
+		local VehicleService = require(Services.VehicleService)
+		local flip = d.Def.Size >= require(Shared.Config.Vehicles).FlipDamageThreshold
+		VehicleService.Damage(vehicle, amount * 2.5, if flip then d.Root.Position else nil, if flip then 25 else nil)
+		amount *= 0.25
+	end
+	-- class perks / Fortitude ultimate
+	local reduction = c:GetAttribute("DamageReduction") or 0
+	if (c:GetAttribute("FortitudeUntil") or 0) > now() then
+		reduction = math.max(reduction, c:GetAttribute("FortitudeAmount") or 0)
+	end
+	amount *= 1 - math.clamp(reduction, 0, 0.8)
+	c:SetAttribute("LastHitBy", d.Def.DisplayName)
+	h:TakeDamage(amount)
+	-- hit feedback on the victim's screen (flash, shake, knockback away from the dino)
+	if amount > 0.5 then
+		Net.Get("PlayerHit"):FireClient(player, d.Root.Position, amount, d.Model:GetAttribute("Size") or d.Def.Size)
+	end
+end
+
+local function tryAttack(d: Dino, player: Player): boolean
+	local root = charRoot(player)
+	if not root then
+		return false
+	end
+	local reach = d.Def.AttackRange + (d.Model:GetAttribute("Size") or 4) * 0.35
+	local dist = (root.Position - d.Root.Position).Magnitude
+	if dist > reach or os.clock() - d.LastAttack < d.Def.AttackCooldown or status(d, "StunnedUntil") then
+		return false
+	end
+	d.LastAttack = os.clock()
+	-- vary the move so fights don't look like the same bite over and over (DinoClient poses)
+	local look = d.Def.Look or {}
+	local style = "Bite"
+	local roll = rng:NextNumber()
+	if look.Club and roll < 0.5 then
+		style = "TailWhip"
+	elseif (look.Horns or look.Dome) and roll < 0.6 then
+		style = "Headbutt"
+	elseif d.Def.Form == "Biped" and not look.BigHead and roll < 0.4 then
+		style = "Swipe"
+	elseif (d.Model:GetAttribute("Size") or d.Def.Size) >= 14 and roll < 0.22 then
+		style = "TailWhip"
+	end
+	d.Model:SetAttribute("AttackStyle", style)
+	d.Model:SetAttribute("AttackAt", now())
+	face(d, root.Position)
+	task.delay(0.3, function()
+		local r = charRoot(player)
+		if r and dinos[d.Model] and not d.Dead and (r.Position - d.Root.Position).Magnitude <= reach + 3 then
+			damagePlayer(d, player, d.Def.Damage)
+			if d.Def.Size >= 12 then
+				EffectsService.ShakeAt(r.Position, 0.35, 40)
+			end
+		end
+	end)
+	return true
+end
+
+-- Special abilities (spit, breath, roar, stomp, tail sweep, mimic)
+local function special(d: Dino, name: string, cooldown: number): boolean
+	local last = d.LastSpecial[name] or 0
+	if os.clock() - last < cooldown then
+		return false
+	end
+	d.LastSpecial[name] = os.clock()
+	return true
+end
+
+local function coneHits(d: Dino, range: number, angle: number): { Player }
+	local out = {}
+	local look = d.Root.CFrame.LookVector
+	for _, p in Players:GetPlayers() do
+		local r = charRoot(p)
+		if r and validTarget(p, d) then
+			local to = r.Position - d.Root.Position
+			if to.Magnitude < range and math.deg(math.acos(math.clamp(flat(to).Unit:Dot(flat(look).Unit), -1, 1))) < angle / 2 then
+				table.insert(out, p)
+			end
+		end
+	end
+	return out
+end
+
+local function useAbilities(d: Dino, player: Player, dist: number)
+	local def = d.Def
+	if status(d, "StunnedUntil") then
+		return
+	end
+	if def.Spit and dist < def.Spit.Range and dist > def.AttackRange + 2 and special(d, "Spit", def.Spit.Cooldown) then
+		local r = charRoot(player)
+		if r then
+			face(d, r.Position)
+			d.Model:SetAttribute("AttackAt", now())
+			Net.Get("ItemFx"):FireAllClients("Spit", d.Root.Position, { To = r.Position })
+			task.delay(0.4, function()
+				damagePlayer(d, player, def.Spit.Damage)
+				Net.Get("ItemFx"):FireClient(player, "Blind", r.Position, { Duration = def.Spit.Blind })
+			end)
+		end
+	end
+	if def.Breath and dist < def.Breath.Range and special(d, "Breath", def.Breath.Cooldown) then
+		local r = charRoot(player)
+		if r then
+			face(d, r.Position)
+			Net.Get("ItemFx"):FireAllClients("Breath", d.Root.Position, { Model = d.Model, Duration = def.Breath.Duration, Range = def.Breath.Range })
+			task.spawn(function()
+				local t = 0
+				while t < def.Breath.Duration and dinos[d.Model] and not d.Dead do
+					for _, p in coneHits(d, def.Breath.Range, def.Breath.Angle) do
+						damagePlayer(d, p, def.Breath.Dps * 0.25)
+					end
+					task.wait(0.25)
+					t += 0.25
+				end
+			end)
+		end
+	end
+	if def.Roar and special(d, "Roar", def.Roar.Cooldown) then
+		d.Model:SetAttribute("RoarAt", now())
+		EffectsService.ShakeAt(d.Root.Position, 0.9, def.Roar.Radius * 2)
+		for _, p in Players:GetPlayers() do
+			local r = charRoot(p)
+			if r and (r.Position - d.Root.Position).Magnitude < def.Roar.Radius then
+				Net.Get("ItemFx"):FireClient(p, "Stun", r.Position, { Duration = def.Roar.Stun })
+			end
+		end
+	end
+	if def.TailSweep and dist < def.TailSweep.Radius and special(d, "TailSweep", def.TailSweep.Cooldown) then
+		d.Model:SetAttribute("SweepAt", now())
+		task.delay(0.5, function()
+			for _, p in Players:GetPlayers() do
+				local r = charRoot(p)
+				if r and validTarget(p, d) and (r.Position - d.Root.Position).Magnitude < def.TailSweep.Radius then
+					damagePlayer(d, p, def.TailSweep.Damage)
+				end
+			end
+		end)
+	end
+	if def.Stomp and dist < def.Stomp.Radius and special(d, "Stomp", def.Stomp.Cooldown) then
+		d.Model:SetAttribute("StompAt", now())
+		task.delay(0.8, function()
+			EffectsService.ShakeAt(d.Root.Position, 1, def.Stomp.Radius * 3)
+			Net.Get("ItemFx"):FireAllClients("Stomp", d.Root.Position - Vector3.new(0, d.Model:GetAttribute("HipHeight") or 0, 0), { Radius = def.Stomp.Radius })
+			for _, p in Players:GetPlayers() do
+				local r = charRoot(p)
+				if r and validTarget(p, d) and (r.Position - d.Root.Position).Magnitude < def.Stomp.Radius then
+					damagePlayer(d, p, def.Stomp.Damage)
+				end
+			end
+		end)
+	end
+	if def.Mimic and dist < 70 and dist > 25 and special(d, "Mimic", 20) then
+		local names = {}
+		for _, p in Players:GetPlayers() do
+			if p ~= player then
+				table.insert(names, p.DisplayName)
+			end
+		end
+		local who = names[rng:NextInteger(1, math.max(1, #names))] or "Ranger"
+		Net.Get("Notify"):FireClient(player, { Kind = "Danger", Text = `{who}: "...over here... help me..."` })
+	end
+end
+
+-- Boss powers (BossPowers module): the hooks it needs into this service.
+local BossPowers = require(Services.BossPowers)
+local bossApi: BossPowers.Api = {
+	Hit = function(d, p, amount)
+		-- powers are tuned as final damage: undo the Power multiplier damagePlayer adds
+		local power = 1 + ((d.Model:GetAttribute("Power") or 1) - 1) * 0.6
+		damagePlayer(d, p, amount / power)
+	end,
+	Root = charRoot,
+	Valid = validTarget,
+	GroundY = groundY,
+	Spawn = function(species, position, opts)
+		return DinoService.Spawn(species, position, opts)
+	end,
+	Despawn = function(model)
+		DinoService.Despawn(model)
+	end,
+	Shake = function(position, intensity, radius)
+		EffectsService.ShakeAt(position, intensity, radius)
+	end,
+	Stun = function(p, seconds)
+		local r = charRoot(p)
+		Net.Get("ItemFx"):FireClient(p, "Stun", if r then r.Position else Vector3.zero, { Duration = seconds })
+	end,
+	Blind = function(p, seconds)
+		local r = charRoot(p)
+		Net.Get("ItemFx"):FireClient(p, "Blind", if r then r.Position else Vector3.zero, { Duration = seconds })
+	end,
+	Knock = function(p, velocity)
+		Net.Get("ItemFx"):FireClient(p, "Knock", Vector3.zero, { Velocity = velocity })
+	end,
+	Alive = function(d)
+		return dinos[d.Model] ~= nil and not d.Dead and (d.Model:GetAttribute("Health") or 0) > 0
+	end,
+}
+
+-- Behaviours -------------------------------------------------------------------------------------------
+
+local function wander(d: Dino)
+	if not d.Goal or (flat(d.Goal) - flat(d.Root.Position)).Magnitude < 6 or os.clock() - d.StateSince > 25 then
+		for _ = 1, 10 do
+			local radius = if d.Def.Flyer then 120 else 60
+			local a = rng:NextNumber(0, math.pi * 2)
+			local p = d.Home + Vector3.new(math.cos(a), 0, math.sin(a)) * rng:NextNumber(10, radius)
+			local wet = isWater(p.X, p.Z)
+			local okGround = d.Def.Flyer or d.Def.Aquatic or d.Owner or (not nearBase(p) and goodGround(p, 9))
+			if (d.Def.Aquatic == true) == wet and not inOutpost(p) and okGround then
+				d.Goal = p
+				break
+			end
+		end
+		d.StateSince = os.clock()
+	end
+	if d.Goal then
+		-- graze: pause now and then
+		if not d.Def.Flyer and (os.clock() % 12) < 3 then
+			stop(d)
+			d.Model:SetAttribute("Grazing", true)
+		else
+			d.Model:SetAttribute("Grazing", false)
+			moveTo(d, d.Goal, d.Def.Speed.Walk)
+		end
+	end
+end
+
+local function flee(d: Dino, from: Vector3)
+	local away = flat(d.Root.Position - from)
+	if away.Magnitude < 0.1 then
+		away = Vector3.new(1, 0, 0)
+	end
+	moveTo(d, d.Root.Position + away.Unit * 40, d.Def.Speed.Run)
+end
+
+-- Stampede: when one herd member is hurt, the whole herd flees.
+local function alertGroup(d: Dino, state: string, target: Player?)
+	if d.Group then
+		for _, other in d.Group do
+			if other ~= d and not other.Dead and dinos[other.Model] then
+				other.Target = target or other.Target
+				setState(other, state)
+			end
+		end
+	end
+end
+
+local function nearestBait(d: Dino): Instance?
+	if d.Def.Diet ~= "Carnivore" and d.Def.Diet ~= "Piscivore" then
+		return nil
+	end
+	for _, tag in { "Bait", "Lure" } do
+		for _, b in CollectionService:GetTagged(tag) do
+			if b:IsA("BasePart") and (b:GetAttribute("Until") or 0) > now() and (b:GetAttribute("Attracts") == nil or b:GetAttribute("Attracts") == "Carnivore") then
+				if (b.Position - d.Root.Position).Magnitude < (b:GetAttribute("Radius") or 100) then
+					return b
+				end
+			end
+		end
+	end
+	return nil
+end
+
+local function calmed(d: Dino): boolean
+	if d.Def.Diet ~= "Herbivore" then
+		return false
+	end
+	for _, b in CollectionService:GetTagged("Bait") do
+		if b:IsA("BasePart") and b:GetAttribute("Calms") == "Herbivore" and (b.Position - d.Root.Position).Magnitude < (b:GetAttribute("Radius") or 60) then
+			return true
+		end
+	end
+	return false
+end
+
+-- Ally pets (Beastmaster companion, Wrangler tames, summoned packs) --------------------------------
+
+local function allyThink(d: Dino)
+	local owner = d.Owner :: Player
+	local root = owner.Parent and charRoot(owner)
+	if not root then
+		stop(d)
+		return
+	end
+	local model = d.Model
+	-- Pets of a dino player (Pack Call) hunt Rangers instead of dinos
+	local ownerChar = owner.Character
+	-- a Rogue dino player's pack hunts Rangers; a Guardian's pack fights wild dinos like normal pets
+	if ownerChar and ownerChar:GetAttribute("IsDino") and ownerChar:GetAttribute("DinoSide") ~= "Good" then
+		local best, bestDist = nil, 60
+		for _, p in Players:GetPlayers() do
+			local r = charRoot(p)
+			if p ~= owner and r and validTarget(p, d) then
+				local dist = (r.Position - d.Root.Position).Magnitude
+				if dist < bestDist then
+					best, bestDist = p, dist
+				end
+			end
+		end
+		if best then
+			local r = charRoot(best) :: BasePart
+			moveTo(d, r.Position, d.Def.Speed.Run)
+			if bestDist < d.Def.AttackRange + 3 and os.clock() - d.LastAttack > 1.4 then
+				d.LastAttack = os.clock()
+				model:SetAttribute("AttackAt", now())
+				local h = best.Character and best.Character:FindFirstChildOfClass("Humanoid")
+				if h then
+					best.Character:SetAttribute("LastHitBy", `{owner.DisplayName}'s pack`)
+					h:TakeDamage(model:GetAttribute("PetDamage") or 8)
+				end
+			end
+			return
+		end
+	end
+	-- pick a target: whatever is hunting the owner, or what the owner is shooting
+	local target: Dino? = d.AllyTarget
+	if target and (target.Dead or not dinos[target.Model] or (target.Root.Position - root.Position).Magnitude > 70) then
+		target = nil
+	end
+	if not target then
+		local best, bestDist = nil, 55
+		local t = now()
+		for _, other in dinos do
+			if not other.Owner and not other.Dead then
+				local dist = (other.Root.Position - root.Position).Magnitude
+				local engaged = other.Target == owner or (other.Model:GetAttribute("LastAttacker") == owner.UserId and (other.Model:GetAttribute("AlertedAt") or 0) > t - 8)
+				if engaged and dist < bestDist then
+					best, bestDist = other, dist
+				end
+			end
+		end
+		target = best
+	end
+	d.AllyTarget = target
+	if target then
+		local dist = moveTo(d, target.Root.Position, d.Def.Speed.Run * 1.1)
+		local reach = d.Def.AttackRange + (target.Model:GetAttribute("Size") or 4) * 0.5 + (model:GetAttribute("Size") or 3) * 0.3
+		if dist <= reach and os.clock() - d.LastAttack > 1.1 then
+			d.LastAttack = os.clock()
+			model:SetAttribute("AttackAt", now())
+			face(d, target.Root.Position)
+			local dmg = (model:GetAttribute("PetDamage") or 10) * (model:GetAttribute("PetDamageMult") or 1) * (1 + (owner:GetAttribute("PerkPetDamage") or 0))
+			local dealt = DamageService.Apply(target.Model, dmg, { Player = owner, Kind = "Pet", Weapon = "Pet" })
+			local c = owner.Character
+			if c and (c:GetAttribute("FeralLinkUntil") or 0) > now() then
+				local h = c:FindFirstChildOfClass("Humanoid")
+				if h and h.Health > 0 then
+					h.Health = math.min(h.MaxHealth, h.Health + dealt * 0.3)
+				end
+			end
+		end
+		return
+	end
+	-- follow, slightly behind and to the side
+	local side = if d.GroupIndex % 2 == 0 then -1 else 1
+	local goal = root.Position - root.CFrame.LookVector * 6 + root.CFrame.RightVector * side * (4 + d.GroupIndex * 2)
+	local dist = (flat(goal) - flat(d.Root.Position)).Magnitude
+	if dist > 60 then
+		d.Model:PivotTo(CFrame.new(goal + Vector3.new(0, hoverY(d, goal.X, goal.Z) - goal.Y, 0)))
+	elseif dist > 4 then
+		moveTo(d, goal, if dist > 20 then d.Def.Speed.Run else d.Def.Speed.Walk * 1.3)
+	else
+		stop(d)
+		face(d, d.Root.Position + root.CFrame.LookVector)
+	end
+end
+
+local function think(d: Dino)
+	local model = d.Model
+	if d.Dead or d.Scripted then
+		return
+	end
+	if d.Owner then
+		allyThink(d)
+		return
+	end
+	if model:GetAttribute("Health") <= 0 then
+		return
+	end
+	-- Boss phases
+	if d.Def.Phases then
+		local frac = model:GetAttribute("Health") / model:GetAttribute("MaxHealth")
+		local phase = 1
+		for i, threshold in d.Def.Phases do
+			if frac <= threshold then
+				phase = i + 1
+			end
+		end
+		if phase > d.BossPhase then
+			d.BossPhase = phase
+			model:SetAttribute("BossPhase", phase)
+			d.LastSpecial.Roar = 0 -- roar on phase change
+		end
+	end
+	if immobile(d) then
+		stop(d)
+		return
+	end
+	-- Getting shot always gets a reaction, however far away the shooter is.
+	local hurtAt = model:GetAttribute("HurtAt") or 0
+	local hurtRecently = hurtAt > now() - 2 and model:GetAttribute("LastAttacker")
+	local provoked = hurtAt > now() - 15
+	if hurtRecently then
+		local attacker = Players:GetPlayerByUserId(model:GetAttribute("LastAttacker"))
+		if attacker and validTarget(attacker, d) then
+			if not d.Target or not validTarget(d.Target, d) or not charRoot(d.Target) then
+				d.Target = attacker
+			end
+			if d.Target == attacker then
+				d.LastSeenTarget = os.clock()
+			end
+		end
+		if d.State == "Charge" or d.State == "Flee" then
+			d.StateSince = os.clock() -- keep charging / running while the hits keep coming
+		end
+	end
+
+	-- Night dinos retreat at dawn
+	if d.State ~= "Retreat" and not table.find(d.Def.Times, DayNightService.GetPhase()) and d.Def.Danger ~= "Apex" and DayNightService.GetPhase() == "Dawn" then
+		setState(d, "Retreat")
+	end
+	if d.State == "Retreat" then
+		local p = d.Root.Position
+		local away = flat(p - Vector3.new(0, 0, 900))
+		moveTo(d, p + away.Unit * 60, d.Def.Speed.Run * 0.7)
+		if os.clock() - d.StateSince > 15 then
+			DinoService.Despawn(model)
+		end
+		return
+	end
+
+	if status(d, "ScaredUntil") then
+		flee(d, d.Target and charRoot(d.Target) and charRoot(d.Target).Position or d.Root.Position + d.Root.CFrame.LookVector)
+		return
+	end
+
+	-- night bosses always hunt like Apex predators, whatever species they're built on
+	local danger = if model:GetAttribute("Boss") then "Apex" else d.Def.Danger
+	local bait = nearestBait(d)
+	if bait and not hurtRecently then
+		local dist = moveTo(d, (bait :: BasePart).Position, d.Def.Speed.Run * 0.8)
+		if dist < 6 then
+			stop(d)
+		end
+		return
+	end
+
+	if danger == "Docile" then
+		local seen = perceive(d)
+		if hurtRecently or (seen and charRoot(seen) and (charRoot(seen).Position - d.Root.Position).Magnitude < 25) then
+			d.Target = d.Target or seen
+			if d.State ~= "Flee" then
+				setState(d, "Flee")
+				alertGroup(d, "Flee", d.Target)
+			end
+		end
+		if d.State == "Flee" then
+			local r = d.Target and charRoot(d.Target)
+			flee(d, if r then r.Position else d.Root.Position + d.Root.CFrame.LookVector)
+			if os.clock() - d.StateSince > 7 then
+				d.Target = nil
+				setState(d, "Wander")
+				d.Home = d.Root.Position
+			end
+		else
+			wander(d)
+		end
+		return
+	end
+
+	if calmed(d) and not hurtRecently then
+		wander(d)
+		return
+	end
+
+	-- Territorial: charge intruders, then go home
+	if danger == "Territorial" then
+		local territory = d.Def.Territory or 30
+		if d.State ~= "Charge" then
+			local seen = perceive(d)
+			local r = seen and charRoot(seen)
+			if hurtRecently or (r and (r.Position - d.Home).Magnitude < territory) then
+				d.Target = d.Target or seen
+				setState(d, "Charge")
+				alertGroup(d, "Charge", d.Target)
+			end
+		end
+		if d.State == "Charge" then
+			local r = d.Target and validTarget(d.Target, d) and charRoot(d.Target)
+			local leash = if provoked then math.max(territory * 2.5, d.Def.Sight * 4, 260) else territory * 2.5
+			if not r or (r.Position - d.Home).Magnitude > leash or os.clock() - d.StateSince > (if provoked then 22 else 14) then
+				d.Target = nil
+				setState(d, "Return")
+			else
+				moveTo(d, r.Position, d.Def.Speed.Run)
+				tryAttack(d, d.Target :: Player)
+			end
+		elseif d.State == "Return" then
+			if moveTo(d, d.Home, d.Def.Speed.Walk) < 8 then
+				setState(d, "Wander")
+			end
+		else
+			wander(d)
+		end
+		return
+	end
+
+	-- Predators, Mutants, Apex
+	local target = d.Target
+	if target and (not validTarget(target, d) or not charRoot(target)) then
+		target = nil
+		d.Target = nil
+	end
+	if not target then
+		local seen = perceive(d)
+		if seen then
+			d.Target = seen
+			target = seen
+			d.LastSeenTarget = os.clock()
+			setState(d, if danger == "Apex" then "Attack" else "Stalk")
+			alertGroup(d, "Stalk", seen)
+		end
+	end
+	if not target then
+		if d.State == "Return" then
+			if moveTo(d, d.Home, d.Def.Speed.Walk) < 8 then
+				setState(d, "Wander")
+			end
+		elseif d.Goal and d.State == "Investigate" then
+			if moveTo(d, d.Goal, d.Def.Speed.Walk * 1.4) < 8 then
+				d.Goal = nil
+				setState(d, "Wander")
+			end
+		else
+			if d.Goal and model:GetAttribute("AlertedAt") and (model:GetAttribute("AlertedAt") or 0) > now() - 1 then
+				setState(d, "Investigate")
+			end
+			wander(d)
+		end
+		return
+	end
+
+	local r = charRoot(target :: Player) :: BasePart
+	local dist = (r.Position - d.Root.Position).Magnitude
+	if lineOfSight(d.Root.Position + Vector3.new(0, 2, 0), r.Position) then
+		d.LastSeenTarget = os.clock()
+	end
+	if os.clock() - d.LastSeenTarget > 12 or (dist > d.Def.Sight * 2.5 and not provoked) then
+		d.Target = nil
+		setState(d, "Return")
+		return
+	end
+	-- Predators (not mutants/apex) break off when badly hurt
+	if danger == "Predator" and model:GetAttribute("Health") / model:GetAttribute("MaxHealth") < 0.2 then
+		setState(d, "Flee")
+		flee(d, r.Position)
+		return
+	end
+
+	if d.State == "Stalk" then
+		-- creep in at walk speed; pack members spread to flank
+		local goal = r.Position
+		if d.Group and #d.Group > 1 and d.GroupIndex > 1 then
+			local angle = (d.GroupIndex - 1) * (math.pi * 2 / #d.Group)
+			goal = r.Position + Vector3.new(math.cos(angle), 0, math.sin(angle)) * 16
+		end
+		moveTo(d, goal, d.Def.Speed.Walk * 1.3)
+		if dist < 32 or os.clock() - d.StateSince > 8 then
+			setState(d, "Attack")
+			alertGroup(d, "Attack", target)
+		end
+	else
+		setState(d, "Attack")
+		if d.Def.Flyer then
+			-- circle, then dive
+			local t = os.clock() - d.StateSince
+			if t % 6 < 4 then
+				d.Altitude = 30
+				local a = t * 0.8 + d.GroupIndex
+				moveTo(d, r.Position + Vector3.new(math.cos(a), 0, math.sin(a)) * 25, d.Def.Speed.Walk)
+			else
+				d.Altitude = 3
+				moveTo(d, r.Position, d.Def.Speed.Run)
+				tryAttack(d, target :: Player)
+			end
+		else
+			local goal = r.Position
+			if d.Group and #d.Group > 1 and d.GroupIndex > 1 and dist > 10 then
+				local angle = (d.GroupIndex - 1) * (math.pi * 2 / #d.Group)
+				goal = r.Position + Vector3.new(math.cos(angle), 0, math.sin(angle)) * 6
+			end
+			if dist > 3 then
+				moveTo(d, goal, d.Def.Speed.Run)
+			else
+				stop(d)
+			end
+			tryAttack(d, target :: Player)
+		end
+		useAbilities(d, target :: Player, dist)
+		if BossPowers.Has(d) then
+			BossPowers.Think(bossApi, d, target :: Player, dist)
+		end
+	end
+end
+
+-- Spawning -----------------------------------------------------------------------------------------------
+
+local function count(): number
+	local n = 0
+	for _ in dinos do
+		n += 1
+	end
+	return n
+end
+
+function DinoService.Spawn(species: string, position: Vector3, opts: { Group: { Dino }?, GroupIndex: number?, Enraged: boolean?, TargetPlayer: Player?, Owner: Player?, Size: number?, PetDamage: number? }?): Model?
+	opts = opts or {}
+	local def = Dinos[species]
+	if not def then
+		return nil
+	end
+	local model = DinoBuilder.Build(species, opts.Size)
+	local biome = WorldShape.BiomeAt(position.X, position.Z)
+	local tier = (BiomesConfig.List[biome] and BiomesConfig.List[biome].Tier) or 1
+	local level = DinosConfig.LevelForTier(tier)
+	-- Richer biomes breed tougher dinos (Config.Biomes[*].DinoPower: health and bite)
+	local power = if opts.Owner then 1 else ((BiomesConfig.List[biome] and BiomesConfig.List[biome].DinoPower) or 1)
+	-- (softened: deep biomes were bullet sponges; Fracture went from 3.5x to ~2.5x health)
+	local healthScale = (1 + math.max(tier - 1, 0) * 0.08) * (1 + (power - 1) * 0.8)
+	model:SetAttribute("Health", def.Health * healthScale)
+	model:SetAttribute("MaxHealth", def.Health * healthScale)
+	model:SetAttribute("Level", level + math.floor((power - 1) * 10))
+	model:SetAttribute("Power", power)
+	model:SetAttribute("Danger", def.Danger)
+	model:SetAttribute("DisplayName", def.DisplayName)
+	model:SetAttribute("Flyer", def.Flyer == true)
+	model:SetAttribute("SedationResist", def.SedationResist)
+	model:SetAttribute("Biome", biome)
+	if def.NightStealth then
+		CollectionService:AddTag(model, "NightStealth")
+	end
+	if def.Size >= 12 then
+		model:SetAttribute("ShakeSize", def.Size)
+		model:SetAttribute("StepInterval", math.clamp(def.Size / 30, 0.5, 1.4))
+		CollectionService:AddTag(model, "BigFootsteps")
+	end
+
+	local root = model.PrimaryPart :: BasePart
+	local hip = model:GetAttribute("HipHeight") or 3
+	local altitude = if def.Flyer then 30 else 0
+	local y = groundY(position.X, position.Z) + (if def.Flyer then altitude else hip)
+	model:PivotTo(CFrame.new(position.X, y, position.Z) * CFrame.Angles(0, rng:NextNumber(0, math.pi * 2), 0))
+	local att = Instance.new("Attachment")
+	att.Parent = root
+	local align = Instance.new("AlignPosition")
+	align.Mode = Enum.PositionAlignmentMode.OneAttachment
+	align.Attachment0 = att
+	align.MaxForce = math.huge
+	align.MaxVelocity = 0.01
+	align.Responsiveness = 30
+	align.Position = root.Position
+	align.Parent = root
+	local orient = Instance.new("AlignOrientation")
+	orient.Mode = Enum.OrientationAlignmentMode.OneAttachment
+	orient.Attachment0 = att
+	orient.MaxTorque = math.huge
+	orient.Responsiveness = 14
+	orient.CFrame = root.CFrame.Rotation
+	orient.Parent = root
+	root.Massless = false
+	if opts.Owner then
+		-- pets can't be shot and don't give rewards
+		model:SetAttribute("Ally", true)
+		model:SetAttribute("OwnerId", opts.Owner.UserId)
+		model:SetAttribute("PetDamage", opts.PetDamage or 10)
+		model:SetAttribute("Danger", "Docile")
+		CollectionService:AddTag(model, "ShotIgnore")
+	else
+		CollectionService:AddTag(model, "Damageable")
+	end
+	CollectionService:AddTag(model, "Dino")
+	model.Parent = folder
+	pcall(function()
+		root:SetNetworkOwner(nil)
+	end)
+
+	local d: Dino = {
+		Model = model, Root = root, Def = def, Species = species, Biome = biome, Home = position,
+		State = "Wander", StateSince = os.clock(), Target = opts.TargetPlayer, Goal = nil, Path = nil, PathIndex = 1, PathAt = 0,
+		LastAttack = 0, LastSpecial = {}, NextThink = os.clock() + rng:NextNumber(0, THINK), Group = opts.Group, GroupIndex = opts.GroupIndex or 1,
+		Align = align, Orient = orient, LastSeenTarget = os.clock(), FarSince = nil, Enraged = opts.Enraged == true, BossPhase = 1,
+		Altitude = altitude, Dead = false, Owner = opts.Owner, AllyTarget = nil,
+	}
+	if d.Enraged then
+		model:SetAttribute("Enraged", true)
+		d.State = "Attack"
+	end
+	dinos[model] = d
+	if opts.Group then
+		table.insert(opts.Group, d)
+	end
+	DinoService.Spawned:Fire(model)
+	return model
+end
+
+function DinoService.Despawn(model: Model)
+	local d = dinos[model]
+	dinos[model] = nil
+	if apexPins[model] then
+		MapPinService.Remove(apexPins[model])
+		apexPins[model] = nil
+	end
+	if d then
+		d.Dead = true
+	end
+	DinoService.Despawned:Fire(model)
+	model:Destroy()
+end
+
+function DinoService.Get(model: Model): Dino?
+	return dinos[model]
+end
+
+function DinoService.All(): { [Model]: Dino }
+	return dinos
+end
+
+local function weightedPick(weights: { [string]: number }, filter: (string) -> boolean): string?
+	local total = 0
+	for id, w in weights do
+		if filter(id) then
+			total += w
+		end
+	end
+	if total <= 0 then
+		return nil
+	end
+	local roll = rng:NextNumber() * total
+	for id, w in weights do
+		if filter(id) then
+			roll -= w
+			if roll <= 0 then
+				return id
+			end
+		end
+	end
+	return nil
+end
+
+local function pickSpecies(biome: string): string?
+	local tables = SpawnTables.Biomes[biome]
+	if not tables then
+		return nil
+	end
+	local phase = DayNightService.GetPhase()
+	local useNight = phase == "Night" or (phase == "Dusk" and rng:NextNumber() < 0.5)
+	local list = if useNight then tables.NightTable else tables.DayTable
+	return weightedPick(list, function(id)
+		local def = Dinos[id]
+		return def ~= nil and table.find(def.Times, phase) ~= nil
+	end) or weightedPick(list, function()
+		return true
+	end)
+end
+
+local function spawnPoint(around: Vector3, aquatic: boolean?): Vector3?
+	for _ = 1, 30 do
+		local a = rng:NextNumber(0, math.pi * 2)
+		local r = rng:NextNumber(140, 260)
+		local p = around + Vector3.new(math.cos(a) * r, 0, math.sin(a) * r)
+		local land = aquatic or (not nearBase(p) and goodGround(p, 5))
+		if math.abs(p.X) < 1080 and math.abs(p.Z) < 1080 and not inOutpost(p) and land and (isWater(p.X, p.Z) == (aquatic == true)) then
+			local biome = WorldShape.BiomeAt(p.X, p.Z)
+			if biome ~= "Outpost" and biome ~= "Fracture" then
+				return Vector3.new(p.X, 0, p.Z)
+			end
+		end
+	end
+	return nil
+end
+
+local function spawnGroupNear(player: Player)
+	local root = charRoot(player)
+	if not root then
+		return
+	end
+	local point = spawnPoint(root.Position)
+	if not point then
+		return
+	end
+	local biome = WorldShape.BiomeAt(point.X, point.Z)
+	local species = pickSpecies(biome)
+	if not species then
+		return
+	end
+	local def = Dinos[species]
+	if def.Aquatic then
+		point = spawnPoint(root.Position, true)
+		if not point then
+			return
+		end
+	end
+	if def.Danger == "Apex" then
+		return
+	end
+	local n = rng:NextInteger(def.GroupSize[1], def.GroupSize[2])
+	local group = {}
+	-- spread the group in a loose ring so nobody spawns inside a packmate
+	local spacing = math.max(3, def.Size * 1.0)
+	local start = rng:NextNumber(0, math.pi * 2)
+	for i = 1, n do
+		local spot = point
+		if i > 1 then
+			for _ = 1, 6 do
+				local a = start + (i - 1) * (math.pi * 2 / (n - 1)) + rng:NextNumber(-0.3, 0.3)
+				local r = spacing * rng:NextNumber(1, 1.6)
+				local p = point + Vector3.new(math.cos(a) * r, 0, math.sin(a) * r)
+				if def.Aquatic or goodGround(p, 6) then
+					spot = p
+					break
+				end
+				start += 0.7
+			end
+		end
+		DinoService.Spawn(species, spot, { Group = group, GroupIndex = i })
+	end
+end
+
+function DinoService.SpawnApex(species: string?)
+	local candidates = {}
+	for id, def in Dinos do
+		if def.Danger == "Apex" and (species == nil or id == species) then
+			table.insert(candidates, id)
+		end
+	end
+	local id = species or candidates[rng:NextInteger(1, #candidates)]
+	local def = Dinos[id]
+	if not def then
+		return
+	end
+	local biome = def.Biomes[rng:NextInteger(1, #def.Biomes)]
+	local center = BiomesConfig.List[biome].Center
+	local pos = Vector3.new(center.X + rng:NextNumber(-80, 80), 0, center.Y + rng:NextNumber(-80, 80))
+	local model = DinoService.Spawn(id, pos)
+	if model then
+		apexPins[model] = MapPinService.Add("Apex", pos, { Label = def.DisplayName, Color = Color3.fromRGB(200, 20, 40) })
+		Net.Get("Announce"):FireAllClients({
+			Icon = "BloodMoon",
+			Text = string.upper(def.DisplayName) .. " HAS AWOKEN",
+			Subtext = `An Apex predator stalks {BiomesConfig.List[biome].DisplayName}. Hunt it as a squad.`,
+			Color = Color3.fromRGB(220, 40, 50),
+		})
+	end
+	return model
+end
+
+-- Night bosses ---------------------------------------------------------------------------------------------
+
+local NightBosses = require(Shared.Config.NightBosses)
+local nightBoss: Model? = nil
+local nightBossPin: string? = nil
+local lastBossId: string? = nil
+
+function DinoService.GetNightBoss(): Model?
+	return nightBoss
+end
+
+local function clearNightBoss()
+	if nightBossPin then
+		MapPinService.Remove(nightBossPin)
+		nightBossPin = nil
+	end
+	nightBoss = nil
+	ReplicatedStorage:SetAttribute("NightBossAlive", false)
+	ReplicatedStorage:SetAttribute("NightBossPos", nil)
+end
+
+-- A random spot anywhere in the valley: dry, not too steep, away from the outpost and camps.
+local function bossSpot(): Vector3?
+	local outpost = BiomesConfig.List.Outpost.Center
+	for _ = 1, 120 do
+		local x, z = rng:NextNumber(-950, 950), rng:NextNumber(-950, 950)
+		local biome = WorldShape.BiomeAt(x, z)
+		local p = Vector3.new(x, 0, z)
+		if biome ~= "Outpost" and biome ~= "Fracture"
+			and (Vector2.new(x, z) - outpost).Magnitude > NightBosses.MinDistanceFromOutpost
+			and not HazardService.InCamp(p, NightBosses.MinDistanceFromCamps)
+			and not isWater(x, z)
+		then
+			local h = WorldShape.Height(x, z)
+			local steep = math.abs(WorldShape.Height(x + 10, z) - h) > 8 or math.abs(WorldShape.Height(x, z + 10) - h) > 8
+			if not steep then
+				return p
+			end
+		end
+	end
+	return nil
+end
+
+function DinoService.SpawnNightBoss(id: string?, bloodMoon: boolean?): Model?
+	if nightBoss and nightBoss.Parent and (nightBoss:GetAttribute("Health") or 0) > 0 then
+		return nil -- only one boss at a time
+	end
+	-- weighted pick, never the same boss two nights in a row
+	if not id then
+		local total = 0
+		for bid, b in NightBosses.List do
+			if bid ~= lastBossId then
+				total += b.Weight
+			end
+		end
+		local roll = rng:NextNumber() * total
+		for bid, b in NightBosses.List do
+			if bid ~= lastBossId then
+				roll -= b.Weight
+				if roll <= 0 then
+					id = bid
+					break
+				end
+			end
+		end
+	end
+	local cfg = id and NightBosses.List[id]
+	local def = cfg and Dinos[cfg.Species]
+	if not cfg or not def then
+		return nil
+	end
+	local pos = bossSpot()
+	if not pos then
+		warn("[DinoService] no spot for the night boss")
+		return nil
+	end
+	local model = DinoService.Spawn(cfg.Species, pos, { Size = def.Size * cfg.Scale })
+	if not model then
+		return nil
+	end
+	lastBossId = id
+	nightBoss = model
+	local players = math.max(1, #Players:GetPlayers())
+	local hp = (cfg.Health + cfg.HealthPerPlayer * players) * (if bloodMoon then NightBosses.BloodMoonHealth else 1)
+	model:SetAttribute("Boss", id)
+	model:SetAttribute("DisplayName", cfg.DisplayName)
+	model:SetAttribute("Danger", "Apex")
+	model:SetAttribute("Health", hp)
+	model:SetAttribute("MaxHealth", hp)
+	model:SetAttribute("Level", 60)
+	model:SetAttribute("Power", cfg.Damage)
+	model:SetAttribute("SpeedMult", cfg.Speed)
+	model:SetAttribute("Size", def.Size * cfg.Scale)
+	model:SetAttribute("BossPayout", math.floor(cfg.Payout * (if bloodMoon then NightBosses.BloodMoonPayout else 1)))
+	model:SetAttribute("BossShards", cfg.Shards)
+	model:SetAttribute("SedationResist", 1) -- can't be tranquilized
+	CollectionService:AddTag(model, "NightBoss")
+	if def.Size * cfg.Scale >= 12 then
+		model:SetAttribute("ShakeSize", def.Size * cfg.Scale)
+		CollectionService:AddTag(model, "BigFootsteps")
+	end
+
+	-- glowing red when it first appears (seen through walls), then it fades
+	local glow = Instance.new("Highlight")
+	glow.Name = "BossGlow"
+	glow.FillColor = cfg.Color
+	glow.OutlineColor = Color3.fromRGB(255, 220, 220)
+	glow.FillTransparency = 0.35
+	glow.OutlineTransparency = 0
+	glow.DepthMode = Enum.HighlightDepthMode.AlwaysOnTop
+	glow.Parent = model
+	task.delay(NightBosses.HighlightSeconds, function()
+		if glow.Parent then
+			local tween = game:GetService("TweenService"):Create(glow, TweenInfo.new(3), { FillTransparency = 1, OutlineTransparency = 1 })
+			tween.Completed:Once(function()
+				glow:Destroy()
+			end)
+			tween:Play()
+		end
+	end)
+
+	local biome = WorldShape.BiomeAt(pos.X, pos.Z)
+	local biomeName = BiomesConfig.List[biome] and BiomesConfig.List[biome].DisplayName or biome
+	nightBossPin = MapPinService.Add("Boss", pos, { Label = cfg.DisplayName, Color = cfg.Color })
+	ReplicatedStorage:SetAttribute("NightBossAlive", true)
+	ReplicatedStorage:SetAttribute("NightBossName", cfg.DisplayName)
+	ReplicatedStorage:SetAttribute("NightBossPos", pos)
+	Net.Get("Announce"):FireAllClients({
+		Icon = "BloodMoon",
+		Text = string.upper(cfg.DisplayName) .. " HAS RISEN",
+		Subtext = `{cfg.Title}. Spotted in {biomeName}. Bring your whole squad.`,
+		Color = cfg.Color,
+	})
+	Net.Get("Feed"):FireAllClients({ Text = `NIGHT BOSS: {cfg.DisplayName} has risen in {biomeName}!`, Color = cfg.Color })
+	EffectsService.ShakeAt(pos, 0.6, 2000)
+	-- the boss roars as it rises (DinoClient / SfxController react to RoarAt)
+	task.delay(1.5, function()
+		if model.Parent then
+			model:SetAttribute("RoarAt", now())
+		end
+	end)
+	return model
+end
+
+-- keep the map pin + music position on the boss, clear it when it dies / leaves
+local function trackNightBoss()
+	if not nightBoss then
+		return
+	end
+	if not nightBoss.Parent or (nightBoss:GetAttribute("Health") or 0) <= 0 or nightBoss:GetAttribute("Dead") then
+		clearNightBoss()
+		return
+	end
+	local root = nightBoss.PrimaryPart
+	if root then
+		ReplicatedStorage:SetAttribute("NightBossPos", root.Position)
+		if nightBossPin then
+			MapPinService.Move(nightBossPin, root.Position)
+		end
+	end
+end
+
+local function spawnLoop()
+	while true do
+		task.wait(2)
+		local total = count()
+		for _, player in Players:GetPlayers() do
+			local root = charRoot(player)
+			if root and total < SpawnTables.MaxDinosServer then
+				local near = 0
+				for _, d in dinos do
+					if (d.Root.Position - root.Position).Magnitude < 320 then
+						near += 1
+					end
+				end
+				if near < SpawnTables.MaxDinosPerPlayer then
+					spawnGroupNear(player)
+					total = count()
+				end
+			end
+		end
+		-- despawn far-away dinos
+		for model, d in dinos do
+			local close = false
+			for _, player in Players:GetPlayers() do
+				local root = charRoot(player)
+				if root and (root.Position - d.Root.Position).Magnitude < 480 then
+					close = true
+					break
+				end
+			end
+			if close or d.Def.Danger == "Apex" or d.Owner or d.Model:GetAttribute("Boss") then
+				d.FarSince = nil
+			else
+				d.FarSince = d.FarSince or os.clock()
+				if os.clock() - d.FarSince > 25 then
+					DinoService.Despawn(model)
+				end
+			end
+		end
+	end
+end
+
+-- Threat meter: player attribute "Threat" (0..1) when a predator+ is stalking them.
+local function updateThreat()
+	for _, player in Players:GetPlayers() do
+		local root = charRoot(player)
+		local threat = 0
+		if root then
+			for _, d in dinos do
+				if d.Target == player and (d.State == "Stalk" or d.State == "Attack" or d.State == "Charge") then
+					local dist = (d.Root.Position - root.Position).Magnitude
+					local danger = DinosConfig.DangerClasses[d.Def.Danger].Order
+					if danger >= 3 and dist < 90 then
+						threat = math.max(threat, 1 - dist / 90 + 0.3)
+					end
+				end
+			end
+		end
+		player:SetAttribute("Threat", math.clamp(threat, 0, 1))
+	end
+end
+
+function DinoService.Init()
+	folder = Instance.new("Folder")
+	folder.Name = "Dinos"
+	folder.Parent = workspace
+
+	RunService.Heartbeat:Connect(function()
+		local t = os.clock()
+		for _, d in dinos do
+			if t >= d.NextThink then
+				-- bosses and big apex dinos think twice as often: smoother chasing and turning in a fight
+				local fast = d.Target ~= nil and (d.Def.Danger == "Apex" or d.Model:GetAttribute("Boss") ~= nil)
+				d.NextThink = t + (if fast then THINK * 0.5 else THINK)
+				local ok, err = pcall(think, d)
+				if not ok then
+					warn("[DinoService] think error", d.Species, err)
+					d.NextThink = t + 2
+				end
+			end
+		end
+	end)
+	task.spawn(spawnLoop)
+	task.spawn(function()
+		while true do
+			task.wait(0.5)
+			updateThreat()
+			trackNightBoss()
+		end
+	end)
+
+	-- Gunshots are heard (louder at night)
+	local WeaponService = require(Services.WeaponService)
+	WeaponService.Fired:Connect(function(_, _, origin)
+		table.insert(heardShots, { Pos = origin, At = now() })
+		if #heardShots > 30 then
+			table.remove(heardShots, 1)
+		end
+	end)
+
+	-- One night boss every nightfall (a random one from Config.NightBosses, anywhere in the valley)
+	DayNightService.PhaseChanged:Connect(function(phase, _, bloodMoon)
+		if phase == "Night" and #Players:GetPlayers() > 0 then
+			DinoService.SpawnNightBoss(nil, bloodMoon)
+		elseif phase == "Dawn" then
+			for model, d in dinos do
+				if d.Def.Danger == "Apex" or d.Model:GetAttribute("Boss") then
+					setState(d, "Retreat")
+				end
+			end
+		end
+	end)
+
+	-- Stolen eggs: the parent comes back enraged
+	local ResourceService = require(Services.ResourceService)
+	ResourceService.EggStolen:Connect(function(player, nest, species)
+		local def = Dinos[species]
+		if not def then
+			return
+		end
+		local p = nest:GetPivot().Position
+		local a = rng:NextNumber(0, math.pi * 2)
+		DinoService.Spawn(species, p + Vector3.new(math.cos(a) * 50, 0, math.sin(a) * 50), { Enraged = true, TargetPlayer = player })
+	end)
+
+	-- Supply drop beacons attract nearby carnivores for a while
+	local SupplyDropService = require(Services.SupplyDropService)
+	SupplyDropService.DropLanded:Connect(function(position)
+		for _, d in dinos do
+			if (d.Def.Diet == "Carnivore") and (d.Root.Position - position).Magnitude < 260 and not d.Target then
+				d.Goal = position
+				setState(d, "Investigate")
+			end
+		end
+	end)
+end
+
+return DinoService

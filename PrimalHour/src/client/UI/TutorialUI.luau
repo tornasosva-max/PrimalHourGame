@@ -1,0 +1,680 @@
+-- TutorialUI: makes the game obvious in the first minute.
+--   * Welcome card right after DEPLOY: who you are and the whole loop in three pictures.
+--   * Objective tracker (top-left): STEP n/5, what to do, how (keys adapt to touch / gamepad).
+--   * Waypoint: a glowing marker over the goal (distance shown), a guide line from you to it,
+--     and an arrow on the screen edge when it's behind you.
+--   * Step complete burst + sound; a "you're ready" card at the end.
+-- Server side: TutorialService (player attribute "TutorialStep").
+
+local CollectionService = game:GetService("CollectionService")
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
+local TweenService = game:GetService("TweenService")
+local UserInputService = game:GetService("UserInputService")
+
+local Net = require(ReplicatedStorage.Shared.Modules.Net)
+
+local UI = script.Parent
+local Controllers = UI.Parent.Controllers
+local State = require(Controllers.State)
+local UIKit = require(UI.UIKit)
+local Theme = UIKit.Theme
+
+local player = Players.LocalPlayer
+
+local TutorialUI = {}
+
+local ORANGE = Color3.fromRGB(255, 150, 40)
+local DONE = 7
+
+local function touch(): boolean
+	return require(script.Parent.Parent.Controllers.Device).IsMobile()
+end
+
+local function key(pc: string, mobile: string): string
+	return if touch() then mobile else pc
+end
+
+type Step = { Title: string, Hint: () -> string, Target: () -> Vector3?, Label: string }
+
+-- Targets ------------------------------------------------------------------------------------------------
+
+local function root(): BasePart?
+	local c = player.Character
+	return c and c:FindFirstChild("HumanoidRootPart") :: BasePart?
+end
+
+local function pivotOf(inst: Instance): Vector3?
+	if inst:IsA("Model") then
+		return inst:GetPivot().Position
+	elseif inst:IsA("BasePart") then
+		return inst.Position
+	end
+	return nil
+end
+
+local function nearest(candidates: { Vector3 }): Vector3?
+	local r = root()
+	if not r then
+		return candidates[1]
+	end
+	local best, bestD = nil, math.huge
+	for _, p in candidates do
+		local d = (p - r.Position).Magnitude
+		if d < bestD then
+			best, bestD = p, d
+		end
+	end
+	return best
+end
+
+local function gateTarget(): Vector3?
+	if ReplicatedStorage:GetAttribute("MainGateOpen") then
+		return Vector3.new(0, 26, 770) -- just outside the gate
+	end
+	-- the control panel on the inside of the gate
+	local list = {}
+	for _, panel in CollectionService:GetTagged("GateControl") do
+		local p = pivotOf(panel)
+		if p and p.Z > 800 then
+			table.insert(list, p)
+		end
+	end
+	return nearest(list) or Vector3.new(0, 26, 815)
+end
+
+local function dinoTarget(): Vector3?
+	local list = {}
+	for _, m in CollectionService:GetTagged("Dino") do
+		if m:IsA("Model") and m.PrimaryPart and not m:GetAttribute("PlayerDino") and not m:GetAttribute("Ally") and (m:GetAttribute("Health") or 0) > 0 then
+			table.insert(list, m.PrimaryPart.Position)
+		end
+	end
+	return nearest(list)
+end
+
+local function amberTarget(): Vector3?
+	local list = {}
+	local nodes = workspace:FindFirstChild("World") and workspace.World:FindFirstChild("Nodes")
+	if nodes then
+		for _, m in nodes:GetChildren() do
+			if m:IsA("Model") and m:GetAttribute("NodeType") == "Amber" and not m:GetAttribute("Depleted") then
+				local p = pivotOf(m)
+				if p then
+					table.insert(list, p)
+				end
+			end
+		end
+	end
+	return nearest(list)
+end
+
+local function traderTarget(): Vector3?
+	local list = {}
+	for _, m in CollectionService:GetTagged("Trader") do
+		local p = pivotOf(m)
+		-- the one inside the main base
+		if p and math.abs(p.X) < 110 and p.Z > 800 and p.Z < 1000 then
+			table.insert(list, p)
+		end
+	end
+	return nearest(list)
+end
+
+local function inMainBase(p: Vector3): boolean
+	return math.abs(p.X) < 110 and p.Z > 800 and p.Z < 1000
+end
+
+-- The Armory counter inside the main base (camps have Armory terminals too: skip those).
+local function armoryTarget(): Vector3?
+	local list = {}
+	for _, m in CollectionService:GetTagged("Terminal") do
+		local p = pivotOf(m)
+		if m:GetAttribute("App") == "Armory" and p and inMainBase(p) then
+			table.insert(list, p)
+		end
+	end
+	return nearest(list)
+end
+
+-- The Gene Lab counter inside the main base.
+local function geneLabTarget(): Vector3?
+	local list = {}
+	for _, m in CollectionService:GetTagged("Terminal") do
+		local p = pivotOf(m)
+		if m:GetAttribute("App") == "GeneLab" and p and inMainBase(p) then
+			table.insert(list, p)
+		end
+	end
+	return nearest(list)
+end
+
+local STEPS: { Step } = {
+	{
+		Title = "OPEN THE GATE & HEAD OUT", Label = "GATE",
+		Hint = function()
+			if ReplicatedStorage:GetAttribute("MainGateOpen") then
+				return "The gate is open. Walk outside the walls."
+			end
+			return `Walk to the gate panel and {key("press [E]", "tap the button that pops up")} to open the gate.`
+		end,
+		Target = gateTarget,
+	},
+	{
+		Title = "SHOOT A DINOSAUR", Label = "DINO",
+		Hint = function()
+			return if touch() then "Follow the marker. Tap FIRE to shoot it. Dinos pay Credits!" else "Follow the marker. Hold [Right-click] to aim, [Left-click] to fire. Dinos pay Credits!"
+		end,
+		Target = dinoTarget,
+	},
+	{
+		Title = "MINE AMBER", Label = "AMBER",
+		Hint = function()
+			return `Go to the glowing orange crystal and {key("press [E]", "tap the MINE button")}. {key("Click", "Tap")} the targets to swing your pickaxe.`
+		end,
+		Target = amberTarget,
+	},
+	{
+		Title = "SELL YOUR AMBER", Label = "TRADER",
+		Hint = function()
+			return `Bring it back to base, {key("press [E]", "tap the button")} at the Salvage Trader and pick SELL EVERYTHING FOR CREDITS.`
+		end,
+		Target = traderTarget,
+	},
+	{
+		Title = "SPEND YOUR CREDITS", Label = "ARMORY",
+		Hint = function()
+			return `Walk to the Armory in the base, or {key("press [T]", "tap MENU (top right)")} anywhere and pick ARMORY or GEAR to buy better weapons.`
+		end,
+		Target = armoryTarget,
+	},
+	{
+		Title = "BECOME A DINOSAUR", Label = "GENE LAB",
+		Hint = function()
+			return `Open the Gene Lab ({key("[T]", "MENU")} then GENE LAB): hunt a species for DNA, then play as it!`
+		end,
+		Target = geneLabTarget,
+	},
+}
+
+-- UI ---------------------------------------------------------------------------------------------------------
+
+local gui: ScreenGui
+local tracker: Frame
+local refs = {} :: any
+local marker: BillboardGui
+local markerAnchor: Part
+local beam: Beam
+local beamAtt0: Attachment
+local edgeArrow: Frame
+
+local function sfx(name: string, pitch: number?)
+	pcall(function()
+		require(Controllers.SfxController).Fx(name, nil, 1, pitch or 1)
+	end)
+end
+
+local function step(): number
+	return player:GetAttribute("TutorialStep") or DONE
+end
+
+local function chevron(parent: Instance, color: Color3, size: number): Frame
+	-- an arrow drawn from two bars (points along +X)
+	local holder = Instance.new("Frame")
+	holder.BackgroundTransparency = 1
+	holder.AnchorPoint = Vector2.new(0.5, 0.5)
+	holder.Size = UDim2.fromOffset(size, size)
+	holder.Parent = parent
+	for _, s in { -1, 1 } do
+		local bar = Instance.new("Frame")
+		bar.BackgroundColor3 = color
+		bar.BorderSizePixel = 0
+		bar.AnchorPoint = Vector2.new(0.5, 0.5)
+		bar.Position = UDim2.new(0.5, 0, 0.5, s * size * 0.17)
+		bar.Size = UDim2.fromOffset(size * 0.62, size * 0.2)
+		bar.Rotation = -s * 40 -- top bar slopes down to the tip on the right: ">"
+		bar.Parent = holder
+		UIKit.Corner(bar, 3)
+		local st = UIKit.Stroke(bar, Color3.new(0, 0, 0), 1.5, 0.3)
+		st.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+	end
+	return holder
+end
+
+local function buildTracker()
+	tracker = UIKit.Panel({ Position = UDim2.fromOffset(18, 70), Size = UDim2.fromOffset(360, 118), Parent = gui })
+	UIKit.Stroke(tracker, ORANGE, 2, 0.1)
+	local scale = Instance.new("UIScale")
+	scale.Parent = tracker
+	local function rescale()
+		local vp = workspace.CurrentCamera.ViewportSize
+		if touch() then
+			-- phones: top-center under the compass, clear of the stats (left) and the buttons (right)
+			tracker.AnchorPoint = Vector2.new(0.5, 0)
+			tracker.Position = UDim2.new(0.5, 0, 0, math.floor(vp.Y * 0.29))
+			scale.Scale = math.clamp(vp.Y / 640, 0.55, 1)
+		else
+			tracker.AnchorPoint = Vector2.new(0, 0)
+			tracker.Position = UDim2.fromOffset(18, 70)
+			scale.Scale = math.clamp(math.min(vp.X / 1280, vp.Y / 760), 0.7, 1.25)
+		end
+	end
+	rescale()
+	workspace.CurrentCamera:GetPropertyChangedSignal("ViewportSize"):Connect(rescale)
+	refs.stepLabel = UIKit.Label({ Text = "", FontFace = Theme.Mono, TextSize = 12, TextColor3 = ORANGE, Position = UDim2.fromOffset(14, 8), Size = UDim2.new(1, -100, 0, 14), Parent = tracker })
+	refs.title = UIKit.Label({ Text = "", FontFace = Theme.Display, TextSize = 21, TextColor3 = Theme.Text, Position = UDim2.fromOffset(14, 24), Size = UDim2.new(1, -28, 0, 26), Parent = tracker })
+	refs.hint = UIKit.Label({ Text = "", FontFace = Theme.MonoRegular, TextSize = 14, TextColor3 = Color3.fromRGB(220, 224, 210), TextWrapped = true, TextYAlignment = Enum.TextYAlignment.Top, Position = UDim2.fromOffset(14, 52), Size = UDim2.new(1, -28, 0, 40), Parent = tracker })
+	refs.pips = {}
+	for i = 1, #STEPS do
+		local pip = Instance.new("Frame")
+		pip.BorderSizePixel = 0
+		pip.Position = UDim2.new(0, 14 + (i - 1) * 40, 1, -16)
+		pip.Size = UDim2.fromOffset(34, 6)
+		pip.Parent = tracker
+		UIKit.Corner(pip, 3)
+		refs.pips[i] = pip
+	end
+	refs.distance = UIKit.Label({ Text = "", FontFace = Theme.Mono, TextSize = 12, TextColor3 = ORANGE, TextXAlignment = Enum.TextXAlignment.Right, AnchorPoint = Vector2.new(1, 1), Position = UDim2.new(1, -14, 1, -8), Size = UDim2.fromOffset(120, 14), Parent = tracker })
+	local skip = Instance.new("TextButton")
+	skip.Text = "SKIP"
+	skip.FontFace = Theme.Mono
+	skip.TextSize = 11
+	skip.TextColor3 = Theme.TextDim
+	skip.BackgroundColor3 = Theme.PanelLight
+	skip.AnchorPoint = Vector2.new(1, 0)
+	skip.Position = UDim2.new(1, -10, 0, 8)
+	skip.Size = UDim2.fromOffset(52, 18)
+	skip.Parent = tracker
+	UIKit.Corner(skip, 4)
+	skip.Activated:Connect(function()
+		Net.Get("Tutorial"):FireServer("Skip")
+	end)
+	tracker.Visible = false
+end
+
+local function buildWaypoint()
+	markerAnchor = Instance.new("Part")
+	markerAnchor.Name = "PH_TutorialTarget"
+	markerAnchor.Anchored = true
+	markerAnchor.CanCollide = false
+	markerAnchor.CanQuery = false
+	markerAnchor.CanTouch = false
+	markerAnchor.Transparency = 1
+	markerAnchor.Size = Vector3.one
+	markerAnchor.Parent = workspace.CurrentCamera
+	marker = Instance.new("BillboardGui")
+	marker.AlwaysOnTop = true
+	marker.LightInfluence = 0
+	marker.Size = UDim2.fromOffset(120, 90)
+	marker.StudsOffset = Vector3.new(0, 7, 0)
+	marker.Adornee = markerAnchor
+	marker.Parent = gui
+	local ring = Instance.new("Frame")
+	ring.AnchorPoint = Vector2.new(0.5, 0)
+	ring.Position = UDim2.fromScale(0.5, 0)
+	ring.Size = UDim2.fromOffset(44, 44)
+	ring.BackgroundColor3 = ORANGE
+	ring.Parent = marker
+	UIKit.Corner(ring, 22)
+	UIKit.Stroke(ring, Color3.new(1, 1, 1), 3, 0)
+	refs.markerIcon = UIKit.Label({ Text = "!", FontFace = Theme.Display, TextSize = 28, TextColor3 = Color3.fromRGB(30, 24, 12), TextXAlignment = Enum.TextXAlignment.Center, Size = UDim2.fromScale(1, 1), Parent = ring })
+	refs.markerRing = ring
+	refs.markerText = UIKit.Label({ Text = "", FontFace = Theme.Display, TextSize = 15, TextColor3 = Color3.new(1, 1, 1), TextXAlignment = Enum.TextXAlignment.Center, TextStrokeTransparency = 0.2, Position = UDim2.fromOffset(0, 48), Size = UDim2.new(1, 0, 0, 18), Parent = marker })
+	refs.markerDist = UIKit.Label({ Text = "", FontFace = Theme.Mono, TextSize = 13, TextColor3 = ORANGE, TextXAlignment = Enum.TextXAlignment.Center, TextStrokeTransparency = 0.2, Position = UDim2.fromOffset(0, 68), Size = UDim2.new(1, 0, 0, 16), Parent = marker })
+	-- the guide line on the ground, from your feet to the goal
+	local tgt = Instance.new("Attachment")
+	tgt.Parent = markerAnchor
+	beamAtt0 = Instance.new("Attachment")
+	beam = Instance.new("Beam")
+	beam.Attachment1 = tgt
+	beam.Color = ColorSequence.new(ORANGE)
+	beam.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.2), NumberSequenceKeypoint.new(0.7, 0.45), NumberSequenceKeypoint.new(1, 1) })
+	beam.Width0 = 0.6
+	beam.Width1 = 0.6
+	beam.FaceCamera = true
+	beam.LightEmission = 1
+	beam.Segments = 1
+	beam.Parent = markerAnchor
+	marker.Enabled = false
+	beam.Enabled = false
+	-- arrow on the screen edge when the goal is behind you / off screen
+	edgeArrow = Instance.new("Frame")
+	edgeArrow.BackgroundTransparency = 1
+	edgeArrow.AnchorPoint = Vector2.new(0.5, 0.5)
+	edgeArrow.Size = UDim2.fromOffset(56, 56)
+	edgeArrow.Visible = false
+	edgeArrow.Parent = gui
+	local bg = Instance.new("Frame")
+	bg.AnchorPoint = Vector2.new(0.5, 0.5)
+	bg.Position = UDim2.fromScale(0.5, 0.5)
+	bg.Size = UDim2.fromOffset(52, 52)
+	bg.BackgroundColor3 = Color3.fromRGB(20, 22, 18)
+	bg.BackgroundTransparency = 0.25
+	bg.Parent = edgeArrow
+	UIKit.Corner(bg, 26)
+	UIKit.Stroke(bg, ORANGE, 2.5, 0)
+	local arrow = chevron(edgeArrow, ORANGE, 34)
+	arrow.Position = UDim2.fromScale(0.5, 0.5)
+	refs.edgeInner = arrow
+end
+
+local function burst(text: string, sub: string?)
+	local holder = Instance.new("Frame")
+	holder.BackgroundTransparency = 1
+	holder.AnchorPoint = Vector2.new(0.5, 0.5)
+	holder.Position = UDim2.fromScale(0.5, 0.38)
+	holder.Size = UDim2.fromOffset(600, 90)
+	holder.Parent = gui
+	local l = UIKit.Label({ Text = text, FontFace = Theme.Display, TextSize = 40, TextColor3 = ORANGE, TextXAlignment = Enum.TextXAlignment.Center, TextStrokeTransparency = 0.2, Size = UDim2.new(1, 0, 0, 48), Parent = holder })
+	l.TextSize = 54
+	TweenService:Create(l, TweenInfo.new(0.25, Enum.EasingStyle.Back), { TextSize = 40 }):Play()
+	if sub then
+		UIKit.Label({ Text = sub, FontFace = Theme.Mono, TextSize = 18, TextColor3 = Color3.new(1, 1, 1), TextXAlignment = Enum.TextXAlignment.Center, TextStrokeTransparency = 0.3, Position = UDim2.fromOffset(0, 50), Size = UDim2.new(1, 0, 0, 24), Parent = holder })
+	end
+	task.delay(1.8, function()
+		for _, d in holder:GetDescendants() do
+			if d:IsA("TextLabel") then
+				TweenService:Create(d, TweenInfo.new(0.4), { TextTransparency = 1, TextStrokeTransparency = 1 }):Play()
+			end
+		end
+		task.wait(0.45)
+		holder:Destroy()
+	end)
+end
+
+-- Cards -------------------------------------------------------------------------------------------------------
+
+local function card(title: string, subtitle: string, tiles: { { string } }, button: string, onGo: () -> (), secondary: string?, onSecondary: (() -> ())?)
+	State.SetMouseFree("TutorialCard", true)
+	local dim = Instance.new("Frame")
+	dim.BackgroundColor3 = Color3.new(0, 0, 0)
+	dim.BackgroundTransparency = 1
+	dim.Size = UDim2.fromScale(1, 1)
+	dim.ZIndex = 20
+	dim.Parent = gui
+	TweenService:Create(dim, TweenInfo.new(0.3), { BackgroundTransparency = 0.4 }):Play()
+	local panel = UIKit.Panel({ AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.55), Size = UDim2.fromOffset(760, 420), ZIndex = 21, Parent = gui })
+	UIKit.Stroke(panel, ORANGE, 2.5, 0)
+	local scale = Instance.new("UIScale")
+	scale.Parent = panel
+	local vp = workspace.CurrentCamera.ViewportSize
+	scale.Scale = math.clamp(math.min((vp.X - 30) / 760, (vp.Y - 40) / 420), 0.45, 1.3)
+	TweenService:Create(panel, TweenInfo.new(0.3, Enum.EasingStyle.Back), { Position = UDim2.fromScale(0.5, 0.5) }):Play()
+	UIKit.Label({ Text = title, FontFace = Theme.Display, TextSize = 38, TextColor3 = ORANGE, TextXAlignment = Enum.TextXAlignment.Center, Position = UDim2.fromOffset(0, 20), Size = UDim2.new(1, 0, 0, 44), ZIndex = 22, Parent = panel })
+	UIKit.Label({ Text = subtitle, FontFace = Theme.MonoRegular, TextSize = 16, TextColor3 = Theme.Text, TextWrapped = true, TextXAlignment = Enum.TextXAlignment.Center, Position = UDim2.fromOffset(40, 68), Size = UDim2.new(1, -80, 0, 40), ZIndex = 22, Parent = panel })
+	local n = #tiles
+	local w, gap = 210, 22
+	local x0 = (760 - (n * w + (n - 1) * gap)) / 2
+	for i, t in tiles do
+		local tile = Instance.new("Frame")
+		tile.BackgroundColor3 = Color3.fromRGB(34, 38, 32)
+		tile.Position = UDim2.fromOffset(x0 + (i - 1) * (w + gap), 122)
+		tile.Size = UDim2.fromOffset(w, 180)
+		tile.ZIndex = 22
+		tile.Parent = panel
+		UIKit.Corner(tile, 12)
+		UIKit.Stroke(tile, ORANGE, 1.5, 0.5)
+		local badge = UIKit.Label({ Text = tostring(i), FontFace = Theme.Display, TextSize = 22, TextColor3 = Color3.fromRGB(30, 24, 12), TextXAlignment = Enum.TextXAlignment.Center, BackgroundTransparency = 0, BackgroundColor3 = ORANGE, AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 14), Size = UDim2.fromOffset(40, 40), ZIndex = 23, Parent = tile })
+		UIKit.Corner(badge, 20)
+		UIKit.Label({ Text = t[1], FontFace = Theme.Display, TextSize = 24, TextColor3 = Theme.Text, TextXAlignment = Enum.TextXAlignment.Center, Position = UDim2.fromOffset(0, 64), Size = UDim2.new(1, 0, 0, 28), ZIndex = 23, Parent = tile })
+		UIKit.Label({ Text = t[2], FontFace = Theme.MonoRegular, TextSize = 14, TextColor3 = Color3.fromRGB(210, 214, 200), TextWrapped = true, TextXAlignment = Enum.TextXAlignment.Center, TextYAlignment = Enum.TextYAlignment.Top, Position = UDim2.fromOffset(12, 98), Size = UDim2.new(1, -24, 0, 70), ZIndex = 23, Parent = tile })
+		if i < n then
+			local arrow = chevron(panel, ORANGE, 22)
+			arrow.Position = UDim2.fromOffset(x0 + i * (w + gap) - gap / 2, 212)
+			arrow.ZIndex = 23
+			for _, d in arrow:GetChildren() do
+				(d :: Frame).ZIndex = 23
+			end
+		end
+	end
+	local close
+	local go = Instance.new("TextButton")
+	go.Text = button
+	go.FontFace = Theme.Display
+	go.TextSize = 24
+	go.TextColor3 = Color3.fromRGB(30, 24, 12)
+	go.BackgroundColor3 = ORANGE
+	go.AnchorPoint = Vector2.new(0.5, 1)
+	go.Position = UDim2.new(0.5, 0, 1, -40)
+	go.Size = UDim2.fromOffset(300, 56)
+	go.ZIndex = 22
+	go.Parent = panel
+	UIKit.Corner(go, 10)
+	local function finish(fn: (() -> ())?)
+		if not panel.Parent then
+			return
+		end
+		TweenService:Create(dim, TweenInfo.new(0.25), { BackgroundTransparency = 1 }):Play()
+		panel:Destroy()
+		task.delay(0.3, function()
+			dim:Destroy()
+		end)
+		State.SetMouseFree("TutorialCard", false)
+		if fn then
+			fn()
+		end
+	end
+	close = finish
+	go.Activated:Connect(function()
+		finish(onGo)
+	end)
+	if secondary then
+		local s = Instance.new("TextButton")
+		s.Text = secondary
+		s.FontFace = Theme.Mono
+		s.TextSize = 13
+		s.TextColor3 = Theme.TextDim
+		s.BackgroundTransparency = 1
+		s.AnchorPoint = Vector2.new(0.5, 1)
+		s.Position = UDim2.new(0.5, 0, 1, -12)
+		s.Size = UDim2.fromOffset(240, 22)
+		s.ZIndex = 22
+		s.Parent = panel
+		s.Activated:Connect(function()
+			finish(onSecondary)
+		end)
+	end
+	-- keyboard / gamepad: Enter, Space or A starts
+	local conn
+	conn = UserInputService.InputBegan:Connect(function(input)
+		if not panel.Parent then
+			conn:Disconnect()
+			return
+		end
+		if input.KeyCode == Enum.KeyCode.Return or input.KeyCode == Enum.KeyCode.Space or input.KeyCode == Enum.KeyCode.ButtonA then
+			conn:Disconnect()
+			close(onGo)
+		end
+	end)
+	sfx("TabletOpen")
+end
+
+local trackerOn = false
+local function showTracker(on: boolean)
+	if on and step() >= DONE then
+		on = false -- (skipped while the welcome card was still up)
+	end
+	trackerOn = on
+	tracker.Visible = on
+	marker.Enabled = on
+	beam.Enabled = on
+	if not on then
+		edgeArrow.Visible = false
+	end
+end
+
+local function welcome()
+	card("WELCOME, RANGER", "You're stranded in a valley full of dinosaurs. Here's the whole game in 3 steps:", {
+		{ "HUNT", "Shoot dinosaurs to earn Credits. Bigger dinos pay more." },
+		{ "MINE & SELL", "Mine amber and dig fossils, then sell them at the base." },
+		{ "UPGRADE & EVOLVE", "Buy better weapons, then collect DNA and become a dinosaur yourself!" },
+	}, "LET'S GO", function()
+		showTracker(true)
+	end, "skip the tutorial", function()
+		Net.Get("Tutorial"):FireServer("Skip")
+	end)
+end
+
+local function finished()
+	showTracker(false)
+	burst("TRAINING COMPLETE", "+500 Credits")
+	sfx("LevelUp")
+	task.delay(2.2, function()
+		-- wait until the tablet is closed so the card isn't hidden / in the way
+		while State.TabletOpen do
+			task.wait(0.3)
+		end
+		task.wait(0.4)
+		card("YOU'RE READY", "That's the loop. Keep it going and get stronger:", {
+			{ "GO DEEPER", "Biomes further out have tougher dinos that pay far more." },
+			{ "NIGHT FALLS", "At night a boss rises. Team up, follow the red marker, take it down." },
+			{ "PLAY AS A DINO", "Collect DNA, sequence a serum in the Gene Lab, and play as it. Rarer dinos = way stronger." },
+		}, "GOT IT", function() end)
+	end)
+end
+
+-- Loop ------------------------------------------------------------------------------------------------------------
+
+local function render()
+	local s = step()
+	local def = STEPS[s]
+	if not def then
+		return
+	end
+	refs.stepLabel.Text = `TUTORIAL  ·  STEP {s}/{#STEPS}`
+	refs.title.Text = def.Title
+	refs.hint.Text = def.Hint()
+	refs.markerText.Text = def.Label
+	for i, pip in refs.pips do
+		pip.BackgroundColor3 = if i < s then Color3.fromRGB(120, 220, 120) elseif i == s then ORANGE else Theme.PanelLight
+	end
+end
+
+local lastHint = 0
+local MODAL_IGNORE = { Downed = true, AltHeld = true, AdminPanel = true, DebugPanel = true, TutorialCard = true }
+local function update()
+	if not trackerOn then
+		return
+	end
+	-- a menu / minigame owns the screen: tuck the tracker away so it never covers its buttons
+	local modal = State.TabletOpen or State.Downed or State.MouseFreeExcept(MODAL_IGNORE)
+	tracker.Visible = not modal
+	if modal then
+		edgeArrow.Visible = false
+		return
+	end
+	local s = step()
+	local def = STEPS[s]
+	local r = root()
+	if not def or not r then
+		return
+	end
+	if os.clock() - lastHint > 0.5 then
+		lastHint = os.clock()
+		render()
+	end
+	local target = def.Target()
+	if not target then
+		marker.Enabled = false
+		beam.Enabled = false
+		edgeArrow.Visible = false
+		refs.distance.Text = "searching..."
+		return
+	end
+	marker.Enabled = true
+	beam.Enabled = true
+	markerAnchor.CFrame = CFrame.new(target)
+	-- the guide line starts at your feet
+	if beamAtt0.Parent ~= r then
+		beamAtt0.Parent = r
+		beamAtt0.Position = Vector3.new(0, -2.5, 0)
+		beam.Attachment0 = beamAtt0
+	end
+	local dist = (target - r.Position).Magnitude
+	refs.markerDist.Text = `{math.floor(dist)} m`
+	refs.distance.Text = `{math.floor(dist)} m away`
+	-- marker pulses
+	local pulse = 1 + math.sin(os.clock() * 5) * 0.08
+	refs.markerRing.Size = UDim2.fromOffset(44 * pulse, 44 * pulse)
+	-- edge arrow when the goal is off screen
+	local cam = workspace.CurrentCamera
+	local screen, onScreen = cam:WorldToViewportPoint(target + Vector3.new(0, 7, 0))
+	local vp = cam.ViewportSize
+	if onScreen and screen.X > 40 and screen.X < vp.X - 40 and screen.Y > 40 and screen.Y < vp.Y - 40 then
+		edgeArrow.Visible = false
+	else
+		edgeArrow.Visible = true
+		local rel = cam.CFrame:PointToObjectSpace(target)
+		local dir = Vector2.new(rel.X, -rel.Y)
+		if dir.Magnitude < 0.01 then
+			dir = Vector2.new(0, 1)
+		end
+		if rel.Z > 0 and math.abs(dir.Y) < math.abs(dir.X) * 0.2 then
+			dir = Vector2.new(dir.X, 1) -- straight behind: point down
+		end
+		dir = dir.Unit
+		local center = vp / 2
+		local margin = 70
+		local k = math.min((center.X - margin) / math.max(math.abs(dir.X), 1e-3), (center.Y - margin) / math.max(math.abs(dir.Y), 1e-3))
+		local p = center + dir * k
+		edgeArrow.Position = UDim2.fromOffset(p.X, p.Y)
+		refs.edgeInner.Rotation = math.deg(math.atan2(dir.Y, dir.X))
+	end
+end
+
+function TutorialUI.Init()
+	gui = Instance.new("ScreenGui")
+	gui.Name = "PH_Tutorial"
+	gui.ResetOnSpawn = false
+	gui.IgnoreGuiInset = true
+	gui.DisplayOrder = 45 -- above the tablet (40), so step messages show while it's open
+	gui.Parent = player:WaitForChild("PlayerGui")
+	buildTracker()
+	buildWaypoint()
+
+	Net.Get("Tutorial").OnClientEvent:Connect(function(kind, s)
+		if kind == "StepDone" and type(s) == "number" then
+			local def = STEPS[s]
+			sfx("Reward", 1.1)
+			if s < #STEPS then
+				burst("STEP COMPLETE", def and def.Title or nil)
+			end
+		end
+	end)
+	player:GetAttributeChangedSignal("TutorialStep"):Connect(function()
+		local s = step()
+		if s >= DONE then
+			if trackerOn then
+				finished()
+			else
+				showTracker(false)
+			end
+		else
+			render()
+		end
+	end)
+
+	-- after the loading screen: welcome card for new Rangers
+	task.spawn(function()
+		while not player:GetAttribute("PH_Loaded") do
+			task.wait(0.3)
+		end
+		local t = 0
+		while player:GetAttribute("TutorialStep") == nil and t < 20 do
+			t += task.wait(0.3)
+		end
+		local s = step()
+		if s == 1 then
+			task.wait(0.6)
+			welcome()
+		elseif s < DONE then
+			-- returning mid-tutorial: just bring the tracker back
+			showTracker(true)
+			render()
+		end
+	end)
+	RunService.RenderStepped:Connect(update)
+end
+
+return TutorialUI
