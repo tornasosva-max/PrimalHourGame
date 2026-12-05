@@ -115,41 +115,49 @@ local Weapons = {
 		TierV = "Fossilize: shattering a kill drops +1 Fossil Shard.",
 	},
 
-	-- Boss drops (v92): never sold. Low chance from night bosses (Config.Loot.BossWeapons). --------
+	-- Boss drops (v92, rebalanced v93): never sold. Low chance from night bosses
+	-- (Config.Loot.BossWeapons). Built to be the strongest guns in the game: roughly 2x the DPS of
+	-- the best Legendary, plus BossBonus (extra damage vs bosses) and LifeSteal (heal % of damage
+	-- dealt). Tier V raises BossBonus by another +25% (WeaponService.damageMult).
 	TyrantCleaver = {
 		Name = "Tyrant Cleaver", Category = "Melee", Mode = "Melee", Rarity = "Mythic", Cost = 0, BossDrop = "The Red King", Short = "TYR",
-		Role = "A blade carved from the Red King's jaw. Heavy swings that bleed and stagger.",
-		Stats = { Damage = 48, SwingTime = 0.6, Range = 10, Stagger = 0.8, BleedDps = 10, BleedTime = 5 },
+		Role = "A blade carved from the Red King's jaw. Fast, brutal swings that bleed hard and heal you 10% of the damage dealt. +35% damage to bosses.",
+		Stats = { Damage = 105, SwingTime = 0.5, Range = 12, Stagger = 1.4, BleedDps = 30, BleedTime = 6, LifeSteal = 0.10 },
 		Effects = { "Bleed", "Stagger" },
-		TierV = "Regicide: hits on bosses bleed twice as hard.",
+		BossBonus = 0.35, MeleeWidth = 12,
+		TierV = "Regicide: boss bonus rises to +60%.",
 	},
 	QuakeMaul = {
 		Name = "Quake Maul", Category = "Melee", Mode = "Melee", Rarity = "Mythic", Cost = 0, BossDrop = "Hollow Colossus / Iron Matriarch", Short = "QKM",
-		Role = "A slab of armour on a pole. Every swing knocks dinos back and staggers them.",
-		Stats = { Damage = 70, SwingTime = 1.0, Range = 11, Stagger = 1.6, Knockback = 55 },
-		Effects = { "Stagger", "Knockback" },
-		TierV = "Aftershock: knocked-back dinos take +15% damage for 3 s.",
+		Role = "A slab of armour on a pole. Huge, wide smashes that knock dinos back, stun them and heal you 8% of the damage dealt. +35% damage to bosses.",
+		Stats = { Damage = 175, SwingTime = 0.8, Range = 13, Stagger = 2, Knockback = 75, StunTime = 0.8, LifeSteal = 0.08 },
+		Effects = { "Stagger", "Knockback", "Stun" },
+		BossBonus = 0.35, MeleeWidth = 16,
+		TierV = "Aftershock: boss bonus rises to +60%.",
 	},
 	EmberLance = {
 		Name = "Ember Lance", Category = "Ranged", Mode = "Hitscan", Rarity = "Mythic", Cost = 0, BossDrop = "Ash Tyrant / Ashborn Warlord", Short = "EMB",
-		Role = "Marksman rifle firing molten rounds. Sets targets on fire and leaves burning patches.",
-		Stats = { Damage = 75, FireRate = 1.4, Magazine = 6, Reload = 2.3, Range = 340, BurnDps = 10, BurnTime = 5, PatchDps = 10, PatchTime = 3, Spread = 0.08, Recoil = 4 },
+		Role = "Marksman rifle firing molten rounds. Heavy hits that burn hard and leave fire on the ground. +35% damage to bosses.",
+		Stats = { Damage = 135, FireRate = 1.8, Magazine = 8, Reload = 1.8, Range = 380, BurnDps = 25, BurnTime = 6, PatchDps = 20, PatchTime = 4, Spread = 0.05, Recoil = 3, WeakPointMultiplier = 2.5, LifeSteal = 0.04 },
 		Effects = { "Burn", "Patch" },
-		TierV = "Wildfire: burning targets spread fire to dinos near them.",
+		BossBonus = 0.35,
+		TierV = "Wildfire: boss bonus rises to +60%.",
 	},
 	ShadowfangSMG = {
 		Name = "Shadowfang SMG", Category = "Ranged", Mode = "Hitscan", Rarity = "Mythic", Cost = 0, BossDrop = "Shadowback Alpha / Wraith Queen", Short = "SHF", Automatic = true,
-		Role = "Very fast automatic fire. Every hit makes the target bleed.",
-		Stats = { Damage = 9, FireRate = 13, Magazine = 40, Reload = 1.7, Range = 180, BleedDps = 4, BleedTime = 3, Spread = 1.6, Recoil = 0.6 },
+		Role = "Very fast, very accurate automatic fire. Every hit bleeds and heals you a little. +35% damage to bosses.",
+		Stats = { Damage = 19, FireRate = 14, Magazine = 55, Reload = 1.4, Range = 220, BleedDps = 8, BleedTime = 4, Spread = 0.9, Recoil = 0.4, LifeSteal = 0.04 },
 		Effects = { "Bleed" },
-		TierV = "Night Stalker: +20% damage at night.",
+		BossBonus = 0.35,
+		TierV = "Night Stalker: boss bonus rises to +60%.",
 	},
 	Tidebreaker = {
 		Name = "Tidebreaker", Category = "Ranged", Mode = "Hitscan", Rarity = "Mythic", Cost = 0, BossDrop = "Glowjaw Leviathan", Short = "TDB",
-		Role = "Crystal-charged shotgun. Huge close-range burst that blasts dinos back.",
-		Stats = { Damage = 14, Pellets = 10, Spread = 6, FireRate = 1.1, Magazine = 5, Reload = 2.6, Range = 55, Knockback = 70, Stagger = 0.8, Recoil = 7 },
+		Role = "Crystal-charged shotgun. A devastating close-range blast that knocks dinos back and heals you. +35% damage to bosses.",
+		Stats = { Damage = 28, Pellets = 12, Spread = 5, FireRate = 1.4, Magazine = 8, Reload = 2.0, Range = 70, Knockback = 75, Stagger = 1.2, Recoil = 6, LifeSteal = 0.04 },
 		Effects = { "Knockback", "Stagger" },
-		TierV = "Riptide: knockback pulls a second wave of pellets.",
+		BossBonus = 0.35,
+		TierV = "Riptide: boss bonus rises to +60%.",
 	},
 }
 

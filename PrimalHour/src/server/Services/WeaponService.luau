@@ -72,6 +72,11 @@ local function damageMult(player: Player, weaponId: string, target: Model?, zone
 	for _, fn in WeaponService.DamageModifiers do
 		m *= fn(player, weaponId, target, zone)
 	end
+	-- Mythic boss-drop weapons: bonus damage against bosses (+25% more at Tier V)
+	local def = Weapons.List[weaponId]
+	if def and def.BossBonus and target and target:GetAttribute("Boss") then
+		m *= 1 + def.BossBonus + (if tierOf(player, weaponId) >= 5 then 0.25 else 0)
+	end
 	-- Trophy Shot / Vanish: one empowered shot
 	if s.NextShotMultiplier and target then
 		m *= s.NextShotMultiplier
@@ -215,8 +220,13 @@ local function attachModel(player: Player, itemId: string?)
 		weld.Part0 = torso
 		weld.C0 = hold.Ready
 	else
-		-- One-handed (melee, gadgets): the item's -Z points where the hand points (hand -Y).
-		local grip = CFrame.new(0, -0.35, 0) * CFrame.Angles(math.rad(-90), 0, 0)
+		-- One-handed gadgets (and the claw gauntlets): the item's -Z points where the hand points
+		-- (hand -Y). Bladed / hafted melee weapons are gripped in the fist instead, so the blade
+		-- sticks out of the thumb side (hand -Z), perpendicular to the forearm, leaning slightly
+		-- forward: upright when the arm is raised, and it arcs properly through every swing.
+		local grip = if style == "Melee" and itemId ~= "RaptorClaws"
+			then CFrame.new(0, -0.3, -0.05) * CFrame.Angles(math.rad(-12), 0, 0)
+			else CFrame.new(0, -0.35, 0) * CFrame.Angles(math.rad(-90), 0, 0)
 		model:PivotTo(hand.CFrame * grip)
 		weld.Part0 = hand
 		weld.C0 = grip
@@ -381,6 +391,15 @@ local function onHitTarget(player: Player, weaponId: string, stats, target: Mode
 			end
 		elseif effect == "Encase" then
 			DamageService.Encase(target, stats.EncaseTime, stats.ShatterDamage * damageMult(player, weaponId, target), info)
+		elseif effect == "Stun" then
+			DamageService.Stun(target, stats.StunTime or 0.8)
+		end
+	end
+	-- Mythic life steal: heal a share of the damage dealt
+	if stats.LifeSteal and dealt and dealt > 0 then
+		local hum = player.Character and player.Character:FindFirstChildOfClass("Humanoid")
+		if hum and hum.Health > 0 then
+			hum.Health = math.min(hum.MaxHealth, hum.Health + dealt * stats.LifeSteal)
 		end
 	end
 	if weak and weaponId == "SurveyPistol" and stats.TierV then
@@ -511,7 +530,7 @@ local function swing(player: Player, weaponId: string, stats)
 	character:SetAttribute("SwingAt", workspace:GetServerTimeNow())
 	-- each weapon reaches differently: club wide, spear long and narrow, claws close and quick;
 	-- combo finishers hit harder
-	local width = if weaponId == "BoneClub" then 10 elseif weaponId == "ObsidianSpear" then 4 elseif weaponId == "RaptorClaws" then 7 else 8
+	local width = if def.MeleeWidth then def.MeleeWidth elseif weaponId == "BoneClub" then 10 elseif weaponId == "ObsidianSpear" then 4 elseif weaponId == "RaptorClaws" then 7 else 8
 	if s.Combo == combos then
 		stats = table.clone(stats)
 		stats.Damage *= if weaponId == "BoneClub" then 1.25 else 1.3

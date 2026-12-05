@@ -393,6 +393,79 @@ local function buildServerTab(page: Frame)
 	button(shut, "Shut down server", function() call("Shutdown", { Text = smsg.Text }) end, true)
 end
 
+-- Testing tab (v93): everything acts on YOU, for testing progression, armour and loot.
+local function buildTestingTab(page: Frame)
+	local s = scroller(page)
+	local Loot = require(Shared.Config.Loot)
+	local function me(action: string, extra: { [string]: any }?)
+		local args = extra or {}
+		args.UserId = player.UserId
+		call(action, args, refreshPlayers)
+	end
+	local function num(box: TextBox, default: number): number
+		return tonumber((string.gsub(box.Text, "[,%s_]", ""))) or default
+	end
+
+	local intro = text(s, "Everything on this tab is applied to you.", 12, Theme.TextDim)
+	intro.LayoutOrder = 0
+
+	local xp = section(s, "XP & LEVEL  (your active class)")
+	local xpBox = input(xp, "Amount, e.g. 50000")
+	button(xp, "Give XP", function() me("GiveXP", { Amount = num(xpBox, 0) }) end)
+	button(xp, "+10k XP", function() me("GiveXP", { Amount = 10_000 }) end)
+	button(xp, "+100k XP", function() me("GiveXP", { Amount = 100_000 }) end)
+	button(xp, "+1M XP", function() me("GiveXP", { Amount = 1_000_000 }) end)
+	button(xp, "Set level (box)", function() me("SetLevel", { Amount = num(xpBox, 1) }) end)
+	button(xp, "Max level", function() me("SetLevel", { Amount = 999 }) end)
+
+	local sk = section(s, "SKILL TREE")
+	button(sk, "+1 skill point", function() me("SkillPoints", { Amount = 1 }) end)
+	button(sk, "+10 skill points", function() me("SkillPoints", { Amount = 10 }) end)
+	button(sk, "+50 skill points", function() me("SkillPoints", { Amount = 50 }) end)
+	button(sk, "Free reset", function() me("ResetSkills") end)
+	button(sk, "Charge ultimate", function() me("FullUlt") end)
+
+	local mats = section(s, "MATERIALS")
+	button(mats, "+10 of each", function() me("GiveMaterials", { Amount = 10 }) end)
+	button(mats, "+50 of each", function() me("GiveMaterials", { Amount = 50 }) end)
+	button(mats, "+500 of each", function() me("GiveMaterials", { Amount = 500 }) end)
+	button(mats, "Clear materials", function() me("ClearMaterials") end, true)
+
+	local arm = section(s, "ARMOUR  (click one to wear it)", 180)
+	button(arm, "Own every armour", function() me("GiveAllArmor") end)
+	button(arm, "Take armour off", function() me("EquipArmor", { Id = "" }) end)
+	button(arm, "Clear all armour", function() me("ClearArmor") end, true)
+	for _, id in Loot.ArmorOrder do
+		local def = Loot.Armor[id]
+		if def then
+			button(arm, `{def.Name}  +{def.HP}`, function() me("EquipArmor", { Id = id }) end)
+		end
+	end
+
+	local wpn = section(s, "WEAPONS")
+	button(wpn, "Mythic weapons", function() me("GiveMythics") end)
+	button(wpn, "All items", function() me("GiveAllItems") end)
+	button(wpn, "Max tier (V)", function() me("MaxWeapons") end)
+	button(wpn, "Credits +100k", function() me("GiveCurrency", { Kind = "Credits", Amount = 100_000 }) end)
+	button(wpn, "Amber +5000", function() me("GiveCurrency", { Kind = "Amber", Amount = 5000 }) end)
+
+	local loot = section(s, "ROLL BOSS LOOT  (as if you helped kill it)", 180)
+	local ids = {}
+	for id in Loot.BossMaterial do
+		table.insert(ids, id)
+	end
+	table.sort(ids)
+	for _, id in ids do
+		local def = NightBosses.List[id]
+		button(loot, def and def.DisplayName or id, function() me("BossLoot", { Id = id }) end)
+	end
+
+	local surv = section(s, "SURVIVAL")
+	button(surv, "God mode on/off", function() me("God") end)
+	button(surv, "Heal me", function() me("Heal") end)
+	button(surv, "Respawn", function() me("Respawn") end)
+end
+
 -- panel ------------------------------------------------------------------------------------
 
 function AdminPanel.OnInfo(_) end
@@ -497,7 +570,7 @@ function AdminPanel.Init()
 			tabButtons[n].TextColor3 = if n == name then Color3.new(0, 0, 0) else Theme.Text
 		end
 	end
-	for _, def in { { "Players", buildPlayersTab }, { "World", buildWorldTab }, { "Server", buildServerTab } } do
+	for _, def in { { "Testing", buildTestingTab }, { "Players", buildPlayersTab }, { "World", buildWorldTab }, { "Server", buildServerTab } } do
 		local name = def[1]
 		local page = Instance.new("Frame")
 		page.Name = name
@@ -522,7 +595,8 @@ function AdminPanel.Init()
 	buildServerTab(pages.Server)
 	buildWorldTab(pages.World)
 	buildPlayersTab(pages.Players)
-	showTab("Players")
+	buildTestingTab(pages.Testing)
+	showTab("Testing")
 
 	-- edge tab to open it without the keyboard
 	local edge = Instance.new("TextButton")

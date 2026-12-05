@@ -19,14 +19,17 @@ ProgressionService.LeveledUp = Signal.new() -- (player, classId, newLevel)
 -- XP multiplier hooks (boosts, perks): fn(player) -> number
 ProgressionService.XPModifiers = {} :: { (Player) -> number }
 
-function ProgressionService.AddXP(player: Player, amount: number, reason: string?)
+-- raw = true skips the night / boost multipliers (admin panel).
+function ProgressionService.AddXP(player: Player, amount: number, reason: string?, raw: boolean?)
 	local data = DataService.GetData(player)
 	if not data or amount <= 0 then
 		return
 	end
-	local mult = DayNightService.GetRewardMultiplier()
-	for _, fn in ProgressionService.XPModifiers do
-		mult *= fn(player)
+	local mult = if raw then 1 else DayNightService.GetRewardMultiplier()
+	if not raw then
+		for _, fn in ProgressionService.XPModifiers do
+			mult *= fn(player)
+		end
 	end
 	amount = math.floor(amount * mult + 0.5)
 	local classId = data.Classes.Active
@@ -49,6 +52,7 @@ function ProgressionService.AddXP(player: Player, amount: number, reason: string
 	end
 	DataService.Replicate(player, "Classes")
 	if leveled then
+		player:SetAttribute("ClassLevel", entry.Level)
 		Net.Get("Announce"):FireClient(player, {
 			Icon = "Sun",
 			Text = `LEVEL {entry.Level}`,

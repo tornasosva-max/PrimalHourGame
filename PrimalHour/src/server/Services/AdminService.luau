@@ -381,6 +381,215 @@ commands.Unban = function(_, args)
 	return ok(`Unbanned {userId}.`)
 end
 
+-- progression & loot testing (v93) -----------------------------------------------------------
+
+local function classEntry(t: Player?)
+	local data = t and DataService.GetData(t)
+	if not data then
+		return nil, nil
+	end
+	return data, data.Classes.Owned[data.Classes.Active]
+end
+
+local function refreshClass(t: Player)
+	DataService.Replicate(t, "Classes")
+	require(Services.ClassService).Recompute(t)
+end
+
+commands.GiveXP = function(_, args)
+	local t = findTarget(args.UserId)
+	local data, entry = classEntry(t)
+	if not data or not entry then
+		return fail("Player data not loaded.")
+	end
+	local amount = if type(args.Amount) == "number" then math.clamp(math.floor(args.Amount), 1, 100_000_000) else 0
+	if amount <= 0 then
+		return fail("Enter an XP amount.")
+	end
+	local before = entry.Level
+	require(Services.ProgressionService).AddXP(t, amount, "Admin", true)
+	refreshClass(t)
+	return ok(`Gave {amount} XP to {t.DisplayName}: level {before} -> {entry.Level}, {entry.Points} skill point(s) to spend.`)
+end
+
+commands.SetLevel = function(_, args)
+	local t = findTarget(args.UserId)
+	local data, entry = classEntry(t)
+	if not data or not entry then
+		return fail("Player data not loaded.")
+	end
+	local P = require(Shared.Config.Classes).Progression
+	local level = if type(args.Amount) == "number" then math.clamp(math.floor(args.Amount), 1, P.MaxLevel) else P.MaxLevel
+	local gained = level - entry.Level
+	entry.Level = level
+	entry.XP = 0
+	if gained > 0 then
+		entry.Points += gained * P.SkillPointsPerLevel
+	end
+	refreshClass(t)
+	return ok(`{t.DisplayName} is now level {level} ({entry.Points} skill point(s) to spend).`)
+end
+
+commands.SkillPoints = function(_, args)
+	local t = findTarget(args.UserId)
+	local data, entry = classEntry(t)
+	if not data or not entry then
+		return fail("Player data not loaded.")
+	end
+	local n = if type(args.Amount) == "number" then math.clamp(math.floor(args.Amount), -999, 999) else 10
+	entry.Points = math.max(0, entry.Points + n)
+	refreshClass(t)
+	return ok(`{t.DisplayName} has {entry.Points} skill point(s).`)
+end
+
+commands.ResetSkills = function(_, args)
+	local t = findTarget(args.UserId)
+	local data, entry = classEntry(t)
+	if not data or not entry then
+		return fail("Player data not loaded.")
+	end
+	local spent = 0
+	for _, rank in entry.Nodes or {} do
+		spent += rank
+	end
+	entry.Points += spent
+	entry.Nodes = {}
+	entry.Ult = nil
+	refreshClass(t)
+	return ok(`Reset {t.DisplayName}'s skill tree for free (refunded {spent} point(s)).`)
+end
+
+commands.FullUlt = function(_, args)
+	local t = findTarget(args.UserId)
+	if not t then
+		return fail("Player not found.")
+	end
+	t:SetAttribute("UltCharge", 1)
+	return ok(if t:GetAttribute("UltId") then `{t.DisplayName}'s ultimate is charged.` else `{t.DisplayName} has no ultimate unlocked yet (pick one in the skill tree).`)
+end
+
+commands.GiveMaterials = function(_, args)
+	local t = findTarget(args.UserId)
+	local data = t and DataService.GetData(t)
+	if not data then
+		return fail("Player data not loaded.")
+	end
+	local n = if type(args.Amount) == "number" then math.clamp(math.floor(args.Amount), 1, 9999) else 50
+	local Loot = require(Shared.Config.Loot)
+	local gains = {}
+	for id in Loot.Materials do
+		gains[id] = n
+	end
+	require(Services.LootService).AddMaterials(t, gains, "Admin", true)
+	return ok(`Gave {n} of every material to {t.DisplayName}.`)
+end
+
+commands.ClearMaterials = function(_, args)
+	local t = findTarget(args.UserId)
+	local data = t and DataService.GetData(t)
+	if not data then
+		return fail("Player data not loaded.")
+	end
+	data.Materials = {}
+	DataService.Replicate(t, "Materials")
+	return ok(`Cleared {t.DisplayName}'s materials.`)
+end
+
+commands.GiveAllArmor = function(_, args)
+	local t = findTarget(args.UserId)
+	local data = t and DataService.GetData(t)
+	if not data then
+		return fail("Player data not loaded.")
+	end
+	data.Armor = data.Armor or { Owned = {}, Equipped = "" }
+	for id in require(Shared.Config.Loot).Armor do
+		data.Armor.Owned[id] = true
+	end
+	DataService.Replicate(t, "Armor")
+	return ok(`{t.DisplayName} now owns every armour. Equip one in the ITEMS app or below.`)
+end
+
+commands.EquipArmor = function(_, args)
+	local t = findTarget(args.UserId)
+	local data = t and DataService.GetData(t)
+	if not data then
+		return fail("Player data not loaded.")
+	end
+	local Loot = require(Shared.Config.Loot)
+	data.Armor = data.Armor or { Owned = {}, Equipped = "" }
+	local id = if type(args.Id) == "string" then args.Id else ""
+	if id ~= "" and not Loot.Armor[id] then
+		return fail("Unknown armour.")
+	end
+	if id ~= "" then
+		data.Armor.Owned[id] = true
+	end
+	data.Armor.Equipped = id
+	DataService.Replicate(t, "Armor")
+	require(Services.LootService).ApplyArmor(t)
+	local h = humOf(t)
+	if h then
+		h.Health = h.MaxHealth
+	end
+	return ok(if id == "" then `Removed {t.DisplayName}'s armour.` else `{t.DisplayName} is wearing {Loot.Armor[id].Name} (+{Loot.Armor[id].HP} HP, max HP now {if h then math.floor(h.MaxHealth) else "?"}).`)
+end
+
+commands.ClearArmor = function(_, args)
+	local t = findTarget(args.UserId)
+	local data = t and DataService.GetData(t)
+	if not data then
+		return fail("Player data not loaded.")
+	end
+	data.Armor = { Owned = {}, Equipped = "" }
+	DataService.Replicate(t, "Armor")
+	require(Services.LootService).ApplyArmor(t)
+	return ok(`Removed all of {t.DisplayName}'s armour (to test crafting again).`)
+end
+
+commands.GiveMythics = function(_, args)
+	local t = findTarget(args.UserId)
+	local data = t and DataService.GetData(t)
+	if not data then
+		return fail("Player data not loaded.")
+	end
+	local n = 0
+	for id, def in require(Shared.Config.Weapons).List do
+		if def.Rarity == "Mythic" then
+			data.Weapons[id] = data.Weapons[id] or { Tier = 1 }
+			n += 1
+		end
+	end
+	DataService.Replicate(t, "Weapons")
+	return ok(`Gave {n} mythic boss weapons to {t.DisplayName}. Put them on the hotbar in the Armory.`)
+end
+
+commands.MaxWeapons = function(_, args)
+	local t = findTarget(args.UserId)
+	local data = t and DataService.GetData(t)
+	if not data then
+		return fail("Player data not loaded.")
+	end
+	for _, w in data.Weapons do
+		if type(w) == "table" then
+			w.Tier = 5
+		end
+	end
+	DataService.Replicate(t, "Weapons")
+	return ok(`Every weapon {t.DisplayName} owns is now Tier V.`)
+end
+
+commands.BossLoot = function(_, args)
+	local t = findTarget(args.UserId)
+	if not t then
+		return fail("Player not found.")
+	end
+	local Loot = require(Shared.Config.Loot)
+	local id = if type(args.Id) == "string" and Loot.BossMaterial[args.Id] then args.Id else "RedKing"
+	local def = require(Shared.Config.NightBosses).List[id]
+	require(Services.LootService).BossReward(t, id, def and def.DisplayName or id)
+	return ok(`Rolled {def and def.DisplayName or id}'s rewards for {t.DisplayName}.`)
+end
+
 -- world ----------------------------------------------------------------------------------
 
 commands.SetPhase = function(_, args)

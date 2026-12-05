@@ -76,6 +76,7 @@ local function recompute(player: Player)
 	end
 	ClassService.Changed:Fire(player)
 end
+ClassService.Recompute = recompute -- admin tools (v93)
 
 function ClassService.GetStat(player: Player, stat: string): number
 	local s = stats[player]

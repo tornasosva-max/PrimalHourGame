@@ -483,3 +483,17 @@ Tune it in `Config/Biomes.luau → Look`.
 - **Skill tree**: the tree is a fixed 540x470 board centred in the canvas and scaled to fit (it used AbsoluteSize under the tablet's UIScale, so it drifted off-centre and buttons were off). Checked: centred, nodes clickable.
 - Debug commands: `GiveMaterials`, `BossLoot <bossId>`.
 - Tested in a Studio playtest: heal, throw, turret + rod deploy, crafting (100 -> 135 -> 160 HP), boss loot roll, inventory screen, boss drop panel.
+## v93 (2026-12-05): mythic rebalance, upright melee, boss drops tab, admin Testing tab
+- **Mythic weapons buffed** (Config.Weapons): now about twice the DPS of the best Legendary. Tyrant Cleaver 105 dmg / 0.5 s, bleed 30/s. Quake Maul 175 / 0.8 s, wide swing, short stun. Ember Lance 135 @ 1.8/s, burn 25/s, 2.5x weak points. Shadowfang 19 @ 14/s, 55-round mag. Tidebreaker 12x28 pellets @ 1.4/s.
+- New per-weapon fields: `BossBonus` (+35% damage to bosses, +60% at Tier V; applied in `WeaponService.damageMult`), `Stats.LifeSteal` (heals that share of the damage dealt: 10% Cleaver, 8% Maul, 4% guns), `MeleeWidth`, plus a `Stun` on-hit effect.
+- **Melee held upright**: bladed and hafted melee weapons are now gripped in the fist with the blade out of the thumb side (`WeaponService.attachModel`), instead of continuing straight along the forearm. Raptor Claws keep the old along-the-arm grip.
+- **Boss UI** (BossBarUI): slimmer health bar placed under the compass and phase dial (measured from the HUD at runtime). Drops are a small "BOSS DROPS" tab next to the app-button column, closed by default. Click or tap to open, or press **L**; it pulses when you come into range. It is pushed down so it never covers the compass or the boss bar; bigger touch target on phones.
+- **Admin panel** (F4) has a new **Testing** tab that acts on yourself:
+  - XP and levels: give XP (box or +10k / +100k / +1M), set level, max level.
+  - Skill points: +1 / +10 / +50, free reset, charge ultimate.
+  - Materials: +10 / +50 / +500, clear.
+  - Armour: own all, wear any piece, take off, clear all.
+  - Weapons and money: mythic weapons, all items, max tier V, credits, amber.
+  - Roll any boss's loot; god mode, heal, respawn.
+  - Server side: new AdminService commands; `ProgressionService.AddXP(..., raw)` skips multipliers; `ClassService.Recompute` is exposed.
+- Tested in a Studio playtest: upright cleaver and maul, drops tab opens with L, every Testing command (XP 1 -> 18, armour 180 max HP, level 40, materials, boss loot), no console errors.

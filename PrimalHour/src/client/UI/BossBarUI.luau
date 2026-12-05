@@ -1,14 +1,22 @@
--- BossBarUI: while a night boss is alive, a bar under the compass shows its name, health and
+-- BossBarUI: while a night boss is alive, a slim bar under the compass shows its name, health and
 -- how far away it is (it's also pinned on the map and compass).
+--
+-- Boss drops (v92, reworked v93): within LOOT_RANGE of the boss a small "BOSS DROPS" tab appears
+-- on the side of the screen, out of the way of the crosshair. Click / tap it (or press L) to open
+-- the list of rewards and their chances; it stays closed unless you open it. On phones the tab
+-- sits on the left edge (the action buttons own the right side) and is sized for a thumb.
 
+local ContextActionService = game:GetService("ContextActionService")
 local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
+local TweenService = game:GetService("TweenService")
 
 local UI = script.Parent
 local Controllers = UI.Parent.Controllers
 local State = require(Controllers.State)
+local Device = require(Controllers.Device)
 local UIKit = require(UI.UIKit)
 local Theme = UIKit.Theme
 
@@ -16,76 +24,145 @@ local player = Players.LocalPlayer
 
 local BossBarUI = {}
 
+local GOLD = Color3.fromRGB(255, 200, 80)
+local RED = Color3.fromRGB(220, 30, 30)
+
 function BossBarUI.Init()
+	local mobile = Device.IsMobile()
 	local gui = Instance.new("ScreenGui")
 	gui.Name = "PH_BossBar"
 	gui.ResetOnSpawn = false
 	gui.DisplayOrder = 30
 	gui.Parent = player:WaitForChild("PlayerGui")
 
-	local panel = UIKit.Panel({ AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 148), Size = UDim2.fromOffset(380, 44), Visible = false, Parent = gui })
-	if require(script.Parent.Parent.Controllers.Device).IsMobile() then
+	-- Health bar ------------------------------------------------------------------------------
+	local panel = UIKit.Panel({ AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 54), Size = UDim2.fromOffset(300, 34), BackgroundTransparency = 0.35, Visible = false, Parent = gui })
+	if mobile then
 		-- phones: right under the compass, above the action buttons
-		panel.Position = UDim2.new(0.5, 0, 0, 30)
+		panel.Position = UDim2.new(0.5, 0, 0, 28)
 		local sc = Instance.new("UIScale")
-		sc.Scale = 0.8
+		sc.Scale = 0.72
 		sc.Parent = panel
 	end
-	UIKit.Stroke(panel, Color3.fromRGB(220, 30, 30), 1.5, 0)
-	local name = UIKit.Label({ TextSize = 13, FontFace = Theme.Display, TextColor3 = Color3.fromRGB(255, 70, 60), TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromOffset(10, 4), Size = UDim2.new(1, -110, 0, 16), Parent = panel })
-	local dist = UIKit.Label({ TextSize = 11, TextColor3 = Theme.TextDim, TextXAlignment = Enum.TextXAlignment.Right, Position = UDim2.new(1, -110, 0, 5), Size = UDim2.fromOffset(100, 14), Parent = panel })
+	UIKit.Stroke(panel, RED, 1.2, 0.2)
+	local name = UIKit.Label({ TextSize = 11, FontFace = Theme.Display, TextColor3 = Color3.fromRGB(255, 70, 60), TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromOffset(8, 3), Size = UDim2.new(1, -96, 0, 13), Parent = panel })
+	local dist = UIKit.Label({ TextSize = 10, TextColor3 = Theme.TextDim, TextXAlignment = Enum.TextXAlignment.Right, Position = UDim2.new(1, -90, 0, 3), Size = UDim2.fromOffset(82, 13), Parent = panel })
 	local track = Instance.new("Frame")
 	track.BackgroundColor3 = Color3.fromRGB(40, 16, 16)
 	track.BorderSizePixel = 0
-	track.Position = UDim2.fromOffset(10, 25)
-	track.Size = UDim2.new(1, -20, 0, 10)
+	track.Position = UDim2.fromOffset(8, 19)
+	track.Size = UDim2.new(1, -16, 0, 9)
 	track.Parent = panel
 	UIKit.Corner(track, 3)
 	local fill = Instance.new("Frame")
-	fill.BackgroundColor3 = Color3.fromRGB(220, 30, 30)
+	fill.BackgroundColor3 = RED
 	fill.BorderSizePixel = 0
 	fill.Size = UDim2.fromScale(1, 1)
 	fill.Parent = track
 	UIKit.Corner(fill, 3)
-	local hpText = UIKit.Label({ TextSize = 9, TextColor3 = Theme.Text, TextXAlignment = Enum.TextXAlignment.Center, Size = UDim2.fromScale(1, 1), Parent = track })
+	local hpText = UIKit.Label({ TextSize = 8, TextColor3 = Theme.Text, TextXAlignment = Enum.TextXAlignment.Center, Size = UDim2.fromScale(1, 1), Parent = track })
 
-	-- Loot panel (v92): within LOOT_RANGE of the boss, list what it can drop and the chances.
+	-- Drops tab -------------------------------------------------------------------------------------
 	local Loot = require(ReplicatedStorage.Shared.Config.Loot)
 	local Items = require(ReplicatedStorage.Shared.Modules.Items)
 	local LOOT_RANGE = 300
-	local lootPanel = UIKit.Panel({ AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 1, 6), Size = UDim2.new(1, 0, 0, 0), AutomaticSize = Enum.AutomaticSize.Y, BackgroundTransparency = 0.2, Visible = false, Parent = panel })
-	UIKit.Stroke(lootPanel, Color3.fromRGB(255, 200, 80), 1, 0.4)
-	local lootPad = Instance.new("UIPadding")
-	lootPad.PaddingTop = UDim.new(0, 5)
-	lootPad.PaddingBottom = UDim.new(0, 6)
-	lootPad.PaddingLeft = UDim.new(0, 10)
-	lootPad.PaddingRight = UDim.new(0, 10)
-	lootPad.Parent = lootPanel
-	local lootList = Instance.new("UIListLayout")
-	lootList.SortOrder = Enum.SortOrder.LayoutOrder
-	lootList.Padding = UDim.new(0, 1)
-	lootList.Parent = lootPanel
+	local WIDTH = if mobile then 190 else 215
+	local HEADER_H = if mobile then 34 else 24
+
+	local drops = Instance.new("Frame")
+	drops.Name = "BossDrops"
+	drops.BackgroundTransparency = 1
+	drops.Size = UDim2.fromOffset(WIDTH, 0)
+	drops.AutomaticSize = Enum.AutomaticSize.Y
+	drops.Visible = false
+	drops.Parent = gui
+	-- top-left, just right of the app buttons column: away from the crosshair, the kill feed
+	-- (right edge) and the phone joystick / action buttons (bottom corners)
+	drops.AnchorPoint = Vector2.new(0, 0)
+	drops.Position = UDim2.fromOffset(64, 58)
+	if mobile then
+		drops.Position = UDim2.fromOffset(8, 64)
+		local sc = Instance.new("UIScale")
+		sc.Scale = 0.85
+		sc.Parent = drops
+	end
+	local dropsList = Instance.new("UIListLayout")
+	dropsList.SortOrder = Enum.SortOrder.LayoutOrder
+	dropsList.Padding = UDim.new(0, 3)
+	dropsList.Parent = drops
+
+	local header = Instance.new("TextButton")
+	header.Name = "Header"
+	header.AutoButtonColor = true
+	header.Text = ""
+	header.LayoutOrder = 0
+	header.BackgroundColor3 = Theme.Panel or Color3.fromRGB(18, 20, 18)
+	header.BackgroundTransparency = 0.2
+	header.Size = UDim2.new(1, 0, 0, HEADER_H)
+	header.Parent = drops
+	UIKit.Corner(header, 6)
+	local headerStroke = UIKit.Stroke(header, GOLD, 1, 0.3)
+	local headerText = UIKit.Label({ Text = "", FontFace = Theme.Display, TextSize = if mobile then 13 else 11, TextColor3 = GOLD, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromOffset(9, 0), Size = UDim2.new(1, -36, 1, 0), Parent = header })
+	local arrow = UIKit.Label({ Text = "+", FontFace = Theme.Display, TextSize = if mobile then 16 else 13, TextColor3 = GOLD, TextXAlignment = Enum.TextXAlignment.Center, AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -4, 0, 0), Size = UDim2.new(0, 24, 1, 0), Parent = header })
+
+	local body = UIKit.Panel({ LayoutOrder = 1, Size = UDim2.new(1, 0, 0, 0), AutomaticSize = Enum.AutomaticSize.Y, BackgroundTransparency = 0.25, Visible = false, Parent = drops })
+	UIKit.Stroke(body, GOLD, 1, 0.55)
+	local pad = Instance.new("UIPadding")
+	pad.PaddingTop = UDim.new(0, 5)
+	pad.PaddingBottom = UDim.new(0, 6)
+	pad.PaddingLeft = UDim.new(0, 8)
+	pad.PaddingRight = UDim.new(0, 8)
+	pad.Parent = body
+	local bodyList = Instance.new("UIListLayout")
+	bodyList.SortOrder = Enum.SortOrder.LayoutOrder
+	bodyList.Padding = UDim.new(0, 1)
+	bodyList.Parent = body
+
+	local open = false
 	local lootFor: string? = nil
+	local function setOpen(v: boolean)
+		open = v
+		body.Visible = v
+		arrow.Text = if v then "–" else "+"
+	end
 	local function buildLoot(bossId: string)
 		lootFor = bossId
-		for _, c in lootPanel:GetChildren() do
+		for _, c in body:GetChildren() do
 			if c:IsA("GuiObject") then
 				c:Destroy()
 			end
 		end
-		UIKit.Label({ Text = "POSSIBLE DROPS  (everyone who deals damage rolls)", FontFace = Theme.Mono, TextSize = 10, TextColor3 = Color3.fromRGB(255, 200, 80), LayoutOrder = 0, Size = UDim2.new(1, 0, 0, 14), Parent = lootPanel })
+		UIKit.Label({ Text = "Everyone who damages it rolls", FontFace = Theme.MonoRegular, TextSize = 9, TextColor3 = Theme.TextDim, TextXAlignment = Enum.TextXAlignment.Left, LayoutOrder = 0, Size = UDim2.new(1, 0, 0, 12), Parent = body })
+		local rowH = if mobile then 15 else 13
 		for i, row in Loot.BossTable(bossId) do
 			local line = Instance.new("Frame")
 			line.BackgroundTransparency = 1
 			line.LayoutOrder = i
-			line.Size = UDim2.new(1, 0, 0, 14)
-			line.Parent = lootPanel
+			line.Size = UDim2.new(1, 0, 0, rowH)
+			line.Parent = body
 			local color = Items.RarityColors[row.Rarity] or Theme.Text
-			local label = row.Name .. (if row.Note then "  " .. row.Note else "") .. (if row.Kind == "Weapon" then "  ★ WEAPON" else "")
-			UIKit.Label({ Text = label, FontFace = if row.Kind == "Weapon" then Theme.Display else Theme.MonoRegular, TextSize = 11, TextColor3 = color, TextXAlignment = Enum.TextXAlignment.Left, Size = UDim2.new(1, -60, 1, 0), Parent = line })
+			local label = (if row.Kind == "Weapon" then "★ " else "") .. row.Name .. (if row.Note then " " .. row.Note else "")
+			UIKit.Label({ Text = label, FontFace = if row.Kind == "Weapon" then Theme.Display else Theme.MonoRegular, TextSize = if mobile then 11 else 10, TextColor3 = color, TextXAlignment = Enum.TextXAlignment.Left, TextTruncate = Enum.TextTruncate.AtEnd, Size = UDim2.new(1, -40, 1, 0), Parent = line })
 			local pct = row.Chance * 100
-			UIKit.Label({ Text = if pct >= 100 then "100%" elseif pct >= 10 then string.format("%d%%", pct) else string.format("%g%%", pct), FontFace = Theme.Mono, TextSize = 11, TextColor3 = color, TextXAlignment = Enum.TextXAlignment.Right, AnchorPoint = Vector2.new(1, 0), Position = UDim2.fromScale(1, 0), Size = UDim2.new(0, 56, 1, 0), Parent = line })
+			UIKit.Label({ Text = if pct >= 100 then "100%" elseif pct >= 10 then string.format("%d%%", pct) else string.format("%g%%", pct), FontFace = Theme.Mono, TextSize = if mobile then 11 else 10, TextColor3 = color, TextXAlignment = Enum.TextXAlignment.Right, AnchorPoint = Vector2.new(1, 0), Position = UDim2.fromScale(1, 0), Size = UDim2.new(0, 38, 1, 0), Parent = line })
 		end
+	end
+	header.Activated:Connect(function()
+		setOpen(not open)
+	end)
+	ContextActionService:BindAction("PH_BossDrops", function(_, inputState)
+		if inputState == Enum.UserInputState.Begin and drops.Visible then
+			setOpen(not open)
+			return Enum.ContextActionResult.Sink
+		end
+		return Enum.ContextActionResult.Pass
+	end, false, Enum.KeyCode.L)
+
+	local wasInRange = false
+	local function pulse()
+		headerStroke.Transparency = 0
+		headerStroke.Thickness = 2.5
+		TweenService:Create(headerStroke, TweenInfo.new(1.2, Enum.EasingStyle.Quad), { Transparency = 0.3, Thickness = 1 }):Play()
 	end
 
 	local acc = 0
@@ -96,8 +173,11 @@ function BossBarUI.Init()
 		end
 		acc = 0
 		local alive = ReplicatedStorage:GetAttribute("NightBossAlive") == true
-		panel.Visible = alive and not State.TabletOpen and not State.Cinematic
+		local hidden = State.TabletOpen or State.Cinematic
+		panel.Visible = alive and not hidden
 		if not alive then
+			drops.Visible = false
+			wasInRange = false
 			return
 		end
 		name.Text = "☠ " .. string.upper(ReplicatedStorage:GetAttribute("NightBossName") or "NIGHT BOSS")
@@ -106,16 +186,49 @@ function BossBarUI.Init()
 		local d = math.huge
 		if typeof(pos) == "Vector3" and root then
 			d = (pos - root.Position).Magnitude
-			dist.Text = string.format("%d m away", math.floor(d))
+			dist.Text = string.format("%d m", math.floor(d))
 		end
 		-- health: the boss model only exists on our client when it's streamed in nearby
 		local boss = CollectionService:GetTagged("NightBoss")[1]
 		local bossId = boss and boss:GetAttribute("Boss") or ReplicatedStorage:GetAttribute("NightBossId")
-		local showLoot = d <= LOOT_RANGE and type(bossId) == "string" and Loot.BossMaterial[bossId] ~= nil
-		if showLoot and lootFor ~= bossId then
+		local inRange = d <= LOOT_RANGE and type(bossId) == "string" and Loot.BossMaterial[bossId] ~= nil
+		if inRange and lootFor ~= bossId then
 			buildLoot(bossId)
 		end
-		lootPanel.Visible = showLoot
+		drops.Visible = inRange and not hidden
+		if inRange and not wasInRange then
+			pulse()
+		end
+		wasInRange = inRange
+		-- follow the (UIScaled) HUD: the bar sits right under the compass, the drops tab right of
+		-- the app-button column
+		local hudRoot = player.PlayerGui:FindFirstChild("PH_HUD") and player.PlayerGui.PH_HUD:FindFirstChild("Root")
+		local compass = hudRoot and hudRoot:FindFirstChild("Compass") :: GuiObject?
+		local top = 0
+		local phaseGui = player.PlayerGui:FindFirstChild("PH_Phase")
+		local dial = phaseGui and phaseGui.Enabled and phaseGui:FindFirstChild("PhaseDial") :: GuiObject?
+		for _, o in { compass, dial } do
+			if o and o.Visible and o.AbsoluteSize.Y > 0 then
+				top = math.max(top, o.AbsolutePosition.Y + o.AbsoluteSize.Y + 6)
+			end
+		end
+		if top > 0 then
+			panel.Position = UDim2.new(0.5, 0, 0, top)
+		end
+		local launch = hudRoot and hudRoot:FindFirstChild("Launch") :: GuiObject?
+		local x, y = drops.AbsolutePosition.X, drops.AbsolutePosition.Y
+		if launch and launch.Visible and launch.AbsoluteSize.X > 0 then
+			x, y = launch.AbsolutePosition.X + launch.AbsoluteSize.X + 8, launch.AbsolutePosition.Y
+		end
+		-- small screens: never cover the compass or the boss bar
+		local w = drops.AbsoluteSize.X
+		for _, o in { compass, panel } do
+			if o and o.Visible and o.AbsoluteSize.X > 0 and x + w > o.AbsolutePosition.X and x < o.AbsolutePosition.X + o.AbsoluteSize.X then
+				y = math.max(y, o.AbsolutePosition.Y + o.AbsoluteSize.Y + 6)
+			end
+		end
+		drops.Position = UDim2.fromOffset(x, y)
+		headerText.Text = if mobile then "☠ BOSS DROPS" else "☠ BOSS DROPS  [L]"
 		if boss then
 			local hp, max = boss:GetAttribute("Health") or 0, boss:GetAttribute("MaxHealth") or 1
 			fill.Size = UDim2.fromScale(math.clamp(hp / max, 0, 1), 1)
