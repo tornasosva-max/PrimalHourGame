@@ -329,7 +329,7 @@ local function dressYard(folder: Instance)
 	end
 
 	-- cargo pallets with tarps near the armory
-	for i, p in { Vector3.new(-48, 0, 884), Vector3.new(-40, 0, 886), Vector3.new(-48, 0, 892) } do
+	for i, p in { Vector3.new(-53, 0, 884), Vector3.new(-46, 0, 886), Vector3.new(-53, 0, 892) } do
 		block(m, "Pallet", CFrame.new(p + Vector3.new(0, Y + 0.3, 0)), Vector3.new(5, 0.6, 5), Color3.fromRGB(140, 110, 70), Enum.Material.WoodPlanks)
 		block(m, "Load", CFrame.new(p + Vector3.new(0, Y + 2.1, 0)), Vector3.new(4.4, 3, 4.4), Color3.fromRGB(110, 96, 60), Enum.Material.WoodPlanks)
 		deco(m, "Tarp", CFrame.new(p + Vector3.new(0, Y + 3.7, 0)) * CFrame.Angles(math.rad(rng:NextNumber(-6, 6)), 0, math.rad(rng:NextNumber(-6, 6))), Vector3.new(4.9, 0.25, 4.9), if i == 2 then Color3.fromRGB(60, 90, 140) else OLIVE, Enum.Material.Fabric)

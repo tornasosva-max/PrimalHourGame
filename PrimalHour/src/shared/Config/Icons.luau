@@ -9,6 +9,18 @@ local Icons = {
 	-- v94 cartoon UI icons (tools/paint_ui_icons.py): 8x4 grid of 128px full-colour icons
 	UISheet = "rbxassetid://124717913769805",
 	Stripes = "rbxassetid://134644436923585", -- tileable diagonal white stripes
+	-- v95 prehistoric kit (tools/paint_ui_prehistoric.py)
+	Pre = {
+		BtnStone = "rbxassetid://105349033827382", -- 256x96 grey stone slab, 9-slice (40,30,216,66), tinted
+		Frame = "rbxassetid://98014377693369", -- 512x512 stone tablet body, 9-slice (80,80,432,432)
+		FossilTile = "rbxassetid://122867722729582", -- 256 tileable dark clay with fossil imprints
+		BoneCorner = "rbxassetid://116505708581762", -- 192 top-left bone bracket
+		Vine = "rbxassetid://136433437130555", -- 512x128 hanging vine
+		Plank = "rbxassetid://138935925817832", -- 512x80 wood plank, 9-slice (48,16,464,64)
+		Medallion = "rbxassetid://101748873017767", -- 128 round stone disc (icon backdrop), tinted
+		Claws = "rbxassetid://78974889968118", -- 128 three claw slashes
+		FernBig = "rbxassetid://85974171901255", -- 256 fern cluster with a bone
+	},
 }
 
 local UI_ORDER = { "Map", "Journal", "Armory", "Gear", "Garage", "Skills", "GeneLab", "Quests",

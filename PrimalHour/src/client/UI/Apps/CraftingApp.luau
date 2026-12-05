@@ -178,7 +178,7 @@ local function renderDetail()
 		end
 		local name = if mid == "Credits" then "Credits" else Loot.Materials[mid].Name
 		UIKit.Label({ Text = `{name}`, FontFace = Theme.Mono, TextSize = 13, TextColor3 = Theme.Text, Position = UDim2.fromOffset(34, 0), Size = UDim2.new(1, -110, 1, 0), Parent = row })
-		UIKit.Label({ Text = `{if ok then "✓" else "✗"} {have}/{need}`, FontFace = Theme.Display, TextSize = 15, TextColor3 = if ok then GOOD else BAD, TextXAlignment = Enum.TextXAlignment.Right, TextStrokeColor3 = Cartoon.INK, TextStrokeTransparency = 0.3, Position = UDim2.new(1, -76, 0, 0), Size = UDim2.fromOffset(72, 30), Parent = row })
+		UIKit.Label({ Text = `{if ok then "✓" else "X"} {have}/{need}`, FontFace = Theme.Display, TextSize = 15, TextColor3 = if ok then GOOD else BAD, TextXAlignment = Enum.TextXAlignment.Right, TextStrokeColor3 = Cartoon.INK, TextStrokeTransparency = 0.3, Position = UDim2.new(1, -76, 0, 0), Size = UDim2.fromOffset(72, 30), Parent = row })
 	end
 
 	local id = selected[tab]
@@ -357,7 +357,7 @@ function CraftingApp.Build(container: Frame)
 			renderGrid()
 			renderDetail()
 		end
-	end, { Position = UDim2.fromOffset(16, 86), Width = 230, Height = 42 })
+	end, { Position = UDim2.fromOffset(16, 86), Width = 230, Height = 36 })
 
 	grid = ShopKit.Grid(container, Vector2.new(160, 150))
 	grid.Position = UDim2.fromOffset(10, 136)

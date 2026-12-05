@@ -148,7 +148,7 @@ function GearApp.Build(container: Frame)
 		if grid then
 			render()
 		end
-	end, { Position = UDim2.fromOffset(16, 38), Width = 168, Height = 42 })
+	end, { Position = UDim2.fromOffset(16, 38), Width = 168, Height = 36 })
 
 	grid = ShopKit.Grid(container, Vector2.new(160, 150))
 	grid.Position = UDim2.fromOffset(10, 90)

@@ -140,12 +140,12 @@ local function renderRecipe()
 		if need then
 			local n = have[mid] or 0
 			local ok = n >= need
-			line(`{if ok then "✓" else "✗"} {Loot.Materials[mid].Name}   {n}/{need}`, if ok then Color3.fromRGB(140, 230, 150) else Color3.fromRGB(255, 120, 110))
+			line(`{if ok then "✓" else "X"} {Loot.Materials[mid].Name}   {n}/{need}`, if ok then Color3.fromRGB(140, 230, 150) else Color3.fromRGB(255, 120, 110))
 		end
 	end
 	if def.Cost.Credits then
 		local ok = credits() >= def.Cost.Credits
-		line(`{if ok then "✓" else "✗"} Credits   {fmt(def.Cost.Credits)}`, if ok then Color3.fromRGB(140, 230, 150) else Color3.fromRGB(255, 120, 110))
+		line(`{if ok then "✓" else "X"} Credits   {fmt(def.Cost.Credits)}`, if ok then Color3.fromRGB(140, 230, 150) else Color3.fromRGB(255, 120, 110))
 	end
 	if def.Boss and NightBosses.List[def.Boss] then
 		line(`Boss material from {NightBosses.List[def.Boss].DisplayName} (night boss).`, Color3.fromRGB(255, 120, 120))

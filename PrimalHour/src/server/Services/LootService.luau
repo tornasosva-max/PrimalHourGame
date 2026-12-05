@@ -223,6 +223,7 @@ actions.Kit = function(player, data, id)
 	DataService.Replicate(player, "Materials")
 	DataService.Replicate(player, "Consumables")
 	Net.Get("ItemFx"):FireClient(player, "Crafted", Vector3.zero, { Id = id })
+	require(Services.TutorialService).Notify(player, "Craft")
 	return result(true, `Crafted {give} {item.Name}! ({have + give}/{item.MaxStack})`)
 end
 
@@ -264,6 +265,7 @@ actions.Craft = function(player, data, id)
 	DataService.Replicate(player, "Armor")
 	applyArmor(player)
 	Net.Get("ItemFx"):FireClient(player, "Crafted", Vector3.zero, { Id = id })
+	require(Services.TutorialService).Notify(player, "Craft")
 	return result(true, `{def.Name} crafted and equipped (+{def.HP} HP).`)
 end
 

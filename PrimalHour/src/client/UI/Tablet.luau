@@ -67,6 +67,9 @@ local function refreshButtons()
 	local color = Cartoon.Colors[currentApp or ""]
 	if color and Tablet._headerRule then
 		Tablet._headerRule.BackgroundColor3 = color
+		if titleLabel then
+			titleLabel.TextColor3 = color:Lerp(Color3.new(1, 1, 1), 0.55)
+		end
 	end
 end
 
@@ -97,7 +100,7 @@ local function showApp(id: string)
 	end
 	built[id].Visible = true
 	-- tutorial step 5: opening the Armory / Gear counts
-	if (Players.LocalPlayer:GetAttribute("TutorialStep") or 99) <= 6 then
+	if (Players.LocalPlayer:GetAttribute("TutorialStep") or 99) <= 7 then
 		require(game:GetService("ReplicatedStorage").Shared.Modules.Net).Get("Tutorial"):FireServer("Opened", id)
 	end
 	titleLabel.Text = string.upper(app.Title)
@@ -175,7 +178,8 @@ function Tablet._rebuildBar()
 	table.clear(buttons)
 	table.clear(selectors)
 	-- v94: chunky cartoon buttons, a painted icon + the name, one colour per app
-	local rowH = math.clamp(math.floor(530 / math.max(#appOrder, 1)) - 6, 34, 44)
+	-- v95: smaller rows so the whole list fits with room for the ferns underneath
+	local rowH = math.clamp(math.floor(470 / math.max(#appOrder, 1)) - 5, 28, 34)
 	for i, app in appOrder do
 		local b, set = Cartoon.Button({
 			Parent = appBar,
@@ -184,9 +188,9 @@ function Tablet._rebuildBar()
 			Icon = if Icons.HasUI(app.Id) then app.Id else nil,
 			Color = Cartoon.Colors[app.Id],
 			LayoutOrder = i,
-			Size = UDim2.new(1, -8, 0, rowH),
-			IconSize = rowH - 8,
-			TextSize = 14,
+			Size = UDim2.new(1, -10, 0, rowH),
+			IconSize = rowH + 6,
+			TextSize = 12,
 		})
 		if not Icons.HasUI(app.Id) then
 			-- apps without a cartoon icon fall back to the skill sheet
@@ -230,15 +234,13 @@ function Tablet.Init()
 	backdrop.Parent = gui
 	backdrop.Activated:Connect(Tablet.Close)
 
-	device = UIKit.Panel({
-		Name = "Device",
-		AnchorPoint = Vector2.new(0.5, 0.5),
-		Position = CLOSED_POS,
-		Size = UDim2.fromOffset(980, 600),
-		BackgroundTransparency = 0.04,
-		Parent = gui,
-	})
-	UIKit.Stroke(device, Theme.Accent, 2, 0.15)
+	device = Instance.new("Frame")
+	device.Name = "Device"
+	device.AnchorPoint = Vector2.new(0.5, 0.5)
+	device.Position = CLOSED_POS
+	device.Size = UDim2.fromOffset(980, 600)
+	device.BackgroundTransparency = 1
+	device.Parent = gui
 	local constraint = Instance.new("UISizeConstraint")
 	constraint.MaxSize = Vector2.new(980, 600)
 	constraint.Parent = device
@@ -253,69 +255,114 @@ function Tablet.Init()
 	rescale()
 	workspace.CurrentCamera:GetPropertyChangedSignal("ViewportSize"):Connect(rescale)
 
-	-- header strip
-	local header = Instance.new("Frame")
-	header.BackgroundColor3 = Color3.fromRGB(22, 25, 20)
-	header.BorderSizePixel = 0
-	header.Size = UDim2.new(1, 0, 0, 40)
-	header.Parent = device
-	UIKit.Corner(header, 10)
-	local headerRule = Instance.new("Frame")
-	headerRule.BackgroundColor3 = Theme.Accent
-	headerRule.BorderSizePixel = 0
-	headerRule.Position = UDim2.new(0, 0, 1, -2)
-	headerRule.Size = UDim2.new(1, 0, 0, 3)
-	headerRule.Parent = header
-	Tablet._headerRule = headerRule
-	-- fossils, leaves and ferns tucked around the tablet's edges (v94)
-	Cartoon.Decorate(device, {
-		{ "Fern", 0, 1, -14, 6, 78, -18 },
-		{ "Leaf", 0, 1, 34, 16, 50, 28 },
-		{ "Bone", 1, 1, -6, 12, 62, -20 },
-		{ "Leaf", 1, 1, -48, 18, 46, -30 },
-		{ "Ammonite", 1, 0, -54, -10, 40, 0 },
-		{ "Footprint", 0, 0, 120, -8, 30, -15 },
-		{ "Leaf", 0, 0, -12, 18, 44, -50 },
-	}, 6)
-	UIKit.Label({ Text = "CHRONOS", FontFace = Theme.Display, TextColor3 = Theme.Accent, TextSize = 13, Position = UDim2.fromOffset(16, 0), Size = UDim2.new(0, 90, 1, 0), Parent = header })
-	titleLabel = UIKit.Label({ Text = "", FontFace = Theme.Display, TextColor3 = Theme.Text, TextSize = 20, TextTruncate = Enum.TextTruncate.AtEnd, Position = UDim2.fromOffset(104, 0), Size = UDim2.new(1, -170, 1, 0), Parent = header })
-	local close = Instance.new("TextButton")
-	close.Text = "X"
-	close.FontFace = Theme.Display
-	close.TextSize = 16
-	close.TextColor3 = Color3.new(1, 1, 1)
-	close.BackgroundColor3 = Color3.fromRGB(150, 40, 36)
-	close.AnchorPoint = Vector2.new(1, 0.5)
-	close.Position = UDim2.new(1, -8, 0, 20)
-	close.Size = UDim2.fromOffset(30, 28)
-	close.Parent = device
-	UIKit.Corner(close, 6)
-	close.Activated:Connect(Tablet.Close)
-
-	appBar = Instance.new("Frame")
-	appBar.BackgroundTransparency = 1
-	appBar.Position = UDim2.fromOffset(10, 50)
-	appBar.Size = UDim2.new(0, 148, 1, -60)
-	appBar.Parent = device
-	local layout = Instance.new("UIListLayout")
-	layout.Padding = UDim.new(0, 6)
-	layout.SortOrder = Enum.SortOrder.LayoutOrder
-	layout.Parent = appBar
-	local barPad = Instance.new("UIPadding")
-	barPad.PaddingLeft = UDim.new(0, 4)
-	barPad.PaddingTop = UDim.new(0, 3)
-	barPad.Parent = appBar
+	-- v95 prehistoric look: a carved stone tablet with a wooden plank header, hanging vines,
+	-- a fossil-imprint screen, bone brackets in the corners and ferns growing in.
+	local Pre = Icons.Pre
+	local function img(name: string, image: string, props: { [string]: any }): ImageLabel
+		local i = Instance.new("ImageLabel")
+		i.Name = name
+		i.BackgroundTransparency = 1
+		i.Image = image
+		i.Interactable = false
+		for k, v in props do
+			(i :: any)[k] = v
+		end
+		i.Parent = props.Parent or device
+		return i
+	end
+	img("Body", Pre.Frame, { ScaleType = Enum.ScaleType.Slice, SliceCenter = Rect.new(80, 80, 432, 432), SliceScale = 0.5, Size = UDim2.fromScale(1, 1), ZIndex = 0 })
 
 	content = Instance.new("Frame")
 	content.Name = "Content"
-	content.BackgroundColor3 = Color3.fromRGB(24, 28, 22)
-	content.BackgroundTransparency = 0.1
-	content.Position = UDim2.fromOffset(166, 50)
-	content.Size = UDim2.new(1, -176, 1, -60)
+	content.BackgroundColor3 = Color3.fromRGB(26, 22, 18)
+	content.BackgroundTransparency = 0
+	content.Position = UDim2.fromOffset(160, 62)
+	content.Size = UDim2.new(1, -184, 1, -86)
 	content.ClipsDescendants = true
 	content.Parent = device
-	UIKit.Corner(content, 8)
+	UIKit.Corner(content, 12)
+	local cs = UIKit.Stroke(content, Cartoon.INK, 3, 0)
+	cs.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+	img("Fossils", Pre.FossilTile, { Parent = content, ScaleType = Enum.ScaleType.Tile, TileSize = UDim2.fromOffset(300, 300), Size = UDim2.fromScale(1, 1), ZIndex = 0, ImageTransparency = 0.05 })
 
+	-- plank header with the title burnt into it
+	local header = img("Header", Pre.Plank, { ScaleType = Enum.ScaleType.Slice, SliceCenter = Rect.new(48, 16, 464, 64), SliceScale = 0.6, Position = UDim2.fromOffset(18, 10), Size = UDim2.new(1, -36, 0, 46), ZIndex = 2 })
+	local headerRule = Instance.new("Frame")
+	headerRule.Name = "Rule"
+	headerRule.BackgroundColor3 = Theme.Accent
+	headerRule.BorderSizePixel = 0
+	headerRule.AnchorPoint = Vector2.new(0.5, 0)
+	headerRule.Position = UDim2.new(0.5, 0, 1, -3)
+	headerRule.Size = UDim2.new(1, -60, 0, 4)
+	headerRule.ZIndex = 3
+	headerRule.Parent = header
+	UIKit.Corner(headerRule, 2)
+	Tablet._headerRule = headerRule
+	-- vines hang from both ends of the plank, leaving the title in the middle clear
+	img("VinesLeft", Pre.Vine, { ScaleType = Enum.ScaleType.Crop, Position = UDim2.fromOffset(150, -14), Size = UDim2.new(0.3, -150, 0, 76), ZIndex = 9 })
+	img("VinesRight", Pre.Vine, { ScaleType = Enum.ScaleType.Crop, AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -70, 0, -14), Size = UDim2.new(0.3, -70, 0, 76), ZIndex = 9 })
+	local brand = UIKit.Label({ Text = "PRIMAL HOUR", FontFace = Theme.Display, TextColor3 = Color3.fromRGB(255, 196, 90), TextStrokeColor3 = Cartoon.INK, TextStrokeTransparency = 0, TextSize = 14, Position = UDim2.fromOffset(40, 0), Size = UDim2.new(0, 120, 1, 0), ZIndex = 4, Parent = header })
+	_ = brand
+	titleLabel = UIKit.Label({ Text = "", FontFace = Theme.Display, TextColor3 = Color3.new(1, 1, 1), TextStrokeColor3 = Cartoon.INK, TextStrokeTransparency = 0, TextSize = 26, TextXAlignment = Enum.TextXAlignment.Center, TextTruncate = Enum.TextTruncate.AtEnd, AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 0), Size = UDim2.new(0.6, 0, 1, 0), ZIndex = 4, Parent = header })
+
+	-- close: a red stone medallion with an X
+	local close = Instance.new("ImageButton")
+	close.Name = "Close"
+	close.BackgroundTransparency = 1
+	close.Image = Pre.Medallion
+	close.ImageColor3 = Color3.fromRGB(235, 90, 70)
+	close.AnchorPoint = Vector2.new(1, 0.5)
+	close.Position = UDim2.new(1, -8, 0, 32)
+	close.Size = UDim2.fromOffset(52, 52)
+	close.ZIndex = 10
+	close.Parent = device
+	UIKit.Label({ Text = "X", FontFace = Theme.Display, TextSize = 24, TextColor3 = Color3.new(1, 1, 1), TextStrokeColor3 = Cartoon.INK, TextStrokeTransparency = 0, TextXAlignment = Enum.TextXAlignment.Center, Size = UDim2.fromScale(1, 1), ZIndex = 11, Parent = close })
+	local closeScale = Instance.new("UIScale")
+	closeScale.Parent = close
+	close.MouseEnter:Connect(function()
+		TweenService:Create(closeScale, TweenInfo.new(0.12, Enum.EasingStyle.Back), { Scale = 1.12 }):Play()
+	end)
+	close.MouseLeave:Connect(function()
+		TweenService:Create(closeScale, TweenInfo.new(0.12), { Scale = 1 }):Play()
+	end)
+	close.Activated:Connect(Tablet.Close)
+
+	appBar = Instance.new("Frame")
+	appBar.Name = "AppBar"
+	appBar.BackgroundTransparency = 1
+	appBar.Position = UDim2.fromOffset(22, 64)
+	appBar.Size = UDim2.new(0, 132, 1, -86)
+	appBar.ZIndex = 3
+	appBar.Parent = device
+	local layout = Instance.new("UIListLayout")
+	layout.Padding = UDim.new(0, 5)
+	layout.SortOrder = Enum.SortOrder.LayoutOrder
+	layout.Parent = appBar
+	local barPad = Instance.new("UIPadding")
+	barPad.PaddingLeft = UDim.new(0, 6)
+	barPad.PaddingTop = UDim.new(0, 2)
+	barPad.Parent = appBar
+
+	-- bone brackets on the screen's corners, ferns growing in from the bottom corners
+	local corners = {
+		{ UDim2.fromOffset(150, 52), 0 },
+		{ UDim2.new(1, -16, 0, 52), 90 },
+		{ UDim2.new(1, -16, 1, -16), 180 },
+		{ UDim2.new(0, 150, 1, -16), 270 },
+	}
+	for i, c in corners do
+		local anchor = ({ Vector2.new(0, 0), Vector2.new(1, 0), Vector2.new(1, 1), Vector2.new(0, 1) })[i]
+		img("BoneCorner", Pre.BoneCorner, { AnchorPoint = anchor, Position = c[1], Size = UDim2.fromOffset(52, 52), Rotation = c[2], ZIndex = 8 })
+	end
+	img("FernLeft", Pre.FernBig, { AnchorPoint = Vector2.new(0, 1), Position = UDim2.new(0, -26, 1, 22), Size = UDim2.fromOffset(150, 150), ZIndex = 9 })
+	img("FernRight", Pre.FernBig, { AnchorPoint = Vector2.new(1, 1), Position = UDim2.new(1, 30, 1, 26), Size = UDim2.fromOffset(130, 130), Rotation = 8, ZIndex = 9 })
+	-- a few small fossils and leaves around the outside edges
+	Cartoon.Decorate(device, {
+		{ "Leaf", 1, 1, -150, 14, 44, -30 },
+		{ "Ammonite", 0, 0, 14, 118, 40, 0 },
+		{ "Footprint", 1, 0, -14, 160, 34, 20 },
+		{ "Bone", 0, 1, 190, 14, 50, 12 },
+	}, 9)
 	Tablet._rebuildBar()
 
 	require(script.Parent.Parent.Controllers.Actions).Bind("PH_Tablet", function(_, inputState)

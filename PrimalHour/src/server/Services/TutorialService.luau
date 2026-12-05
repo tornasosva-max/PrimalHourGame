@@ -1,5 +1,5 @@
 -- TutorialService: the first-session guide. A brand-new Ranger learns the whole loop in about a
--- minute: leave the base -> shoot a dino -> mine amber -> sell it -> spend Credits.
+-- minute: leave the base -> shoot a dino -> mine amber -> sell it -> craft -> spend Credits.
 --
 -- Progress is saved in data.Tutorial (0 = not started, 1..#STEPS = current step, DONE = finished)
 -- and mirrored to the player attribute "TutorialStep" for the client (TutorialUI), which draws
@@ -19,8 +19,10 @@ local RewardService = require(Services.RewardService)
 local TutorialService = {}
 
 -- Must match the client's step list (Config-free on purpose: the text lives in TutorialUI).
-local STEPS = { "LeaveBase", "HitDino", "MineAmber", "SellCargo", "OpenArmory", "OpenGeneLab" }
-local REWARDS = { 100, 150, 200, 250, 300, 300 }
+-- v95: "Craft" (make something at the Crafting Station) comes right after selling.
+local STEPS = { "LeaveBase", "HitDino", "MineAmber", "SellCargo", "Craft", "OpenArmory", "OpenGeneLab" }
+local REWARDS = { 100, 150, 200, 250, 250, 300, 300 }
+local VERSION = 2 -- data.TutorialV: bumped when a step is inserted, so saved progress is shifted
 local DONE = #STEPS + 1
 TutorialService.Steps = STEPS
 
@@ -79,6 +81,10 @@ local function advance(player: Player, finished: string)
 			DataService.Replicate(player, "Gadgets")
 			RewardService.Toast(player, "Chronos issued you a Pickaxe. Amber deposits glow orange.", "Reward")
 		end
+	elseif nextStep == "Craft" then
+		-- enough Hide + Scrap that the first craft (a Bandage) always works
+		require(Services.LootService).AddMaterials(player, { Hide = 4, Scrap = 3 }, "Tutorial", true)
+		RewardService.Toast(player, "You salvaged some Hide and Scrap. Craft with it at the Crafting Station!", "Reward")
 	elseif step + 1 == DONE then
 		RewardService.Grant(player, { Credits = 500 }, "Tutorial", { TimeOfDay = false })
 	end
@@ -93,7 +99,11 @@ local function onLoaded(player: Player, data)
 		-- returning players (from before the tutorial existed) skip it
 		local veteran = (data.Stats and ((data.Stats.Kills or 0) > 0 or (data.Stats.CreditsEarned or 0) > 1500)) or next(data.Journal or {}) ~= nil
 		data.Tutorial = if veteran then DONE else 1
+	elseif (data.TutorialV or 1) < 2 and data.Tutorial >= 5 then
+		-- saved before the Craft step existed: everything from step 5 on moved down one
+		data.Tutorial += 1
 	end
+	data.TutorialV = VERSION
 	player:SetAttribute("TutorialStep", data.Tutorial)
 end
 

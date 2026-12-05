@@ -516,3 +516,18 @@ Tune it in `Config/Biomes.luau → Look`.
   - cards with the cost, and a recipe panel with a tick or cross for each material.
 - **Crafting only works at the station**: armour and kits need you within 22 studs (`Loot.NearStation`, checked again on the server in `LootService`). The Craft remote has a new "Kit" action. The Inventory's armour button says "CRAFT AT STATION" and opens the crafting screen when you are away.
 - Tested in a Studio playtest: Crafting, Armory (Melee filter) and Gear screens, HUD tiles, reload ring, and a Bandage crafted at the station (Ok). No script errors.
+## v95 (2026-12-05): prehistoric tablet, stalls face the runway, crafting in the tutorial
+- **Prehistoric UI art** (`tools/paint_ui_prehistoric.py`, ids in `Icons.Pre`):
+  - a carved stone tablet body (9-slice);
+  - a grey chiselled stone button slab (9-slice, tinted per button);
+  - a round stone medallion for icons;
+  - a wooden header plank, hanging vines, bone corner brackets, a fern cluster, claw slashes;
+  - a tileable dark clay screen with fern, ammonite, footprint and bone imprints.
+- **Buttons** (`Cartoon.Button`): each one is a stone slab painted in its own colour, with the icon on a medallion that sticks out on the left. The selected button is brighter and slightly bigger, with claw marks; buttons wiggle on hover and squash on press. Long names shrink to fit instead of wrapping. The tablet side menu is smaller (28–34 px rows, was 34–44), and tabs went from 42 to 36 px tall.
+- **Tablet**: a stone body, a plank header with the app name in the middle (tinted with that app's colour) and vines hanging from both ends, a red stone close button, the fossil-imprint screen, bone brackets on the screen corners and ferns growing in from the bottom corners.
+- **Base layout**: the Salvage Trader and the Crafting Station now stand along the west edge of the runway, open side facing it, right next to the spawn pad (`OutpostBuilder.TRADER_SPOT` (-36, 903) and `CRAFTING_SPOT` (-34, 869)). Both stall builders take a CFrame. To make room:
+  - the flood pole moved to (-52, 919);
+  - the cargo pallets moved a little west;
+  - the FL_001 field log moved to (-49, 857).
+- **Tutorial**: a new step 5, **CRAFT SOMETHING**, comes after selling. It gives 4 Hide and 3 Scrap so a Bandage can always be made, puts a waypoint on the Crafting Station, and counts any kit or armour you craft. There are now 7 steps (done = 8). Saved progress from before the change is shifted by `data.TutorialV`. The welcome card says "SELL & CRAFT", and the final card has a "CRAFT BETTER GEAR" tile.
+- Tested in a Studio playtest: new tablet (Map, Armory, Crafting), the welcome card, tutorial step 5/7 with its marker, both stalls facing the runway from the spawn pad. No script errors.

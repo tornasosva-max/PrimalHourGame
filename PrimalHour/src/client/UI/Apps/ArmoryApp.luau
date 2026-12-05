@@ -169,7 +169,7 @@ function ArmoryApp.Build(container: Frame)
 			grid.CanvasPosition = Vector2.zero
 			render()
 		end
-	end, { Position = UDim2.fromOffset(16, 38), Width = 158, Height = 42 })
+	end, { Position = UDim2.fromOffset(16, 38), Width = 158, Height = 36 })
 	grid = ShopKit.Grid(container, Vector2.new(170, 150))
 	grid.Position = UDim2.fromOffset(10, 90)
 	grid.Size = UDim2.new(0.66, -10, 1, -100)

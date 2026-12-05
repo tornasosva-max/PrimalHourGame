@@ -246,7 +246,7 @@ function DailyRewardsUI.Init()
 		-- new Rangers do the tutorial first; the crate pops up once it's finished
 		task.wait(2)
 		local waited = false
-		while (player:GetAttribute("TutorialStep") or 99) < 7 do
+		while (player:GetAttribute("TutorialStep") or 99) < 8 do -- 8 = tutorial done
 			waited = true
 			task.wait(1)
 		end

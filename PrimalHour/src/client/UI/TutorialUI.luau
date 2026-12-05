@@ -26,7 +26,7 @@ local player = Players.LocalPlayer
 local TutorialUI = {}
 
 local ORANGE = Color3.fromRGB(255, 150, 40)
-local DONE = 7
+local DONE = 8 -- #STEPS + 1 (v95 added the Craft step)
 
 local function touch(): boolean
 	return require(script.Parent.Parent.Controllers.Device).IsMobile()
@@ -138,6 +138,18 @@ local function armoryTarget(): Vector3?
 	return nearest(list)
 end
 
+-- The Crafting Station counter inside the main base (v95).
+local function craftingTarget(): Vector3?
+	local list = {}
+	for _, m in CollectionService:GetTagged("Terminal") do
+		local p = pivotOf(m)
+		if m:GetAttribute("App") == "Crafting" and p and inMainBase(p) then
+			table.insert(list, p)
+		end
+	end
+	return nearest(list)
+end
+
 -- The Gene Lab counter inside the main base.
 local function geneLabTarget(): Vector3?
 	local list = {}
@@ -181,6 +193,13 @@ local STEPS: { Step } = {
 			return `Bring it back to base, {key("press [E]", "tap the button")} at the Salvage Trader and pick SELL EVERYTHING FOR CREDITS.`
 		end,
 		Target = traderTarget,
+	},
+	{
+		Title = "CRAFT SOMETHING", Label = "CRAFTING",
+		Hint = function()
+			return `Go to the Crafting Station next to the trader, {key("press [E]", "tap the button")} and CRAFT a Bandage. Scrap from dinos makes better gear!`
+		end,
+		Target = craftingTarget,
 	},
 	{
 		Title = "SPEND YOUR CREDITS", Label = "ARMORY",
@@ -509,7 +528,7 @@ end
 local function welcome()
 	card("WELCOME, RANGER", "You're stranded in a valley full of dinosaurs. Here's the whole game in 3 steps:", {
 		{ "HUNT", "Shoot dinosaurs to earn Credits. Bigger dinos pay more." },
-		{ "MINE & SELL", "Mine amber and dig fossils, then sell them at the base." },
+		{ "SELL & CRAFT", "Sell amber and fossils at the base. Turn Scrap from dinos into gear at the Crafting Station." },
 		{ "UPGRADE & EVOLVE", "Buy better weapons, then collect DNA and become a dinosaur yourself!" },
 	}, "LET'S GO", function()
 		showTracker(true)
@@ -529,7 +548,7 @@ local function finished()
 		end
 		task.wait(0.4)
 		card("YOU'RE READY", "That's the loop. Keep it going and get stronger:", {
-			{ "GO DEEPER", "Biomes further out have tougher dinos that pay far more." },
+			{ "CRAFT BETTER GEAR", "Tougher dinos further out drop more Scrap and rare materials. Craft armour and kits with them!" },
 			{ "NIGHT FALLS", "At night a boss rises. Team up, follow the red marker, take it down." },
 			{ "PLAY AS A DINO", "Collect DNA, sequence a serum in the Gene Lab, and play as it. Rarer dinos = way stronger." },
 		}, "GOT IT", function() end)

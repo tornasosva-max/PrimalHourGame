@@ -105,64 +105,88 @@ local function label(parent: Instance, text: string, size: number, props: { [str
 	return l
 end
 
+-- v95: every button is a chunky carved-stone slab painted in its own colour, with the picture on a
+-- round stone medallion and the name in bold white. Selected = bright, a little bigger, claw marks.
 function Cartoon.Button(o: ButtonOptions): (TextButton, (boolean) -> ())
 	local color = o.Color or Cartoon.Colors[o.Name or ""] or Theme.Accent
+	local size = o.Size or UDim2.fromOffset(150, 46)
+	local h = if size.Y.Offset > 0 then size.Y.Offset else 46
 	local b = Instance.new("TextButton")
 	b.Name = o.Name or o.Text
 	b.Text = ""
 	b.AutoButtonColor = false
-	b.BackgroundColor3 = color
+	b.BackgroundTransparency = 1
 	b.LayoutOrder = o.LayoutOrder or 0
-	b.Size = o.Size or UDim2.fromOffset(150, 46)
+	b.Size = size
 	b.ClipsDescendants = false
 	b.Parent = o.Parent
-	UIKit.Corner(b, o.Corner or 10)
-	local stroke = UIKit.Stroke(b, Cartoon.INK, 3, 0)
-	stroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+
+	local slab = Instance.new("ImageLabel")
+	slab.Name = "Slab"
+	slab.BackgroundTransparency = 1
+	slab.Image = Icons.Pre.BtnStone
+	slab.ScaleType = Enum.ScaleType.Slice
+	slab.SliceCenter = Rect.new(40, 30, 216, 66)
+	slab.SliceScale = math.clamp(h / 110, 0.28, 0.7)
+	slab.Size = UDim2.fromScale(1, 1)
+	slab.Parent = b
 	local grad = Instance.new("UIGradient")
 	grad.Rotation = 90
-	grad.Parent = b
-	-- faint stripes, clipped to the rounded button
-	local stripeClip = Instance.new("Frame")
-	stripeClip.Name = "Stripes"
-	stripeClip.BackgroundTransparency = 1
-	stripeClip.Size = UDim2.fromScale(1, 1)
-	stripeClip.ClipsDescendants = true
-	stripeClip.Parent = b
-	UIKit.Corner(stripeClip, o.Corner or 10)
-	local stripes = Instance.new("ImageLabel")
-	stripes.BackgroundTransparency = 1
-	stripes.Image = Icons.Stripes
-	stripes.ScaleType = Enum.ScaleType.Tile
-	stripes.TileSize = UDim2.fromOffset(46, 46)
-	stripes.ImageTransparency = 0.9
-	stripes.Size = UDim2.fromScale(1, 1)
-	stripes.Parent = stripeClip
-	-- top shine
-	local shine = Instance.new("Frame")
-	shine.Name = "Shine"
-	shine.BackgroundColor3 = Color3.new(1, 1, 1)
-	shine.BackgroundTransparency = 0.82
-	shine.BorderSizePixel = 0
-	shine.Position = UDim2.new(0, 5, 0, 3)
-	shine.Size = UDim2.new(1, -10, 0.36, 0)
-	shine.Parent = b
-	UIKit.Corner(shine, 6)
+	grad.Color = ColorSequence.new({
+		ColorSequenceKeypoint.new(0, Color3.new(1, 1, 1)),
+		ColorSequenceKeypoint.new(0.6, Color3.fromRGB(225, 225, 225)),
+		ColorSequenceKeypoint.new(1, Color3.fromRGB(170, 170, 170)),
+	})
+	grad.Parent = slab
 
-	local iconSize = o.IconSize or (if o.Vertical then 40 else 32)
-	local textSize = o.TextSize or (if o.Vertical then 13 else 15)
+	-- claw marks on the right end (only on the selected button)
+	local claws = Instance.new("ImageLabel")
+	claws.Name = "Claws"
+	claws.BackgroundTransparency = 1
+	claws.Image = Icons.Pre.Claws
+	claws.AnchorPoint = Vector2.new(1, 0.5)
+	claws.Position = UDim2.new(1, -4, 0.5, 0)
+	claws.Size = UDim2.fromOffset(math.floor(h * 0.7), math.floor(h * 0.7))
+	claws.ImageTransparency = 0.25
+	claws.Visible = false
+	claws.ZIndex = 2
+	claws.Parent = b
+
+	local medal: ImageLabel? = nil
+	local function medallion(px: number, anchor: Vector2, pos: UDim2)
+		local m = Instance.new("ImageLabel")
+		m.Name = "Medallion"
+		m.BackgroundTransparency = 1
+		m.Image = Icons.Pre.Medallion
+		m.AnchorPoint = anchor
+		m.Position = pos
+		m.Size = UDim2.fromOffset(px, px)
+		m.ZIndex = 2
+		m.Parent = b
+		if o.Icon then
+			Cartoon.Icon(m, o.Icon, math.floor(px * 0.8), { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.48), ZIndex = 3 })
+		end
+		medal = m
+	end
+
+	local textSize = o.TextSize or (if o.Vertical then 12 else 14)
 	if o.Vertical then
-		if o.Icon then
-			Cartoon.Icon(b, o.Icon, iconSize, { AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 4) })
-		end
-		label(b, o.Text, textSize, { TextXAlignment = Enum.TextXAlignment.Center, AnchorPoint = Vector2.new(0, 1), Position = UDim2.new(0, 2, 1, -3), Size = UDim2.new(1, -4, 0, textSize + 2) })
+		local px = o.IconSize or math.floor(h * 0.6)
+		medallion(px, Vector2.new(0.5, 0), UDim2.new(0.5, 0, 0, 2))
+		label(b, o.Text, textSize, { TextXAlignment = Enum.TextXAlignment.Center, AnchorPoint = Vector2.new(0, 1), Position = UDim2.new(0, 2, 1, -2), Size = UDim2.new(1, -4, 0, textSize + 2), ZIndex = 3 })
 	else
-		local x = 8
+		local x = 10
 		if o.Icon then
-			Cartoon.Icon(b, o.Icon, iconSize, { AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0, 6, 0.5, 0) })
-			x = 6 + iconSize + 6
+			local px = o.IconSize or (h + 6)
+			medallion(px, Vector2.new(0, 0.5), UDim2.new(0, -6, 0.5, 0))
+			x = px - 2
 		end
-		label(b, o.Text, textSize, { TextXAlignment = Enum.TextXAlignment.Left, TextTruncate = Enum.TextTruncate.AtEnd, Position = UDim2.fromOffset(x, 0), Size = UDim2.new(1, -x - 6, 1, 0) })
+		local l = label(b, o.Text, textSize, { TextXAlignment = Enum.TextXAlignment.Left, TextWrapped = false, TextScaled = true, Position = UDim2.new(0, x, 0.5, 0), AnchorPoint = Vector2.new(0, 0.5), Size = UDim2.new(1, -x - 8, 0, textSize + 2), ZIndex = 3 })
+		-- long names shrink a little instead of wrapping onto two lines
+		local cap = Instance.new("UITextSizeConstraint")
+		cap.MaxTextSize = textSize
+		cap.MinTextSize = 7
+		cap.Parent = l
 	end
 	if o.Key then
 		local key = label(b, o.Key, 11, {
@@ -170,10 +194,10 @@ function Cartoon.Button(o: ButtonOptions): (TextButton, (boolean) -> ())
 			TextXAlignment = Enum.TextXAlignment.Center,
 			BackgroundTransparency = 0,
 			BackgroundColor3 = Cartoon.INK,
-			AnchorPoint = Vector2.new(0, 0),
-			Position = UDim2.fromOffset(-5, -5),
+			AnchorPoint = Vector2.new(1, 0),
+			Position = UDim2.new(1, 4, 0, -4),
 			Size = UDim2.fromOffset(18, 18),
-			ZIndex = 3,
+			ZIndex = 4,
 		})
 		UIKit.Corner(key, 5)
 		UIKit.Stroke(key, Color3.new(1, 1, 1), 1.5, 0.1)
@@ -182,40 +206,47 @@ function Cartoon.Button(o: ButtonOptions): (TextButton, (boolean) -> ())
 	local scale = Instance.new("UIScale")
 	scale.Parent = b
 	local selected = false
+	local hovered = false
 	local function paint()
-		local c = if selected or o.Bright then color else darken(color, 0.25):Lerp(Color3.fromRGB(70, 70, 70), 0.25)
-		b.BackgroundColor3 = Color3.new(1, 1, 1)
-		grad.Color = ColorSequence.new({
-			ColorSequenceKeypoint.new(0, lighten(c, 0.28)),
-			ColorSequenceKeypoint.new(0.55, c),
-			ColorSequenceKeypoint.new(1, darken(c, 0.25)),
-		})
-		stroke.Thickness = if selected then 3.5 else 2.5
-		shine.BackgroundTransparency = if selected then 0.78 else 0.88
+		local on = selected or o.Bright or hovered
+		local c = if on then lighten(color, 0.12) else darken(color, 0.28):Lerp(Color3.fromRGB(90, 84, 76), 0.3)
+		slab.ImageColor3 = c
+		if medal then
+			medal.ImageColor3 = if on then lighten(color, 0.45) else darken(color, 0.1):Lerp(Color3.fromRGB(150, 140, 130), 0.4)
+		end
+		claws.Visible = selected and not o.Vertical
+		claws.ImageColor3 = lighten(color, 0.6)
+	end
+	local function tweenTo(s: number, t: number?)
+		TweenService:Create(scale, TweenInfo.new(t or 0.12, Enum.EasingStyle.Back), { Scale = s }):Play()
 	end
 	local function setSelected(v: boolean)
 		selected = v
 		paint()
-		TweenService:Create(scale, TweenInfo.new(0.15, Enum.EasingStyle.Back), { Scale = if v then 1.04 else 1 }):Play()
+		tweenTo(if v then 1.05 else 1, 0.18)
 	end
 	b.MouseEnter:Connect(function()
-		if not selected then
-			TweenService:Create(scale, TweenInfo.new(0.1), { Scale = 1.04 }):Play()
-		end
+		hovered = true
+		paint()
+		tweenTo(if selected then 1.07 else 1.05)
+		-- a little wiggle so it feels alive
+		b.Rotation = -2
+		TweenService:Create(b, TweenInfo.new(0.25, Enum.EasingStyle.Elastic), { Rotation = 0 }):Play()
 	end)
 	b.MouseLeave:Connect(function()
-		TweenService:Create(scale, TweenInfo.new(0.12), { Scale = if selected then 1.04 else 1 }):Play()
+		hovered = false
+		paint()
+		tweenTo(if selected then 1.05 else 1)
 	end)
 	b.MouseButton1Down:Connect(function()
-		TweenService:Create(scale, TweenInfo.new(0.06), { Scale = 0.95 }):Play()
+		tweenTo(0.93, 0.06)
 	end)
 	b.MouseButton1Up:Connect(function()
-		TweenService:Create(scale, TweenInfo.new(0.12, Enum.EasingStyle.Back), { Scale = if selected then 1.04 else 1 }):Play()
+		tweenTo(if selected then 1.05 else 1, 0.14)
 	end)
 	paint()
 	return b, setSelected
 end
-
 -- Fossils, leaves and ferns tucked around a panel's edges (they hang over the edge a little and
 -- never catch clicks). spots: { { Icon, AnchorX, AnchorY, OffsetX, OffsetY, Size, Rotation } }
 Cartoon.EDGE_DECOR = {
@@ -279,9 +310,8 @@ function Cartoon.TabRow(parent: Instance, tabs: { any }, onSelect: (string) -> (
 			Icon = t[3],
 			Color = Cartoon.Colors[t[1]],
 			LayoutOrder = i,
-			Size = UDim2.fromOffset(o.Width or 150, o.Height or 40),
-			IconSize = 30,
-			TextSize = 14,
+			Size = UDim2.fromOffset(o.Width or 150, o.Height or 36),
+			TextSize = 13,
 		})
 		setters[t[1]] = set
 		b.Activated:Connect(function()

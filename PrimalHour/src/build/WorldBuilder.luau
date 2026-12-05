@@ -185,7 +185,7 @@ local function buildCollectibles(world: Instance)
 	-- Field Logs: each log goes to a random dry spot in its biome.
 	local logs = Kit.Folder("FieldLogs", world)
 	-- Outpost logs sit at hand-picked spots so they never end up inside a wall.
-	local outpostSpots = { Vector2.new(-40, 870), Vector2.new(45, 900), Vector2.new(-20, 975), Vector2.new(30, 975), Vector2.new(-55, 820) }
+	local outpostSpots = { Vector2.new(-49, 857), Vector2.new(45, 900), Vector2.new(-20, 975), Vector2.new(30, 975), Vector2.new(-55, 820) }
 	local outpostIndex = 0
 	for _, log in FieldLogs.Logs do
 		local def = Biomes[log.Biome]
