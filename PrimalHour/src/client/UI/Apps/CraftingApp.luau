@@ -219,7 +219,7 @@ local function renderDetail()
 		end
 	end
 	if not atStation then
-		line("Crafting happens at the Crafting Station in the base, next to the Salvage Trader.", Color3.fromRGB(255, 180, 90), 12)
+		line("Crafting happens at the Crafting Station in the base, across the runway from the Salvage Trader.", Color3.fromRGB(255, 180, 90), 12)
 	end
 end
 

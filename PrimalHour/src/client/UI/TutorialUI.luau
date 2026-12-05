@@ -197,7 +197,7 @@ local STEPS: { Step } = {
 	{
 		Title = "CRAFT SOMETHING", Label = "CRAFTING",
 		Hint = function()
-			return `Go to the Crafting Station next to the trader, {key("press [E]", "tap the button")} and CRAFT a Bandage. Scrap from dinos makes better gear!`
+			return `Go to the Crafting Station across the runway from the trader, {key("press [E]", "tap the button")} and CRAFT a Bandage. Scrap from dinos makes better gear!`
 		end,
 		Target = craftingTarget,
 	},

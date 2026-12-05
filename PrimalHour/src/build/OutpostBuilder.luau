@@ -736,7 +736,7 @@ local function traderStall(parent: Instance, terminals: Instance, frame: CFrame)
 end
 OutpostBuilder.TraderStall = traderStall
 
--- Crafting station (v94): an open workshop next to the Salvage Trader, under an indigo awning with
+-- Crafting station (v94): an open workshop across the runway from the Salvage Trader, under an indigo awning with
 -- a striped valance, ferns and fossil bones around the deck. The stand inside is Stands "Crafting".
 local function craftingStall(parent: Instance, terminals: Instance, frame: CFrame)
 	-- built with its open front along local +X, then turned so that front faces frame's look direction
@@ -770,7 +770,7 @@ local function craftingStall(parent: Instance, terminals: Instance, frame: CFram
 	glow.Brightness = 1.6
 	glow.Color = Color3.fromRGB(255, 220, 180)
 	glow.Parent = lamp
-	local sign = block(m, "Sign", at(8.6, 16.8, 0) * CFrame.Angles(0, math.rad(90), 0), Vector3.new(16, 2.4, 0.3), OLIVE_DARK, Enum.Material.SmoothPlastic)
+	local sign = block(m, "Sign", at(8.6, 18.1, 0) * CFrame.Angles(0, math.rad(-90), 0), Vector3.new(16, 2.4, 0.3), OLIVE_DARK, Enum.Material.SmoothPlastic)
 	Kit.Sign(sign, Enum.NormalId.Front, "CRAFTING STATION")
 	local Stands = require(script.Parent.Stands)
 	local stand = Stands.Build(terminals, "Crafting", F:PointToWorldSpace(Vector3.new(-2.2, 0.8, 0)), F:VectorToWorldSpace(Vector3.new(1, 0, 0)), "CRAFTING · ARMOUR · KITS")
@@ -795,7 +795,9 @@ end
 OutpostBuilder.CraftingStall = craftingStall
 -- where the two stalls stand (yard floor Y = 23), both facing the runway (+X)
 OutpostBuilder.TRADER_SPOT = CFrame.lookAt(Vector3.new(-36, 23, 903), Vector3.new(0, 23, 903))
-OutpostBuilder.CRAFTING_SPOT = CFrame.lookAt(Vector3.new(-34, 23, 869), Vector3.new(0, 23, 869))
+-- v95b: the Crafting Station stands across the runway from the trader (east side, where the
+-- parking bays were), so nothing sits in front of the Armory or Garage doors.
+OutpostBuilder.CRAFTING_SPOT = CFrame.lookAt(Vector3.new(32, 23, 895), Vector3.new(0, 23, 895))
 
 -- Build ----------------------------------------------------------------------------------------------------
 
@@ -952,7 +954,7 @@ function OutpostBuilder.Build(world: Instance)
 	timeGate(folder, Vector3.new(78, Y, 930))
 
 	-- yard dressing
-	for _, p in { Vector3.new(-40, Y, 840), Vector3.new(40, Y, 840), Vector3.new(-52, Y, 919), Vector3.new(40, Y, 905) } do
+	for _, p in { Vector3.new(-40, Y, 840), Vector3.new(40, Y, 840), Vector3.new(-52, Y, 919), Vector3.new(50, Y, 914) } do
 		floodPole(folder, p, Vector3.new(p.X * 0.3, Y, p.Z + 10))
 	end
 	barrier(folder, CFrame.new(-40, Y, 822) * CFrame.Angles(0, math.rad(20), 0))

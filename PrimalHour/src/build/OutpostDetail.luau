@@ -224,12 +224,7 @@ local function dressYard(folder: Instance)
 	for i = -7, 7 do
 		deco(m, "ApronStripe", CFrame.new(i * 2.4, Y + 0.13, 806) * CFrame.Angles(0, math.rad(45), 0), Vector3.new(1, 0.04, 3.2), if i % 2 == 0 then YELLOW else DARK, Enum.Material.SmoothPlastic)
 	end
-	-- parking bays east of the road
-	for i = 0, 3 do
-		local x = 22 + i * 7
-		deco(m, "BayLine", CFrame.new(x, Y + 0.13, 893), Vector3.new(0.4, 0.04, 14), Color3.fromRGB(230, 230, 220), Enum.Material.SmoothPlastic)
-	end
-	deco(m, "BayBack", CFrame.new(32.5, Y + 0.13, 900), Vector3.new(21.4, 0.04, 0.4), Color3.fromRGB(230, 230, 220), Enum.Material.SmoothPlastic)
+	-- (v95b: the parking bays east of the road made way for the Crafting Station)
 	-- manholes + drains
 	for _, p in { Vector3.new(-30, 0, 880), Vector3.new(30, 0, 920), Vector3.new(-60, 0, 935), Vector3.new(62, 0, 960) } do
 		deco(m, "Manhole", CFrame.new(p + Vector3.new(0, Y + 0.08, 0)) * CFrame.Angles(0, 0, math.rad(90)), Vector3.new(0.1, 3.2, 3.2), METAL, Enum.Material.DiamondPlate, { Shape = Enum.PartType.Cylinder })
@@ -303,7 +298,9 @@ local function dressYard(folder: Instance)
 				local inDepot = p.X > -102 and p.X < -68 and p.Z > 915 and p.Z < 928
 				local inBox = p.X > 60 and p.Z > 955
 				local inGen = (p - Vector3.new(-72, 0, 975)).Magnitude < 10
-				if not (inArmory or inGarage or inHQ or inGate or inTrader or inDepot or inBox or inGen) then
+				local inCraft = p.X > 16 and p.X < 50 and p.Z > 878 and p.Z < 912 -- Crafting Station (v95b)
+				local inStall = p.X > -50 and p.X < -22 and p.Z > 886 and p.Z < 920 -- Salvage Trader (v95)
+				if not (inArmory or inGarage or inHQ or inGate or inTrader or inDepot or inBox or inGen or inCraft or inStall) then
 					if k == 3 then
 						for t = 0, 3 do
 							block(m, "Tire", CFrame.new(p + Vector3.new(0, Y + 0.5 + t * 0.9, 0)) * CFrame.Angles(0, 0, math.rad(90)), Vector3.new(0.9, 3, 3), Color3.fromRGB(30, 30, 30), Enum.Material.Rubber, { Shape = Enum.PartType.Cylinder })
@@ -335,38 +332,7 @@ local function dressYard(folder: Instance)
 		deco(m, "Tarp", CFrame.new(p + Vector3.new(0, Y + 3.7, 0)) * CFrame.Angles(math.rad(rng:NextNumber(-6, 6)), 0, math.rad(rng:NextNumber(-6, 6))), Vector3.new(4.9, 0.25, 4.9), if i == 2 then Color3.fromRGB(60, 90, 140) else OLIVE, Enum.Material.Fabric)
 	end
 
-	-- a parked jeep in the bays (static display, no gameplay)
-	local ok, VehicleBuilder = pcall(function()
-		return require(ReplicatedStorage.Shared.Modules.VehicleBuilder)
-	end)
-	if ok then
-		local built, jeep = pcall(VehicleBuilder.Build, "RangerJeep", "Olive", "Chronos")
-		if built and jeep then
-			jeep.Name = "ParkedJeep"
-			local CollectionService = game:GetService("CollectionService")
-			local all = jeep:GetDescendants()
-			table.insert(all, jeep)
-			for _, d in all do
-				for _, tag in CollectionService:GetTags(d) do
-					CollectionService:RemoveTag(d, tag)
-				end
-				for name in d:GetAttributes() do
-					d:SetAttribute(name, nil)
-				end
-				if d:IsA("BasePart") then
-					d.Anchored = true
-				end
-				if d:IsA("Script") or d:IsA("LocalScript") or d:IsA("Seat") or d:IsA("VehicleSeat") or d:IsA("ProximityPrompt") or d:IsA("Constraint") then
-					d:Destroy()
-				end
-			end
-			jeep:PivotTo(CFrame.new(28.5, Y + 3, 893) * CFrame.Angles(0, math.rad(180), 0))
-			-- sit it on the ground
-			local cf, size = jeep:GetBoundingBox()
-			jeep:PivotTo(jeep:GetPivot() + Vector3.new(0, (Y + 0.1) - (cf.Position.Y - size.Y / 2), 0))
-			jeep.Parent = m
-		end
-	end
+	-- (v95b: the parked jeep was removed: the Garage shows the vehicles)
 end
 
 -- Buildings ---------------------------------------------------------------------------------------------------

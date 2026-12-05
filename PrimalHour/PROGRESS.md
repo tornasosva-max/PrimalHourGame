@@ -531,3 +531,8 @@ Tune it in `Config/Biomes.luau → Look`.
   - the FL_001 field log moved to (-49, 857).
 - **Tutorial**: a new step 5, **CRAFT SOMETHING**, comes after selling. It gives 4 Hide and 3 Scrap so a Bandage can always be made, puts a waypoint on the Crafting Station, and counts any kit or armour you craft. There are now 7 steps (done = 8). Saved progress from before the change is shifted by `data.TutorialV`. The welcome card says "SELL & CRAFT", and the final card has a "CRAFT BETTER GEAR" tile.
 - Tested in a Studio playtest: new tablet (Map, Armory, Crafting), the welcome card, tutorial step 5/7 with its marker, both stalls facing the runway from the spawn pad. No script errors.
+- **v95b**: the Crafting Station moved across the runway from the Salvage Trader (east side, `CRAFTING_SPOT` (32, 895), facing the runway), where the parking bays were. Nothing stands in front of the Armory or Garage doors anymore, and the spawn pad has the trader on the left and crafting on the right.
+  - Cleared for it: the parked jeep and the bay lines are gone (the Garage still shows the vehicles), the flood pole moved to (50, 914), and barrels and tyres can no longer spawn on either stall.
+  - FL_001 went back to (-40, 870); FL_002 moved to (48, 888).
+  - The "CRAFTING STATION" sign was facing backwards: it now faces the runway, raised clear of the awning.
+  - Hint texts now say "across the runway from the Salvage Trader".
