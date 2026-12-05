@@ -250,10 +250,12 @@ local function buildTracker()
 	local function rescale()
 		local vp = workspace.CurrentCamera.ViewportSize
 		if touch() then
-			-- phones: top-center under the compass, clear of the stats (left) and the buttons (right)
+			-- phones: tucked right under the compass (HUD scale = vp.Y / 560), clear of the stats
+			-- (left), the buttons (right) and the crosshair (center)
+			local hudScale = math.clamp(vp.Y / 560, 0.6, 1)
 			tracker.AnchorPoint = Vector2.new(0.5, 0)
-			tracker.Position = UDim2.new(0.5, 0, 0, math.floor(vp.Y * 0.29))
-			scale.Scale = math.clamp(vp.Y / 640, 0.55, 1)
+			tracker.Position = UDim2.new(0.5, 0, 0, math.floor(4 + 30 * hudScale + 6))
+			scale.Scale = math.clamp(vp.Y / 680, 0.5, 1)
 		else
 			tracker.AnchorPoint = Vector2.new(0, 0)
 			tracker.Position = UDim2.fromOffset(18, 70)

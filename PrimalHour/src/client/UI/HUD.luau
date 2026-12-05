@@ -962,13 +962,15 @@ function HUD.Init()
 			local top = game:GetService("GuiService"):GetGuiInset().Y + 4
 			vitals.frame.AnchorPoint = Vector2.new(0, 0)
 			vitals.frame.Position = UDim2.fromOffset(8 / s, top / s)
-			COMPASS_W = 320
+			-- compass (center) and wallet (right) share one row: narrower compass + smaller wallet
+			-- so there's always a gap between them, even on short phones
+			COMPASS_W = 300
 			compass.strip.Size = UDim2.fromOffset(COMPASS_W, 30)
 			compass.strip.Position = UDim2.new(0.5, 0, 0, top / s)
 			wallet.frame.AnchorPoint = Vector2.new(1, 0)
 			wallet.frame.Position = UDim2.new(1, -8 / s, 0, (top - 2) / s)
 			walletLayout.HorizontalAlignment = Enum.HorizontalAlignment.Right
-			walletScale.Scale = 0.75
+			walletScale.Scale = if vp.X / s < 1300 then 0.6 else 0.75
 			quickScale.Scale = 0.62
 			squad.frame.AnchorPoint = Vector2.new(0, 0)
 			squad.frame.Position = UDim2.fromOffset(8 / s, (top + 150) / s) -- under the backpack

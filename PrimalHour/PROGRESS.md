@@ -460,3 +460,10 @@ Tune it in `Config/Biomes.luau → Look`.
 - StarterGui.ScreenOrientation = LandscapeSensor; PlayerGui is set to it on mobile too.
 - Admin toggle moves to the top strip on mobile.
 - Tested in the Device Simulator: iPhone 17 Pro, iPhone 13 Pro Max, Galaxy A06, a tablet-size viewport.
+
+## v91 (2026-12-05): mobile loading screen + HUD tidy-up
+- LoadingScreen: `label()` always re-parented to root, so the kicker/title/subtitle ignored `titleBlock` and stretched over the whole screen (the "clumped" look). Fixed; plus a `layout()` for short screens (< 560 px tall): thinner letterbox, smaller deploy button, title/bar/deploy/tip spaced in their own bands. Re-runs on viewport change.
+- MobileControls: Ranger / Passenger / Dino buttons re-laid on an even ring (r = 86) around FIRE / BITE, every gap ≥ 4 px; HEAL / ULT / CAPTURE / SIDE / EVOLVE on an outer row.
+- HUD (phones): compass 300 wide, wallet scale 0.6 on narrow screens, so the top row (stats · compass · wallet) never overlaps.
+- TutorialUI tracker on phones sits right under the compass (was mid-screen over the crosshair).
+- Checked on iPhone 17 Pro in the Device Simulator.

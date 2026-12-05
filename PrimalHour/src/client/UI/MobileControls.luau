@@ -81,35 +81,37 @@ local DEFS = {
 -- { id, dx, dy, diameter }
 
 local LAYOUTS = {
+	-- Even arc: the small buttons sit on a ring (r = 86) around FIRE / BITE at (-100, -10),
+	-- every gap at least 4 px; HEAL / ULT / CAPTURE form an outer row that never touches the ring.
 	Ranger = {
-		{ "Jump", 0, 0, 68 },
-		{ "Fire", -98, -14, 84 },
-		{ "Aim", -172, -60, 56 },
-		{ "Reload", -176, 6, 50 },
-		{ "Sprint", -36, -96, 52 },
-		{ "Heal", 28, -88, 46 },
-		{ "Alt", -118, -112, 46 },
-		{ "Throw", -60, -158, 46 },
-		{ "Ult", 8, -160, 56 },
-		{ "Capture", -186, -132, 60 },
+		{ "Jump", 0, 0, 64 },
+		{ "Fire", -100, -10, 84 },
+		{ "Reload", -181, 19, 48 },
+		{ "Aim", -180, -42, 50 },
+		{ "Alt", -143, -84, 48 },
+		{ "Throw", -92, -96, 48 },
+		{ "Sprint", -45, -76, 50 },
+		{ "Heal", 8, -88, 46 },
+		{ "Ult", -20, -150, 54 },
+		{ "Capture", -190, -120, 56 },
 	},
 	Passenger = {
 		{ "Jump", 0, 0, 62 }, -- EXIT
-		{ "Fire", -98, -14, 84 },
-		{ "Aim", -172, -60, 56 },
-		{ "Reload", -176, 6, 50 },
-		{ "Heal", 28, -88, 46 },
-		{ "Throw", -60, -158, 46 },
+		{ "Fire", -100, -10, 84 },
+		{ "Reload", -181, 19, 48 },
+		{ "Aim", -180, -42, 50 },
+		{ "Throw", -92, -96, 48 },
+		{ "Heal", 8, -88, 46 },
 	},
 	Dino = {
-		{ "Jump", 0, 0, 68 },
-		{ "Bite", -98, -14, 86 },
-		{ "A1", -182, -20, 58 },
-		{ "A2", -166, -100, 58 },
-		{ "A3", -96, -128, 58 },
-		{ "Sprint", -22, -98, 52 }, -- becomes DOWN while flying
-		{ "Side", 30, -160, 46 },
-		{ "Evolve", -38, -172, 46 },
+		{ "Jump", 0, 0, 64 },
+		{ "Bite", -100, -10, 86 },
+		{ "A1", -189, 14, 56 },
+		{ "A2", -175, -63, 56 },
+		{ "A3", -116, -101, 56 },
+		{ "Sprint", -51, -80, 50 }, -- becomes DOWN while flying
+		{ "Side", 12, -92, 46 },
+		{ "Evolve", -60, -160, 46 },
 	},
 	Drive = {
 		{ "Jump", 0, 0, 62 }, -- EXIT

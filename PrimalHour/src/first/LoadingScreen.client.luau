@@ -110,7 +110,10 @@ local function label(props: { [string]: any }): TextLabel
 	for k, v in props do
 		(l :: any)[k] = v
 	end
-	l.Parent = root
+	-- the title texts live inside titleBlock; only default to root when no parent was given
+	if props.Parent == nil then
+		l.Parent = root
+	end
 	return l
 end
 
@@ -199,6 +202,48 @@ ds.Thickness = 2
 ds.Transparency = 0.3
 ds.Parent = deploy
 local hint = label({ Text = "", TextSize = 14, TextColor3 = DIM, AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0.64, 82), Size = UDim2.new(0.5, 0, 0, 18) })
+
+-- Short screens (phones in landscape): a tighter, evenly spaced column so nothing overlaps.
+-- Pixel budget at 390 px tall: title 39-195, status/bar 241-257 (deploy 234-286), tip 334-362.
+local letterbox = {}
+for _, b in root:GetChildren() do
+	if b:IsA("Frame") and b.ZIndex == 3 then
+		table.insert(letterbox, b)
+	end
+end
+local function layout()
+	local vp = (workspace.CurrentCamera and workspace.CurrentCamera.ViewportSize) or Vector2.new(1280, 720)
+	local short = vp.Y < 560
+	for _, b in letterbox do
+		b.Size = UDim2.new(1, 0, if short then 0.05 else 0.08, 0)
+	end
+	titleBlock.Position = UDim2.fromScale(0.5, if short then 0.3 else 0.4)
+	titleBlock.Size = UDim2.fromScale(if short then 0.8 else 0.86, if short then 0.4 else 0.36)
+	kc.MaxTextSize = if short then 13 else 20
+	sc.MaxTextSize = if short then 16 else 26
+	local barY = if short then 0.66 else 0.68
+	local barW = if short then 0.5 else 0.4
+	progressBack.Position = UDim2.fromScale(0.5, barY)
+	progressBack.Size = UDim2.new(barW, 0, 0, if short then 4 else 5)
+	local textSize = if short then 12 else 14
+	status.TextSize = textSize
+	percent.TextSize = textSize
+	status.Position = UDim2.new(0.5 - barW / 2, 0, barY, -5)
+	status.Size = UDim2.new(barW, -50, 0, textSize + 2)
+	percent.Position = UDim2.new(0.5 + barW / 2, -50, barY, -5)
+	percent.Size = UDim2.new(0, 50, 0, textSize + 2)
+	tip.TextSize = textSize
+	tip.Position = UDim2.new(0.5, 0, if short then 0.95 else 0.92, if short then -8 else -14)
+	tip.Size = UDim2.new(if short then 0.8 else 0.6, 0, 0, if short then 30 else 36)
+	local deployY = if short then 0.6 else 0.64
+	deploy.Position = UDim2.fromScale(0.5, deployY)
+	deploy.Size = if short then UDim2.fromOffset(220, 52) else UDim2.fromOffset(320, 72)
+	deploy.TextSize = if short then 26 else 34
+	hint.TextSize = textSize
+	hint.Position = UDim2.new(0.5, 0, deployY, if short then 58 else 82)
+end
+layout()
+local layoutConn = workspace.CurrentCamera and workspace.CurrentCamera:GetPropertyChangedSignal("ViewportSize"):Connect(layout)
 
 TweenService:Create(rule, TweenInfo.new(1.6, Enum.EasingStyle.Quart), { Size = UDim2.new(0.42, 0, 0, 3) }):Play()
 
@@ -529,4 +574,7 @@ task.wait(0.15)
 local fadeIn = TweenService:Create(fader, TweenInfo.new(0.8), { BackgroundTransparency = 1 })
 fadeIn:Play()
 task.wait(0.85)
+if layoutConn then
+	layoutConn:Disconnect()
+end
 gui:Destroy()
