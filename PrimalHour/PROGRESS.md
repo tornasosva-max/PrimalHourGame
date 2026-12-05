@@ -497,3 +497,4 @@ Tune it in `Config/Biomes.luau → Look`.
   - Roll any boss's loot; god mode, heal, respawn.
   - Server side: new AdminService commands; `ProgressionService.AddXP(..., raw)` skips multipliers; `ClassService.Recompute` is exposed.
 - Tested in a Studio playtest: upright cleaver and maul, drops tab opens with L, every Testing command (XP 1 -> 18, armour 180 max HP, level 40, materials, boss loot), no console errors.
+- v93b: the boss bar and drops tab now copy the HUD's screen-size UIScale (shrink on small windows, grow up to 1.1x on big monitors) instead of a fixed pixel size.

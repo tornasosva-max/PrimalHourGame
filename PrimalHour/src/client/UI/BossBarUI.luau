@@ -40,10 +40,11 @@ function BossBarUI.Init()
 	if mobile then
 		-- phones: right under the compass, above the action buttons
 		panel.Position = UDim2.new(0.5, 0, 0, 28)
-		local sc = Instance.new("UIScale")
-		sc.Scale = 0.72
-		sc.Parent = panel
 	end
+	-- both boss panels follow the HUD's own screen-size scale (see the Heartbeat below)
+	local panelScale = Instance.new("UIScale")
+	panelScale.Scale = if mobile then 0.72 else 1
+	panelScale.Parent = panel
 	UIKit.Stroke(panel, RED, 1.2, 0.2)
 	local name = UIKit.Label({ TextSize = 11, FontFace = Theme.Display, TextColor3 = Color3.fromRGB(255, 70, 60), TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromOffset(8, 3), Size = UDim2.new(1, -96, 0, 13), Parent = panel })
 	local dist = UIKit.Label({ TextSize = 10, TextColor3 = Theme.TextDim, TextXAlignment = Enum.TextXAlignment.Right, Position = UDim2.new(1, -90, 0, 3), Size = UDim2.fromOffset(82, 13), Parent = panel })
@@ -82,10 +83,10 @@ function BossBarUI.Init()
 	drops.Position = UDim2.fromOffset(64, 58)
 	if mobile then
 		drops.Position = UDim2.fromOffset(8, 64)
-		local sc = Instance.new("UIScale")
-		sc.Scale = 0.85
-		sc.Parent = drops
 	end
+	local dropsScale = Instance.new("UIScale")
+	dropsScale.Scale = if mobile then 0.85 else 1
+	dropsScale.Parent = drops
 	local dropsList = Instance.new("UIListLayout")
 	dropsList.SortOrder = Enum.SortOrder.LayoutOrder
 	dropsList.Padding = UDim.new(0, 3)
@@ -203,6 +204,12 @@ function BossBarUI.Init()
 		-- follow the (UIScaled) HUD: the bar sits right under the compass, the drops tab right of
 		-- the app-button column
 		local hudRoot = player.PlayerGui:FindFirstChild("PH_HUD") and player.PlayerGui.PH_HUD:FindFirstChild("Root")
+		local hudScale = hudRoot and hudRoot:FindFirstChildOfClass("UIScale")
+		if hudScale then
+			-- phones keep the old extra shrink (their HUD scale is already height-based)
+			panelScale.Scale = hudScale.Scale * (if mobile then 0.9 else 1)
+			dropsScale.Scale = hudScale.Scale * (if mobile then 1.05 else 1)
+		end
 		local compass = hudRoot and hudRoot:FindFirstChild("Compass") :: GuiObject?
 		local top = 0
 		local phaseGui = player.PlayerGui:FindFirstChild("PH_Phase")
