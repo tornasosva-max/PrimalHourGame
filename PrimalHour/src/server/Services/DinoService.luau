@@ -863,6 +863,17 @@ end
 
 -- Ally pets (Beastmaster companion, Wrangler tames, summoned packs) --------------------------------
 
+-- Follow formation behind the owner, (right, back) in studs: two at the shoulders, then a row of three.
+local FOLLOW_SLOTS = {
+	Vector2.new(4.5, 6),
+	Vector2.new(-4.5, 6),
+	Vector2.new(0, 11),
+	Vector2.new(9, 11),
+	Vector2.new(-9, 11),
+	Vector2.new(4.5, 16),
+	Vector2.new(-4.5, 16),
+}
+
 local function allyThink(d: Dino)
 	local owner = d.Owner :: Player
 	local root = owner.Parent and charRoot(owner)
@@ -939,13 +950,27 @@ local function allyThink(d: Dino)
 		end
 		return
 	end
-	-- follow, slightly behind and to the side
-	local side = if d.GroupIndex % 2 == 0 then -1 else 1
-	local goal = root.Position - root.CFrame.LookVector * 6 + root.CFrame.RightVector * side * (4 + d.GroupIndex * 2)
+	-- follow in a tidy formation behind the owner: every ally of this owner gets its own slot,
+	-- ordered by GroupIndex (companion, nursery pets, then summons/tames in spawn order)
+	local rank = 1
+	for _, o in dinos do
+		if o ~= d and o.Owner == owner and not o.Dead and not o.Scripted and o.GroupIndex < d.GroupIndex then
+			rank += 1
+		end
+	end
+	local slot = FOLLOW_SLOTS[rank]
+	if not slot then
+		local k = rank - #FOLLOW_SLOTS - 1
+		local side = if k % 2 == 0 then 1 else -1
+		slot = Vector2.new(side * (4 + (k // 2 % 3) * 8), 18 + (k // 6) * 4)
+	end
+	local spread = math.clamp((model:GetAttribute("Size") or 4) / 4, 1, 2.5)
+	local ownerBack = if ownerChar and ownerChar:GetAttribute("IsDino") then root.Size.Z * 0.5 else 0 -- big dino owners
+	local goal = root.Position - root.CFrame.LookVector * (slot.Y * spread + ownerBack) + root.CFrame.RightVector * slot.X * spread
 	local dist = (flat(goal) - flat(d.Root.Position)).Magnitude
 	if dist > 60 then
 		d.Model:PivotTo(CFrame.new(goal + Vector3.new(0, hoverY(d, goal.X, goal.Z) - goal.Y, 0)))
-	elseif dist > 4 then
+	elseif dist > 2.5 then
 		moveTo(d, goal, if dist > 20 then d.Def.Speed.Run else d.Def.Speed.Walk * 1.3)
 	else
 		stop(d)

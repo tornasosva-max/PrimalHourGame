@@ -124,7 +124,7 @@ effects.Stampede = function(player, p)
 	end
 	local dir = root.CFrame.LookVector * Vector3.new(1, 0, 1)
 	dir = if dir.Magnitude > 0 then dir.Unit else Vector3.new(0, 0, -1)
-	local herd = PetService.SpawnTemporary(player, "Parasaurolophus", p.Count, 8, 0)
+	local herd = PetService.SpawnTemporary(player, "Parasaurolophus", p.Count, 8, 0, "Stampede")
 	local start = root.Position - dir * 15
 	for i, m in herd do
 		local offset = Vector3.new(-dir.Z, 0, dir.X) * (i - (p.Count + 1) / 2) * 7
@@ -168,7 +168,7 @@ effects.SedationBurst = function(player, p, aim)
 end
 
 effects.SummonPack = function(player, p)
-	PetService.SpawnTemporary(player, p.Species, p.Count, p.Duration, 14 + (player:GetAttribute("ClassLevel") or 1))
+	PetService.SpawnTemporary(player, p.Species, p.Count, p.Duration, 14 + (player:GetAttribute("ClassLevel") or 1), "Pack")
 end
 
 effects.Lockdown = function(player, p, aim)

@@ -654,3 +654,18 @@ Tune it in `Config/Biomes.luau → Look`.
   PlayerModule), so keyboard / gamepad / touch all work.
 - **Dino camera zoomed out**: DinoLarge/DinoSmall offsets raised, plus CameraController.DinoScale
   (big dinos up to 2x further, x1.25 while flying), pivot height scales too.
+
+## v101 — Pet formation, pack cap, faster despawn, class change clears the pack
+- **Formation:** `DinoService.allyThink` no longer uses `4 + GroupIndex*2` sideways (GroupIndex grew
+  forever, so summons stood further and further out). Each ally of an owner now ranks itself by
+  GroupIndex among the owner's live, non-scripted allies and takes a slot from `FOLLOW_SLOTS`
+  (two at the shoulders, a row of three, then more rows), scaled by pet size; dino owners push the
+  formation back by half their root size. Stop radius 4 → 2.5 studs.
+- **PetService.SpawnTemporary(player, species, count, duration, damage, kind)**: kind is "Pack",
+  "Tame" (default) or "Stampede". A new "Pack" call replaces the old pack (max = the ult's Count,
+  e.g. 2 raptors), all temporary followers capped at 4 (oldest leave first), dead models pruned.
+  Temp GroupIndex = 10 + a global spawn counter. `PetService.DismissTemporary(player)`.
+- **Shorter:** Pack Leader 60 → 30 s, Beastmaster Pack Call 45 → 25 s, dino Pack Call 30 → 20 s,
+  Compy Swarm 25 → 15 s.
+- **Class change:** ClassService.Changed with a different ActiveClass than last time dismisses all
+  temporary pets (pack + tames). Tested: ult x3 → still 2 raptors; switching class → 0 allies.

@@ -90,7 +90,7 @@ local Classes = {
 				node("Tame", "Tame", "PetDamage", 0.1, "Capturing a small dino also tames it as a pet for 3 minutes. Pets +10/20/30% damage.", "Tame"),
 				node("Bond", "Bond", "MaxHealth", 0.05, "+5/10/15% max health."),
 				node("PackTactics", "Pack Tactics", "PetDamage", 0.15, "Pets deal +15/30/45% more damage."),
-				ult("PackLeader", "Pack Leader", "SummonPack", 120, "Two Velociraptors fight at your side for 60 s.", { Species = "Velociraptor", Count = 2, Duration = 60 }),
+				ult("PackLeader", "Pack Leader", "SummonPack", 120, "Two Velociraptors fight at your side for 30 s. Using it again refreshes the pack (max 2).", { Species = "Velociraptor", Count = 2, Duration = 30 }),
 			} },
 		},
 	},
@@ -235,7 +235,7 @@ local Classes = {
 				node("PackHunter", "Pack Hunter", "PetDamage", 0.1, "Your pets deal +10/20/30% damage."),
 				node("Kinship", "Kinship", "MaxHealth", 0.06, "+6/12/18% max health."),
 				node("Herding", "Herding", "CaptureCredits", 0.08, "+8/16/24% Credits from captures."),
-				ult("PackCall", "Pack Call", "SummonPack", 120, "Two more raptors join your pet for 45 s.", { Species = "Velociraptor", Count = 2, Duration = 45 }),
+				ult("PackCall", "Pack Call", "SummonPack", 120, "Two more raptors join your pet for 25 s. Using it again refreshes the pack (max 2).", { Species = "Velociraptor", Count = 2, Duration = 25 }),
 			} },
 			{ Name = "Feral", Nodes = {
 				node("Wildblood", "Wildblood", "MeleeDamage", 0.08, "+8/16/24% melee damage."),

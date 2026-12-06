@@ -871,7 +871,7 @@ abilityHandlers.Hum = function(player, s, a)
 end
 
 abilityHandlers.PackCall = function(player, s, a)
-	PetService.SpawnTemporary(player, if s.Species == "Compsognathus" then "Compsognathus" else "Velociraptor", a.Count, a.Duration, 10 * s.DamageMult)
+	PetService.SpawnTemporary(player, if s.Species == "Compsognathus" then "Compsognathus" else "Velociraptor", a.Count, a.Duration, 10 * s.DamageMult, "Pack")
 	abilityFx(player, "Roar", 20, nil, 1)
 	if s.Tally then
 		s.Tally.Hits += a.Count

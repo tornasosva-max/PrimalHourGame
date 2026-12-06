@@ -67,21 +67,77 @@ local function refreshCompanion(player: Player)
 end
 
 -- Temporary pets (tames, summons). Returns the models.
-function PetService.SpawnTemporary(player: Player, species: string, count: number, duration: number, damage: number?): { Model }
+-- kind: "Pack" (a pack ultimate / Pack Call: a new call replaces the old pack instead of
+-- adding to it), "Tame", or "Stampede" (scripted runners, not followers, never capped).
+-- At most MAX_FOLLOWERS temporary followers at once; the oldest leave first.
+local MAX_FOLLOWERS = 4
+local spawnSeq = 0
+
+local function prune(player: Player): { Model }
+	local list = {}
+	for _, m in temps[player] or {} do
+		if m.Parent then
+			table.insert(list, m)
+		end
+	end
+	temps[player] = list
+	return list
+end
+
+local function despawnTemp(player: Player, m: Model)
+	local list = temps[player]
+	if list then
+		local i = table.find(list, m)
+		if i then
+			table.remove(list, i)
+		end
+	end
+	if m.Parent then
+		DinoService.Despawn(m)
+	end
+end
+
+function PetService.SpawnTemporary(player: Player, species: string, count: number, duration: number, damage: number?, kind: string?): { Model }
 	local root = rootOf(player)
 	local out = {}
 	if not root or not DinosConfig.List[species] then
 		return out
 	end
-	temps[player] = temps[player] or {}
+	kind = kind or "Tame"
+	local list = prune(player)
+	if kind == "Pack" then
+		-- recasting refreshes the pack, it never stacks a second one
+		for i = #list, 1, -1 do
+			if list[i]:GetAttribute("PetKind") == "Pack" then
+				despawnTemp(player, list[i])
+			end
+		end
+	end
+	if kind ~= "Stampede" then
+		count = math.min(count, MAX_FOLLOWERS)
+		local followers = {}
+		for _, m in temps[player] do
+			if m:GetAttribute("PetKind") ~= "Stampede" then
+				table.insert(followers, m)
+			end
+		end
+		-- oldest first (list order is spawn order)
+		local extra = #followers + count - MAX_FOLLOWERS
+		for i = 1, math.max(0, extra) do
+			despawnTemp(player, followers[i])
+		end
+	end
 	for i = 1, count do
-		local offset = Vector3.new(math.random(-6, 6), 0, math.random(-6, 6))
+		local side = if i % 2 == 0 then -1 else 1
+		local offset = -root.CFrame.LookVector * 6 + root.CFrame.RightVector * side * 4
+		spawnSeq += 1
 		local model = DinoService.Spawn(species, root.Position + offset, {
 			Owner = player,
 			PetDamage = damage or 12,
-			GroupIndex = #temps[player] + 2,
+			GroupIndex = 10 + spawnSeq, -- follow slot order (the real slot is worked out live)
 		})
 		if model then
+			model:SetAttribute("PetKind", kind)
 			-- a dino player's Pack Call: real, killable dinos with low health (they used to be
 			-- invulnerable pets, so a pack was impossible to fight)
 			local character = player.Character
@@ -95,18 +151,24 @@ function PetService.SpawnTemporary(player: Player, species: string, count: numbe
 				game:GetService("CollectionService"):RemoveTag(model, "ShotIgnore")
 				game:GetService("CollectionService"):AddTag(model, "Damageable")
 			end
+			model:SetAttribute("ExpiresAt", workspace:GetServerTimeNow() + duration)
 			table.insert(temps[player], model)
 			table.insert(out, model)
 			task.delay(duration, function()
-				if model.Parent then
-					DinoService.Despawn(model)
-				end
+				despawnTemp(player, model)
 			end)
 		end
 	end
 	return out
 end
 
+-- Pets that only last a while (pack, tames): gone when the player changes class.
+function PetService.DismissTemporary(player: Player)
+	for _, m in table.clone(temps[player] or {}) do
+		despawnTemp(player, m)
+	end
+	temps[player] = {}
+end
 -- Alpha Roar: companion grows huge and hits harder for a while.
 function PetService.AlphaRoar(player: Player, duration: number, scale: number, damageMult: number)
 	local pet = companions[player]
@@ -149,7 +211,13 @@ function PetService.DismissAll(player: Player)
 end
 
 function PetService.Init()
+	local lastClass: { [Player]: string? } = {}
 	ClassService.Changed:Connect(function(player)
+		local class = player:GetAttribute("ActiveClass")
+		if lastClass[player] ~= nil and lastClass[player] ~= class then
+			PetService.DismissTemporary(player)
+		end
+		lastClass[player] = class
 		task.defer(refreshCompanion, player)
 	end)
 	local function hook(player: Player)
@@ -170,6 +238,7 @@ function PetService.Init()
 			end
 		end
 		temps[player] = nil
+		lastClass[player] = nil
 	end)
 
 	-- Keep companions alive (respawn if lost, upgrade to the calf at level 20)

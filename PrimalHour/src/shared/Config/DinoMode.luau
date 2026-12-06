@@ -30,10 +30,10 @@ local A = function(type, name, cooldown, params)
 end
 
 local abilities = {
-	Velociraptor = { A("Pounce", "Pounce", 6, { Damage = 25, Speed = 70 }), A("PackCall", "Pack Call", 45, { Count = 2, Duration = 30 }), A("Sprint", "Sprint", 12, { Duration = 5, Multiplier = 1.6 }) },
-	Utahraptor = { A("Pounce", "Pounce", 6, { Damage = 35, Speed = 70 }), A("PackCall", "Pack Call", 45, { Count = 2, Duration = 30 }), A("Sprint", "Sprint", 12, { Duration = 5, Multiplier = 1.5 }) },
+	Velociraptor = { A("Pounce", "Pounce", 6, { Damage = 25, Speed = 70 }), A("PackCall", "Pack Call", 45, { Count = 2, Duration = 20 }), A("Sprint", "Sprint", 12, { Duration = 5, Multiplier = 1.6 }) },
+	Utahraptor = { A("Pounce", "Pounce", 6, { Damage = 35, Speed = 70 }), A("PackCall", "Pack Call", 45, { Count = 2, Duration = 20 }), A("Sprint", "Sprint", 12, { Duration = 5, Multiplier = 1.5 }) },
 	MireWraith = { A("Pounce", "Pounce", 6, { Damage = 30, Speed = 75 }), A("Stealth", "Fade", 25, { Duration = 8 }), A("Sprint", "Sprint", 12, { Duration = 5, Multiplier = 1.6 }) },
-	Compsognathus = { A("Pounce", "Nip", 3, { Damage = 6, Speed = 55 }), A("PackCall", "Swarm", 30, { Count = 4, Duration = 25 }), A("Sprint", "Scurry", 8, { Duration = 4, Multiplier = 1.7 }) },
+	Compsognathus = { A("Pounce", "Nip", 3, { Damage = 6, Speed = 55 }), A("PackCall", "Swarm", 30, { Count = 4, Duration = 15 }), A("Sprint", "Scurry", 8, { Duration = 4, Multiplier = 1.7 }) },
 	Gallimimus = { A("Sprint", "Sprint", 8, { Duration = 6, Multiplier = 1.8 }), A("Pounce", "Kick", 5, { Damage = 12, Speed = 60 }), A("Stealth", "Hide", 25, { Duration = 6 }) },
 	Parasaurolophus = { A("Hum", "Herd Hum", 20, { Radius = 30, Heal = 60 }), A("Sprint", "Stampede", 14, { Duration = 5, Multiplier = 1.5 }), A("TailSweep", "Tail Swipe", 8, { Radius = 9, Damage = 20 }) },
 	Pachycephalosaurus = { A("Charge", "Headbutt Charge", 8, { Damage = 30, Duration = 1.4, Speed = 55 }), A("BiteShake", "Skull Slam", 10, { Damage = 25, Pin = 1.5 }), A("Sprint", "Sprint", 12, { Duration = 5, Multiplier = 1.4 }) },
