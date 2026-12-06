@@ -32,12 +32,14 @@ end
 -- Landmark card ---------------------------------------------------------------------------------
 
 local function showLandmarkCard(def, granted)
+	-- sits above the money row + item slots (bottom-anchored), shrunk on short screens
 	local card = UIKit.Panel({
-		AnchorPoint = Vector2.new(0.5, 0.5),
-		Position = UDim2.fromScale(0.5, 0.7),
+		AnchorPoint = Vector2.new(0.5, 1),
+		Position = UDim2.new(0.5, 0, 1, -230),
 		Size = UDim2.fromOffset(460, 150),
 		Parent = gui,
 	})
+	local fit = math.clamp(workspace.CurrentCamera.ViewportSize.Y / 800, 0.55, 1)
 	UIKit.Stroke(card, Theme.Accent, 2, 0.1)
 	UIKit.Scanlines(card, 3)
 	UIKit.Label({ Text = "FIELD SURVEY // " .. string.upper(def.Biome), TextColor3 = Theme.TextDim, TextSize = 12, FontFace = Theme.MonoRegular, Position = UDim2.fromOffset(18, 12), Size = UDim2.new(1, -36, 0, 14), Parent = card })
@@ -68,9 +70,9 @@ local function showLandmarkCard(def, granted)
 	stamp.TextTransparency = 1
 
 	local cardScale = Instance.new("UIScale")
-	cardScale.Scale = 0.85
+	cardScale.Scale = 0.85 * fit
 	cardScale.Parent = card
-	TweenService:Create(cardScale, TweenInfo.new(0.35, Enum.EasingStyle.Back), { Scale = 1 }):Play()
+	TweenService:Create(cardScale, TweenInfo.new(0.35, Enum.EasingStyle.Back), { Scale = fit }):Play()
 	task.wait(0.5)
 	TweenService:Create(stampScale, TweenInfo.new(0.18, Enum.EasingStyle.Quad, Enum.EasingDirection.In), { Scale = 1 }):Play()
 	TweenService:Create(stamp, TweenInfo.new(0.18), { TextTransparency = 0 }):Play()

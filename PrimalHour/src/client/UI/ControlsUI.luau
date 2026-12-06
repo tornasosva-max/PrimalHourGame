@@ -37,6 +37,18 @@ local ON_FOOT = {
 	{ "C", "Show / hide this card" },
 }
 
+-- What the card shows by default: just the keys you need every minute. MORE KEYS shows ON_FOOT.
+local ESSENTIAL = {
+	{ "WASD", "Move" },
+	{ "SHIFT", "Sprint" },
+	{ "SPACE", "Jump · open wingsuit" },
+	{ "LMB / RMB", "Shoot / aim" },
+	{ "E", "Interact · mine · dig" },
+	{ "F", "Ultimate" },
+	{ "T", "Tablet (shop, skills...)" },
+	{ "C", "Hide this card" },
+}
+
 local DRIVING = {
 	{ "W / S", "Throttle / brake" },
 	{ "A / D", "Steer" },
@@ -65,7 +77,10 @@ local gui: ScreenGui
 local card: Frame
 local list: Frame
 local header: TextLabel
+local moreButton: TextButton
+local cardScale: UIScale
 local currentSet = nil
+local expanded = false
 
 local function seated(): boolean
 	local c = player.Character
@@ -80,7 +95,17 @@ local function chooseSet()
 	if seated() then
 		return DRIVING, "CONTROLS · VEHICLE"
 	end
-	return ON_FOOT, "CONTROLS"
+	return if expanded then ON_FOOT else ESSENTIAL, "CONTROLS"
+end
+
+-- Keep the card between the backpack pill (top-right) and the weapon card: shrink it on short screens.
+local function fit()
+	if not card or not cardScale then
+		return
+	end
+	local vp = workspace.CurrentCamera.ViewportSize
+	local room = vp.Y - 172 - 160 -- weapon card + ultimate meter below, backpack pill above
+	cardScale.Scale = math.clamp(room / math.max(card.Size.Y.Offset, 1), 0.55, 1)
 end
 
 local function render()
@@ -115,7 +140,11 @@ local function render()
 		UIKit.Corner(key, 3)
 		UIKit.Label({ Text = entry[2], TextSize = 11, TextColor3 = Theme.Text, TextTruncate = Enum.TextTruncate.AtEnd, Position = UDim2.fromOffset(70, 0), Size = UDim2.new(1, -70, 1, 0), Parent = row })
 	end
-	card.Size = UDim2.fromOffset(232, 34 + #set * 19 + 24)
+	local hasMore = set == ESSENTIAL or set == ON_FOOT
+	moreButton.Visible = hasMore
+	moreButton.Text = if expanded then "FEWER KEYS  -" else "MORE KEYS  +"
+	card.Size = UDim2.fromOffset(232, 34 + #set * 19 + (if hasMore then 50 else 24))
+	fit()
 end
 
 local function setShown(shown: boolean, animate: boolean?)
@@ -192,6 +221,27 @@ local function build()
 	layout.Parent = list
 
 	UIKit.Label({ Text = "Press C to bring this back.", TextSize = 10, TextColor3 = Theme.TextDim, AnchorPoint = Vector2.new(0, 1), Position = UDim2.new(0, 12, 1, -6), Size = UDim2.new(1, -20, 0, 14), Parent = card })
+
+	moreButton = Instance.new("TextButton")
+	moreButton.Name = "More"
+	moreButton.FontFace = Theme.Display
+	moreButton.TextSize = 12
+	moreButton.TextColor3 = Theme.Text
+	moreButton.BackgroundColor3 = Theme.PanelLight
+	moreButton.AnchorPoint = Vector2.new(0, 1)
+	moreButton.Position = UDim2.new(0, 12, 1, -24)
+	moreButton.Size = UDim2.new(1, -24, 0, 22)
+	moreButton.Parent = card
+	UIKit.Corner(moreButton, 4)
+	moreButton.Activated:Connect(function()
+		expanded = not expanded
+		currentSet = nil
+		render()
+	end)
+
+	cardScale = Instance.new("UIScale")
+	cardScale.Parent = card
+	workspace.CurrentCamera:GetPropertyChangedSignal("ViewportSize"):Connect(fit)
 end
 
 function ControlsUI.Init()

@@ -190,6 +190,12 @@ local Audio = {
 		UltRush = { Id = "119573908217733", Volume = 0.55, MaxSeconds = 1.6 }, -- dash wind burst under the cast
 		UltReady = { Id = "72113358333237", Pitch = 1.1, Volume = 0.45 }, -- the meter just filled up
 		LevelUpFanfare = { Id = "9047102381", Volume = 0.55 }, -- APM "Game Day Warrior Sting 1"
+
+		-- v97 hit feedback
+		Crit = { Id = "79130903404606", Pitch = 1.35, Volume = 0.55, MaxSeconds = 0.7 }, -- sparkle "ding" on a weak-point hit
+		CritPunch = { Id = "9116546593", Pitch = 1.8, Volume = 0.3, MaxSeconds = 0.35 }, -- metallic thunk under it
+		Streak = { Id = "112485797063762", Volume = 0.6 }, -- DOUBLE / TRIPLE KILL (pitched up per step)
+		StreakBig = { Id = "1837950656", Pitch = 1.15, Volume = 0.55, MaxSeconds = 2 }, -- MEGA KILL and up
 	},
 
 	-- Each Ultimate's own sound, keyed by the node's Effect (Config.Classes). Layers play together

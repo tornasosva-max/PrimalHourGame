@@ -441,12 +441,16 @@ function VehicleService.Init()
 	end)
 	Net.OnServerEvent("VehicleFire", 10, 10, onVehicleFire)
 	Net.OnServerEvent("VehicleInput", 4, 3, function(player, action)
-		if action == "GlideOn" or action == "GlideOff" then
-			-- wingsuit: everyone sees the glide pose + trail (character attribute "Gliding")
+		if action == "GlideOn" or action == "GlideOff" or action == "GlideLand" then
+			-- wingsuit: everyone sees the glide pose + trail (character attribute "Gliding"),
+			-- and a forward roll when you touch down (LandRollAt)
 			local data = DataService.GetData(player)
 			local character = player.Character
 			if character then
 				character:SetAttribute("Gliding", action == "GlideOn" and data ~= nil and data.Vehicles.Wingsuit ~= nil or nil)
+				if action == "GlideLand" then
+					character:SetAttribute("LandRollAt", workspace:GetServerTimeNow())
+				end
 			end
 		elseif action == "Flip" then
 			local v = active[player]

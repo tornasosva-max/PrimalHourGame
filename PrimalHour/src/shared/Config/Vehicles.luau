@@ -32,7 +32,35 @@ return {
 		Wingsuit = {
 			Name = "Glider Wingsuit", Cost = 9000, Seats = 0, Rarity = "Rare", Terrain = "Air",
 			GlideSpeed = 55, GlideRatio = 3.5,
-			Description = "Jump off a cliff, then press Space mid-air to glide.",
+			-- flight (v97): look down to dive (gain speed), look up to climb (spend speed)
+			MinSpeed = 32, MaxSpeed = 115,
+			DiveAccel = 70, -- speed gained per second while looking straight down
+			Drag = 0.35, -- pulls the speed back toward GlideSpeed
+			Description = "Jump off a cliff (or ride an updraft), then press Space mid-air to glide. Look down to dive, up to climb.",
+		},
+	},
+	-- Wingsuit sky course (v97). Updrafts: swirling wind columns (X/Z; the ground height is found by
+	-- raycast). Walk into one with a wingsuit and it throws you up high; glide through one and it lifts
+	-- you. Each updraft has a chain of sky rings flying off in Dir (degrees, 0 = -Z / north);
+	-- every ring pays RingReward once per RingCooldown seconds.
+	SkyCourse = {
+		LaunchSpeed = 200, -- upward speed when you step into an updraft on the ground
+		LiftSpeed = 34, -- upward push while gliding inside one
+		Height = 260, -- how tall the column is
+		RingRadius = 11,
+		RingReward = 20,
+		RingCooldown = 300,
+		RingsPerChain = 4,
+		RingSpacing = 70,
+		Updrafts = {
+			{ Id = "Gate", Pos = Vector2.new(-60, 700), Radius = 12, Dir = 0 }, -- just outside the outpost gate
+			{ Id = "Canopy", Pos = Vector2.new(-60, 300), Radius = 12, Dir = 90 }, -- east (the Gate chain already runs down this line)
+			{ Id = "Caldera", Pos = Vector2.new(40, -720), Radius = 16, Dir = 160 }, -- volcanic heat
+			{ Id = "EmberFalls", Pos = Vector2.new(-190, -700), Radius = 14, Dir = 120 },
+			{ Id = "NestingCliffs", Pos = Vector2.new(-760, -520), Radius = 14, Dir = 60 },
+			{ Id = "RedMesa", Pos = Vector2.new(-450, -560), Radius = 14, Dir = 20 },
+			{ Id = "Chimney", Pos = Vector2.new(760, 430), Radius = 14, Dir = 250 }, -- methane chimney
+			{ Id = "Riverbend", Pos = Vector2.new(-500, 330), Radius = 12, Dir = 90 },
 		},
 	},
 	Paints = {

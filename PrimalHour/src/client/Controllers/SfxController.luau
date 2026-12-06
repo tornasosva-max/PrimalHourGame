@@ -338,6 +338,8 @@ local function stepDinos(t: number, camPos: Vector3)
 	end
 end
 
+local lastCrit = 0
+
 function SfxController.Init()
 	local localPlayer = Players.LocalPlayer
 
@@ -350,6 +352,12 @@ function SfxController.Init()
 	end)
 	Net.Get("HitConfirm").OnClientEvent:Connect(function(_, _, weak, killed)
 		SfxController.Play2D(Sfx.HitMarker, if killed then 0.8 else 0.55, if weak then 1.25 else if killed then 0.85 else 1)
+		-- weak point: a bright "ding" + thunk, at most a few per second so shotguns don't stack them
+		if weak and os.clock() - lastCrit > 0.12 then
+			lastCrit = os.clock()
+			SfxController.Fx("Crit", nil, 1, 0.95 + math.random() * 0.1)
+			SfxController.Fx("CritPunch")
+		end
 	end)
 
 	-- UI click on every button in our UI (not the Roblox touch buttons or the hotbar taps)

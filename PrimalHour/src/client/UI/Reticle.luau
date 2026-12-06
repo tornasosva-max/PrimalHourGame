@@ -122,29 +122,109 @@ local function stepRing()
 	end
 end
 
--- Floating number at a world position.
-function Reticle.DamageNumber(position: Vector3, amount: number, weak: boolean)
-	local camera = workspace.CurrentCamera
-	local screen, visible = camera:WorldToViewportPoint(position)
-	if not visible then
-		return
+-- Floating damage numbers (v97) --------------------------------------------------------------------
+-- A billboard pinned where the shot landed: it pops in big, drifts up and fades. Weak-point hits
+-- are large and orange with a "CRITICAL!" tag (the sound is in SfxController). Hits that land
+-- close together within a split second (shotgun pellets, fast SMGs) add up into one number.
+local CRIT_COLOR = Color3.fromRGB(255, 150, 30)
+local KILL_COLOR = Color3.fromRGB(255, 80, 70)
+local MERGE_TIME, MERGE_DIST = 0.15, 5
+
+type Pop = { Board: BillboardGui, Anchor: Attachment, Label: TextLabel, Scale: UIScale, Amount: number, Weak: boolean, Born: number, Last: number, Pos: Vector3, Drift: number }
+local pops: { Pop } = {}
+
+local function bump(p: Pop, killed: boolean)
+	p.Label.Text = tostring(math.floor(p.Amount + 0.5))
+	p.Label.TextColor3 = if killed then KILL_COLOR elseif p.Weak then CRIT_COLOR else Color3.new(1, 1, 1)
+	p.Scale.Scale = if p.Weak then 1.9 else 1.5
+	p.Last = os.clock()
+end
+
+function Reticle.DamageNumber(position: Vector3, amount: number, weak: boolean, killed: boolean?)
+	local t = os.clock()
+	for _, p in pops do
+		if t - p.Last < MERGE_TIME and (p.Pos - position).Magnitude < MERGE_DIST and p.Weak == weak then
+			p.Amount += amount
+			bump(p, killed == true)
+			return
+		end
 	end
-	local label = UIKit.Label({
-		Text = tostring(amount),
-		FontFace = UIKit.Theme.Mono,
-		TextSize = if weak then 24 else 18,
-		TextColor3 = if weak then UIKit.Theme.Accent else Color3.new(1, 1, 1),
-		TextStrokeTransparency = 0.3,
-		TextXAlignment = Enum.TextXAlignment.Center,
-		AnchorPoint = Vector2.new(0.5, 0.5),
-		Position = UDim2.fromOffset(screen.X + math.random(-12, 12), screen.Y),
-		Size = UDim2.fromOffset(80, 24),
-		Parent = gui,
-	})
-	TweenService:Create(label, TweenInfo.new(0.8, Enum.EasingStyle.Quad), { Position = label.Position - UDim2.fromOffset(0, 40), TextTransparency = 1, TextStrokeTransparency = 1 }):Play()
-	task.delay(0.85, function()
-		label:Destroy()
-	end)
+
+	local anchor = Instance.new("Attachment")
+	anchor.Name = "PH_DamageNumber"
+	anchor.WorldPosition = position
+	anchor.Parent = workspace.Terrain
+
+	local board = Instance.new("BillboardGui")
+	board.Adornee = anchor
+	board.AlwaysOnTop = true
+	board.LightInfluence = 0
+	board.MaxDistance = 400
+	board.Size = UDim2.fromOffset(160, 80)
+	board.StudsOffsetWorldSpace = Vector3.new((math.random() - 0.5) * 2, 0.5, 0)
+	board.ResetOnSpawn = false
+	board.Parent = gui.Parent
+
+	local scale = Instance.new("UIScale")
+	scale.Parent = board
+
+	local label = Instance.new("TextLabel")
+	label.BackgroundTransparency = 1
+	label.AnchorPoint = Vector2.new(0.5, 0.5)
+	label.Position = UDim2.fromScale(0.5, 0.6)
+	label.Size = UDim2.new(1, 0, 0, if weak then 40 else 28)
+	label.FontFace = Font.fromEnum(Enum.Font.FredokaOne)
+	label.TextSize = if weak then 40 else 26
+	label.TextStrokeTransparency = 0
+	label.TextStrokeColor3 = if weak then Color3.fromRGB(90, 30, 0) else Color3.new(0, 0, 0)
+	label.Parent = board
+
+	if weak then
+		local tag = Instance.new("TextLabel")
+		tag.Name = "Crit"
+		tag.BackgroundTransparency = 1
+		tag.AnchorPoint = Vector2.new(0.5, 1)
+		tag.Position = UDim2.new(0.5, 0, 0.6, -18)
+		tag.Size = UDim2.new(1, 0, 0, 20)
+		tag.FontFace = Font.fromEnum(Enum.Font.FredokaOne)
+		tag.TextSize = 20
+		tag.Text = "CRITICAL!"
+		tag.TextColor3 = Color3.fromRGB(255, 235, 90)
+		tag.TextStrokeTransparency = 0
+		tag.TextStrokeColor3 = Color3.fromRGB(110, 40, 0)
+		tag.Rotation = math.random(-8, 8)
+		tag.Parent = board
+	end
+
+	local p: Pop = { Board = board, Anchor = anchor, Label = label, Scale = scale, Amount = amount, Weak = weak, Born = t, Last = t, Pos = position, Drift = 0 }
+	bump(p, killed == true)
+	table.insert(pops, p)
+end
+
+local function stepPops(dt: number)
+	local t = os.clock()
+	for i = #pops, 1, -1 do
+		local p = pops[i]
+		local age = t - p.Last
+		local life = if p.Weak then 1.1 else 0.8
+		if age > life then
+			p.Board:Destroy()
+			p.Anchor:Destroy()
+			table.remove(pops, i)
+			continue
+		end
+		-- spring the pop back to size, drift up, fade over the last 40%
+		p.Scale.Scale += (1 - p.Scale.Scale) * math.min(dt * 14, 1)
+		p.Drift += dt * (if p.Weak then 2.2 else 2.8)
+		p.Board.StudsOffsetWorldSpace = Vector3.new(p.Board.StudsOffsetWorldSpace.X, 0.5 + p.Drift, 0)
+		local fade = math.clamp((age - life * 0.6) / (life * 0.4), 0, 1)
+		for _, c in p.Board:GetChildren() do
+			if c:IsA("TextLabel") then
+				c.TextTransparency = fade
+				c.TextStrokeTransparency = fade
+			end
+		end
+	end
 end
 
 function Reticle.Init()
@@ -211,6 +291,7 @@ function Reticle.Init()
 	local spread = 10
 	RunService.RenderStepped:Connect(function(dt)
 		stepRing()
+		stepPops(dt)
 		ring.Visible = ring.GroupTransparency < 0.99 and not State.IsMouseFree() and not State.Cinematic
 		local target = if State.Aiming then 5 elseif State.Sprinting then 14 else 9
 		spread += (target - spread) * (1 - math.exp(-14 * dt))

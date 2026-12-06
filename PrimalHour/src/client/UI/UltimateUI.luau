@@ -370,6 +370,101 @@ local function onLevelUp(position: Vector3, data)
 	burst(if root then root.Position else position, GOLD, 12)
 end
 
+-- Kill streaks (ItemFx "KillStreak", only sent to the killer) -----------------------------------------
+local STREAKS = {
+	{ "DOUBLE KILL!", Color3.fromRGB(255, 220, 80) },
+	{ "TRIPLE KILL!", Color3.fromRGB(255, 160, 40) },
+	{ "MEGA KILL!", Color3.fromRGB(255, 90, 60) },
+	{ "ULTRA KILL!", Color3.fromRGB(230, 80, 255) },
+	{ "UNSTOPPABLE!", Color3.fromRGB(90, 220, 255) },
+}
+local streakPop: Frame? = nil
+
+local function onKillStreak(data)
+	local count = math.max(tonumber(data.Count) or 2, 2)
+	local def = STREAKS[math.min(count - 1, #STREAKS)]
+	local text, color = def[1], def[2]
+	if count > #STREAKS + 1 then
+		text = `UNSTOPPABLE! x{count}`
+	end
+
+	-- sound climbs a step with every kill in the chain; MEGA and up add a brass sting
+	Sfx.Fx("Streak", nil, 1, 1 + math.min(count - 2, 5) * 0.08)
+	if count >= 4 then
+		Sfx.Fx("StreakBig")
+	end
+
+	if streakPop then
+		streakPop:Destroy()
+	end
+	local holder = Instance.new("Frame")
+	holder.BackgroundTransparency = 1
+	holder.AnchorPoint = Vector2.new(0.5, 0.5)
+	holder.Position = UDim2.fromScale(0.5, 0.27)
+	holder.Size = UDim2.fromOffset(560, 90)
+	holder.ZIndex = 9
+	holder.Parent = gui
+	streakPop = holder
+	local scale = Instance.new("UIScale")
+	scale.Scale = 2.2
+	scale.Parent = holder
+
+	local word = UIKit.Label({
+		Text = text,
+		FontFace = Theme.Display,
+		TextSize = 50,
+		TextColor3 = Color3.new(1, 1, 1),
+		TextXAlignment = Enum.TextXAlignment.Center,
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.fromScale(0.5, 0.45),
+		Size = UDim2.fromOffset(560, 56),
+		ZIndex = 10,
+		Parent = holder,
+	})
+	word.Rotation = math.random(-4, 4)
+	local stroke = Instance.new("UIStroke")
+	stroke.Color = color:Lerp(Color3.new(0, 0, 0), 0.35)
+	stroke.Thickness = 4
+	stroke.Parent = word
+	local grad = Instance.new("UIGradient")
+	grad.Color = ColorSequence.new(Color3.new(1, 1, 1), color)
+	grad.Rotation = 90
+	grad.Parent = word
+
+	local sub = UIKit.Label({
+		Text = `{count} DINOS IN A ROW  ·  ULTIMATE BOOST!`,
+		FontFace = Theme.Display,
+		TextSize = 17,
+		TextColor3 = GOLD,
+		TextXAlignment = Enum.TextXAlignment.Center,
+		TextStrokeTransparency = 0,
+		TextStrokeColor3 = Color3.fromRGB(40, 20, 0),
+		AnchorPoint = Vector2.new(0.5, 0),
+		Position = UDim2.new(0.5, 0, 0.45, 30),
+		Size = UDim2.fromOffset(560, 20),
+		ZIndex = 10,
+		Parent = holder,
+	})
+	sub.Rotation = word.Rotation
+
+	TweenService:Create(scale, TweenInfo.new(0.28, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = 1 }):Play()
+	fovPunch(4 + math.min(count, 6))
+	shake(0.15 + math.min(count, 6) * 0.04)
+	if count >= 3 then
+		flash(color, 0.18)
+	end
+	task.delay(1.5, function()
+		if streakPop ~= holder then
+			return
+		end
+		TweenService:Create(holder, TweenInfo.new(0.3, Enum.EasingStyle.Quad, Enum.EasingDirection.In), { Position = UDim2.fromScale(0.5, 0.22) }):Play()
+		TweenService:Create(word, TweenInfo.new(0.3), { TextTransparency = 1 }):Play()
+		TweenService:Create(stroke, TweenInfo.new(0.3), { Transparency = 1 }):Play()
+		TweenService:Create(sub, TweenInfo.new(0.3), { TextTransparency = 1, TextStrokeTransparency = 1 }):Play()
+		Debris:AddItem(holder, 0.35)
+	end)
+end
+
 -- "ULTIMATE READY" the moment the meter fills
 local lastCharge = 1
 local function onCharge()
@@ -411,13 +506,15 @@ function UltimateUI.Init()
 	gui.Parent = player:WaitForChild("PlayerGui")
 
 	Net.Get("ItemFx").OnClientEvent:Connect(function(kind, position, data)
-		if kind ~= "UltUsed" and kind ~= "RangerLevelUp" then
+		if kind ~= "UltUsed" and kind ~= "RangerLevelUp" and kind ~= "KillStreak" then
 			return
 		end
 		if typeof(position) ~= "Vector3" or type(data) ~= "table" then
 			return
 		end
-		if kind == "UltUsed" then
+		if kind == "KillStreak" then
+			onKillStreak(data)
+		elseif kind == "UltUsed" then
 			onUltUsed(position, data)
 		else
 			onLevelUp(position, data)

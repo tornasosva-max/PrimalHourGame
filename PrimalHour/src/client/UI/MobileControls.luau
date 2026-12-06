@@ -504,8 +504,22 @@ local function refresh(b, ctx: string): boolean
 		end
 		cdFrac = 1 - math.clamp(charge, 0, 1)
 		lit = charge >= 1
-		sub = if lit then "READY" else `{math.floor(charge * 100)}%`
+		sub = if lit then "READY!" else `{math.floor(charge * 100)}%`
 		dim = not lit
+		-- ready: the button glows gold and the ring pulses so it's impossible to miss
+		if lit then
+			local p = (math.sin(os.clock() * 6) + 1) / 2
+			local gold = Color3.fromRGB(255, 200, 50)
+			b.Ring.Color = gold:Lerp(Color3.new(1, 1, 1), p * 0.7)
+			b.Ring.Thickness = 3 + p * 3
+			b.Wash.BackgroundColor3 = gold
+			b.Holder.Rotation = math.sin(os.clock() * 12) * 4 * p
+		else
+			b.Ring.Color = b.Color
+			b.Ring.Thickness = 3
+			b.Wash.BackgroundColor3 = b.Color
+			b.Holder.Rotation = 0
+		end
 	elseif id == "Jump" then
 		if ctx == "Drive" or ctx == "Gunner" or ctx == "Passenger" then
 			label = "EXIT"

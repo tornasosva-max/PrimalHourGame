@@ -52,6 +52,8 @@ type Anim = {
 	HitAt: number,
 	HitSide: number,
 	HitBig: number?,
+	StumbleAt: number,
+	LimpSide: number,
 	Aura: boolean?,
 	LastAttackAt: number?,
 	LastStep: number,
@@ -175,6 +177,7 @@ local function register(model: Instance)
 		Model = model, Root = root, Motors = motors, Phase = math.random() * 10, LastPos = nil, Speed = 0, Tag = nil, Bar = nil, Stealth = false,
 		Seed = math.random() * 100, LastLook = nil, YawRate = 0, VSpeed = 0, LookYaw = 0, LookPitch = 0,
 		LastHealth = model:GetAttribute("Health") or 0, HitAt = -10, HitSide = 1, LastStep = 0, Accum = 0,
+		StumbleAt = -10, LimpSide = if math.random() < 0.5 then -1 else 1,
 	}
 	-- dust puffs under big feet
 	local size = model:GetAttribute("Size") or 4
@@ -376,11 +379,27 @@ local function animate(a: Anim, dt: number)
 		a.HitSide = if math.random() < 0.5 then -1 else 1
 		-- a big chunk of health staggers it harder
 		local maxHp = model:GetAttribute("MaxHealth") or 100
-		a.HitBig = math.clamp((a.LastHealth - hp) / maxHp * 25, 0.6, 2.2)
+		a.HitBig = math.clamp((a.LastHealth - hp) / maxHp * 25, 0.8, 2.4)
+		-- a really big chunk (a crit, a slug, a heavy swing) makes it stumble for a moment
+		if (a.LastHealth - hp) / maxHp > 0.12 or (model:GetAttribute("LastHitWeak") and (a.LastHealth - hp) / maxHp > 0.06) then
+			a.StumbleAt = clock
+		end
 	end
 	a.LastHealth = hp
-	local hitK = math.clamp(1 - (clock - a.HitAt) / 0.35, 0, 1)
+	local hitK = math.clamp(1 - (clock - a.HitAt) / 0.4, 0, 1)
 	hitK = hitK * hitK * (a.HitBig or 1)
+
+	-- stagger (server StaggerUntil, or a client stumble on a huge hit): wobbly, legs splayed, head down
+	local stagK = math.max(
+		if (model:GetAttribute("StaggerUntil") or 0) > t then 1 else 0,
+		math.clamp(1 - (clock - a.StumbleAt) / 0.7, 0, 1)
+	)
+	-- limp: badly hurt dinos favour one leg, dip on every step and carry their head and tail low
+	local hpFrac = hp / math.max(model:GetAttribute("MaxHealth") or 100, 1)
+	local limp = if hp > 0 and hpFrac < 0.3 then math.clamp((0.3 - hpFrac) / 0.15, 0.45, 1) else 0
+	if dead or asleep or stunned or flyer then
+		stagK, limp = 0, 0
+	end
 
 	-- gait: run factor 0 (idle) .. 1 (full run)
 	local run = math.clamp(a.Speed / math.max(size * 1.6, 8), 0, 1)
@@ -434,8 +453,18 @@ local function animate(a: Anim, dt: number)
 		lean += 0.16 * k
 		push += 0.06 * size * k
 	end
-	local pelvis = CFrame.new(0, bob + breathe * size * 0.5, push + hitK * size * 0.04)
-		* CFrame.Angles(lean + breathe + hitK * 0.06, attackYaw, bank + hitK * 0.07 * a.HitSide)
+	local pelvis = CFrame.new(0, bob + breathe * size * 0.5, push + hitK * size * 0.06)
+		* CFrame.Angles(lean + breathe + hitK * 0.1, attackYaw + hitK * 0.08 * a.HitSide, bank + hitK * 0.12 * a.HitSide)
+	if stagK > 0 then
+		pelvis = pelvis
+			* CFrame.new(0, -size * 0.05 * stagK, size * 0.03 * stagK)
+			* CFrame.Angles(0.08 * stagK + math.sin(clock * 7) * 0.05 * stagK, math.sin(clock * 4.5 + a.Seed) * 0.14 * stagK, math.sin(clock * 6) * 0.16 * stagK)
+	end
+	if limp > 0 then
+		-- the body drops onto the good leg whenever the bad one should carry the weight
+		local favour = math.max(0, s * a.LimpSide) * (if moving then 1 else 0.25)
+		pelvis = pelvis * CFrame.new(0, -favour * size * 0.06 * limp, 0) * CFrame.Angles(-0.05 * limp, 0, favour * 0.13 * limp * a.LimpSide)
+	end
 
 	if flyer then
 		-- pitch with climb / dive, strong banking
@@ -524,14 +553,20 @@ local function animate(a: Anim, dt: number)
 		local amp = swing * (0.75 + run * 0.35)
 		-- legs counter the body lean so feet stay under the body
 		local counter = CFrame.Angles(-lean * 0.8, 0, 0)
-		setT(a, "LegL", counter * leg(1, amp))
-		setT(a, "LegR", counter * leg(-1, amp))
+		-- limping: the hurt leg barely swings and stays stiff; staggering: feet splay out for balance
+		local bad = 1 - 0.6 * limp
+		local splay = stagK * 0.2
+		local function side(isLeft: boolean): number
+			return if (a.LimpSide < 0) == isLeft then bad else 1
+		end
+		setT(a, "LegL", counter * leg(1, amp * side(true)) * CFrame.Angles(0, 0, -splay))
+		setT(a, "LegR", counter * leg(-1, amp * side(false)) * CFrame.Angles(0, 0, splay))
 		-- quadrupeds: diagonal pairs (trot); sauropods walk with a slower, heavier sway
 		local qa = amp * (if form == "Sauropod" then 0.6 else 0.8)
-		setT(a, "LegFL", counter * leg(1, qa))
-		setT(a, "LegBR", counter * leg(1, qa))
-		setT(a, "LegFR", counter * leg(-1, qa))
-		setT(a, "LegBL", counter * leg(-1, qa))
+		setT(a, "LegFL", counter * leg(1, qa) * CFrame.Angles(0, 0, -splay))
+		setT(a, "LegBR", counter * leg(1, qa * side(false)) * CFrame.Angles(0, 0, splay))
+		setT(a, "LegFR", counter * leg(-1, qa) * CFrame.Angles(0, 0, splay))
+		setT(a, "LegBL", counter * leg(-1, qa * side(true)) * CFrame.Angles(0, 0, -splay))
 		-- footfall: dust under big feet (only when someone's close enough to see it)
 		if a.Dust and moving then
 			local step = if s >= 0 then 1 else -1
@@ -597,7 +632,8 @@ local function animate(a: Anim, dt: number)
 		elseif abilityActive and (abilityKind == "TailSweep" or abilityKind == "Spin") then
 			yaw += -0.25 * i -- flung out by the spin
 		end
-		setT(a, "Tail" .. i, CFrame.Angles(pitch, yaw + hitK * 0.25 * a.HitSide, 0))
+		pitch -= (0.07 * limp + 0.05 * stagK) * i -- hurt: tail droops
+		setT(a, "Tail" .. i, CFrame.Angles(pitch, yaw + hitK * 0.35 * a.HitSide + math.sin(clock * 5 + i) * 0.12 * stagK, 0))
 	end
 
 	-- HEAD / NECK ------------------------------------------------------------------------------
@@ -694,8 +730,14 @@ local function animate(a: Anim, dt: number)
 			jaw = 0.6
 		end
 	end
-	-- flinch: head jerks away from the hit
-	neckLocal = neckLocal * CFrame.Angles(0.15 * hitK, 0.3 * hitK * a.HitSide, 0)
+	-- flinch: head jerks up and away from the hit with a pained yelp of the jaw
+	neckLocal = neckLocal * CFrame.Angles(0.25 * hitK, 0.35 * hitK * a.HitSide, 0.1 * hitK * a.HitSide)
+	jaw = math.max(jaw, math.min(hitK, 1) * 0.55)
+	-- stagger: dazed head shake; limp: head carried low
+	if stagK > 0 then
+		neckLocal = neckLocal * CFrame.Angles(-0.2 * stagK, math.sin(clock * 6) * 0.25 * stagK, math.sin(clock * 4) * 0.12 * stagK)
+	end
+	neckLocal = neckLocal * CFrame.Angles(-0.12 * limp, 0, 0)
 	local lookRot = inJointSpace(neckM, CFrame.Angles(0, a.LookYaw, 0) * CFrame.Angles(a.LookPitch, 0, 0))
 	setT(a, "Neck", lookRot * neckLocal)
 	setT(a, "Jaw", CFrame.Angles(math.rad(50) * jaw, 0, 0))

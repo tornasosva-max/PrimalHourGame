@@ -219,6 +219,13 @@ local function speedFactor(d: Dino): number
 	if d.BossPhase >= 2 then
 		f *= 1.15
 	end
+	-- badly hurt wild dinos limp (the client animates it): a little slower, never for bosses
+	if not d.Model:GetAttribute("Boss") then
+		local hp, maxHp = d.Model:GetAttribute("Health") or 1, d.Model:GetAttribute("MaxHealth") or 1
+		if hp / math.max(maxHp, 1) < 0.3 then
+			f *= 0.82
+		end
+	end
 	f *= d.Model:GetAttribute("SpeedMult") or 1
 	return f
 end

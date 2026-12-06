@@ -545,7 +545,7 @@ function CombatController.Init()
 		local Reticle = require(Controllers.Parent.UI.Reticle)
 		Reticle.Hit(weak, killed)
 		if typeof(position) == "Vector3" and type(damage) == "number" and damage > 0 then
-			Reticle.DamageNumber(position, damage, weak)
+			Reticle.DamageNumber(position, damage, weak == true, killed == true)
 		end
 	end)
 	Net.Get("ItemFx").OnClientEvent:Connect(function(kind, _, data)

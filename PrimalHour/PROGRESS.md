@@ -560,3 +560,33 @@ Tune it in `Config/Biomes.luau → Look`.
   - gliding: Gliding attribute on, wings, FOV 70 -> 86, hands out at the wing tips, 4 white trails;
   - the LEVEL 2 pop-up.
   - No script errors.
+## v97: Cleaner HUD right side, mobile ULT glow, wingsuit flight + sky course, damage numbers, dino hit reactions, kill streaks
+
+- **Right side tidied**:
+  - The controls card (`ControlsUI`) now shows only 8 essential keys, with a "MORE KEYS +" / "FEWER KEYS -" button for the full list.
+  - It scales down (UIScale 0.55 to 1) when the screen is short.
+  - The discovery card (`DiscoveryUI`) sits bottom-centre above the hotbar (y -230) and scales with screen height.
+- **Mobile ULT button** (`MobileControls`): when the Ultimate is ready it pulses gold, the ring glows thicker, the icon wiggles, and the label reads "READY!".
+- **Wingsuit flight** (`VehicleController.updateGlide`, `Config.Vehicles.Wingsuit`: MinSpeed 32, MaxSpeed 115, DiveAccel 70, Drag 0.35):
+  - Look down to dive and build speed; look up to spend speed and climb. The camera's normal slight downward look counts as level flight.
+  - FOV widens with speed.
+  - Landing gives a forward tuck-and-roll (`LandRollAt` attribute, `PlayerPoseController.rollPose`, 0.6 s), a dust puff, a thump, and some speed carried forward.
+- **Sky course** (`Config.Vehicles.SkyCourse`, `Modules/SkyCourse`, `SkyCourseService`):
+  - 8 updrafts (Gate, Canopy, Caldera, Ember Falls, Nesting Cliffs, Red Mesa, Chimney, Riverbend). Each has a glowing pad, rising wind particles and an "UPDRAFT" sign, built into a Persistent `workspace.SkyCourse`.
+  - Walking into one with a wingsuit launches you up (LaunchSpeed 200). The suit opens by itself near the top of the climb, so no timing is needed. While gliding inside, you're lifted (LiftSpeed 34) and slowed, like a thermal, up to Height 260. The column widens with height (+0.3 radius per stud).
+  - Each updraft has a chain of 4 glowing rings that follow a normal glide slope away from the top (`top - 10 - dist*0.33`, distance 60 + 70n).
+  - Flying through a ring: the client detects the crossing and sends `SkyRing`. The server checks you're gliding and within 36 studs, then pays 20 Credits once per ring every 5 minutes. You also get a sound, an FOV kick and +12 speed; collected rings dim until they're ready again.
+  - Tested: launch, auto-open, climb to y 284, glide out, Gate3 and Gate4 paid. The Canopy chain now points east because it overlapped the Gate chain.
+- **Damage numbers** (`Reticle.DamageNumber`):
+  - Billboards pinned where the hit landed. They pop in, drift up and fade out.
+  - Hits landing close together within 0.15 s (shotgun pellets, SMGs) add up into one number.
+  - Weak-point hits are big (40) and orange with a tilted yellow "CRITICAL!" tag, plus a crit "ding" and thunk (`Audio.Fx.Crit` / `CritPunch`, at most one every 0.12 s). The killing blow is red.
+- **Dino hit reactions** (`DinoClient.animate`):
+  - A stronger flinch: body jolt, head jerks away, jaw yelps.
+  - A stagger, on `StaggerUntil` or a client "stumble" when a hit takes more than 12% of health (6% on a crit): a wobbling body, splayed legs, a dazed head shake and a swishing tail.
+  - Below 30% health dinos limp: one leg barely swings, the body dips onto the good leg, and the head and tail droop. `DinoService.speedFactor` also slows them by x0.82 (never bosses).
+- **Kill streaks** (`ClassService`, `UltimateUI.onKillStreak`):
+  - Kills less than `StreakWindow` 4.5 s apart chain into DOUBLE / TRIPLE / MEGA / ULTRA KILL / UNSTOPPABLE.
+  - Each step adds extra Ultimate charge (`StreakUltBonus` 0.04 x (streak - 1), up to 0.16).
+  - The killer gets ItemFx "KillStreak": a slam-in banner ("2 DINOS IN A ROW · ULTIMATE BOOST!"), a rising-pitch sound (`Streak`, plus the `StreakBig` brass sting from MEGA up), an FOV kick, a shake, and a colour flash from TRIPLE up.
+- Tested in a Studio playtest: sky course, ring payouts, the DOUBLE KILL banner, normal (12) and crit (24, orange, CRITICAL!) numbers. No script errors.

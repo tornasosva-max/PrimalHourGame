@@ -466,6 +466,24 @@ local function glidePose(clock: number): Pose
 	}
 end
 
+-- Wingsuit landing: a quick forward tuck-and-roll (LandRollAt). The whole body turns over once
+-- around the hips while dipping toward the ground, knees and arms tucked in.
+local ROLL_TIME = 0.6
+local function rollPose(t: number): Pose
+	local k = math.clamp(t / ROLL_TIME, 0, 1)
+	local spin = smooth(k) * math.pi * 2
+	local dip = math.sin(k * math.pi)
+	local tuck = math.sin(math.min(k * 1.15, 1) * math.pi)
+	return {
+		Root = CFrame.new(0, -1.7 * dip, -0.8 * dip) * A(-spin),
+		Waist = A(0.7 * tuck), Neck = A(0.6 * tuck),
+		RS = A(1.3 * tuck, 0, -0.2), LS = A(1.3 * tuck, 0, 0.2),
+		RE = A(1.6 * tuck), LE = A(1.6 * tuck),
+		RH = A(1.7 * tuck), LH = A(1.7 * tuck),
+		RK = A(-2.1 * tuck), LK = A(-2.1 * tuck),
+	}
+end
+
 -- Wingsuit fabric + air trails ------------------------------------------------------------------------
 -- Built on each client for every gliding character (character attribute "Gliding"). The arm wings
 -- are triangles from shoulder to hand to hip, welded to the UpperTorso (the glide pose holds the
@@ -655,6 +673,7 @@ local function update(character: Model, dt: number)
 		elseif action == "Throwing" or action == "Healing" or action == "Placing" then action
 		elseif vehicle and seat and seat:IsA("VehicleSeat") then "Ride" -- passengers keep their arms free to shoot
 		elseif character:GetAttribute("Gliding") then "Glide"
+		elseif workspace:GetServerTimeNow() - (character:GetAttribute("LandRollAt") or -10) < ROLL_TIME then "Roll"
 		else nil
 	local rig = getRig(character)
 	if not rig then
@@ -671,7 +690,7 @@ local function update(character: Model, dt: number)
 	end
 	local active = mode ~= nil
 	local timed = mode == "Throwing" or mode == "Healing" or mode == "Placing"
-	rig.Weight = math.clamp(rig.Weight + (if active then dt * (if timed then 9 else 6) else -dt * 5), 0, 1)
+	rig.Weight = math.clamp(rig.Weight + (if active then dt * (if timed or mode == "Roll" then 14 else 6) else -dt * 5), 0, 1)
 	local actionT = workspace:GetServerTimeNow() - (character:GetAttribute("ActionAt") or 0)
 	local actionItem = character:GetAttribute("ActionItem")
 	local toolKind = nil
@@ -769,6 +788,8 @@ local function update(character: Model, dt: number)
 		pose = downedPose(character, clock, rig, dt)
 	elseif m == "Glide" then
 		pose = glidePose(clock)
+	elseif m == "Roll" then
+		pose = rollPose(workspace:GetServerTimeNow() - (character:GetAttribute("LandRollAt") or 0))
 	elseif m == "Throwing" then
 		pose = sample(THROW_FRAMES, math.clamp(actionT, 0, 0.85))
 	elseif m == "Healing" then

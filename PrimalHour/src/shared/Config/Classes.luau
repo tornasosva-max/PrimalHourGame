@@ -256,6 +256,11 @@ local Progression = {
 	-- and every kill. A slow trickle keeps it moving between fights.
 	UltChargeTime = 240, -- seconds to fill from 0 by the trickle alone
 	UltChargePerKill = 0.1,
+	-- Kill streaks (v97): kills less than StreakWindow seconds apart chain into DOUBLE / TRIPLE /
+	-- MEGA ... KILL. Every step of the chain adds StreakUltBonus x (streak - 1) extra charge (capped).
+	StreakWindow = 4.5,
+	StreakUltBonus = 0.04,
+	StreakUltBonusMax = 0.16,
 	UltChargePerDamage = 0.0007, -- ~1400 damage fills it
 	UltChargeMaxHit = 0.08, -- one hit adds at most this much
 	XPForLevel = function(level: number): number
