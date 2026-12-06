@@ -745,3 +745,13 @@ Tune it in `Config/Biomes.luau → Look`.
   backpack medallion, amber picture + bar, fossil picture + count.
 - NOTE: in Studio without API access there is no profile, so LootService.AddMaterials returns early; test
   the feed by firing Notify with `Items` directly.
+
+## v105 - Gap filler: no more bare patches
+- WorldBuilder `fillGaps` runs after the normal vegetation scatter (which samples a circle around each
+  biome's centre and left the irregular outer parts bare: 30-60% of open 30x30 cells were empty).
+  It walks the whole map on a 24-stud jittered grid; where nothing is reserved within 10 studs and the
+  spot is buildable + clear of roads/camps, it plants a weighted pick from `FILLER[biome]` (trees, rocks,
+  ferns, hoodoos, dead trees, basalt etc. per biome) using the same Kit spacing (no overlaps).
+  Goes to `World.Vegetation.Filler`, seed 31337; count in Vegetation attribute `GapFill` (3132).
+- Result: empty cells now ~1-10% per biome. Vegetation ~90k parts (was ~46k); StreamingEnabled (512)
+  keeps the client load local. To thin it out, raise FILL_STEP / FILL_EMPTY.

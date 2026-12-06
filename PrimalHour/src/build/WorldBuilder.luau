@@ -125,6 +125,71 @@ local function lilyPads(rng: Random, parent: Instance, biome: string, count: num
 	end
 end
 
+-- v105 gap filler: the scatter above samples a circle around each biome's centre, which leaves the
+-- irregular outer parts of a biome bare. This walks the WHOLE map on a grid and, wherever a patch is
+-- still empty, plants something that belongs to that biome (weighted pick, same spacing rules).
+local function redBoulder(parent: Instance, ground: Vector3, rng: Random)
+	Flora.Boulder(parent, ground, rng, Color3.fromRGB(212, 106, 62), Enum.Material.Sandstone)
+end
+local FILLER = { -- { builder, weight, footprint }
+	Fernwood = { { Flora.CanopyTree, 4, 9 }, { Flora.Araucaria, 2, 7 }, { Flora.TreeFern, 3, 4.5 }, { Flora.Cycad, 3, 4.5 }, { Flora.GiantMushroom, 1, 5 }, { Flora.Boulder, 1, 5 }, { Flora.Fern, 3, 3 }, { Flora.BigFlower, 1, 3 } },
+	Riverbend = { { Flora.CanopyTree, 3, 9 }, { Flora.TreeFern, 3, 4.5 }, { Flora.Cycad, 3, 4.5 }, { Flora.Driftwood, 1, 6 }, { Flora.RiverStones, 2, 2.5 }, { Flora.Fern, 2, 3 }, { Flora.BigFlower, 1, 3 } },
+	TarPits = { { Flora.DeadTree, 4, 4 }, { Flora.Boulder, 3, 5 }, { Flora.TarBubble, 2, 4.5 }, { Flora.Bones, 1, 8 }, { Flora.Cycad, 2, 4.5 } },
+	Redstone = { { Flora.Hoodoo, 2, 7 }, { redBoulder, 4, 5 }, { Flora.DeadTree, 2, 4 }, { Flora.Cycad, 2, 4.5 } },
+	Mirelight = { { Flora.Cypress, 5, 8 }, { Flora.GlowShroom, 1, 5 }, { Flora.GlowFungus, 3, 3 }, { Flora.Fern, 2, 3 }, { Flora.Reeds, 2, 2.5 } },
+	Cinder = { { Flora.BasaltColumns, 3, 6 }, { Flora.MagmaRock, 3, 5 }, { Flora.Obsidian, 3, 4 }, { Flora.DeadTree, 2, 4 }, { Flora.LavaVent, 1, 5 } },
+	Fracture = { { Flora.Crystal, 3, 3.5 }, { Flora.FloatingRock, 1, 6 } },
+}
+local FILL_STEP = 24 -- grid spacing (studs)
+local FILL_EMPTY = 10 -- a patch counts as empty if nothing is reserved within this many studs
+
+local function fillGaps(parent: Instance, rng: Random): number
+	local folders = {}
+	local totals = {}
+	for biome, list in FILLER do
+		local w = 0
+		for _, e in list do
+			w += e[2]
+		end
+		totals[biome] = w
+	end
+	local placed = 0
+	local H = WorldShape.Half
+	local row = 0
+	for gx = -H, H, FILL_STEP do
+		row += 1
+		for gz = -H, H, FILL_STEP do
+			local x = gx + rng:NextNumber(-FILL_STEP * 0.4, FILL_STEP * 0.4)
+			local z = gz + rng:NextNumber(-FILL_STEP * 0.4, FILL_STEP * 0.4)
+			local biome = WorldShape.BiomeAt(x, z)
+			local list = biome and FILLER[biome]
+			if list and Kit.IsFree(x, z, FILL_EMPTY) and Kit.Buildable(x, z) and clear(x, z) then
+				local pick = rng:NextNumber(0, totals[biome])
+				local entry = list[#list]
+				for _, e in list do
+					pick -= e[2]
+					if pick <= 0 then
+						entry = e
+						break
+					end
+				end
+				Kit.Reserve(x, z, entry[3])
+				local folder = folders[biome]
+				if not folder then
+					folder = Kit.Folder(biome, parent)
+					folders[biome] = folder
+				end
+				entry[1](folder, Kit.Ground(x, z), rng)
+				placed += 1
+			end
+		end
+		if row % 2 == 0 then
+			task.wait()
+		end
+	end
+	return placed
+end
+
 local function buildVegetation(world: Instance)
 	local folder = Kit.Folder("Vegetation", world)
 	local rng = Random.new(777)
@@ -151,6 +216,7 @@ local function buildVegetation(world: Instance)
 			end
 		end
 	end
+	folder:SetAttribute("GapFill", fillGaps(Kit.Folder("Filler", folder), Random.new(31337)))
 	lilyPads(rng, Kit.Folder("Water", folder), "Riverbend", 90)
 	lilyPads(rng, folder.Water, "Mirelight", 70)
 	-- River reeds along the banks everywhere
