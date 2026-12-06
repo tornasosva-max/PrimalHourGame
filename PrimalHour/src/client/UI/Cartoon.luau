@@ -281,6 +281,54 @@ function Cartoon.Decorate(frame: GuiObject, spots: { any }?, zIndex: number?): F
 	return holder
 end
 
+-- v104 HUD pieces ---------------------------------------------------------------------------------
+
+-- A painted stone slab (9-slice) filling `parent`, tinted `color`, with a top-light gradient.
+function Cartoon.Slab(parent: Instance, color: Color3, sliceScale: number?): ImageLabel
+	local slab = Instance.new("ImageLabel")
+	slab.Name = "Slab"
+	slab.BackgroundTransparency = 1
+	slab.Image = Icons.Pre.BtnStone
+	slab.ScaleType = Enum.ScaleType.Slice
+	slab.SliceCenter = Rect.new(40, 30, 216, 66)
+	slab.SliceScale = sliceScale or 0.45
+	slab.Size = UDim2.fromScale(1, 1)
+	slab.ImageColor3 = color
+	slab.Parent = parent
+	local grad = Instance.new("UIGradient")
+	grad.Rotation = 90
+	grad.Color = ColorSequence.new(Color3.new(1, 1, 1), Color3.fromRGB(165, 165, 165))
+	grad.Parent = slab
+	return slab
+end
+
+-- A round stone medallion holding one item picture (Icons.ItemImage). Returns medallion, icon.
+function Cartoon.ItemMedal(parent: Instance, size: number, color: Color3, itemId: string): (ImageLabel, ImageLabel)
+	local medal = Instance.new("ImageLabel")
+	medal.Name = "Medallion"
+	medal.BackgroundTransparency = 1
+	medal.Image = Icons.Pre.Medallion
+	medal.ImageColor3 = lighten(color, 0.45)
+	medal.Size = UDim2.fromOffset(size, size)
+	medal.ZIndex = 2
+	medal.Parent = parent
+	local icon = Instance.new("ImageLabel")
+	icon.Name = "Icon"
+	icon.BackgroundTransparency = 1
+	icon.AnchorPoint = Vector2.new(0.5, 0.5)
+	icon.Position = UDim2.fromScale(0.5, 0.5)
+	icon.Size = UDim2.fromScale(0.86, 0.86)
+	icon.ZIndex = 3
+	Icons.ItemImage(icon, itemId)
+	icon.Parent = medal
+	return medal, icon
+end
+
+-- Bold white text with the dark ink outline (Display font).
+function Cartoon.Text(parent: Instance, text: string, size: number, props: { [string]: any }?): TextLabel
+	return label(parent, text, size, props)
+end
+
 -- A row of tab buttons (like the Gear / Armory tabs). tabs: { { Id, Text, Icon } }.
 -- Returns select(id) so the caller can switch tabs from code.
 function Cartoon.TabRow(parent: Instance, tabs: { any }, onSelect: (string) -> (), opts: { [string]: any }?): (Frame, (string) -> ())

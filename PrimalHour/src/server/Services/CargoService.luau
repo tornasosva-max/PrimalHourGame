@@ -158,19 +158,21 @@ function CargoService.Add(player: Player, add: { [string]: number }, label: stri
 		RewardService.Toast(player, `BACKPACK FULL ({pack.Name}). Head back and sell, or get a bigger pack at the Gear terminal.`, "Danger")
 		player:SetAttribute("PackFullAt", workspace:GetServerTimeNow())
 	end
-	-- pickup chip (no currencies yet: it's in your bag)
-	local parts = {}
+	-- pickup feed (v104): one row per item, each with its own picture. Not money yet: it's in
+	-- your bag until you sell it.
+	local items = {}
 	if (add.Amber or 0) > 0 then
-		table.insert(parts, `+{math.floor(add.Amber)} Amber`)
+		table.insert(items, { "Amber", math.floor(add.Amber) })
 	end
 	if (add.Fossils or 0) > 0 then
-		table.insert(parts, `+{add.Fossils} Fossil`)
+		table.insert(items, { "Fossil", add.Fossils })
 	end
 	if (add.Shards or 0) > 0 then
-		table.insert(parts, `+{add.Shards} Shard`)
+		table.insert(items, { "Shard", add.Shards })
 	end
-	if #parts > 0 then
-		RewardService.Toast(player, `{label or "CARGO"}: {table.concat(parts, ", ")}. Sell it at a camp or the outpost.`, "Reward")
+	if #items > 0 then
+		local Net = require(game:GetService("ReplicatedStorage").Shared.Modules.Net)
+		Net.Get("Notify"):FireClient(player, { Kind = "Pickup", Items = items, Sub = "In your backpack", Text = label })
 	end
 end
 

@@ -1,0 +1,281 @@
+-- PickupFeedUI (v104): what you just picked up, on the right side of the screen. Every item gets its
+-- own row ("+9 Amber" next to the Amber picture), stacked one under the other. Picking up more of
+-- the same thing while its row is still up adds to that row (with a little bounce) instead of
+-- making a new one. Rows slide in from the right and slide back out after a few seconds.
+--
+--   PickupFeedUI.Add(id, amount, subtitle?)   id = Credits / Amber / FossilShards / Fossil /
+--                                             Shard / XP / any Config.Loot material id ...
+
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local TweenService = game:GetService("TweenService")
+
+local Shared = ReplicatedStorage.Shared
+local Icons = require(Shared.Config.Icons)
+local Loot = require(Shared.Config.Loot)
+
+local UIKit = require(script.Parent.UIKit)
+local Cartoon = require(script.Parent.Cartoon)
+local Theme = UIKit.Theme
+
+local PickupFeedUI = {}
+
+local ROW_W, ROW_H = 290, 58
+local LIFETIME = 3.4
+local MAX_ROWS = 6
+
+-- name + colour for everything that isn't a crafting material
+local ITEMS = {
+	Credits = { Name = "Credits", Color = Color3.fromRGB(255, 196, 70) },
+	Amber = { Name = "Amber", Color = Color3.fromRGB(255, 140, 30) },
+	FossilShards = { Name = "Fossil Shards", Color = Color3.fromRGB(150, 185, 225) },
+	Shard = { Name = "Fossil Shard", Plural = "Fossil Shards", Color = Color3.fromRGB(150, 185, 225) },
+	Fossil = { Name = "Fossil", Plural = "Fossils", Color = Color3.fromRGB(205, 175, 125) },
+	XP = { Name = "XP", Color = Color3.fromRGB(110, 200, 255) },
+	DNA = { Name = "DNA", Color = Color3.fromRGB(240, 90, 150) },
+	Egg = { Name = "Egg", Plural = "Eggs", Color = Color3.fromRGB(150, 200, 110) },
+}
+local RARITY_GLOW = {
+	Rare = Color3.fromRGB(90, 170, 255),
+	Epic = Color3.fromRGB(190, 110, 255),
+	Legendary = Color3.fromRGB(255, 200, 60),
+}
+
+local gui: ScreenGui
+local list: Frame
+local order = 0
+local rows: { [string]: any } = {}
+
+local function info(id: string)
+	local def = ITEMS[id]
+	if def then
+		return def.Name, def.Plural or def.Name, def.Color, nil
+	end
+	local mat = Loot.Materials[id]
+	if mat then
+		return mat.Name, mat.Name, mat.Color, mat.Rarity
+	end
+	return id, id, Theme.Accent, nil
+end
+
+local function fx(name: string)
+	pcall(function()
+		require(script.Parent.Parent.Controllers.SfxController).Fx(name)
+	end)
+end
+
+local function setText(row)
+	local label = if row.Amount == 1 then row.Name else row.Plural
+	row.Title.Text = `+{row.Amount} {label}`
+end
+
+local function remove(row, instant: boolean?)
+	if row.Gone then
+		return
+	end
+	row.Gone = true
+	if rows[row.Id] == row then
+		rows[row.Id] = nil
+	end
+	if instant then
+		row.Frame:Destroy()
+		return
+	end
+	TweenService:Create(row.Card, TweenInfo.new(0.3, Enum.EasingStyle.Back, Enum.EasingDirection.In), { Position = UDim2.fromOffset(ROW_W + 40, 0) }):Play()
+	task.delay(0.32, function()
+		row.Frame:Destroy()
+	end)
+end
+
+local function bump(row)
+	row.Scale.Scale = 1.14
+	TweenService:Create(row.Scale, TweenInfo.new(0.3, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = 1 }):Play()
+	row.Icon.Rotation = -18
+	TweenService:Create(row.Icon, TweenInfo.new(0.5, Enum.EasingStyle.Elastic, Enum.EasingDirection.Out), { Rotation = 0 }):Play()
+end
+
+local function build(id: string, amount: number, subtitle: string?)
+	local name, plural, color, rarity = info(id)
+	order += 1
+
+	-- holder keeps the list slot; the card inside slides in/out sideways
+	local frame = Instance.new("Frame")
+	frame.Name = id
+	frame.BackgroundTransparency = 1
+	frame.Size = UDim2.fromOffset(ROW_W, ROW_H)
+	frame.LayoutOrder = order
+	frame.Parent = list
+
+	local card = Instance.new("Frame")
+	card.Name = "Card"
+	card.BackgroundTransparency = 1
+	card.Size = UDim2.fromScale(1, 1)
+	card.Position = UDim2.fromOffset(ROW_W + 40, 0)
+	card.Parent = frame
+	local scale = Instance.new("UIScale")
+	scale.Parent = card
+
+	local slab = Instance.new("ImageLabel")
+	slab.Name = "Slab"
+	slab.BackgroundTransparency = 1
+	slab.Image = Icons.Pre.BtnStone
+	slab.ScaleType = Enum.ScaleType.Slice
+	slab.SliceCenter = Rect.new(40, 30, 216, 66)
+	slab.SliceScale = 0.45
+	slab.AnchorPoint = Vector2.new(1, 0.5)
+	slab.Position = UDim2.new(1, 0, 0.5, 0)
+	slab.Size = UDim2.new(1, -24, 0, 46)
+	slab.ImageColor3 = Cartoon.Darken(color, 0.15)
+	slab.Parent = card
+	local grad = Instance.new("UIGradient")
+	grad.Rotation = 90
+	grad.Color = ColorSequence.new(Color3.new(1, 1, 1), Color3.fromRGB(165, 165, 165))
+	grad.Parent = slab
+
+	-- round medallion with the item's own picture, hanging over the left edge
+	local medal = Instance.new("ImageLabel")
+	medal.Name = "Medallion"
+	medal.BackgroundTransparency = 1
+	medal.Image = Icons.Pre.Medallion
+	medal.ImageColor3 = Cartoon.Lighten(color, 0.45)
+	medal.AnchorPoint = Vector2.new(0, 0.5)
+	medal.Position = UDim2.new(0, 0, 0.5, 0)
+	medal.Size = UDim2.fromOffset(ROW_H, ROW_H)
+	medal.ZIndex = 2
+	medal.Parent = card
+	local icon = Instance.new("ImageLabel")
+	icon.Name = "Icon"
+	icon.BackgroundTransparency = 1
+	icon.AnchorPoint = Vector2.new(0.5, 0.5)
+	icon.Position = UDim2.fromScale(0.5, 0.5)
+	icon.Size = UDim2.fromScale(0.86, 0.86)
+	icon.ZIndex = 3
+	Icons.ItemImage(icon, id)
+	icon.Parent = medal
+
+	if rarity and RARITY_GLOW[rarity] then
+		local glow = Instance.new("UIStroke")
+		glow.Color = RARITY_GLOW[rarity]
+		glow.Thickness = 3
+		glow.Transparency = 0.1
+		local ring = Instance.new("Frame")
+		ring.Name = "Glow"
+		ring.BackgroundTransparency = 1
+		ring.AnchorPoint = Vector2.new(0.5, 0.5)
+		ring.Position = UDim2.fromScale(0.5, 0.5)
+		ring.Size = UDim2.fromScale(0.94, 0.94)
+		ring.ZIndex = 4
+		ring.Parent = medal
+		UIKit.Corner(ring, 100)
+		glow.Parent = ring
+	end
+
+	local title = Instance.new("TextLabel")
+	title.Name = "Title"
+	title.BackgroundTransparency = 1
+	title.FontFace = Theme.Display
+	title.TextSize = 22
+	title.TextColor3 = Color3.new(1, 1, 1)
+	title.TextStrokeColor3 = Cartoon.INK
+	title.TextStrokeTransparency = 0
+	title.TextXAlignment = Enum.TextXAlignment.Left
+	title.TextScaled = true
+	title.Position = UDim2.fromOffset(ROW_H + 6, if subtitle then 8 else 15)
+	title.Size = UDim2.new(1, -ROW_H - 16, 0, 26)
+	title.ZIndex = 3
+	title.Parent = card
+	local cap = Instance.new("UITextSizeConstraint")
+	cap.MaxTextSize = 22
+	cap.Parent = title
+
+	if subtitle then
+		local sub = Instance.new("TextLabel")
+		sub.Name = "Subtitle"
+		sub.BackgroundTransparency = 1
+		sub.FontFace = Font.new("rbxasset://fonts/families/BuilderSans.json", Enum.FontWeight.Bold)
+		sub.TextSize = 13
+		sub.TextColor3 = Cartoon.Lighten(color, 0.7)
+		sub.TextStrokeColor3 = Cartoon.INK
+		sub.TextStrokeTransparency = 0.3
+		sub.TextXAlignment = Enum.TextXAlignment.Left
+		sub.TextTruncate = Enum.TextTruncate.AtEnd
+		sub.Text = subtitle
+		sub.Position = UDim2.fromOffset(ROW_H + 6, 33)
+		sub.Size = UDim2.new(1, -ROW_H - 16, 0, 15)
+		sub.ZIndex = 3
+		sub.Parent = card
+	end
+
+	local row = { Id = id, Frame = frame, Card = card, Scale = scale, Icon = medal, Title = title, Name = name, Plural = plural, Amount = amount, Born = os.clock() }
+	setText(row)
+	TweenService:Create(card, TweenInfo.new(0.35, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Position = UDim2.fromOffset(0, 0) }):Play()
+	medal.Rotation = -30
+	TweenService:Create(medal, TweenInfo.new(0.7, Enum.EasingStyle.Elastic, Enum.EasingDirection.Out), { Rotation = 0 }):Play()
+	return row
+end
+
+function PickupFeedUI.Add(id: string, amount: number, subtitle: string?)
+	if not gui or type(amount) ~= "number" or amount <= 0 then
+		return
+	end
+	amount = math.floor(amount + 0.5)
+	local row = rows[id]
+	if row and not row.Gone then
+		row.Amount += amount
+		row.Born = os.clock()
+		setText(row)
+		bump(row)
+	else
+		row = build(id, amount, subtitle)
+		rows[id] = row
+		-- too many at once: the oldest goes first
+		local live = {}
+		for _, r in rows do
+			table.insert(live, r)
+		end
+		if #live > MAX_ROWS then
+			table.sort(live, function(a, b)
+				return a.Born < b.Born
+			end)
+			remove(live[1], true)
+		end
+	end
+	local _, _, _, rarity = info(id)
+	fx(if rarity == "Epic" or rarity == "Legendary" then "RareMaterial" else "Pickup")
+	local stamp = row.Born
+	task.delay(LIFETIME, function()
+		if row.Born == stamp then
+			remove(row)
+		end
+	end)
+end
+
+function PickupFeedUI.Init()
+	gui = Instance.new("ScreenGui")
+	gui.Name = "PH_PickupFeed"
+	gui.ResetOnSpawn = false
+	gui.DisplayOrder = 31
+	gui.Parent = Players.LocalPlayer:WaitForChild("PlayerGui")
+
+	list = Instance.new("Frame")
+	list.Name = "List"
+	list.BackgroundTransparency = 1
+	list.AnchorPoint = Vector2.new(1, 0)
+	list.Position = UDim2.new(1, -14, 0.56, 0)
+	list.Size = UDim2.fromOffset(ROW_W, (ROW_H + 6) * MAX_ROWS)
+	list.Parent = gui
+	local layout = Instance.new("UIListLayout")
+	layout.SortOrder = Enum.SortOrder.LayoutOrder
+	layout.Padding = UDim.new(0, 6)
+	layout.HorizontalAlignment = Enum.HorizontalAlignment.Right
+	layout.Parent = list
+	local fit = Instance.new("UIScale")
+	fit.Parent = list
+	local function rescale()
+		fit.Scale = math.clamp(workspace.CurrentCamera.ViewportSize.Y / 900, 0.7, 1.1)
+	end
+	workspace.CurrentCamera:GetPropertyChangedSignal("ViewportSize"):Connect(rescale)
+	rescale()
+end
+
+return PickupFeedUI

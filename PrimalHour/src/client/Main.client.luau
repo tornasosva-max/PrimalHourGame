@@ -39,6 +39,7 @@ local ORDER = {
 	Controllers.BossFx,
 	UI.ShopKit,
 	UI.NotifyUI,
+	UI.PickupFeedUI,
 	UI.StoreUI,
 	UI.CargoUI,
 	UI.BossBarUI,

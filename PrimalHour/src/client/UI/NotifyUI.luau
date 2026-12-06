@@ -97,8 +97,26 @@ function NotifyUI.Toast(text: string, kind: string?)
 	end)
 end
 
--- A "+150 CR" chip that pops near the screen center and flies to the top-right counter.
+-- v104: rewards show up in the pickup feed on the right (one row per item, with its picture).
+local function feed(id: string, amount: number, subtitle: string?)
+	require(script.Parent.PickupFeedUI).Add(id, amount, subtitle)
+end
+
+-- Readable subtitle from a reward reason ("FIELD LOG" -> "Field log").
+local function nice(text: any): string?
+	if type(text) ~= "string" or text == "" then
+		return nil
+	end
+	local lower = string.lower(text)
+	return string.upper(string.sub(lower, 1, 1)) .. string.sub(lower, 2)
+end
+
 function NotifyUI.Chip(kind: string, amount: number, delay: number?)
+	task.delay(delay or 0, feed, kind, amount)
+end
+
+-- (old v1 chip that flew to the counter; kept for reference, no longer used)
+function NotifyUI.FlyChip(kind: string, amount: number, delay: number?)
 	local def = GameConfig.Currencies[kind]
 	if not def then
 		return
@@ -167,15 +185,30 @@ function NotifyUI.Init()
 		if type(data) ~= "table" then
 			return
 		end
-		if data.Kind == "Reward" then
-			local i = 0
-			for _, kind in { "Credits", "Amber", "FossilShards" } do
-				if type(data[kind]) == "number" and data[kind] > 0 then
-					NotifyUI.Chip(kind, data[kind], i * 0.15)
-					i += 1
+		if type(data.Items) == "table" then
+			-- v104 pickups (cargo, materials): { { id, amount }, ... }, one feed row each
+			for i, item in data.Items do
+				if type(item) == "table" and type(item[1]) == "string" and type(item[2]) == "number" then
+					task.delay((i - 1) * 0.12, feed, item[1], item[2], nice(data.Sub))
 				end
 			end
-			if type(data.Text) == "string" and data.Text ~= "" then
+			if data.Kind == "RareDrop" and type(data.Text) == "string" then
+				rareBanner(data.Text)
+				fx("RareDrop")
+			end
+			return
+		end
+		if data.Kind == "Reward" then
+			local i = 0
+			local any = false
+			for _, kind in { "Credits", "Amber", "FossilShards" } do
+				if type(data[kind]) == "number" and data[kind] > 0 then
+					task.delay(i * 0.12, feed, kind, data[kind], nice(data.Text))
+					i += 1
+					any = true
+				end
+			end
+			if not any and type(data.Text) == "string" and data.Text ~= "" then
 				NotifyUI.Toast(data.Text, "Reward")
 			end
 		elseif data.Kind == "RareDrop" and type(data.Text) == "string" then

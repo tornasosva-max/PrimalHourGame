@@ -724,3 +724,24 @@ Tune it in `Config/Biomes.luau → Look`.
 - **Biome banner (client/UI/BiomeBannerUI):** entering a biome pops a stone slab in the biome's map color
   at the top: emoji medallion, "NOW ENTERING", name, description (Biomes `Emoji` / `Description`). Waits
   for PH_Loaded, 0.8 s settle (no border flicker), same biome not repeated within 25 s, holds 3.6 s.
+
+## v104 - Pickup feed with item pictures, cartoon HUD (wallet, clock, backpack)
+- **Item picture sheet:** `tools/paint_item_icons.py` (Pillow) paints 32 item icons (8x4, 128 px) ->
+  rbxassetid://112849884402555 = `Icons.ItemSheet`. Order in `Icons.ITEM_ORDER` (Credits, Amber, Fossil,
+  Shard, every Loot material, XP, Egg, DNA, Sun/Moon/Dusk/BloodMoon/Dawn, Backpack, Heart, Ammo, Trophy,
+  Unknown). `Icons.ItemImage(imageLabel, id)` sets the rect (aliases FossilShards->Shard, Fossils->Fossil,
+  Day->Sun, Night->Moon; unknown ids show "Unknown"); `Icons.HasItem(id)`.
+- **Pickup feed (client/UI/PickupFeedUI):** right side of the screen, one row PER item: stone slab in the
+  item's colour, medallion with its picture, "+N Name", small subtitle ("In your backpack", "Crafting
+  material"). Slides in, same item while visible merges (+N bounce), 3.4 s life, max 6, rare glow ring
+  for Rare/Epic/Legendary. API `PickupFeedUI.Add(id, amount, subtitle?)`.
+- **Routing:** Notify payloads with `Items = { {id, n}, ... }` go to the feed (NotifyUI). CargoService.Add
+  sends Amber/Fossil/Shard items; LootService.AddMaterials sends materials. Currency rewards
+  (NotifyUI.Chip / Reward) go to the feed too; the old flying chip is `NotifyUI.FlyChip`.
+- **Cartoon helpers:** `Cartoon.Slab`, `Cartoon.ItemMedal`, `Cartoon.Text`.
+- **HUD restyle:** wallet chips = tinted slab + item medallion + outlined text; PhaseUI dial = slab that
+  recolours per phase (day blue, dawn green, dusk orange, night navy, blood moon red) with the phase
+  picture and a fat bar (banner uses item pictures too, Dawn gets its own); backpack pill = leather slab,
+  backpack medallion, amber picture + bar, fossil picture + count.
+- NOTE: in Studio without API access there is no profile, so LootService.AddMaterials returns early; test
+  the feed by firing Notify with `Items` directly.

@@ -20,7 +20,7 @@ local player = Players.LocalPlayer
 local PhaseUI = {}
 
 local gui: ScreenGui
-local dial = {} :: { Frame: Frame, IconHolder: Frame, Name: TextLabel, Countdown: TextLabel, Bar: Frame, IconKind: string? }
+local dial = {} :: any
 local bannerQueue: { { Icon: string, Title: string, Subtitle: string, Color: Color3? } } = {}
 local bannerBusy = false
 
@@ -35,56 +35,61 @@ end
 
 -- Dial ------------------------------------------------------------------------------
 
+-- v104: a painted stone slab that changes colour with the time of day, the phase picture (smiling
+-- sun, sunset, moon, blood moon) on a medallion, chunky outlined text and a fat progress bar.
+local Cartoon = require(script.Parent.Cartoon)
+local Icons = require(Shared.Config.Icons)
+
+local PHASE_LOOK = {
+	Sun = { Slab = Color3.fromRGB(70, 150, 225), Bar = Color3.fromRGB(255, 210, 70), Item = "Sun" },
+	Dawn = { Slab = Color3.fromRGB(110, 170, 120), Bar = Color3.fromRGB(255, 225, 110), Item = "Dawn" },
+	Dusk = { Slab = Color3.fromRGB(210, 105, 80), Bar = Color3.fromRGB(255, 160, 90), Item = "Dusk" },
+	Moon = { Slab = Color3.fromRGB(60, 70, 140), Bar = Color3.fromRGB(170, 190, 255), Item = "Moon" },
+	BloodMoon = { Slab = Color3.fromRGB(150, 30, 40), Bar = Color3.fromRGB(255, 80, 80), Item = "BloodMoon" },
+}
+
 local function buildDial()
-	local frame = UIKit.Panel({
-		Name = "PhaseDial",
-		AnchorPoint = Vector2.new(0.5, 0),
-		Position = UDim2.new(0.5, 0, 0, 6),
-		Size = UDim2.fromOffset(230, 46),
-		Parent = gui,
-	})
-	UIKit.Stroke(frame, Theme.Accent, 1, 0.55)
+	local frame = Instance.new("Frame")
+	frame.Name = "PhaseDial"
+	frame.BackgroundTransparency = 1
+	frame.AnchorPoint = Vector2.new(0.5, 0)
+	frame.Position = UDim2.new(0.5, 0, 0, 4)
+	frame.Size = UDim2.fromOffset(250, 54)
+	frame.Parent = gui
 
-	local iconHolder = Instance.new("Frame")
-	iconHolder.BackgroundTransparency = 1
-	iconHolder.Position = UDim2.fromOffset(8, 7)
-	iconHolder.Size = UDim2.fromOffset(32, 32)
-	iconHolder.Parent = frame
+	local slab = Cartoon.Slab(frame, PHASE_LOOK.Sun.Slab, 0.42)
+	slab.AnchorPoint = Vector2.new(1, 0.5)
+	slab.Position = UDim2.new(1, 0, 0.5, 0)
+	slab.Size = UDim2.new(1, -18, 0, 48)
 
-	local name = UIKit.Label({
-		Name = "Phase",
-		Position = UDim2.fromOffset(48, 5),
-		Size = UDim2.new(1, -56, 0, 18),
-		FontFace = Theme.Mono,
-		TextSize = 15,
-		TextColor3 = Theme.Text,
-		Parent = frame,
-	})
-	local countdown = UIKit.Label({
-		Name = "Countdown",
-		Position = UDim2.fromOffset(48, 22),
-		Size = UDim2.new(1, -56, 0, 16),
-		FontFace = Theme.MonoRegular,
-		TextSize = 13,
-		TextColor3 = Theme.TextDim,
-		Parent = frame,
-	})
+	local medal, icon = Cartoon.ItemMedal(frame, 56, PHASE_LOOK.Sun.Slab, "Sun")
+	medal.AnchorPoint = Vector2.new(0, 0.5)
+	medal.Position = UDim2.new(0, -4, 0.5, 0)
+
+	local name = Cartoon.Text(frame, "DAY", 20, { Name = "Phase", TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromOffset(58, 6), Size = UDim2.new(1, -68, 0, 22), ZIndex = 3 })
+	local countdown = Cartoon.Text(frame, "", 13, { Name = "Countdown", TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromOffset(58, 27), Size = UDim2.new(1, -68, 0, 14), ZIndex = 3 })
 
 	local track = Instance.new("Frame")
-	track.BackgroundColor3 = Theme.PanelLight
+	track.BackgroundColor3 = Cartoon.INK
+	track.BackgroundTransparency = 0.2
 	track.BorderSizePixel = 0
-	track.AnchorPoint = Vector2.new(0, 1)
-	track.Position = UDim2.new(0, 10, 1, -4)
-	track.Size = UDim2.new(1, -20, 0, 2)
+	track.Position = UDim2.new(0, 58, 1, -11)
+	track.Size = UDim2.new(1, -78, 0, 6)
+	track.ZIndex = 3
 	track.Parent = frame
+	UIKit.Corner(track, 3)
 	local bar = Instance.new("Frame")
-	bar.BackgroundColor3 = Theme.Accent
+	bar.BackgroundColor3 = PHASE_LOOK.Sun.Bar
 	bar.BorderSizePixel = 0
 	bar.Size = UDim2.fromScale(0, 1)
+	bar.ZIndex = 4
 	bar.Parent = track
+	UIKit.Corner(bar, 3)
 
 	dial.Frame = frame
-	dial.IconHolder = iconHolder
+	dial.Slab = slab
+	dial.Medal = medal
+	dial.Icon = icon
 	dial.Name = name
 	dial.Countdown = countdown
 	dial.Bar = bar
@@ -93,14 +98,24 @@ end
 local function updateDial()
 	local info = Clock.GetPhaseInfo(Clock.GetCycleTime())
 	local bloodMoon = Clock.IsBloodMoon() and info.Name == "Night"
-	local kind = iconForPhase(info.Name, bloodMoon)
+	local kind = if info.Name == "Dawn" then "Dawn" else iconForPhase(info.Name, bloodMoon)
 	if kind ~= dial.IconKind then
+		local look = PHASE_LOOK[kind] or PHASE_LOOK.Sun
+		local first = dial.IconKind == nil
 		dial.IconKind = kind
-		dial.IconHolder:ClearAllChildren()
-		UIKit.PhaseIcon(dial.IconHolder, kind, 32, Theme.Panel)
+		Icons.ItemImage(dial.Icon, look.Item)
+		dial.Medal.ImageColor3 = Cartoon.Lighten(look.Slab, 0.45)
+		dial.Bar.BackgroundColor3 = look.Bar
+		if first then
+			dial.Slab.ImageColor3 = look.Slab
+		else
+			TweenService:Create(dial.Slab, TweenInfo.new(1.2), { ImageColor3 = look.Slab }):Play()
+			dial.Medal.Rotation = -40
+			TweenService:Create(dial.Medal, TweenInfo.new(1, Enum.EasingStyle.Elastic, Enum.EasingDirection.Out), { Rotation = 0 }):Play()
+		end
 	end
 	dial.Name.Text = if bloodMoon then "BLOOD MOON" else string.upper(info.Name)
-	dial.Name.TextColor3 = if bloodMoon then Theme.Danger else Theme.Text
+	dial.Name.TextColor3 = if bloodMoon then Color3.fromRGB(255, 200, 200) else Color3.new(1, 1, 1)
 	dial.Countdown.Text = `{string.upper(info.NextName)} IN {Clock.FormatTime(info.Remaining)}`
 	dial.Bar.Size = UDim2.fromScale(info.Progress, 1)
 end
@@ -134,7 +149,16 @@ local function playBanner(data)
 	iconHolder.Position = UDim2.fromOffset(28, 18)
 	iconHolder.Size = UDim2.fromOffset(76, 76)
 	iconHolder.Parent = banner
-	local icon = UIKit.PhaseIcon(iconHolder, data.Icon, 76, Theme.Panel)
+	local icon
+	if Icons.HasItem(data.Icon) then
+		icon = Instance.new("ImageLabel")
+		icon.BackgroundTransparency = 1
+		icon.Size = UDim2.fromScale(1, 1)
+		Icons.ItemImage(icon, data.Icon)
+		icon.Parent = iconHolder
+	else
+		icon = UIKit.PhaseIcon(iconHolder, data.Icon, 76, Theme.Panel)
+	end
 
 	UIKit.Label({
 		Text = data.Title,
@@ -200,7 +224,7 @@ local function onPhaseChanged()
 		return
 	end
 	PhaseUI.ShowBanner({
-		Icon = def.Icon,
+		Icon = if phase == "Dawn" then "Dawn" else def.Icon,
 		Title = def.Title,
 		Subtitle = def.Subtitle,
 		Color = if bloodMoon then Theme.Danger else nil,

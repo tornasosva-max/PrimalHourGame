@@ -49,6 +49,34 @@ function Icons.HasUI(name: string): boolean
 	return uiIndex[name] ~= nil
 end
 
+-- Item pictures (v104, tools/paint_item_icons.py): one unique cartoon icon for everything you can
+-- pick up (currencies, cargo, crafting materials, boss trophies) + the day/night phase icons.
+Icons.ItemSheet = "rbxassetid://112849884402555" -- 8x4 grid, 128px cells
+local ITEM_ORDER = { "Credits", "Amber", "Fossil", "Shard", "Hide", "Bone", "Scales", "AncientResin",
+	"ApexTooth", "Scrap", "KingFang", "ColossusPlate", "EmberScale", "ShadowPelt", "LureCrystal", "IronShell",
+	"MagmaHorn", "WraithVeil", "PrimalCore", "XP", "Egg", "DNA", "Sun", "Moon",
+	"Dusk", "BloodMoon", "Dawn", "Backpack", "Heart", "Ammo", "Trophy", "Unknown" }
+local itemIndex = {}
+for i, id in ITEM_ORDER do
+	itemIndex[id] = i - 1
+end
+-- other names for the same thing (currency keys, cargo keys, phases)
+local ITEM_ALIAS = { FossilShards = "Shard", Shards = "Shard", Fossils = "Fossil", Day = "Sun", Night = "Moon" }
+for alias, id in ITEM_ALIAS do
+	itemIndex[alias] = itemIndex[id]
+end
+
+function Icons.ItemImage(label: ImageLabel, id: string)
+	local i = itemIndex[id] or itemIndex.Unknown
+	label.Image = Icons.ItemSheet
+	label.ImageRectSize = Vector2.new(128, 128)
+	label.ImageRectOffset = Vector2.new((i % 8) * 128, math.floor(i / 8) * 128)
+end
+
+function Icons.HasItem(id: string): boolean
+	return itemIndex[id] ~= nil
+end
+
 local CLASS_ORDER = { "Ranger", "FieldMedic", "Wrangler", "PaleoEngineer", "Tracker", "PyroVulcanist", "ApexHunter", "Chronoshifter", "Beastmaster" }
 local SKILL_ORDER = { "WeaponDamage", "RangedDamage", "MeleeDamage", "WeakPointDamage", "ScopedDamage", "FireDamage", "ApexDamage", "UnawareDamage",
 	"PetDamage", "SedationPower", "KillCredits", "CaptureCredits", "XPGain", "AmberYield", "MaxHealth", "HealthRegen",

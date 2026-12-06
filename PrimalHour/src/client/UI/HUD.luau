@@ -747,7 +747,7 @@ local function buildWallet()
 	frame.BackgroundTransparency = 1
 	frame.AnchorPoint = Vector2.new(0.5, 1)
 	frame.Position = UDim2.new(0.5, 0, 1, -124)
-	frame.Size = UDim2.fromOffset(520, 40)
+	frame.Size = UDim2.fromOffset(580, 50)
 	frame.Parent = root
 	local layout = Instance.new("UIListLayout")
 	layout.FillDirection = Enum.FillDirection.Horizontal
@@ -757,22 +757,27 @@ local function buildWallet()
 	layout.Parent = frame
 	wallet.frame = frame
 	wallet.rows = {}
+	-- v104: chunky painted stone chips, each with its own picture (coin stack / amber / fossil shards)
+	local Cartoon = require(UI.Cartoon)
 	local NAMES = { Credits = "CREDITS", Amber = "AMBER", FossilShards = "FOSSILS" }
 	for i, kind in { "Credits", "Amber", "FossilShards" } do
 		local def = GameConfig.Currencies[kind]
-		local chip = UIKit.Panel({ Size = UDim2.fromOffset(i == 1 and 196 or 152, 40), LayoutOrder = i, BackgroundTransparency = 0.04, Parent = frame })
-		UIKit.Stroke(chip, def.Color, 1.5, 0.45)
-		local edge = Instance.new("Frame")
-		edge.BackgroundColor3 = def.Color
-		edge.BorderSizePixel = 0
-		edge.Size = UDim2.new(0, 4, 1, -12)
-		edge.Position = UDim2.fromOffset(0, 6)
-		edge.Parent = chip
-		local icon = hexagon(chip, 24, def.Color)
-		icon.Position = UDim2.new(0, 12, 0.5, -12)
-		UIKit.Label({ Text = NAMES[kind] or def.Short, FontFace = Theme.Display, TextSize = 10, TextColor3 = def.Color, Position = UDim2.fromOffset(44, 4), Size = UDim2.new(1, -52, 0, 12), Parent = chip })
-		local value = UIKit.Label({ Text = "0", FontFace = Theme.Mono, TextSize = 22, Position = UDim2.fromOffset(44, 14), Size = UDim2.new(1, -52, 0, 24), Parent = chip })
-		local ticker = UIKit.Label({ Text = "", FontFace = Theme.Mono, TextSize = 16, TextColor3 = def.Color, TextXAlignment = Enum.TextXAlignment.Center, AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 0, -4), Size = UDim2.fromOffset(140, 20), TextTransparency = 1, TextStrokeTransparency = 0.6, Parent = chip })
+		local chip = Instance.new("Frame")
+		chip.Name = kind
+		chip.BackgroundTransparency = 1
+		chip.Size = UDim2.fromOffset(i == 1 and 200 or 164, 46)
+		chip.LayoutOrder = i
+		chip.Parent = frame
+		local slab = Cartoon.Slab(chip, Cartoon.Darken(def.Color, 0.25), 0.42)
+		slab.AnchorPoint = Vector2.new(1, 0.5)
+		slab.Position = UDim2.new(1, 0, 0.5, 0)
+		slab.Size = UDim2.new(1, -16, 0, 40)
+		local medal = Cartoon.ItemMedal(chip, 50, def.Color, kind)
+		medal.AnchorPoint = Vector2.new(0, 0.5)
+		medal.Position = UDim2.new(0, -4, 0.5, 0)
+		Cartoon.Text(chip, NAMES[kind] or def.Short, 11, { TextColor3 = Cartoon.Lighten(def.Color, 0.6), TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromOffset(52, 6), Size = UDim2.new(1, -60, 0, 12), ZIndex = 3 })
+		local value = Cartoon.Text(chip, "0", 22, { TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromOffset(52, 18), Size = UDim2.new(1, -60, 0, 24), ZIndex = 3 })
+		local ticker = Cartoon.Text(chip, "", 18, { TextColor3 = Cartoon.Lighten(def.Color, 0.3), TextXAlignment = Enum.TextXAlignment.Center, AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 0, -4), Size = UDim2.fromOffset(140, 20), TextTransparency = 1, TextStrokeTransparency = 1, ZIndex = 3 })
 		wallet.rows[kind] = { Value = value, Shown = player:GetAttribute(kind) or 0, Ticker = ticker }
 		value.Text = formatNumber(wallet.rows[kind].Shown)
 	end
@@ -802,8 +807,9 @@ local function onCurrencyChanged(kind: string)
 	if gained > 0 then
 		row.Ticker.Text = `+{formatNumber(gained)}`
 		row.Ticker.TextTransparency = 0
+		row.Ticker.TextStrokeTransparency = 0
 		row.Ticker.Position = UDim2.new(0.5, 0, 0, -4)
-		TweenService:Create(row.Ticker, TweenInfo.new(1.6, Enum.EasingStyle.Quad, Enum.EasingDirection.In), { TextTransparency = 1, Position = UDim2.new(0.5, 0, 0, -30) }):Play()
+		TweenService:Create(row.Ticker, TweenInfo.new(1.6, Enum.EasingStyle.Quad, Enum.EasingDirection.In), { TextTransparency = 1, TextStrokeTransparency = 1, Position = UDim2.new(0.5, 0, 0, -30) }):Play()
 	end
 end
 

@@ -37,6 +37,7 @@ function LootService.AddMaterials(player: Player, gains: { [string]: number }, s
 	end
 	data.Materials = data.Materials or {}
 	local parts = {}
+	local items = {}
 	local best = "Common"
 	local rank = { Common = 1, Uncommon = 2, Rare = 3, Epic = 4, Legendary = 5 }
 	for id, n in gains do
@@ -44,6 +45,7 @@ function LootService.AddMaterials(player: Player, gains: { [string]: number }, s
 		if mat and n > 0 then
 			data.Materials[id] = (data.Materials[id] or 0) + n
 			table.insert(parts, `+{n} {mat.Name}`)
+			table.insert(items, { id, n })
 			if (rank[mat.Rarity] or 1) > (rank[best] or 1) then
 				best = mat.Rarity
 			end
@@ -52,7 +54,8 @@ function LootService.AddMaterials(player: Player, gains: { [string]: number }, s
 	end
 	DataService.Replicate(player, "Materials")
 	if not quiet and #parts > 0 then
-		Net.Get("Notify"):FireClient(player, { Kind = "Material", Text = table.concat(parts, "   "), Rarity = best })
+		-- v104: Items -> one pickup-feed row per material, each with its own picture
+		Net.Get("Notify"):FireClient(player, { Kind = "Material", Items = items, Sub = "Crafting material", Text = table.concat(parts, "   "), Rarity = best })
 	end
 end
 

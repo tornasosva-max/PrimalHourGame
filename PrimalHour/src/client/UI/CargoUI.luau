@@ -47,13 +47,13 @@ local function refreshPill()
 	pill.Visible = true
 	barFill.Size = UDim2.fromScale(k, 1)
 	barFill.BackgroundColor3 = if full then Color3.fromRGB(230, 70, 60) elseif k > 0.75 then Color3.fromRGB(255, 190, 60) else Color3.fromRGB(255, 150, 30)
-	barText.Text = `AMBER {c.Amber}/{capA}`
-	local extra = `FOSSILS {c.Fossils}/{capF}`
+	barText.Text = `{c.Amber} / {capA}`
+	local extra = `{c.Fossils} / {capF} fossils`
 	if c.Value > 0 then
-		extra ..= `   ~{c.Value} CR`
+		extra ..= `  ·  ~{c.Value} CR`
 	end
-	fossilText.Text = if full then "BAG FULL - SELL AT A TRADER" else extra
-	fossilText.TextColor3 = if full then Color3.fromRGB(255, 110, 100) else Color3.fromRGB(230, 210, 170)
+	fossilText.Text = if full then "BAG FULL! SELL AT A TRADER" else extra
+	fossilText.TextColor3 = if full then Color3.fromRGB(255, 150, 140) else Color3.new(1, 1, 1)
 	local scale = pill:FindFirstChildOfClass("UIScale") :: UIScale
 	scale.Scale = 1.06
 	TweenService:Create(scale, TweenInfo.new(0.25, Enum.EasingStyle.Back), { Scale = 1 }):Play()
@@ -142,8 +142,35 @@ function CargoUI.Init()
 	gui.DisplayOrder = 40
 	gui.Parent = player:WaitForChild("PlayerGui")
 
-	pill = UIKit.Panel({ AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -16, 0, 96), Size = UDim2.fromOffset(220, 48), Visible = false, Parent = gui })
-	UIKit.Stroke(pill, Color3.fromRGB(255, 170, 60), 1.2, 0.3)
+	-- v104: a leather-brown slab with a backpack medallion, an amber row (amber picture + bar) and
+	-- a fossil row (fossil picture + count).
+	local Cartoon = require(UI.Cartoon)
+	local Icons = require(Shared.Config.Icons)
+	pill = Instance.new("Frame")
+	pill.Name = "BackpackPill"
+	pill.BackgroundTransparency = 1
+	pill.AnchorPoint = Vector2.new(1, 0)
+	pill.Position = UDim2.new(1, -16, 0, 96)
+	pill.Size = UDim2.fromOffset(250, 70)
+	pill.Visible = false
+	pill.Parent = gui
+	local slab = Cartoon.Slab(pill, Color3.fromRGB(150, 95, 55), 0.42)
+	slab.AnchorPoint = Vector2.new(1, 0.5)
+	slab.Position = UDim2.new(1, 0, 0.5, 0)
+	slab.Size = UDim2.new(1, -22, 1, -4)
+	local medal = Cartoon.ItemMedal(pill, 60, Color3.fromRGB(150, 95, 55), "Backpack")
+	medal.AnchorPoint = Vector2.new(0, 0.5)
+	medal.Position = UDim2.new(0, -6, 0.5, 0)
+	local function miniIcon(id: string, y: number)
+		local img = Instance.new("ImageLabel")
+		img.BackgroundTransparency = 1
+		img.Size = UDim2.fromOffset(22, 22)
+		img.Position = UDim2.fromOffset(60, y)
+		img.ZIndex = 4
+		Icons.ItemImage(img, id)
+		img.Parent = pill
+		return img
+	end
 	local pillScale = Instance.new("UIScale")
 	pillScale.Parent = pill
 	if require(script.Parent.Parent.Controllers.Device).IsMobile() then
@@ -162,21 +189,26 @@ function CargoUI.Init()
 			end
 		end)
 	end
-	UIKit.Label({ Text = "BACKPACK", TextSize = 10, TextColor3 = Theme.TextDim, Position = UDim2.fromOffset(10, 4), Size = UDim2.new(1, -20, 0, 12), Parent = pill })
+	Cartoon.Text(pill, "BACKPACK", 12, { TextXAlignment = Enum.TextXAlignment.Left, TextColor3 = Color3.fromRGB(255, 225, 180), Position = UDim2.fromOffset(62, 4), Size = UDim2.new(1, -74, 0, 14), ZIndex = 4 })
+	miniIcon("Amber", 19)
 	local track = Instance.new("Frame")
-	track.BackgroundColor3 = Color3.fromRGB(24, 22, 18)
+	track.BackgroundColor3 = Cartoon.INK
+	track.BackgroundTransparency = 0.15
 	track.BorderSizePixel = 0
-	track.Position = UDim2.fromOffset(10, 17)
-	track.Size = UDim2.new(1, -20, 0, 13)
+	track.Position = UDim2.fromOffset(86, 22)
+	track.Size = UDim2.new(1, -98, 0, 16)
+	track.ZIndex = 4
 	track.Parent = pill
-	UIKit.Corner(track, 4)
+	UIKit.Corner(track, 8)
 	barFill = Instance.new("Frame")
 	barFill.BorderSizePixel = 0
 	barFill.Size = UDim2.fromScale(0, 1)
+	barFill.ZIndex = 5
 	barFill.Parent = track
-	UIKit.Corner(barFill, 4)
-	barText = UIKit.Label({ Text = "", TextSize = 10, TextXAlignment = Enum.TextXAlignment.Center, TextStrokeTransparency = 0.4, Size = UDim2.fromScale(1, 1), ZIndex = 3, Parent = track })
-	fossilText = UIKit.Label({ Text = "", TextSize = 10, TextXAlignment = Enum.TextXAlignment.Center, Position = UDim2.fromOffset(10, 32), Size = UDim2.new(1, -20, 0, 13), TextTruncate = Enum.TextTruncate.AtEnd, Parent = pill })
+	UIKit.Corner(barFill, 8)
+	barText = Cartoon.Text(track, "", 12, { TextXAlignment = Enum.TextXAlignment.Center, Size = UDim2.fromScale(1, 1), ZIndex = 6 })
+	miniIcon("Fossil", 43)
+	fossilText = Cartoon.Text(pill, "", 12, { TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromOffset(88, 46), Size = UDim2.new(1, -100, 0, 16), TextTruncate = Enum.TextTruncate.AtEnd, ZIndex = 4 })
 	for _, attr in { "CargoAmber", "CargoFossils", "CargoShards", "PackAmber", "PackFossils" } do
 		player:GetAttributeChangedSignal(attr):Connect(refreshPill)
 	end	refreshPill()
