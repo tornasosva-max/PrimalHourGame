@@ -848,3 +848,20 @@ Tune it in `Config/Biomes.luau → Look`.
     ("SWAP INTO SLOT n"). No SAVE button - changes happen right away.
   - BAG detail says "On your GUN BAR - key n" / "Not on your bar yet", X to take a gun off.
   - Empty hot-bar slots say "+ ADD" and open the BAG on the right tab.
+
+## v111 - UI layout pass (PC, phones, tablets)
+Checked every screen with the Studio Device Simulator (1080p, 1366x768, iPhone 17 Pro, Galaxy A06,
+iPad). Note: a playtest must START with the simulated device - Device.IsMobile() layouts lock in
+at startup. AbsolutePosition is in the same below-topbar space for every ScreenGui.
+- **Fishing (FishingUI.layout).** The FISH pill, STOP FISHING button and fishing message now stack
+  straight up from the top of the HUD's bottom row, measured live: above the money strip on PC
+  (it used to cover AMBER / CREDITS / FOSSILS), above the hotbar on phones, centred on the bar,
+  scaled with the HUD. The reel panel sits just right of the crosshair on phones (off FIRE/JUMP).
+- **Phone hotbar.** The hotbar slides left so the UTILITY arrow clears RELOAD / AIM / FIRE (it was
+  hidden under RELOAD), never into the move stick.
+- **Tutorial card.** Phones: right under the compass (it covered the compass and the day dial).
+  PC: to the right of the MAP / SKILLS button column (it covered the MAP icon).
+- **Toasts (NotifyUI).** Phones: just under the crosshair, smaller (they landed on the FISH pill).
+- **Pickup feed.** Phones: top-right under the money strip, 3 rows max, smaller (it sat on the
+  action buttons).
+- **ADMIN tab** (owner only): top-right corner on PC (was on the CONTROLS card).

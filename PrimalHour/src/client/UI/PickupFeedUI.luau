@@ -288,11 +288,33 @@ function PickupFeedUI.Init()
 	layout.Parent = list
 	local fit = Instance.new("UIScale")
 	fit.Parent = list
+	local mobile = require(script.Parent.Parent.Controllers.Device).IsMobile()
 	local function rescale()
-		fit.Scale = math.clamp(workspace.CurrentCamera.ViewportSize.Y / 900, 0.7, 1.1)
+		local vpY = workspace.CurrentCamera.ViewportSize.Y
+		if mobile then
+			-- v111 phones: the right side at mid-height is the FIRE / AIM / SPRINT cluster, so the
+			-- feed lives top-right under the money strip instead: smaller, and only 3 rows
+			MAX_ROWS = 3
+			fit.Scale = math.clamp(vpY / 700, 0.5, 0.8)
+			list.Position = UDim2.new(1, -8, 0, 32)
+		else
+			MAX_ROWS = 6
+			fit.Scale = math.clamp(vpY / 900, 0.7, 1.1)
+			list.Position = UDim2.new(1, -14, 0.56, 0)
+		end
 	end
 	workspace.CurrentCamera:GetPropertyChangedSignal("ViewportSize"):Connect(rescale)
 	rescale()
+	if mobile then
+		-- follow the bottom of the money strip (it moves with the HUD scale)
+		game:GetService("RunService").Heartbeat:Connect(function()
+			local hud = Players.LocalPlayer.PlayerGui:FindFirstChild("PH_HUD")
+			local wallet = hud and hud:FindFirstChild("Root") and hud.Root:FindFirstChild("Wallet")
+			if wallet and wallet:IsA("GuiObject") and wallet.AbsoluteSize.Y > 0 then
+				list.Position = UDim2.new(1, -8, 0, math.floor(wallet.AbsolutePosition.Y + wallet.AbsoluteSize.Y + 6))
+			end
+		end)
+	end
 end
 
 return PickupFeedUI

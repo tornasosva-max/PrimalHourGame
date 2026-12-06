@@ -612,8 +612,9 @@ function AdminPanel.Init()
 	edge.TextColor3 = Color3.new(0, 0, 0)
 	edge.BackgroundColor3 = Theme.Accent
 	edge.BackgroundTransparency = 0.15
-	edge.AnchorPoint = Vector2.new(1, 0.5)
-	edge.Position = UDim2.new(1, 0, 0.62, 0)
+	-- v111: top-right corner (mid-right used to sit on top of the CONTROLS card)
+	edge.AnchorPoint = Vector2.new(1, 0)
+	edge.Position = UDim2.new(1, -12, 0, 14)
 	edge.Size = UDim2.fromOffset(52, 22)
 	edge.Parent = gui
 	UIKit.Corner(edge, 6)

@@ -168,6 +168,19 @@ function NotifyUI.Init()
 	layout.HorizontalAlignment = Enum.HorizontalAlignment.Center
 	layout.Padding = UDim.new(0, 6)
 	layout.Parent = toastStack
+	-- v111 phones: y=190 landed on the FISH pill / hotbar of a short screen. Sit just under the
+	-- crosshair instead, a bit smaller.
+	if require(script.Parent.Parent.Controllers.Device).IsMobile() then
+		local toastScale = Instance.new("UIScale")
+		toastScale.Parent = toastStack
+		local function place()
+			local h = workspace.CurrentCamera.ViewportSize.Y - game:GetService("GuiService"):GetGuiInset().Y
+			toastScale.Scale = math.clamp(h / 430, 0.65, 1)
+			toastStack.Position = UDim2.new(0.5, 0, 0, math.floor(h * 0.47))
+		end
+		place()
+		workspace.CurrentCamera:GetPropertyChangedSignal("ViewportSize"):Connect(place)
+	end
 
 	chipLayer = Instance.new("Frame")
 	chipLayer.BackgroundTransparency = 1

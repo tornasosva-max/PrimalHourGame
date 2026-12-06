@@ -50,6 +50,8 @@ local pill: TextButton
 local pillText: TextLabel
 local pillIcon: ImageLabel
 local message: TextLabel
+local layout: () -> () = function() end
+local baseScale = 1
 local castTarget: Vector3? = nil
 local castZone: string? = nil
 local busy = false -- a request is in flight
@@ -362,13 +364,17 @@ startReel = function(info)
 	panel.Name = "Reel"
 	panel.BackgroundTransparency = 1
 	panel.AnchorPoint = Vector2.new(0.5, 0.5)
-	panel.Position = UDim2.new(0.5, 250, 0.5, 30)
+	-- phones: just right of the crosshair, clear of the FIRE / JUMP buttons (any finger reels there)
+	local mobilePanel = require(Controllers.Device).IsMobile()
+	local panelX = if mobilePanel then 40 else 250
+	panel.Position = UDim2.new(0.5, panelX, 0.5, 30)
 	panel.Size = UDim2.fromOffset(190, 470)
 	panel.Parent = gui
 	local uiScale = Instance.new("UIScale")
-	uiScale.Scale = math.clamp(workspace.CurrentCamera.ViewportSize.Y / 900, 0.62, 1.1)
+	local vpY = workspace.CurrentCamera.ViewportSize.Y - game:GetService("GuiService"):GetGuiInset().Y
+	uiScale.Scale = if mobilePanel then math.clamp(vpY * 0.86 / 470, 0.45, 1) else math.clamp(vpY / 900, 0.62, 1.1)
 	uiScale.Parent = panel
-	TweenService:Create(panel, TweenInfo.new(0.35, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Position = UDim2.new(0.5, 250, 0.5, 0) }):Play()
+	TweenService:Create(panel, TweenInfo.new(0.35, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Position = UDim2.new(0.5, panelX, 0.5, 0) }):Play()
 
 	local slab = Cartoon.Slab(panel, theme, 0.5)
 	slab.Size = UDim2.new(1, 0, 0, 400)
@@ -742,6 +748,48 @@ function FishingUI.Init()
 
 	message = Cartoon.Text(gui, "", 18, { AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -230), Size = UDim2.fromOffset(640, 40), TextWrapped = true, TextXAlignment = Enum.TextXAlignment.Center, TextTransparency = 1, TextStrokeTransparency = 1 })
 
+	-- v111: the pill, STOP button and message stack straight up from the top of the HUD's bottom
+	-- row (the money strip on PC, the loadout bar on phones), measured live, so they never sit on
+	-- the currency or the hotbar on any screen size. Phones shrink them to match the HUD.
+	local Device = require(Controllers.Device)
+	local cancelScale = Instance.new("UIScale")
+	cancelScale.Parent = cancelBtn
+	local messageScale = Instance.new("UIScale")
+	messageScale.Parent = message
+	cancelBtn.AnchorPoint = Vector2.new(0.5, 1)
+	layout = function()
+		local vp = workspace.CurrentCamera.ViewportSize
+		local mobile = Device.IsMobile()
+		baseScale = if mobile then math.clamp(vp.Y / 560, 0.6, 1) else math.clamp(math.min(vp.X / 1280, vp.Y / 800), 0.75, 1.1)
+		cancelScale.Scale = baseScale
+		messageScale.Scale = baseScale
+		-- AbsolutePosition is measured below the top bar for every gui, and this gui also starts
+		-- below it, so absolute numbers map straight onto offsets here
+		local centreX = vp.X / 2
+		local top = vp.Y - game:GetService("GuiService"):GetGuiInset().Y - 170 * baseScale
+		local hud = player.PlayerGui:FindFirstChild("PH_HUD")
+		local hudRoot = hud and hud:FindFirstChild("Root") :: GuiObject?
+		if hudRoot and hudRoot.Visible then
+			local bar = hudRoot:FindFirstChild("QuickBar") :: GuiObject?
+			local bag = bar and bar:FindFirstChild("Backpack") :: GuiObject?
+			if bar and bag and bar.Visible then
+				top = bag.AbsolutePosition.Y
+				centreX = bar.AbsolutePosition.X + bar.AbsoluteSize.X / 2
+			end
+			local wallet = hudRoot:FindFirstChild("Wallet") :: GuiObject?
+			if wallet and wallet.Visible and not mobile then
+				top = math.min(top, wallet.AbsolutePosition.Y)
+			end
+		end
+		local pillBottom = top - 8 * baseScale
+		pill.Position = UDim2.fromOffset(centreX, pillBottom)
+		local pillTop = pillBottom - 54 * baseScale
+		cancelBtn.Position = UDim2.fromOffset(centreX, pillTop - 6 * baseScale)
+		local above = if cancelBtn.Visible then pillTop - 54 * baseScale else pillTop - 6 * baseScale
+		message.Position = UDim2.fromOffset(centreX, above)
+	end
+	layout()
+
 	UserInputService.InputBegan:Connect(function(input, processed)
 		if processed or input.KeyCode ~= Enum.KeyCode.B then
 			return
@@ -798,8 +846,9 @@ function FishingUI.Init()
 			acc = 0
 			refreshPill()
 		end
+		layout()
 		if pill.Visible then
-			pillScale.Scale = 1 + (if state == "Idle" and castTarget then math.sin(os.clock() * 4) * 0.03 else 0)
+			pillScale.Scale = baseScale * (1 + (if state == "Idle" and castTarget then math.sin(os.clock() * 4) * 0.03 else 0))
 		end
 		-- the STOP button shows while fishing; the mouse is freed while you wait so you can click it
 		local active = state == "Fishing" or state == "Bite" or state == "Reel"

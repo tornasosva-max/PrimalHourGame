@@ -1329,6 +1329,7 @@ function HUD.Init()
 	scale.Parent = root
 	local quickScale = Instance.new("UIScale")
 	quickScale.Parent = quick.group.Parent
+	local quickBarFrame = quick.group.Parent :: Frame
 	local walletScale = Instance.new("UIScale")
 	walletScale.Parent = wallet.frame
 	local walletLayout = wallet.frame:FindFirstChildOfClass("UIListLayout") :: UIListLayout
@@ -1474,6 +1475,35 @@ function HUD.Init()
 		quick.group.Parent.Visible = not State.DinoMode and not driving
 		if not HUD.Mobile then
 			wallet.frame.Position = if driving then UDim2.new(0.5, 0, 1, -86) else UDim2.new(0.5, 0, 1, -124)
+			quickBarFrame.Position = UDim2.new(0.5, 0, 1, -14)
+		else
+			-- v111 phones: the right-hand action buttons (RELOAD / AIM / FIRE) reach in toward the
+			-- middle on short screens and used to cover the UTILITY arrow. Slide the bar left until
+			-- the arrow clears them (but never into the move stick on the left).
+			local mc = player.PlayerGui:FindFirstChild("PH_MobileControls")
+			local limit = math.huge
+			if mc then
+				for _, name in { "Reload", "Aim", "Fire" } do
+					local b = mc:FindFirstChild(name)
+					if b and b:IsA("GuiObject") and b.Visible and b.AbsoluteSize.X > 0 then
+						limit = math.min(limit, b.AbsolutePosition.X)
+					end
+				end
+			end
+			local flip = quickBarFrame:FindFirstChild("FlipBar") :: GuiObject?
+			local bag = quickBarFrame:FindFirstChild("Backpack") :: GuiObject?
+			local vpX = workspace.CurrentCamera.ViewportSize.X
+			local centre = vpX / 2
+			if flip and bag and limit < math.huge then
+				local barMid = quickBarFrame.AbsolutePosition.X + quickBarFrame.AbsoluteSize.X / 2
+				local rightReach = flip.AbsolutePosition.X + flip.AbsoluteSize.X - barMid
+				local leftReach = barMid - bag.AbsolutePosition.X
+				centre = math.min(centre, limit - 8 - rightReach)
+				centre = math.max(centre, vpX * 0.16 + leftReach) -- the move stick lives left of ~16%
+			end
+			local s = root:FindFirstChildOfClass("UIScale")
+			local k = if s then s.Scale else 1
+			quickBarFrame.Position = UDim2.new(0, centre / k, 1, -14)
 		end
 		updateVitals(dt)
 		if weapon.card.Visible then

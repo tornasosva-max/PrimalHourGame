@@ -581,6 +581,27 @@ local function update()
 	-- a menu / minigame owns the screen: tuck the tracker away so it never covers its buttons
 	local modal = State.TabletOpen or State.Downed or State.MouseFreeExcept(MODAL_IGNORE)
 	tracker.Visible = not modal
+	-- v111 phones: sit right under the compass, measured live (the old fixed guess covered the
+	-- compass and the day dial on short screens)
+	if touch() then
+		local hud = player.PlayerGui:FindFirstChild("PH_HUD")
+		local hudRoot = hud and hud:FindFirstChild("Root")
+		local compass = hudRoot and hudRoot:FindFirstChild("Compass")
+		if compass and compass:IsA("GuiObject") and compass.Visible and compass.AbsoluteSize.Y > 0 then
+			local inset = game:GetService("GuiService"):GetGuiInset().Y
+			tracker.Position = UDim2.new(0.5, 0, 0, math.floor(compass.AbsolutePosition.Y + compass.AbsoluteSize.Y + inset + 4))
+		end
+	else
+		-- PC: to the right of the MAP / SKILLS / GEAR button column so it never hides the top icon
+		local hud = player.PlayerGui:FindFirstChild("PH_HUD")
+		local hudRoot = hud and hud:FindFirstChild("Root")
+		local launch = hudRoot and hudRoot:FindFirstChild("Launch")
+		local x = 18
+		if launch and launch:IsA("GuiObject") and launch.Visible and hudRoot.Visible then
+			x = math.floor(launch.AbsolutePosition.X + launch.AbsoluteSize.X + 14)
+		end
+		tracker.Position = UDim2.fromOffset(x, 70)
+	end
 	if modal then
 		edgeArrow.Visible = false
 		return
