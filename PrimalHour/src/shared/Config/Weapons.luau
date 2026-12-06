@@ -185,6 +185,40 @@ local Weapons = {
 		BossBonus = 0.35,
 		TierV = "Abyssal Charge: boss bonus rises to +60%.",
 	},
+
+	-- Crystal weapons (v113): never sold. A lucky find when you mine ore in the Deep Mines (rarer ore =
+	-- better odds, better pickaxe = more luck), or forged at the Pickaxe Stand from a LOT of ore.
+	-- They shoot / slash with crystal (CombatFx CRYSTAL_GUNS).
+	GeodeCarbine = {
+		Name = "Geode Carbine", Category = "Ranged", Mode = "Hitscan", Rarity = "Rare", Cost = 0, MineDrop = "Rare find from Sapphire and Amethyst veins (about 1 in 110-220)", Short = "GEO", Automatic = true,
+		Role = "A carbine with a cracked geode for a magazine. Sprays sharp crystal shards that make dinos bleed.",
+		Stats = { Damage = 14, FireRate = 8, Magazine = 32, Reload = 1.9, Range = 230, Spread = 1.0, Recoil = 0.6, BleedDps = 4, BleedTime = 3 },
+		Effects = { "Bleed" },
+		TierV = "Shatterburst: maxed out, every shard hits 40% harder.",
+	},
+	PrismScatter = {
+		Name = "Prism Scatter", Category = "Ranged", Mode = "Hitscan", Rarity = "Epic", Cost = 0, MineDrop = "Epic find from Amethyst and Sunstone veins (about 1 in 180-450)", Short = "PRS",
+		Role = "A crystal shotgun. Every blast splits into a fan of rainbow shards that stagger dinos up close.",
+		Stats = { Damage = 20, Pellets = 9, Spread = 4.5, FireRate = 1.6, Magazine = 8, Reload = 2.1, Range = 80, Stagger = 0.8, Recoil = 5 },
+		Effects = { "Stagger" },
+		TierV = "Refraction: maxed out, every pellet hits 40% harder.",
+	},
+	SunstoneSaber = {
+		Name = "Sunstone Saber", Category = "Melee", Mode = "Melee", Rarity = "Legendary", Cost = 0, MineDrop = "Legendary find from Sunstone and Voidcrystal (about 1 in 300-900)", Short = "SUN",
+		Role = "A blade of solid Sunstone. Fast, glowing slashes that set dinos on fire and heal you 5% of the damage.",
+		Stats = { Damage = 95, SwingTime = 0.5, Range = 11, Stagger = 1, BurnDps = 20, BurnTime = 4, LifeSteal = 0.05 },
+		Effects = { "Burn", "Stagger" },
+		MeleeWidth = 11,
+		TierV = "Solar Flare: maxed out, every slash hits 40% harder.",
+	},
+	VoidheartRailgun = {
+		Name = "Voidheart Railgun", Category = "Ranged", Mode = "Hitscan", Rarity = "Mythic", Cost = 0, MineDrop = "Mythic find, mostly from Voidcrystal (about 1 in 1,500 with a good pick)", Short = "VDH",
+		Role = "Built around a Voidcrystal heart. Fires a beam of black light that stuns, staggers and heals you. +35% damage to bosses.",
+		Stats = { Damage = 190, FireRate = 1.6, Magazine = 10, Reload = 1.8, Range = 450, StunTime = 0.7, Stagger = 1.3, WeakPointMultiplier = 2.5, Spread = 0.03, Recoil = 2.5, LifeSteal = 0.06 },
+		Effects = { "Stun", "Stagger" },
+		BossBonus = 0.35,
+		TierV = "Event Horizon: boss bonus rises to +60%.",
+	},
 }
 
 -- Amber upgrade costs and per-tier bonuses (applied on top of base Stats).

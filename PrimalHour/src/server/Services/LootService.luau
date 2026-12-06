@@ -39,7 +39,7 @@ function LootService.AddMaterials(player: Player, gains: { [string]: number }, s
 	local parts = {}
 	local items = {}
 	local best = "Common"
-	local rank = { Common = 1, Uncommon = 2, Rare = 3, Epic = 4, Legendary = 5 }
+	local rank = { Common = 1, Uncommon = 2, Rare = 3, Epic = 4, Legendary = 5, Mythic = 6 }
 	for id, n in gains do
 		local mat = Loot.Materials[id]
 		if mat and n > 0 then

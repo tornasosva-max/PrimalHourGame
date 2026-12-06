@@ -136,6 +136,22 @@ local Dinos = {
 		Description = "A mutant raptor that mimics Ranger voices. If someone calls for help in the swamp, it isn't someone.",
 	},
 
+	-- Deep Mines (v113): only spawn inside the cave maze (DinoService spawnCaveNear), any time of day.
+	Gloomstalker = {
+		Danger = "Predator", Diet = "Carnivore", Health = 220, Payout = 70, Size = 4, Group = "Pack", GroupSize = { 2, 3 },
+		Times = { "Dawn", "Day", "Dusk", "Night" }, Biomes = {}, Cave = true,
+		Speed = { Walk = 9, Run = 27 }, Damage = 10, AttackRange = 5, AttackCooldown = 1.4, Sight = 70,
+		Form = "Biped", Look = { Primary = C(200, 196, 190), Secondary = C(235, 230, 222), Accent = C(120, 200, 255), Slim = true, Claws = true, GlowEyes = true, BrowRidges = true },
+		Description = "Pale, eyeless raptors that hunt the Deep Mines by sound. Their eyes glow in the dark... even though they can't see.",
+	},
+	CrystalbackGeodon = {
+		DisplayName = "Crystalback Geodon", Danger = "Territorial", Diet = "Herbivore", Health = 1300, Payout = 160, Size = 11, Group = "Solo", GroupSize = { 1, 1 },
+		Times = { "Dawn", "Day", "Dusk", "Night" }, Biomes = {}, Cave = true, OreDrop = true,
+		Speed = { Walk = 5, Run = 17 }, Damage = 42, AttackRange = 10, AttackCooldown = 2.6, Sight = 45, Territory = 35, SedationResist = 3,
+		Form = "Quad", Look = { Primary = C(70, 62, 78), Secondary = C(120, 110, 125), Accent = C(170, 110, 255), Crystals = true, LowBody = true, GlowCracks = true },
+		Description = "An armoured cave grazer that eats rock. Gems grow on its back, and it drops ore when it falls.",
+	},
+
 	-- Apex bosses ---------------------------------------------------------------------------------------
 	TyrannusRex = {
 		DisplayName = "Tyrannus Rex", Danger = "Apex", Diet = "Carnivore", Health = 25000, Payout = 2500, Size = 30, Group = "Boss", GroupSize = { 1, 1 },

@@ -879,3 +879,47 @@ Measured on a Galaxy A06 (705x338 usable). Everything below only changes on phon
 - **Fishing**: FISH pill / STOP / message at 0.9 x HUD scale; bite alert + catch card pop to
   clamp(h/520, 0.62, 1) on phones (`popScale`).
 - **Vehicle panel**: UIScale on phones; passengers' panel sits just above the loadout bar.
+
+## v113 - Cooler loading screen + THE DEEP MINES (mining system)
+- **Loading screen** (first/LoadingScreen.client.luau, tools/paint_logo.py): painted PRIMAL HOUR
+  logo, sun-ray burst, floating embers, cinematic world flyby behind it, DEPLOY button, ranger tips.
+- **The cave** (build/CaveBuilder.luau, Config/Mining.Cave): a ramp from the south edge of the
+  Magma Fields (top at 48,33,-1012) down into a 28x10-cell seeded maze (Cell 32, floor y=12) inside
+  the mountain, with braided loops, 5 domed chambers (biggest at the far end), stalactites, crystal
+  veins, mushrooms, rails, timber supports, lanterns and a mine cart. TerrainBuilder.BuildAsync
+  calls CaveBuilder.Carve() (fills the hollow mountain solid first), WorldBuilder builds World.Mines.
+  Rebuild only the cave: `require(game.ServerStorage.Build.CaveBuilder).BuildAll()` (~8 s, Edit).
+- **Ores** (Config/Mining.Ores): Ironstone (Common), Jade (Uncommon), Sapphire (Rare), Amethyst (Epic),
+  Sunstone (Legendary), Voidcrystal (Mythic). Rarity follows walking depth (DepthBands, depth is the
+  rank percentile of BFS distance). Each drops its own material (IronOre, JadeShard, Sapphire,
+  Amethyst, Sunstone, VoidCrystal in Config/Loot, Mining=true) and respawns after a while.
+- **Mining minigame** (client/UI/MiningUI.luau + server/Services/MiningService.luau): press Mine on a
+  vein -> a stone arc meter on the right of the screen, needle ping-pongs; strike (click/tap/Space/
+  STRIKE) in the glow. PERFECT = 2 dmg (+pick damage), GOOD = 1, MISS = 0 (glancing pose). Zone jumps
+  after each strike. 3 PERFECTs in a row = +1 ore, all-PERFECT = FLAWLESS +1. Rarer ore = smaller
+  zone, faster needle. Camera swings to a 3/4 view of the vein (CameraController.LookToward).
+  Server validates tokens, strike gap (0.3 s), distance and pick Power ("Too hard!").
+- **Pickaxes**: Stone (free) -> Iron (3500 CR) -> Sapphire / Amethyst / Sunstone / Voidbreaker (crafted
+  from ore + Credits). Power gates which ores you can break; Luck multiplies crystal-weapon odds;
+  Zone widens the sweet spot. New models in ItemModels (pickPoint/pickHaft/crystalPick).
+- **Mining animation** (PlayerPoseController MINE_* poses): ready stance with breathing, overhead
+  wind-up, two-handed bite, shudder, recoil; glance pose on MISS; sparks, ore chips, rock dust, flash.
+- **Crystal weapons** (Config/Weapons, MineDrop): Geode Carbine (Rare), Prism Scatter (Epic),
+  Sunstone Saber (Legendary), Voidheart Railgun (Mythic). Rare drop from veins (rarer ore = better
+  odds, x pick Luck; duplicates -> Fossil Shards) OR forge them at the stand (expensive). Custom
+  shots in CombatFx (crystalShot).
+- **Pickaxe Stand** (client/UI/MiningShopUI.luau, "PickaxeStand" prompt by the cave mouth): tabs
+  PICKAXES (buy/craft/equip), FORGE (crystal weapons), KITS (ore -> fence posts, flashbangs,
+  syringes, adrenaline, turrets), SELL ORE.
+- **Mining armour** (Config/Loot, Tier "Mining"): Ironclad Vest, Jadeguard Plate, Geode Cuirass,
+  Sunforged Mail, Voidcrystal Aegis - craft them from ore instead of dino loot.
+- **Cave dinos** (Config/Dinos, Cave=true): Gloomstalker (pale eyeless raptor pack, glowing eyes)
+  and Crystalback Geodon (armoured quad with glowing gem spikes, drops ore on kill via
+  HuntService.Killed in MiningService). DinoService: caveGround() floor raycast, terrain walls in
+  steer(), pathfinding round maze corners, wander between "CaveSpawn" points, spawnCaveNear()
+  replaces surface spawns while a player is Mining.InCave (max ~5 nearby).
+- **Atmosphere**: LightingController blends a CAVE preset (violet ambient, short fog, strong bloom,
+  no rain/ash/fireflies, no lava tint) while the camera is in the cave; CaveController gives every
+  Ranger in the cave a headlamp SpotLight + soft glow.
+- **Icons**: tools/paint_mine_icons.py -> Icons.MineSheet (ores, picks, crystal weapons, kits, armour).
+- **Debug**: DebugCommand "GivePickaxe" (default VoidPick).

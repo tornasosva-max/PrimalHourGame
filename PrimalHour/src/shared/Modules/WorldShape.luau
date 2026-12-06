@@ -343,6 +343,10 @@ WorldShape.MaterialColors = {
 	[Enum.Material.CrackedLava] = Color3.fromRGB(255, 112, 30),
 	[Enum.Material.Salt] = Color3.fromRGB(192, 150, 245),
 	[Enum.Material.Pavement] = Color3.fromRGB(112, 84, 162),
+	-- v113 the Deep Mines (Build.CaveBuilder): walls, floors, crystal veins
+	[Enum.Material.Limestone] = Color3.fromRGB(64, 58, 70),
+	[Enum.Material.Cobblestone] = Color3.fromRGB(84, 76, 78),
+	[Enum.Material.Glacier] = Color3.fromRGB(110, 70, 170),
 }
 
 return WorldShape

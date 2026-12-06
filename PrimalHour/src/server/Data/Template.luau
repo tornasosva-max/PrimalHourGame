@@ -35,6 +35,14 @@ return {
 		Total = 0, -- total catches
 	},
 
+	-- Mining (v113, Config.Mining): pickaxes you own, the one you use, ore mined per type
+	Mining = {
+		Pickaxes = {}, -- [pickId] = true
+		Pickaxe = "", -- the pick you mine with ("" = Stone Pick)
+		Mined = {}, -- [oreId] = total ever mined
+		Total = 0,
+	},
+
 	-- Backpacks (Config.Backpacks): owned packs and the one you wear
 	Backpacks = { FieldSatchel = true },
 	Backpack = "FieldSatchel",

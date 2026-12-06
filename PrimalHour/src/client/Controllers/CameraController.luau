@@ -335,6 +335,20 @@ function CameraController.AddLook(delta: Vector2)
 	targetPitch = math.clamp(targetPitch - delta.Y * Cfg.TouchSensitivity * aimMul, math.rad(Cfg.PitchMin), math.rad(Cfg.PitchMax))
 end
 
+-- v113: swing the view round to look along `dir` (flat), e.g. at an ore vein you start mining.
+-- Takes the short way round; the normal smoothing makes it a glide, not a snap.
+function CameraController.LookToward(dir: Vector3, pitchDegrees: number?)
+	if dir.Magnitude < 0.01 then
+		return
+	end
+	local want = math.atan2(-dir.X, -dir.Z)
+	local delta = (want - targetYaw + math.pi) % (math.pi * 2) - math.pi
+	targetYaw += delta
+	if pitchDegrees then
+		targetPitch = math.clamp(math.rad(pitchDegrees), math.rad(Cfg.PitchMin), math.rad(Cfg.PitchMax))
+	end
+end
+
 -- Current look direction (used by weapons in Phase 4).
 function CameraController.GetAimRay(maxDistance: number): (Vector3, Vector3)
 	local cf = camera.CFrame

@@ -77,7 +77,25 @@ for i, id in FISH_ORDER do
 	fishIndex[id] = i - 1
 end
 
+-- Mining pictures (v113, tools/paint_mine_icons.py): ore materials, pickaxes, crystal weapons, ore kits, armour.
+Icons.MineSheet = "rbxassetid://95007103378846" -- 8x4 grid, 128px cells
+local MINE_ORDER = { "IronOre", "JadeShard", "Sapphire", "Amethyst", "Sunstone", "VoidCrystal", "Mining", "Pickaxe",
+	"StonePick", "IronPick", "SapphirePick", "AmethystPick", "SunstonePick", "VoidPick", "FencePost", "Flashbang",
+	"GeodeCarbine", "PrismScatter", "SunstoneSaber", "VoidheartRailgun", "MedSyringe", "Adrenaline", "AutoTurret", "OreCart",
+	"IroncladVest", "JadeguardPlate", "GeodeCuirass", "SunforgedMail", "VoidcrystalAegis" }
+local mineIndex = {}
+for i, id in MINE_ORDER do
+	mineIndex[id] = i - 1
+end
+
 function Icons.ItemImage(label: ImageLabel, id: string)
+	local mi = mineIndex[id]
+	if mi then
+		label.Image = Icons.MineSheet
+		label.ImageRectSize = Vector2.new(128, 128)
+		label.ImageRectOffset = Vector2.new((mi % 8) * 128, math.floor(mi / 8) * 128)
+		return
+	end
 	local f = fishIndex[id]
 	if f then
 		label.Image = Icons.FishSheet
@@ -92,7 +110,7 @@ function Icons.ItemImage(label: ImageLabel, id: string)
 end
 
 function Icons.HasItem(id: string): boolean
-	return itemIndex[id] ~= nil or fishIndex[id] ~= nil
+	return itemIndex[id] ~= nil or fishIndex[id] ~= nil or mineIndex[id] ~= nil
 end
 
 local CLASS_ORDER = { "Ranger", "FieldMedic", "Wrangler", "PaleoEngineer", "Tracker", "PyroVulcanist", "ApexHunter", "Chronoshifter", "Beastmaster" }

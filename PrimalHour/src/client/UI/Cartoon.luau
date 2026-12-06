@@ -51,6 +51,11 @@ Cartoon.Colors = {
 	FishSell = Color3.fromRGB(235, 175, 40),
 	FishRods = Color3.fromRGB(40, 150, 200),
 	FishLog = Color3.fromRGB(60, 170, 110),
+	-- v113 pickaxe stand tabs
+	MinePicks = Color3.fromRGB(150, 110, 70),
+	MineForge = Color3.fromRGB(165, 80, 230),
+	MineKits = Color3.fromRGB(225, 70, 90),
+	MineSell = Color3.fromRGB(235, 175, 40),
 }
 
 local function lighten(c: Color3, k: number): Color3

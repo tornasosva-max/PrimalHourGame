@@ -27,6 +27,22 @@ local bloom: BloomEffect
 local sunRays: SunRaysEffect
 
 local bloodWeight = 0 -- 0..1, smoothed
+-- v113 Deep Mines: inside the cave the sky is gone. Dim violet ambient, short spooky fog and strong
+-- bloom so the ore veins, crystals and lanterns glow. Never pitch black (kid-friendly).
+local Mining = require(Shared.Config.Mining)
+local caveWeight = 0
+local CAVE = {
+	Ambient = Color3.fromRGB(128, 116, 150),
+	OutdoorAmbient = Color3.fromRGB(96, 88, 120),
+	Brightness = 1,
+	ExposureCompensation = 0.55,
+	EnvironmentDiffuseScale = 0.25,
+	EnvironmentSpecularScale = 0.6,
+	Atmosphere = { Density = 0.38, Offset = 0, Color = Color3.fromRGB(70, 60, 96), Decay = Color3.fromRGB(40, 32, 58), Glare = 0, Haze = 1 },
+	ColorCorrection = { Brightness = 0.03, Contrast = 0.15, Saturation = 0.08, TintColor = Color3.fromRGB(228, 218, 255) },
+	Bloom = { Intensity = 1.4, Size = 34, Threshold = 0.78 },
+	SunRays = { Intensity = 0, Spread = 0.3 },
+}
 local weather = { Density = 0, Haze = 0, Saturation = 0 } -- smoothed overlay
 local currentWeatherName = "Clear"
 
@@ -61,7 +77,7 @@ end
 
 local function stepLook(step: number)
 	local def = Biomes[State.Biome or ""] or Biomes.Outpost
-	local target = def.Look or {}
+	local target = if caveWeight > 0.5 then {} else (def.Look or {}) -- no lava-red tint down in the mines
 	local a = math.min(1, step / 1.2)
 	look.Tint = look.Tint:Lerp(target.Tint or Vector3.new(1, 1, 1), a)
 	look.AtmosColor = look.AtmosColor:Lerp(target.AtmosColor or Color3.fromRGB(200, 200, 200), a)
@@ -313,13 +329,22 @@ local function update(dt: number)
 	weather.Haze += ((def.HazeAdd or 0) - weather.Haze) * wa
 	weather.Saturation += ((def.SaturationAdd or 0) - weather.Saturation) * wa
 
+	-- Deep Mines overlay (fades in over ~1.5 s as you walk down the ramp)
+	local inCave = Mining.InCave(cameraPos)
+	caveWeight += ((if inCave then 1 else 0) - caveWeight) * math.min(1, step * 1.4)
+	if caveWeight > 0.001 then
+		preset = blend(preset, CAVE, caveWeight)
+	end
+	LightingController.InCave = caveWeight > 0.5
+
 	stepLook(step)
 	apply(preset)
 
-	-- Particles
-	fx.Rain.Rate = if def.Particles == "Rain" then 900 else 0
-	fx.Ash.Rate = if def.Particles == "Ash" then 120 else 0
-	fx.Fireflies.Rate = if DayNight.Fireflies.Phases[info.Name] then DayNight.Fireflies.Rate else 0
+	-- Particles (no rain or ash falling through the cave roof)
+	local open = caveWeight < 0.5
+	fx.Rain.Rate = if open and def.Particles == "Rain" then 900 else 0
+	fx.Ash.Rate = if open and def.Particles == "Ash" then 120 else 0
+	fx.Fireflies.Rate = if open and DayNight.Fireflies.Phases[info.Name] then DayNight.Fireflies.Rate else 0
 
 	-- biome ambient particles (dust, spores, embers...)
 	if State.Biome ~= lookBiome then

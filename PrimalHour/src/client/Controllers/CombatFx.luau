@@ -91,6 +91,61 @@ local function waterShot(from: Vector3, to: Vector3, look)
 	end
 end
 
+-- Crystal guns (v113, the mining drops): a glowing beam with crystal shards spinning along it and
+-- a burst of glittering shards where it hits. Prism = rainbow colours; Void = a black core.
+local CRYSTAL_GUNS = {
+	GeodeCarbine = { Width = 0.22, Color = Color3.fromRGB(120, 180, 255), Shards = 1, Burst = 3 },
+	PrismScatter = { Width = 0.18, Color = Color3.fromRGB(205, 130, 255), Shards = 1, Burst = 2, Prism = true },
+	VoidheartRailgun = { Width = 0.9, Color = Color3.fromRGB(255, 70, 180), Shards = 4, Burst = 9, Void = true },
+}
+local PRISM = { Color3.fromRGB(255, 90, 90), Color3.fromRGB(255, 200, 60), Color3.fromRGB(90, 255, 140), Color3.fromRGB(80, 170, 255), Color3.fromRGB(200, 110, 255) }
+
+local function crystalShot(from: Vector3, to: Vector3, look)
+	local length = (to - from).Magnitude
+	local w = look.Width
+	local color = if look.Prism then PRISM[math.random(1, #PRISM)] else look.Color
+	local cf = CFrame.lookAt((from + to) / 2, to)
+	local beam = fxPart({ Size = Vector3.new(w, w, length), CFrame = cf, Color = color, Transparency = 0.15 })
+	TweenService:Create(beam, TweenInfo.new(0.16), { Transparency = 1, Size = Vector3.new(w * 0.2, w * 0.2, length) }):Play()
+	Debris:AddItem(beam, 0.18)
+	if look.Void then
+		local core = fxPart({ Size = Vector3.new(w * 0.45, w * 0.45, length), CFrame = cf, Color = Color3.fromRGB(20, 5, 30), Material = Enum.Material.SmoothPlastic, Transparency = 0 })
+		TweenService:Create(core, TweenInfo.new(0.22), { Transparency = 1 }):Play()
+		Debris:AddItem(core, 0.24)
+	end
+	-- spinning shards racing down the beam
+	local dir = (to - from).Unit
+	for i = 1, look.Shards do
+		local s = w * 0.9 + 0.25
+		local start = from + dir * (length * (i - 1) / (look.Shards * 2))
+		local shard = fxPart({ Size = Vector3.new(s * 0.5, s * 0.5, s * 1.6), CFrame = CFrame.lookAt(start, to), Color = color, Material = Enum.Material.Glass, Transparency = 0.1 })
+		local t = math.min(0.2, length / 350)
+		TweenService:Create(shard, TweenInfo.new(t, Enum.EasingStyle.Linear), { CFrame = CFrame.lookAt(to, to + dir) * CFrame.Angles(0, 0, math.pi * 3) }):Play()
+		Debris:AddItem(shard, t + 0.02)
+	end
+	-- glittering shards burst out where it hits
+	for _ = 1, look.Burst do
+		local s = 0.2 + math.random() * (0.25 + w * 0.3)
+		local c = if look.Prism then PRISM[math.random(1, #PRISM)] else color
+		local p = fxPart({ Size = Vector3.new(s, s * 2, s), CFrame = CFrame.new(to) * CFrame.Angles(math.random() * 6, math.random() * 6, 0), Color = c, Material = Enum.Material.Glass, Transparency = 0.1 })
+		local out = (Vector3.new(math.random() - 0.5, math.random() * 0.8, math.random() - 0.5)).Unit * (1.5 + math.random() * 2.5 + w * 3)
+		TweenService:Create(p, TweenInfo.new(0.3, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), { CFrame = CFrame.new(to + out) * CFrame.Angles(math.random() * 6, math.random() * 6, 0), Transparency = 1 }):Play()
+		Debris:AddItem(p, 0.32)
+	end
+	local flash = fxPart({ Shape = Enum.PartType.Ball, Size = Vector3.one * (0.8 + w), CFrame = CFrame.new(to), Color = color, Transparency = 0.2 })
+	TweenService:Create(flash, TweenInfo.new(0.18), { Size = Vector3.one * (2 + w * 4), Transparency = 1 }):Play()
+	Debris:AddItem(flash, 0.2)
+	if look.Void then
+		local ring = fxPart({ Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.2, 1, 1), CFrame = CFrame.new(to) * CFrame.Angles(0, 0, math.rad(90)), Color = color, Transparency = 0.2 })
+		TweenService:Create(ring, TweenInfo.new(0.32), { Size = Vector3.new(0.2, 9, 9), Transparency = 1 }):Play()
+		Debris:AddItem(ring, 0.34)
+	end
+end
+
+function CombatFx.IsCrystal(weaponId: string?): boolean
+	return CRYSTAL_GUNS[weaponId or ""] ~= nil
+end
+
 function CombatFx.Tracer(from: Vector3, to: Vector3, weaponId: string?)
 	local length = (to - from).Magnitude
 	if length < 0.5 then
@@ -99,6 +154,11 @@ function CombatFx.Tracer(from: Vector3, to: Vector3, weaponId: string?)
 	local water = WATER_GUNS[weaponId or ""]
 	if water then
 		waterShot(from, to, water)
+		return
+	end
+	local crystalLook = CRYSTAL_GUNS[weaponId or ""]
+	if crystalLook then
+		crystalShot(from, to, crystalLook)
 		return
 	end
 	local color = TRACER_COLORS[weaponId or ""] or Color3.fromRGB(255, 230, 170)

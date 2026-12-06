@@ -90,6 +90,11 @@ local Audio = {
 			ReefRepeater = { Id = "9119481921", Pitch = 1.9, Volume = 0.35, MaxSeconds = 0.22 },
 			RiptideRifle = { Id = "9119481921", Pitch = 1.4, Volume = 0.55, MaxSeconds = 0.35 },
 			LeviathanRailgun = { Id = "9119481921", Pitch = 0.85, Volume = 0.9, MaxSeconds = 0.9 },
+			-- crystal weapons (v113 mining drops): bright, glassy versions of the usual shots
+			GeodeCarbine = { Id = "5319503743", Pitch = 1.35, Volume = 0.5, MaxSeconds = 0.3 },
+			PrismScatter = { Id = "132711300701696", Pitch = 1.2, Volume = 0.9, MaxSeconds = 1.5 },
+			SunstoneSaber = { Id = "7118966167", Pitch = 0.9, Volume = 0.9, MaxSeconds = 0.9 },
+			VoidheartRailgun = { Id = "118615484029122", Pitch = 0.7, Volume = 0.95, MaxSeconds = 1.6 },
 			-- not player-held
 			AutoTurret = { Id = "5319503743", Pitch = 1.3, Volume = 0.4, MaxSeconds = 0.3 },
 			BaseTurret = { Id = "5319503743", Pitch = 1.15, Volume = 0.5, MaxSeconds = 0.35 }, -- outpost wall turrets

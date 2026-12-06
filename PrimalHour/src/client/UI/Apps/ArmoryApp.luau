@@ -24,6 +24,8 @@ local ORDER = {
 	"TyrantCleaver", "QuakeMaul", "EmberLance", "ShadowfangSMG", "Tidebreaker",
 	-- fishing drops (v107)
 	"ReefRepeater", "RiptideRifle", "LeviathanRailgun",
+	-- mining drops (v113)
+	"GeodeCarbine", "PrismScatter", "SunstoneSaber", "VoidheartRailgun",
 }
 
 local grid: ScrollingFrame
@@ -81,6 +83,9 @@ local function showDetail(id: string)
 	if def.FishDrop then
 		line(`FISHING ONLY: {def.FishDrop}. Better rods = better odds.`, Color3.fromRGB(90, 200, 255), 13, Theme.Mono)
 	end
+	if def.MineDrop then
+		line("MINING ONLY: {def.MineDrop}. Or forge it at the Pickaxe Stand.", Color3.fromRGB(200, 140, 255), 13, Theme.Mono)
+	end
 	if def.Blueprint then
 		local have = (ClientData.Get("Blueprints") or {})[id]
 		line(if have then "BLUEPRINT: unlocked" else `BLUEPRINT: find the Field Log "{blueprintLog(id) or "?"}"`, if have then Color3.fromRGB(110, 220, 140) else Color3.fromRGB(120, 200, 255))
@@ -103,9 +108,9 @@ local function render()
 	for i, id in ORDER do
 		local def = Weapons.List[id]
 		local show = filter == "All"
-			or (filter == "Boss" and (def.BossDrop ~= nil or def.FishDrop ~= nil))
-			or (filter == "Guns" and not def.BossDrop and not def.FishDrop and def.Category ~= "Melee")
-			or (filter == "Melee" and not def.BossDrop and not def.FishDrop and def.Category == "Melee")
+			or (filter == "Boss" and (def.BossDrop ~= nil or def.FishDrop ~= nil or def.MineDrop ~= nil))
+			or (filter == "Guns" and not def.BossDrop and not def.FishDrop and not def.MineDrop and def.Category ~= "Melee")
+			or (filter == "Melee" and not def.BossDrop and not def.FishDrop and not def.MineDrop and def.Category == "Melee")
 		if not show then
 			continue
 		end
@@ -129,6 +134,8 @@ local function render()
 			buttonText, enabled = "BOSS DROP ONLY", false
 		elseif def.FishDrop then
 			buttonText, enabled = "FISHING CATCH ONLY", false
+		elseif def.MineDrop then
+			buttonText, enabled = "MINE OR FORGE IT", false
 		elseif locked then
 			buttonText, enabled = "BLUEPRINT NEEDED", false
 		else

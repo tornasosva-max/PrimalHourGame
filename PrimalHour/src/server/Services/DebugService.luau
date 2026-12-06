@@ -211,6 +211,10 @@ local commands: { [string]: (Player, any) -> () } = {
 		end
 		require(ServerScriptService.Server.Services.LootService).AddMaterials(player, gains, "Debug")
 	end,
+	GivePickaxe = function(player, pickId)
+		-- v113: own + equip a pickaxe (no id = the best one)
+		require(ServerScriptService.Server.Services.MiningService).GivePickaxe(player, if type(pickId) == "string" then pickId else "VoidPick")
+	end,
 	BossLoot = function(player, bossId)
 		-- roll a night boss' rewards without killing it (v92)
 		require(ServerScriptService.Server.Services.LootService).BossReward(player, if type(bossId) == "string" then bossId else "RedKing", "Test Boss")

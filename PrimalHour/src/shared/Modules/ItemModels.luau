@@ -648,6 +648,244 @@ DEFS.LeviathanRailgun = {
 	end,
 }
 
+local function sparkleOn(p: BasePart, color: Color3, rate: number)
+	local e = Instance.new("ParticleEmitter")
+	e.Texture = "rbxasset://textures/particles/sparkles_main.dds"
+	e.Color = ColorSequence.new(color)
+	e.LightEmission = 1
+	e.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.25), NumberSequenceKeypoint.new(1, 0) })
+	e.Lifetime = NumberRange.new(0.5, 1)
+	e.Rate = rate
+	e.Speed = NumberRange.new(0.5, 1.5)
+	e.SpreadAngle = Vector2.new(180, 180)
+	e.Parent = p
+end
+
+-- Crystal weapons (v113, mining drops) ------------------------------------------------------------------
+local function shard(b: Builder, cf: CFrame, w: number, h: number, color: Color3, mat: Enum.Material?)
+	-- a small pointed crystal standing up along the local Y axis
+	b.Box(Vector3.new(w, h * 0.7, w), cf * CFrame.new(0, h * 0.35, 0), color, mat or Enum.Material.Glass, 0.15)
+	b.Wedge(Vector3.new(w, h * 0.3, w / 2), cf * CFrame.new(0, h * 0.85, -w / 4), color, mat or Enum.Material.Glass)
+	b.Wedge(Vector3.new(w, h * 0.3, w / 2), cf * CFrame.new(0, h * 0.85, w / 4) * CFrame.Angles(0, math.pi, 0), color, mat or Enum.Material.Glass)
+end
+
+DEFS.GeodeCarbine = {
+	Hold = "Rifle",
+	Muzzle = Vector3.new(0, 0.3, -2.9),
+	Foregrip = Vector3.new(0, -0.05, -1.0),
+	Build = function(b)
+		local rock = Color3.fromRGB(80, 74, 80)
+		local blue = Color3.fromRGB(80, 150, 255)
+		stock(b, Color3.fromRGB(70, 58, 50), Enum.Material.Wood)
+		pistolGrip(b, Color3.fromRGB(55, 45, 40))
+		b.Box(Vector3.new(0.36, 0.42, 1.5), at(0, 0.22, -0.45), Color3.fromRGB(65, 68, 78), STEELMAT, 0.1) -- receiver
+		b.Box(Vector3.new(0.32, 0.3, 1.1), at(0, 0.12, -1.55), rock, Enum.Material.Slate) -- stone handguard
+		b.Cyl(1.2, 0.16, at(0, 0.3, -2.25), GUNMETAL, STEELMAT, 0.1) -- barrel
+		b.Box(Vector3.new(0.16, 0.16, 0.5), at(0, 0.3, -2.75), blue, Enum.Material.Neon) -- crystal muzzle
+		-- the geode magazine: a cracked-open rock with blue crystals inside
+		b.Ball(Vector3.new(0.55, 0.75, 0.6), at(0, -0.32, -0.7), rock, Enum.Material.Slate)
+		b.Ball(Vector3.new(0.4, 0.55, 0.45), at(0.1, -0.3, -0.7), blue, Enum.Material.Neon)
+		for i = 0, 2 do
+			shard(b, at(-0.05 + i * 0.06, 0.42, -0.2 - i * 0.3) * CFrame.Angles(0, 0, (i - 1) * 0.3), 0.12, 0.4, blue)
+		end
+		b.Box(Vector3.new(0.38, 0.05, 1.3), at(0, 0.44, -0.45), blue, Enum.Material.Neon) -- glow seam
+	end,
+}
+
+DEFS.PrismScatter = {
+	Hold = "Rifle",
+	Muzzle = Vector3.new(0, 0.3, -2.7),
+	Foregrip = Vector3.new(0, 0.0, -1.0),
+	Build = function(b)
+		local purple = Color3.fromRGB(175, 90, 245)
+		stock(b, Color3.fromRGB(50, 40, 60))
+		pistolGrip(b, Color3.fromRGB(45, 35, 55))
+		b.Box(Vector3.new(0.44, 0.48, 1.4), at(0, 0.22, -0.4), Color3.fromRGB(70, 60, 85), STEELMAT, 0.12) -- receiver
+		-- wide prism barrel: a block of crystal with a rainbow core
+		b.Box(Vector3.new(0.5, 0.5, 1.4), at(0, 0.28, -1.7), purple, Enum.Material.Glass, 0.25)
+		local colors = { Color3.fromRGB(255, 90, 90), Color3.fromRGB(255, 200, 60), Color3.fromRGB(90, 255, 140), Color3.fromRGB(80, 170, 255) }
+		for i, c in colors do
+			b.Box(Vector3.new(0.08, 0.08, 1.3), at(-0.12 + (i - 1) * 0.08, 0.28, -1.7), c, Enum.Material.Neon)
+		end
+		b.Box(Vector3.new(0.62, 0.62, 0.2), at(0, 0.28, -2.45), Color3.fromRGB(70, 60, 85), STEELMAT, 0.12) -- muzzle frame
+		b.Box(Vector3.new(0.34, 0.3, 0.8), at(0, -0.08, -1.3), Color3.fromRGB(45, 35, 55)) -- pump
+		for i = 0, 3 do
+			shard(b, at(0, 0.48, -1.2 - i * 0.28) * CFrame.Angles(0, 0, (i % 2 - 0.5) * 0.5), 0.1, 0.35 + i * 0.05, purple)
+		end
+	end,
+}
+
+DEFS.SunstoneSaber = {
+	Hold = "Melee",
+	Muzzle = Vector3.new(0, 0, -3.6),
+	Build = function(b)
+		local gold = Color3.fromRGB(255, 195, 50)
+		local glow = Color3.fromRGB(255, 235, 140)
+		b.Cyl(1.0, 0.28, at(0, 0, 0.15), Color3.fromRGB(110, 60, 30), Enum.Material.Leather) -- grip
+		b.Ball(Vector3.new(0.42, 0.42, 0.42), at(0, 0, 0.72), gold, Enum.Material.Glass, 0.2) -- pommel gem
+		b.Box(Vector3.new(1.1, 0.22, 0.26), at(0, 0, -0.42), Color3.fromRGB(200, 150, 60), STEELMAT, 0.3) -- crossguard
+		for _, x in { -0.55, 0.55 } do
+			shard(b, at(x, 0, -0.42) * CFrame.Angles(0, 0, if x < 0 then math.rad(90) else math.rad(-90)), 0.14, 0.45, gold)
+		end
+		-- the blade: one long crystal, glowing from inside
+		b.Box(Vector3.new(0.12, 0.42, 2.7), at(0, 0, -1.95), gold, Enum.Material.Glass, 0.25)
+		b.Box(Vector3.new(0.06, 0.16, 2.6), at(0, 0, -1.9), glow, Enum.Material.Neon)
+		b.Wedge(Vector3.new(0.12, 0.42, 0.7), at(0, 0, -3.65) * CFrame.Angles(0, math.rad(180), 0), gold, Enum.Material.Glass)
+		local core = b.Ball(Vector3.new(0.3, 0.3, 0.3), at(0, 0, -0.62), glow, Enum.Material.Neon)
+		sparkleOn(core, glow, 5)
+	end,
+}
+
+DEFS.VoidheartRailgun = {
+	Hold = "Rifle",
+	Muzzle = Vector3.new(0, 0.32, -3.7),
+	Foregrip = Vector3.new(0, 0.02, -1.1),
+	Build = function(b)
+		local obsidian = Color3.fromRGB(28, 20, 36)
+		local void = Color3.fromRGB(255, 70, 180)
+		stock(b, obsidian, Enum.Material.Glass)
+		pistolGrip(b, Color3.fromRGB(40, 25, 45))
+		b.Box(Vector3.new(0.46, 0.52, 1.7), at(0, 0.24, -0.45), obsidian, Enum.Material.Glass, 0.2) -- receiver
+		b.Box(Vector3.new(0.48, 0.06, 1.5), at(0, 0.24, -0.45), void, Enum.Material.Neon) -- core line
+		-- twin obsidian rails with floating void rings between them
+		for _, x in { -0.16, 0.16 } do
+			b.Box(Vector3.new(0.1, 0.2, 2.2), at(x, 0.32, -2.45), obsidian, Enum.Material.Glass, 0.2)
+		end
+		for i = 0, 3 do
+			b.Cyl(0.08, 0.34, at(0, 0.32, -1.6 - i * 0.5), void, Enum.Material.Neon)
+		end
+		-- the voidcrystal heart in a cage on top
+		local heart = b.Ball(Vector3.new(0.42, 0.42, 0.42), at(0, 0.72, -0.5), void, Enum.Material.Neon)
+		for i = 0, 3 do
+			local a = i * math.pi / 2
+			b.Box(Vector3.new(0.05, 0.5, 0.05), at(math.cos(a) * 0.24, 0.72, -0.5 + math.sin(a) * 0.24), Color3.fromRGB(70, 60, 80), STEELMAT, 0.2)
+		end
+		sparkleOn(heart, void, 6)
+		for i = 0, 2 do
+			shard(b, at(0, 0.5, -1.2 - i * 0.4) * CFrame.Angles(0, 0, (i - 1) * 0.35), 0.12, 0.45, obsidian)
+		end
+		b.Box(Vector3.new(0.28, 0.65, 0.38), at(0, -0.3, -0.75) * CFrame.Angles(math.rad(10), 0, 0), void, Enum.Material.Neon) -- crystal cell
+		b.Ball(Vector3.new(0.3, 0.3, 0.3), at(0, 0.32, -3.55), void, Enum.Material.Neon) -- muzzle orb
+	end,
+}
+
+-- Pickaxes (v113, Config.Mining): held in the right fist, the haft runs out along -Z and the head
+-- crosses it at the far end (points up and down along Y, curving back toward the hands like a real
+-- pick). Muzzle = the centre of the head (chips and sparks fly from there).
+local function pickPoint(b: Builder, z: number, side: number, len: number, color: Color3, mat: Enum.Material, tip: Color3?, tipMat: Enum.Material?)
+	-- three segments, each bent a little further back toward the grip, then a sharp tip
+	local y, zz, ang = 0.3 * side, z, 0
+	local thick = 0.36
+	for k = 1, 3 do
+		local seg = len / 3
+		ang += math.rad(11) * k
+		local cf = at(0, y + side * seg / 2 * math.cos(ang), zz + seg / 2 * math.sin(ang)) * CFrame.Angles(side * ang, 0, 0)
+		b.Box(Vector3.new(thick * 0.9, seg + 0.04, thick), cf, color, mat, if mat == STEELMAT then 0.1 else 0)
+		y += side * seg * math.cos(ang)
+		zz += seg * math.sin(ang)
+		thick *= 0.82
+	end
+	local tipCf = at(0, y + side * 0.22, zz + 0.05) * CFrame.Angles(side * (ang + math.rad(10)), 0, 0) * (if side > 0 then CFrame.identity else CFrame.Angles(math.pi, 0, 0))
+	b.Wedge(Vector3.new(thick * 0.9, 0.46, thick), tipCf * CFrame.new(0, 0, -thick * 0.25) , tip or color, tipMat or mat)
+	b.Wedge(Vector3.new(thick * 0.9, 0.46, thick), tipCf * CFrame.new(0, 0, thick * 0.25) * CFrame.Angles(0, math.pi, 0), tip or color, tipMat or mat)
+end
+
+local PICK_Z = -2.85
+local function pickHaft(b: Builder, color: Color3, mat: Enum.Material, grip: Color3, gripMat: Enum.Material)
+	b.Cyl(3.4, 0.26, at(0, 0, -1.25), color, mat) -- haft
+	b.Cyl(1.1, 0.31, at(0, 0, 0.05), grip, gripMat) -- grip wrap
+	b.Cyl(0.12, 0.34, at(0, 0, 0.62), Color3.fromRGB(40, 30, 24), Enum.Material.Wood) -- butt knob
+	for i = 0, 3 do
+		b.Cyl(0.04, 0.33, at(0, 0, -0.4 + i * 0.28), Color3.fromRGB(30, 24, 20), Enum.Material.Fabric) -- wrap ridges
+	end
+end
+
+DEFS.StonePick = {
+	Hold = "Gadget",
+	Muzzle = Vector3.new(0, -1.5, PICK_Z + 0.35), -- the striking tip
+	Build = function(b)
+		local stick = Color3.fromRGB(120, 86, 52)
+		b.Cyl(3.4, 0.28, at(0, 0, -1.25) * CFrame.Angles(0, math.rad(2), 0), stick, Enum.Material.Wood)
+		b.Cyl(1.0, 0.32, at(0, 0, 0.05), Color3.fromRGB(150, 120, 80), Enum.Material.Fabric)
+		b.Box(Vector3.new(0.12, 0.25, 0.12), at(0.12, 0.1, -1.6) * CFrame.Angles(0, 0, 0.5), stick, Enum.Material.Wood) -- twig stub
+		-- a chipped flint head lashed on with rope
+		local rock = Color3.fromRGB(118, 112, 108)
+		b.Box(Vector3.new(0.5, 0.9, 0.62), at(0, 0, PICK_Z), rock, Enum.Material.Slate)
+		b.Wedge(Vector3.new(0.44, 0.85, 0.5), at(0, 0.85, PICK_Z + 0.06), rock, Enum.Material.Slate)
+		b.Wedge(Vector3.new(0.44, 0.7, 0.5), at(0, -0.78, PICK_Z + 0.06) * CFrame.Angles(math.pi, 0, 0), rock, Enum.Material.Slate)
+		for i = -1, 1 do
+			b.Box(Vector3.new(0.56, 0.09, 0.68), at(0, i * 0.22, PICK_Z) * CFrame.Angles(0, 0, i * 0.3), Color3.fromRGB(200, 175, 120), Enum.Material.Fabric) -- lashing
+		end
+	end,
+}
+
+DEFS.IronPick = {
+	Hold = "Gadget",
+	Muzzle = Vector3.new(0, -1.5, PICK_Z + 0.35), -- the striking tip
+	Build = function(b)
+		pickHaft(b, Color3.fromRGB(150, 105, 62), Enum.Material.Wood, Color3.fromRGB(90, 55, 35), Enum.Material.Leather)
+		b.Box(Vector3.new(0.46, 0.7, 0.62), at(0, 0, PICK_Z), Color3.fromRGB(95, 98, 104), STEELMAT, 0.1) -- eye collar
+		b.Cyl(0.16, 0.36, at(0, 0, PICK_Z + 0.42), Color3.fromRGB(95, 98, 104), STEELMAT, 0.1) -- wedge ring
+		pickPoint(b, PICK_Z, 1, 1.2, Color3.fromRGB(175, 180, 188), STEELMAT)
+		pickPoint(b, PICK_Z, -1, 1.5, Color3.fromRGB(175, 180, 188), STEELMAT)
+		b.Box(Vector3.new(0.48, 0.12, 0.5), at(0, 0.3, PICK_Z), Color3.fromRGB(60, 62, 66), STEELMAT) -- rivet band
+	end,
+}
+
+local function crystalPick(haft: Color3, haftMat: Enum.Material, grip: Color3, collar: Color3, metal: Color3, gem: Color3, glow: Color3, sparkle: number?)
+	return {
+		Hold = "Gadget",
+		Muzzle = Vector3.new(0, -1.5, PICK_Z + 0.35), -- the striking tip
+		Build = function(b)
+			pickHaft(b, haft, haftMat, grip, Enum.Material.Leather)
+			for i = 0, 2 do
+				b.Cyl(0.06, 0.3, at(0, 0, -1.0 - i * 0.55), collar, STEELMAT, 0.2) -- bands up the haft
+			end
+			b.Box(Vector3.new(0.5, 0.78, 0.66), at(0, 0, PICK_Z), collar, STEELMAT, 0.15)
+			pickPoint(b, PICK_Z, 1, 1.25, metal, STEELMAT, gem, Enum.Material.Glass)
+			pickPoint(b, PICK_Z, -1, 1.55, metal, STEELMAT, gem, Enum.Material.Glass)
+			-- crystal edge along the front of the head + a gem set in the collar
+			b.Box(Vector3.new(0.14, 2.0, 0.14), at(0, 0.1, PICK_Z - 0.36), glow, Enum.Material.Neon)
+			local core = b.Ball(Vector3.new(0.42, 0.42, 0.42), at(0.24, 0, PICK_Z), gem, Enum.Material.Glass, 0.2)
+			b.Ball(Vector3.new(0.24, 0.24, 0.24), at(0.27, 0, PICK_Z), glow, Enum.Material.Neon)
+			b.Ball(Vector3.new(0.42, 0.42, 0.42), at(-0.24, 0, PICK_Z), gem, Enum.Material.Glass, 0.2)
+			if sparkle then
+				sparkleOn(core, glow, sparkle)
+			end
+		end,
+	}
+end
+
+DEFS.SapphirePick = crystalPick(Color3.fromRGB(60, 48, 40), Enum.Material.Wood, Color3.fromRGB(35, 45, 80), Color3.fromRGB(70, 80, 110), Color3.fromRGB(150, 165, 190), Color3.fromRGB(60, 120, 255), Color3.fromRGB(120, 180, 255))
+DEFS.AmethystPick = crystalPick(Color3.fromRGB(45, 32, 55), Enum.Material.Wood, Color3.fromRGB(60, 30, 80), Color3.fromRGB(90, 70, 110), Color3.fromRGB(150, 120, 175), Color3.fromRGB(170, 80, 245), Color3.fromRGB(215, 145, 255), 3)
+DEFS.SunstonePick = crystalPick(Color3.fromRGB(200, 150, 60), Enum.Material.Wood, Color3.fromRGB(110, 60, 30), Color3.fromRGB(210, 160, 60), Color3.fromRGB(240, 200, 100), Color3.fromRGB(255, 190, 40), Color3.fromRGB(255, 235, 140), 6)
+
+DEFS.VoidPick = {
+	Hold = "Gadget",
+	Muzzle = Vector3.new(0, -1.5, PICK_Z + 0.35), -- the striking tip
+	Build = function(b)
+		local obsidian = Color3.fromRGB(28, 20, 36)
+		local void = Color3.fromRGB(255, 70, 180)
+		pickHaft(b, obsidian, Enum.Material.Glass, Color3.fromRGB(50, 20, 50), Enum.Material.Leather)
+		b.Box(Vector3.new(0.06, 0.06, 2.4), at(0.13, 0, -1.6), void, Enum.Material.Neon) -- glowing veins
+		b.Box(Vector3.new(0.06, 0.06, 2.4), at(-0.13, 0, -1.6), void, Enum.Material.Neon)
+		b.Box(Vector3.new(0.55, 0.85, 0.7), at(0, 0, PICK_Z), obsidian, Enum.Material.Glass, 0.2)
+		pickPoint(b, PICK_Z, 1, 1.4, obsidian, Enum.Material.Glass, void, Enum.Material.Neon)
+		pickPoint(b, PICK_Z, -1, 1.75, obsidian, Enum.Material.Glass, void, Enum.Material.Neon)
+		-- jagged void shards sticking out of the collar
+		for i, a in { -0.6, 0.5, 2.6 } do
+			b.Wedge(Vector3.new(0.12, 0.55, 0.3), at(0, math.sin(a) * 0.3, PICK_Z + math.cos(a) * 0.45) * CFrame.Angles(a, 0, 0), if i == 2 then void else obsidian, if i == 2 then Enum.Material.Neon else Enum.Material.Glass)
+		end
+		local core = b.Ball(Vector3.new(0.5, 0.5, 0.5), at(0, 0, PICK_Z - 0.38), void, Enum.Material.Neon)
+		sparkleOn(core, void, 8)
+		local l = Instance.new("PointLight")
+		l.Color = void
+		l.Range = 8
+		l.Brightness = 1
+		l.Parent = core
+	end,
+}
+
 -- Fishing rods (v107): held in the right fist, pole runs out along -Z. Muzzle = the rod tip (the line
 -- starts there).
 local function fishingRod(pole: Color3, poleMat: Enum.Material, grip: Color3, reel: Color3, accent: Color3?, accentMat: Enum.Material?)

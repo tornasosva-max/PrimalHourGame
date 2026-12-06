@@ -230,6 +230,26 @@ local function decorateBody(ctx: Ctx, body: BasePart, len: number, h: number, w:
 			end
 		end
 	end
+	if L.Crystals then
+		-- v113 Crystalback Geodon: a ridge of glowing gem spikes down the back, tilting out to the sides
+		local gems = { L.Accent, Color3.fromRGB(90, 150, 255), Color3.fromRGB(255, 120, 210) }
+		for i = -2, 2 do
+			for _, side in { -1, 0, 1 } do
+				if side == 0 or (i ~= -2 and i ~= 2) then
+					local tall = h * (if side == 0 then 0.9 else 0.6) * (1 - math.abs(i) * 0.15)
+					local gem = part(ctx, "Crystal", Vector3.new(w * 0.16, tall, w * 0.16),
+						body.CFrame * CFrame.new(side * w * 0.3, h * 0.5 + tall * 0.4, i * len * 0.17) * CFrame.Angles(math.rad(i * 6), 0, side * math.rad(-28)) * CFrame.Angles(0, math.rad(45), 0),
+						gems[(i + side + 6) % 3 + 1], "Body", { Material = Enum.Material.Neon, Transparency = 0.1 })
+					weld(body, gem)
+				end
+			end
+		end
+		local light = Instance.new("PointLight")
+		light.Color = L.Accent
+		light.Range = math.max(14, len * 1.6)
+		light.Brightness = 1.6
+		light.Parent = body
+	end
 	if L.GlowCracks then
 		for i = 1, 5 do
 			local crack = part(ctx, "GlowCrack", Vector3.new(w * 1.01, h * 0.05, len * 0.04), body.CFrame * CFrame.new(0, h * (i / 6 - 0.4), (i - 3) * len * 0.12) * CFrame.Angles(0.3, 0, 0.2), L.Accent, "Body", { Material = Enum.Material.Neon })

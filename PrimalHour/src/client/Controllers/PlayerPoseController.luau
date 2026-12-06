@@ -77,30 +77,67 @@ end
 
 -- Keyframes -----------------------------------------------------------------------------------------
 
-local MINE_RAISED: Pose = {
-	Root = CFrame.new(0, -0.1, 0),
-	Waist = A(0.3, 0.15),
-	Neck = A(-0.05),
-	RS = A(2.85, 0, -0.12), LS = A(2.7, 0, 0.22),
-	RE = A(0.35), LE = A(0.5),
-	RH = A(0.15), LH = A(-0.1), RK = A(-0.2), LK = A(-0.15),
+-- Mining (v113): a real miner's swing. Feet planted wide with the left foot forward; the pick is
+-- cocked high over the right shoulder with the body twisted back, eyes on the vein. Every strike
+-- (MineSwingAt) whips it down: hips drop, knees bend, the back rounds and the twist unwinds into the
+-- blow; the pick bites, shudders, bounces up a little, then the miner heaves it back over the
+-- shoulder for the next one. A missed strike glances off to the side.
+local MINE_READY: Pose = {
+	Root = CFrame.new(0, -0.22, 0) * A(0, 0.22, 0),
+	Waist = A(0.32, -0.42, -0.06),
+	Neck = A(0.05, 0.38),
+	RS = A(2.95, 0, -0.42), RE = A(0.75), RW = A(-0.35),
+	LS = A(2.55, 0, 0.62), LE = A(1.05), LW = A(-0.2),
+	RH = A(-0.2, 0, 0.1), RK = A(-0.3),
+	LH = A(0.5, 0, -0.1), LK = A(-0.55),
 }
-local MINE_STRIKE: Pose = {
-	Root = CFrame.new(0, -0.45, 0),
-	Waist = A(-0.55, 0.05),
-	Neck = A(0.25),
-	RS = A(0.85, 0, -0.15), LS = A(0.8, 0, 0.3),
-	RE = A(0.25), LE = A(0.45),
-	RH = A(0.55), LH = A(0.2), RK = A(-0.75), LK = A(-0.5),
+local MINE_HIT: Pose = {
+	Root = CFrame.new(0, -0.72, 0) * A(0, -0.12, 0),
+	Waist = A(-0.72, 0.22, 0.04),
+	Neck = A(0.42, -0.12),
+	RS = A(0.62, 0, -0.12), RE = A(0.12), RW = A(0.42),
+	LS = A(0.72, 0, 0.42), LE = A(0.3), LW = A(0.2),
+	RH = A(0.55, 0, 0.12), RK = A(-1.0),
+	LH = A(0.95, 0, -0.12), LK = A(-1.15),
 }
-local MINE_CYCLE = 0.95
-local MINE_IMPACT = 0.58
-local MINE_FRAMES = {
-	{ 0, MINE_STRIKE },
-	{ 0.42, MINE_RAISED }, -- slow wind-up
-	{ 0.5, MINE_RAISED },
-	{ MINE_IMPACT, MINE_STRIKE }, -- fast strike
-	{ MINE_CYCLE, MINE_STRIKE },
+local MINE_GLANCE: Pose = { -- a missed strike skids off to the left
+	Root = CFrame.new(0, -0.55, 0) * A(0, -0.35, 0),
+	Waist = A(-0.5, 0.45, 0.15),
+	Neck = A(0.3, -0.3),
+	RS = A(0.9, 0, 0.25), RE = A(0.2), RW = A(0.2),
+	LS = A(0.85, 0, 0.75), LE = A(0.35), LW = A(0.1),
+	RH = A(0.45, 0, 0.12), RK = A(-0.85),
+	LH = A(0.8, 0, -0.12), LK = A(-1.0),
+}
+local MINE_RECOIL: Pose = {
+	Root = CFrame.new(0, -0.6, 0) * A(0, -0.05, 0),
+	Waist = A(-0.45, 0.1),
+	Neck = A(0.3, -0.05),
+	RS = A(1.25, 0, -0.18), RE = A(0.35), RW = A(0.2),
+	LS = A(1.2, 0, 0.45), LE = A(0.55), LW = A(0.1),
+	RH = A(0.45, 0, 0.12), RK = A(-0.85),
+	LH = A(0.85, 0, -0.12), LK = A(-1.0),
+}
+local MINE_IMPACT = 0.1 -- seconds from the click to the pick biting the rock
+local MINE_RECOVER = 0.85 -- back at the ready
+local function mineFrames(glance: boolean)
+	local hit = if glance then MINE_GLANCE else MINE_HIT
+	return {
+		{ 0, MINE_READY },
+		{ MINE_IMPACT, hit }, -- the downswing
+		{ 0.18, hit }, -- the bite
+		{ 0.34, MINE_RECOIL }, -- bounce
+		{ 0.5, MINE_RECOIL },
+		{ MINE_RECOVER, MINE_READY }, -- heave it back over the shoulder
+	}
+end
+local MINE_FRAMES = mineFrames(false)
+local MINE_FRAMES_GLANCE = mineFrames(true)
+local MINE_CYCLE = 1.05 -- (hold-to-mine loop, no minigame)
+
+local MINE_ORE_COLORS = {
+	Ironstone = Color3.fromRGB(190, 130, 100), Jade = Color3.fromRGB(80, 220, 140), Sapphire = Color3.fromRGB(70, 130, 255),
+	Amethyst = Color3.fromRGB(180, 90, 250), Sunstone = Color3.fromRGB(255, 200, 60), Voidcrystal = Color3.fromRGB(255, 80, 190),
 }
 
 local DIG_READY: Pose = {
@@ -951,7 +988,11 @@ local function update(character: Model, dt: number)
 	local actionT = workspace:GetServerTimeNow() - (character:GetAttribute("ActionAt") or 0)
 	local actionItem = character:GetAttribute("ActionItem")
 	local toolKind = nil
-	if active and (mode == "Mining" or mode == "Digging") then
+	if active and mode == "Mining" then
+		-- v113: the real pickaxe model (Config.Mining); amber deposits use the iron one
+		local pick = character:GetAttribute("MinePick")
+		toolKind = "Item:" .. (if type(pick) == "string" and pick ~= "" and character:GetAttribute("MineOre") then pick else "IronPick")
+	elseif active and mode == "Digging" then
 		toolKind = mode
 	elseif active and mode == "Fishing" then
 		local rod = character:GetAttribute("FishRod")
@@ -1010,31 +1051,86 @@ local function update(character: Model, dt: number)
 	local m = rig.Mode
 	if m == "Mining" then
 		local prev = rig.Clock
+		local glance = false
 		if character:GetAttribute("MineClick") then
-			-- click minigame: hold the pick raised, and each click (MineSwingAt) is one fast swing
-			local since = workspace:GetServerTimeNow() - (character:GetAttribute("MineSwingAt") or -10)
-			if since < 0.1 then
-				rig.Clock = 0.5 + since / 0.1 * 0.08
-			elseif since < 0.35 then
-				rig.Clock = 0.6
-			elseif since < 0.75 then
-				rig.Clock = (since - 0.35) / 0.4 * 0.42
-				prev = rig.Clock -- (wrapping back to the wind-up isn't another impact)
+			-- strike minigame: wait at the ready, every strike (MineSwingAt) is one full swing
+			-- (your own client swings at once and the server confirms a moment later: that's one swing)
+			local swingAt = character:GetAttribute("MineSwingAt") or -10
+			local r = rig :: any
+			if r.SwingAt and swingAt > r.SwingAt and swingAt - r.SwingAt < 0.3 then
+				swingAt = r.SwingAt
 			else
-				rig.Clock = 0.45
-				prev = rig.Clock
+				r.SwingAt = swingAt
 			end
+			local since = workspace:GetServerTimeNow() - swingAt
+			rig.Clock = math.clamp(since, 0, MINE_RECOVER)
+			if since < prev then
+				prev = -1 -- a new swing started
+			end
+			glance = character:GetAttribute("MineQuality") == "Miss"
 		else
+			-- holding the prompt: swing again and again
 			rig.Clock = (rig.Clock + dt) % MINE_CYCLE
+			if rig.Clock < prev then
+				prev = -1
+			end
 		end
-		pose = sample(MINE_FRAMES, rig.Clock)
-		-- the pick bites: amber chips and sparks
+		pose = sample(if glance then MINE_FRAMES_GLANCE else MINE_FRAMES, math.min(rig.Clock, MINE_RECOVER))
+		local t = rig.Clock
+		if t >= MINE_RECOVER - 0.01 then
+			-- at the ready: breathing, re-gripping, eyes on the vein
+			local b = math.sin(clock * 2.1)
+			pose = table.clone(pose)
+			pose.Waist = (pose.Waist :: CFrame) * A(b * 0.035, math.sin(clock * 0.9) * 0.03)
+			pose.RS = (pose.RS :: CFrame) * A(b * 0.04)
+			pose.LS = (pose.LS :: CFrame) * A(b * 0.04)
+			pose.Neck = (pose.Neck :: CFrame) * A(-b * 0.02)
+		elseif t > MINE_IMPACT and t < 0.4 then
+			-- the haft shudders in the hands after the bite
+			local k = math.exp(-(t - MINE_IMPACT) * 16) * math.sin((t - MINE_IMPACT) * 95) * (if glance then 0.05 else 0.09)
+			pose = table.clone(pose)
+			pose.RS = (pose.RS :: CFrame) * A(k)
+			pose.LS = (pose.LS :: CFrame) * A(k * 0.8)
+			pose.Waist = (pose.Waist :: CFrame) * A(k * 0.3)
+		end
+		-- the pick bites: sparks, chips of rock and crystal, dust, a flash and a camera jolt
 		if active and prev < MINE_IMPACT and rig.Clock >= MINE_IMPACT and rig.Tool then
-			local head = rig.Tool:FindFirstChild("Head") :: BasePart?
-			if head then
-				require(script.Parent.SfxController).Fx("PickaxeHit", head.Position, 1, 0.92 + math.random() * 0.16, 90)
-				burst(head.Position, Color3.fromRGB(255, 160, 40), 6, 18, Enum.Material.Neon)
-				burst(head.Position, Color3.fromRGB(110, 90, 70), 4, 12, Enum.Material.Slate)
+			local tip = rig.Tool.PrimaryPart and rig.Tool.PrimaryPart:FindFirstChild("Muzzle") :: Attachment?
+			local at = if tip then tip.WorldPosition else rig.Tool:GetPivot().Position
+			local quality = character:GetAttribute("MineQuality")
+			local oreColor = MINE_ORE_COLORS[character:GetAttribute("MineOre") or ""] or Color3.fromRGB(255, 160, 40)
+			local perfect = quality == "Perfect"
+			local Sfx = require(script.Parent.SfxController)
+			Sfx.Fx("PickaxeHit", at, if perfect then 1.15 else 0.9, (if glance then 1.35 elseif perfect then 0.85 else 1) + math.random() * 0.1, 90)
+			burst(at, Color3.fromRGB(255, 220, 140), if perfect then 12 else (if glance then 5 else 7), if perfect then 26 else 18, Enum.Material.Neon)
+			if not glance then
+				burst(at, oreColor, if perfect then 8 else 5, 16, Enum.Material.Glass)
+				burst(at, Color3.fromRGB(95, 88, 92), 5, 11, Enum.Material.Slate)
+			end
+			local cam = workspace.CurrentCamera
+			if cam and (cam.CFrame.Position - at).Magnitude < 120 then
+				local dust = Instance.new("Part")
+				dust.Shape = Enum.PartType.Ball
+				dust.Anchored = true
+				dust.CanCollide = false
+				dust.CanQuery = false
+				dust.CanTouch = false
+				dust.Material = Enum.Material.SmoothPlastic
+				dust.Color = Color3.fromRGB(150, 140, 135)
+				dust.Transparency = 0.55
+				dust.Size = Vector3.one * 1.2
+				dust.CFrame = CFrame.new(at)
+				dust.Parent = cam
+				game:GetService("TweenService"):Create(dust, TweenInfo.new(0.6, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), { Size = Vector3.one * (if perfect then 6 else 4), Transparency = 1, CFrame = CFrame.new(at + Vector3.new(0, 1.2, 0)) }):Play()
+				Debris:AddItem(dust, 0.65)
+				local flash = Instance.new("PointLight")
+				flash.Color = if perfect then oreColor else Color3.fromRGB(255, 200, 120)
+				flash.Range = if perfect then 18 else 10
+				flash.Brightness = if perfect then 4 else 2
+				flash.Parent = dust
+			end
+			if character == Players.LocalPlayer.Character then
+				require(script.Parent.CameraShake).AddTrauma(if perfect then 0.38 elseif glance then 0.12 else 0.24)
 			end
 		end
 	elseif m == "Digging" then

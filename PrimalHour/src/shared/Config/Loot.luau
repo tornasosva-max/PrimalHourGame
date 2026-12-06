@@ -44,12 +44,22 @@ Loot.Materials = {
 	MoltenScale = { Name = "Molten Scale", Rarity = "Uncommon", Fishing = true, Color = Color3.fromRGB(255, 120, 40), Desc = "Still glowing. Fish it up from the lava." },
 	MagmaPearl = { Name = "Magma Pearl", Rarity = "Epic", Fishing = true, Color = Color3.fromRGB(255, 90, 30), Desc = "A burning pearl from deep in the lava." },
 	LeviathanScale = { Name = "Leviathan Scale", Rarity = "Legendary", Fishing = true, Color = Color3.fromRGB(60, 200, 220), Desc = "From something HUGE down there. Very rare." },
+
+	-- mining materials (v113, Config.Mining): mined from ore veins in the Deep Mines. Craft pickaxes,
+	-- crystal weapons, mining armour and kits at the Pickaxe Stand, or sell them there.
+	IronOre = { Name = "Iron Ore", Rarity = "Common", Mining = true, Color = Color3.fromRGB(190, 130, 100), Desc = "Rusty chunks from Ironstone veins." },
+	JadeShard = { Name = "Jade Shard", Rarity = "Uncommon", Mining = true, Color = Color3.fromRGB(70, 200, 120), Desc = "Green crystal from Jade veins." },
+	Sapphire = { Name = "Sapphire", Rarity = "Rare", Mining = true, Color = Color3.fromRGB(60, 120, 255), Desc = "Deep blue gem. Needs an Iron Pickaxe or better." },
+	Amethyst = { Name = "Amethyst", Rarity = "Epic", Mining = true, Color = Color3.fromRGB(170, 80, 245), Desc = "Purple geode crystal from deep in the mines." },
+	Sunstone = { Name = "Sunstone", Rarity = "Legendary", Mining = true, Color = Color3.fromRGB(255, 190, 40), Desc = "Warm as the sun. Found near the bottom of the mines." },
+	VoidCrystal = { Name = "Void Crystal", Rarity = "Mythic", Mining = true, Color = Color3.fromRGB(255, 70, 180), Desc = "The rarest thing in the valley. Only the deepest caves have it." },
 }
 
 -- Display order in the inventory
 Loot.MaterialOrder = {
 	"Scrap", "Hide", "Bone", "Scales", "AncientResin", "ApexTooth",
 	"FishBone", "ShimmerScale", "RiverPearl", "MoltenScale", "MagmaPearl", "LeviathanScale",
+	"IronOre", "JadeShard", "Sapphire", "Amethyst", "Sunstone", "VoidCrystal",
 	"KingFang", "ColossusPlate", "EmberScale", "ShadowPelt", "LureCrystal", "IronShell", "MagmaHorn", "WraithVeil",
 	"PrimalCore",
 }
@@ -183,6 +193,38 @@ Loot.Armor = {
 		Color = Color3.fromRGB(25, 90, 110), Trim = Color3.fromRGB(60, 230, 220), Material = Enum.Material.Metal,
 	},
 
+	-- mining armour (v113): made from ore (Config.Mining). Mine instead of hunting!
+	IroncladVest = {
+		Name = "Ironclad Vest", Tier = "Mining", Rarity = "Uncommon", HP = 26, DR = 0.01,
+		Cost = { IronOre = 22, Hide = 4, Credits = 6000 },
+		Desc = "Iron plates riveted to a miner's vest.",
+		Color = Color3.fromRGB(110, 100, 95), Trim = Color3.fromRGB(190, 130, 100), Material = Enum.Material.CorrodedMetal,
+	},
+	JadeguardPlate = {
+		Name = "Jadeguard Plate", Tier = "Mining", Rarity = "Rare", HP = 38, DR = 0.02,
+		Cost = { JadeShard = 20, IronOre = 16, Sapphire = 3, Credits = 14000 },
+		Desc = "Polished jade over iron. Light and tough.",
+		Color = Color3.fromRGB(50, 140, 90), Trim = Color3.fromRGB(200, 240, 210), Material = Enum.Material.Marble,
+	},
+	GeodeCuirass = {
+		Name = "Geode Cuirass", Tier = "Mining", Rarity = "Epic", HP = 50, DR = 0.035,
+		Cost = { Amethyst = 10, Sapphire = 10, IronOre = 24, Credits = 30000 },
+		Desc = "Cracked-open geodes set in steel. It sparkles.",
+		Color = Color3.fromRGB(70, 55, 95), Trim = Color3.fromRGB(205, 130, 255), Material = Enum.Material.Glass,
+	},
+	SunforgedMail = {
+		Name = "Sunforged Mail", Tier = "Mining", Rarity = "Legendary", HP = 64, DR = 0.05,
+		Cost = { Sunstone = 8, Amethyst = 10, JadeShard = 24, Credits = 48000 },
+		Desc = "Glowing golden plates forged with Sunstone.",
+		Color = Color3.fromRGB(150, 100, 40), Trim = Color3.fromRGB(255, 225, 120), Material = Enum.Material.Metal,
+	},
+	VoidcrystalAegis = {
+		Name = "Voidcrystal Aegis", Tier = "Mining", Rarity = "Mythic", HP = 80, DR = 0.07,
+		Cost = { VoidCrystal = 8, Sunstone = 10, Amethyst = 14, Credits = 95000 },
+		Desc = "Black crystal that drinks the light. The best armour a miner can make.",
+		Color = Color3.fromRGB(30, 20, 40), Trim = Color3.fromRGB(255, 70, 180), Material = Enum.Material.Glass,
+	},
+
 	-- boss armour: each needs its boss' material
 	KingsMantle = { Name = "King's Mantle", Tier = "Boss", Boss = "RedKing", Rarity = "Legendary", HP = 60, DR = 0.05,
 		Cost = { KingFang = 6, Scales = 20, ApexTooth = 3, Credits = 40000 }, Desc = "Crimson plate lined with the Red King's fangs.",
@@ -220,6 +262,7 @@ Loot.Armor = {
 Loot.ArmorOrder = {
 	"HideVest", "BonePlate", "ScaleMail", "ApexHarness",
 	"TidescaleVest", "MagmafinPlate", "LeviathanScalemail",
+	"IroncladVest", "JadeguardPlate", "GeodeCuirass", "SunforgedMail", "VoidcrystalAegis",
 	"KingsMantle", "ColossusBulwark", "CinderMail", "ShadowWeave", "AbyssCarapace", "IronAegis", "WarlordPlate", "WraithShroud",
 	"PrimalWarplate",
 }

@@ -19,6 +19,7 @@ local DinosConfig = require(Shared.Config.Dinos)
 local SpawnTables = require(Shared.Config.SpawnTables)
 local BiomesConfig = require(Shared.Config.Biomes)
 local DayNightConfig = require(Shared.Config.DayNight)
+local Mining = require(Shared.Config.Mining)
 local WorldShape = require(Shared.Modules.WorldShape)
 local DinoBuilder = require(Shared.Modules.DinoBuilder)
 local Net = require(Shared.Modules.Net)
@@ -99,6 +100,14 @@ local function groundY(x: number, z: number): number
 	groundParams.FilterDescendantsInstances = { workspace.Terrain }
 	local hit = workspace:Raycast(Vector3.new(x, 600, z), Vector3.new(0, -800, 0), groundParams)
 	return if hit then hit.Position.Y else WorldShape.Height(x, z)
+end
+
+-- v113 cave dinos: the floor just under a point inside the Deep Mines (the mountain is above them,
+-- so the usual sky-down ray would land on the summit).
+local function caveGround(x: number, z: number, fromY: number): number?
+	groundParams.FilterDescendantsInstances = { workspace.Terrain }
+	local hit = workspace:Raycast(Vector3.new(x, fromY + 8, z), Vector3.new(0, -40, 0), groundParams)
+	return if hit then hit.Position.Y else nil
 end
 
 local function isWater(x: number, z: number): boolean
@@ -248,6 +257,11 @@ local function setState(d: Dino, state: string)
 end
 
 local function hoverY(d: Dino, x: number, z: number): number
+	if d.Def.Cave then
+		local hip = d.Model:GetAttribute("HipHeight") or 3
+		local here = d.Root.Position.Y - hip
+		return (caveGround(x, z, here + 3) or here) + hip
+	end
 	local g = groundY(x, z)
 	if d.Def.Aquatic then
 		local water = WorldShape.WaterLevel(x, z, WorldShape.Height(x, z))
@@ -336,9 +350,14 @@ local function steer(d: Dino, dir: Vector3, len: number): Vector3?
 	local pos = d.Root.Position
 	local hip = d.Model:GetAttribute("HipHeight") or 3
 	local radius = bodyRadius(d) * 0.8
-	local ground = WorldShape.Height(pos.X, pos.Z)
+	local cave = d.Def.Cave == true
+	local ground = if cave then pos.Y - hip else WorldShape.Height(pos.X, pos.Z)
 	local origin = Vector3.new(pos.X, math.max(ground + math.clamp(hip * 0.45, 1.6, 9), pos.Y - hip + 1.6), pos.Z)
-	obstacleParams.FilterDescendantsInstances = worldFolders()
+	local filter = worldFolders()
+	if cave then
+		table.insert(filter, workspace.Terrain) -- the maze walls are terrain
+	end
+	obstacleParams.FilterDescendantsInstances = filter
 	local reach = radius + len + 1
 	local side = d.AvoidSide or 1
 	for _, deg in { 0, 30, -30, 60, -60, 95, -95, 135, -135 } do
@@ -347,7 +366,7 @@ local function steer(d: Dino, dir: Vector3, len: number): Vector3?
 		local v = Vector3.new(dir.X * c - dir.Z * s, 0, dir.X * s + dir.Z * c)
 		local hit = workspace:Raycast(origin, v * reach, obstacleParams)
 		-- low walls/rocks a big dino can step over don't count
-		if hit and hit.Instance and (hit.Instance.Position.Y + hit.Instance.Size.Y * 0.5) < ground + hip * 0.35 then
+		if hit and hit.Instance and hit.Instance ~= workspace.Terrain and (hit.Instance.Position.Y + hit.Instance.Size.Y * 0.5) < ground + hip * 0.35 then
 			hit = nil
 		end
 		if not hit then
@@ -412,7 +431,9 @@ local function moveTo(d: Dino, goal: Vector3, speed: number): number
 		if (flat(target) - flat(pos)).Magnitude < 6 then
 			d.PathIndex += 1
 		end
-	elseif not routed and not d.Def.Flyer and (flat(goal) - flat(pos)).Magnitude > 40 and needsPath(pos, goal) then
+	elseif not routed and d.Def.Cave and (flat(goal) - flat(pos)).Magnitude > 10 and not lineOfSight(pos, goal + Vector3.new(0, 2, 0)) then
+		computePath(d, goal) -- round the maze corners
+	elseif not routed and not d.Def.Flyer and not d.Def.Cave and (flat(goal) - flat(pos)).Magnitude > 40 and needsPath(pos, goal) then
 		computePath(d, goal)
 	end
 	local to = flat(target) - flat(pos)
@@ -444,7 +465,7 @@ local function moveTo(d: Dino, goal: Vector3, speed: number): number
 	local step = dir * math.min(to.Magnitude, speed * 0.6)
 	local nextPos = pos + step
 	-- Land dinos avoid water; aquatic dinos stay in it.
-	if not d.Def.Flyer then
+	if not d.Def.Flyer and not d.Def.Cave then
 		local wet = isWater(nextPos.X, nextPos.Z)
 		if (d.Def.Aquatic and not wet and not d.Target) or (not d.Def.Aquatic and wet and d.State ~= "Attack") then
 			d.Goal = nil
@@ -891,6 +912,17 @@ end
 
 -- Behaviours -------------------------------------------------------------------------------------------
 local function wander(d: Dino)
+	if d.Def.Cave and (not d.Goal or (flat(d.Goal) - flat(d.Root.Position)).Magnitude < 6 or os.clock() - d.StateSince > 25) then
+		-- prowl between the cave's spawn points near home
+		local options = {}
+		for _, p in CollectionService:GetTagged("CaveSpawn") do
+			if p:IsA("BasePart") and (p.Position - d.Home).Magnitude < 110 then
+				table.insert(options, p.Position)
+			end
+		end
+		d.Goal = if #options > 0 then options[rng:NextInteger(1, #options)] else d.Home
+		d.StateSince = os.clock()
+	end
 	if not d.Goal or (flat(d.Goal) - flat(d.Root.Position)).Magnitude < 6 or os.clock() - d.StateSince > 25 then
 		for _ = 1, 10 do
 			local radius = if d.Def.Flyer then 120 else 60
@@ -1384,7 +1416,8 @@ function DinoService.Spawn(species: string, position: Vector3, opts: { Group: { 
 	local root = model.PrimaryPart :: BasePart
 	local hip = model:GetAttribute("HipHeight") or 3
 	local altitude = if def.Flyer then 30 else 0
-	local y = groundY(position.X, position.Z) + (if def.Flyer then altitude else hip)
+	local y = if def.Cave then (caveGround(position.X, position.Z, position.Y) or position.Y) + hip
+		else groundY(position.X, position.Z) + (if def.Flyer then altitude else hip)
 	model:PivotTo(CFrame.new(position.X, y, position.Z) * CFrame.Angles(0, rng:NextNumber(0, math.pi * 2), 0))
 	local att = Instance.new("Attachment")
 	att.Parent = root
@@ -1760,13 +1793,58 @@ local function trackNightBoss()
 	end
 end
 
+-- v113 Deep Mines: cave dinos come out of the dark from spawn points out of sight. Gloomstalker packs
+-- anywhere past the first stretch, Crystalback Geodons only in the deeper half.
+local CAVE_SPECIES = { "Gloomstalker", "CrystalbackGeodon" }
+local function spawnCaveNear(root: BasePart)
+	local near = 0
+	for _, d in dinos do
+		if d.Def.Cave and (d.Root.Position - root.Position).Magnitude < 320 then
+			near += 1
+		end
+	end
+	if near >= 5 or rng:NextNumber() < 0.5 then -- at most ~5 nearby, and they trickle in
+		return
+	end
+	local options = {}
+	for _, p in CollectionService:GetTagged("CaveSpawn") do
+		if p:IsA("BasePart") then
+			local dist = (p.Position - root.Position).Magnitude
+			if dist > 60 and dist < 190 and not lineOfSight(root.Position, p.Position) then
+				table.insert(options, p)
+			end
+		end
+	end
+	if #options == 0 then
+		return
+	end
+	local sp = options[rng:NextInteger(1, #options)]
+	local depth = sp:GetAttribute("Depth") or 0
+	local species = if depth > 0.45 and rng:NextNumber() < 0.4 then CAVE_SPECIES[2] else CAVE_SPECIES[1]
+	local def = Dinos[species]
+	if not def then
+		return
+	end
+	local n = rng:NextInteger(def.GroupSize[1], def.GroupSize[2])
+	local group = {}
+	for i = 1, n do
+		local off = if i == 1 then Vector3.zero else Vector3.new(rng:NextNumber(-5, 5), 0, rng:NextNumber(-5, 5))
+		DinoService.Spawn(species, sp.Position + off, { Group = group, GroupIndex = i })
+	end
+end
+
 local function spawnLoop()
 	while true do
 		task.wait(2)
 		local total = count()
 		for _, player in Players:GetPlayers() do
 			local root = charRoot(player)
-			if root and total < SpawnTables.MaxDinosServer then
+			if root and Mining.InCave(root.Position) then
+				if total < SpawnTables.MaxDinosServer then
+					spawnCaveNear(root)
+					total = count()
+				end
+			elseif root and total < SpawnTables.MaxDinosServer then
 				local near = 0
 				for _, d in dinos do
 					if (d.Root.Position - root.Position).Magnitude < 320 then

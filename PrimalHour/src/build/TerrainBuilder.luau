@@ -114,6 +114,8 @@ function TerrainBuilder.BuildAsync()
 			task.wait()
 		end
 	end
+	-- v113: the Deep Mines are carved into the finished terrain
+	require(script.Parent.CaveBuilder).Carve()
 	ServerStorage:SetAttribute("TerrainProgress", 1)
 end
 

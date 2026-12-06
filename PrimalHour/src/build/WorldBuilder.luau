@@ -450,6 +450,7 @@ local function reserveFixedSpots()
 		Kit.Reserve(u.Pos.X, u.Pos.Y, (u.Radius or 10) + 10)
 	end
 	require(script.Parent.FishingBuilder).Reserve()
+	require(script.Parent.CaveBuilder).Reserve()
 end
 
 function WorldBuilder.BuildAsync()
@@ -473,6 +474,8 @@ function WorldBuilder.BuildAsync()
 	buildVegetation(world)
 	progress("Fishing")
 	require(script.Parent.FishingBuilder).Build(world)
+	progress("Mines")
+	require(script.Parent.CaveBuilder).Build(world)
 	progress("Textures")
 	local MaterialSkins = require(game:GetService("ReplicatedStorage").Shared.Modules.MaterialSkins)
 	MaterialSkins.Apply()

@@ -74,6 +74,9 @@ local DEFINITIONS = {
 	-- Fishing (v107)
 	Fishing = "Function", -- c->s ("Cast", pos | "Hook" | "Land" | "Lose" | "Stop" | "Buy"/"Craft"/"Equip", rodId | "Sell", fishId|"All") -> { Ok, Message, ... }
 	FishingEvent = "Event", -- s->c ("Bite", { Rarity, Kind }) | ("Escaped") | ("Stopped", reason)
+	-- Mining (v113, Config.Mining)
+	Mining = "Function", -- c->s ("Start", oreModel | "Strike", { Token, Quality } | "Stop" | "Buy"/"Craft"/"Equip", pickId | "Forge", weaponId | "Sell", materialId|"All") -> { Ok, Message, ... }
+	MiningEvent = "Event", -- s->c ("Start", session) | ("Hit", { Hp, Max, Quality }) | ("Done", { ... }) | ("Ended", reason)
 }
 
 local Net = {}
