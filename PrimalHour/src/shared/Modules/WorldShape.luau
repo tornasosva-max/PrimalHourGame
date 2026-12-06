@@ -52,6 +52,58 @@ local function passCarve(x: number, z: number): number
 	return smoothstep(26, 10, d)
 end
 
+-- Magma Fields lava (0..1): a lava lake in the middle (with a rock island), three lava rivers
+-- winding out of it (with rock bridges where you can cross) and a few small lava pools.
+local MAGMA_RIVERS = { 0.35, 2.5, 4.4 } -- directions out of the lake (radians)
+WorldShape.MagmaLevel = 26 -- height of the lava surface everywhere in the Magma Fields
+local MAGMA_POOLS = {
+	{ Vector2.new(-120, -985), 15 },
+	{ Vector2.new(140, -965), 13 },
+	{ Vector2.new(-255, -870), 12 },
+	{ Vector2.new(105, -615), 12 },
+	{ Vector2.new(-60, -1040), 10 },
+}
+function WorldShape.MagmaLava(x: number, z: number): number
+	local c = Biomes.Cinder.Center
+	local v = Vector2.new(x, z) - c
+	local d = v.Magnitude
+	if d > 340 then
+		return 0
+	end
+	-- lava lake with an island
+	local lakeR = 46 + noise(x, z, 30, 13) * 8
+	local lava = smoothstep(lakeR, lakeR - 6, d) * smoothstep(9, 13, d)
+	-- winding rivers
+	if d > 36 and d < 275 then
+		local angle = math.atan2(v.Y, v.X)
+		local bridge = smoothstep(0.36, 0.28, noise(x, z, 34, 14)) -- rock crossings
+		local taper = 1 - smoothstep(210, 275, d)
+		for i, a in MAGMA_RIVERS do
+			local arc = ((angle - a + math.pi) % (2 * math.pi) - math.pi) * d
+			local meander = math.sin(d / 46 + i * 2.1) * 16 * smoothstep(40, 100, d)
+			local off = math.abs(arc - meander)
+			local half = 5 * taper
+			if off < half + 3 then
+				lava = math.max(lava, smoothstep(half + 1.5, half - 1.5, off) * bridge)
+			end
+		end
+	end
+	-- pools
+	for _, pool in MAGMA_POOLS do
+		local r = pool[2] + noise(x, z, 20, 16) * 3
+		local pd = (Vector2.new(x, z) - pool[1]).Magnitude
+		if pd < r + 4 then
+			lava = math.max(lava, smoothstep(r, r - 4, pd))
+		end
+	end
+	-- never inside the trading camp
+	local camp = Biomes.Cinder.Camp
+	if camp then
+		lava *= smoothstep(52, 64, (Vector2.new(x, z) - camp).Magnitude)
+	end
+	return lava
+end
+
 -- Height contribution of each biome --------------------------------------------------
 
 local heightFns: { [string]: (number, number) -> number } = {
@@ -77,11 +129,13 @@ local heightFns: { [string]: (number, number) -> number } = {
 		return 10.5 + fbm(x, z, 90, 8) * 3.5
 	end,
 	Cinder = function(x, z)
+		-- Magma Fields: a wide, nearly flat basalt plain (easy to fight on). Lava sits a few
+		-- studs below the rock so the lake, rivers and pools read as channels.
 		local d = (Vector2.new(x, z) - Biomes.Cinder.Center).Magnitude
-		local cone = math.max(0, 1 - d / 330) ^ 1.5
-		local h = 30 + 250 * cone + fbm(x, z, 80, 9) * 6
-		local crater = smoothstep(75, 40, d)
-		return h - crater * 95
+		local h = 33 + fbm(x, z, 150, 9) * 3 + noise(x, z, 38, 15) * 1
+		-- (the lava itself is flattened in rawHeight, after the biomes are blended)
+		h += smoothstep(13, 8, d) * 2.5 -- little rock island in the middle of the lava lake
+		return h
 	end,
 	Fracture = function(x, z)
 		return 42 + fbm(x, z, 50, 10) * 4
@@ -120,6 +174,12 @@ local function rawHeight(x: number, z: number): number
 	h += wall * (170 + fbm(x, z, 90, 12) * 40) * (1 - secret)
 	if secret > 0 then
 		h = h + (40 - h) * secret -- flatten the pass/basin floor
+	end
+
+	-- Magma Fields lava lies flat, a few studs below the rock around it
+	local lava = WorldShape.MagmaLava(x, z)
+	if lava > 0 then
+		h += (WorldShape.MagmaLevel - 0.4 - h) * lava
 	end
 
 	return h
@@ -214,27 +274,12 @@ function WorldShape.WaterLevel(x: number, z: number, groundHeight: number): numb
 	return nil
 end
 
--- Lava rivers on Mount Cinder: 3 channels running down from the crater.
+-- Lava in the Magma Fields (lake, rivers, pools).
 function WorldShape.IsLava(x: number, z: number, h: number): boolean
-	local c = Biomes.Cinder.Center
-	local v = Vector2.new(x, z) - c
-	local d = v.Magnitude
-	if d < 42 then
-		return true -- caldera floor
-	end
-	if d > 300 or d < 60 then
-		return false
-	end
-	local angle = math.atan2(v.Y, v.X)
-	for _, a in { 0.6, 2.4, 4.3 } do
-		local diff = math.abs((angle - a + math.pi) % (2 * math.pi) - math.pi)
-		local wobble = noise(x, z, 60, 13) * 0.08
-		if diff + wobble < 9 / d then
-			return true
-		end
-	end
-	return false
+	return WorldShape.MagmaLava(x, z) > 0.5
 end
+WorldShape.MagmaRivers = MAGMA_RIVERS
+WorldShape.MagmaPools = MAGMA_POOLS
 
 -- Terrain material for a column. `slope` = max height difference to neighbours per stud.
 function WorldShape.Material(x: number, z: number, h: number, slope: number): Enum.Material
@@ -244,10 +289,15 @@ function WorldShape.Material(x: number, z: number, h: number, slope: number): En
 		return if slope > 0.9 then Enum.Material.Slate else Enum.Material.Rock
 	end
 	if biome == "Cinder" then
-		if WorldShape.IsLava(x, z, h) then
+		local lava = WorldShape.MagmaLava(x, z)
+		if lava > 0.5 then
 			return Enum.Material.CrackedLava
 		end
-		return if slope > 0.8 or h > 160 then Enum.Material.Basalt else Enum.Material.Rock
+		if lava > 0.05 or slope > 0.8 then
+			return Enum.Material.Basalt -- dark scorched rim around the lava
+		end
+		-- ash flats and warm rock patches
+		return if noise(x, z, 55, 25) > 0.15 then Enum.Material.Ground else Enum.Material.Basalt
 	end
 	if biome == "Redstone" then
 		return if slope > 0.7 then Enum.Material.Sandstone else Enum.Material.Sand
@@ -279,19 +329,20 @@ end
 
 -- Terrain material colors (set once by the builder).
 WorldShape.MaterialColors = {
-	[Enum.Material.Grass] = Color3.fromRGB(88, 128, 58),
-	[Enum.Material.LeafyGrass] = Color3.fromRGB(62, 112, 48),
-	[Enum.Material.Ground] = Color3.fromRGB(112, 96, 72),
-	[Enum.Material.Mud] = Color3.fromRGB(72, 60, 44),
-	[Enum.Material.Sand] = Color3.fromRGB(196, 160, 110),
-	[Enum.Material.Sandstone] = Color3.fromRGB(176, 88, 56),
-	[Enum.Material.Asphalt] = Color3.fromRGB(16, 14, 14),
-	[Enum.Material.Basalt] = Color3.fromRGB(42, 38, 40),
-	[Enum.Material.Rock] = Color3.fromRGB(104, 100, 94),
-	[Enum.Material.Slate] = Color3.fromRGB(80, 78, 76),
-	[Enum.Material.CrackedLava] = Color3.fromRGB(255, 96, 24),
-	[Enum.Material.Salt] = Color3.fromRGB(170, 130, 225),
-	[Enum.Material.Pavement] = Color3.fromRGB(90, 70, 130),
+	-- (v103: brighter, more saturated "cartoon" palette)
+	[Enum.Material.Grass] = Color3.fromRGB(98, 162, 62),
+	[Enum.Material.LeafyGrass] = Color3.fromRGB(72, 140, 54),
+	[Enum.Material.Ground] = Color3.fromRGB(140, 112, 78),
+	[Enum.Material.Mud] = Color3.fromRGB(98, 78, 54),
+	[Enum.Material.Sand] = Color3.fromRGB(228, 192, 126),
+	[Enum.Material.Sandstone] = Color3.fromRGB(212, 106, 62),
+	[Enum.Material.Asphalt] = Color3.fromRGB(26, 22, 26),
+	[Enum.Material.Basalt] = Color3.fromRGB(84, 50, 50),
+	[Enum.Material.Rock] = Color3.fromRGB(120, 112, 104),
+	[Enum.Material.Slate] = Color3.fromRGB(96, 88, 92),
+	[Enum.Material.CrackedLava] = Color3.fromRGB(255, 112, 30),
+	[Enum.Material.Salt] = Color3.fromRGB(192, 150, 245),
+	[Enum.Material.Pavement] = Color3.fromRGB(112, 84, 162),
 }
 
 return WorldShape

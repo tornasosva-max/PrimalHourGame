@@ -87,8 +87,67 @@ function Kit.Buildable(x: number, z: number, maxSlope: number?): boolean
 	if slope > (maxSlope or 0.6) then
 		return false
 	end
+	if WorldShape.MagmaLava(x, z) > 0.05 then
+		return false -- nothing grows in (or right at the edge of) the lava
+	end
 	local edge = math.max(math.abs(x), math.abs(z)) / WorldShape.Half
 	return edge < 0.86
+end
+
+-- Spacing ----------------------------------------------------------------------------------
+-- Every placed prop reserves a round footprint; new props must not overlap one, so details
+-- never grow into each other. Coarse grid so lookups stay cheap.
+local CELL = 32
+local MAX_R = 40
+local spacing: { [number]: { { number } } } = {}
+
+local function cellKey(cx: number, cz: number): number
+	return cx * 4096 + cz
+end
+
+function Kit.ResetSpacing()
+	spacing = {}
+end
+
+function Kit.IsFree(x: number, z: number, r: number): boolean
+	local reach = r + MAX_R
+	for cx = math.floor((x - reach) / CELL), math.floor((x + reach) / CELL) do
+		for cz = math.floor((z - reach) / CELL), math.floor((z + reach) / CELL) do
+			local list = spacing[cellKey(cx, cz)]
+			if list then
+				for _, e in list do
+					local dx, dz = e[1] - x, e[2] - z
+					local min = r + e[3]
+					if dx * dx + dz * dz < min * min then
+						return false
+					end
+				end
+			end
+		end
+	end
+	return true
+end
+
+function Kit.Reserve(x: number, z: number, r: number)
+	local k = cellKey(math.floor(x / CELL), math.floor(z / CELL))
+	local list = spacing[k]
+	if not list then
+		list = {}
+		spacing[k] = list
+	end
+	table.insert(list, { x, z, math.min(r, MAX_R) })
+end
+
+-- RandomSpot that also keeps `footprint` studs clear of every other reserved prop, and
+-- reserves the spot it returns.
+function Kit.SpacedSpot(rng: Random, biome: string, center: Vector2, radius: number, footprint: number, check: ((number, number) -> boolean)?): Vector2?
+	local spot = Kit.RandomSpot(rng, biome, center, radius, function(x, z)
+		return Kit.IsFree(x, z, footprint) and (not check or check(x, z))
+	end)
+	if spot then
+		Kit.Reserve(spot.X, spot.Y, footprint)
+	end
+	return spot
 end
 
 -- Random point inside a biome that passes a predicate. Returns nil after many tries.

@@ -78,7 +78,7 @@ local Logs = {
 	{ Id = "FL_031", Biome = "Mirelight", Author = "Ranger Tomas Iwu", Title = "Glowjaw",
 		Text = "There's a Spinosaurus with a glowing lure under its jaw. The fireflies follow it. So did Ranger Ekko. Don't follow the light." },
 
-	-- Mount Cinder ----------------------------------------------------------------------
+	-- Magma Fields ----------------------------------------------------------------------
 	{ Id = "FL_AmberCannon", Biome = "Cinder", Author = "Dr. Imani Okoro", Title = "Resin Under Pressure", Blueprint = "AmberCannon",
 		Text = "Superheated amber fired as a slug encases its target, then fractures under thermal stress. Crude. Devastating. Plans attached." },
 	{ Id = "FL_033", Biome = "Cinder", Author = "Tech Marisol Rhee", Title = "Shelter 7",

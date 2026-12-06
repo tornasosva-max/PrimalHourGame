@@ -10,11 +10,14 @@
 --   AtmosColor  atmosphere color the sky/fog leans toward (Blend = how much, 0..1)
 --   Density / Haze / Glare   added to the time-of-day atmosphere
 --   Saturation / Contrast    added to the color grade
+-- Emoji / Description   shown on the banner when you walk into the biome
 --   Particles   ambient particles while you're here (Dust, Spores, Embers, Pollen, Motes)
 
 local Biomes = {
 	Outpost = {
 		DisplayName = "Chronos Outpost",
+		Emoji = "🛡️",
+		Description = "Home base. No dinos allowed: build, trade and rest up.",
 		Tier = 0,
 		SafeZone = true,
 		Center = Vector2.new(0, 900),
@@ -26,6 +29,8 @@ local Biomes = {
 	},
 	Fernwood = {
 		DisplayName = "Fernwood Jungle",
+		Emoji = "🌴",
+		Description = "Giant ferns, huge mushrooms and towering trees. Raptors love to hide in here!",
 		Tier = 1,
 		Center = Vector2.new(0, 420),
 		Radius = 340,
@@ -38,6 +43,8 @@ local Biomes = {
 	},
 	Riverbend = {
 		DisplayName = "Riverbend Delta",
+		Emoji = "🌊",
+		Description = "A winding river full of reeds and lily pads. Keep an eye on the water!",
 		Tier = 2,
 		Center = Vector2.new(-650, 300),
 		Radius = 380,
@@ -50,6 +57,8 @@ local Biomes = {
 	},
 	TarPits = {
 		DisplayName = "The Tar Pits",
+		Emoji = "🦴",
+		Description = "Bubbling black tar and giant old bones. The best fossils in the valley.",
 		Tier = 3,
 		Center = Vector2.new(650, 350),
 		Radius = 320,
@@ -62,6 +71,8 @@ local Biomes = {
 	},
 	Redstone = {
 		DisplayName = "Redstone Canyons",
+		Emoji = "🏜️",
+		Description = "Red rock towers and stone arches baking under the sun.",
 		Tier = 3,
 		Center = Vector2.new(-650, -450),
 		Radius = 380,
@@ -74,6 +85,8 @@ local Biomes = {
 	},
 	Mirelight = {
 		DisplayName = "Mirelight Swamp",
+		Emoji = "🍄",
+		Description = "A foggy swamp where giant mushrooms glow in the dark.",
 		Tier = 4,
 		Center = Vector2.new(600, -450),
 		Radius = 360,
@@ -85,7 +98,9 @@ local Biomes = {
 		Look = { Tint = Vector3.new(0.86, 1.02, 0.96), AtmosColor = Color3.fromRGB(110, 160, 135), Blend = 0.75, Density = 0.17, Haze = 1.8, Glare = 0, Saturation = -0.12, Contrast = 0.06, Particles = "Spores" },
 	},
 	Cinder = {
-		DisplayName = "Mount Cinder",
+		DisplayName = "Magma Fields",
+		Emoji = "🌋",
+		Description = "Rivers of lava and smoking vents. Don't step in the orange stuff!",
 		Tier = 5,
 		Center = Vector2.new(0, -850),
 		Radius = 340,
@@ -94,10 +109,12 @@ local Biomes = {
 		Camp = Vector2.new(240, -850),
 		Richness = 2.4, -- most Amber, deadliest dinos
 		DinoPower = 1.75,
-		Look = { Tint = Vector3.new(1.12, 0.86, 0.76), AtmosColor = Color3.fromRGB(160, 72, 48), Blend = 0.8, Density = 0.2, Haze = 2, Glare = 0.2, Saturation = -0.05, Contrast = 0.14, Particles = "Embers" },
+		Look = { Tint = Vector3.new(1.12, 0.86, 0.76), AtmosColor = Color3.fromRGB(190, 84, 52), Blend = 0.75, Density = 0.12, Haze = 1.2, Glare = 0.2, Saturation = -0.05, Contrast = 0.14, Particles = "Embers" },
 	},
 	Fracture = {
 		DisplayName = "The Fracture",
+		Emoji = "🔮",
+		Description = "A crack in time itself. The crystals hum... something is watching.",
 		Tier = 6,
 		Secret = true,
 		Center = Vector2.new(1010, -1010),

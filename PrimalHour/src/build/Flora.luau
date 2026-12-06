@@ -439,4 +439,296 @@ function Flora.Bones(parent: Instance, ground: Vector3, rng: Random, scale: numb
 	return m
 end
 
+-- v103 cartoony biome details ------------------------------------------------------------------
+-- Chunky, rounded, bright shapes (SmoothPlastic) so every biome has its own look.
+
+local UP = CFrame.Angles(0, 0, math.rad(90)) -- turns a cylinder (axis X) upright
+
+-- Ball parts are always perfect spheres; a sphere mesh stretches to the part's size, so squashed
+-- caps, petals and pebbles keep their shape.
+local function blob(props: { [string]: any }): BasePart
+	props.Shape = nil
+	local p = Part(props)
+	local mesh = Instance.new("SpecialMesh")
+	mesh.MeshType = Enum.MeshType.Sphere
+	mesh.Parent = p
+	return p
+end
+
+local function deco(props: { [string]: any }): BasePart
+	props.CanCollide = if props.CanCollide == nil then false else props.CanCollide
+	props.CanQuery = if props.CanQuery == nil then false else props.CanQuery
+	props.Material = props.Material or Enum.Material.SmoothPlastic
+	if props.Shape == Enum.PartType.Ball then
+		return blob(props)
+	end
+	return Part(props)
+end
+
+-- Fernwood: a giant toadstool, red (or orange / purple) cap with fat white spots.
+function Flora.GiantMushroom(parent: Instance, ground: Vector3, rng: Random): Model
+	local m = Kit.Model("GiantMushroom", parent)
+	local s = rng:NextNumber(1, 1.9)
+	local h = 6 * s
+	local lean = CFrame.Angles(rng:NextNumber(-0.12, 0.12), rng:NextNumber(0, 6.28), rng:NextNumber(-0.12, 0.12))
+	local base = CFrame.new(ground) * lean
+	Part({ Name = "Stalk", Shape = Enum.PartType.Cylinder, Size = Vector3.new(h + 1, 1.8 * s, 1.8 * s), CFrame = base * CFrame.new(0, h / 2 - 0.5, 0) * UP, Color = Color3.fromRGB(245, 236, 214), Material = Enum.Material.SmoothPlastic, Parent = m })
+	deco({ Name = "Skirt", Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.4, 2.8 * s, 2.8 * s), CFrame = base * CFrame.new(0, h * 0.7, 0) * UP, Color = Color3.fromRGB(235, 222, 196), Parent = m })
+	local caps = { Color3.fromRGB(232, 58, 52), Color3.fromRGB(245, 130, 40), Color3.fromRGB(170, 90, 220) }
+	local capColor = caps[rng:NextInteger(1, #caps)]
+	local capCf = base * CFrame.new(0, h + 0.6 * s, 0)
+	blob({ Name = "Cap", Shape = Enum.PartType.Ball, Size = Vector3.new(7, 4, 7) * s, CFrame = capCf, Color = capColor, Material = Enum.Material.SmoothPlastic, Parent = m })
+	deco({ Name = "CapUnder", Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.5, 6.4 * s, 6.4 * s), CFrame = capCf * CFrame.new(0, -0.4 * s, 0) * UP, Color = Color3.fromRGB(240, 220, 190), Parent = m })
+	for i = 1, 7 do
+		local a = i / 7 * math.pi * 2 + rng:NextNumber(-0.3, 0.3)
+		local up = rng:NextNumber(0.35, 0.95)
+		local dir = Vector3.new(math.cos(a) * math.sqrt(1 - up * up), up, math.sin(a) * math.sqrt(1 - up * up))
+		local p = Vector3.new(dir.X * 3.4, dir.Y * 1.95, dir.Z * 3.4) * s
+		deco({ Name = "Spot", Shape = Enum.PartType.Ball, Size = Vector3.new(1.7, 0.7, 1.7) * s, CFrame = CFrame.lookAt((capCf * CFrame.new(p)).Position, (capCf * CFrame.new(p * 2)).Position) * CFrame.Angles(math.rad(90), 0, 0), Color = Color3.new(1, 1, 1), Parent = m })
+	end
+	return m
+end
+
+-- A huge cartoon flower: bendy stem, two leaves, five round petals around a yellow middle.
+function Flora.BigFlower(parent: Instance, ground: Vector3, rng: Random): Model
+	local m = Kit.Model("BigFlower", parent)
+	local h = rng:NextNumber(4.5, 8)
+	local petals = { Color3.fromRGB(255, 90, 140), Color3.fromRGB(255, 160, 50), Color3.fromRGB(150, 110, 255), Color3.fromRGB(80, 170, 255), Color3.fromRGB(255, 225, 70) }
+	local c = petals[rng:NextInteger(1, #petals)]
+	local top = ground + Vector3.new(rng:NextNumber(-0.8, 0.8), h, rng:NextNumber(-0.8, 0.8))
+	Beam(ground - Vector3.new(0, 0.5, 0), top, 0.45, { Name = "Stem", Color = Color3.fromRGB(70, 160, 60), Material = Enum.Material.SmoothPlastic, CanCollide = false, CanQuery = false, Parent = m })
+	for k, y in { 0.3, 0.5 } do
+		local a = rng:NextNumber(0, 6.28) + k * math.pi
+		local p = ground:Lerp(top, y) + Vector3.new(math.cos(a) * 1, 0, math.sin(a) * 1)
+		deco({ Name = "Leaf", Shape = Enum.PartType.Ball, Size = Vector3.new(2.4, 0.35, 1.1), CFrame = CFrame.new(p) * CFrame.Angles(0, -a, math.rad(20)), Color = Color3.fromRGB(80, 180, 66), Parent = m })
+	end
+	local face = CFrame.lookAt(top, top + Vector3.new(rng:NextNumber(-1, 1), 1.6, rng:NextNumber(-1, 1)))
+	for i = 1, 5 do
+		local a = i / 5 * math.pi * 2
+		deco({ Name = "Petal", Shape = Enum.PartType.Ball, Size = Vector3.new(1.9, 1.9, 0.45), CFrame = face * CFrame.new(math.cos(a) * 1.3, math.sin(a) * 1.3, 0), Color = shade(c, rng, 0.05), Parent = m })
+	end
+	deco({ Name = "Middle", Shape = Enum.PartType.Ball, Size = Vector3.new(1.4, 1.4, 0.8), CFrame = face * CFrame.new(0, 0, -0.2), Color = Color3.fromRGB(255, 214, 60), Parent = m })
+	return m
+end
+
+-- Riverbend / Mirelight: lily pads floating on the water (ground = water surface point).
+function Flora.LilyPads(parent: Instance, surface: Vector3, rng: Random): Model
+	local m = Kit.Model("LilyPads", parent)
+	for i = 1, rng:NextInteger(3, 5) do
+		local r = rng:NextNumber(1.6, 3)
+		local p = surface + Vector3.new(rng:NextNumber(-4, 4), 0.08, rng:NextNumber(-4, 4))
+		deco({ Name = "Pad", Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.2, r * 2, r * 2), CFrame = CFrame.new(p) * UP, Color = shade(Color3.fromRGB(70, 170, 70), rng, 0.12), CastShadow = false, Parent = m })
+		if i == 1 and rng:NextNumber() < 0.6 then
+			for k = 1, 5 do
+				local a = k / 5 * math.pi * 2
+				deco({ Name = "Bloom", Shape = Enum.PartType.Ball, Size = Vector3.new(0.9, 0.7, 0.5), CFrame = CFrame.new(p + Vector3.new(math.cos(a) * 0.45, 0.4, math.sin(a) * 0.45)) * CFrame.Angles(0, -a, math.rad(30)), Color = Color3.fromRGB(255, 150, 200), Parent = m })
+			end
+			deco({ Name = "Heart", Shape = Enum.PartType.Ball, Size = Vector3.new(0.5, 0.5, 0.5), CFrame = CFrame.new(p + Vector3.new(0, 0.55, 0)), Color = Color3.fromRGB(255, 220, 80), Parent = m })
+		end
+	end
+	return m
+end
+
+-- Riverbend: a fallen log with branch stubs and a few little mushrooms on it.
+function Flora.Driftwood(parent: Instance, ground: Vector3, rng: Random): Model
+	local m = Kit.Model("Driftwood", parent)
+	local len = rng:NextNumber(9, 15)
+	local r = rng:NextNumber(1.2, 1.8)
+	local yaw = rng:NextNumber(0, 6.28)
+	local cf = CFrame.new(ground + Vector3.new(0, r * 0.6, 0)) * CFrame.Angles(0, yaw, rng:NextNumber(-0.06, 0.06))
+	Part({ Name = "Log", Shape = Enum.PartType.Cylinder, Size = Vector3.new(len, r * 2, r * 2), CFrame = cf, Color = Color3.fromRGB(150, 118, 84), Material = Enum.Material.Wood, Parent = m })
+	for _, side in { -1, 1 } do
+		deco({ Name = "Ring", Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.15, r * 1.7, r * 1.7), CFrame = cf * CFrame.new(side * len / 2, 0, 0), Color = Color3.fromRGB(210, 176, 126), Parent = m })
+	end
+	for _ = 1, 2 do
+		local x = rng:NextNumber(-len * 0.35, len * 0.35)
+		Beam((cf * CFrame.new(x, r * 0.6, 0)).Position, (cf * CFrame.new(x + 1, r + 2, rng:NextNumber(-1.5, 1.5))).Position, 0.5, { Name = "Stub", Color = Color3.fromRGB(140, 108, 76), Material = Enum.Material.Wood, CanCollide = false, CanQuery = false, Parent = m })
+	end
+	for _ = 1, 3 do
+		local p = (cf * CFrame.new(rng:NextNumber(-len * 0.4, len * 0.4), r * 0.95, rng:NextNumber(-0.4, 0.4))).Position
+		deco({ Name = "Shroom", Shape = Enum.PartType.Ball, Size = Vector3.new(0.9, 0.5, 0.9), CFrame = CFrame.new(p + Vector3.new(0, 0.3, 0)), Color = Color3.fromRGB(255, 160, 60), Parent = m })
+	end
+	return m
+end
+
+-- Riverbend: a little stack of smooth round river stones.
+function Flora.RiverStones(parent: Instance, ground: Vector3, rng: Random): Model
+	local m = Kit.Model("RiverStones", parent)
+	local y = 0
+	local colors = { Color3.fromRGB(170, 176, 180), Color3.fromRGB(140, 150, 160), Color3.fromRGB(196, 190, 176) }
+	local w = rng:NextNumber(2.6, 3.6)
+	for i = 1, rng:NextInteger(3, 5) do
+		local h = w * 0.45
+		blob({ Name = "Stone", Shape = Enum.PartType.Ball, Size = Vector3.new(w, h, w * 0.9), CFrame = CFrame.new(ground + Vector3.new(rng:NextNumber(-0.2, 0.2), y + h / 2 - (if i == 1 then 0.4 else 0), rng:NextNumber(-0.2, 0.2))) * CFrame.Angles(0, rng:NextNumber(0, 6.28), 0), Color = colors[rng:NextInteger(1, #colors)], Material = Enum.Material.SmoothPlastic, Parent = m })
+		y += h * 0.8
+		w *= 0.74
+	end
+	return m
+end
+
+-- Tar Pits: shiny black tar bubbles bulging out of the ground.
+function Flora.TarBubble(parent: Instance, ground: Vector3, rng: Random): Model
+	local m = Kit.Model("TarBubble", parent)
+	deco({ Name = "Puddle", Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.3, 7, 7) * Vector3.new(1, rng:NextNumber(0.8, 1.2), rng:NextNumber(0.8, 1.2)), CFrame = CFrame.new(ground + Vector3.new(0, 0.05, 0)) * UP, Color = Color3.fromRGB(20, 16, 20), Reflectance = 0.2, CastShadow = false, Parent = m })
+	for _ = 1, rng:NextInteger(2, 4) do
+		local d = rng:NextNumber(0.8, 2.4)
+		deco({ Name = "Bubble", Shape = Enum.PartType.Ball, Size = Vector3.new(d, d, d), CFrame = CFrame.new(ground + Vector3.new(rng:NextNumber(-2.2, 2.2), d * 0.2, rng:NextNumber(-2.2, 2.2))), Color = Color3.fromRGB(28, 24, 30), Reflectance = 0.35, Parent = m })
+	end
+	return m
+end
+
+-- Tar Pits: a pair of giant curved tusks / ribs making an arch you can walk under.
+function Flora.BoneArch(parent: Instance, ground: Vector3, rng: Random): Model
+	local m = Kit.Model("BoneArch", parent)
+	local yaw = rng:NextNumber(0, 6.28)
+	local s = rng:NextNumber(0.9, 1.3)
+	local bone = Color3.fromRGB(240, 230, 204)
+	local base = CFrame.new(ground) * CFrame.Angles(0, yaw, 0)
+	for _, side in { -1, 1 } do
+		local prev = (base * CFrame.new(side * 9 * s, -1, 0)).Position
+		for k = 1, 6 do
+			local t = k / 6
+			local p = (base * CFrame.new(side * 9 * s * (1 - t * 0.85), math.sin(t * math.pi * 0.55) * 18 * s, 0)).Position
+			Beam(prev, p, (2.8 - t * 1.4) * s, { Name = "Tusk", Color = bone, Material = Enum.Material.SmoothPlastic, Parent = m })
+			prev = p
+		end
+	end
+	return m
+end
+
+-- Redstone: a hoodoo, a stack of banded red rock with a wide cap stone balanced on top.
+function Flora.Hoodoo(parent: Instance, ground: Vector3, rng: Random): Model
+	local m = Kit.Model("Hoodoo", parent)
+	local bands = { Color3.fromRGB(214, 110, 64), Color3.fromRGB(236, 150, 90), Color3.fromRGB(190, 86, 54), Color3.fromRGB(244, 186, 120) }
+	local y = -1
+	local w = rng:NextNumber(7, 10)
+	local pieces = rng:NextInteger(3, 5)
+	for i = 1, pieces do
+		local h = rng:NextNumber(4, 7)
+		Part({ Name = "Band", Size = Vector3.new(w, h, w * rng:NextNumber(0.85, 1)), CFrame = CFrame.new(ground + Vector3.new(rng:NextNumber(-0.3, 0.3), y + h / 2, rng:NextNumber(-0.3, 0.3))) * CFrame.Angles(0, rng:NextNumber(0, 6.28), 0), Color = bands[(i - 1) % #bands + 1], Material = Enum.Material.Sandstone, Parent = m })
+		y += h
+		w *= rng:NextNumber(0.78, 0.92)
+	end
+	Part({ Name = "CapRock", Size = Vector3.new(w * 2.2, 2.2, w * 2) , CFrame = CFrame.new(ground + Vector3.new(0, y + 1, 0)) * CFrame.Angles(rng:NextNumber(-0.08, 0.08), rng:NextNumber(0, 6.28), rng:NextNumber(-0.08, 0.08)), Color = Color3.fromRGB(150, 84, 60), Material = Enum.Material.Sandstone, Parent = m })
+	return m
+end
+
+-- Redstone: a small natural stone arch.
+function Flora.MiniArch(parent: Instance, ground: Vector3, rng: Random): Model
+	local m = Kit.Model("MiniArch", parent)
+	local yaw = rng:NextNumber(0, 6.28)
+	local span = rng:NextNumber(9, 13)
+	local base = CFrame.new(ground) * CFrame.Angles(0, yaw, 0)
+	for i = 0, 8 do
+		local a = i / 8 * math.pi
+		local p = base * CFrame.new(math.cos(a) * span, math.sin(a) * span * 1.1 - 1, 0)
+		Part({ Name = "ArchStone", Size = Vector3.new(4.5, 4.5, 5), CFrame = p * CFrame.Angles(0, 0, a), Color = if i % 2 == 0 then Color3.fromRGB(214, 110, 64) else Color3.fromRGB(232, 140, 84), Material = Enum.Material.Sandstone, Parent = m })
+	end
+	return m
+end
+
+-- Mirelight: a giant glowing mushroom (glows brighter at night, like the small glow fungi).
+function Flora.GlowShroom(parent: Instance, ground: Vector3, rng: Random): Model
+	local m = Kit.Model("GlowShroom", parent)
+	local s = rng:NextNumber(1, 1.8)
+	local h = 7 * s
+	local glow = if rng:NextNumber() > 0.5 then Color3.fromRGB(90, 255, 220) else Color3.fromRGB(170, 120, 255)
+	local top = ground + Vector3.new(rng:NextNumber(-1, 1), h, rng:NextNumber(-1, 1))
+	Beam(ground - Vector3.new(0, 1, 0), top, 1.4 * s, { Name = "Stalk", Color = Color3.fromRGB(222, 220, 236), Material = Enum.Material.SmoothPlastic, Parent = m })
+	local cap = blob({ Name = "Cap", Shape = Enum.PartType.Ball, Size = Vector3.new(6.5, 3, 6.5) * s, CFrame = CFrame.new(top), Color = glow, Material = Enum.Material.Neon, Transparency = 0.6, CanCollide = false, CastShadow = false, Parent = m })
+	CollectionService:AddTag(cap, "Bioluminescent")
+	deco({ Name = "CapTop", Shape = Enum.PartType.Ball, Size = Vector3.new(6.8, 2.6, 6.8) * s, CFrame = CFrame.new(top + Vector3.new(0, 0.45 * s, 0)), Color = shade(glow, rng, 0.05):Lerp(Color3.fromRGB(40, 50, 70), 0.55), Parent = m })
+	local light = Instance.new("PointLight")
+	light.Color = glow
+	light.Range = 22
+	light.Brightness = 0 -- the client raises this at night
+	light.Shadows = false
+	light.Parent = cap
+	return m
+end
+
+-- Magma Fields: a cluster of hexagonal basalt columns with flat tops (great cover in a fight).
+function Flora.BasaltColumns(parent: Instance, ground: Vector3, rng: Random): Model
+	local m = Kit.Model("BasaltColumns", parent)
+	local n = rng:NextInteger(4, 7)
+	for i = 1, n do
+		local a = i / n * math.pi * 2 + rng:NextNumber(-0.3, 0.3)
+		local r = if i == 1 then 0 else rng:NextNumber(2.2, 3.6)
+		local h = if i == 1 then rng:NextNumber(10, 16) else rng:NextNumber(3, 11)
+		local w = rng:NextNumber(2.4, 3.2)
+		local p = ground + Vector3.new(math.cos(a) * r, h / 2 - 1, math.sin(a) * r)
+		-- two crossed blocks + a cylinder read as a chunky hexagon
+		local yaw = CFrame.Angles(0, rng:NextNumber(0, 6.28), 0)
+		Part({ Name = "Column", Size = Vector3.new(w, h, w * 0.58), CFrame = CFrame.new(p) * yaw, Color = Color3.fromRGB(72, 56, 66), Material = Enum.Material.Basalt, Parent = m })
+		Part({ Name = "Column", Size = Vector3.new(w, h, w * 0.58), CFrame = CFrame.new(p) * yaw * CFrame.Angles(0, math.rad(60), 0), Color = Color3.fromRGB(72, 56, 66), Material = Enum.Material.Basalt, Parent = m })
+		Part({ Name = "Column", Size = Vector3.new(w, h, w * 0.58), CFrame = CFrame.new(p) * yaw * CFrame.Angles(0, math.rad(120), 0), Color = Color3.fromRGB(64, 50, 60), Material = Enum.Material.Basalt, Parent = m })
+		deco({ Name = "Top", Size = Vector3.new(w * 0.9, 0.2, w * 0.5), CFrame = CFrame.new(p + Vector3.new(0, h / 2 + 0.05, 0)) * yaw, Color = Color3.fromRGB(110, 86, 96), Material = Enum.Material.Basalt, Parent = m })
+	end
+	return m
+end
+
+-- Magma Fields: a smoking vent, a ring of dark rocks around a glowing hole (just decoration).
+function Flora.LavaVent(parent: Instance, ground: Vector3, rng: Random): Model
+	local m = Kit.Model("LavaVent", parent)
+	for i = 1, 7 do
+		local a = i / 7 * math.pi * 2 + rng:NextNumber(-0.2, 0.2)
+		local s = rng:NextNumber(1.8, 2.8)
+		Part({ Name = "Rim", Size = Vector3.new(s, s * 0.9, s), CFrame = CFrame.new(ground + Vector3.new(math.cos(a) * 2.6, s * 0.25, math.sin(a) * 2.6)) * CFrame.Angles(rng:NextNumber(-0.3, 0.3), a, rng:NextNumber(-0.3, 0.3)), Color = Color3.fromRGB(58, 44, 52), Material = Enum.Material.Basalt, Parent = m })
+	end
+	local core = deco({ Name = "Core", Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.4, 3.8, 3.8), CFrame = CFrame.new(ground + Vector3.new(0, 0.3, 0)) * UP, Color = Color3.fromRGB(255, 130, 30), Material = Enum.Material.Neon, CastShadow = false, Parent = m })
+	local light = Instance.new("PointLight")
+	light.Color = Color3.fromRGB(255, 120, 40)
+	light.Range = 16
+	light.Brightness = 1.6
+	light.Shadows = false
+	light.Parent = core
+	local smoke = Instance.new("ParticleEmitter")
+	smoke.Name = "Smoke"
+	smoke.Texture = "rbxasset://textures/particles/smoke_main.dds"
+	smoke.Color = ColorSequence.new(Color3.fromRGB(120, 110, 115), Color3.fromRGB(70, 66, 70))
+	smoke.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.55), NumberSequenceKeypoint.new(1, 1) })
+	smoke.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 2), NumberSequenceKeypoint.new(1, 7) })
+	smoke.Lifetime = NumberRange.new(3, 5)
+	smoke.Rate = 3
+	smoke.Speed = NumberRange.new(4, 7)
+	smoke.SpreadAngle = Vector2.new(12, 12)
+	smoke.EmissionDirection = Enum.NormalId.Right -- the cylinder's axis points up
+	smoke.Rotation = NumberRange.new(0, 360)
+	smoke.RotSpeed = NumberRange.new(-20, 20)
+	smoke.LightInfluence = 0.6
+	smoke.Parent = core
+	return m
+end
+
+-- Magma Fields: a dark boulder split by glowing orange cracks.
+function Flora.MagmaRock(parent: Instance, ground: Vector3, rng: Random): Model
+	local m = Kit.Model("MagmaRock", parent)
+	local s = rng:NextNumber(4, 8)
+	local cf = CFrame.new(ground + Vector3.new(0, s * 0.2, 0)) * CFrame.Angles(rng:NextNumber(-0.25, 0.25), rng:NextNumber(0, 6.28), rng:NextNumber(-0.25, 0.25))
+	local size = Vector3.new(s * 1.2, s * 0.75, s)
+	Part({ Name = "Rock", Size = size, CFrame = cf, Color = Color3.fromRGB(62, 48, 56), Material = Enum.Material.Basalt, Parent = m })
+	for k = 1, 3 do
+		local x = rng:NextNumber(-0.35, 0.35) * size.X
+		deco({ Name = "Crack", Size = Vector3.new(0.35, size.Y * 0.8, size.Z + 0.12), CFrame = cf * CFrame.new(x, 0.05, 0) * CFrame.Angles(0, rng:NextNumber(-0.4, 0.4), rng:NextNumber(-0.3, 0.3)), Color = Color3.fromRGB(255, 120, 30), Material = Enum.Material.Neon, CastShadow = false, Parent = m })
+		if k == 1 then
+			deco({ Name = "TopCrack", Size = Vector3.new(size.X * 0.7, 0.2, 0.35), CFrame = cf * CFrame.new(0, size.Y / 2 + 0.02, rng:NextNumber(-0.2, 0.2) * size.Z), Color = Color3.fromRGB(255, 150, 40), Material = Enum.Material.Neon, CastShadow = false, Parent = m })
+		end
+	end
+	return m
+end
+
+-- The Fracture: a chunk of purple rock floating in the air, crystals growing out of it.
+function Flora.FloatingRock(parent: Instance, ground: Vector3, rng: Random): Model
+	local m = Kit.Model("FloatingRock", parent)
+	local s = rng:NextNumber(3, 6)
+	local p = ground + Vector3.new(0, rng:NextNumber(10, 22), 0)
+	blob({ Name = "Rock", Shape = Enum.PartType.Ball, Size = Vector3.new(s * 1.4, s, s * 1.2), CFrame = CFrame.new(p) * CFrame.Angles(0, rng:NextNumber(0, 6.28), 0), Color = Color3.fromRGB(96, 70, 140), Material = Enum.Material.Slate, Parent = m })
+	Part({ ClassName = "WedgePart", Name = "Under", Size = Vector3.new(s * 1.1, s * 0.9, s), CFrame = CFrame.new(p - Vector3.new(0, s * 0.55, 0)) * CFrame.Angles(math.pi, rng:NextNumber(0, 6.28), 0), Color = Color3.fromRGB(80, 58, 120), Material = Enum.Material.Slate, Parent = m })
+	for _ = 1, rng:NextInteger(2, 4) do
+		local h = rng:NextNumber(2, 5)
+		deco({ Name = "Crystal", Size = Vector3.new(0.9, h, 0.9), CFrame = CFrame.new(p + Vector3.new(rng:NextNumber(-s, s) * 0.35, s * 0.35 + h / 2, rng:NextNumber(-s, s) * 0.35)) * CFrame.Angles(rng:NextNumber(-0.4, 0.4), rng:NextNumber(0, 6.28), rng:NextNumber(-0.4, 0.4)), Color = Color3.fromRGB(200, 120, 255), Material = Enum.Material.Neon, Transparency = 0.2, Parent = m })
+	end
+	return m
+end
+
 return Flora

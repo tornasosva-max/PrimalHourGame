@@ -70,31 +70,76 @@ end
 
 -- Vegetation ----------------------------------------------------------------------------
 
+-- { builder, count, footprint radius }. Big things first so they get room; every prop keeps
+-- its footprint clear of every other prop (Kit.SpacedSpot), so nothing grows into anything.
 local VEGETATION = {
-	Fernwood = { { Flora.CanopyTree, 150 }, { Flora.Araucaria, 70 }, { Flora.TreeFern, 90 }, { Flora.Cycad, 140 }, { Flora.Fern, 320 }, { Flora.Boulder, 40 }, { Flora.GrassTuft, 380 }, { Flora.Flowers, 90 } },
-	Riverbend = { { Flora.CanopyTree, 40 }, { Flora.Araucaria, 15 }, { Flora.TreeFern, 30 }, { Flora.Reeds, 260 }, { Flora.Fern, 80 }, { Flora.Cycad, 40 }, { Flora.GrassTuft, 160 }, { Flora.Flowers, 40 } },
-	TarPits = { { Flora.DeadTree, 90 }, { Flora.Bones, 25 }, { Flora.Boulder, 50 }, { Flora.Cycad, 30 } },
-	Redstone = { { Flora.Boulder, 90 }, { Flora.DeadTree, 40 }, { Flora.Cycad, 30 } },
-	Mirelight = { { Flora.Cypress, 150 }, { Flora.GlowFungus, 220 }, { Flora.Reeds, 120 }, { Flora.Fern, 60 } },
-	Cinder = { { Flora.Obsidian, 110 }, { Flora.DeadTree, 50 }, { Flora.Boulder, 40 } },
-	Fracture = { { Flora.Crystal, 45 } },
+	Fernwood = {
+		{ Flora.CanopyTree, 130, 10 }, { Flora.Araucaria, 60, 8 }, { Flora.GiantMushroom, 45, 5.5 }, { Flora.TreeFern, 80, 4.5 },
+		{ Flora.Cycad, 110, 4.5 }, { Flora.Boulder, 35, 5 }, { Flora.BigFlower, 60, 3 }, { Flora.Fern, 260, 3 },
+		{ Flora.Flowers, 90, 2.5 }, { Flora.GrassTuft, 340, 1.2 },
+	},
+	Riverbend = {
+		{ Flora.CanopyTree, 35, 10 }, { Flora.Araucaria, 12, 8 }, { Flora.Driftwood, 30, 7 }, { Flora.TreeFern, 25, 4.5 },
+		{ Flora.Cycad, 35, 4.5 }, { Flora.RiverStones, 35, 2.5 }, { Flora.BigFlower, 25, 3 }, { Flora.Reeds, 220, 2.5 },
+		{ Flora.Fern, 70, 3 }, { Flora.Flowers, 40, 2.5 }, { Flora.GrassTuft, 150, 1.2 },
+	},
+	TarPits = {
+		{ Flora.BoneArch, 10, 12 }, { Flora.Bones, 25, 10 }, { Flora.DeadTree, 80, 4 }, { Flora.Boulder, 45, 5 },
+		{ Flora.TarBubble, 60, 4.5 }, { Flora.Cycad, 25, 4.5 },
+	},
+	Redstone = {
+		{ Flora.MiniArch, 10, 15 }, { Flora.Hoodoo, 40, 8 }, { Flora.Boulder, 80, 5 }, { Flora.DeadTree, 35, 4 }, { Flora.Cycad, 25, 4.5 },
+	},
+	Mirelight = {
+		{ Flora.Cypress, 140, 9 }, { Flora.GlowShroom, 40, 5.5 }, { Flora.GlowFungus, 200, 3 }, { Flora.Fern, 55, 3 }, { Flora.Reeds, 110, 2.5 },
+	},
+	Cinder = {
+		{ Flora.BasaltColumns, 45, 6.5 }, { Flora.MagmaRock, 45, 5 }, { Flora.LavaVent, 25, 5 }, { Flora.DeadTree, 25, 4 }, { Flora.Obsidian, 50, 4 },
+	},
+	Fracture = { { Flora.FloatingRock, 12, 6 }, { Flora.Crystal, 45, 3.5 } },
 	Outpost = {},
 }
+local VEG_ORDER = { "Fernwood", "Riverbend", "TarPits", "Redstone", "Mirelight", "Cinder", "Fracture" }
+
+-- Lily pads float on open water (river delta + swamp).
+local function lilyPads(rng: Random, parent: Instance, biome: string, count: number)
+	local def = Biomes[biome]
+	for i = 1, count do
+		for _ = 1, 40 do
+			local a = rng:NextNumber(0, math.pi * 2)
+			local r = def.Radius * 1.1 * math.sqrt(rng:NextNumber())
+			local x, z = def.Center.X + math.cos(a) * r, def.Center.Y + math.sin(a) * r
+			if WorldShape.BiomeAt(x, z) == biome and clear(x, z) and Kit.IsFree(x, z, 5) then
+				local h = WorldShape.Height(x, z)
+				local water = WorldShape.WaterLevel(x, z, h)
+				if water and water - h > 0.8 then
+					Kit.Reserve(x, z, 5)
+					Flora.LilyPads(parent, Vector3.new(x, water, z), rng)
+					break
+				end
+			end
+		end
+		if i % 20 == 0 then
+			task.wait()
+		end
+	end
+end
 
 local function buildVegetation(world: Instance)
 	local folder = Kit.Folder("Vegetation", world)
 	local rng = Random.new(777)
-	for biome, list in VEGETATION do
+	for _, biome in VEG_ORDER do
+		local list = VEGETATION[biome]
 		local def = Biomes[biome]
 		local biomeFolder = Kit.Folder(biome, folder)
 		for _, entry in list do
-			local builder, count = entry[1], entry[2]
+			local builder, count, footprint = entry[1], entry[2], entry[3]
 			for i = 1, count do
-				local spot = Kit.RandomSpot(rng, biome, def.Center, def.Radius * 1.25, clear)
+				local spot = Kit.SpacedSpot(rng, biome, def.Center, def.Radius * 1.25, footprint, clear)
 				if spot then
 					local ground = Kit.Ground(spot.X, spot.Y)
 					if builder == Flora.Boulder then
-						local color = if biome == "Redstone" then Color3.fromRGB(176, 88, 56) elseif biome == "Cinder" then Color3.fromRGB(42, 38, 40) else nil
+						local color = if biome == "Redstone" then Color3.fromRGB(212, 106, 62) else nil
 						Flora.Boulder(biomeFolder, ground, rng, color, if biome == "Redstone" then Enum.Material.Sandstone else nil)
 					else
 						builder(biomeFolder, ground, rng)
@@ -106,12 +151,15 @@ local function buildVegetation(world: Instance)
 			end
 		end
 	end
+	lilyPads(rng, Kit.Folder("Water", folder), "Riverbend", 90)
+	lilyPads(rng, folder.Water, "Mirelight", 70)
 	-- River reeds along the banks everywhere
 	for _ = 1, 140 do
 		local z = rng:NextNumber(-1000, 1000)
 		local side = if rng:NextNumber() > 0.5 then 1 else -1
 		local x = WorldShape.RiverX(z) + side * rng:NextNumber(38, 52)
-		if Kit.Buildable(x, z, 0.8) then
+		if Kit.Buildable(x, z, 0.8) and Kit.IsFree(x, z, 2.5) then
+			Kit.Reserve(x, z, 2.5)
 			Flora.Reeds(folder, Kit.Ground(x, z), rng)
 		end
 	end
@@ -194,7 +242,7 @@ local function buildCollectibles(world: Instance)
 			outpostIndex += 1
 			spot = outpostSpots[outpostIndex]
 		else
-			spot = Kit.RandomSpot(rng, log.Biome, def.Center, def.Radius, clear)
+			spot = Kit.SpacedSpot(rng, log.Biome, def.Center, def.Radius, 4, clear)
 		end
 		if spot and log.Biome == "Outpost" then
 			fieldLogRecorder(logs, Vector3.new(spot.X, WorldConfig.Base.FloorY, spot.Y), log.Id, rng)
@@ -211,7 +259,7 @@ local function buildCollectibles(world: Instance)
 	local amberBiomes = richnessList(WorldConfig.Amber.Count)
 	for i = 1, #amberBiomes do
 		local biome = amberBiomes[i]
-		local spot = Kit.RandomSpot(rng, biome, Biomes[biome].Center, Biomes[biome].Radius, clear)
+		local spot = Kit.SpacedSpot(rng, biome, Biomes[biome].Center, Biomes[biome].Radius, 6, clear)
 		if spot then
 			NodeBuilder.Amber(nodes, Kit.Ground(spot.X, spot.Y), rng, i)
 		end
@@ -219,7 +267,7 @@ local function buildCollectibles(world: Instance)
 	local fossilBiomes = richnessList(WorldConfig.Fossil.Count)
 	for i = 1, #fossilBiomes do
 		local biome = fossilBiomes[i]
-		local spot = Kit.RandomSpot(rng, biome, Biomes[biome].Center, Biomes[biome].Radius, clear)
+		local spot = Kit.SpacedSpot(rng, biome, Biomes[biome].Center, Biomes[biome].Radius, 6, clear)
 		if spot then
 			NodeBuilder.Fossil(nodes, Kit.Ground(spot.X, spot.Y), rng, i)
 		end
@@ -231,70 +279,108 @@ local function buildCollectibles(world: Instance)
 	local nestBiomes = { "Fernwood", "Riverbend", "TarPits", "Redstone", "Redstone", "Mirelight", "Cinder", "Fernwood", "Riverbend", "Redstone", "Mirelight", "TarPits" }
 	for i = 1, WorldConfig.Nests.Count do
 		local biome = nestBiomes[(i - 1) % #nestBiomes + 1]
-		local spot = Kit.RandomSpot(rng, biome, Biomes[biome].Center, Biomes[biome].Radius, clear)
+		local spot = Kit.SpacedSpot(rng, biome, Biomes[biome].Center, Biomes[biome].Radius, 10, clear)
 		if spot then
 			nest(nests, Kit.Ground(spot.X, spot.Y), rng, i, biome)
 		end
 	end
-	-- keep the nests readable: no plants growing in or right beside them
-	local veg = world:FindFirstChild("Vegetation")
-	if veg then
-		local plants = {}
-		for _, v in veg:GetChildren() do
-			if v:IsA("Model") then
-				table.insert(plants, v)
-			else
-				for _, w in v:GetChildren() do
-					if w:IsA("Model") then
-						table.insert(plants, w)
-					end
-				end
-			end
+	-- (nests are placed before the plants and reserve their space, so nothing grows in them)
+
+	-- Methane vents in the Tar Pits
+	local hazards = Kit.Folder("Hazards", world)
+	for _ = 1, 10 do
+		local spot = Kit.SpacedSpot(rng, "TarPits", Biomes.TarPits.Center, Biomes.TarPits.Radius, 6, clear)
+		if spot then
+			methaneVent(hazards, Kit.Ground(spot.X, spot.Y), rng)
 		end
-		local centers = {}
-		for _, n in nests:GetChildren() do
-			table.insert(centers, n:GetPivot().Position)
-		end
-		for _, v in plants do
-			local p = v:GetPivot().Position
-			for _, c in centers do
-				if Vector2.new(p.X - c.X, p.Z - c.Z).Magnitude < 10 then
-					v:Destroy()
+	end
+	-- Magma Fields: glow lights over the lava (lake, rivers, pools) so it reads at night
+	local function lavaGlow(name: string, x: number, z: number, range: number, brightness: number)
+		local g = Kit.Ground(x, z)
+		local glow = Part({ Name = name, Size = Vector3.new(1, 1, 1), CFrame = CFrame.new(g + Vector3.new(0, 5, 0)), Transparency = 1, CanCollide = false, CanQuery = false, Parent = hazards })
+		local l = Instance.new("PointLight")
+		l.Color = Color3.fromRGB(255, 110, 30)
+		l.Range = range
+		l.Brightness = brightness
+		l.Shadows = false
+		l.Parent = glow
+	end
+	local c = Biomes.Cinder.Center
+	lavaGlow("LakeGlow", c.X, c.Y, 60, 5)
+	for _, a in WorldShape.MagmaRivers do
+		for d = 70, 250, 45 do
+			-- follow the river's bend (scan sideways for the lava)
+			for off = -24, 24, 3 do
+				local ang = a + off / d
+				local x, z = c.X + math.cos(ang) * d, c.Y + math.sin(ang) * d
+				if WorldShape.MagmaLava(x, z) > 0.5 then
+					lavaGlow("LavaGlow", x, z, 34, 2.5)
 					break
 				end
 			end
 		end
 	end
+	for _, pool in WorldShape.MagmaPools do
+		lavaGlow("PoolGlow", pool[1].X, pool[1].Y, 30, 2.5)
+	end
+	-- Bright, glowing cartoon lava on top of the lava terrain (the terrain still does the damage;
+	-- these are just looks: no collision, no queries). Banks are higher, so they hide the edges.
+	local lavaFolder = Kit.Folder("LavaSurface", hazards)
+	local LAVA = Color3.fromRGB(255, 92, 18)
+	local function surface(name: string, cf: CFrame, size: Vector3, shape: Enum.PartType?)
+		return Part({ Name = name, Shape = shape or Enum.PartType.Block, CFrame = cf, Size = size, Color = LAVA, Material = Enum.Material.Neon, CanCollide = false, CanQuery = false, CanTouch = false, CastShadow = false, Parent = lavaFolder })
+	end
+	local UPRIGHT = CFrame.Angles(0, 0, math.rad(90))
+	-- (smooth terrain voxels top out ~2 studs above the math height, so the lava top is ~level + 2.5)
+	local lakeY = WorldShape.MagmaLevel + 2.8
+	local lake = surface("LavaLake", CFrame.new(c.X, lakeY, c.Y) * UPRIGHT, Vector3.new(0.4, 86, 86), Enum.PartType.Cylinder)
+	local embers = Instance.new("ParticleEmitter")
+	embers.Name = "Embers"
+	embers.Color = ColorSequence.new(Color3.fromRGB(255, 200, 80), Color3.fromRGB(255, 80, 20))
+	embers.LightEmission = 1
+	embers.Size = NumberSequence.new(0.5, 0)
+	embers.Lifetime = NumberRange.new(2, 4)
+	embers.Rate = 6
+	embers.Speed = NumberRange.new(3, 8)
+	embers.EmissionDirection = Enum.NormalId.Right
+	embers.SpreadAngle = Vector2.new(25, 25)
+	embers.Parent = lake
+	for _, pool in WorldShape.MagmaPools do
+		local y = WorldShape.MagmaLevel + 2.8
+		local r = pool[2] - 1
+		surface("LavaPool", CFrame.new(pool[1].X, y, pool[1].Y) * UPRIGHT, Vector3.new(0.4, r * 2, r * 2), Enum.PartType.Cylinder)
+	end
+	-- rivers: short segments along each river's bend, skipping the rock bridges
+	for i, a in WorldShape.MagmaRivers do
+		local prev: Vector3? = nil
+		for d = 40, 272, 6 do
+			local meander = math.sin(d / 46 + i * 2.1) * 16 * WorldShape.Smoothstep(40, 100, d)
+			local ang = a + meander / d
+			local x, z = c.X + math.cos(ang) * d, c.Y + math.sin(ang) * d
+			if WorldShape.MagmaLava(x, z) > 0.6 then
+				local p = Vector3.new(x, WorldShape.MagmaLevel + 2.8, z)
+				if prev and (p - prev).Magnitude < 12 then
+					local taper = 1 - WorldShape.Smoothstep(210, 275, d)
+					local w = math.max(2, 10 * taper)
+					local mid = (p + prev) / 2
+					surface("LavaRiver", CFrame.lookAt(mid, Vector3.new(p.X, mid.Y, p.Z)), Vector3.new(w, 0.4, (p - prev).Magnitude + w * 0.6))
+				end
+				prev = p
+			else
+				prev = nil
+			end
+		end
+	end
+	-- keep lava clear of props
+	Kit.Reserve(c.X, c.Y, 40)
+end
 
-	-- Methane vents in the Tar Pits
-	local hazards = Kit.Folder("Hazards", world)
-	for _ = 1, 10 do
-		local spot = Kit.RandomSpot(rng, "TarPits", Biomes.TarPits.Center, Biomes.TarPits.Radius, clear)
-		if spot then
-			methaneVent(hazards, Kit.Ground(spot.X, spot.Y), rng)
-		end
+-- Reserve the spots that are built later or at runtime (geyser pads), so no prop lands there.
+local function reserveFixedSpots()
+	local Vehicles = require(Shared.Config.Vehicles)
+	for _, u in Vehicles.SkyCourse.Updrafts do
+		Kit.Reserve(u.Pos.X, u.Pos.Y, (u.Radius or 10) + 10)
 	end
-	-- Glow along the lava rivers so they read at night
-	local c = Biomes.Cinder.Center
-	for _, a in { 0.6, 2.4, 4.3 } do
-		for d = 70, 290, 40 do
-			local x, z = c.X + math.cos(a) * d, c.Y + math.sin(a) * d
-			local g = Kit.Ground(x, z)
-			local glow = Part({ Name = "LavaGlow", Size = Vector3.new(1, 1, 1), CFrame = CFrame.new(g + Vector3.new(0, 3, 0)), Transparency = 1, CanCollide = false, CanQuery = false, Parent = hazards })
-			local l = Instance.new("PointLight")
-			l.Color = Color3.fromRGB(255, 110, 30)
-			l.Range = 40
-			l.Brightness = 3
-			l.Parent = glow
-		end
-	end
-	local crater = Kit.Ground(c.X, c.Y)
-	local craterGlow = Part({ Name = "CraterGlow", Size = Vector3.new(1, 1, 1), CFrame = CFrame.new(crater + Vector3.new(0, 10, 0)), Transparency = 1, CanCollide = false, CanQuery = false, Parent = hazards })
-	local cl = Instance.new("PointLight")
-	cl.Color = Color3.fromRGB(255, 100, 20)
-	cl.Range = 60
-	cl.Brightness = 6
-	cl.Parent = craterGlow
 end
 
 function WorldBuilder.BuildAsync()
@@ -309,10 +395,13 @@ function WorldBuilder.BuildAsync()
 	CampBuilder.Build(world)
 	progress("Landmarks")
 	LandmarkBuilder.Build(world)
-	progress("Vegetation")
-	buildVegetation(world)
+	-- collectibles first (they matter for gameplay), then plants fill the space around them
+	Kit.ResetSpacing()
+	reserveFixedSpots()
 	progress("Collectibles")
 	buildCollectibles(world)
+	progress("Vegetation")
+	buildVegetation(world)
 	progress("Textures")
 	local MaterialSkins = require(game:GetService("ReplicatedStorage").Shared.Modules.MaterialSkins)
 	MaterialSkins.Apply()

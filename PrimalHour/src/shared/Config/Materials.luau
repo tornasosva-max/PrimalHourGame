@@ -145,7 +145,7 @@ return {
 		Normal = "98466992557587",
 		StudsPerTile = 22,
 		Pattern = "Organic",
-		Tint = 0.8,
+		Tint = 0.35, -- v103: keep it dark and warm (Magma Fields ground)
 	},
 	CrackedLava = {
 		Color = "120502261725039",

@@ -698,3 +698,29 @@ Tune it in `Config/Biomes.luau → Look`.
   Gallimimus now kicks when cornered (Damage 6). Compys Damage 3 / Sight 55 / Territory 35. Pachy
   Damage 22 -> 12 for wild ones, `PlayerBite = 22` keeps the Dino Mode headbutt (DinoModeService uses
   `def.PlayerBite or def.Damage`).
+
+## v103 - Cartoon map pass, Magma Fields, biome banners
+- **Mount Cinder -> Magma Fields** (biome key stays `Cinder`). WorldShape: the cone + crater is gone; it is
+  a nearly flat basalt plain (~33 + gentle fbm). `WorldShape.MagmaLava(x, z)` (0..1) = lava lake (r ~46,
+  rock island in the middle) + 3 winding rivers (`MagmaRivers` angles, meander, rock-bridge gaps, taper)
+  + 5 small pools (`MagmaPools`), never inside the camp. rawHeight flattens lava to `MagmaLevel` (26) -0.4,
+  so lava sits ~7 studs under the rock. `IsLava` = MagmaLava > 0.5 (CrackedLava terrain still does the
+  damage). Ground = Basalt (dark red, Materials Basalt Tint 0.35) with Ground ash patches.
+- **Glowing lava surfaces:** WorldBuilder builds `World.Hazards.LavaSurface` neon parts (lake disc, pool
+  discs, river segments) at `MagmaLevel + 2.8` (smooth terrain voxels sit ~2.5 above the math height).
+  Look only: no collide/query/touch. Lake has an ember emitter. Glow lights follow the new lava.
+- NOTE: screen_capture with a camera param shows far terrain LOD (shallow channels vanish); move
+  `workspace.CurrentCamera` there first to check terrain detail in Edit.
+- **No more overlapping props:** Kit spacing grid (`ResetSpacing`, `IsFree`, `Reserve`, `SpacedSpot`).
+  Each VEGETATION entry is `{ builder, count, footprint }`; collectibles (logs, nodes, nests, vents) are
+  now placed BEFORE plants and reserve their space; geyser pads are reserved too. Kit.Buildable refuses
+  lava (and its rim).
+- **New cartoon props (Flora):** GiantMushroom, BigFlower (Fernwood/Riverbend), LilyPads (on water,
+  Riverbend + Mirelight), Driftwood, RiverStones, TarBubble, BoneArch, Hoodoo, MiniArch, GlowShroom
+  (night glow, Bioluminescent tag), BasaltColumns, LavaVent (smoke), MagmaRock (glowing cracks),
+  FloatingRock (Fracture). Squashed round shapes use `blob` (block + sphere SpecialMesh): Ball parts are
+  always perfect spheres. Brighter terrain palette (WorldShape.MaterialColors). Ember Falls cliff is
+  now stacked rocks. Landmark "Caldera Rim" renamed "Lava Lake Lookout" (id unchanged).
+- **Biome banner (client/UI/BiomeBannerUI):** entering a biome pops a stone slab in the biome's map color
+  at the top: emoji medallion, "NOW ENTERING", name, description (Biomes `Emoji` / `Description`). Waits
+  for PH_Loaded, 0.8 s settle (no border flicker), same biome not repeated within 25 s, holds 3.6 s.

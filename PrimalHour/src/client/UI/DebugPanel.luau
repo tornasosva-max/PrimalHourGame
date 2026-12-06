@@ -79,7 +79,7 @@ local BUTTONS = {
 	{ "TP: Tar Pits", "Teleport", "TarPits" },
 	{ "TP: Redstone", "Teleport", "Redstone" },
 	{ "TP: Mirelight", "Teleport", "Mirelight" },
-	{ "TP: Mount Cinder", "Teleport", "Cinder" },
+	{ "TP: Magma Fields", "Teleport", "Cinder" },
 	{ "TP: Outpost", "Teleport", "Outpost" },
 	{ "Reset exploration", "ResetProgress" },
 	{ "Explosion shake", "Explosion" },

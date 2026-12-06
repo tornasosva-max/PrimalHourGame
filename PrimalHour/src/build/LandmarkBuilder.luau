@@ -334,8 +334,16 @@ kinds.Hollow = function(m, g, rng)
 	light(eye, Color3.fromRGB(180, 255, 140), 18, 1.5)
 end
 
-kinds.LavaFall = function(m, g)
-	Part({ Name = "Cliff", Size = Vector3.new(30, 40, 12), CFrame = CFrame.new(g + Vector3.new(0, 18, 12)), Color = Color3.fromRGB(42, 38, 40), Material = Enum.Material.Basalt, Parent = m })
+kinds.LavaFall = function(m, g, rng)
+	-- a chunky stacked-rock cliff (v103: was one flat block)
+	local ROCK = { Color3.fromRGB(84, 50, 50), Color3.fromRGB(70, 44, 48), Color3.fromRGB(98, 60, 56) }
+	for _, b in {
+		{ -9, 8, 14, 16, 18, 14 }, { 9, 8, 14, 16, 18, 14 }, { -7, 22, 15, 13, 14, 12 }, { 7, 22, 15, 13, 14, 12 },
+		{ 0, 33, 16, 16, 10, 12 }, { -11, 2, 8, 10, 8, 10 }, { 12, 2, 8, 10, 8, 10 },
+	} do
+		Part({ Name = "Cliff", Size = Vector3.new(b[4], b[5], b[6]), CFrame = CFrame.new(g + Vector3.new(b[1], b[2], b[3])) * CFrame.Angles(rng:NextNumber(-0.12, 0.12), rng:NextNumber(-0.3, 0.3), rng:NextNumber(-0.12, 0.12)), Color = ROCK[rng:NextInteger(1, #ROCK)], Material = Enum.Material.Basalt, Parent = m })
+	end
+	Part({ Name = "Lip", Size = Vector3.new(10, 1.5, 6), CFrame = CFrame.new(g + Vector3.new(0, 38.5, 8)), Color = Color3.fromRGB(255, 92, 18), Material = Enum.Material.Neon, CanCollide = false, Parent = m })
 	local fall = Part({ Name = "LavaFall", Size = Vector3.new(8, 38, 1), CFrame = CFrame.new(g + Vector3.new(0, 19, 5.4)), Color = Color3.fromRGB(255, 110, 20), Material = Enum.Material.Neon, CanCollide = false, Parent = m })
 	CollectionService:AddTag(fall, "Lava")
 	local pool = Part({ Name = "LavaPool", Shape = Enum.PartType.Cylinder, Size = Vector3.new(1, 18, 18), CFrame = CFrame.new(g + Vector3.new(0, 0.2, 0)) * CFrame.Angles(0, 0, math.rad(90)), Color = Color3.fromRGB(255, 90, 20), Material = Enum.Material.Neon, CanCollide = false, Parent = m })

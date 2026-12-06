@@ -48,6 +48,7 @@ local ORDER = {
 	UI.PhaseUI,
 	UI.Reticle,
 	UI.DiscoveryUI,
+	UI.BiomeBannerUI,
 	UI.AmberUI,
 	UI.TutorialUI,
 	UI.Tablet,
