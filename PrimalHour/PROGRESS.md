@@ -796,3 +796,22 @@ Tune it in `Config/Biomes.luau → Look`.
   reel / catch poses, bobber, line beam, splashes), ItemModels (rods + 3 guns), tools/paint_fish_icons.py
   (fish sheet rbxassetid://99123570747680, `Icons.FishSheet`).
 - **Admin panel (Testing tab -> FISHING):** give all rods, +3 of every fish, teleport to either hut.
+## v108 - Utility bar + Backpack
+- **Two quick bars.** Slots 1-5 = GUN bar (`data.Hotbar`, guns + melee), slots 6-10 = UTILITY bar
+  (`data.UtilityBar`: heals, throwables, turrets, placeables, gadgets). An arrow button right of the
+  bar (shows the other page's icon: UTILITY / GUNS) flips between them with a drop-and-bounce tween
+  (`HUD.SetBarPage`, `State.BarPage`). Number keys, wheel and bumpers pick from the page you see.
+- `Items.SlotItem / IsUtility / UtilityOrder / FillUtility`: the server keeps the bars tidy - non-weapons
+  leave the gun bar, every owned utility item gets a utility slot (empty or used-up slot first).
+  `WeaponService.RefreshBars` runs on ProfileLoaded and on `DataService.Replicated` (new signal) for
+  Consumables / Gadgets / Weapons. Buying a consumable no longer touches the gun bar.
+  New Shop action `SetUtilityBar` (anywhere). `EquipSlot` accepts 0-10.
+- **Backpack** button left of the bar opens `UI/BackpackUI`: tabs GUNS / UTILITY / FISH / MATERIALS,
+  grid of everything you own (pictures, counts, bar-slot badge), detail panel on the right.
+  EQUIP puts a gun/utility item into its bar (first empty slot, else the slot you hold) and into your hands.
+  Fish: SHOW OFF / PUT AWAY -> `Fishing:Flex(id)`.
+- **Fish flex.** `Shared/Modules/FishModels` builds a 3D model of every fish (size by rarity, eels,
+  puffer spikes, glowing lava fish); `ItemModels.Build` uses it for fish ids. Server `Flex` holsters
+  and sets character attribute `FlexFish`; PlayerPoseController "Flex" pose holds it up high.
+  Equipping anything, casting, or selling the last one clears it.
+- `Cartoon.Icon` falls back to item/fish pictures for names that aren't UI icons.

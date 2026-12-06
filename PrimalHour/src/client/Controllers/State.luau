@@ -16,7 +16,8 @@ local State = {
 	-- Weapon HUD state, written by the weapon system (Phase 4)
 	WeaponInfo = nil :: { Name: string, Ammo: number?, MaxAmmo: number?, Reserve: number?, Tier: number?, Melee: boolean? }?,
 	Hotbar = {} :: { [number]: { Id: string, Name: string, Short: string, Count: number? }? },
-	ActiveSlot = 0,
+	ActiveSlot = 0, -- 1-5 gun bar, 6-10 utility bar (v108)
+	BarPage = "Guns", -- which bar the HUD shows: "Guns" | "Utility"; number keys pick from it
 	UltCharge = 0, -- 0..1
 	Changed = Signal.new(), -- (key, value)
 }

@@ -456,7 +456,7 @@ local function onUse(player: Player, slot: any, aim: any)
 	if not data or not root or not character or character:GetAttribute("Downed") or character:GetAttribute("Action") then
 		return
 	end
-	local itemId = data.Hotbar[slot]
+	local itemId = Items.SlotItem(data, slot)
 	local info = Items.Get(itemId)
 	if not info or not Items.Owns(data, itemId) or WeaponService.GetEquipped(player) ~= itemId then
 		return

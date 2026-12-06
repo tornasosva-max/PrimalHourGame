@@ -434,6 +434,8 @@ local function itemViewport(parent: Instance, id: string): ViewportFrame?
 	return vp
 end
 
+local updateQuickBarRef: () -> () = function() end
+
 local function buildQuickBar()
 	local bar = Instance.new("Frame")
 	bar.Name = "QuickBar"
@@ -548,20 +550,199 @@ local function buildQuickBar()
 		tap.ZIndex = 6
 		tap.Parent = holder
 		tap.Activated:Connect(function()
-			State.Set("RequestSlot", { Slot = i, At = os.clock() })
+			local offset = if State.BarPage == "Utility" then 5 else 0
+			State.Set("RequestSlot", { Slot = i + offset, At = os.clock() })
 			HUD.PokeQuickBar()
 		end)
 		quick.slots[i] = { Holder = holder, Frame = slot, Stroke = stroke, Glow = glow, Rarity = rarity, Key = key, Count = count, Name = name, Empty = empty, Scale = scale, Id = nil, Render = nil }
 	end
 	quick.group = group
 	quick.lastActivity = 0
+
+	-- v108: page tab above the slots, the flip arrow on the right (GUNS <-> UTILITY) and the
+	-- backpack button on the left (BackpackUI)
+	local Cartoon = require(UI.Cartoon)
+	local Icons = require(Shared.Config.Icons)
+	local PAGE = {
+		Guns = { Text = "GUNS", Icon = "Guns", Color = Color3.fromRGB(70, 140, 75) },
+		Utility = { Text = "UTILITY", Icon = "Gadgets", Color = Color3.fromRGB(50, 140, 220) },
+	}
+	quick.Page = PAGE
+
+	local function sideButton(name: string, x: number, anchorX: number): (TextButton, ImageLabel, ImageLabel, TextLabel, ImageLabel)
+		local b = Instance.new("TextButton")
+		b.Name = name
+		b.Text = ""
+		b.AutoButtonColor = false
+		b.BackgroundTransparency = 1
+		b.AnchorPoint = Vector2.new(anchorX, 0)
+		b.Position = UDim2.fromOffset(x, 36)
+		b.Size = UDim2.fromOffset(66, SLOT_H)
+		b.Parent = bar
+		local slab = Cartoon.Slab(b, Color3.fromRGB(90, 84, 76), 0.4)
+		local icon = Instance.new("ImageLabel")
+		icon.Name = "Icon"
+		icon.BackgroundTransparency = 1
+		icon.AnchorPoint = Vector2.new(0.5, 0)
+		icon.Position = UDim2.new(0.5, 0, 0, 6)
+		icon.Size = UDim2.fromOffset(40, 40)
+		icon.ZIndex = 3
+		icon.Parent = b
+		local arrow = Instance.new("ImageLabel")
+		arrow.Name = "Arrow"
+		arrow.BackgroundTransparency = 1
+		arrow.AnchorPoint = Vector2.new(0.5, 0.5)
+		arrow.Position = UDim2.new(0.5, 0, 0, 60)
+		arrow.Size = UDim2.fromOffset(26, 20)
+		arrow.ZIndex = 3
+		arrow.Parent = b
+		local label = Cartoon.Text(b, "", 11, { AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -4), Size = UDim2.new(1, -4, 0, 14), TextXAlignment = Enum.TextXAlignment.Center, ZIndex = 3 })
+		label:SetAttribute("NoFit", true)
+		local scale = Instance.new("UIScale")
+		scale.Parent = b
+		b.MouseEnter:Connect(function()
+			TweenService:Create(scale, TweenInfo.new(0.12, Enum.EasingStyle.Back), { Scale = 1.08 }):Play()
+		end)
+		b.MouseLeave:Connect(function()
+			TweenService:Create(scale, TweenInfo.new(0.12), { Scale = 1 }):Play()
+		end)
+		b.MouseButton1Down:Connect(function()
+			TweenService:Create(scale, TweenInfo.new(0.06), { Scale = 0.92 }):Play()
+		end)
+		b.MouseButton1Up:Connect(function()
+			TweenService:Create(scale, TweenInfo.new(0.12, Enum.EasingStyle.Back), { Scale = 1.05 }):Play()
+		end)
+		return b, slab, icon, label, arrow
+	end
+
+	-- a chunky arrow drawn from frames (no image needed): a bar and a head
+	local function drawArrow(holder: ImageLabel, color: Color3)
+		for _, c in holder:GetChildren() do
+			c:Destroy()
+		end
+		local shaft = Instance.new("Frame")
+		shaft.BorderSizePixel = 0
+		shaft.BackgroundColor3 = color
+		shaft.AnchorPoint = Vector2.new(0, 0.5)
+		shaft.Position = UDim2.fromScale(0, 0.5)
+		shaft.Size = UDim2.new(0.6, 0, 0, 6)
+		shaft.ZIndex = 4
+		shaft.Parent = holder
+		UIKit.Corner(shaft, 3)
+		UIKit.Stroke(shaft, Cartoon.INK, 1.5, 0)
+		for _, s in { -1, 1 } do
+			local h = Instance.new("Frame")
+			h.BorderSizePixel = 0
+			h.BackgroundColor3 = color
+			h.AnchorPoint = Vector2.new(1, 0.5)
+			h.Position = UDim2.new(1, 0, 0.5, s * 4)
+			h.Size = UDim2.fromOffset(14, 6)
+			h.Rotation = s * 40
+			h.ZIndex = 4
+			h.Parent = holder
+			UIKit.Corner(h, 3)
+			UIKit.Stroke(h, Cartoon.INK, 1.5, 0)
+		end
+	end
+
+	local barW = 5 * SLOT_W + 4 * SLOT_GAP
+	local flip, flipSlab, flipIcon, flipLabel, flipArrow = sideButton("FlipBar", barW + SLOT_GAP + 2, 0)
+	local bag, bagSlab, bagIcon, bagLabel, bagArrow = sideButton("Backpack", -SLOT_GAP - 2, 1)
+	Icons.UIImage(bagIcon, "Backpacks")
+	bagLabel.Text = "BAG"
+	bagSlab.ImageColor3 = Color3.fromRGB(165, 100, 55)
+	drawArrow(bagArrow, Color3.fromRGB(255, 220, 150))
+	bagArrow.Rotation = 180 -- points left, away from the bar
+	quick.flip = { Button = flip, Slab = flipSlab, Icon = flipIcon, Label = flipLabel, Arrow = flipArrow }
+	drawArrow(flipArrow, Color3.fromRGB(255, 255, 255))
+
+	-- which bar you're looking at: a little tab on top of the first slot
+	local tab = Instance.new("Frame")
+	tab.Name = "PageTab"
+	tab.BackgroundTransparency = 1
+	tab.Position = UDim2.fromOffset(0, 10)
+	tab.Size = UDim2.fromOffset(118, 26)
+	tab.Parent = bar
+	local tabSlab = Cartoon.Slab(tab, PAGE.Guns.Color, 0.3)
+	local tabIcon = Instance.new("ImageLabel")
+	tabIcon.BackgroundTransparency = 1
+	tabIcon.Position = UDim2.fromOffset(4, 1)
+	tabIcon.Size = UDim2.fromOffset(24, 24)
+	tabIcon.ZIndex = 3
+	tabIcon.Parent = tab
+	local tabText = Cartoon.Text(tab, "GUNS", 13, { Position = UDim2.fromOffset(30, 0), Size = UDim2.new(1, -34, 1, 0), ZIndex = 3 })
+	tabText:SetAttribute("NoFit", true)
+	quick.tab = { Frame = tab, Slab = tabSlab, Icon = tabIcon, Text = tabText }
+	-- the money strip sits right above the bar, so the tab only shows for a moment after a flip
+	tab.Visible = false
+
+	local flipping = false
+	function HUD.SetBarPage(page: string, instant: boolean?)
+		if page ~= "Guns" and page ~= "Utility" then
+			return
+		end
+		if flipping then
+			return
+		end
+		local function apply()
+			State.Set("BarPage", page)
+			local other = if page == "Guns" then PAGE.Utility else PAGE.Guns
+			Icons.UIImage(flipIcon, other.Icon)
+			flipLabel.Text = other.Text
+			flipSlab.ImageColor3 = other.Color
+			flipArrow.Rotation = 0
+			local me = PAGE[page]
+			Icons.UIImage(tabIcon, me.Icon)
+			tabText.Text = me.Text
+			tabSlab.ImageColor3 = me.Color
+			updateQuickBarRef()
+		end
+		if instant then
+			apply()
+			return
+		end
+		flipping = true
+		HUD.PokeQuickBar()
+		-- the slots drop and fade, the bar swaps, then they pop back up
+		local down = TweenService:Create(group, TweenInfo.new(0.14, Enum.EasingStyle.Quad, Enum.EasingDirection.In), { Position = UDim2.fromOffset(0, 40), GroupTransparency = 1 })
+		down:Play()
+		TweenService:Create(flipArrow, TweenInfo.new(0.28, Enum.EasingStyle.Back), { Rotation = 360 }):Play()
+		down.Completed:Wait()
+		apply()
+		group.Position = UDim2.fromOffset(0, 40)
+		local up = TweenService:Create(group, TweenInfo.new(0.22, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Position = UDim2.fromOffset(0, 0), GroupTransparency = 0 })
+		up:Play()
+		tab.Visible = true
+		local token = os.clock()
+		tab:SetAttribute("Token", token)
+		task.delay(1.6, function()
+			if tab:GetAttribute("Token") == token then
+				tab.Visible = false
+			end
+		end)
+		pcall(function()
+			require(Controllers.SfxController).Fx("UiClick", nil, 0.8, if page == "Utility" then 1.15 else 0.95)
+		end)
+		up.Completed:Wait()
+		flipping = false
+	end
+	flip.Activated:Connect(function()
+		task.spawn(HUD.SetBarPage, if State.BarPage == "Utility" then "Guns" else "Utility")
+	end)
+	bag.Activated:Connect(function()
+		pcall(function()
+			require(UI.BackpackUI).Toggle()
+		end)
+	end)
+	quick.bag = bag
 end
 
 local function updateQuickBar()
 	local activeName = ""
+	local offset = if State.BarPage == "Utility" then 5 else 0
 	for i, slot in quick.slots do
-		local item = State.Hotbar[i]
-		local active = State.ActiveSlot == i and item ~= nil
+		local item = State.Hotbar[i + offset]
+		local active = State.ActiveSlot == i + offset and item ~= nil
 		local id = item and item.Id
 		if slot.Id ~= id then
 			slot.Id = id
@@ -596,6 +777,7 @@ local function updateQuickBar()
 	end
 	quick.title.Text = activeName
 end
+updateQuickBarRef = updateQuickBar
 
 function HUD.PokeQuickBar()
 	quick.lastActivity = os.clock()
@@ -1114,6 +1296,7 @@ function HUD.Init()
 	buildVitals()
 	buildWeaponCard()
 	buildQuickBar()
+	HUD.SetBarPage("Guns", true)
 	buildCompass()
 	buildWallet()
 	buildSquad()
@@ -1201,7 +1384,7 @@ function HUD.Init()
 	updateClass()
 
 	State.Changed:Connect(function(key)
-		if key == "Hotbar" or key == "ActiveSlot" then
+		if key == "Hotbar" or key == "ActiveSlot" or key == "BarPage" then
 			HUD.PokeQuickBar()
 			updateQuickBar()
 		elseif key == "WeaponInfo" or key == "UltCharge" then

@@ -925,6 +925,11 @@ ItemModels.HoldOffsets = {
 
 -- Builds the model for an item id. Returns Model with PrimaryPart "Handle" (unanchored).
 function ItemModels.Build(id: string): Model
+	-- v108: fish (Config.Fishing) are held up to show them off
+	local FishModels = require(script.Parent.FishModels)
+	if FishModels.Has(id) then
+		return FishModels.Build(id)
+	end
 	local model = Instance.new("Model")
 	model.Name = id
 	local handle = Instance.new("Part")

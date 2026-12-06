@@ -148,20 +148,8 @@ actions.BuyConsumable = function(player, data, id, quantity)
 	end
 	ItemService.GiveConsumable(player, id, quantity)
 	ShopService.Purchased:Fire(player, "Consumable", id, costs)
-	-- usable right away: thrown items go on G and heals on H; everything else drops into
-	-- the first empty quick-bar slot if it isn't slotted yet
-	local hint = if def.Thrown then " Press G to throw." elseif def.Heal then " Press H to use." else ""
-	if not def.Thrown and not def.Heal and not table.find(data.Hotbar, id) then
-		for i = 1, 5 do
-			if (data.Hotbar[i] or "") == "" then
-				local slots = table.clone(data.Hotbar)
-				slots[i] = id
-				WeaponService.SetHotbar(player, slots)
-				hint = ` Added to quick-bar slot {i}.`
-				break
-			end
-		end
-	end
+	-- v108: it drops into your UTILITY bar by itself (WeaponService.RefreshBars); G / H still work
+	local hint = if def.Thrown then " Press G to throw it, or find it on your utility bar." elseif def.Heal then " Press H to use it, or find it on your utility bar." else " It's on your utility bar (arrow next to your hotbar)."
 	return result(true, `+{quantity} {def.Name}.{hint}`)
 end
 
@@ -173,6 +161,14 @@ actions.SetHotbar = function(player, _, _, slots)
 	end
 	WeaponService.SetHotbar(player, slots)
 	return result(true, "Loadout saved.")
+end
+
+actions.SetUtilityBar = function(player, _, _, slots)
+	if type(slots) ~= "table" then
+		return result(false, "Couldn't read that. Try again.")
+	end
+	WeaponService.SetUtilityBar(player, slots)
+	return result(true, "")
 end
 
 -- Backpacks ------------------------------------------------------------------------------------
@@ -212,7 +208,7 @@ actions.EquipBackpack = function(player, data, id)
 	return result(true, `Wearing the {def.Name}.`)
 end
 
-local ANYWHERE = { SetHotbar = true, EquipBackpack = true }
+local ANYWHERE = { SetHotbar = true, SetUtilityBar = true, EquipBackpack = true }
 
 function ShopService.Init()
 	Net.OnServerInvoke("Shop", 4, 10, function(player, action, id, extra)

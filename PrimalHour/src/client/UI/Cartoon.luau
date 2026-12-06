@@ -67,7 +67,11 @@ function Cartoon.Icon(parent: Instance, name: string, size: number, props: { [st
 	img.BackgroundTransparency = 1
 	img.Size = UDim2.fromOffset(size, size)
 	img.ScaleType = Enum.ScaleType.Fit
-	Icons.UIImage(img, name)
+	if not Icons.HasUI(name) and Icons.HasItem(name) then
+		Icons.ItemImage(img, name) -- item / fish pictures work as icons too (v108)
+	else
+		Icons.UIImage(img, name)
+	end
 	for k, v in props or {} do
 		(img :: any)[k] = v
 	end

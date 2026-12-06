@@ -53,6 +53,7 @@ local ORDER = {
 	UI.AmberUI,
 	UI.FishingUI,
 	UI.FishingShopUI,
+	UI.BackpackUI,
 	UI.TutorialUI,
 	UI.Tablet,
 	UI.DailyRewardsUI,

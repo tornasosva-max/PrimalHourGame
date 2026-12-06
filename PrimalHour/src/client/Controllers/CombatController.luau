@@ -98,10 +98,11 @@ end
 
 local function rebuildHotbar()
 	local hotbar = ClientData.Get("Hotbar") or {}
+	local utility = ClientData.Get("UtilityBar") or {}
 	local consumables = ClientData.Get("Consumables") or {}
 	local slots = {}
-	for i = 1, 5 do
-		local id = hotbar[i]
+	for i = 1, 10 do
+		local id = if i <= 5 then hotbar[i] else utility[i - 5]
 		local info = Items.Get(id)
 		if info then
 			slots[i] = {
@@ -151,7 +152,7 @@ end
 
 -- Picks a quick-bar slot. Picking the slot you already hold puts the item away (empty hands).
 local function selectSlot(slot: number, force: boolean?)
-	if slot < 1 or slot > 5 or State.DinoMode then
+	if slot < 1 or slot > 10 or State.DinoMode then
 		return
 	end
 	if slot == State.ActiveSlot and not force then
@@ -643,7 +644,7 @@ function CombatController.Init()
 	end)
 
 	ClientData.Changed:Connect(function(key)
-		if key == "Hotbar" or key == "Consumables" or key == "Weapons" or key == "Gadgets" then
+		if key == "Hotbar" or key == "UtilityBar" or key == "Consumables" or key == "Weapons" or key == "Gadgets" then
 			rebuildHotbar()
 			refreshWeaponInfo()
 		end
@@ -652,6 +653,21 @@ function CombatController.Init()
 	rebuildHotbar()
 	State.Set("ActiveSlot", 1)
 	refreshWeaponInfo()
+
+	-- v108: holding up a fish to show it off empties your hands (the server already holstered)
+	local function watchFlex(character: Model)
+		character:GetAttributeChangedSignal("FlexFish"):Connect(function()
+			if character:GetAttribute("FlexFish") and State.ActiveSlot ~= 0 then
+				State.Set("ActiveSlot", 0)
+				firing = false
+				refreshWeaponInfo()
+			end
+		end)
+	end
+	if player.Character then
+		watchFlex(player.Character)
+	end
+	player.CharacterAdded:Connect(watchFlex)
 
 	Net.Get("AmmoUpdate").OnClientEvent:Connect(function(weaponId, current, magazine, reloadSeconds)
 		ammo[weaponId] = {
@@ -696,21 +712,32 @@ function CombatController.Init()
 		if processed then
 			return
 		end
+		-- number keys / bumpers / wheel pick from the bar the HUD is showing (guns or utility)
+		local offset = if State.BarPage == "Utility" then 5 else 0
+		local cur = State.ActiveSlot - offset
+		if cur < 1 or cur > 5 then
+			cur = 0
+		end
 		local n = input.KeyCode.Value - Enum.KeyCode.One.Value + 1
 		if n >= 1 and n <= 5 then
-			selectSlot(n)
+			selectSlot(n + offset)
 		elseif input.KeyCode == Enum.KeyCode.ButtonR1 then
-			selectSlot(State.ActiveSlot % 5 + 1)
+			selectSlot(cur % 5 + 1 + offset)
 		elseif input.KeyCode == Enum.KeyCode.ButtonL1 then
-			selectSlot((State.ActiveSlot - 2) % 5 + 1)
+			selectSlot((cur - 2) % 5 + 1 + offset)
 		end
 	end)
 	UserInputService.InputChanged:Connect(function(input, processed)
-		if processed or input.UserInputType ~= Enum.UserInputType.MouseWheel or State.TabletOpen then
+		if processed or input.UserInputType ~= Enum.UserInputType.MouseWheel or State.TabletOpen or State.IsMouseFree() then
 			return
 		end
+		local offset = if State.BarPage == "Utility" then 5 else 0
+		local cur = State.ActiveSlot - offset
+		if cur < 1 or cur > 5 then
+			cur = if input.Position.Z > 0 then 1 else 5
+		end
 		local step = if input.Position.Z > 0 then -1 else 1
-		selectSlot((State.ActiveSlot - 1 + step) % 5 + 1)
+		selectSlot((cur - 1 + step) % 5 + 1 + offset)
 	end)
 
 	Actions.Bind("PH_Fire", function(_, inputState)

@@ -17,6 +17,7 @@ return {
 	Consumables = {}, -- [id] = count
 	Blueprints = {}, -- [weaponId] = true
 	Hotbar = { "SurveyPistol", "", "", "", "" }, -- item ids per quick-bar slot ("" = empty)
+	UtilityBar = { "", "", "", "", "" }, -- v108 utility bar (heals, throwables, turrets, gadgets)
 	Loadouts = {}, -- array of { Name, Slots = { id x5 } } (Extra Loadout Slots pass)
 
 	Vehicles = {}, -- [id] = { Paint = "Olive", Decal = "" }

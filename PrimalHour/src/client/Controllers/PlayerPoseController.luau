@@ -930,6 +930,7 @@ local function update(character: Model, dt: number)
 		elseif vehicle and seat and seat:IsA("VehicleSeat") then "Ride" -- passengers keep their arms free to shoot
 		elseif character:GetAttribute("Gliding") then "Glide"
 		elseif workspace:GetServerTimeNow() - (character:GetAttribute("LandRollAt") or -10) < ROLL_TIME then "Roll"
+		elseif type(character:GetAttribute("FlexFish")) == "string" then "Flex"
 		else nil
 	local rig = getRig(character)
 	if not rig then
@@ -955,13 +956,15 @@ local function update(character: Model, dt: number)
 	elseif active and mode == "Fishing" then
 		local rod = character:GetAttribute("FishRod")
 		toolKind = "Item:" .. (if type(rod) == "string" and rod ~= "" then rod else "ReedRod")
+	elseif active and mode == "Flex" then
+		toolKind = "Item:" .. character:GetAttribute("FlexFish")
 	elseif timed and type(actionItem) == "string" then
 		-- the grenade leaves the hand at release; a placed item leaves it when it's set down
 		local holding = (mode == "Healing") or (mode == "Throwing" and actionT < THROW_RELEASE) or (mode == "Placing" and actionT < 0.55)
 		toolKind = if holding then "Item:" .. actionItem else nil
 	end
 	attachTool(character, rig, toolKind)
-	setHeldItemHidden(character, active and (mode == "Mining" or mode == "Digging" or mode == "Fishing" or mode == "Glide" or timed))
+	setHeldItemHidden(character, active and (mode == "Mining" or mode == "Digging" or mode == "Fishing" or mode == "Glide" or mode == "Flex" or timed))
 	if mode == "Fishing" and active then
 		local phase = character:GetAttribute("FishPhase")
 		local ft = workspace:GetServerTimeNow() - (character:GetAttribute("FishPhaseAt") or 0)
@@ -1052,6 +1055,16 @@ local function update(character: Model, dt: number)
 		local phase = character:GetAttribute("FishPhase")
 		local ft = workspace:GetServerTimeNow() - (character:GetAttribute("FishPhaseAt") or 0)
 		pose = fishPose(if type(phase) == "string" then phase else "Wait", ft, clock)
+	elseif m == "Flex" then
+		-- v108 show off a fish: held up high and proud, giving it a little shake; the other hand on
+		-- the hip. Legs are left alone so you can walk around with it.
+		local bob = math.sin(clock * 3)
+		pose = {
+			Waist = A(0.08, -0.12 + bob * 0.04),
+			Neck = A(-0.25, 0.15),
+			RS = A(2.75 + bob * 0.1, 0, -0.18), RE = A(0.2), RW = A(0, math.sin(clock * 6) * 0.35, 0),
+			LS = A(0.25, 0, 0.75), LE = A(1.2), LW = A(0.3),
+		}
 	elseif m == "Ride" and vehicle and seat then
 		pose = ridePose(character, vehicle, seat, clock)
 	elseif m == "Downed" then

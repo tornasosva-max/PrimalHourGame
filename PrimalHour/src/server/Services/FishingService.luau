@@ -216,6 +216,7 @@ actions.Cast = function(player: Player, data, pos)
 		return result(false, "Too far away.")
 	end
 	local target = Vector3.new(pos.X, surface :: number, pos.Z)
+	c:SetAttribute("FlexFish", nil) -- put the fish you were showing off away
 	nextToken += 1
 	local s: Session = {
 		Token = nextToken,
@@ -414,7 +415,39 @@ actions.Sell = function(player: Player, data, which)
 	end
 	DataService.Replicate(player, "Fishing")
 	RewardService.Grant(player, { Credits = total }, "FishSold", { TimeOfDay = false, Text = `Sold {count} fish` })
+	local c = player.Character
+	local flex = c and c:GetAttribute("FlexFish")
+	if flex and (f.Fish[flex] or 0) <= 0 then
+		c:SetAttribute("FlexFish", nil)
+	end
 	return result(true, `Sold {count} fish!`)
+end
+
+-- v108: hold a fish from your bucket up high to show it off (everyone sees it). Same id again, or
+-- nil, puts it away; equipping anything or casting puts it away too.
+actions.Flex = function(player: Player, data, id)
+	local c = player.Character
+	local hum = c and c:FindFirstChildOfClass("Humanoid")
+	if not c or not hum or hum.Health <= 0 then
+		return result(false, "")
+	end
+	if id == nil or id == "" or c:GetAttribute("FlexFish") == id then
+		c:SetAttribute("FlexFish", nil)
+		return result(true, "")
+	end
+	local def = type(id) == "string" and Fishing.Fish[id]
+	if not def then
+		return result(false, "That's not a fish.")
+	end
+	if (fishingData(data).Fish[id] or 0) <= 0 then
+		return result(false, "You need one in your fish bucket to show it off!")
+	end
+	if c:GetAttribute("Action") or c:GetAttribute("IsDino") or c:GetAttribute("Downed") or hum.SeatPart then
+		return result(false, "Finish what you're doing first.")
+	end
+	require(Services.WeaponService).EquipSlot(player, 0) -- empty hands first
+	c:SetAttribute("FlexFish", id)
+	return result(true, `Showing off your {def.Name}!`)
 end
 
 -- Ticking ----------------------------------------------------------------------------------------------

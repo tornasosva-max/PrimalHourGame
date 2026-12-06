@@ -281,10 +281,14 @@ end
 
 function WeaponService.EquipSlot(player: Player, slot: number)
 	local data = DataService.GetData(player)
-	if not data or type(slot) ~= "number" or slot < 0 or slot > 5 then
+	if not data or type(slot) ~= "number" or slot < 0 or slot > 10 or slot % 1 ~= 0 then
 		return
 	end
 	local s = getSession(player)
+	local character = player.Character
+	if character and character:GetAttribute("FlexFish") then
+		character:SetAttribute("FlexFish", nil) -- picking up a weapon puts the fish away
+	end
 	if slot == 0 then
 		-- holster: empty hands
 		s.Slot = 0
@@ -294,9 +298,9 @@ function WeaponService.EquipSlot(player: Player, slot: number)
 		WeaponService.Equipped:Fire(player, nil)
 		return
 	end
-	local itemId = data.Hotbar[slot]
+	local itemId: string? = Items.SlotItem(data, slot)
 	local info = Items.Get(itemId)
-	if not info or not Items.Owns(data, itemId) then
+	if not info or not Items.Owns(data, itemId :: string) then
 		itemId = nil
 	end
 	s.Slot = slot
@@ -870,8 +874,53 @@ function WeaponService.SetHotbar(player: Player, slots: any)
 		clean[i] = if type(id) == "string" and Items.Owns(data, id) then id else ""
 	end
 	data.Hotbar = clean
+	Items.FillUtility(data) -- gadgets / consumables go to the utility bar
 	DataService.Replicate(player, "Hotbar")
+	DataService.Replicate(player, "UtilityBar")
 	WeaponService.EquipSlot(player, getSession(player).Slot)
+end
+
+-- v108: the utility bar (heals, throwables, turrets, gadgets). Only utility items you own.
+function WeaponService.SetUtilityBar(player: Player, slots: any)
+	local data = DataService.GetData(player)
+	if not data or type(slots) ~= "table" then
+		return
+	end
+	local clean = {}
+	for i = 1, Items.BarSize do
+		local id = slots[i]
+		clean[i] = if type(id) == "string" and Items.IsUtility(id) and Items.Owns(data, id) and not table.find(clean, id) then id else ""
+	end
+	data.UtilityBar = clean
+	DataService.Replicate(player, "UtilityBar")
+	WeaponService.EquipSlot(player, getSession(player).Slot)
+end
+
+-- Keeps both bars tidy after the player gains or uses up items (Items.FillUtility).
+local refreshQueued: { [Player]: boolean } = {}
+function WeaponService.RefreshBars(player: Player)
+	if refreshQueued[player] then
+		return
+	end
+	refreshQueued[player] = true
+	task.defer(function()
+		refreshQueued[player] = nil
+		local data = DataService.GetData(player)
+		if not data then
+			return
+		end
+		local before = Items.SlotItem(data, getSession(player).Slot)
+		local changedH, changedU = Items.FillUtility(data)
+		if changedH then
+			DataService.Replicate(player, "Hotbar")
+		end
+		if changedU then
+			DataService.Replicate(player, "UtilityBar")
+		end
+		if (changedH or changedU) and Items.SlotItem(data, getSession(player).Slot) ~= before then
+			WeaponService.EquipSlot(player, getSession(player).Slot)
+		end
+	end)
 end
 
 -- Init -----------------------------------------------------------------------------------------------------------
@@ -882,6 +931,15 @@ function WeaponService.Init()
 	Net.OnServerEvent("Reload", 3, 3, WeaponService.Reload)
 	Net.OnServerEvent("WeaponAlt", 6, 6, onAlt)
 	Net.OnServerEvent("SetHotbar", 2, 4, WeaponService.SetHotbar)
+	DataService.ProfileLoaded:Connect(function(player)
+		WeaponService.RefreshBars(player)
+	end)
+	DataService.Replicated:Connect(function(player, path)
+		local top = string.match(path, "^[^%.]+")
+		if top == "Consumables" or top == "Gadgets" or top == "Weapons" then
+			WeaponService.RefreshBars(player)
+		end
+	end)
 	Net.OnServerEvent("UpgradeWeapon", 2, 3, function(player, weaponId)
 		local ok, message = WeaponService.Upgrade(player, weaponId)
 		if not ok then

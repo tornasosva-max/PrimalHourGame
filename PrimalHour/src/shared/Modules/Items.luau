@@ -38,6 +38,91 @@ function Items.Owns(data, id: string): boolean
 	end
 end
 
+-- Two quick bars (v108): slots 1-5 are the GUN bar (data.Hotbar: guns and melee), slots 6-10 the
+-- UTILITY bar (data.UtilityBar: heals, throwables, turrets, gadgets).
+Items.BarSize = 5
+
+function Items.IsUtility(id: string?): boolean
+	local info = Items.Get(id)
+	return info ~= nil and info.Kind ~= "Weapon" and not info.Def.Passive
+end
+
+-- The item id in a quick-bar slot (1-10), or "" when empty.
+function Items.SlotItem(data, slot: number): string
+	if not data or type(slot) ~= "number" then
+		return ""
+	end
+	if slot >= 1 and slot <= 5 then
+		return (data.Hotbar or {})[slot] or ""
+	elseif slot >= 6 and slot <= 10 then
+		return (data.UtilityBar or {})[slot - 5] or ""
+	end
+	return ""
+end
+
+-- The order new utility items drop into the utility bar.
+Items.UtilityOrder = {
+	"Bandage", "MedSyringe", "Flashbang", "SmokeBomb", "TarGrenade", "AutoTurret", "FencePost",
+	"TripwireSnare", "Adrenaline", "MeatBait", "FernBundle", "GrappleHook", "MotionScanner",
+	"NightVision", "DinoCall", "ScentMask",
+}
+
+-- Keeps the two bars tidy (server, on the live data): non-weapons leave the gun bar for the
+-- utility bar, and every utility item you own gets a utility slot (an empty one, or one holding
+-- something you ran out of). Returns hotbarChanged, utilityChanged.
+function Items.FillUtility(data): (boolean, boolean)
+	if not data then
+		return false, false
+	end
+	data.Hotbar = data.Hotbar or {}
+	data.UtilityBar = data.UtilityBar or {}
+	local ub = data.UtilityBar
+	local changedH, changedU = false, false
+	for i = 1, Items.BarSize do
+		if type(ub[i]) ~= "string" or (ub[i] ~= "" and not Items.IsUtility(ub[i])) then
+			ub[i] = ""
+			changedU = true
+		end
+		data.Hotbar[i] = data.Hotbar[i] or ""
+	end
+	local function put(id: string)
+		if table.find(ub, id) then
+			return
+		end
+		for i = 1, Items.BarSize do
+			if ub[i] == "" then
+				ub[i] = id
+				changedU = true
+				return
+			end
+		end
+		for i = 1, Items.BarSize do
+			if not Items.Owns(data, ub[i]) then
+				ub[i] = id
+				changedU = true
+				return
+			end
+		end
+	end
+	for i = 1, Items.BarSize do
+		local id = data.Hotbar[i]
+		local info = Items.Get(id)
+		if info and info.Kind ~= "Weapon" then
+			data.Hotbar[i] = ""
+			changedH = true
+			if Items.IsUtility(id) and Items.Owns(data, id) then
+				put(id)
+			end
+		end
+	end
+	for _, id in Items.UtilityOrder do
+		if Items.Owns(data, id) then
+			put(id)
+		end
+	end
+	return changedH, changedU
+end
+
 Items.RarityColors = {
 	Common = Color3.fromRGB(160, 160, 155),
 	Uncommon = Color3.fromRGB(90, 200, 110),

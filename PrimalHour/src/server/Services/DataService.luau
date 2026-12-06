@@ -18,6 +18,7 @@ local Signal = require(Shared.Modules.Signal)
 local DataService = {}
 DataService.ProfileLoaded = Signal.new() -- (player, data)
 DataService.CurrencyChanged = Signal.new() -- (player, kind, newValue, delta, reason)
+DataService.Replicated = Signal.new() -- (player, path) after a part of the data was sent to the client
 
 -- Keys never sent to the client.
 local PRIVATE_KEYS = { GrantedReceipts = true }
@@ -217,6 +218,7 @@ function DataService.Replicate(player: Player, path: string)
 		value = type(value) == "table" and value[key] or nil
 	end
 	Net.Get("DataChanged"):FireClient(player, path, deepCopy(value))
+	DataService.Replicated:Fire(player, path)
 end
 
 function DataService.Init()
