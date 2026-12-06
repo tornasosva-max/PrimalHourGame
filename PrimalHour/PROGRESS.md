@@ -755,3 +755,9 @@ Tune it in `Config/Biomes.luau → Look`.
   Goes to `World.Vegetation.Filler`, seed 31337; count in Vegetation attribute `GapFill` (3132).
 - Result: empty cells now ~1-10% per biome. Vegetation ~90k parts (was ~46k); StreamingEnabled (512)
   keeps the client load local. To thin it out, raise FILL_STEP / FILL_EMPTY.
+
+## v106 - Thinner gap filler (less lag)
+- `fillGaps` thinned: FILL_STEP 24 -> 34, FILL_EMPTY 10 -> 16, and FILLER weights moved from heavy props
+  (CanopyTree ~55 parts, Cypress ~41, TreeFern ~22, BasaltColumns ~21, Bones ~30 removed) to light ones
+  (rocks, cycads, ferns, dead trees). Filler: 1221 props / 11k parts (was 3132 / 44k). Vegetation total
+  ~57k parts (v104 ~46k, v105 ~90k). Empty 30x30 cells now ~6-28% per biome (v104: 30-60%).

@@ -132,16 +132,18 @@ local function redBoulder(parent: Instance, ground: Vector3, rng: Random)
 	Flora.Boulder(parent, ground, rng, Color3.fromRGB(212, 106, 62), Enum.Material.Sandstone)
 end
 local FILLER = { -- { builder, weight, footprint }
-	Fernwood = { { Flora.CanopyTree, 4, 9 }, { Flora.Araucaria, 2, 7 }, { Flora.TreeFern, 3, 4.5 }, { Flora.Cycad, 3, 4.5 }, { Flora.GiantMushroom, 1, 5 }, { Flora.Boulder, 1, 5 }, { Flora.Fern, 3, 3 }, { Flora.BigFlower, 1, 3 } },
-	Riverbend = { { Flora.CanopyTree, 3, 9 }, { Flora.TreeFern, 3, 4.5 }, { Flora.Cycad, 3, 4.5 }, { Flora.Driftwood, 1, 6 }, { Flora.RiverStones, 2, 2.5 }, { Flora.Fern, 2, 3 }, { Flora.BigFlower, 1, 3 } },
-	TarPits = { { Flora.DeadTree, 4, 4 }, { Flora.Boulder, 3, 5 }, { Flora.TarBubble, 2, 4.5 }, { Flora.Bones, 1, 8 }, { Flora.Cycad, 2, 4.5 } },
+	-- v106: weighted toward light props (rocks, cycads, ferns ~5-12 parts) over heavy trees
+	-- (canopy ~55, cypress ~41, tree fern ~22 parts) to keep the part count down.
+	Fernwood = { { Flora.CanopyTree, 1, 9 }, { Flora.Araucaria, 1, 7 }, { Flora.TreeFern, 1, 4.5 }, { Flora.Cycad, 4, 4.5 }, { Flora.GiantMushroom, 1, 5 }, { Flora.Boulder, 2, 5 }, { Flora.Fern, 3, 3 }, { Flora.BigFlower, 1, 3 } },
+	Riverbend = { { Flora.CanopyTree, 1, 9 }, { Flora.TreeFern, 1, 4.5 }, { Flora.Cycad, 4, 4.5 }, { Flora.Driftwood, 1, 6 }, { Flora.RiverStones, 3, 2.5 }, { Flora.Fern, 2, 3 }, { Flora.BigFlower, 1, 3 } },
+	TarPits = { { Flora.DeadTree, 4, 4 }, { Flora.Boulder, 3, 5 }, { Flora.TarBubble, 2, 4.5 }, { Flora.Cycad, 2, 4.5 } },
 	Redstone = { { Flora.Hoodoo, 2, 7 }, { redBoulder, 4, 5 }, { Flora.DeadTree, 2, 4 }, { Flora.Cycad, 2, 4.5 } },
-	Mirelight = { { Flora.Cypress, 5, 8 }, { Flora.GlowShroom, 1, 5 }, { Flora.GlowFungus, 3, 3 }, { Flora.Fern, 2, 3 }, { Flora.Reeds, 2, 2.5 } },
-	Cinder = { { Flora.BasaltColumns, 3, 6 }, { Flora.MagmaRock, 3, 5 }, { Flora.Obsidian, 3, 4 }, { Flora.DeadTree, 2, 4 }, { Flora.LavaVent, 1, 5 } },
+	Mirelight = { { Flora.Cypress, 2, 8 }, { Flora.GlowShroom, 2, 5 }, { Flora.GlowFungus, 3, 3 }, { Flora.Fern, 2, 3 }, { Flora.Reeds, 1, 2.5 } },
+	Cinder = { { Flora.BasaltColumns, 1, 6 }, { Flora.MagmaRock, 3, 5 }, { Flora.Obsidian, 3, 4 }, { Flora.DeadTree, 2, 4 }, { Flora.LavaVent, 1, 5 } },
 	Fracture = { { Flora.Crystal, 3, 3.5 }, { Flora.FloatingRock, 1, 6 } },
 }
-local FILL_STEP = 24 -- grid spacing (studs)
-local FILL_EMPTY = 10 -- a patch counts as empty if nothing is reserved within this many studs
+local FILL_STEP = 34 -- grid spacing (studs)
+local FILL_EMPTY = 16 -- a patch counts as empty if nothing is reserved within this many studs
 
 local function fillGaps(parent: Instance, rng: Random): number
 	local folders = {}
