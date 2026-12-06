@@ -655,6 +655,20 @@ local function buildQuickBar()
 	bagArrow.Rotation = 180 -- points left, away from the bar
 	quick.flip = { Button = flip, Slab = flipSlab, Icon = flipIcon, Label = flipLabel, Arrow = flipArrow }
 	drawArrow(flipArrow, Color3.fromRGB(255, 255, 255))
+	-- [E] key badge: E flips the bar too, so you never have to free the mouse (v109)
+	local keyBadge = Instance.new("Frame")
+	keyBadge.Name = "KeyE"
+	keyBadge.BackgroundColor3 = Color3.fromRGB(245, 240, 225)
+	keyBadge.AnchorPoint = Vector2.new(1, 0)
+	keyBadge.Position = UDim2.new(1, 4, 0, -6)
+	keyBadge.Size = UDim2.fromOffset(22, 22)
+	keyBadge.ZIndex = 5
+	keyBadge.Parent = flip
+	UIKit.Corner(keyBadge, 6)
+	UIKit.Stroke(keyBadge, Cartoon.INK, 2, 0)
+	local keyText = Cartoon.Text(keyBadge, "E", 14, { Size = UDim2.fromScale(1, 1), TextXAlignment = Enum.TextXAlignment.Center, TextColor3 = Cartoon.INK, TextStrokeTransparency = 1, ZIndex = 6 })
+	keyText:SetAttribute("NoFit", true)
+	quick.flip.KeyBadge = keyBadge
 
 	-- which bar you're looking at: a little tab on top of the first slot
 	local tab = Instance.new("Frame")
@@ -1396,10 +1410,35 @@ function HUD.Init()
 			HUD.PokeQuickBar()
 		end
 	end)
-	UserInputService.InputBegan:Connect(function(input)
+	-- E flips the quick bar (v109). E is also the interact key, so it only flips when nothing
+	-- interactable is in front of you: no E prompt showing (doors, shops, revive, mining, digging,
+	-- vehicles) and no sleeping dino to capture.
+	local ePrompts: { [ProximityPrompt]: boolean } = {}
+	local ProximityPromptService = game:GetService("ProximityPromptService")
+	ProximityPromptService.PromptShown:Connect(function(prompt)
+		if prompt.KeyboardKeyCode == Enum.KeyCode.E then
+			ePrompts[prompt] = true
+		end
+	end)
+	ProximityPromptService.PromptHidden:Connect(function(prompt)
+		ePrompts[prompt] = nil
+	end)
+	UserInputService.InputBegan:Connect(function(input, processed)
 		local n = input.KeyCode.Value - Enum.KeyCode.One.Value + 1
 		if n >= 1 and n <= 5 then
 			HUD.PokeQuickBar()
+		end
+		if input.KeyCode == Enum.KeyCode.E and not processed then
+			for prompt in ePrompts do
+				if not prompt.Parent or not prompt.Enabled then
+					ePrompts[prompt] = nil
+				end
+			end
+			if next(ePrompts) or State.CaptureAvailable or State.DinoMode or State.Vehicle ~= nil
+				or State.TabletOpen or State.Cinematic or not root.Visible then
+				return
+			end
+			task.spawn(HUD.SetBarPage, if State.BarPage == "Utility" then "Guns" else "Utility")
 		end
 	end)
 

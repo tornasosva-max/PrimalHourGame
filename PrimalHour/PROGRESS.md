@@ -815,3 +815,10 @@ Tune it in `Config/Biomes.luau → Look`.
   and sets character attribute `FlexFish`; PlayerPoseController "Flex" pose holds it up high.
   Equipping anything, casting, or selling the last one clears it.
 - `Cartoon.Icon` falls back to item/fish pictures for names that aren't UI icons.
+## v109 - E flips the quick bar
+- Pressing **E** swaps between the GUN and UTILITY bars (same as clicking the arrow), so you don't
+  have to free the mouse. The arrow button wears a small "E" key badge.
+- E is still the interact key and interact always wins: the flip is skipped while any E
+  ProximityPrompt is showing (tracked via PromptShown/PromptHidden in HUD), while a sleeping dino can be
+  captured (`State.CaptureAvailable`), in Dino Mode, in a vehicle, or with the tablet open.
+- ControlsUI lists the new E use.
