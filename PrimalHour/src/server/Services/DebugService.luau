@@ -114,6 +114,30 @@ local commands: { [string]: (Player, any) -> () } = {
 			humanoid:TakeDamage(math.clamp(amount, 0, 1000))
 		end
 	end,
+	-- v99: finish every egg, make every nursery pet hungry, make the free crate ready; optional {PetXP = n}
+	NurseryRush = function(player, args)
+		local data = DataService.GetData(player)
+		if not data then
+			return
+		end
+		for _, nest in data.Nursery.Nests do
+			if nest.Species then
+				nest.HatchAt = 0
+			end
+		end
+		for _, pet in data.Nursery.Pets do
+			pet.LastFed = 0
+		end
+		data.FreeCrate.NextAt = 0
+		player:SetAttribute("CrateReadyAt", 0)
+		local NurseryService = require(script.Parent.NurseryService)
+		if type(args) == "table" and type(args.PetXP) == "number" then
+			for id in data.Nursery.Pets do
+				NurseryService.AddXP(player, id, args.PetXP)
+			end
+		end
+		NurseryService.Publish(player)
+	end,
 	Heal = function(player)
 		local humanoid = player.Character and player.Character:FindFirstChildOfClass("Humanoid")
 		if humanoid then

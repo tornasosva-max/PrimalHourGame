@@ -47,6 +47,8 @@ local DEFINITIONS = {
 	VehicleFire = "Event", -- c->s (origin, direction) mounted jeep gun
 	VehicleInput = "Event", -- c->s (action) horn / flip / exit
 	VehicleShove = "Event", -- s->c (fromPos, force) a big dino hit the vehicle you're driving
+	Nursery = "Function", -- c->s ("BuyEgg" species | "Hatch" nest | "Feed" petId | "Toggle" petId) -> { Ok, Message }
+	Retention = "Function", -- c->s ("ClaimCrate") -> { Ok, Message, Rewards? }
 	SkyRing = "Event", -- c->s (ringId) flew through a wingsuit sky ring; s->c (ringId, readyAgainIn) collected
 	-- Classes
 	ClassAction = "Function", -- c->s (action, id) -> { Ok, Message, Missing? }

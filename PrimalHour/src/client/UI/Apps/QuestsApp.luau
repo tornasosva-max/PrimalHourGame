@@ -6,7 +6,9 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Shared = ReplicatedStorage.Shared
 local Quests = require(Shared.Config.Quests)
+local NightBosses = require(Shared.Config.NightBosses)
 local Net = require(Shared.Modules.Net)
+local Calendar = require(Shared.Modules.Calendar)
 
 local UI = script.Parent.Parent
 local Controllers = UI.Parent.Controllers
@@ -20,6 +22,8 @@ local QuestsApp = {}
 local left: Frame
 local right: Frame
 local boards = {}
+local tickers: { () -> () } = {} -- countdown labels on the left, refreshed every second
+local resetTicker: (() -> ())? = nil -- the weekly reset countdown on the right
 
 local function rewardText(r): string
 	local parts = {}
@@ -77,9 +81,52 @@ local function row(y: number, height: number): Frame
 	return f
 end
 
+-- v99 Boss Calendar: today's featured night boss (+ the next two days) and its daily bounty.
+local function renderCalendar(y: number): number
+	UIKit.Label({ Text = "BOSS CALENDAR", FontFace = Theme.Display, TextSize = 14, TextColor3 = Color3.fromRGB(255, 90, 70), Position = UDim2.fromOffset(0, y), Size = UDim2.new(0.5, 0, 0, 18), Parent = left })
+	local changes = UIKit.Label({ Text = "", TextSize = 10, TextColor3 = Theme.TextDim, TextXAlignment = Enum.TextXAlignment.Right, Position = UDim2.new(0.4, 0, 0, y + 3), Size = UDim2.new(0.6, -4, 0, 14), Parent = left })
+	table.insert(tickers, function()
+		changes.Text = `new boss in {Calendar.Format(Calendar.DayEndsAt() - workspace:GetServerTimeNow())}`
+	end)
+	y += 22
+	local day = Calendar.Day()
+	local claimed = (ClientData.Get("BossBounty") or {}).Day == day
+	local cards = Instance.new("Frame")
+	cards.BackgroundTransparency = 1
+	cards.Position = UDim2.fromOffset(0, y)
+	cards.Size = UDim2.new(1, 0, 0, 96)
+	cards.Parent = left
+	local widths = { 0.46, 0.27, 0.27 }
+	local x = 0
+	for i, label in { "TONIGHT", "TOMORROW", "IN 2 DAYS" } do
+		local def = NightBosses.List[Calendar.BossFor(day + i - 1)]
+		local f = Instance.new("Frame")
+		f.BackgroundColor3 = if i == 1 then Color3.fromRGB(70, 30, 28) else Theme.PanelLight
+		f.Position = UDim2.new(x, if i == 1 then 0 else 4, 0, 0)
+		f.Size = UDim2.new(widths[i], -4, 1, 0)
+		f.Parent = cards
+		UIKit.Corner(f, 6)
+		if i == 1 then
+			UIKit.Stroke(f, Color3.fromRGB(255, 90, 70), 2, 0)
+		end
+		x += widths[i]
+		UIKit.Label({ Text = label, TextSize = 10, TextColor3 = if i == 1 then Color3.fromRGB(255, 150, 120) else Theme.TextDim, Position = UDim2.fromOffset(8, 4), Size = UDim2.new(1, -16, 0, 12), Parent = f })
+		UIKit.Label({ Text = if def then string.upper(def.DisplayName) else "?", FontFace = Theme.Display, TextSize = if i == 1 then 14 else 11, TextColor3 = Theme.Text, TextWrapped = true, TextYAlignment = Enum.TextYAlignment.Top, Position = UDim2.fromOffset(8, 18), Size = UDim2.new(1, -16, 0, if i == 1 then 18 else 28), Parent = f })
+		if i == 1 then
+			UIKit.Label({ Text = if def then def.Title else "", TextSize = 10, TextColor3 = Theme.TextDim, TextTruncate = Enum.TextTruncate.AtEnd, Position = UDim2.fromOffset(8, 37), Size = UDim2.new(1, -16, 0, 12), Parent = f })
+			UIKit.Label({ Text = `BOUNTY: {rewardText(Quests.BossBounty)} + 2x LOOT`, TextSize = 10, TextColor3 = Color3.fromRGB(255, 210, 90), TextWrapped = true, Position = UDim2.fromOffset(8, 51), Size = UDim2.new(1, -16, 0, 24), Parent = f })
+			UIKit.Label({ Text = if claimed then "✓ BOUNTY CLAIMED TODAY" else "Help take it down tonight!", TextSize = 10, TextColor3 = if claimed then Color3.fromRGB(120, 220, 100) else Theme.Text, Position = UDim2.fromOffset(8, 78), Size = UDim2.new(1, -16, 0, 12), Parent = f })
+		else
+			UIKit.Label({ Text = "Come back for its bounty!", TextSize = 9, TextColor3 = Theme.TextDim, TextWrapped = true, Position = UDim2.fromOffset(8, 60), Size = UDim2.new(1, -16, 0, 26), Parent = f })
+		end
+	end
+	return y + 104
+end
+
 local function renderLeft()
 	left:ClearAllChildren()
-	local y = 0
+	table.clear(tickers)
+	local y = renderCalendar(0)
 	UIKit.Label({ Text = "DAILY CONTRACTS", FontFace = Theme.Display, TextSize = 14, TextColor3 = Theme.Accent, Position = UDim2.fromOffset(0, y), Size = UDim2.new(1, 0, 0, 18), Parent = left })
 	y += 22
 	local contracts = ClientData.Get("Contracts") or { List = {} }
@@ -133,16 +180,58 @@ local function renderLeft()
 		require(UI.DailyRewardsUI).Open()
 	end)
 	y += 42
+	-- v99 friends bonus + invite
 	local squad = Players.LocalPlayer:GetAttribute("SquadBonus") or 0
-	UIKit.Label({ Text = `SQUAD BONUS: +{math.floor(squad * 100 + 0.5)}% CREDITS (friends in server)`, TextSize = 11, TextColor3 = Theme.TextDim, Position = UDim2.fromOffset(0, y), Size = UDim2.new(1, 0, 0, 14), Parent = left })
-	y += 20
+	local per = math.floor(Quests.SquadBonusPerFriend * 100 + 0.5)
+	local f3 = row(y, 46)
+	UIKit.Label({ Text = `FRIENDS BONUS: +{math.floor(squad * 100 + 0.5)}% CREDITS`, TextSize = 12, TextColor3 = if squad > 0 then Color3.fromRGB(120, 220, 100) else Theme.Text, Position = UDim2.fromOffset(10, 6), Size = UDim2.new(1, -130, 0, 16), Parent = f3 })
+	UIKit.Label({ Text = `+{per}% per friend in this server (max +{math.floor(Quests.SquadBonusCap * 100 + 0.5)}%). Revive a friend for a reward!`, TextSize = 10, TextColor3 = Theme.TextDim, TextWrapped = true, Position = UDim2.fromOffset(10, 22), Size = UDim2.new(1, -130, 0, 22), Parent = f3 })
+	button(f3, "INVITE FRIENDS", true, function()
+		pcall(function()
+			game:GetService("SocialService"):PromptGameInvite(Players.LocalPlayer)
+		end)
+	end)
+	y += 52
 	left.CanvasSize = UDim2.fromOffset(0, y)
 end
 
 local function renderRight()
 	right:ClearAllChildren()
-	UIKit.Label({ Text = "LEADERBOARDS", FontFace = Theme.Display, TextSize = 14, TextColor3 = Theme.Accent, Position = UDim2.fromOffset(0, 0), Size = UDim2.new(1, 0, 0, 18), Parent = right })
-	local y = 22
+	-- v99 weekly boards (reset every Monday, top 10 win prizes)
+	local blue = Color3.fromRGB(140, 200, 255)
+	UIKit.Label({ Text = "THIS WEEK", FontFace = Theme.Display, TextSize = 14, TextColor3 = blue, Position = UDim2.fromOffset(0, 0), Size = UDim2.new(1, 0, 0, 18), Parent = right })
+	local reset = UIKit.Label({ Text = "", TextSize = 10, TextColor3 = Theme.TextDim, Position = UDim2.fromOffset(0, 18), Size = UDim2.new(1, 0, 0, 12), Parent = right })
+	local function tickReset()
+		reset.Text = `resets in {Calendar.Format(Calendar.WeekEndsAt() - workspace:GetServerTimeNow())}`
+	end
+	tickReset()
+	resetTicker = tickReset
+	local prizes = {}
+	for _, p in Quests.WeeklyPrizes do
+		table.insert(prizes, `{p.Text}: {rewardText(p.Reward)}`)
+	end
+	UIKit.Label({ Text = "PRIZES  " .. table.concat(prizes, "  ·  "), TextSize = 9, TextColor3 = Color3.fromRGB(255, 210, 90), TextWrapped = true, TextYAlignment = Enum.TextYAlignment.Top, Position = UDim2.fromOffset(0, 32), Size = UDim2.new(1, -6, 0, 36), Parent = right })
+	local y = 70
+	for _, board in Quests.WeeklyBoards do
+		UIKit.Label({ Text = board.Title, TextSize = 11, TextColor3 = blue, Position = UDim2.fromOffset(0, y), Size = UDim2.new(1, 0, 0, 14), Parent = right })
+		y += 16
+		local rows = boards[board.Id] or {}
+		if #rows == 0 then
+			UIKit.Label({ Text = "  nobody yet - be first!", TextSize = 10, TextColor3 = Theme.TextDim, Position = UDim2.fromOffset(0, y), Size = UDim2.new(1, 0, 0, 12), Parent = right })
+			y += 14
+		end
+		for r, entry in rows do
+			if r > 5 then
+				break
+			end
+			UIKit.Label({ Text = `  {r}. {entry.Name}  {entry.Value}{board.Suffix}`, TextSize = 10, TextColor3 = if r == 1 then Color3.fromRGB(255, 210, 90) else Theme.Text, Position = UDim2.fromOffset(0, y), Size = UDim2.new(1, 0, 0, 12), Parent = right })
+			y += 14
+		end
+		y += 8
+	end
+	y += 6
+	UIKit.Label({ Text = "ALL-TIME", FontFace = Theme.Display, TextSize = 14, TextColor3 = Theme.Accent, Position = UDim2.fromOffset(0, y), Size = UDim2.new(1, 0, 0, 18), Parent = right })
+	y += 22
 	for _, board in Quests.Leaderboards do
 		UIKit.Label({ Text = board.Title, TextSize = 11, TextColor3 = Color3.fromRGB(255, 210, 90), Position = UDim2.fromOffset(0, y), Size = UDim2.new(1, 0, 0, 14), Parent = right })
 		y += 16
@@ -189,6 +278,30 @@ function QuestsApp.Build(container: Frame)
 	end)
 	Players.LocalPlayer:GetAttributeChangedSignal("SquadBonus"):Connect(renderLeft)
 	Players.LocalPlayer:GetAttributeChangedSignal("StreakClaimable"):Connect(renderLeft)
+	ClientData.Changed:Connect(function(key)
+		if key == "BossBounty" then
+			renderLeft()
+			renderRight()
+		end
+	end)
+	-- countdowns (and the calendar itself rolls over at midnight UTC)
+	task.spawn(function()
+		local lastDay = Calendar.Day()
+		while container.Parent do
+			task.wait(1)
+			if Calendar.Day() ~= lastDay then
+				lastDay = Calendar.Day()
+				renderLeft()
+				renderRight()
+			end
+			for _, fn in tickers do
+				pcall(fn)
+			end
+			if resetTicker then
+				pcall(resetTicker)
+			end
+		end
+	end)
 	Net.Get("Leaderboards").OnClientEvent:Connect(function(data)
 		boards = data or {}
 		renderRight()

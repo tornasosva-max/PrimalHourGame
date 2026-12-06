@@ -604,3 +604,30 @@ Tune it in `Config/Biomes.luau → Look`.
   - With a wingsuit, the suit still opens by itself near the top, and the hot air above a geyser still lifts gliders.
   - Without a wingsuit, a one-time tip says to get one at the Garage.
 - Tested in a Studio playtest: phases in order, launch without a wingsuit to +110 studs, a 113-stud jet during the eruption, no plants left near the Gate geyser. No script errors.
+## v99 - Dino Nursery, Boss Calendar, Weekly Leaderboards, Friends Bonus, Free Crate
+- **Dino Nursery** (Config/Nursery, server NurseryService, tablet app NurseryApp, HUD tile "PETS").
+  Buy an egg (7 species, Compy 1,500 CR ... Rex 80,000 CR + 60 FS) -> it sits in one of 2 nests and
+  hatches after real time (15 min ... 20 h, also offline) -> HATCH -> the baby follows you as an
+  invulnerable ally (DinoService Owner pet) and bites what hunts you.
+  Levels 1-20 (XP from its bites, +8 per kill you make, +1 per 30 s out, FEED every 20 h for 80+5/lv).
+  Stages: Hatchling (Lv1, 45% size), Juvenile (Lv5, 70%), Adult (Lv10), Alpha (Lv15, 130%); the
+  pet respawns bigger at each stage with a "GREW UP!" banner. Bite = adult bite x (0.35 + 0.065 x (lv-1)).
+  1 pet out at once, 2 with Pet Companion Plus (ExtraPetSlot). The app shows a 5-step path (GET AN
+  EGG > HATCH IT > HUNT TOGETHER > FEED DAILY > RAISE AN ALPHA) with the current step lit, pet cards
+  (3D preview at its stage size, stage stepper, XP bar, "NEXT: grows into ... at Lv x"), nests with
+  live countdowns, the egg shop and a "how it grows" footer. NurseryDot attribute = red dot when an
+  egg is ready or a pet is hungry. ItemFx PetHatched / PetGrew -> banners in UltimateUI.
+- **Free supply crate** every 4 h of real time (RetentionService.claimCrate, RetentionUI pop-up,
+  HUD "CRATE" tile that counts down and shows FREE!). 400-900 CR, maybe Amber / Fossil Shards,
+  12% chance of a free nursery egg (Credits if the nests are full). Player attribute CrateReadyAt.
+- **Boss Calendar** (Modules/Calendar): one featured night boss per UTC day (BossFor(day) walks all
+  bosses, never the same two days running). SpawnNightBoss prefers today's boss. First kill of the
+  featured boss each day pays Quests.BossBounty (1500 CR + 10 FS) + double boss material.
+  Quests app shows TONIGHT / TOMORROW / IN 2 DAYS with a "new boss in" countdown.
+- **Weekly leaderboards** (Quests.WeeklyBoards: kills, biggest kill, boss damage, sky rings) from
+  data.WeeklyStats, reset Monday 00:00 UTC, OrderedDataStore PH_LBW_<Id>_<week>. Top 10 get
+  Quests.WeeklyPrizes the next time they join. Shown in the Quests app (THIS WEEK + ALL-TIME); the
+  mess hall wall alternates every 15 s between all-time and this week.
+- **Friends**: +25% Credits per friend in the server (max +50%), "your friend is here" toasts for
+  both, a rescue reward for reviving someone (x2.5 for a friend), INVITE FRIENDS button in Quests.
+- Debug: DebugCommand "NurseryRush" {PetXP?} finishes eggs, makes pets hungry and the crate ready.

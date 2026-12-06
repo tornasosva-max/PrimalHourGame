@@ -815,6 +815,8 @@ local LAUNCH = {
 	{ App = "Gear", Label = "GEAR", Key = "T", Icon = "GadgetCooldown" },
 	{ App = "Inventory", Label = "ITEMS", Key = "I", Icon = "DamageReduction" },
 	{ App = "Quests", Label = "QUESTS", Key = "T", Icon = "CaptureCredits", Dot = "StreakClaimable" },
+	{ App = "Nursery", Label = "PETS", Key = "T", Icon = "PetDamage", Dot = "NurseryDot" },
+	{ App = "Crate", Label = "CRATE", Key = "T", Icon = "AmberYield", Crate = true },
 	{ App = "Store", Label = "STORE", Key = "T", Icon = "KillCredits" },
 }
 
@@ -868,7 +870,54 @@ local function buildLaunch()
 			refresh()
 			player:GetAttributeChangedSignal(entry.Dot):Connect(refresh)
 		end
+		if entry.Crate then
+			-- v99 free supply crate: the label counts down, a red dot + bounce when it's ready
+			local text: TextLabel? = nil
+			for _, d in tile:GetDescendants() do
+				if d:IsA("TextLabel") and d.Text == entry.Label then
+					text = d
+				end
+			end
+			local dot = Instance.new("Frame")
+			dot.AnchorPoint = Vector2.new(0.5, 0.5)
+			dot.Position = UDim2.new(1, -4, 0, 4)
+			dot.Size = UDim2.fromOffset(16, 16)
+			dot.ZIndex = 4
+			dot.BackgroundColor3 = Color3.fromRGB(255, 70, 60)
+			dot.Parent = tile
+			UIKit.Corner(dot, 8)
+			UIKit.Stroke(dot, Color3.new(1, 1, 1), 2, 0)
+			task.spawn(function()
+				local t = 0
+				while tile.Parent do
+					local at = player:GetAttribute("CrateReadyAt")
+					local left = if type(at) == "number" then at - workspace:GetServerTimeNow() else math.huge
+					local ready = left <= 0
+					dot.Visible = ready
+					if text then
+						if ready then
+							text.Text = "FREE!"
+						elseif left == math.huge then
+							text.Text = entry.Label
+						else
+							local s = math.floor(left)
+							text.Text = if s >= 3600 then string.format("%dh%02d", s // 3600, (s % 3600) // 60) else string.format("%d:%02d", s // 60, s % 60)
+						end
+					end
+					t += 1
+					if ready and t % 3 == 0 then
+						tile.Rotation = -6
+						TweenService:Create(tile, TweenInfo.new(0.5, Enum.EasingStyle.Elastic), { Rotation = 0 }):Play()
+					end
+					task.wait(1)
+				end
+			end)
+		end
 		tile.Activated:Connect(function()
+			if entry.Crate then
+				require(script.Parent.RetentionUI).OpenCrate()
+				return
+			end
 			if entry.App == "Quests" and player:GetAttribute("StreakClaimable") then
 				require(script.Parent.DailyRewardsUI).Open()
 				return

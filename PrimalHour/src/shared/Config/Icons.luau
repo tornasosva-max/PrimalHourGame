@@ -31,6 +31,11 @@ local uiIndex = {}
 for i, id in UI_ORDER do
 	uiIndex[id] = i - 1
 end
+-- names that borrow another icon (v99)
+local UI_ALIAS = { Nursery = "Egg", Crate = "Coin" }
+for alias, id in UI_ALIAS do
+	uiIndex[alias] = uiIndex[id]
+end
 
 -- Points an ImageLabel at one cartoon UI icon (by name, e.g. "Armory", "Bone").
 function Icons.UIImage(label: ImageLabel, name: string)

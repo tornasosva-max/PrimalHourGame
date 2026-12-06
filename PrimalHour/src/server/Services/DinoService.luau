@@ -928,7 +928,7 @@ local function allyThink(d: Dino)
 			model:SetAttribute("AttackAt", now())
 			face(d, target.Root.Position)
 			local dmg = (model:GetAttribute("PetDamage") or 10) * (model:GetAttribute("PetDamageMult") or 1) * (1 + (owner:GetAttribute("PerkPetDamage") or 0))
-			local dealt = DamageService.Apply(target.Model, dmg, { Player = owner, Kind = "Pet", Weapon = "Pet" })
+			local dealt = DamageService.Apply(target.Model, dmg, { Player = owner, Kind = "Pet", Weapon = "Pet", Pet = model })
 			local c = owner.Character
 			if c and (c:GetAttribute("FeralLinkUntil") or 0) > now() then
 				local h = c:FindFirstChildOfClass("Humanoid")
@@ -1489,7 +1489,14 @@ function DinoService.SpawnNightBoss(id: string?, bloodMoon: boolean?): Model?
 	if nightBoss and nightBoss.Parent and (nightBoss:GetAttribute("Health") or 0) > 0 then
 		return nil -- only one boss at a time
 	end
-	-- weighted pick, never the same boss two nights in a row
+	-- v99 Boss Calendar: today's featured boss comes whenever it didn't come last night (so at
+	-- least every other night); the other nights are a weighted pick, never a repeat
+	if not id then
+		local featured = require(Shared.Modules.Calendar).BossToday()
+		if NightBosses.List[featured] and featured ~= lastBossId then
+			id = featured
+		end
+	end
 	if not id then
 		local total = 0
 		for bid, b in NightBosses.List do

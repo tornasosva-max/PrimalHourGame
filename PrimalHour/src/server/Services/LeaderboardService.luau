@@ -16,7 +16,13 @@ local DataService = require(Services.DataService)
 
 local LeaderboardService = {}
 
+local Calendar = require(Shared.Modules.Calendar)
+
 local stores: { [string]: OrderedDataStore } = {}
+local weeklyStores: { [string]: OrderedDataStore } = {}
+local weeklyStoreWeek = 0
+local weeklyDisabled = false
+local wallMode = "AllTime" -- the mess hall wall alternates between all-time and this week
 local nameCache: { [number]: string } = {}
 local latest: { [string]: { { Name: string, Value: number } } } = {}
 
@@ -36,12 +42,24 @@ local function nameOf(userId: number): string
 	return nameCache[userId]
 end
 
-local function localBoard(stat: string)
+-- This week's value of a weekly stat (0 if the player's stats are from an older week).
+local function weeklyValue(data, stat: string): number
+	local w = data.WeeklyStats
+	if not w or w.Week ~= Calendar.Week() then
+		return 0
+	end
+	return math.floor(w[stat] or 0)
+end
+
+local function localBoard(stat: string, weekly: boolean?)
 	local rows = {}
 	for _, p in Players:GetPlayers() do
 		local data = DataService.GetData(p)
 		if data then
-			table.insert(rows, { Name = p.DisplayName, Value = math.floor(data.Stats[stat] or 0) })
+			local v = if weekly then weeklyValue(data, stat) else math.floor(data.Stats[stat] or 0)
+			if not weekly or v > 0 then
+				table.insert(rows, { Name = p.DisplayName, Value = v })
+			end
 		end
 	end
 	table.sort(rows, function(a, b)
@@ -78,6 +96,52 @@ local function refresh()
 		end
 		latest[board.Id] = rows or localBoard(board.Stat)
 	end
+
+	-- weekly boards (a fresh OrderedDataStore per week, so last week's top 10 stays readable for prizes)
+	local week = Calendar.Week()
+	if week ~= weeklyStoreWeek and not weeklyDisabled then
+		weeklyStoreWeek = week
+		table.clear(weeklyStores)
+		for _, board in Quests.WeeklyBoards do
+			local ok, store = pcall(function()
+				return DataStoreService:GetOrderedDataStore(`PH_LBW_{board.Id}_{week}`)
+			end)
+			if ok then
+				weeklyStores[board.Id] = store
+			end
+		end
+	end
+	for _, board in Quests.WeeklyBoards do
+		local store = weeklyStores[board.Id]
+		local rows
+		if store then
+			for _, p in Players:GetPlayers() do
+				local data = DataService.GetData(p)
+				local v = data and weeklyValue(data, board.Stat) or 0
+				if v > 0 then
+					pcall(function()
+						store:SetAsync(tostring(p.UserId), v)
+					end)
+				end
+			end
+			local ok, page = pcall(function()
+				return store:GetSortedAsync(false, 10):GetCurrentPage()
+			end)
+			if not ok and string.find(tostring(page), "StudioAccessToApisNotAllowed") then
+				weeklyDisabled = true
+				table.clear(weeklyStores)
+			end
+			if ok then
+				rows = {}
+				for _, entry in page do
+					table.insert(rows, { Name = nameOf(tonumber(entry.key) or 0), Value = entry.value })
+				end
+			end
+		end
+		latest[board.Id] = rows or localBoard(board.Stat, true)
+	end
+	ReplicatedStorage:SetAttribute("WeekEndsAt", Calendar.WeekEndsAt())
+
 	Net.Get("Leaderboards"):FireAllClients(latest)
 	LeaderboardService.RenderWall()
 end
@@ -108,15 +172,27 @@ function LeaderboardService.RenderWall()
 		gui.Parent = wall
 	end
 	gui:ClearAllChildren()
+	local weekly = wallMode == "Weekly"
+	local boards = if weekly then Quests.WeeklyBoards else Quests.Leaderboards
 	local bg = Instance.new("Frame")
 	bg.Size = UDim2.fromScale(1, 1)
-	bg.BackgroundColor3 = Color3.fromRGB(28, 32, 26)
+	bg.BackgroundColor3 = if weekly then Color3.fromRGB(26, 28, 40) else Color3.fromRGB(28, 32, 26)
 	bg.Parent = gui
-	for i, board in Quests.Leaderboards do
+	local header = Instance.new("TextLabel")
+	header.BackgroundTransparency = 1
+	header.Size = UDim2.new(1, 0, 0.07, 0)
+	header.Text = if weekly
+		then `THIS WEEK  -  resets in {Calendar.Format(Calendar.WeekEndsAt() - os.time())}  -  top 10 win prizes`
+		else "ALL-TIME LEGENDS"
+	header.TextColor3 = if weekly then Color3.fromRGB(140, 200, 255) else Color3.fromRGB(255, 210, 90)
+	header.TextScaled = true
+	header.FontFace = Font.new("rbxasset://fonts/families/RobotoMono.json", Enum.FontWeight.Bold)
+	header.Parent = bg
+	for i, board in boards do
 		local col = Instance.new("Frame")
 		col.BackgroundTransparency = 1
-		col.Position = UDim2.fromScale((i - 1) / #Quests.Leaderboards, 0)
-		col.Size = UDim2.fromScale(1 / #Quests.Leaderboards, 1)
+		col.Position = UDim2.fromScale((i - 1) / #boards, 0.07)
+		col.Size = UDim2.fromScale(1 / #boards, 0.93)
 		col.Parent = bg
 		local title = Instance.new("TextLabel")
 		title.BackgroundTransparency = 1
@@ -169,6 +245,13 @@ function LeaderboardService.Init()
 				warn("[Leaderboards]", err)
 			end
 			task.wait(Quests.LeaderboardRefresh)
+		end
+	end)
+	task.spawn(function()
+		while true do
+			task.wait(15)
+			wallMode = if wallMode == "AllTime" then "Weekly" else "AllTime"
+			pcall(LeaderboardService.RenderWall)
 		end
 	end)
 	Players.PlayerAdded:Connect(function(player)

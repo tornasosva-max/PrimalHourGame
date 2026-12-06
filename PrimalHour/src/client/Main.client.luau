@@ -52,6 +52,7 @@ local ORDER = {
 	UI.TutorialUI,
 	UI.Tablet,
 	UI.DailyRewardsUI,
+	UI.RetentionUI,
 	UI.ControlsUI,
 	UI.MobileControls,
 	UI.DebugPanel,

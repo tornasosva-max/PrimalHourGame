@@ -27,6 +27,7 @@ export type HitInfo = {
 	Zone: string?,
 	Kind: string?, -- "Bullet" | "Melee" | "Burn" | "Bleed" | "Explosion" | ...
 	WeakMultiplier: number?, -- override Weapons.WeakPoints multiplier (Big Game Express)
+	Pet: Model?, -- the allied dino that landed the hit (Kind = "Pet"), for nursery pet XP
 }
 
 -- Per-target damage share for Apex payouts: shares[target][player] = damage

@@ -159,6 +159,9 @@ local function onKilled(target: Model, killer: Player?, info)
 						pcall(function()
 							require(Services.LootService).BossReward(player, bossId, name)
 						end)
+						pcall(function()
+							require(Services.RetentionService).BossKilled(player, bossId, name) -- Boss Calendar bounty
+						end)
 					end)
 				end
 				ProgressionService.AddXP(player, credits * DinosConfig.XPPerCredit, "Apex")

@@ -53,13 +53,45 @@ return {
 	DailyCount = 3,
 	Weekly = Weekly,
 	Streak = Streak,
-	SquadBonusPerFriend = 0.10,
-	SquadBonusCap = 0.30,
+	-- v99 Friends bonus: every friend in your server = +25% Credits (up to +50%)
+	SquadBonusPerFriend = 0.25,
+	SquadBonusCap = 0.50,
+	RescueReward = 100, -- Credits for reviving someone (x2.5 if they're your friend)
+	RescueFriendMult = 2.5,
+
 	Leaderboards = {
 		{ Id = "BiggestKill", Title = "BIGGEST KILL", Stat = "BiggestKill", Suffix = " size" },
 		{ Id = "Captures", Title = "MOST CAPTURES", Stat = "Captures", Suffix = "" },
 		{ Id = "NightsSurvived", Title = "NIGHTS SURVIVED", Stat = "NightsSurvived", Suffix = "" },
 		{ Id = "CreditsEarned", Title = "CREDITS EARNED", Stat = "CreditsEarned", Suffix = " CR" },
 	},
+	-- v99 Weekly boards: reset every Monday 00:00 UTC (Modules/Calendar). Stats live in
+	-- data.WeeklyStats; the top 10 of each board get a prize the next time they join.
+	WeeklyBoards = {
+		{ Id = "WKills", Title = "MOST KILLS", Stat = "Kills", Suffix = "" },
+		{ Id = "WBiggest", Title = "BIGGEST KILL", Stat = "BiggestKill", Suffix = " size" },
+		{ Id = "WBoss", Title = "BOSS DAMAGE", Stat = "BossDamage", Suffix = "" },
+		{ Id = "WRings", Title = "SKY RINGS", Stat = "Rings", Suffix = "" },
+	},
+	WeeklyPrizes = {
+		{ Rank = 1, Reward = { Credits = 5000, FossilShards = 25 }, Text = "1st" },
+		{ Rank = 3, Reward = { Credits = 2500, FossilShards = 12 }, Text = "2nd-3rd" },
+		{ Rank = 10, Reward = { Credits = 1000, FossilShards = 5 }, Text = "4th-10th" },
+	},
 	LeaderboardRefresh = 120,
+
+	-- v99 Boss Calendar: one featured night boss per real day. The first time you help kill
+	-- TODAY's featured boss you also get its Bounty and its boss material is doubled.
+	BossBounty = { Credits = 1500, FossilShards = 10 },
+
+	-- v99 Free supply crate every 4 hours (real time, also counts while you're offline)
+	FreeCrate = {
+		Hours = 4,
+		Credits = { 400, 900 },
+		Amber = { 0.6, 5, 15 }, -- chance, min, max
+		FossilShards = { 0.35, 2, 5 },
+		EggChance = 0.12, -- a free egg straight into an empty nest (Credits if your nests are full)
+		Eggs = { { "Compsognathus", 60 }, { "Gallimimus", 30 }, { "Velociraptor", 10 } },
+		EggFallbackCredits = 1500,
+	},
 }

@@ -330,6 +330,9 @@ local function onRing(player: Player, ringId: any)
 	end
 	mine[ringId] = now + Course.RingCooldown
 	RewardService.Grant(player, { Credits = Course.RingReward }, "SkyRing", { Text = "SKY RING" })
+	pcall(function()
+		require(ServerScriptService.Server.Services.RetentionService).Record(player, "Rings", 1) -- weekly board
+	end)
 	Net.Get("SkyRing"):FireClient(player, ringId, Course.RingCooldown)
 end
 

@@ -58,6 +58,19 @@ return {
 	Contracts = { Day = 0, List = {} }, -- List = { { Pool, Progress, Done, Claimed, Seen = {} } }
 	Weekly = { Week = 0, Step = 1, Progress = 0, Claimed = false },
 	GroupRewardClaimed = false,
+	-- v99 retention
+	FreeCrate = { NextAt = 0 }, -- os.time() the next free supply crate is ready
+	BossBounty = { Day = 0 }, -- Calendar.Day() the featured-boss bounty was last paid
+	WeeklyStats = { Week = 0, Kills = 0, BiggestKill = 0, BossDamage = 0, Rings = 0, RewardedWeek = 0 },
+
+	-- v99 Dino Nursery (Config.Nursery)
+	Nursery = {
+		Nests = { {}, {} }, -- each { Species, HatchAt } or empty
+		Pets = {}, -- [petId] = { Species, Level, XP, LastFed, Born }
+		Out = {}, -- petIds following you
+		NextId = 1,
+	},
+
 	Tutorial = 0, -- first-session guide step (0 = not started, 6 = done; TutorialService)
 
 	-- Purchase ids already granted (idempotent ProcessReceipt, Phase 10). Capped list.

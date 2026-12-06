@@ -506,13 +506,32 @@ function UltimateUI.Init()
 	gui.Parent = player:WaitForChild("PlayerGui")
 
 	Net.Get("ItemFx").OnClientEvent:Connect(function(kind, position, data)
-		if kind ~= "UltUsed" and kind ~= "RangerLevelUp" and kind ~= "KillStreak" then
+		if kind ~= "UltUsed" and kind ~= "RangerLevelUp" and kind ~= "KillStreak" and kind ~= "PetHatched" and kind ~= "PetGrew" then
 			return
 		end
 		if typeof(position) ~= "Vector3" or type(data) ~= "table" then
 			return
 		end
-		if kind == "KillStreak" then
+		if kind == "PetHatched" or kind == "PetGrew" then
+			-- v99 Dino Nursery moments (shown above the tablet: you usually hatch from the Nursery app)
+			local green = Color3.fromRGB(130, 220, 90)
+			gui.DisplayOrder = 50
+			task.delay(4, function()
+				gui.DisplayOrder = 26
+			end)
+			local name = string.upper(tostring(data.Name or "DINO"))
+			if kind == "PetHatched" then
+				slamTitle("IT HATCHED!", `BABY {name}`, if data.Out then "It's following you. Fight together to help it grow!" else "Bring it along from the Nursery.", green, 3.2)
+				Sfx.Fx("RareDrop")
+			else
+				slamTitle(`{name} GREW UP!`, string.upper(tostring(data.Stage or "")), `Lv {data.Level}  ·  Next: {data.Next}`, GOLD, 3.4)
+				Sfx.Fx("LevelUp")
+			end
+			flash(if kind == "PetHatched" then green else GOLD, 0.35)
+			if position.Magnitude > 1 then
+				burst(position, if kind == "PetHatched" then green else GOLD, if kind == "PetHatched" then 10 else 16)
+			end
+		elseif kind == "KillStreak" then
 			onKillStreak(data)
 		elseif kind == "UltUsed" then
 			onUltUsed(position, data)
