@@ -236,10 +236,14 @@ local function setGlideFlag(on: boolean, landed: boolean?)
 	Net.Get("VehicleInput"):FireServer(if on then "GlideOn" elseif landed then "GlideLand" else "GlideOff")
 end
 
+-- Sky rings only exist for you while you glide after a geyser launch (v102); landing ends the run.
+local geyserFlight = false
+
 -- landed = touched the ground (forward roll + dust), otherwise the suit was closed in the air
 local function stopGlide(landed: boolean?)
 	local wasGliding = gliding
 	gliding = false
+	geyserFlight = false
 	glideBank, glideLook = 0, nil
 	if wasGliding then
 		setGlideFlag(false, landed)
@@ -313,7 +317,7 @@ local function startGlide()
 	if not shownFlyTip then
 		shownFlyTip = true
 		pcall(function()
-			require(Controllers.Parent.UI.NotifyUI).Toast("Look DOWN to dive faster, look UP to climb. Fly through the glowing rings for Credits!", "Info")
+			require(Controllers.Parent.UI.NotifyUI).Toast("Look DOWN to dive faster, look UP to climb. Glide off a geyser and fly through the glowing rings for Credits!", "Info")
 		end)
 	end
 	require(Controllers.SfxController).Fx("UltRush", root, 0.8, 0.8, 80) -- the suit snaps open
@@ -351,12 +355,40 @@ local function updraftAt(pos: Vector3): BasePart?
 	return nil
 end
 
-local function ringFlash(model: Model, ok: boolean)
-	for _, p in model:GetChildren() do
-		if p:IsA("BasePart") and p.Name == "Seg" then
-			p.LocalTransparencyModifier = if ok then 0 else 0.75
+-- Rings are built invisible by the server; this client fades them in only during a geyser glide.
+-- A ring you already collected (still on cooldown) shows faint.
+local ringAlpha = 0 -- 0 = hidden, 1 = fully shown
+local ringDirty = true
+local function applyRings()
+	local folder = workspace:FindFirstChild("SkyCourse")
+	if not folder then
+		return
+	end
+	local clock = os.clock()
+	for _, m in folder:GetChildren() do
+		local id = m:GetAttribute("RingId")
+		if id and m:IsA("Model") then
+			local cooling = clock < (ringReadyAt[id] or 0)
+			local t = 1 - ringAlpha * (if cooling then 0.25 else 1)
+			for _, p in m:GetChildren() do
+				if p:IsA("BasePart") and p.Name == "Seg" then
+					p.Transparency = t
+				end
+			end
 		end
 	end
+end
+local function updateRings(dt: number)
+	local want = if gliding and geyserFlight then 1 else 0
+	local before = ringAlpha
+	ringAlpha = if want > ringAlpha then math.min(1, ringAlpha + dt * 2.5) else math.max(0, ringAlpha - dt * 3)
+	if ringAlpha ~= before or ringDirty then
+		ringDirty = false
+		applyRings()
+	end
+end
+local function ringFlash(_model: Model, _ok: boolean)
+	ringDirty = true
 end
 
 -- Did the root cross a ring's plane inside the hoop between last frame and now?
@@ -366,7 +398,7 @@ local function checkRings(root: BasePart)
 	local pos = root.Position
 	local prev = lastRingPos or pos
 	lastRingPos = pos
-	if not folder then
+	if not folder or not geyserFlight then
 		return
 	end
 	for _, m in folder:GetChildren() do
@@ -414,6 +446,7 @@ local function checkLaunch(root: BasePart, hum: Humanoid)
 	lastLaunch = os.clock()
 	local suit = ownsWingsuit()
 	autoOpenPending = suit
+	geyserFlight = suit -- the rings appear once the suit opens
 	local v = root.AssemblyLinearVelocity
 	root.AssemblyLinearVelocity = Vector3.new(v.X * 0.3, Course.LaunchSpeed, v.Z * 0.3)
 	hum:ChangeState(Enum.HumanoidStateType.Freefall)
@@ -439,6 +472,9 @@ local function checkAutoOpen(root: BasePart, hum: Humanoid)
 	end
 	if os.clock() - lastLaunch > 3 then
 		autoOpenPending = false
+		if not gliding then
+			geyserFlight = false -- never opened the suit: no ring run
+		end
 		return
 	end
 	if root.AssemblyLinearVelocity.Y < 25 and hum.FloorMaterial == Enum.Material.Air and groundGap(root) > 12 then
@@ -451,6 +487,7 @@ end
 -- Flight model: the camera's pitch trades height for speed. Diving builds speed (and sinks fast),
 -- pulling up spends speed to climb; drag eases the speed back toward the cruise speed.
 local function updateGlide(dt: number)
+	updateRings(dt)
 	local character = player.Character
 	local hum = character and character:FindFirstChildOfClass("Humanoid")
 	local root = character and character:FindFirstChild("HumanoidRootPart") :: BasePart?

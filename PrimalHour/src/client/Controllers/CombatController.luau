@@ -169,6 +169,136 @@ end
 local swingUntil = 0
 local holdBlend: { [Model]: number } = setmetatable({}, { __mode = "k" }) :: any
 local recoilKick = 0 -- studs the gun jumps back on a shot (decays)
+
+-- Reload animation (v102), for every Ranger on every client, from the server's ReloadAt/ReloadTime
+-- character attributes. The gun rolls over to show its magazine well; the support hand strips the
+-- old mag (it drops to the ground), fetches a fresh one from the belt, slaps it in and goes back to
+-- the foregrip. Guns only: the grapple hook never reloads, so it never plays.
+local function smoothstep(x: number): number
+	x = math.clamp(x, 0, 1)
+	return x * x * (3 - 2 * x)
+end
+type ReloadFx = { Prev: number, Mag: BasePart?, BaseGrip: Vector3?, Grip: Attachment? }
+local reloadFx: { [Model]: ReloadFx } = setmetatable({}, { __mode = "k" }) :: any
+
+local function reloadProgress(character: Model): number?
+	local at = character:GetAttribute("ReloadAt")
+	local total = character:GetAttribute("ReloadTime")
+	if type(at) ~= "number" or type(total) ~= "number" or total <= 0 then
+		return nil
+	end
+	local r = (workspace:GetServerTimeNow() - at) / total
+	return if r >= 0 and r < 1 then r else nil
+end
+
+local function magPart(style: string): Part
+	local p = Instance.new("Part")
+	p.Name = "PH_Mag"
+	p.Size = if style == "Pistol" then Vector3.new(0.22, 0.55, 0.32) else Vector3.new(0.26, 0.75, 0.42)
+	p.Color = Color3.fromRGB(40, 42, 40)
+	p.Material = Enum.Material.SmoothPlastic
+	p.CanCollide = false
+	p.CanQuery = false
+	p.CanTouch = false
+	p.Massless = true
+	local band = Instance.new("Part")
+	band.Name = "Band"
+	band.Size = p.Size * Vector3.new(1.05, 0.15, 1.05)
+	band.Color = Color3.fromRGB(255, 122, 26)
+	band.CanCollide, band.CanQuery, band.CanTouch, band.Massless = false, false, false, true
+	band.Anchored = true
+	band.Parent = p
+	return p
+end
+
+-- Where the mag sits / the left hand goes, in the held item's Handle space.
+local WELL = { Rifle = Vector3.new(0, -0.55, -0.55), Pistol = Vector3.new(0, -0.75, 0.15) }
+
+-- Returns the extra gun offset (applied after the hold pose) while reloading, and moves the
+-- support-hand IK target along the reload path.
+local function reloadPose(character: Model, style: string, handle: BasePart): CFrame
+	local r = reloadProgress(character)
+	local fx = reloadFx[character]
+	local grip = handle:FindFirstChild("Foregrip") :: Attachment?
+	if not r then
+		if fx then
+			if fx.Mag then
+				fx.Mag:Destroy()
+				fx.Mag = nil
+			end
+			if fx.Grip and fx.Grip.Parent and fx.BaseGrip then
+				fx.Grip.Position = fx.BaseGrip
+			end
+			reloadFx[character] = nil
+		end
+		return CFrame.identity
+	end
+	if not fx or fx.Grip ~= grip then
+		fx = { Prev = r, Mag = nil, Grip = grip, BaseGrip = grip and grip.Position }
+		reloadFx[character] = fx
+	end
+	local well = WELL[style] or WELL.Rifle
+	local torso = character:FindFirstChild("UpperTorso") :: BasePart?
+	local pouch = if torso then handle.CFrame:PointToObjectSpace((torso.CFrame * CFrame.new(-0.55, -1.35, -0.45)).Position) else well + Vector3.new(0, -1, 0.6)
+	local base = fx.BaseGrip or well
+	-- support-hand path (handle space): grip -> well -> pull -> belt -> back to well -> slap -> grip
+	local keys = {
+		{ 0, base }, { 0.14, well }, { 0.24, well + Vector3.new(0, -0.45, 0) }, { 0.44, pouch }, { 0.52, pouch },
+		{ 0.68, well + Vector3.new(0, -0.35, 0) }, { 0.74, well }, { 0.84, well }, { 1, base },
+	}
+	local hand = base
+	for i = 2, #keys do
+		if r <= keys[i][1] then
+			local a, b = keys[i - 1], keys[i]
+			hand = a[2]:Lerp(b[2], smoothstep((r - a[1]) / (b[1] - a[1])))
+			break
+		end
+	end
+	if grip then
+		grip.Position = hand
+	end
+	-- old mag drops out
+	if fx.Prev < 0.24 and r >= 0.24 then
+		local old = magPart(style)
+		old.CFrame = handle.CFrame * CFrame.new(well + Vector3.new(0, -0.5, 0))
+		old.CanCollide = true
+		old.Massless = false
+		old.Parent = workspace
+		local band = old:FindFirstChild("Band") :: BasePart?
+		if band then
+			band.Anchored = false
+			band.CFrame = old.CFrame
+			local w = Instance.new("WeldConstraint")
+			w.Part0, w.Part1 = old, band
+			w.Parent = old
+		end
+		old.AssemblyLinearVelocity = handle.CFrame:VectorToWorldSpace(Vector3.new(0.4, -4, 0))
+		game:GetService("Debris"):AddItem(old, 3)
+	end
+	-- fresh mag rides in the left hand from the belt to the well
+	local leftHand = character:FindFirstChild("LeftHand") :: BasePart?
+	if r >= 0.44 and r < 0.74 and leftHand then
+		if not fx.Mag then
+			fx.Mag = magPart(style)
+			fx.Mag.Anchored = true
+			fx.Mag.Parent = workspace.CurrentCamera
+		end
+		local cf = leftHand.CFrame * CFrame.new(0, -0.3, 0)
+		fx.Mag.CFrame = cf
+		local band = fx.Mag:FindFirstChild("Band") :: BasePart?
+		if band then
+			band.CFrame = cf * CFrame.new(0, -fx.Mag.Size.Y * 0.42, 0)
+		end
+	elseif fx.Mag then
+		fx.Mag:Destroy()
+		fx.Mag = nil
+	end
+	fx.Prev = r
+	-- the gun: roll it over and tip the muzzle up while the hand works, a jolt when the mag seats
+	local e = smoothstep(r / 0.14) * (1 - smoothstep((r - 0.84) / 0.16))
+	local slap = if r > 0.72 and r < 0.8 then math.sin((r - 0.72) / 0.08 * math.pi) else 0
+	return CFrame.new(-0.12 * e, -0.12 * e + slap * 0.06, 0.2 * e) * CFrame.Angles(math.rad(16 * e + slap * 4), math.rad(-10 * e), math.rad(-35 * e))
+end
 local function poseCharacters()
 	for _, p in Players:GetPlayers() do
 		local character = p.Character
@@ -208,7 +338,8 @@ local function poseCharacters()
 						local weld = held and held.PrimaryPart and held.PrimaryPart:FindFirstChild("GunWeld") :: Weld?
 						if weld and weld.Part0 and weld.Part0.Name == "UpperTorso" then
 							local k = holdBlend[character] or 0
-							k += ((if aiming then 1 else 0) - k) * 0.25
+							local reloading = reloadProgress(character) ~= nil
+							k += ((if aiming and not reloading then 1 else 0) - k) * 0.25
 							holdBlend[character] = k
 							local base = hold.Ready:Lerp(hold.Aim, k)
 							local pv = hold.Pivot
@@ -222,7 +353,8 @@ local function poseCharacters()
 								waistJ.Transform = waistJ.Transform * CFrame.Angles(0, blade, 0)
 							end
 							local thrust = if style == "Spear" then MeleeAnim.SpearOffset(character, p == player) else CFrame.identity
-							weld.C0 = CFrame.Angles(0, -blade, 0) * pitchCf * base * thrust * CFrame.new(0, 0, kick) * CFrame.Angles(math.rad(kick * 25), 0, 0)
+							local reloadCf = if style ~= "Spear" then reloadPose(character, style, held.PrimaryPart) else CFrame.identity
+							weld.C0 = CFrame.Angles(0, -blade, 0) * pitchCf * base * reloadCf * thrust * CFrame.new(0, 0, kick) * CFrame.Angles(math.rad(kick * 25), 0, 0)
 						end
 						continue
 					end					local rig = upper.Parent

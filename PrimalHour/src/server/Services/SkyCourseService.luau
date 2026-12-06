@@ -90,9 +90,10 @@ local function buildGeyser(parent: Instance, u: SkyCourse.Updraft)
 		p.Parent = col
 		return p
 	end
-	-- pale sinter crust and a rusty-orange ring of hot-spring "bacteria" around the pool
-	disc("Crust", r * 1.9, 0.6, 0.05, Color3.fromRGB(226, 214, 186), Enum.Material.Limestone)
-	disc("Mat", r * 1.3, 0.6, 0.12, Color3.fromRGB(214, 120, 50), Enum.Material.Sand)
+	-- pale sinter crust and a rusty-orange ring of hot-spring "bacteria" around the pool, sitting ON the
+	-- flattened terrace (flattenPad) instead of half sunk into it
+	disc("Crust", r * 1.9, 1.2, -0.2, Color3.fromRGB(226, 214, 186), Enum.Material.Limestone)
+	disc("Mat", r * 1.3, 1.2, -0.05, Color3.fromRGB(214, 120, 50), Enum.Material.Sand)
 
 	-- rocky rim (kept clear of the middle so you can walk in)
 	for i = 1, 12 do
@@ -112,7 +113,7 @@ local function buildGeyser(parent: Instance, u: SkyCourse.Updraft)
 	end
 
 	-- the pool: glows brighter and brighter as the eruption builds (client-animated)
-	local pool = disc("Pool", r * 0.9, 0.5, 0.4, Color3.fromRGB(30, 110, 190), Enum.Material.Neon)
+	local pool = disc("Pool", r * 0.9, 0.5, 0.65, Color3.fromRGB(30, 110, 190), Enum.Material.Neon)
 	pool.Transparency = 0.4
 	local light = Instance.new("PointLight")
 	light.Name = "Glow"
@@ -249,6 +250,7 @@ local function buildRing(parent: Instance, r: SkyCourse.Ring)
 		p.Material = Enum.Material.Neon
 		p.Color = if i % 2 == 0 then Color3.fromRGB(255, 200, 60) else Color3.fromRGB(255, 140, 40)
 		p.CFrame = r.CFrame * CFrame.Angles(0, 0, a) * CFrame.new(0, r.Radius, 0)
+		p.Transparency = 1 -- hidden: each client shows them only during its own geyser glide
 		plain(p)
 		p.Parent = m
 	end
@@ -262,6 +264,29 @@ local function buildRing(parent: Instance, r: SkyCourse.Ring)
 	center = hub
 	m.PrimaryPart = center
 	m.Parent = parent
+end
+
+-- Geysers used to be dropped onto whatever slope was there, so half of each one sank into the hillside.
+-- Carve a level stone terrace for each: cut the hill away above the pool height (a cone that widens
+-- upward, so the uphill side becomes a gentle bowl) and build a sloped mound below it (widening
+-- downward), then top it with pale sinter rock. The pad's top is the geyser's base height, so the
+-- shared SkyCourse.Updrafts() maths still agrees on every client.
+local function flattenPad(u: SkyCourse.Updraft)
+	local terrain = workspace.Terrain
+	local base = u.Base
+	local pad = u.Radius * 2.4
+	-- cut: air above the pad, widening as it climbs
+	for k = 0, 9 do
+		local h = 6
+		local y = base.Y + 0.6 + k * h + h / 2
+		terrain:FillCylinder(CFrame.new(base.X, y, base.Z), h, pad + 2 + k * 5, Enum.Material.Air)
+	end
+	-- fill: a mound under the pad, widening as it drops
+	for k = 0, 7 do
+		local h = 5
+		local y = base.Y - k * h - h / 2
+		terrain:FillCylinder(CFrame.new(base.X, y, base.Z), h, pad + 1 + k * 3.5, if k == 0 then Enum.Material.Limestone else Enum.Material.Rock)
+	end
 end
 
 -- Clear a small glade of plants around each geyser so the eruption can be seen from a distance
@@ -299,6 +324,13 @@ local function build()
 	folder.Name = "SkyCourse"
 	folder.ModelStreamingMode = Enum.ModelStreamingMode.Persistent -- every client always has it
 	pcall(clearGlades, SkyCourse.Updrafts())
+	for _, u in SkyCourse.Updrafts() do
+		pcall(flattenPad, u)
+	end
+	-- terrain snaps to a 4-stud grid, so measure the finished terraces again: the geysers (and the
+	-- rings that fly off them) sit on the real surface
+	task.wait(0.3) -- (terrain edits reach raycasts a frame later)
+	SkyCourse.Reset()
 	for _, u in SkyCourse.Updrafts() do
 		buildGeyser(folder, u)
 	end

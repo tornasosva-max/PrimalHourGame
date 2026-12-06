@@ -595,7 +595,7 @@ abilityHandlers.Bite = function(player, s)
 		dino:SetAttribute("AttackStyle", style)
 		dino:SetAttribute("AttackAt", now())
 	end
-	hitArea(player, front, reach * 0.75, math.max(14, def.Damage * 1.4))
+	hitArea(player, front, reach * 0.75, math.max(14, (def.PlayerBite or def.Damage) * 1.4))
 end
 
 -- Hits everything that comes within `radius` of the dino over `duration` (each target once).

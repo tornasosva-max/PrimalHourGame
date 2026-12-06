@@ -194,6 +194,7 @@ local function attachModel(player: Player, itemId: string?)
 	end
 	character:SetAttribute("Equipped", itemId or "")
 	character:SetAttribute("HoldStyle", nil)
+	character:SetAttribute("ReloadAt", nil) -- switching weapons cancels the reload animation
 	if not itemId then
 		return
 	end
@@ -789,6 +790,12 @@ function WeaponService.Reload(player: Player)
 	local token = os.clock() + stats.Reload
 	s.ReloadUntil = token
 	sendAmmo(player, weaponId :: string, stats.Reload)
+	-- every client plays the reload animation from these (CombatController)
+	local character = player.Character
+	if character then
+		character:SetAttribute("ReloadTime", stats.Reload)
+		character:SetAttribute("ReloadAt", workspace:GetServerTimeNow())
+	end
 	task.delay(stats.Reload, function()
 		if s.ItemId == weaponId and s.ReloadUntil == token then
 			s.Ammo[weaponId] = stats.Magazine

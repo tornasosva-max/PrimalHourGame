@@ -72,6 +72,8 @@ export type Dino = {
 	PowerCooldowns: { [string]: number }?, -- BossPowers
 	NextPower: number?,
 	Scripted: boolean?, -- driven by an ultimate (stampede), AI skipped
+	MoveLockUntil: number?, -- a dodge / pounce / back-off in progress (small dino skirmish moves)
+	LastHurtSeen: number?,
 }
 
 local dinos: { [Model]: Dino } = {}
@@ -614,6 +616,19 @@ local function tryAttack(d: Dino, player: Player): boolean
 	if dist > reach or os.clock() - d.LastAttack < d.Def.AttackCooldown or status(d, "StunnedUntil") then
 		return false
 	end
+	-- packs take turns (v102): about one bite per 0.9 s from one group, so a raptor pack circles
+	-- and harasses you instead of all chewing at once
+	if d.Group and #d.Group > 1 and not d.Model:GetAttribute("Boss") then
+		local recent = 0
+		for _, o in d.Group do
+			if o ~= d and not o.Dead and os.clock() - o.LastAttack < 0.9 then
+				recent += 1
+			end
+		end
+		if recent >= 1 then
+			return false
+		end
+	end
 	d.LastAttack = os.clock()
 	-- vary the move so fights don't look like the same bite over and over (DinoClient poses)
 	local look = d.Def.Look or {}
@@ -784,8 +799,97 @@ local bossApi: BossPowers.Api = {
 	end,
 }
 
--- Behaviours -------------------------------------------------------------------------------------------
+-- Small-dino skirmishing (v102): raptors, compys, pachys and the like used to walk straight at you and
+-- stand still to be shot. Now they weave in, pounce from a few strides away, dart sideways when hit
+-- and hop back after a bite, so a fight with them is a real (but fair, kid-friendly) scrap.
+local function isSkirmisher(d: Dino): boolean
+	return not d.Def.Flyer and not d.Def.Aquatic and not d.Owner and not d.Model:GetAttribute("Boss")
+		and (d.Model:GetAttribute("Size") or d.Def.Size) <= 6.5 and (d.Def.Damage or 0) > 0
+end
 
+local function burstTo(d: Dino, to: Vector3, speed: number, seconds: number)
+	d.Align.Position = Vector3.new(to.X, hoverY(d, to.X, to.Z), to.Z)
+	d.Align.MaxVelocity = speed * speedFactor(d)
+	d.MoveLockUntil = os.clock() + seconds
+end
+
+-- Returns true when it moved the dino itself this tick (the caller then skips its plain chase).
+local function skirmish(d: Dino, player: Player, r: BasePart, dist: number): boolean
+	if not isSkirmisher(d) or immobile(d) then
+		return false
+	end
+	local pos = d.Root.Position
+	local toTarget = flat(r.Position - pos)
+	local fwd = if toTarget.Magnitude > 0.1 then toTarget.Unit else d.Root.CFrame.LookVector
+	local side = Vector3.new(-fwd.Z, 0, fwd.X)
+	local run = d.Def.Speed.Run
+	local reach = d.Def.AttackRange + (d.Model:GetAttribute("Size") or 4) * 0.35
+	local hurtAt = d.Model:GetAttribute("HurtAt") or 0
+
+	-- just got shot: dart sideways (not every time, so they're still hittable)
+	if hurtAt ~= (d.LastHurtSeen or 0) then
+		d.LastHurtSeen = hurtAt
+		if dist > reach and rng:NextNumber() < 0.55 and special(d, "Dodge", 2.2) then
+			local dir = side * (if rng:NextNumber() < 0.5 then 1 else -1)
+			local free = steer(d, dir, 9) or dir
+			burstTo(d, pos + free * 9 + fwd * 3, run * 1.6, 0.45)
+			d.Orient.CFrame = CFrame.lookAt(Vector3.zero, fwd)
+			return true
+		end
+	end
+
+	-- hop back after biting, then come again
+	if os.clock() - d.LastAttack < 0.5 and dist < reach + 2 and special(d, "BackOff", 1.4) then
+		local free = steer(d, -fwd, 7) or -fwd
+		burstTo(d, pos + free * 7 + side * rng:NextNumber(-3, 3), run * 1.2, 0.5)
+		d.Orient.CFrame = CFrame.lookAt(Vector3.zero, fwd)
+		return true
+	end
+
+	-- pounce from a few strides out: a fast leap that lands a bite. Fair for kids: it waits for the
+	-- normal bite cooldown, and only one dino of a pack pounces at a time.
+	local packPounced = false
+	if d.Group then
+		for _, o in d.Group do
+			if o ~= d and os.clock() - (o.LastSpecial.Pounce or 0) < 1.5 then
+				packPounced = true
+				break
+			end
+		end
+	end
+	if dist > reach + 1.5 and dist < 20 and not packPounced and os.clock() - d.LastAttack > d.Def.AttackCooldown
+		and os.clock() - (d.LastSpecial.Pounce or 0) > 5 + (d.GroupIndex % 3) and special(d, "Pounce", 5) then
+		local land = r.Position - fwd * math.max(reach * 0.6, 1.5)
+		burstTo(d, land, run * 2.2, 0.55)
+		d.Orient.CFrame = CFrame.lookAt(Vector3.zero, fwd)
+		local look = d.Def.Look or {}
+		d.Model:SetAttribute("AttackStyle", if look.Dome or look.Horns then "Headbutt" else "Bite")
+		d.Model:SetAttribute("PounceAt", now())
+		task.delay(0.4, function()
+			local rr = charRoot(player)
+			if rr and dinos[d.Model] and not d.Dead and (rr.Position - d.Root.Position).Magnitude <= reach + 3 then
+				d.LastAttack = os.clock()
+				d.Model:SetAttribute("AttackAt", now())
+				damagePlayer(d, player, d.Def.Damage)
+				local push = flat(rr.Position - d.Root.Position)
+				if push.Magnitude > 0.1 then
+					Net.Get("ItemFx"):FireClient(player, "Knock", Vector3.zero, { Velocity = push.Unit * 22 + Vector3.new(0, 10, 0) })
+				end
+			end
+		end)
+		return true
+	end
+
+	-- weave in instead of running a straight line (harder to hit, more alive)
+	if dist > reach + 2 then
+		local weave = math.sin(os.clock() * 3.2 + d.GroupIndex * 1.7) * math.clamp(dist * 0.35, 2, 7)
+		moveTo(d, r.Position + side * weave, run)
+		return true
+	end
+	return false
+end
+
+-- Behaviours -------------------------------------------------------------------------------------------
 local function wander(d: Dino)
 	if not d.Goal or (flat(d.Goal) - flat(d.Root.Position)).Magnitude < 6 or os.clock() - d.StateSince > 25 then
 		for _ = 1, 10 do
@@ -1007,7 +1111,11 @@ local function think(d: Dino)
 	end
 	if immobile(d) then
 		stop(d)
+		d.MoveLockUntil = nil
 		return
+	end
+	if d.MoveLockUntil and os.clock() < d.MoveLockUntil then
+		return -- a dodge / pounce / hop-back is still playing out
 	end
 	-- Getting shot always gets a reaction, however far away the shooter is.
 	local hurtAt = model:GetAttribute("HurtAt") or 0
@@ -1069,6 +1177,14 @@ local function think(d: Dino)
 		end
 		if d.State == "Flee" then
 			local r = d.Target and charRoot(d.Target)
+			-- a docile dino that can kick lashes out at anyone who gets right on top of it
+			if r and (d.Def.Damage or 0) > 0 and (r.Position - d.Root.Position).Magnitude < d.Def.AttackRange + 3 and tryAttack(d, d.Target :: Player) then
+				local away = flat(d.Root.Position - r.Position)
+				if away.Magnitude > 0.1 then
+					burstTo(d, d.Root.Position + away.Unit * 10, d.Def.Speed.Run * 1.3, 0.5)
+				end
+				return
+			end
 			flee(d, if r then r.Position else d.Root.Position + d.Root.CFrame.LookVector)
 			if os.clock() - d.StateSince > 7 then
 				d.Target = nil
@@ -1092,7 +1208,9 @@ local function think(d: Dino)
 		if d.State ~= "Charge" then
 			local seen = perceive(d)
 			local r = seen and charRoot(seen)
-			if hurtRecently or (r and (r.Position - d.Home).Magnitude < territory) then
+			-- small scrappers (pachys, compys) come at anyone they spot nearby, not only in their patch
+			local spotted = r and isSkirmisher(d) and (r.Position - d.Root.Position).Magnitude < d.Def.Sight * 0.7
+			if hurtRecently or spotted or (r and (r.Position - d.Home).Magnitude < territory) then
 				d.Target = d.Target or seen
 				setState(d, "Charge")
 				alertGroup(d, "Charge", d.Target)
@@ -1105,7 +1223,10 @@ local function think(d: Dino)
 				d.Target = nil
 				setState(d, "Return")
 			else
-				moveTo(d, r.Position, d.Def.Speed.Run)
+				local dist = (r.Position - d.Root.Position).Magnitude
+				if not skirmish(d, d.Target :: Player, r, dist) then
+					moveTo(d, r.Position, d.Def.Speed.Run)
+				end
 				tryAttack(d, d.Target :: Player)
 			end
 		elseif d.State == "Return" then
@@ -1202,7 +1323,9 @@ local function think(d: Dino)
 				local angle = (d.GroupIndex - 1) * (math.pi * 2 / #d.Group)
 				goal = r.Position + Vector3.new(math.cos(angle), 0, math.sin(angle)) * 6
 			end
-			if dist > 3 then
+			if skirmish(d, target :: Player, r, dist) then
+				-- weaving / pouncing / dodging
+			elseif dist > 3 then
 				moveTo(d, goal, d.Def.Speed.Run)
 			else
 				stop(d)
@@ -1708,7 +1831,7 @@ function DinoService.Init()
 		for _, d in dinos do
 			if t >= d.NextThink then
 				-- bosses and big apex dinos think twice as often: smoother chasing and turning in a fight
-				local fast = d.Target ~= nil and (d.Def.Danger == "Apex" or d.Model:GetAttribute("Boss") ~= nil)
+				local fast = d.Target ~= nil and (d.Def.Danger == "Apex" or d.Model:GetAttribute("Boss") ~= nil or (d.Def.Size <= 6.5 and not d.Owner))
 				d.NextThink = t + (if fast then THINK * 0.5 else THINK)
 				local ok, err = pcall(think, d)
 				if not ok then

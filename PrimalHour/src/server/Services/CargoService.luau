@@ -234,34 +234,90 @@ end
 
 -- Dropping on death ----------------------------------------------------------------------------------
 
+-- Where the satchel lands: straight down from where you fell, onto the ground (it used to hang in
+-- the air at body height). Ignores characters, dinos and loose effects.
+local function groundUnder(position: Vector3): (Vector3, Vector3)
+	local params = RaycastParams.new()
+	params.FilterType = Enum.RaycastFilterType.Include
+	local list: { Instance } = { workspace.Terrain }
+	for _, name in { "World", "Map", "Outpost" } do
+		local f = workspace:FindFirstChild(name)
+		if f then
+			table.insert(list, f)
+		end
+	end
+	params.FilterDescendantsInstances = list
+	local hit = workspace:Raycast(position + Vector3.new(0, 4, 0), Vector3.new(0, -60, 0), params)
+	if hit then
+		return hit.Position, hit.Normal
+	end
+	return position - Vector3.new(0, 3, 0), Vector3.yAxis
+end
+
 local function dropSatchel(position: Vector3, c: Cargo, ownerName: string, ownerId: number)
 	local m = Instance.new("Model")
 	m.Name = "CargoSatchel"
-	local bag = Instance.new("Part")
-	bag.Name = "Bag"
-	bag.Size = Vector3.new(2.4, 1.6, 1.8)
-	bag.Color = Color3.fromRGB(120, 92, 52)
-	bag.Material = Enum.Material.Fabric
-	bag.Anchored = true
-	bag.CanCollide = false
-	bag.CFrame = CFrame.new(position + Vector3.new(0, 0.6, 0))
-	bag.Parent = m
-	local glow = Instance.new("Part")
-	glow.Name = "Glow"
-	glow.Shape = Enum.PartType.Ball
-	glow.Size = Vector3.new(1, 1, 1)
-	glow.Color = Color3.fromRGB(255, 160, 40)
-	glow.Material = Enum.Material.Neon
-	glow.Anchored = true
-	glow.CanCollide = false
-	glow.CFrame = bag.CFrame + Vector3.new(0, 1.4, 0)
-	glow.Parent = m
+	local ground, normal = groundUnder(position)
+	-- lie on the slope, turned a random way
+	local up = if normal.Y > 0.6 then normal else Vector3.yAxis
+	local fwd = Vector3.new(math.random() - 0.5, 0, math.random() - 0.5)
+	fwd = if fwd.Magnitude > 0.05 then fwd.Unit else Vector3.new(0, 0, -1)
+	local right = fwd:Cross(up).Unit
+	fwd = up:Cross(right).Unit
+	local at = CFrame.fromMatrix(ground, right, up, -fwd)
+	local function piece(name: string, size: Vector3, cf: CFrame, color: Color3, material: Enum.Material, shape: Enum.PartType?): Part
+		local p = Instance.new("Part")
+		p.Name = name
+		p.Size = size
+		p.CFrame = at * cf
+		p.Color = color
+		p.Material = material
+		p.Anchored = true
+		p.CanCollide = false
+		p.CanTouch = false
+		p.TopSurface = Enum.SurfaceType.Smooth
+		p.BottomSurface = Enum.SurfaceType.Smooth
+		if shape then
+			p.Shape = shape
+		end
+		p.Parent = m
+		return p
+	end
+	local CANVAS = Color3.fromRGB(128, 98, 58)
+	local LEATHER = Color3.fromRGB(78, 54, 34)
+	local BRASS = Color3.fromRGB(205, 165, 80)
+	-- the bag, slumped on its side a little
+	local bag = piece("Bag", Vector3.new(2.4, 1.35, 1.7), CFrame.new(0, 0.62, 0) * CFrame.Angles(0, 0, math.rad(6)), CANVAS, Enum.Material.Fabric)
+	piece("Bottom", Vector3.new(2.5, 0.3, 1.8), CFrame.new(0, 0.12, 0), LEATHER, Enum.Material.Leather)
+	piece("Flap", Vector3.new(2.5, 0.22, 1.2), CFrame.new(0, 1.32, -0.3) * CFrame.Angles(math.rad(-14), 0, math.rad(6)), LEATHER, Enum.Material.Leather)
+	for _, x in { -0.65, 0.65 } do
+		piece("Strap", Vector3.new(0.22, 1.25, 0.06), CFrame.new(x, 0.75, -0.87) * CFrame.Angles(0, 0, math.rad(6)), LEATHER, Enum.Material.Leather)
+		piece("Buckle", Vector3.new(0.3, 0.22, 0.08), CFrame.new(x, 0.55, -0.9), BRASS, Enum.Material.Metal)
+	end
+	piece("Pocket", Vector3.new(0.35, 0.8, 1.1), CFrame.new(1.33, 0.55, 0), CANVAS, Enum.Material.Fabric)
+	-- a bedroll tied on top and a chunk of amber spilling out
+	piece("Bedroll", Vector3.new(2.3, 0.6, 0.6), CFrame.new(0, 1.55, 0.35), Color3.fromRGB(70, 92, 60), Enum.Material.Fabric, Enum.PartType.Cylinder) -- (a cylinder lies along X: across the top)
+	local amber = piece("Amber", Vector3.new(0.55, 0.75, 0.5), CFrame.new(-0.9, 0.25, -1.05) * CFrame.Angles(0.4, 0.6, 0.3), Color3.fromRGB(255, 160, 40), Enum.Material.Glass)
+	amber.Transparency = 0.15
+	local glow = piece("Glow", Vector3.new(0.3, 0.3, 0.3), CFrame.new(0, 1.2, 0), Color3.fromRGB(255, 160, 40), Enum.Material.Neon)
+	glow.Transparency = 1 -- the light and sparkles come off the bag itself, nothing hangs in the air
 	local light = Instance.new("PointLight")
 	light.Color = Color3.fromRGB(255, 160, 40)
 	light.Range = 14
 	light.Brightness = 2
 	light.Parent = glow
-	local prompt = Instance.new("ProximityPrompt")
+	-- amber sparkles drifting up off the bag so other Rangers can spot it
+	local spark = Instance.new("ParticleEmitter")
+	spark.Texture = "rbxasset://textures/particles/sparkles_main.dds"
+	spark.Color = ColorSequence.new(Color3.fromRGB(255, 190, 80))
+	spark.LightEmission = 1
+	spark.Size = NumberSequence.new(0.35, 0)
+	spark.Lifetime = NumberRange.new(0.8, 1.4)
+	spark.Speed = NumberRange.new(1.5, 3)
+	spark.SpreadAngle = Vector2.new(35, 35)
+	spark.EmissionDirection = Enum.NormalId.Top
+	spark.Rate = 6
+	spark.Parent = glow	local prompt = Instance.new("ProximityPrompt")
 	prompt.ActionText = "Recover Cargo"
 	prompt.ObjectText = `{ownerName}'s satchel`
 	prompt.HoldDuration = 1.2

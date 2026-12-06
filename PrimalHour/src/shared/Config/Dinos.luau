@@ -29,14 +29,14 @@ local Dinos = {
 	Gallimimus = {
 		Danger = "Docile", Diet = "Omnivore", Health = 70, Payout = 9, Size = 5, Group = "Flock", GroupSize = { 4, 6 },
 		Times = { "Dawn", "Day" }, Biomes = { "Fernwood" },
-		Speed = { Walk = 10, Run = 34 }, Damage = 0, Sight = 80,
+		Speed = { Walk = 10, Run = 34 }, Damage = 6, AttackRange = 5, AttackCooldown = 1.6, Sight = 80, -- kicks if you corner it
 		Form = "Biped", Look = { Primary = C(170, 150, 110), Secondary = C(230, 220, 190), Accent = C(120, 90, 60), Neck = 1.4, Slim = true, Beak = true },
 		Description = "Fast, skittish ostrich-dinos. Hard to catch, easy to spook.",
 	},
 	Pachycephalosaurus = {
 		Danger = "Territorial", Diet = "Herbivore", Health = 140, Payout = 18, Size = 5, Group = "Solo", GroupSize = { 1, 2 },
 		Times = { "Day" }, Biomes = { "Fernwood", "Redstone" },
-		Speed = { Walk = 7, Run = 26 }, Damage = 22, AttackRange = 6, AttackCooldown = 2.2, Sight = 45, Territory = 28,
+		Speed = { Walk = 7, Run = 26 }, Damage = 12, PlayerBite = 22, AttackRange = 6, AttackCooldown = 2.2, Sight = 60, Territory = 40, -- (v102: wild ones really fight now; PlayerBite keeps Dino Mode's headbutt)
 		Form = "Biped", Look = { Primary = C(150, 110, 80), Secondary = C(220, 190, 150), Accent = C(240, 230, 210), Dome = true },
 		Description = "Charges with a bone-dome skull if you get too close.",
 	},
@@ -65,7 +65,7 @@ local Dinos = {
 	Compsognathus = {
 		Danger = "Territorial", Diet = "Carnivore", Health = 15, Payout = 8, Size = 1.5, Group = "Swarm", GroupSize = { 5, 8 },
 		Times = { "Day", "Dusk" }, Biomes = { "Fernwood", "Mirelight" },
-		Speed = { Walk = 10, Run = 26 }, Damage = 2, AttackRange = 3, AttackCooldown = 1.2, Sight = 40, Territory = 20,
+		Speed = { Walk = 10, Run = 26 }, Damage = 3, AttackRange = 3, AttackCooldown = 1.1, Sight = 55, Territory = 35,
 		Form = "Biped", Look = { Primary = C(100, 130, 70), Secondary = C(200, 200, 150), Accent = C(60, 80, 40), Slim = true },
 		Description = "One is cute. Eight is a problem.",
 	},

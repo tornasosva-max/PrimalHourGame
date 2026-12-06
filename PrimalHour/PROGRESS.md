@@ -669,3 +669,32 @@ Tune it in `Config/Biomes.luau → Look`.
   Compy Swarm 25 → 15 s.
 - **Class change:** ClassService.Changed with a different ActiveClass than last time dismisses all
   temporary pets (pack + tames). Tested: ult x3 → still 2 raptors; switching class → 0 allies.
+
+## v102 — Care package & satchel models, geysers on terraces, geyser-only rings, reload animation, scrappier small dinos
+- **Supply drop (SupplyDropService.buildCrate):** framed olive crate with orange band, lid + handles,
+  latches, skids, "SUPPLY / CHRONOS FIELD DROP" SurfaceGuis, beacon on an antenna; 8-panel striped
+  parachute with cords. Whole model moves with PivotTo (sway + slow spin on the way down); on landing the
+  canopy drifts down and fades (Debris). Pivot = invisible "Base" part on the ground; prompt still on
+  "Crate". `SupplyDropService.BuildModel` exported for previews.
+- **Death satchel (CargoService.dropSatchel):** raycast down (terrain + World/Map/Outpost) so it lies on
+  the ground, aligned to the slope; canvas bag, leather flap/straps, brass buckles, pocket, bedroll,
+  amber chunk; light + sparkles come off the bag (no floating ball).
+- **Geysers (SkyCourseService.flattenPad):** each geyser gets a carved terrain terrace (air cone above,
+  rock mound below, limestone top), then `SkyCourse.Reset()` after `task.wait(0.3)` (terrain edits reach
+  raycasts a frame later) so Base = the real pad height. Crust/Mat discs thicker and on top of the pad.
+- **Sky rings:** server builds Seg parts at Transparency 1. VehicleController `geyserFlight` is set by a
+  geyser launch with a wingsuit and cleared on stopGlide (or if the suit never opens). Rings fade in only
+  while `gliding and geyserFlight` (local Transparency, 0.75 when on cooldown), and checkRings only runs
+  then. Tested: hidden on the ground, shown after the auto-open, gone 0.3 s after landing.
+- **Reload animation:** WeaponService.Reload sets character `ReloadAt`/`ReloadTime` (cleared on equip).
+  CombatController.reloadPose (all clients): gun rolls/tips, the Foregrip IK target walks the support
+  hand grip -> mag well -> belt -> well -> slap -> grip; old mag drops (unanchored part, Debris 3 s), new
+  mag rides in the left hand. Guns only (grapple hook never gets ReloadAt).
+- **Small-dino fights (DinoService.skirmish):** non-boss, non-pet ground dinos with Size <= 6.5 and
+  Damage > 0 weave in, pounce from <20 studs (one pack member at a time, respects AttackCooldown),
+  dodge sideways when shot (55%, 2.2 s cd), hop back after a bite. Burst moves lock thinking via
+  `MoveLockUntil`. Small dinos in a fight think every 0.1 s. Small territorial dinos also charge anyone
+  within 70% of their sight. Packs take turns: tryAttack skips if a groupmate bit in the last 0.9 s.
+  Gallimimus now kicks when cornered (Damage 6). Compys Damage 3 / Sight 55 / Territory 35. Pachy
+  Damage 22 -> 12 for wild ones, `PlayerBite = 22` keeps the Dino Mode headbutt (DinoModeService uses
+  `def.PlayerBite or def.Damage`).
