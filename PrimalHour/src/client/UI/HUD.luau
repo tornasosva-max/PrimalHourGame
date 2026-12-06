@@ -231,7 +231,7 @@ end
 local weapon = {} :: any
 
 local function buildWeaponCard()
-	local card = UIKit.Panel({ Name = "WeaponCard", AnchorPoint = Vector2.new(1, 1), Position = UDim2.new(1, -18, 1, -18), Size = UDim2.fromOffset(260, 96), Parent = root })
+	local card = UIKit.Panel({ Name = "WeaponCard", AnchorPoint = Vector2.new(1, 1), Position = UDim2.new(1, -18, 1, -18), Size = UDim2.fromOffset(260, 134), Parent = root })
 	UIKit.Stroke(card, Theme.Accent, 1, 0.5)
 	weapon.name = UIKit.Label({ Text = "UNARMED", FontFace = Theme.Mono, TextSize = 14, Position = UDim2.fromOffset(14, 10), Size = UDim2.new(1, -90, 0, 16), Parent = card })
 	weapon.stars = UIKit.Label({ Text = "", TextColor3 = Theme.Accent, TextSize = 12, Position = UDim2.fromOffset(14, 28), Size = UDim2.new(1, -90, 0, 14), Parent = card })
@@ -240,13 +240,129 @@ local function buildWeaponCard()
 
 	local ult = Instance.new("Frame")
 	ult.BackgroundTransparency = 1
-	ult.AnchorPoint = Vector2.new(1, 0.5)
-	ult.Position = UDim2.new(1, -12, 0.5, 0)
+	ult.AnchorPoint = Vector2.new(1, 0)
+	ult.Position = UDim2.new(1, -12, 0, 18)
 	ult.Size = UDim2.fromOffset(60, 60)
 	ult.Parent = card
 	weapon.ultRing = segmentRing(ult, 26, 24, -90, 360, Vector2.new(3, 7))
 	weapon.ultKey = UIKit.Label({ Text = "F", FontFace = Theme.Display, TextSize = 22, TextXAlignment = Enum.TextXAlignment.Center, Size = UDim2.fromScale(1, 1), Parent = ult })
+	weapon.ultKeyScale = Instance.new("UIScale")
+	weapon.ultKeyScale.Parent = weapon.ultKey
+
+	-- ULTIMATE meter: fills as you hurt and kill dinos; flashes "PRESS F" when full
+	local meter = Instance.new("Frame")
+	meter.Name = "UltMeter"
+	meter.BackgroundColor3 = Color3.fromRGB(22, 18, 14)
+	meter.BorderSizePixel = 0
+	meter.Position = UDim2.fromOffset(12, 98)
+	meter.Size = UDim2.new(1, -24, 0, 26)
+	meter.ClipsDescendants = true
+	meter.Parent = card
+	UIKit.Corner(meter, 7)
+	weapon.meterStroke = UIKit.Stroke(meter, Color3.fromRGB(120, 95, 60), 2, 0)
+	local fill = Instance.new("Frame")
+	fill.Name = "Fill"
+	fill.BackgroundColor3 = Color3.new(1, 1, 1)
+	fill.BorderSizePixel = 0
+	fill.Size = UDim2.fromScale(0, 1)
+	fill.Parent = meter
+	UIKit.Corner(fill, 7)
+	local grad = Instance.new("UIGradient")
+	grad.Color = ColorSequence.new({
+		ColorSequenceKeypoint.new(0, Color3.fromRGB(255, 110, 30)),
+		ColorSequenceKeypoint.new(0.5, Color3.fromRGB(255, 190, 50)),
+		ColorSequenceKeypoint.new(1, Color3.fromRGB(255, 240, 130)),
+	})
+	grad.Parent = fill
+	-- glossy top half
+	local gloss = Instance.new("Frame")
+	gloss.BackgroundColor3 = Color3.new(1, 1, 1)
+	gloss.BackgroundTransparency = 0.78
+	gloss.BorderSizePixel = 0
+	gloss.Size = UDim2.new(1, 0, 0.45, 0)
+	gloss.Parent = fill
+	UIKit.Corner(gloss, 7)
+	-- notches every 25%
+	for i = 1, 3 do
+		local n = Instance.new("Frame")
+		n.BackgroundColor3 = Color3.fromRGB(0, 0, 0)
+		n.BackgroundTransparency = 0.55
+		n.BorderSizePixel = 0
+		n.Position = UDim2.new(i / 4, -1, 0, 0)
+		n.Size = UDim2.new(0, 2, 1, 0)
+		n.ZIndex = 3
+		n.Parent = meter
+	end
+	local flash = Instance.new("Frame")
+	flash.Name = "Flash"
+	flash.BackgroundColor3 = Color3.new(1, 1, 1)
+	flash.BackgroundTransparency = 1
+	flash.BorderSizePixel = 0
+	flash.Size = UDim2.fromScale(1, 1)
+	flash.ZIndex = 4
+	flash.Parent = meter
+	local text = UIKit.Label({
+		Text = "ULTIMATE  0%",
+		FontFace = Theme.Display,
+		TextSize = 14,
+		TextXAlignment = Enum.TextXAlignment.Center,
+		TextStrokeTransparency = 0.2,
+		TextStrokeColor3 = Color3.fromRGB(30, 15, 0),
+		Size = UDim2.fromScale(1, 1),
+		ZIndex = 5,
+		Parent = meter,
+	})
+	weapon.meter, weapon.meterFill, weapon.meterGrad, weapon.meterFlash, weapon.meterText = meter, fill, grad, flash, text
+	weapon.lastCharge = 0
 	weapon.card = card
+end
+
+-- name of the equipped Ultimate ("EAGLE EYE"), or nil
+local function ultName(): string?
+	local ultId = player:GetAttribute("UltId")
+	local classId = player:GetAttribute("ActiveClass") or (ClientData.Get("Classes") or {}).Active
+	local info = ultId and classId and Classes.NodeIndex[classId .. "." .. ultId]
+	return info and string.upper(info.Node.Name) or nil
+end
+
+local function updateUltMeter()
+	local charge = math.clamp(State.UltCharge or 0, 0, 1)
+	local ready = charge >= 1
+	local name = ultName()
+	local fill = weapon.meterFill
+	if math.abs(charge - weapon.lastCharge) > 0.001 then
+		TweenService:Create(fill, TweenInfo.new(0.35, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), { Size = UDim2.fromScale(charge, 1) }):Play()
+		-- a chunk of charge (a hit / kill) flashes the bar
+		if charge > weapon.lastCharge + 0.004 then
+			weapon.meterFlash.BackgroundTransparency = 0.45
+			TweenService:Create(weapon.meterFlash, TweenInfo.new(0.35), { BackgroundTransparency = 1 }):Play()
+		end
+		weapon.lastCharge = charge
+	end
+	if not name then
+		weapon.meterText.Text = "ULTIMATE: UNLOCK ONE IN SKILLS"
+		weapon.meterText.TextSize = 11
+	elseif ready then
+		weapon.meterText.Text = `PRESS F: {name}!`
+		weapon.meterText.TextSize = 14
+	else
+		weapon.meterText.Text = `ULTIMATE  {math.floor(charge * 100)}%`
+		weapon.meterText.TextSize = 14
+	end
+	-- ready: the bar shimmers, the border glows and the F key bounces
+	local t = os.clock()
+	if ready and name then
+		weapon.meterGrad.Offset = Vector2.new(math.sin(t * 3) * 0.25, 0)
+		local pulse = (math.sin(t * 6) + 1) / 2
+		weapon.meterStroke.Color = Color3.fromRGB(255, 200, 60):Lerp(Color3.fromRGB(255, 255, 220), pulse)
+		weapon.meterStroke.Thickness = 2 + pulse * 1.5
+		weapon.ultKeyScale.Scale = 1 + pulse * 0.25
+	else
+		weapon.meterGrad.Offset = Vector2.zero
+		weapon.meterStroke.Color = Color3.fromRGB(120, 95, 60)
+		weapon.meterStroke.Thickness = 2
+		weapon.ultKeyScale.Scale = 1
+	end
 end
 
 local function updateWeaponCard()
@@ -1076,6 +1192,9 @@ function HUD.Init()
 			wallet.frame.Position = if driving then UDim2.new(0.5, 0, 1, -86) else UDim2.new(0.5, 0, 1, -124)
 		end
 		updateVitals(dt)
+		if weapon.card.Visible then
+			updateUltMeter()
+		end
 		updateWallet(dt)
 		updateThreat(dt)
 		-- quick bar fades out 2.5 s after the last interaction

@@ -321,6 +321,21 @@ function ClassService.Init()
 		return 1
 	end)
 
+	-- damage to dinos fills the Ultimate meter (not while the Ultimate itself is doing the damage)
+	require(Services.DamageService).Damaged:Connect(function(target, dealt, info)
+		local player = info and info.Player
+		if typeof(player) ~= "Instance" or not player:IsA("Player") or not dealt or dealt <= 0 then
+			return
+		end
+		if target:GetAttribute("IsPlayer") or game:GetService("Players"):GetPlayerFromCharacter(target) then
+			return
+		end
+		if info.Kind == "Stampede" or os.clock() < (ultReadyAt[player] or 0) + 5 then
+			return
+		end
+		ClassService.AddUltCharge(player, math.min(dealt * P.UltChargePerDamage, P.UltChargeMaxHit))
+	end)
+
 	HuntService.Killed:Connect(function(player)
 		ClassService.AddUltCharge(player, P.UltChargePerKill)
 		if ClassService.HasFlag(player, "HealOnKill") then

@@ -423,11 +423,8 @@ local function watchLocalPlayer()
 			if new < old then
 				Fx("Purchase")
 			end
-		elseif key == "ClassLevel" then
-			if new > old and old > 0 then
-				Fx("LevelUp")
-			end
 		end
+		-- (ClassLevel: the level-up fanfare + burst is played by UltimateController on "RangerLevelUp")
 	end
 	for key in last do
 		player:GetAttributeChangedSignal(key):Connect(function()

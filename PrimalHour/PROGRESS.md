@@ -537,3 +537,26 @@ Tune it in `Config/Biomes.luau → Look`.
   - The "CRAFTING STATION" sign was facing backwards: it now faces the runway, raised clear of the awning.
   - Hint texts now say "across the runway from the Salvage Trader".
 - **v95c**: **Alt is now a toggle**: press it once to unlock the mouse, press again to lock it (it used to only stay free while held). `MovementController.onFreeMouse`; the controls card says "Free / lock the mouse". Tested in a playtest: LockCenter -> Default -> LockCenter.
+
+## v96: Ultimate meter, ultimate sounds and banner, level-up fanfare, real wingsuit
+
+- **Ultimate meter**: a big bar under the weapon (bottom-right of the weapon card, which is now 134 tall). It reads "ULTIMATE 64%", flashes white on every chunk of charge, and when full shimmers and says "PRESS F: <ULT NAME>!" while the F key bounces. With no Ultimate unlocked it says "ULTIMATE: UNLOCK ONE IN SKILLS". The controls card moved up to clear it (`ControlsUI`, -172).
+  - **Charge** (`Config.Classes.Progression`): damage to dinos gives `UltChargePerDamage` 0.0007 per point (about 1400 damage fills it, at most `UltChargeMaxHit` 0.08 per hit), each kill gives `UltChargePerKill` 0.1, and a slow trickle fills it in `UltChargeTime` 240 s. `ClassService` listens to `DamageService.Damaged`. Damage dealt by players, the Stampede, or in the 8 s after using an Ultimate doesn't count.
+- **Using an Ultimate** (`UI/UltimateUI`, new): the server fires ItemFx "UltUsed" (Player, Effect, Name).
+  - Everyone nearby hears the shared spell-cast + wind-rush (`Audio.Fx.UltCast` / `UltRush`) plus that Ultimate's own sound from `Audio.Ult[Effect]`, which has 1 to 3 layers each (hawk screech for Eagle Eye, fire whoosh for Inferno, roar for Alpha Roar, clock-charge for Time Stop, ...).
+  - The caster gets a slam-in title ("ULTIMATE!" and "EAGLE EYE!") on a slanted plate in that Ultimate's colour, a coloured screen flash, an FOV kick (`CameraController.FovPunch`) and a little shake. A coloured ring and sparkle burst appear on the ground.
+  - When the meter fills: the `UltReady` chime and an "ULTIMATE READY! PRESS F" pop.
+- **Level up**: `ProgressionService` fires ItemFx "RangerLevelUp" instead of the old top banner. The levelling player gets a fanfare (`LevelUp` + `LevelUpFanfare`, APM sting) and a big "LEVEL UP! / LEVEL N / +1 SKILL POINT" pop-up. Everyone sees a golden ring burst. The old ClassLevel sound in GameSfxController was removed so it doesn't double up.
+- **Wingsuit**:
+  - The "Gliding" attribute was never set, so the glide pose, the wind sound and the anti-cheat excuse never ran. `VehicleController` now sets it locally and sends `VehicleInput` "GlideOn"/"GlideOff"; the server sets it for everyone, but only if you own the suit.
+  - Flying: the body is nearly flat and face-down (-78 deg) and banks into turns. New glide pose: arms locked out to the sides, legs in a wide V, head up, light flutter.
+  - While gliding, the held weapon is hidden and its hand IK is turned off (`setHeldItemHidden` now also toggles the `PH_` IKControls), and `CombatController` leaves the arms alone.
+  - Look: orange fabric wings (shoulder to hand to hip, plus a leg wing), built on every client (`PlayerPoseController.buildWings`), white air trails off both hands and feet, an orange ribbon off the body, and wind puffs.
+  - The camera FOV goes up by 16 while gliding (`CameraController.ExtraFov`), and a wind whoosh plays when the suit opens.
+- Tested in a Studio playtest:
+  - the meter at 58% and when ready;
+  - the Eagle Eye banner;
+  - charge from pistol hits on a Triceratops (0.23 -> 0.31);
+  - gliding: Gliding attribute on, wings, FOV 70 -> 86, hands out at the wing tips, 4 white trails;
+  - the LEVEL 2 pop-up.
+  - No script errors.

@@ -304,11 +304,22 @@ local function attachTool(character: Model, rig: Rig, kind: string?)
 end
 
 local function setHeldItemHidden(character: Model, hidden: boolean)
-	local held = character:FindFirstChild("HeldItem")
-	if held then
-		for _, p in held:GetDescendants() do
-			if p:IsA("BasePart") then
-				p.LocalTransparencyModifier = if hidden then 1 else 0
+	for _, name in { "HeldItem", "HeldItemL" } do
+		local held = character:FindFirstChild(name)
+		if held then
+			for _, p in held:GetDescendants() do
+				if p:IsA("BasePart") then
+					p.LocalTransparencyModifier = if hidden then 1 else 0
+				end
+			end
+		end
+	end
+	-- the weapon's hand IK (WeaponService) would drag the hands back onto the hidden gun
+	local hum = character:FindFirstChildOfClass("Humanoid")
+	if hum then
+		for _, ik in hum:GetChildren() do
+			if ik:IsA("IKControl") and string.sub(ik.Name, 1, 3) == "PH_" then
+				ik.Enabled = not hidden
 			end
 		end
 	end
@@ -440,15 +451,159 @@ local function downedPose(character: Model, clock: number, rig: Rig, dt: number)
 	}
 end
 
+-- Wingsuit flyer: body flat and face-down (VehicleController tilts the root), arms locked out
+-- to the sides a little behind the shoulders, legs in a wide V, head up looking where you fly.
+-- The arms ripple slightly as the wings catch the air.
 local function glidePose(clock: number): Pose
-	local flutter = math.sin(clock * 9) * 0.04
+	local flutter = math.sin(clock * 11) * 0.035 + math.sin(clock * 4.3) * 0.02
 	return {
-		Waist = A(0.15), Neck = A(0.4),
-		RS = A(0.2, 0, 1.45 + flutter), LS = A(0.2, 0, -1.45 - flutter),
-		RE = A(0.1), LE = A(0.1),
-		RH = A(-0.1, 0, 0.3), LH = A(-0.1, 0, -0.3),
-		RK = A(-0.25), LK = A(-0.25),
+		Waist = A(0.12), Neck = A(0.95),
+		RS = A(-0.12, 0, 1.5 + flutter), LS = A(-0.12, 0, -1.5 - flutter),
+		RE = A(0.05), LE = A(0.05),
+		RW = A(0, 0, 0.1), LW = A(0, 0, -0.1),
+		RH = A(-0.05, 0, 0.38 + flutter * 0.5), LH = A(-0.05, 0, -0.38 - flutter * 0.5),
+		RK = A(-0.08), LK = A(-0.08),
 	}
+end
+
+-- Wingsuit fabric + air trails ------------------------------------------------------------------------
+-- Built on each client for every gliding character (character attribute "Gliding"). The arm wings
+-- are triangles from shoulder to hand to hip, welded to the UpperTorso (the glide pose holds the
+-- arms still, so a rigid wing lines up); the leg wing fills the V between the legs.
+
+local WING_COLOR = Color3.fromRGB(255, 140, 40)
+local WING_EDGE = Color3.fromRGB(40, 45, 55)
+local wings: { [Model]: Model } = {}
+
+-- A right-triangle WedgePart: right angle at `corner` (in `base` space), one leg `a` long along
+-- `dirA`, the other `b` long along `dirB` (both unit, perpendicular, in base space).
+local function triangle(parent: Model, base: BasePart, corner: Vector3, dirA: Vector3, a: number, dirB: Vector3, b: number, color: Color3)
+	local w = Instance.new("WedgePart")
+	w.Name = "Wing"
+	w.Size = Vector3.new(0.08, a, b)
+	w.Color = color
+	w.Material = Enum.Material.Fabric
+	w.CanCollide = false
+	w.CanQuery = false
+	w.CanTouch = false
+	w.Massless = true
+	w.CastShadow = false
+	-- WedgePart: right angle at local (-Y/2, +Z/2); +Y leads to one corner, -Z to the other
+	local yAxis, zAxis = dirA, -dirB
+	local xAxis = yAxis:Cross(zAxis)
+	local center = corner + yAxis * (a / 2) - zAxis * (b / 2)
+	w.CFrame = base.CFrame * CFrame.fromMatrix(center, xAxis, yAxis, zAxis)
+	local weld = Instance.new("WeldConstraint")
+	weld.Part0 = base
+	weld.Part1 = w
+	weld.Parent = w
+	w.Parent = parent
+	return w
+end
+
+local function trail(parent: Instance, part: BasePart, offset: Vector3, color: Color3, width: number, life: number)
+	local a0 = Instance.new("Attachment")
+	a0.Position = offset + Vector3.new(0, width / 2, 0)
+	a0.Parent = part
+	local a1 = Instance.new("Attachment")
+	a1.Position = offset - Vector3.new(0, width / 2, 0)
+	a1.Parent = part
+	local t = Instance.new("Trail")
+	t.Attachment0 = a0
+	t.Attachment1 = a1
+	t.Color = ColorSequence.new(color)
+	t.LightEmission = 0.6
+	t.FaceCamera = true
+	t.Lifetime = life
+	t.MinLength = 0.05
+	t.WidthScale = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(1, 0) })
+	t.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.25), NumberSequenceKeypoint.new(1, 1) })
+	t.Parent = parent
+	-- the attachments go with the trail
+	t.Destroying:Connect(function()
+		a0:Destroy()
+		a1:Destroy()
+	end)
+	return t
+end
+
+local function buildWings(character: Model): Model?
+	local upper = character:FindFirstChild("UpperTorso") :: BasePart?
+	local lower = character:FindFirstChild("LowerTorso") :: BasePart?
+	local root = character:FindFirstChild("HumanoidRootPart") :: BasePart?
+	if not (upper and lower and root) then
+		return nil
+	end
+	local m = Instance.new("Model")
+	m.Name = "WingsuitFx"
+	local sx = upper.Size.X / 2
+	local down = Vector3.new(0, -1, 0)
+	-- arm wings: shoulder -> hand (out to the side) -> hip (down the body)
+	for _, side in { 1, -1 } do
+		-- (the glide pose holds the hands ~2.4 studs out and level with the top of the shoulders)
+		local corner = Vector3.new(sx * side, 0.8, 0)
+		local reach = 2.6 - sx
+		triangle(m, upper, corner, down, 2.7, Vector3.new(side, 0, 0), reach, WING_COLOR)
+		-- dark leading edge along the arm
+		local edge = Instance.new("Part")
+		edge.Name = "Edge"
+		edge.Size = Vector3.new(reach, 0.12, 0.12)
+		edge.Color = WING_EDGE
+		edge.Material = Enum.Material.SmoothPlastic
+		edge.CanCollide, edge.CanQuery, edge.CanTouch, edge.Massless, edge.CastShadow = false, false, false, true, false
+		edge.CFrame = upper.CFrame * CFrame.new(corner + Vector3.new(reach / 2 * side, 0, 0))
+		local wc = Instance.new("WeldConstraint")
+		wc.Part0, wc.Part1 = upper, edge
+		wc.Parent = edge
+		edge.Parent = m
+	end
+	-- leg wing: crotch -> down between the legs -> out to each ankle
+	local top = -lower.Size.Y * 0.4
+	local h = 2.5
+	for _, side in { 1, -1 } do
+		triangle(m, lower, Vector3.new(0, top - h, 0), Vector3.new(0, 1, 0), h, Vector3.new(side, 0, 0), 1.25, WING_COLOR:Lerp(WING_EDGE, 0.15))
+	end
+	-- air trails: white streaks off the wing tips + feet, a soft orange ribbon off the body
+	for _, n in { "LeftHand", "RightHand", "LeftFoot", "RightFoot" } do
+		local p = character:FindFirstChild(n) :: BasePart?
+		if p then
+			trail(m, p, Vector3.zero, Color3.fromRGB(235, 245, 255), 0.35, 0.55)
+		end
+	end
+	trail(m, lower, Vector3.zero, Color3.fromRGB(255, 170, 80), 1.2, 0.35)
+	-- wind streak particles rushing past the body
+	local wind = Instance.new("ParticleEmitter")
+	wind.Name = "Wind"
+	wind.Texture = "rbxasset://textures/particles/smoke_main.dds"
+	wind.Color = ColorSequence.new(Color3.fromRGB(230, 240, 255))
+	wind.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(0.3, 0.75), NumberSequenceKeypoint.new(1, 1) })
+	wind.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.4), NumberSequenceKeypoint.new(1, 0.1) })
+	wind.Lifetime = NumberRange.new(0.25, 0.4)
+	wind.Rate = 30
+	wind.Speed = NumberRange.new(0, 2)
+	wind.SpreadAngle = Vector2.new(180, 180)
+	wind.LockedToPart = false
+	wind.Parent = root
+	m.Destroying:Connect(function()
+		wind:Destroy()
+	end)
+	m.Parent = character
+	return m
+end
+
+local function syncWings(character: Model)
+	local on = character:GetAttribute("Gliding") == true and not character:GetAttribute("IsDino")
+	local have = wings[character]
+	if on and not have then
+		-- wait one frame of the glide pose so the arms are already out when the wings weld on
+		local rig = rigs[character]
+		if rig and rig.Mode == "Glide" and rig.Weight >= 0.95 then
+			wings[character] = buildWings(character) :: Model
+		end
+	elseif not on and have then
+		wings[character] = nil
+		have:Destroy()
+	end
 end
 
 -- Per character ------------------------------------------------------------------------------------
@@ -528,7 +683,7 @@ local function update(character: Model, dt: number)
 		toolKind = if holding then "Item:" .. actionItem else nil
 	end
 	attachTool(character, rig, toolKind)
-	setHeldItemHidden(character, active and (mode == "Mining" or mode == "Digging" or timed))
+	setHeldItemHidden(character, active and (mode == "Mining" or mode == "Digging" or mode == "Glide" or timed))
 	-- one-shot sounds for the timed actions
 	if timed then
 		local key = tostring(character:GetAttribute("ActionAt"))
@@ -652,6 +807,16 @@ function PlayerPoseController.Init()
 				if not ok then
 					warn("[PlayerPose]", err)
 				end
+				local ok2, err2 = pcall(syncWings, c)
+				if not ok2 then
+					warn("[PlayerPose] wings", err2)
+				end
+			end
+		end
+		for c, m in wings do
+			if not c.Parent then
+				wings[c] = nil
+				m:Destroy()
 			end
 		end
 	end)

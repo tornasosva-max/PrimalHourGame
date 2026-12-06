@@ -41,6 +41,7 @@ local ORDER = {
 	UI.StoreUI,
 	UI.CargoUI,
 	UI.BossBarUI,
+	UI.UltimateUI,
 	UI.HUD,
 	UI.DownedUI,
 	UI.PhaseUI,

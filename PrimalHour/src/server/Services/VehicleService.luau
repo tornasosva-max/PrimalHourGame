@@ -440,8 +440,15 @@ function VehicleService.Init()
 		return result(false, "Unknown action.")
 	end)
 	Net.OnServerEvent("VehicleFire", 10, 10, onVehicleFire)
-	Net.OnServerEvent("VehicleInput", 2, 3, function(player, action)
-		if action == "Flip" then
+	Net.OnServerEvent("VehicleInput", 4, 3, function(player, action)
+		if action == "GlideOn" or action == "GlideOff" then
+			-- wingsuit: everyone sees the glide pose + trail (character attribute "Gliding")
+			local data = DataService.GetData(player)
+			local character = player.Character
+			if character then
+				character:SetAttribute("Gliding", action == "GlideOn" and data ~= nil and data.Vehicles.Wingsuit ~= nil or nil)
+			end
+		elseif action == "Flip" then
 			local v = active[player]
 			if v and v.PrimaryPart and v.PrimaryPart.CFrame.UpVector.Y < 0.5 then
 				local pos = v.PrimaryPart.Position

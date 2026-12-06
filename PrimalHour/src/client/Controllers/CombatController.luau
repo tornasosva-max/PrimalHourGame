@@ -181,7 +181,7 @@ local function poseCharacters()
 			-- (PlayerPoseController owns the arms while mining / digging / driving)
 			local hum = character:FindFirstChildOfClass("Humanoid")
 			local seatPart = hum and hum.SeatPart
-			local busy = character:GetAttribute("Action") ~= nil or (seatPart ~= nil and (seatPart:IsA("VehicleSeat") or seatPart.Name == "GunnerSeat"))
+			local busy = character:GetAttribute("Action") ~= nil or character:GetAttribute("Gliding") == true or (seatPart ~= nil and (seatPart:IsA("VehicleSeat") or seatPart.Name == "GunnerSeat"))
 				if equipped and equipped ~= "" and not character:GetAttribute("Downed") and not busy then
 					local pitch = 0
 					local swing = 0

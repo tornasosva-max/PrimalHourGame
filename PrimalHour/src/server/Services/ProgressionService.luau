@@ -53,10 +53,13 @@ function ProgressionService.AddXP(player: Player, amount: number, reason: string
 	DataService.Replicate(player, "Classes")
 	if leveled then
 		player:SetAttribute("ClassLevel", entry.Level)
-		Net.Get("Announce"):FireClient(player, {
-			Icon = "Sun",
-			Text = `LEVEL {entry.Level}`,
-			Subtext = `{Classes.List[classId].Name} skill point earned. Spend it in the Skills app.`,
+		-- golden burst + fanfare on the Ranger (everyone nearby sees it); the levelling player also
+		-- gets the big "LEVEL UP!" pop-up (UI/UltimateUI)
+		local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart") :: BasePart?
+		Net.Get("ItemFx"):FireAllClients("RangerLevelUp", if root then root.Position else Vector3.zero, {
+			Player = player,
+			Level = entry.Level,
+			Class = Classes.List[classId].Name,
 		})
 	end
 end

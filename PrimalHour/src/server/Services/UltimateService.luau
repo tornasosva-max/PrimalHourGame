@@ -423,6 +423,11 @@ function UltimateService.Init()
 	ClassService.UltimateUsed:Connect(function(player, _, aim, node)
 		local fn = effects[node.Effect]
 		if fn then
+			-- everyone nearby hears it; the caster also gets the big banner (UltimateController)
+			local r = rootOf(player)
+			if r then
+				Net.Get("ItemFx"):FireAllClients("UltUsed", r.Position, { Player = player, Effect = node.Effect, Name = node.Name })
+			end
 			local ok, err = pcall(fn, player, node.Params, aim)
 			if not ok then
 				warn("[UltimateService]", node.Effect, err)

@@ -24,6 +24,13 @@ local player = Players.LocalPlayer
 local camera = workspace.CurrentCamera
 
 local CameraController = {}
+CameraController.ExtraFov = 0 -- added to the profile FOV (eased); the wingsuit sets this while gliding
+
+local fovPunch = 0
+-- A quick FOV kick that springs back (Ultimates, level up).
+function CameraController.FovPunch(amount: number)
+	fovPunch += amount
+end
 
 -- Look state (radians). target* follow input directly; current values are smoothed.
 local targetYaw, targetPitch = 0, math.rad(-10)
@@ -223,8 +230,10 @@ local function update(dt: number)
 	) * bobWeight
 
 	local targetFov = if State.Aiming then profile.AimFOV elseif sprinting then profile.SprintFOV else profile.FOV
+	targetFov += CameraController.ExtraFov -- wingsuit glide etc.
 	fov += (targetFov - fov) * alpha(Cfg.FOVK, dt)
-	camera.FieldOfView = fov
+	fovPunch *= math.exp(-dt * 3.5)
+	camera.FieldOfView = math.clamp(fov + fovPunch, 20, 110)
 
 	local yawSpeed = math.deg(yaw - lastYaw) / math.max(dt, 1e-3)
 	lastYaw = yaw

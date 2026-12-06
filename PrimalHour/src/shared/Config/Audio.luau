@@ -185,6 +185,41 @@ local Audio = {
 		-- bosses
 		BossWarn = { Id = "77365376516479", Pitch = 0.8, Volume = 0.5, MaxSeconds = 0.6 }, -- red telegraph appears
 		BossPower = { Id = "1837950656", Volume = 0.6, MaxSeconds = 2.5 }, -- a boss uses a signature power
+		-- ultimates / level up (v96)
+		UltCast = { Id = "93989620006639", Volume = 0.7 }, -- magic spell cast: every ultimate starts with it
+		UltRush = { Id = "119573908217733", Volume = 0.55, MaxSeconds = 1.6 }, -- dash wind burst under the cast
+		UltReady = { Id = "72113358333237", Pitch = 1.1, Volume = 0.45 }, -- the meter just filled up
+		LevelUpFanfare = { Id = "9047102381", Volume = 0.55 }, -- APM "Game Day Warrior Sting 1"
+	},
+
+	-- Each Ultimate's own sound, keyed by the node's Effect (Config.Classes). Layers play together
+	-- on top of UltCast + UltRush. Delay = seconds after activation.
+	Ult = {
+		WeakSight = { { Id = "9125598512", Volume = 0.8 } }, -- PSE hawk screech (Eagle Eye)
+		SecondWind = { { Id = "9043365842", Pitch = 1.4, Volume = 0.9, MaxSeconds = 1.6 }, { Id = "90531047892742", Volume = 0.6, Delay = 0.4 } },
+		TeamHaste = { { Id = "119573908217733", Pitch = 1.25, Volume = 0.8 }, { Id = "80273888863922", Pitch = 1.2, Volume = 0.6, MaxSeconds = 1.5 } },
+		HealZone = { { Id = "90485274470422", Pitch = 0.85, Volume = 0.8 }, { Id = "4612374393", Pitch = 0.8, Volume = 0.5, Delay = 0.2 } },
+		MassRevive = { { Id = "90531047892742", Pitch = 0.8, Volume = 0.9 }, { Id = "79130903404606", Pitch = 0.9, Volume = 0.6, Delay = 0.3 } },
+		Stampede = { { Id = "140520408524334", Pitch = 1.25, Volume = 0.9 }, { Id = "9114078861", Pitch = 0.8, Volume = 1, MaxSeconds = 2, Delay = 0.3 } },
+		SedationBurst = { { Id = "9116496074", Pitch = 0.75, Volume = 0.9 }, { Id = "79130903404606", Pitch = 0.6, Volume = 0.4 } },
+		SummonPack = { { Id = "257002167", Pitch = 1, Volume = 0.9 }, { Id = "257002167", Pitch = 1.2, Volume = 0.7, Delay = 0.35 } },
+		Lockdown = { { Id = "9116275998", Pitch = 0.75, Volume = 0.9, MaxSeconds = 1 }, { Id = "9116275998", Pitch = 1.1, Volume = 0.7, MaxSeconds = 0.8, Delay = 0.25 } },
+		TurretDrop = { { Id = "9118941667", Volume = 0.8, MaxSeconds = 1.6 }, { Id = "9119634730", Volume = 0.8, MaxSeconds = 2, Delay = 0.5 } },
+		Barrier = { { Id = "9112823813", Pitch = 1.6, Volume = 0.7, MaxSeconds = 1.8 }, { Id = "9116275998", Pitch = 0.6, Volume = 0.6, MaxSeconds = 0.8 } },
+		Wallhack = { { Id = "107252455676581", Pitch = 0.6, Volume = 0.8, MaxSeconds = 1.5 }, { Id = "107252455676581", Pitch = 0.6, Volume = 0.5, MaxSeconds = 1.5, Delay = 0.6 } },
+		Vanish = { { Id = "9116496074", Pitch = 1.6, Volume = 0.8, MaxSeconds = 0.8 }, { Id = "101785500992899", Volume = 0.6 } },
+		SnareField = { { Id = "9116702270", Pitch = 0.85, Volume = 0.8, MaxSeconds = 0.5 }, { Id = "9116702270", Pitch = 1, Volume = 0.7, MaxSeconds = 0.5, Delay = 0.15 }, { Id = "9116702270", Pitch = 1.15, Volume = 0.6, MaxSeconds = 0.5, Delay = 0.3 } },
+		Bombard = { { Id = "9120009360", Pitch = 0.7, Volume = 0.9 }, { Id = "9114362625", Pitch = 0.8, Volume = 0.8, Delay = 0.3 } },
+		Inferno = { { Id = "9114446277", Volume = 1 }, { Id = "9120009360", Pitch = 0.85, Volume = 0.7, Delay = 0.15 } },
+		AshCloud = { { Id = "9114362625", Pitch = 0.55, Volume = 1 }, { Id = "9116496074", Pitch = 0.5, Volume = 0.7 } },
+		TrophyShot = { { Id = "127374386997069", Pitch = 0.8, Volume = 0.9 }, { Id = "102917398394442", Pitch = 1.1, Volume = 0.5, Delay = 0.3 } },
+		MarkPrey = { { Id = "77365376516479", Pitch = 1.6, Volume = 0.6, MaxSeconds = 0.5 }, { Id = "77365376516479", Pitch = 1.9, Volume = 0.6, MaxSeconds = 0.5, Delay = 0.2 } },
+		Fortitude = { { Id = "130560557198529", Pitch = 0.75, Volume = 0.9, MaxSeconds = 1.5 }, { Id = "9116546593", Pitch = 1.4, Volume = 0.4, MaxSeconds = 0.6 } },
+		Rewind = { { Id = "91159774426415", Pitch = 2.2, Volume = 0.8, MaxSeconds = 1.2 }, { Id = "79130903404606", Pitch = 0.7, Volume = 0.5, Delay = 0.5 } },
+		TimeStop = { { Id = "91185928326622", Pitch = 0.6, Volume = 0.9 }, { Id = "9116799448", Pitch = 1.6, Volume = 0.5, MaxSeconds = 1.5 } },
+		TimeHaste = { { Id = "91185928326622", Pitch = 1.4, Volume = 0.8 }, { Id = "119573908217733", Pitch = 1.4, Volume = 0.6 } },
+		AlphaRoar = { { Id = "89654743385917", Volume = 1 }, { Id = "9114362625", Pitch = 0.7, Volume = 0.6 } },
+		FeralLink = { { Id = "140520408524334", Pitch = 0.8, Volume = 0.9 }, { Id = "113813942754476", Pitch = 0.8, Volume = 0.5, MaxSeconds = 1.5 } },
 	},
 }
 

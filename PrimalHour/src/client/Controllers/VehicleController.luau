@@ -186,6 +186,8 @@ end
 
 local gliding = false
 local glideMover: LinearVelocity? = nil
+local glideBank = 0
+local glideLook: Vector3? = nil
 
 local function ownsWingsuit(): boolean
 	local v = ClientData.Get("Vehicles") or {}
@@ -217,9 +219,25 @@ local BAD_STATES = {
 	[Enum.HumanoidStateType.Climbing] = true,
 }
 
+-- The glide flag drives the pose, wings and trails (PlayerPoseController), the wind sound
+-- (GameSfxController) and the anti-cheat excuse; the server sets it for everyone else to see.
+local GLIDE_FOV = 16
+local function setGlideFlag(on: boolean)
+	local character = player.Character
+	if character then
+		character:SetAttribute("Gliding", if on then true else nil)
+	end
+	CameraController.ExtraFov = if on then GLIDE_FOV else 0
+	Net.Get("VehicleInput"):FireServer(if on then "GlideOn" else "GlideOff")
+end
+
 local function stopGlide()
 	local wasGliding = gliding
 	gliding = false
+	glideBank, glideLook = 0, nil
+	if wasGliding then
+		setGlideFlag(false)
+	end
 	if glideMover then
 		local att = glideMover.Attachment0
 		glideMover:Destroy()
@@ -250,6 +268,8 @@ local function startGlide()
 		return
 	end
 	gliding = true
+	setGlideFlag(true)
+	require(Controllers.SfxController).Fx("UltRush", root, 0.8, 0.8, 80) -- the suit snaps open
 	local att = Instance.new("Attachment")
 	att.Parent = root
 	local lv = Instance.new("LinearVelocity")
@@ -280,7 +300,11 @@ local function updateGlide()
 		look = root.CFrame.LookVector
 	end
 	glideMover.VectorVelocity = look.Unit * def.GlideSpeed - Vector3.new(0, def.GlideSpeed / def.GlideRatio, 0)
-	root.CFrame = CFrame.lookAt(root.Position, root.Position + look.Unit) * CFrame.Angles(math.rad(-60), 0, 0)
+	-- body nearly flat, face down, like a real wingsuit flyer; banks into turns
+	local turn = (glideLook or look.Unit):Cross(look.Unit).Y -- + = turning left this frame
+	glideLook = look.Unit
+	glideBank += (math.clamp(turn * 25, -0.6, 0.6) - glideBank) * 0.1
+	root.CFrame = CFrame.lookAt(root.Position, root.Position + look.Unit) * CFrame.Angles(0, 0, glideBank) * CFrame.Angles(math.rad(-78), 0, 0)
 end
 
 -- Wheels / propeller (visual, every nearby vehicle) -------------------------------------------------------------

@@ -122,7 +122,8 @@ local function setShown(shown: boolean, animate: boolean?)
 	-- phones / tablets have no keys: the labelled touch buttons explain themselves instead
 	gui.Enabled = not require(Controllers.Device).IsMobile()
 	card.Visible = true
-	local target = if shown then UDim2.new(1, -16, 1, -126) else UDim2.new(1, 250, 1, -126)
+	-- sits above the weapon card + Ultimate meter (taller since v96)
+	local target = if shown then UDim2.new(1, -16, 1, -172) else UDim2.new(1, 250, 1, -172)
 	if animate then
 		local t = TweenService:Create(card, TweenInfo.new(0.3, Enum.EasingStyle.Quart), { Position = target })
 		t:Play()

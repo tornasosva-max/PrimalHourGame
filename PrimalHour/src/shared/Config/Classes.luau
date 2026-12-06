@@ -252,8 +252,12 @@ local Progression = {
 	SkillPointsPerLevel = 1,
 	BranchGates = { 0, 3, 6, 9 }, -- points needed in the branch to unlock node 1..4
 	RespecCost = 2500,
-	UltChargeTime = 90, -- seconds to fully charge from 0 (kills speed it up)
-	UltChargePerKill = 0.06,
+	-- The Ultimate meter fills mostly from fighting dinos: every point of damage you deal to a dino
+	-- and every kill. A slow trickle keeps it moving between fights.
+	UltChargeTime = 240, -- seconds to fill from 0 by the trickle alone
+	UltChargePerKill = 0.1,
+	UltChargePerDamage = 0.0007, -- ~1400 damage fills it
+	UltChargeMaxHit = 0.08, -- one hit adds at most this much
 	XPForLevel = function(level: number): number
 		return math.floor(250 * level ^ 1.35)
 	end,
