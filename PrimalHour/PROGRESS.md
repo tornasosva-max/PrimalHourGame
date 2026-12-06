@@ -822,3 +822,29 @@ Tune it in `Config/Biomes.luau → Look`.
   ProximityPrompt is showing (tracked via PromptShown/PromptHidden in HUD), while a sleeping dino can be
   captured (`State.CaptureAvailable`), in Dino Mode, in a vehicle, or with the tablet open.
 - ControlsUI lists the new E use.
+## v110 - Fishing fixes, water guns, simple equipping
+- **Real water only.** `Fishing.ZoneAt` now raycasts the real terrain (Water / CrackedLava) instead
+  of trusting the WorldShape maths alone - about a third of the old "water" samples were rock
+  (Limestone) and some "lava" was Basalt crust, so you could cast onto dry ground.
+- **Easier rare catches** (kid-friendly). Non-fish difficulty: Material 1.5, Treasure 2, Boss 3,
+  GunRare 2.5, GunLegendary 3.2, GunMythic 3.8 (was up to 6.5). Reel minigame: difficulty above 3 is
+  halved, bigger catch bar (min 20%), slower fish, gentler drain, 1.5 s grace, and the fish gets
+  TIRED as the meter fills (slower, fewer darts). Gun odds up a bit: 0.6 / 0.15 / 0.03 %.
+- **STOP FISHING** button (FishingUI `CancelFishing`) next to the pill while waiting / biting /
+  reeling; the mouse is freed while you wait so you can click it (`FishingWait` mouse reason).
+- **Fishing hut moved** off the Riverbend camp's east gate: River spot (-570, 356), Dock 40.
+  FishingBuilder puts the floor just above the HIGHEST ground under the whole (scaled) deck + dock,
+  buoys sit on the real water height, wider plant clearing. Rebuild: destroy World.Fishing, then
+  `FishingBuilder.Build(workspace.World)`.
+- **Water guns.** Reef Repeater / Riptide Rifle / Leviathan Railgun shoot water: `CombatFx`
+  WATER_GUNS draws a glass jet + core, droplets, splash (and a ring for the railgun), blue muzzle
+  flash, splash sounds (Audio). Rebalanced, all automatic: ~70 / ~160 / ~310 DPS (rarer = stronger).
+- **Equipping made simple.**
+  - New guns go straight into an empty gun-bar slot with a toast (WeaponService.RefreshBars tracks
+    known weapons); full bar -> toast says to use the BAG.
+  - `UI/Loadout.luau`: shared one-click Equip / Remove / SlotOf used by BackpackUI and GearApp.
+  - GearApp rewritten: MY GUNS cards say EQUIP or "ON YOUR BAR - KEY n"; the bottom strip shows the
+    gun bar with pictures and X buttons; click a slot to pick which one a new gun replaces
+    ("SWAP INTO SLOT n"). No SAVE button - changes happen right away.
+  - BAG detail says "On your GUN BAR - key n" / "Not on your bar yet", X to take a gun off.
+  - Empty hot-bar slots say "+ ADD" and open the BAG on the right tab.

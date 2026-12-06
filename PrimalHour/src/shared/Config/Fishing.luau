@@ -46,9 +46,9 @@ Fishing.Catch = {
 	Junk = 5,
 	Treasure = 4,
 	BossMaterial = 0.4, -- REALLY rare: a night boss' signature material
-	GunRare = 0.5, -- Reef Repeater
-	GunLegendary = 0.1, -- Riptide Rifle
-	GunMythic = 0.015, -- Leviathan Railgun (about 1 in 6,700 with a Reed Rod)
+	GunRare = 0.6, -- Reef Repeater
+	GunLegendary = 0.15, -- Riptide Rifle
+	GunMythic = 0.03, -- Leviathan Railgun (about 1 in 3,300 with a Reed Rod, ~1 in 1,000 with the Leviathan Rod)
 }
 
 -- Fish rarity weights (within the Fish row). Luck^Boost multiplies each.
@@ -80,8 +80,9 @@ Fishing.LavaTreasureBonus = 1.5 -- lava chests are worth more
 Fishing.Guns = { GunRare = "ReefRepeater", GunLegendary = "RiptideRifle", GunMythic = "LeviathanRailgun" }
 Fishing.GunShards = { GunRare = 15, GunLegendary = 40, GunMythic = 100 } -- a duplicate turns into Fossil Shards
 
--- Minigame difficulty for things that aren't fish
-Fishing.Difficulty = { Material = 2, Treasure = 3, BossMaterial = 5, GunRare = 4, GunLegendary = 5.5, GunMythic = 6.5 }
+-- Minigame difficulty for things that aren't fish (v110: much gentler - the RARE part is getting the
+-- bite, not winning the reel; younger players should land a mythic once it's on the line)
+Fishing.Difficulty = { Material = 1.5, Treasure = 2, BossMaterial = 3, GunRare = 2.5, GunLegendary = 3.2, GunMythic = 3.8 }
 
 -- Rods ------------------------------------------------------------------------------------------------
 -- Luck: rare-catch multiplier. Bite: wait-time multiplier (lower = faster bites). Reel: catch-bar size.
@@ -201,15 +202,26 @@ function Fishing.Odds(luck: number): { [string]: number }
 end
 
 -- Water / lava zone and its surface height at (x, z), or nil on dry land. (Server and client agree.)
+-- v110: asks the REAL terrain (a ray straight down) instead of trusting the world maths alone -
+-- camps, roads and terrain edits fill some "maths water" in, and you could fish on dry grass.
+local terrainOnly: RaycastParams? = nil
 function Fishing.ZoneAt(x: number, z: number): (string?, number?)
 	local WorldShape = require(script.Parent.Parent.Modules.WorldShape)
-	if WorldShape.MagmaLava(x, z) > 0.5 then
-		return "Lava", WorldShape.MagmaLevel + 2.8
+	if not terrainOnly then
+		terrainOnly = RaycastParams.new()
+		terrainOnly.FilterType = Enum.RaycastFilterType.Include
+		terrainOnly.FilterDescendantsInstances = { workspace.Terrain }
+		terrainOnly.IgnoreWater = false
 	end
 	local h = WorldShape.Height(x, z)
-	local water = WorldShape.WaterLevel(x, z, h)
-	if water and water - h > 0.6 then
-		return "Water", water
+	local hit = workspace:Raycast(Vector3.new(x, h + 60, z), Vector3.new(0, -120, 0), terrainOnly :: RaycastParams)
+	if not hit then
+		return nil, nil
+	end
+	if hit.Material == Enum.Material.Water then
+		return "Water", hit.Position.Y
+	elseif hit.Material == Enum.Material.CrackedLava and WorldShape.MagmaLava(x, z) > 0.5 then
+		return "Lava", WorldShape.MagmaLevel + 2.8
 	end
 	return nil, nil
 end
@@ -219,7 +231,8 @@ end
 --   Facing  direction from the hut toward the water / lava
 --   Dock    how far the dock reaches toward the water / lava
 Fishing.Spots = {
-	{ Id = "River", Name = "FISHING HUT", Pos = Vector2.new(-594, 300), Facing = Vector2.new(1, 0), Dock = 62 },
+	-- (v110) moved north of the Riverbend camp's east gate so the path from the gate stays open
+	{ Id = "River", Name = "FISHING HUT", Pos = Vector2.new(-570, 356), Facing = Vector2.new(1, 0), Dock = 40 },
 	-- on the bank of the lava river that runs east from the lava lake toward the Cinder camp
 	{ Id = "Lava", Name = "LAVA DOCK", Pos = Vector2.new(100, -864), Facing = Vector2.new(0, 1), Dock = 28 },
 }

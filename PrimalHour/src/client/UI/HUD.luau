@@ -537,7 +537,7 @@ local function buildQuickBar()
 
 		local count = UIKit.Label({ Text = "", FontFace = Theme.Mono, TextSize = 14, TextColor3 = Theme.Accent, TextXAlignment = Enum.TextXAlignment.Right, AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -7, 0, 6), Size = UDim2.fromOffset(44, 18), ZIndex = 5, Parent = slot })
 		local name = UIKit.Label({ Text = "", FontFace = Theme.Mono, TextSize = 11, TextColor3 = Theme.TextDim, TextXAlignment = Enum.TextXAlignment.Center, AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -6), Size = UDim2.new(1, -10, 0, 14), TextTruncate = Enum.TextTruncate.AtEnd, ZIndex = 5, Parent = slot })
-		local empty = UIKit.Label({ Text = "EMPTY", FontFace = Theme.MonoRegular, TextSize = 10, TextColor3 = Color3.fromRGB(90, 94, 82), TextXAlignment = Enum.TextXAlignment.Center, Size = UDim2.fromScale(1, 1), ZIndex = 3, Parent = slot })
+		local empty = UIKit.Label({ Text = "+ ADD", FontFace = Theme.MonoRegular, TextSize = 11, TextColor3 = Color3.fromRGB(90, 94, 82), TextXAlignment = Enum.TextXAlignment.Center, Size = UDim2.fromScale(1, 1), ZIndex = 3, Parent = slot })
 
 		local scale = Instance.new("UIScale")
 		scale.Parent = holder
@@ -551,6 +551,13 @@ local function buildQuickBar()
 		tap.Parent = holder
 		tap.Activated:Connect(function()
 			local offset = if State.BarPage == "Utility" then 5 else 0
+			-- v110: an empty slot opens the BAG so you can pick something to put there
+			if ((State.Hotbar or {})[i + offset] or "") == "" then
+				pcall(function()
+					require(UI.BackpackUI).Open(if offset > 0 then "Utility" else "Guns")
+				end)
+				return
+			end
 			State.Set("RequestSlot", { Slot = i + offset, At = os.clock() })
 			HUD.PokeQuickBar()
 		end)

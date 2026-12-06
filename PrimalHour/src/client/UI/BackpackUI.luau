@@ -17,7 +17,6 @@ local Loot = require(Shared.Config.Loot)
 local Icons = require(Shared.Config.Icons)
 local Items = require(Shared.Modules.Items)
 local ItemModels = require(Shared.Modules.ItemModels)
-local Net = require(Shared.Modules.Net)
 
 local UI = script.Parent
 local Controllers = UI.Parent.Controllers
@@ -198,52 +197,10 @@ end
 
 -- Actions ---------------------------------------------------------------------------------------------
 
-local HUD -- lazy: HUD requires us too
-local function flipTo(page: string)
-	HUD = HUD or require(UI.HUD)
-	if HUD.SetBarPage then
-		HUD.SetBarPage(page)
-	end
-end
+local Loadout = require(UI.Loadout)
 
 local function equip(e)
-	local util = e.Kind == "Utility"
-	local key = if util then "UtilityBar" else "Hotbar"
-	local offset = if util then Items.BarSize else 0
-	local slot = barSlot(e.Id)
-	if not slot then
-		local bar = table.clone(ClientData.Get(key) or {})
-		for i = 1, Items.BarSize do
-			bar[i] = bar[i] or ""
-		end
-		-- first empty slot, else the slot you're holding (on this bar), else the last one
-		local target: number? = nil
-		for i = 1, Items.BarSize do
-			if bar[i] == "" then
-				target = i
-				break
-			end
-		end
-		if not target then
-			local active = State.ActiveSlot or 0
-			target = if active > offset and active <= offset + Items.BarSize then active - offset else Items.BarSize
-		end
-		bar[target] = e.Id
-		local ok, res = pcall(function()
-			return Net.Get("Shop"):InvokeServer(if util then "SetUtilityBar" else "SetHotbar", nil, bar)
-		end)
-		if not ok or type(res) ~= "table" or not res.Ok then
-			NotifyUI.Toast("Couldn't equip that. Try again.", "Warning")
-			return
-		end
-		slot = target + offset
-		task.wait(0.15) -- let the new bar arrive before we pick the slot
-	end
-	flipTo(if util then "Utility" else "Guns")
-	if State.ActiveSlot ~= slot then
-		State.Set("RequestSlot", { Slot = slot, At = os.clock() })
-	end
-	NotifyUI.Toast(`{e.Name} equipped!`, "Reward")
+	Loadout.Equip(e.Id, { Hold = true })
 end
 
 local function flex(e)
@@ -281,7 +238,7 @@ local function drawDetail(e)
 	render(pic, e.Id, 110, color)
 	txt(detail, e.Name, 20, { Position = UDim2.fromOffset(12, 132), Size = UDim2.new(1, -24, 0, 26), ZIndex = 3, TextXAlignment = Enum.TextXAlignment.Center, TextColor3 = Cartoon.Lighten(color, 0.45) })
 	small(detail, if e.Count then `{e.Rarity}  ·  you have {e.Count}` else e.Rarity, 13, { Position = UDim2.fromOffset(12, 160), Size = UDim2.new(1, -24, 0, 18), ZIndex = 3, TextXAlignment = Enum.TextXAlignment.Center, TextColor3 = color })
-	small(detail, e.Desc or "", 13, { Position = UDim2.fromOffset(14, 184), Size = UDim2.new(1, -28, 0, 70), ZIndex = 3, TextXAlignment = Enum.TextXAlignment.Center, TextYAlignment = Enum.TextYAlignment.Top })
+	small(detail, e.Desc or "", 12, { Position = UDim2.fromOffset(14, 182), Size = UDim2.new(1, -28, 0, 44), ZIndex = 3, TextXAlignment = Enum.TextXAlignment.Center, TextYAlignment = Enum.TextYAlignment.Top })
 
 	local text, col, enabled, fn
 	if e.Kind == "Gun" or e.Kind == "Utility" then
@@ -292,6 +249,29 @@ local function drawDetail(e)
 		enabled = not holding
 		fn = function()
 			equip(e)
+		end
+		-- say plainly where it is (v110)
+		local barName = if e.Kind == "Gun" then "GUN BAR" else "UTILITY BAR"
+		local status = if slot then `On your {barName}  ·  key {(slot - 1) % Items.BarSize + 1}` else `Not on your {barName} yet`
+		small(detail, status, 13, { AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -64), Size = UDim2.new(1, -24, 0, 18), ZIndex = 3,
+			TextXAlignment = Enum.TextXAlignment.Center, TextColor3 = if slot then Color3.fromRGB(150, 235, 140) else Color3.fromRGB(255, 210, 140) })
+		if slot and e.Kind == "Gun" then
+			local off = Cartoon.Button({ Parent = detail, Text = "X", Color = Color3.fromRGB(190, 70, 60), Size = UDim2.fromOffset(34, 30), TextSize = 13, Bright = true })
+			off.Name = "TakeOff"
+			off.AnchorPoint = Vector2.new(1, 0)
+			off.Position = UDim2.new(1, -8, 0, 8)
+			off.ZIndex = 5
+			local tip = small(detail, "take off bar", 10, { AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -4, 0, 40), Size = UDim2.fromOffset(70, 12), ZIndex = 5, TextXAlignment = Enum.TextXAlignment.Right })
+			tip.TextColor3 = Color3.fromRGB(230, 170, 160)
+			off.Activated:Connect(function()
+				if busy then
+					return
+				end
+				busy = true
+				Loadout.Remove(e.Id)
+				busy = false
+				redraw()
+			end)
 		end
 	elseif e.Kind == "Fish" then
 		local showing = player.Character and player.Character:GetAttribute("FlexFish") == e.Id

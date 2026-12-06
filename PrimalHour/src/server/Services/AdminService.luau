@@ -590,7 +590,7 @@ commands.GiveMythics = function(_, args)
 		end
 	end
 	DataService.Replicate(t, "Weapons")
-	return ok(`Gave {n} mythic boss weapons to {t.DisplayName}. Put them on the hotbar in the Armory.`)
+	return ok(`Gave {n} mythic boss weapons to {t.DisplayName}. New ones fill empty gun-bar slots; swap the rest in from the BAG.`)
 end
 
 commands.MaxWeapons = function(_, args)

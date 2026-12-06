@@ -38,9 +38,67 @@ local function fxPart(props: { [string]: any }): BasePart
 	return p
 end
 
+-- Water guns (v110, the fishing guns): a see-through jet of water, droplets flying along it and a
+-- splash where it lands, instead of a bullet line. Width / colour per gun.
+local WATER_GUNS = {
+	ReefRepeater = { Width = 0.32, Color = Color3.fromRGB(110, 200, 255), Drops = 2, Splash = 3 },
+	RiptideRifle = { Width = 0.6, Color = Color3.fromRGB(70, 170, 255), Drops = 3, Splash = 5 },
+	LeviathanRailgun = { Width = 1.1, Color = Color3.fromRGB(60, 230, 230), Drops = 4, Splash = 8, Ring = true },
+}
+
+function CombatFx.IsWater(weaponId: string?): boolean
+	return WATER_GUNS[weaponId or ""] ~= nil
+end
+
+local function waterShot(from: Vector3, to: Vector3, look)
+	local length = (to - from).Magnitude
+	local w = look.Width
+	local cf = CFrame.lookAt((from + to) / 2, to)
+	-- the jet: a glassy outer stream and a bright core
+	local jet = fxPart({ Size = Vector3.new(w, w, length), CFrame = cf, Color = look.Color, Material = Enum.Material.Glass, Transparency = 0.35 })
+	local core = fxPart({ Size = Vector3.new(w * 0.35, w * 0.35, length), CFrame = cf, Color = Color3.fromRGB(225, 250, 255), Transparency = 0.25 })
+	TweenService:Create(jet, TweenInfo.new(0.18), { Transparency = 1, Size = Vector3.new(w * 1.6, w * 1.6, length) }):Play()
+	TweenService:Create(core, TweenInfo.new(0.12), { Transparency = 1 }):Play()
+	Debris:AddItem(jet, 0.2)
+	Debris:AddItem(core, 0.14)
+	-- droplets racing down the stream
+	local dir = (to - from).Unit
+	for i = 1, look.Drops do
+		local s = w * (0.6 + math.random() * 0.5)
+		local start = from + dir * (length * (i - 1) / (look.Drops * 2))
+		local drop = fxPart({ Shape = Enum.PartType.Ball, Size = Vector3.new(s, s, s), CFrame = CFrame.new(start), Color = look.Color, Material = Enum.Material.Glass, Transparency = 0.2 })
+		TweenService:Create(drop, TweenInfo.new(math.min(0.25, length / 300), Enum.EasingStyle.Linear), { CFrame = CFrame.new(to), Transparency = 0.6 }):Play()
+		Debris:AddItem(drop, math.min(0.25, length / 300) + 0.02)
+	end
+	-- the splash: drops thrown up and out, and (big guns) a ring of water
+	for _ = 1, look.Splash do
+		local s = 0.25 + math.random() * w * 0.5
+		local p = fxPart({ Shape = Enum.PartType.Ball, Size = Vector3.new(s, s, s), CFrame = CFrame.new(to), Color = look.Color:Lerp(Color3.new(1, 1, 1), math.random() * 0.5), Material = Enum.Material.Glass, Transparency = 0.15 })
+		local out = Vector3.new(math.random() - 0.5, 0, math.random() - 0.5).Unit * (1 + math.random() * 2.5 * w + 1)
+		local up = 1 + math.random() * 2.5
+		TweenService:Create(p, TweenInfo.new(0.16, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), { CFrame = CFrame.new(to + out * 0.6 + Vector3.new(0, up, 0)) }):Play()
+		task.delay(0.16, function()
+			if p.Parent then
+				TweenService:Create(p, TweenInfo.new(0.22, Enum.EasingStyle.Quad, Enum.EasingDirection.In), { CFrame = CFrame.new(to + out + Vector3.new(0, -0.5, 0)), Transparency = 1 }):Play()
+			end
+		end)
+		Debris:AddItem(p, 0.4)
+	end
+	if look.Ring then
+		local ring = fxPart({ Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.2, 1, 1), CFrame = CFrame.new(to) * CFrame.Angles(0, 0, math.rad(90)), Color = look.Color, Material = Enum.Material.Glass, Transparency = 0.3 })
+		TweenService:Create(ring, TweenInfo.new(0.3), { Size = Vector3.new(0.2, 7, 7), Transparency = 1 }):Play()
+		Debris:AddItem(ring, 0.32)
+	end
+end
+
 function CombatFx.Tracer(from: Vector3, to: Vector3, weaponId: string?)
 	local length = (to - from).Magnitude
 	if length < 0.5 then
+		return
+	end
+	local water = WATER_GUNS[weaponId or ""]
+	if water then
+		waterShot(from, to, water)
 		return
 	end
 	local color = TRACER_COLORS[weaponId or ""] or Color3.fromRGB(255, 230, 170)

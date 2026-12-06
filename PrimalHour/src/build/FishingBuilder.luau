@@ -230,7 +230,23 @@ local function buildHut(parent: Instance, spot)
 	local t = THEMES[spot.Id]
 	local gx, gz = spot.Pos.X, spot.Pos.Y
 	local dir = Vector3.new(spot.Facing.X, 0, spot.Facing.Y).Unit
-	local floorY = Kit.GroundY(gx, gz) + 0.8
+	-- v110: the floor sits just above the HIGHEST ground under the whole deck + shop (scaled) and the
+	-- dock, so no hill pokes through the planks; the stilts and posts reach down to the ground.
+	local flat = CFrame.lookAt(Vector3.new(gx, 0, gz), Vector3.new(gx, 0, gz) + dir)
+	local top = -math.huge
+	for x = -13 * SHOP_SCALE, 13 * SHOP_SCALE, 3 do
+		for z = -11 * SHOP_SCALE, 12 * SHOP_SCALE, 3 do
+			local p = flat * CFrame.new(x, 0, z)
+			top = math.max(top, Kit.GroundY(p.X, p.Z))
+		end
+	end
+	for z = -11, -spot.Dock, -3 do
+		for _, x in { -8, 0, 8 } do
+			local p = flat * CFrame.new(x, 0, z)
+			top = math.max(top, Kit.GroundY(p.X, p.Z))
+		end
+	end
+	local floorY = top + 0.9
 	-- local frame: -Z toward the water, +Z back toward land, +X to the right
 	local F = CFrame.lookAt(Vector3.new(gx, floorY, gz), Vector3.new(gx, floorY, gz) + dir)
 	local root = Kit.Model(spot.Id .. "FishingHut", parent)
@@ -442,7 +458,9 @@ local function buildHut(parent: Instance, spot)
 
 	if not lava then
 		-- red / white buoys bobbing around the dock end
-		local surfaceY = 9
+		local endP = F * CFrame.new(0, 0, dockEnd - 6)
+		local _, waterY = Fishing.ZoneAt(endP.X, endP.Z)
+		local surfaceY = waterY or (floorY - 4)
 		for i, o in { { -9, -4 }, { 9, -5 }, { -14, 4 }, { 14, 2 }, { 0, -12 } } do
 			local p = F * CFrame.new(o[1], 0, dockEnd + o[2])
 			local base = CFrame.new(p.X, surfaceY + 0.4, p.Z)
@@ -476,7 +494,7 @@ local function buildHut(parent: Instance, spot)
 	bigSign(arrow, { Enum.NormalId.Front, Enum.NormalId.Back }, if lava then "LAVA FISHING" else "FISHING", t.SignText, t.SignBg, t.SignStroke)
 
 	root.PrimaryPart = counter
-	local cleared = clearPlants(F, 19, dockEnd - 4, 26)
+	local cleared = clearPlants(F, 27, dockEnd - 4, 26)
 	root:SetAttribute("PlantsCleared", cleared)
 	root:SetAttribute("FishingSpot", spot.Id)
 	return root

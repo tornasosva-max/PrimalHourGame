@@ -350,7 +350,9 @@ startReel = function(info)
 	state = "Reel"
 	State.SetMouseFree("Fishing", true)
 	local zone = info.Zone or "Water"
-	local diff = math.clamp(tonumber(info.Difficulty) or 1, 0.5, 7)
+	-- v110: squashed so even the wildest fish stays winnable for younger players
+	local raw = math.clamp(tonumber(info.Difficulty) or 1, 0.5, 7)
+	local diff = if raw > 3 then 3 + (raw - 3) * 0.5 else raw
 	local rodReel = tonumber(info.Reel) or 1
 	local rarity = info.Rarity or "Common"
 	local rcol = RARITY_COLOR[rarity] or RARITY_COLOR.Common
@@ -393,7 +395,7 @@ startReel = function(info)
 	g.Color = ColorSequence.new(theme:Lerp(Color3.new(1, 1, 1), 0.2), theme:Lerp(Color3.new(0, 0, 0), 0.55))
 	g.Parent = track
 
-	local zoneH = math.clamp((0.30 - diff * 0.026) * rodReel, 0.13, 0.42)
+	local zoneH = math.clamp((0.34 - diff * 0.022) * rodReel, 0.2, 0.46)
 	local bar = Instance.new("Frame")
 	bar.Name = "CatchBar"
 	bar.BorderSizePixel = 0
@@ -516,7 +518,7 @@ startReel = function(info)
 		return Enum.ContextActionResult.Sink
 	end, false, HIGH, Enum.UserInputType.MouseButton1, Enum.KeyCode.Space, Enum.KeyCode.B, Enum.KeyCode.ButtonA, Enum.KeyCode.ButtonR2, Enum.KeyCode.Up, Enum.KeyCode.W)
 
-	local fishSpeed = 0.3 + diff * 0.11
+	local fishSpeed = 0.28 + diff * 0.08
 	r.Conn = RunService.RenderStepped:Connect(function(dt)
 		if r.Done then
 			return
@@ -535,22 +537,24 @@ startReel = function(info)
 			r.ZoneVel = -math.abs(r.ZoneVel) * 0.25
 		end
 		-- the fish darts around
+		-- the closer you are to landing it, the more tired the fish gets (slower, calmer)
+		local tired = 1 - math.clamp(r.Progress, 0, 1) * 0.45
 		if now >= r.NextMove then
-			local dart = math.random() < diff * 0.06
-			r.FishTarget = math.clamp(if dart then (if r.Fish > 0.5 then 0.08 else 0.92) else math.random() * 0.9 + 0.05, 0.04, 0.96)
-			r.NextMove = now + (math.random() * 1.1 + 0.45) / (1 + diff * 0.12)
+			local dart = math.random() < diff * 0.04 * tired
+			r.FishTarget = math.clamp(if dart then (if r.Fish > 0.5 then 0.12 else 0.88) else r.Fish + (math.random() - 0.5) * 0.7, 0.06, 0.94)
+			r.NextMove = now + (math.random() * 1.1 + 0.6) / ((1 + diff * 0.1) * tired)
 			if dart then
 				r.FishVel *= 1.5
 			end
 		end
-		local want = (r.FishTarget - r.Fish) * (2 + diff * 0.6)
+		local want = (r.FishTarget - r.Fish) * (2 + diff * 0.45)
 		r.FishVel += (want - r.FishVel) * math.min(1, dt * 4)
-		r.FishVel = math.clamp(r.FishVel, -fishSpeed * 2.2, fishSpeed * 2.2)
+		r.FishVel = math.clamp(r.FishVel, -fishSpeed * 2 * tired, fishSpeed * 2 * tired)
 		r.Fish = math.clamp(r.Fish + r.FishVel * dt, 0.03, 0.97)
 		local inside = r.Fish >= r.ZonePos and r.Fish <= r.ZonePos + zoneH
 		-- kid-friendly: a short grace period, and slipping drains slower than catching fills
-		local grace = now - r.Started < 1.2
-		r.Progress += (if inside then 0.28 elseif grace then 0 else -(0.1 + diff * 0.016)) * dt
+		local grace = now - r.Started < 1.5
+		r.Progress += (if inside then 0.3 elseif grace then 0 else -(0.07 + diff * 0.012)) * dt
 		-- draw
 		bar.Position = UDim2.new(0.5, 0, 1 - r.ZonePos, 0)
 		bar.BackgroundColor3 = if inside then Color3.fromRGB(150, 255, 130) else Color3.fromRGB(110, 200, 100)
@@ -614,6 +618,31 @@ local function cast()
 		state = "Fishing"
 	else
 		say(res.Message or "Can't fish here.", Color3.fromRGB(255, 190, 150), 3.5)
+	end
+end
+
+-- Cancel (v110): a big red button whenever you're fishing, waiting or reeling.
+local cancelBtn: TextButton
+
+local function cancelFishing()
+	if busy then
+		return
+	end
+	if state == "Reel" then
+		if reel and not reel.Done then
+			reel.Done = true
+			invoke("Lose")
+			endReel()
+		end
+		state = "Idle"
+		say("You let it go.", Color3.fromRGB(255, 220, 160), 2)
+	elseif state == "Fishing" or state == "Bite" then
+		busy = true
+		clearBite()
+		invoke("Stop")
+		busy = false
+		state = "Idle"
+		say("Fishing cancelled.", Color3.fromRGB(255, 220, 160), 2)
 	end
 end
 
@@ -700,6 +729,17 @@ function FishingUI.Init()
 	local pillScale = Instance.new("UIScale")
 	pillScale.Parent = pill
 
+	cancelBtn = Cartoon.Button({ Parent = gui, Text = "X  STOP FISHING", Color = Color3.fromRGB(215, 65, 55), Size = UDim2.fromOffset(200, 42), TextSize = 15, Bright = true })
+	cancelBtn.Name = "CancelFishing"
+	-- right next to the FISH / WAITING pill (which sits above the quick bar)
+	cancelBtn.AnchorPoint = Vector2.new(0, 1)
+	cancelBtn.Position = UDim2.new(0.5, 160, 1, -176)
+	cancelBtn.Visible = false
+	cancelBtn.ZIndex = 20
+	cancelBtn.Activated:Connect(function()
+		task.spawn(cancelFishing)
+	end)
+
 	message = Cartoon.Text(gui, "", 18, { AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -230), Size = UDim2.fromOffset(640, 40), TextWrapped = true, TextXAlignment = Enum.TextXAlignment.Center, TextTransparency = 1, TextStrokeTransparency = 1 })
 
 	UserInputService.InputBegan:Connect(function(input, processed)
@@ -751,6 +791,7 @@ function FishingUI.Init()
 	end)
 
 	local acc = 0
+	local mouseFreed = false
 	RunService.Heartbeat:Connect(function(dt)
 		acc += dt
 		if acc >= 0.2 then
@@ -759,6 +800,14 @@ function FishingUI.Init()
 		end
 		if pill.Visible then
 			pillScale.Scale = 1 + (if state == "Idle" and castTarget then math.sin(os.clock() * 4) * 0.03 else 0)
+		end
+		-- the STOP button shows while fishing; the mouse is freed while you wait so you can click it
+		local active = state == "Fishing" or state == "Bite" or state == "Reel"
+		cancelBtn.Visible = active
+		local waiting = state == "Fishing" or state == "Bite"
+		if waiting ~= mouseFreed then
+			mouseFreed = waiting
+			State.SetMouseFree("FishingWait", waiting)
 		end
 	end)
 end

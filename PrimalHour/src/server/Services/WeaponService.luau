@@ -897,7 +897,13 @@ function WeaponService.SetUtilityBar(player: Player, slots: any)
 end
 
 -- Keeps both bars tidy after the player gains or uses up items (Items.FillUtility).
+-- v110: a gun you just got (bought, crafted, fished up, boss drop) goes straight into an empty gun-bar
+-- slot, so it's ready to use - no loadout editor needed. Full bar: a toast says how to swap it in.
 local refreshQueued: { [Player]: boolean } = {}
+local knownWeapons: { [Player]: { [string]: boolean } } = {}
+game:GetService("Players").PlayerRemoving:Connect(function(player)
+	knownWeapons[player] = nil
+end)
 function WeaponService.RefreshBars(player: Player)
 	if refreshQueued[player] then
 		return
@@ -910,7 +916,41 @@ function WeaponService.RefreshBars(player: Player)
 			return
 		end
 		local before = Items.SlotItem(data, getSession(player).Slot)
+		local addedGun = false
+		local known = knownWeapons[player]
+		if not known then
+			known = {}
+			for id in data.Weapons or {} do
+				known[id] = true
+			end
+			knownWeapons[player] = known
+		else
+			for id in data.Weapons or {} do
+				if not known[id] then
+					known[id] = true
+					data.Hotbar = data.Hotbar or {}
+					if not table.find(data.Hotbar, id) then
+						local slot = nil
+						for i = 1, Items.BarSize do
+							if (data.Hotbar[i] or "") == "" then
+								slot = i
+								break
+							end
+						end
+						local name = Weapons.List[id] and Weapons.List[id].Name or id
+						if slot then
+							data.Hotbar[slot] = id
+							addedGun = true
+							RewardService.Toast(player, `{name} is on your gun bar! Press {slot} to use it.`, "Reward")
+						else
+							RewardService.Toast(player, `Your gun bar is full! Open your BAG to equip the {name}.`, "Info")
+						end
+					end
+				end
+			end
+		end
 		local changedH, changedU = Items.FillUtility(data)
+		changedH = changedH or addedGun
 		if changedH then
 			DataService.Replicate(player, "Hotbar")
 		end

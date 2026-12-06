@@ -162,24 +162,25 @@ local Weapons = {
 
 	-- Fishing drops (v107): never sold. Only ever fished up (Config.Fishing.Catch); the better the
 	-- gun, the rarer it is. FishDrop = the chance text shown in the Armory.
+	-- v110: all three shoot WATER (CombatFx water jets + splashes) and are all automatic (hold to fire).
+	-- Balanced so rarer = clearly stronger: ~70 -> ~160 -> ~310 damage per second.
 	ReefRepeater = {
-		Name = "Reef Repeater", Category = "Ranged", Mode = "Hitscan", Rarity = "Rare", Cost = 0, FishDrop = "Rare catch (about 1 in 200 casts)", Short = "REF", Automatic = true,
-		Role = "A coral-crusted automatic rifle fished up from the river. Fast, steady fire that makes dinos bleed.",
-		Stats = { Damage = 12, FireRate = 8, Magazine = 34, Reload = 1.9, Range = 230, BleedDps = 4, BleedTime = 3, Spread = 1.0, Recoil = 0.8 },
-		Effects = { "Bleed" },
-		TierV = "Barnacle Rounds: bleed lasts twice as long.",
+		Name = "Reef Repeater", Category = "Ranged", Mode = "Hitscan", Rarity = "Rare", Cost = 0, FishDrop = "Rare catch (about 1 in 170 casts)", Short = "REF", Automatic = true,
+		Role = "A coral-crusted water blaster fished up from the river. Sprays fast little jets of water.",
+		Stats = { Damage = 10, FireRate = 7, Magazine = 30, Reload = 2.0, Range = 200, Spread = 1.3, Recoil = 0.7 },
+		TierV = "Tidal Pressure: maxed out, every jet hits 40% harder.",
 	},
 	RiptideRifle = {
-		Name = "Riptide Rifle", Category = "Ranged", Mode = "Hitscan", Rarity = "Legendary", Cost = 0, FishDrop = "Legendary catch (about 1 in 1,000 casts)", Short = "RPT",
-		Role = "Every shot hits like a wave: big damage that knocks dinos back and staggers them.",
-		Stats = { Damage = 78, FireRate = 1.6, Magazine = 10, Reload = 2.1, Range = 320, Knockback = 45, Stagger = 1, Spread = 0.12, Recoil = 3, WeakPointMultiplier = 2 },
+		Name = "Riptide Rifle", Category = "Ranged", Mode = "Hitscan", Rarity = "Legendary", Cost = 0, FishDrop = "Legendary catch (about 1 in 700 casts)", Short = "RPT", Automatic = true,
+		Role = "Fires heavy blasts of water like a crashing wave. Pushes dinos back and staggers them.",
+		Stats = { Damage = 32, FireRate = 5, Magazine = 30, Reload = 2.0, Range = 280, Knockback = 14, Stagger = 0.4, Spread = 0.6, Recoil = 1.4, WeakPointMultiplier = 2 },
 		Effects = { "Knockback", "Stagger" },
 		TierV = "Undertow: knockback +50%.",
 	},
 	LeviathanRailgun = {
-		Name = "Leviathan Railgun", Category = "Ranged", Mode = "Hitscan", Rarity = "Mythic", Cost = 0, FishDrop = "Mythic catch (about 1 in 6,700 casts)", Short = "LVR",
-		Role = "Pulled from the deepest water. Charged rails fire bolts that stun, stagger and heal you. +35% damage to bosses.",
-		Stats = { Damage = 150, FireRate = 1.7, Magazine = 12, Reload = 1.8, Range = 420, StunTime = 0.6, Stagger = 1.2, WeakPointMultiplier = 2.5, Spread = 0.04, Recoil = 3, LifeSteal = 0.05 },
+		Name = "Leviathan Railgun", Category = "Ranged", Mode = "Hitscan", Rarity = "Mythic", Cost = 0, FishDrop = "Mythic catch (about 1 in 3,300 casts)", Short = "LVR", Automatic = true,
+		Role = "Pulled from the deepest water. Fires giant tidal beams that stun, stagger and heal you. +35% damage to bosses.",
+		Stats = { Damage = 175, FireRate = 1.8, Magazine = 14, Reload = 1.7, Range = 420, StunTime = 0.6, Stagger = 1.2, WeakPointMultiplier = 2.5, Spread = 0.04, Recoil = 2.5, LifeSteal = 0.06 },
 		Effects = { "Stun", "Stagger" },
 		BossBonus = 0.35,
 		TierV = "Abyssal Charge: boss bonus rises to +60%.",
