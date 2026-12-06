@@ -1339,7 +1339,7 @@ function HUD.Init()
 		local mobile = Device.IsMobile()
 		HUD.Mobile = mobile
 		-- shrink on small screens, grow a little on big monitors so nothing reads tiny
-		scale.Scale = if mobile then math.clamp(vp.Y / 560, 0.6, 1) else math.clamp(math.min(vp.X / 1280, vp.Y / 800), 0.65, 1.1)
+		scale.Scale = if mobile then math.clamp(vp.Y / 610, 0.54, 1) else math.clamp(math.min(vp.X / 1280, vp.Y / 800), 0.65, 1.1)
 		-- UIScale also scales the root itself, so size it 1/scale to keep it exactly screen-sized
 		-- (otherwise bottom/right-anchored panels drift inwards or off-screen)
 		root.Size = UDim2.fromScale(1 / scale.Scale, 1 / scale.Scale)
@@ -1359,7 +1359,7 @@ function HUD.Init()
 			wallet.frame.Position = UDim2.new(1, -8 / s, 0, (top - 2) / s)
 			walletLayout.HorizontalAlignment = Enum.HorizontalAlignment.Right
 			walletScale.Scale = if vp.X / s < 1300 then 0.6 else 0.75
-			quickScale.Scale = 0.62
+			quickScale.Scale = 0.67 -- (v112) keeps the slots the same tap size after the HUD shrink
 			squad.frame.AnchorPoint = Vector2.new(0, 0)
 			squad.frame.Position = UDim2.fromOffset(8 / s, (top + 150) / s) -- under the backpack
 			-- kill feed: bottom-center, just above the loadout bar (between the stick and the buttons)

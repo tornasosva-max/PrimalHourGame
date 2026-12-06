@@ -243,6 +243,17 @@ function PhaseUI.Init()
 	if require(script.Parent.Parent.Controllers.Device).IsMobile() then
 		gui.IgnoreGuiInset = true
 		gui.ScreenInsets = Enum.ScreenInsets.DeviceSafeInsets
+		-- v112: smaller on phones (it was a third of the screen wide)
+		local dial = gui:FindFirstChild("PhaseDial")
+		if dial then
+			local dialScale = Instance.new("UIScale")
+			dialScale.Parent = dial
+			local function fit()
+				dialScale.Scale = 0.66 * math.clamp(workspace.CurrentCamera.ViewportSize.Y / 340, 1, 1.5)
+			end
+			fit()
+			workspace.CurrentCamera:GetPropertyChangedSignal("ViewportSize"):Connect(fit)
+		end
 	end
 	local accumulator = 1
 	RunService.Heartbeat:Connect(function(dt)

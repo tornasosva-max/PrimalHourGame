@@ -38,6 +38,7 @@ end
 local barFill: Frame
 local barText: TextLabel
 local fossilText: TextLabel
+local pillBase = 1
 local function refreshPill()
 	local c = cargo()
 	local capA = player:GetAttribute("PackAmber") or 40
@@ -52,11 +53,12 @@ local function refreshPill()
 	if c.Value > 0 then
 		extra ..= `  ·  ~{c.Value} CR`
 	end
-	fossilText.Text = if full then "BAG FULL! SELL AT A TRADER" else extra
+	fossilText.Text = if full then (if pillBase < 1 then "FULL! GO SELL" else "BAG FULL! SELL AT A TRADER") else extra
 	fossilText.TextColor3 = if full then Color3.fromRGB(255, 150, 140) else Color3.new(1, 1, 1)
+	-- little bump around the pill's own size (v112: it used to snap phones back to full size)
 	local scale = pill:FindFirstChildOfClass("UIScale") :: UIScale
-	scale.Scale = 1.06
-	TweenService:Create(scale, TweenInfo.new(0.25, Enum.EasingStyle.Back), { Scale = 1 }):Play()
+	scale.Scale = pillBase * 1.06
+	TweenService:Create(scale, TweenInfo.new(0.25, Enum.EasingStyle.Back), { Scale = pillBase }):Play()
 end
 local function closeWindow()
 	if window then
@@ -173,10 +175,19 @@ function CargoUI.Init()
 	end
 	local pillScale = Instance.new("UIScale")
 	pillScale.Parent = pill
-	if require(script.Parent.Parent.Controllers.Device).IsMobile() then
-		-- phones: left side, right under the stats panel (clear of the action buttons on the right)
+	local mobilePill = require(script.Parent.Parent.Controllers.Device).IsMobile()
+	if mobilePill then
+		-- phones: left side, right under the stats panel (clear of the action buttons on the right).
+		-- v112: about half size (it took a third of a small phone's width); the rows get bigger
+		-- numbers and no title below, so it stays readable when shrunk.
 		pill.AnchorPoint = Vector2.new(0, 0)
-		pillScale.Scale = 0.8
+		local function fit()
+			local h = workspace.CurrentCamera.ViewportSize.Y
+			pillBase = 0.56 * math.clamp(h / 340, 1, 1.6)
+			pillScale.Scale = pillBase
+		end
+		fit()
+		workspace.CurrentCamera:GetPropertyChangedSignal("ViewportSize"):Connect(fit)
 		game:GetService("RunService").Heartbeat:Connect(function()
 			local hud = player.PlayerGui:FindFirstChild("PH_HUD")
 			local vitals = hud and hud:FindFirstChild("Root") and hud.Root:FindFirstChild("Vitals")
@@ -189,8 +200,8 @@ function CargoUI.Init()
 			end
 		end)
 	end
-	Cartoon.Text(pill, "BACKPACK", 12, { TextXAlignment = Enum.TextXAlignment.Left, TextColor3 = Color3.fromRGB(255, 225, 180), Position = UDim2.fromOffset(62, 4), Size = UDim2.new(1, -74, 0, 14), ZIndex = 4 })
-	miniIcon("Amber", 19)
+	local pillTitle = Cartoon.Text(pill, "BACKPACK", 12, { TextXAlignment = Enum.TextXAlignment.Left, TextColor3 = Color3.fromRGB(255, 225, 180), Position = UDim2.fromOffset(62, 4), Size = UDim2.new(1, -74, 0, 14), ZIndex = 4 })
+	local amberIcon = miniIcon("Amber", 19)
 	local track = Instance.new("Frame")
 	track.BackgroundColor3 = Cartoon.INK
 	track.BackgroundTransparency = 0.15
@@ -207,8 +218,21 @@ function CargoUI.Init()
 	barFill.Parent = track
 	UIKit.Corner(barFill, 8)
 	barText = Cartoon.Text(track, "", 12, { TextXAlignment = Enum.TextXAlignment.Center, Size = UDim2.fromScale(1, 1), ZIndex = 6 })
-	miniIcon("Fossil", 43)
+	local fossilIcon = miniIcon("Fossil", 43)
 	fossilText = Cartoon.Text(pill, "", 12, { TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromOffset(88, 46), Size = UDim2.new(1, -100, 0, 16), TextTruncate = Enum.TextTruncate.AtEnd, ZIndex = 4 })
+	if mobilePill then
+		pillTitle.Visible = false
+		amberIcon.Size = UDim2.fromOffset(26, 26)
+		amberIcon.Position = UDim2.fromOffset(58, 6)
+		track.Position = UDim2.fromOffset(88, 8)
+		track.Size = UDim2.new(1, -98, 0, 22)
+		barText.TextSize = 18
+		fossilIcon.Size = UDim2.fromOffset(26, 26)
+		fossilIcon.Position = UDim2.fromOffset(58, 38)
+		fossilText.TextSize = 18
+		fossilText.Position = UDim2.fromOffset(88, 38)
+		fossilText.Size = UDim2.new(1, -96, 0, 26)
+	end
 	for _, attr in { "CargoAmber", "CargoFossils", "CargoShards", "PackAmber", "PackFossils" } do
 		player:GetAttributeChangedSignal(attr):Connect(refreshPill)
 	end	refreshPill()

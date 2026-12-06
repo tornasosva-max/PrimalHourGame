@@ -614,6 +614,12 @@ local function buildHud()
 	UIKit.Corner(bar, 4)
 	hud.Hp = UIKit.Label({ Text = "", TextSize = 11, TextXAlignment = Enum.TextXAlignment.Center, Size = UDim2.fromScale(1, 1), ZIndex = 3, TextStrokeTransparency = 0.5, Parent = track })
 	hud.Gui, hud.Bar = gui, bar
+	-- v112 phones: smaller (it was almost half the screen wide)
+	if require(Controllers.Device).IsMobile() then
+		local s = Instance.new("UIScale")
+		s.Scale = math.clamp(workspace.CurrentCamera.ViewportSize.Y / 520, 0.62, 1)
+		s.Parent = panel
+	end
 end
 
 local function updateHud(model: Model?)
@@ -628,7 +634,8 @@ local function updateHud(model: Model?)
 	-- drivers: bottom of the screen (the loadout bar hides); passengers keep their loadout bar
 	-- and money strip, so the panel sits above them
 	local seat = seatInfo()
-	hud.Panel.Position = if seat and seat:IsA("VehicleSeat") then UDim2.new(0.5, 0, 1, -18) else UDim2.new(0.5, 0, 1, -184)
+	local passengerY = if require(Controllers.Device).IsMobile() then -70 else -184 -- phones: just above the loadout bar
+	hud.Panel.Position = if seat and seat:IsA("VehicleSeat") then UDim2.new(0.5, 0, 1, -18) else UDim2.new(0.5, 0, 1, passengerY)
 	local hp = model:GetAttribute("Health") or 0
 	local max = math.max(1, model:GetAttribute("MaxHealth") or 1)
 	local k = math.clamp(hp / max, 0, 1)

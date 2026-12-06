@@ -865,3 +865,17 @@ at startup. AbsolutePosition is in the same below-topbar space for every ScreenG
 - **Pickup feed.** Phones: top-right under the money strip, 3 rows max, smaller (it sat on the
   action buttons).
 - **ADMIN tab** (owner only): top-right corner on PC (was on the CONTROLS card).
+
+## v112 - Smaller phone UI (PC unchanged)
+Measured on a Galaxy A06 (705x338 usable). Everything below only changes on phones/tablets.
+- **Backpack pill (CargoUI)**: compact phone version, no title, bigger numbers, scale
+  0.56 x clamp(h/340, 1, 1.6): 140x39 (was 256x66). Fixed the bump animation snapping it back to
+  full size (`pillBase`). Full bag says "FULL! GO SELL" on phones.
+- **Day dial (PhaseUI)**: UIScale 0.66 x clamp(h/340, 1, 1.5): 165x36 (was 254x56).
+- **Touch buttons (MobileControls)**: ring scale clamp(h/400, 0.82, 1.4) (was h/381, min 0.9):
+  FIRE 70, JUMP 54, small ones ~40. PHOTO / MAP / MENU pills 58x30 base (were 66x34).
+- **HUD**: phone scale clamp(h/610, 0.54, 1) (was h/560, min 0.6); hotbar quickScale 0.67 so the
+  slots keep their tap size.
+- **Fishing**: FISH pill / STOP / message at 0.9 x HUD scale; bite alert + catch card pop to
+  clamp(h/520, 0.62, 1) on phones (`popScale`).
+- **Vehicle panel**: UIScale on phones; passengers' panel sits just above the loadout bar.

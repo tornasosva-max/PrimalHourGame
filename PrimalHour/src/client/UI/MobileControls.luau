@@ -635,7 +635,9 @@ local function step()
 		return
 	end
 	local size = gui.AbsoluteSize
-	local s = math.clamp(size.Y / 381, 0.9, 1.5)
+	-- v112: a little smaller on short phones (FIRE stays ~70 px, the small ring buttons ~40 px:
+	-- still easy thumb targets, but more of the screen is free)
+	local s = math.clamp(size.Y / 400, 0.82, 1.4)
 	local jx, jy = size.X - 62 * s, size.Y - 60 * s
 
 	local want: { [string]: boolean } = {}
@@ -654,8 +656,8 @@ local function step()
 	-- top-right pills (not while downed: nothing to open)
 	if ctx ~= "Hidden" and ctx ~= "Downed" then
 		local x = size.X - 8
-		local h = math.floor(34 * math.min(s, 1.25))
-		local w = math.floor(66 * math.min(s, 1.25))
+		local h = math.floor(30 * math.min(s, 1.25))
+		local w = math.floor(58 * math.min(s, 1.25))
 		for _, id in PILLS do
 			local b = buttons[id]
 			if refresh(b, ctx) then

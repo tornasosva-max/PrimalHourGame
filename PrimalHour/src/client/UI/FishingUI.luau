@@ -52,6 +52,14 @@ local pillIcon: ImageLabel
 local message: TextLabel
 local layout: () -> () = function() end
 local baseScale = 1
+
+-- v112: the bite alert and catch card pop to this size (smaller on phones)
+local function popScale(): number
+	if require(script.Parent.Parent.Controllers.Device).IsMobile() then
+		return math.clamp(workspace.CurrentCamera.ViewportSize.Y / 520, 0.62, 1)
+	end
+	return 1
+end
 local castTarget: Vector3? = nil
 local castZone: string? = nil
 local busy = false -- a request is in flight
@@ -202,7 +210,7 @@ local function showBite(info)
 	local scale = Instance.new("UIScale")
 	scale.Scale = 0.3
 	scale.Parent = holder
-	TweenService:Create(scale, TweenInfo.new(0.35, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = 1 }):Play()
+	TweenService:Create(scale, TweenInfo.new(0.35, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = popScale() }):Play()
 
 	local bang = Cartoon.Text(holder, "!", 96, { AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, -20), Size = UDim2.fromOffset(80, 90), TextXAlignment = Enum.TextXAlignment.Center, TextColor3 = Color3.fromRGB(255, 230, 80), ZIndex = 5 })
 	local btn = Instance.new("TextButton")
@@ -261,7 +269,7 @@ local function catchCard(c)
 	local scale = Instance.new("UIScale")
 	scale.Scale = 0.2
 	scale.Parent = card
-	TweenService:Create(scale, TweenInfo.new(0.45, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = 1 }):Play()
+	TweenService:Create(scale, TweenInfo.new(0.45, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = popScale() }):Play()
 	local slab = Cartoon.Slab(card, color, 0.5)
 	slab.AnchorPoint = Vector2.new(1, 0.5)
 	slab.Position = UDim2.new(1, 0, 0.5, 0)
@@ -760,7 +768,7 @@ function FishingUI.Init()
 	layout = function()
 		local vp = workspace.CurrentCamera.ViewportSize
 		local mobile = Device.IsMobile()
-		baseScale = if mobile then math.clamp(vp.Y / 560, 0.6, 1) else math.clamp(math.min(vp.X / 1280, vp.Y / 800), 0.75, 1.1)
+		baseScale = if mobile then math.clamp(vp.Y / 610, 0.54, 1) * 0.9 else math.clamp(math.min(vp.X / 1280, vp.Y / 800), 0.75, 1.1)
 		cancelScale.Scale = baseScale
 		messageScale.Scale = baseScale
 		-- AbsolutePosition is measured below the top bar for every gui, and this gui also starts
