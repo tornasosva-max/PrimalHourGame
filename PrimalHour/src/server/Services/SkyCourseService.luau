@@ -1,8 +1,9 @@
 -- SkyCourseService: builds the wingsuit sky course (Config.Vehicles.SkyCourse) into
 -- workspace.SkyCourse (always streamed in) and pays for sky rings.
---   * Updraft parts (invisible, tag "Updraft", attributes Radius / Top) with rising wind particles
---     and an "UPDRAFT" sign. The lift itself is applied by the gliding player's client
---     (VehicleController), like the rest of the wingsuit flight.
+--   * Geysers (v98): rock rim, mineral crust, glowing pool, steam / water-jet particles and a "GEYSER"
+--     sign, around an invisible marker (tag "Updraft", attributes Radius / Top / CycleOffset).
+--     GeyserController (client) animates the charge-up and eruption; VehicleController launches
+--     players standing in an erupting geyser and applies the steam lift to gliding wingsuits.
 --   * Ring models (attribute RingId): a hoop of glowing segments. The client reports a fly-through;
 --     the server checks you're gliding and actually near that ring, then pays RingReward once per
 --     RingCooldown per ring.
@@ -35,81 +36,188 @@ local function plain(p: BasePart)
 	p.CastShadow = false
 end
 
-local function buildUpdraft(parent: Instance, u: SkyCourse.Updraft)
+local function seq(points: { { number } }): NumberSequence
+	local kps = {}
+	for _, p in points do
+		table.insert(kps, NumberSequenceKeypoint.new(p[1], p[2]))
+	end
+	return NumberSequence.new(kps)
+end
+
+local function emitter(parent: Instance, name: string, props: { [string]: any }): ParticleEmitter
+	local e = Instance.new("ParticleEmitter")
+	e.Name = name
+	e.Texture = "rbxasset://textures/particles/smoke_main.dds"
+	e.EmissionDirection = Enum.NormalId.Top
+	e.Rate = 0
+	for k, v in props do
+		(e :: any)[k] = v
+	end
+	e.Parent = parent
+	return e
+end
+
+-- A geyser: a ring of dark rocks on a pale mineral crust with an orange rim, and a glowing pool in
+-- the middle. The pool, light and particles are animated by every client (GeyserController) from
+-- the shared cycle (SkyCourse.GeyserPhase), so it looks the same for everyone without any network.
+-- The invisible "Updraft_<id>" marker keeps the tag/attributes the wingsuit code reads.
+local function buildGeyser(parent: Instance, u: SkyCourse.Updraft)
+	local r = u.Radius
+	local base = u.Base
+	local rng = Random.new(#u.Id * 7919 + math.floor(base.X))
+
 	local col = Instance.new("Part")
 	col.Name = "Updraft_" .. u.Id
 	col.Shape = Enum.PartType.Cylinder
-	col.Size = Vector3.new(2, u.Radius * 2, u.Radius * 2)
-	col.CFrame = CFrame.new(u.Base + Vector3.new(0, 1, 0)) * CFrame.Angles(0, 0, math.rad(90))
+	col.Size = Vector3.new(2, r * 2, r * 2)
+	col.CFrame = CFrame.new(base + Vector3.new(0, 1, 0)) * CFrame.Angles(0, 0, math.rad(90))
 	col.Transparency = 1
 	plain(col)
-	col:SetAttribute("Radius", u.Radius)
+	col:SetAttribute("Radius", r)
 	col:SetAttribute("Top", u.Top)
+	col:SetAttribute("CycleOffset", u.Offset)
 	CollectionService:AddTag(col, "Updraft")
 
-	-- glowing swirl on the ground
-	local pad = Instance.new("Part")
-	pad.Name = "Pad"
-	pad.Shape = Enum.PartType.Cylinder
-	pad.Size = Vector3.new(0.3, u.Radius * 2, u.Radius * 2)
-	pad.CFrame = CFrame.new(u.Base + Vector3.new(0, 0.2, 0)) * CFrame.Angles(0, 0, math.rad(90))
-	pad.Material = Enum.Material.Neon
-	pad.Color = Color3.fromRGB(150, 230, 255)
-	pad.Transparency = 0.55
-	plain(pad)
-	pad.Parent = col
+	local function disc(name: string, radius: number, height: number, y: number, color: Color3, material: Enum.Material): Part
+		local p = Instance.new("Part")
+		p.Name = name
+		p.Shape = Enum.PartType.Cylinder
+		p.Size = Vector3.new(height, radius * 2, radius * 2)
+		p.CFrame = CFrame.new(base + Vector3.new(0, y, 0)) * CFrame.Angles(0, 0, math.rad(90))
+		p.Color = color
+		p.Material = material
+		plain(p)
+		p.Parent = col
+		return p
+	end
+	-- pale sinter crust and a rusty-orange ring of hot-spring "bacteria" around the pool
+	disc("Crust", r * 1.9, 0.6, 0.05, Color3.fromRGB(226, 214, 186), Enum.Material.Limestone)
+	disc("Mat", r * 1.3, 0.6, 0.12, Color3.fromRGB(214, 120, 50), Enum.Material.Sand)
 
-	-- wind streaks rushing up the column
-	local emitterPart = Instance.new("Part")
-	emitterPart.Name = "Emitter"
-	emitterPart.Size = Vector3.new(u.Radius * 1.6, 1, u.Radius * 1.6)
-	emitterPart.CFrame = CFrame.new(u.Base + Vector3.new(0, 1, 0))
-	emitterPart.Transparency = 1
-	plain(emitterPart)
-	emitterPart.Parent = col
-	local streaks = Instance.new("ParticleEmitter")
-	streaks.Name = "Streaks"
-	streaks.Texture = "rbxasset://textures/particles/smoke_main.dds"
-	streaks.Color = ColorSequence.new(Color3.fromRGB(220, 245, 255))
-	streaks.LightEmission = 0.4
-	streaks.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 2.5), NumberSequenceKeypoint.new(1, 5) })
-	streaks.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(0.15, 0.6), NumberSequenceKeypoint.new(0.8, 0.75), NumberSequenceKeypoint.new(1, 1) })
-	streaks.Lifetime = NumberRange.new(3.5, 4.5)
-	streaks.Speed = NumberRange.new(55, 70)
-	streaks.Rate = 18
-	streaks.EmissionDirection = Enum.NormalId.Top
-	streaks.SpreadAngle = Vector2.new(4, 4)
-	streaks.RotSpeed = NumberRange.new(-90, 90)
-	streaks.Parent = emitterPart
-	local leaves = Instance.new("ParticleEmitter")
-	leaves.Name = "Leaves"
-	leaves.Texture = "rbxasset://textures/particles/sparkles_main.dds"
-	leaves.Color = ColorSequence.new(Color3.fromRGB(180, 255, 200))
-	leaves.LightEmission = 0.6
-	leaves.Size = NumberSequence.new(0.5)
-	leaves.Lifetime = NumberRange.new(3, 4)
-	leaves.Speed = NumberRange.new(45, 65)
-	leaves.Rate = 10
-	leaves.EmissionDirection = Enum.NormalId.Top
-	leaves.SpreadAngle = Vector2.new(8, 8)
-	leaves.Parent = emitterPart
+	-- rocky rim (kept clear of the middle so you can walk in)
+	for i = 1, 12 do
+		local a = (i + rng:NextNumber(-0.25, 0.25)) / 12 * math.pi * 2
+		local rock = Instance.new("Part")
+		rock.Name = "Rock"
+		rock.Size = Vector3.new(rng:NextNumber(r * 0.35, r * 0.55), rng:NextNumber(1.5, 3.5), rng:NextNumber(2.2, 3.6))
+		local at = base + Vector3.new(math.cos(a), 0, math.sin(a)) * r * rng:NextNumber(1.05, 1.25)
+		rock.CFrame = CFrame.lookAt(at, Vector3.new(base.X, at.Y, base.Z))
+			* CFrame.Angles(rng:NextNumber(-0.25, -0.05), rng:NextNumber(-0.3, 0.3), rng:NextNumber(-0.2, 0.2))
+			+ Vector3.new(0, rock.Size.Y * 0.25, 0)
+		rock.Material = Enum.Material.Basalt
+		local shade = rng:NextInteger(60, 95)
+		rock.Color = Color3.fromRGB(shade, shade - 6, shade - 12)
+		plain(rock) -- not solid: nobody gets stuck on the rim
+		rock.Parent = col
+	end
 
-	-- sign: kids need to know what the glowing circle is for
+	-- the pool: glows brighter and brighter as the eruption builds (client-animated)
+	local pool = disc("Pool", r * 0.9, 0.5, 0.4, Color3.fromRGB(30, 110, 190), Enum.Material.Neon)
+	pool.Transparency = 0.4
+	local light = Instance.new("PointLight")
+	light.Name = "Glow"
+	light.Color = Color3.fromRGB(140, 220, 255)
+	light.Range = r * 2
+	light.Brightness = 0
+	light.Shadows = false
+	light.Parent = pool
+
+	local vent = Instance.new("Part")
+	vent.Name = "Emitter"
+	vent.Size = Vector3.new(r * 1.4, 0.5, r * 1.4)
+	vent.CFrame = CFrame.new(base + Vector3.new(0, 0.8, 0))
+	vent.Transparency = 1
+	plain(vent)
+	vent.Parent = col
+	local core = Instance.new("Attachment") -- the jet itself leaves from a tight spot in the middle
+	core.Name = "Core"
+	core.Parent = vent
+
+	emitter(vent, "Steam", {
+		Color = ColorSequence.new(Color3.fromRGB(245, 250, 255)),
+		Size = seq({ { 0, r * 0.4 }, { 1, r * 1.2 } }),
+		Transparency = seq({ { 0, 1 }, { 0.2, 0.65 }, { 1, 1 } }),
+		Lifetime = NumberRange.new(3, 5),
+		Speed = NumberRange.new(5, 12),
+		SpreadAngle = Vector2.new(15, 15),
+		RotSpeed = NumberRange.new(-30, 30),
+		Rotation = NumberRange.new(0, 360),
+		Rate = 3,
+	})
+	emitter(vent, "Bubbles", {
+		Texture = "rbxasset://textures/particles/sparkles_main.dds",
+		Color = ColorSequence.new(Color3.fromRGB(200, 245, 255)),
+		LightEmission = 1,
+		Size = seq({ { 0, 0.3 }, { 1, 0.9 } }),
+		Transparency = seq({ { 0, 0.2 }, { 1, 1 } }),
+		Lifetime = NumberRange.new(0.3, 0.7),
+		Speed = NumberRange.new(2, 6),
+		SpreadAngle = Vector2.new(30, 30),
+	})
+	-- the jet: a tall column of white water and steam (lifetime/acceleration give ~150 studs)
+	emitter(core, "Column", {
+		Color = ColorSequence.new(Color3.fromRGB(255, 255, 255), Color3.fromRGB(190, 230, 255)),
+		LightEmission = 0.25,
+		Size = seq({ { 0, r * 0.35 }, { 0.5, r * 0.8 }, { 1, r * 1.5 } }),
+		Transparency = seq({ { 0, 0.05 }, { 0.6, 0.35 }, { 1, 1 } }),
+		Lifetime = NumberRange.new(1.8, 2.4),
+		Speed = NumberRange.new(120, 155),
+		Acceleration = Vector3.new(0, -55, 0),
+		SpreadAngle = Vector2.new(4, 4),
+		RotSpeed = NumberRange.new(-60, 60),
+		Rotation = NumberRange.new(0, 360),
+	})
+	-- spray: droplets thrown out that rain back down around the basin
+	emitter(core, "Spray", {
+		Texture = "rbxasset://textures/particles/sparkles_main.dds",
+		Color = ColorSequence.new(Color3.fromRGB(210, 240, 255)),
+		LightEmission = 0.5,
+		Size = seq({ { 0, 0.8 }, { 1, 0.4 } }),
+		Transparency = seq({ { 0, 0 }, { 1, 0.6 } }),
+		Lifetime = NumberRange.new(1.5, 2.6),
+		Speed = NumberRange.new(55, 95),
+		Acceleration = Vector3.new(0, -110, 0),
+		SpreadAngle = Vector2.new(22, 22),
+	})
+
+	-- the jet itself: a solid water column + foamy crown, hidden until the client shoots them up
+	local jet = Instance.new("Part")
+	jet.Name = "Jet"
+	jet.Shape = Enum.PartType.Cylinder
+	jet.Size = Vector3.new(1, r * 0.7, r * 0.7)
+	jet.CFrame = CFrame.new(base) * CFrame.Angles(0, 0, math.rad(90))
+	jet.Color = Color3.fromRGB(225, 245, 255)
+	jet.Material = Enum.Material.SmoothPlastic
+	jet.Transparency = 1
+	plain(jet)
+	jet.Parent = col
+	local crown = Instance.new("Part")
+	crown.Name = "Crown"
+	crown.Shape = Enum.PartType.Ball
+	crown.Size = Vector3.new(r * 1.4, r * 1.4, r * 1.4)
+	crown.CFrame = CFrame.new(base)
+	crown.Color = Color3.fromRGB(245, 252, 255)
+	crown.Material = Enum.Material.SmoothPlastic
+	crown.Transparency = 1
+	plain(crown)
+	crown.Parent = col
+
+	-- sign: kids need to know what it does
 	local board = Instance.new("BillboardGui")
 	board.Name = "Sign"
-	board.Size = UDim2.fromOffset(200, 50)
-	board.StudsOffsetWorldSpace = Vector3.new(0, 9, 0)
-	board.MaxDistance = 140
+	board.Size = UDim2.fromOffset(220, 54)
+	board.StudsOffsetWorldSpace = Vector3.new(0, 10, 0)
+	board.MaxDistance = 120
 	board.AlwaysOnTop = false
-	board.Parent = emitterPart
+	board.Parent = vent
 	local title = Instance.new("TextLabel")
 	title.BackgroundTransparency = 1
 	title.Size = UDim2.new(1, 0, 0.6, 0)
 	title.Font = Enum.Font.FredokaOne
 	title.TextScaled = true
-	title.TextColor3 = Color3.fromRGB(180, 240, 255)
+	title.TextColor3 = Color3.fromRGB(150, 225, 255)
 	title.TextStrokeTransparency = 0.2
-	title.Text = "UPDRAFT"
+	title.Text = "GEYSER"
 	title.Parent = board
 	local sub = Instance.new("TextLabel")
 	sub.BackgroundTransparency = 1
@@ -119,7 +227,7 @@ local function buildUpdraft(parent: Instance, u: SkyCourse.Updraft)
 	sub.TextScaled = true
 	sub.TextColor3 = Color3.new(1, 1, 1)
 	sub.TextStrokeTransparency = 0.3
-	sub.Text = "Step in with a Wingsuit to fly!"
+	sub.Text = "Stand in it when it ERUPTS to fly!"
 	sub.Parent = board
 
 	col.Parent = parent
@@ -156,6 +264,31 @@ local function buildRing(parent: Instance, r: SkyCourse.Ring)
 	m.Parent = parent
 end
 
+-- Clear a small glade of plants around each geyser so the eruption can be seen from a distance
+-- (the Gate geyser stands in thick canopy forest). Only plant models: rocks and hazards stay.
+local PLANTS = { CanopyTree = true, Cycad = true, Fern = true, TreeFern = true, Flowers = true, GrassTuft = true }
+local function clearGlades(ups: { SkyCourse.Updraft })
+	local world = workspace:FindFirstChild("World")
+	if not world then
+		return
+	end
+	local doomed = {}
+	for _, d in world:GetDescendants() do
+		if d:IsA("Model") and PLANTS[d.Name] then
+			local p = d:GetPivot().Position
+			for _, u in ups do
+				if Vector3.new(p.X - u.Base.X, 0, p.Z - u.Base.Z).Magnitude < u.Radius * 2.6 + 6 then
+					table.insert(doomed, d)
+					break
+				end
+			end
+		end
+	end
+	for _, d in doomed do
+		d:Destroy()
+	end
+end
+
 local function build()
 	local old = workspace:FindFirstChild("SkyCourse")
 	if old then
@@ -165,8 +298,9 @@ local function build()
 	local folder = Instance.new("Model")
 	folder.Name = "SkyCourse"
 	folder.ModelStreamingMode = Enum.ModelStreamingMode.Persistent -- every client always has it
+	pcall(clearGlades, SkyCourse.Updrafts())
 	for _, u in SkyCourse.Updrafts() do
-		buildUpdraft(folder, u)
+		buildGeyser(folder, u)
 	end
 	for _, r in SkyCourse.Rings() do
 		ringById[r.Id] = r.CFrame

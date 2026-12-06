@@ -36,15 +36,21 @@ return {
 			MinSpeed = 32, MaxSpeed = 115,
 			DiveAccel = 70, -- speed gained per second while looking straight down
 			Drag = 0.35, -- pulls the speed back toward GlideSpeed
-			Description = "Jump off a cliff (or ride an updraft), then press Space mid-air to glide. Look down to dive, up to climb.",
+			Description = "Jump off a cliff (or ride an erupting geyser), then press Space mid-air to glide. Look down to dive, up to climb.",
 		},
 	},
 	-- Wingsuit sky course (v97). Updrafts: swirling wind columns (X/Z; the ground height is found by
 	-- raycast). Walk into one with a wingsuit and it throws you up high; glide through one and it lifts
 	-- you. Each updraft has a chain of sky rings flying off in Dir (degrees, 0 = -Z / north);
 	-- every ring pays RingReward once per RingCooldown seconds.
+	-- v98: the launch points are GEYSERS. Each one charges up (pool glows brighter and brighter,
+	-- bubbles, rumbling), then ERUPTS (anyone standing on it is blasted into the sky), then rests.
+	-- The hot steam above a geyser still lifts a gliding wingsuit. Every geyser runs the same cycle,
+	-- shifted by GeyserStagger seconds per geyser so they don't all go off together.
 	SkyCourse = {
-		LaunchSpeed = 200, -- upward speed when you step into an updraft on the ground
+		Geyser = { Charge = 7, Erupt = 3.5, Rest = 4.5 }, -- seconds (one full cycle = 15 s)
+		GeyserStagger = 3.7,
+		LaunchSpeed = 200, -- upward speed when a geyser erupts under you
 		LiftSpeed = 34, -- upward push while gliding inside one
 		Height = 260, -- how tall the column is
 		RingRadius = 11,
@@ -53,14 +59,14 @@ return {
 		RingsPerChain = 4,
 		RingSpacing = 70,
 		Updrafts = {
-			{ Id = "Gate", Pos = Vector2.new(-60, 700), Radius = 12, Dir = 0 }, -- just outside the outpost gate
-			{ Id = "Canopy", Pos = Vector2.new(-60, 300), Radius = 12, Dir = 90 }, -- east (the Gate chain already runs down this line)
-			{ Id = "Caldera", Pos = Vector2.new(40, -720), Radius = 16, Dir = 160 }, -- volcanic heat
-			{ Id = "EmberFalls", Pos = Vector2.new(-190, -700), Radius = 14, Dir = 120 },
-			{ Id = "NestingCliffs", Pos = Vector2.new(-760, -520), Radius = 14, Dir = 60 },
-			{ Id = "RedMesa", Pos = Vector2.new(-450, -560), Radius = 14, Dir = 20 },
-			{ Id = "Chimney", Pos = Vector2.new(760, 430), Radius = 14, Dir = 250 }, -- methane chimney
-			{ Id = "Riverbend", Pos = Vector2.new(-500, 330), Radius = 12, Dir = 90 },
+			{ Id = "Gate", Pos = Vector2.new(-60, 700), Radius = 9, Dir = 0 }, -- just outside the outpost gate
+			{ Id = "Canopy", Pos = Vector2.new(-60, 300), Radius = 9, Dir = 90 }, -- east (the Gate chain already runs down this line)
+			{ Id = "Caldera", Pos = Vector2.new(40, -720), Radius = 12, Dir = 160 }, -- volcanic heat
+			{ Id = "EmberFalls", Pos = Vector2.new(-190, -700), Radius = 10, Dir = 120 },
+			{ Id = "NestingCliffs", Pos = Vector2.new(-760, -520), Radius = 10, Dir = 60 },
+			{ Id = "RedMesa", Pos = Vector2.new(-450, -560), Radius = 10, Dir = 20 },
+			{ Id = "Chimney", Pos = Vector2.new(760, 430), Radius = 10, Dir = 250 }, -- methane chimney
+			{ Id = "Riverbend", Pos = Vector2.new(-500, 330), Radius = 9, Dir = 90 },
 		},
 	},
 	Paints = {

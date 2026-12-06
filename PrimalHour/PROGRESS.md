@@ -590,3 +590,17 @@ Tune it in `Config/Biomes.luau → Look`.
   - Each step adds extra Ultimate charge (`StreakUltBonus` 0.04 x (streak - 1), up to 0.16).
   - The killer gets ItemFx "KillStreak": a slam-in banner ("2 DINOS IN A ROW · ULTIMATE BOOST!"), a rising-pitch sound (`Streak`, plus the `StreakBig` brass sting from MEGA up), an FOV kick, a shake, and a colour flash from TRIPLE up.
 - Tested in a Studio playtest: sky course, ring payouts, the DOUBLE KILL banner, normal (12) and crit (24, orange, CRITICAL!) numbers. No script errors.
+## v98: Geysers replace the updrafts
+
+- The wind-column updrafts are now **geysers** (same 8 places, `Config.Vehicles.SkyCourse`, smaller radius 9 to 12).
+  - Look: a ring of basalt rocks (not solid) on a pale limestone crust with an orange rim, a glowing pool, a point light, steam, bubbles, a water-jet particle column, spray, a solid water "Jet" cylinder and a foam "Crown". Sign: "GEYSER / Stand in it when it ERUPTS to fly!".
+  - `SkyCourseService.clearGlades` removes plant models (CanopyTree, Cycad, Fern, TreeFern, Flowers, GrassTuft) within about 2.6 x radius at server start, so eruptions can be seen. (The Gate geyser stood in thick forest.)
+- **Cycle** (`SkyCourse.GeyserPhase`, pure maths on server time, so everyone sees the same thing with no network). `Geyser` = Charge 7 s, Erupt 3.5 s, Rest 4.5 s, each geyser shifted by `GeyserStagger` 3.7 s.
+  - **Charge**: the pool goes deep blue -> bright cyan -> white, and the glow pulses faster and harder. Steam and bubbles build and a deep rumble plays (`Audio.Fx.GeyserRumble`). In the last 20% it sputters small spurts.
+  - **Erupt**: the jet shoots up to 120 studs, wobbles and bounces, then the top falls back in the last quarter. Particles and spray rain down, with a roar, hiss and splash (`GeyserErupt` / `GeyserHiss` / `GeyserSplash`), and the camera shakes within 80 studs.
+  - **Rest**: calms down.
+  - Animated by the new client `GeyserController` (30 Hz, within 650 studs; sounds within 260).
+- **Launch** (`VehicleController.checkLaunch`): anyone standing in a geyser while it erupts is blasted up (LaunchSpeed 200, about 110 studs; there's no fall damage).
+  - With a wingsuit, the suit still opens by itself near the top, and the hot air above a geyser still lifts gliders.
+  - Without a wingsuit, a one-time tip says to get one at the Garage.
+- Tested in a Studio playtest: phases in order, launch without a wingsuit to +110 studs, a 113-stud jet during the eruption, no plants left near the Gate geyser. No script errors.

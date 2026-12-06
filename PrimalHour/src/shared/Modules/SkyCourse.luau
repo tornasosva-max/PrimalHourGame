@@ -10,7 +10,7 @@ local SkyCourse = {}
 
 local Course = Vehicles.SkyCourse
 
-export type Updraft = { Id: string, Base: Vector3, Radius: number, Top: number }
+export type Updraft = { Id: string, Base: Vector3, Radius: number, Top: number, Offset: number }
 export type Ring = { Id: string, CFrame: CFrame, Radius: number }
 
 local cachedUpdrafts: { Updraft }? = nil
@@ -40,12 +40,25 @@ function SkyCourse.Updrafts(): { Updraft }
 		return cachedUpdrafts
 	end
 	local out = {}
-	for _, u in Course.Updrafts do
+	for i, u in Course.Updrafts do
 		local y = SkyCourse.GroundY(u.Pos.X, u.Pos.Y)
-		table.insert(out, { Id = u.Id, Base = Vector3.new(u.Pos.X, y, u.Pos.Y), Radius = u.Radius, Top = y + Course.Height })
+		table.insert(out, { Id = u.Id, Base = Vector3.new(u.Pos.X, y, u.Pos.Y), Radius = u.Radius, Top = y + Course.Height, Offset = i * Course.GeyserStagger })
 	end
 	cachedUpdrafts = out
 	return out
+end
+
+-- Where a geyser is in its cycle at server time `now`: "Charge" | "Erupt" | "Rest", and how far
+-- through that phase (0..1). Server and clients agree because it's pure maths on server time.
+function SkyCourse.GeyserPhase(offset: number, now: number): (string, number)
+	local g = Course.Geyser
+	local t = (now + offset) % (g.Charge + g.Erupt + g.Rest)
+	if t < g.Charge then
+		return "Charge", t / g.Charge
+	elseif t < g.Charge + g.Erupt then
+		return "Erupt", (t - g.Charge) / g.Erupt
+	end
+	return "Rest", (t - g.Charge - g.Erupt) / g.Rest
 end
 
 -- Rings fly off each updraft in a gentle downhill line so a glide from the top threads them all.

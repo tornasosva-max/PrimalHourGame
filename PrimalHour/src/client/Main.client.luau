@@ -33,6 +33,7 @@ local ORDER = {
 	Controllers.PlayerPoseController,
 	Controllers.DinoClient,
 	Controllers.VehicleController,
+	Controllers.GeyserController,
 	Controllers.UltimateController,
 	Controllers.DinoModeController,
 	Controllers.BossFx,

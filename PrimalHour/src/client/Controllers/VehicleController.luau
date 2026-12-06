@@ -395,23 +395,39 @@ local function checkRings(root: BasePart)
 	end
 end
 
--- Walking into an updraft with a wingsuit throws you up into the sky.
+-- Standing in a geyser when it ERUPTS blasts you into the sky (anyone; there's no fall damage).
+-- With a wingsuit it then opens by itself near the top of the climb.
+local SkyCourseModule = require(ReplicatedStorage.Shared.Modules.SkyCourse)
+local geyserTips: { [string]: boolean } = {}
 local function checkLaunch(root: BasePart, hum: Humanoid)
-	if gliding or not ownsWingsuit() or hum.SeatPart or os.clock() - lastLaunch < 2 then
+	if gliding or hum.SeatPart or os.clock() - lastLaunch < 2 then
 		return
 	end
 	local u = updraftAt(root.Position)
-	if u and root.Position.Y < u.Position.Y + 12 then
-		lastLaunch = os.clock()
-		autoOpenPending = true
-		local v = root.AssemblyLinearVelocity
-		root.AssemblyLinearVelocity = Vector3.new(v.X * 0.3, Course.LaunchSpeed, v.Z * 0.3)
-		local Sfx = require(Controllers.SfxController)
-		Sfx.Fx("UltRush", root, 1, 0.7, 80)
-		Sfx.Fx("SmokeHiss", root, 0.8, 0.6, 80)
-		CameraController.FovPunch(12)
+	if not u or root.Position.Y > u.Position.Y + 12 then
+		return
+	end
+	local phase = SkyCourseModule.GeyserPhase(u:GetAttribute("CycleOffset") or 0, workspace:GetServerTimeNow())
+	if phase ~= "Erupt" then
+		return
+	end
+	lastLaunch = os.clock()
+	local suit = ownsWingsuit()
+	autoOpenPending = suit
+	local v = root.AssemblyLinearVelocity
+	root.AssemblyLinearVelocity = Vector3.new(v.X * 0.3, Course.LaunchSpeed, v.Z * 0.3)
+	hum:ChangeState(Enum.HumanoidStateType.Freefall)
+	local Sfx = require(Controllers.SfxController)
+	Sfx.Fx("UltRush", root, 1, 0.7, 80)
+	Sfx.Fx("Splash", root, 0.8, 0.7, 80)
+	CameraController.FovPunch(14)
+	local tip = if suit
+		then "WHOOSH! Your wingsuit opens at the top. Fly through the glowing rings!"
+		else "WHOOSH! Get a Wingsuit at the Garage to glide from up here!"
+	if not geyserTips[tip] then
+		geyserTips[tip] = true
 		pcall(function()
-			require(Controllers.Parent.UI.NotifyUI).Toast("WHOOSH! Your wingsuit opens at the top. Fly through the glowing rings!", "Info")
+			require(Controllers.Parent.UI.NotifyUI).Toast(tip, "Info")
 		end)
 	end
 end

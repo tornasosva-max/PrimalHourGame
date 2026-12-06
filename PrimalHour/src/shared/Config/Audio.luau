@@ -191,6 +191,12 @@ local Audio = {
 		UltReady = { Id = "72113358333237", Pitch = 1.1, Volume = 0.45 }, -- the meter just filled up
 		LevelUpFanfare = { Id = "9047102381", Volume = 0.55 }, -- APM "Game Day Warrior Sting 1"
 
+		-- v98 geysers (3D, at the pool)
+		GeyserRumble = { Id = "9116799448", Pitch = 0.45, Volume = 0.7, MaxSeconds = 7 }, -- deep groan while it charges
+		GeyserErupt = { Id = "9120009360", Pitch = 0.55, Volume = 1, MaxSeconds = 3.5 }, -- roaring blast of steam
+		GeyserSplash = { Id = "9119481921", Pitch = 0.8, Volume = 0.9, MaxSeconds = 3 }, -- water crashing back down
+		GeyserHiss = { Id = "9116496074", Pitch = 0.6, Volume = 0.7, MaxSeconds = 3 },
+
 		-- v97 hit feedback
 		Crit = { Id = "79130903404606", Pitch = 1.35, Volume = 0.55, MaxSeconds = 0.7 }, -- sparkle "ding" on a weak-point hit
 		CritPunch = { Id = "9116546593", Pitch = 1.8, Volume = 0.3, MaxSeconds = 0.35 }, -- metallic thunk under it
