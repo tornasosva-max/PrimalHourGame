@@ -182,6 +182,24 @@ function MovementController.Init()
 	end
 	player.CharacterAdded:Connect(onCharacter)
 	RunService.Heartbeat:Connect(update)
+
+	-- Reset Character (Roblox menu): our characters can't use the normal "Health = 0" death (the
+	-- Dead state is off for the downed system), so the server does the reset instead.
+	local resetEvent = Instance.new("BindableEvent")
+	resetEvent.Event:Connect(function()
+		require(ReplicatedStorage.Shared.Modules.Net).Get("ResetCharacter"):FireServer()
+	end)
+	task.spawn(function()
+		local StarterGui = game:GetService("StarterGui")
+		for _ = 1, 30 do
+			if pcall(function()
+				StarterGui:SetCore("ResetButtonCallback", resetEvent)
+			end) then
+				return
+			end
+			task.wait(1)
+		end
+	end)
 end
 
 return MovementController

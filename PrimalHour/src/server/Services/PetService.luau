@@ -40,7 +40,7 @@ end
 
 local function refreshCompanion(player: Player)
 	local root = rootOf(player)
-	if player:GetAttribute("ActiveClass") ~= "Beastmaster" or not root then
+	if player:GetAttribute("ActiveClass") ~= "Beastmaster" or not root or (player.Character and player.Character:GetAttribute("IsDino")) then
 		despawnCompanion(player)
 		return
 	end
@@ -137,6 +137,17 @@ function PetService.AlphaRoar(player: Player, duration: number, scale: number, d
 	return true
 end
 
+-- Dino Mode: send away every pet the player had as a Ranger (class companion + tamed dinos).
+function PetService.DismissAll(player: Player)
+	despawnCompanion(player)
+	for _, m in temps[player] or {} do
+		if m.Parent then
+			DinoService.Despawn(m)
+		end
+	end
+	temps[player] = {}
+end
+
 function PetService.Init()
 	ClassService.Changed:Connect(function(player)
 		task.defer(refreshCompanion, player)
@@ -167,7 +178,7 @@ function PetService.Init()
 			task.wait(5)
 			for _, player in Players:GetPlayers() do
 				local pet = companions[player]
-				if not pet or not pet.Parent or player:GetAttribute("ActiveClass") ~= "Beastmaster" then
+				if not pet or not pet.Parent or player:GetAttribute("ActiveClass") ~= "Beastmaster" or (player.Character and player.Character:GetAttribute("IsDino")) then
 					refreshCompanion(player)
 				elseif not pet:GetAttribute("PetDamageMult") then
 					refreshCompanion(player) -- level-based damage / calf upgrade

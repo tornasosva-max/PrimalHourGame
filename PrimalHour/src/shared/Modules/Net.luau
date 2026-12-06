@@ -25,6 +25,7 @@ local DEFINITIONS = {
 	Feed = "Event", -- server -> all: kill/capture feed { Text, Color? }
 	PlayerDied = "Event", -- server -> client: (killerSpecies?, respawnSeconds)
 	GiveUp = "Event", -- client -> server: skip the bleed-out timer while downed
+	ResetCharacter = "Event", -- client -> server: the Roblox menu's Reset Character button
 	-- Combat
 	EquipSlot = "Event", -- c->s (slot 1..5)
 	Fire = "Event", -- c->s (origin, direction, seed, charge)

@@ -40,6 +40,7 @@ type Tally = { Hits: number, Damage: number, Healed: number }
 type Session = {
 	Species: string, Hunger: number, Cooldowns: { [number]: number }, ShellUntil: number, Downed: { [Player]: boolean },
 	Side: string, SideAt: number, DamageMult: number, Tally: Tally?, BiteCount: number?,
+	Character: Model?,
 }
 local sessions: { [Player]: Session } = {}
 local deathCooldown: { [Player]: number } = {}
@@ -405,8 +406,20 @@ local function transform(player: Player, species: string)
 	if side ~= "Good" and side ~= "Bad" then
 		side = DinoMode.DefaultSide
 	end
-	local s: Session = { Species = species, Hunger = 100, Cooldowns = {}, ShellUntil = 0, Downed = {}, Side = side, SideAt = 0, DamageMult = 1 }
+	local s: Session = { Species = species, Hunger = 100, Cooldowns = {}, ShellUntil = 0, Downed = {}, Side = side, SideAt = 0, DamageMult = 1, Character = character }
 	sessions[player] = s
+	-- whatever ends this body (death, reset, falling out of the world, leaving) ends the dino:
+	-- you come back as a plain Ranger and the death cooldown starts
+	character.AncestryChanged:Connect(function(_, parent)
+		if parent == nil and sessions[player] == s then
+			DinoModeService.EndSession(player, true)
+		end
+	end)
+	-- no pets while you're a dino (class companion, tamed dinos and nursery pets all go home)
+	PetService.DismissAll(player)
+	pcall(function()
+		require(Services.NurseryService).Refresh(player)
+	end)
 	player:SetAttribute("DinoSpecies", species)
 	player:SetAttribute("Hunger", 100)
 	applySide(player, s)
@@ -414,7 +427,9 @@ local function transform(player: Player, species: string)
 	return true
 end
 
-function DinoModeService.Revert(player: Player, died: boolean?)
+-- Forget the dino session (attributes + cooldown) without touching the character.
+-- died = true: full death cooldown; false: the short cooldown for turning back on purpose.
+function DinoModeService.EndSession(player: Player, died: boolean?)
 	if not sessions[player] then
 		return
 	end
@@ -422,9 +437,16 @@ function DinoModeService.Revert(player: Player, died: boolean?)
 	for _, a in { "DinoSpecies", "Hunger", "DinoSide", "DinoLevel", "DinoXP", "DinoXPNeed", "DinoPoints" } do
 		player:SetAttribute(a, nil)
 	end
-	if died then
-		deathCooldown[player] = os.clock() + DinoMode.Cooldown
+	local cd = if died then DinoMode.Cooldown else (DinoMode.RevertCooldown or 20)
+	deathCooldown[player] = math.max(deathCooldown[player] or 0, os.clock() + cd)
+	player:SetAttribute("DinoCooldownUntil", workspace:GetServerTimeNow() + cd)
+end
+
+function DinoModeService.Revert(player: Player, died: boolean?)
+	if not sessions[player] then
+		return
 	end
+	DinoModeService.EndSession(player, died)
 	player:LoadCharacter() -- back to the outpost as a Ranger
 end
 
@@ -964,7 +986,7 @@ function DinoModeService.Init()
 				return result(false, "You're not a dino.")
 			end
 			DinoModeService.Revert(player, false)
-			return result(true, "Serum flushed. Welcome back, Ranger.")
+			return result(true, `Serum flushed. Welcome back, Ranger. You can inject again in {DinoMode.RevertCooldown or 20} s.`)
 		end
 		if action == "SetSide" then
 			return setSide(player, species)
@@ -1063,6 +1085,23 @@ function DinoModeService.Init()
 		sessions[player] = nil
 		deathCooldown[player] = nil
 	end)
+	-- safety net: a fresh character is always a Ranger, never a leftover dino session
+	Players.PlayerAdded:Connect(function(player)
+		player.CharacterAdded:Connect(function(character)
+			local s = sessions[player]
+			if s and s.Character ~= character then
+				DinoModeService.EndSession(player, true)
+			end
+		end)
+	end)
+	for _, player in Players:GetPlayers() do
+		player.CharacterAdded:Connect(function(character)
+			local s = sessions[player]
+			if s and s.Character ~= character then
+				DinoModeService.EndSession(player, true)
+			end
+		end)
+	end
 end
 
 return DinoModeService

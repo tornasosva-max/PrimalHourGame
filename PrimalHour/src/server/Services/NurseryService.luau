@@ -353,6 +353,11 @@ local function refreshDot(player: Player)
 	player:SetAttribute("NurseryDot", ready)
 end
 
+-- Re-check which nursery pets should be out right now (e.g. right after turning into a dino).
+function NurseryService.Refresh(player: Player)
+	pcall(sync, player)
+end
+
 function NurseryService.Publish(player: Player)
 	dirty[player] = nil
 	DataService.Replicate(player, "Nursery")

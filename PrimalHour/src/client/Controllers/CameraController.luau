@@ -25,6 +25,7 @@ local camera = workspace.CurrentCamera
 
 local CameraController = {}
 CameraController.ExtraFov = 0 -- added to the profile FOV (eased); the wingsuit sets this while gliding
+CameraController.DinoScale = 1 -- Dino Mode: bigger dinos push the camera further out (DinoModeController)
 
 local fovPunch = 0
 -- A quick FOV kick that springs back (Ultimates, level up).
@@ -173,7 +174,7 @@ local function update(dt: number)
 
 	-- Follow pivot (spring-damped; snaps on respawn/teleport)
 	if root then
-		local targetPivot = root.Position + Vector3.new(0, profile.PivotHeight, 0)
+		local targetPivot = root.Position + Vector3.new(0, profile.PivotHeight * (if State.DinoMode then CameraController.DinoScale else 1), 0)
 		if not pivot or (pivot - targetPivot).Magnitude > 40 then
 			pivot = targetPivot
 		else
@@ -187,6 +188,9 @@ local function update(dt: number)
 	-- Shoulder / aim offset blend
 	local side = State.ShoulderRight and 1 or -1
 	local baseOffset = State.Aiming and profile.AimOffset or profile.Offset
+	if State.DinoMode then
+		baseOffset *= CameraController.DinoScale
+	end
 	local targetOffset = Vector3.new(baseOffset.X * side, baseOffset.Y, baseOffset.Z)
 	offset = offset:Lerp(targetOffset, alpha(Cfg.OffsetK, dt))
 

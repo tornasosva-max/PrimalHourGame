@@ -90,6 +90,16 @@ local function down(player: Player)
 	if not character or not humanoid or downedAt[player] or character:GetAttribute("Dead") then
 		return
 	end
+	if character:GetAttribute("IsDino") then
+		-- a dino whose body hits 0 HP (reset, fall, anything) just dies and comes back as a Ranger
+		local DinoModeService = require(script.Parent.DinoModeService)
+		if DinoModeService.IsDino(player) then
+			DinoModeService.Revert(player, true)
+		else
+			DownedService.Kill(player)
+		end
+		return
+	end
 	for _, check in DownedService.AutoReviveChecks do
 		if check(player) then
 			humanoid.Health = humanoid.MaxHealth * Cfg.ReviveHealthFraction
@@ -183,6 +193,27 @@ function DownedService.Init()
 	Net.OnServerEvent("GiveUp", 1, 2, function(player)
 		if downedAt[player] then
 			DownedService.Kill(player)
+		end
+	end)
+	-- Reset Character (Roblox menu). Rangers die and respawn at the outpost; dinos die and come
+	-- back as a Ranger (the normal dino death cooldown applies).
+	local lastReset: { [Player]: number } = {}
+	Net.OnServerEvent("ResetCharacter", 1, 2, function(player)
+		if os.clock() - (lastReset[player] or 0) < 3 then
+			return
+		end
+		lastReset[player] = os.clock()
+		local DinoModeService = require(script.Parent.DinoModeService)
+		if DinoModeService.IsDino(player) then
+			Net.Get("PlayerDied"):FireClient(player, nil, 3)
+			DinoModeService.Revert(player, true)
+			return
+		end
+		local character = player.Character
+		if character and not character:GetAttribute("Dead") then
+			DownedService.Kill(player)
+		elseif not character then
+			player:LoadCharacter()
 		end
 	end)
 end

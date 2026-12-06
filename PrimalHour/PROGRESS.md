@@ -631,3 +631,26 @@ Tune it in `Config/Biomes.luau → Look`.
 - **Friends**: +25% Credits per friend in the server (max +50%), "your friend is here" toasts for
   both, a rescue reward for reviving someone (x2.5 for a friend), INVITE FRIENDS button in Quests.
 - Debug: DebugCommand "NurseryRush" {PetXP?} finishes eggs, makes pets hungry and the crate ready.
+## v100 - Reset Character, Turn Human, dino flight, dino camera, dino death fixes
+- **Reset Character works.** Our humanoids have the Dead state off (downed system), so Roblox's reset
+  only set HP to 0. MovementController now sets StarterGui ResetButtonCallback -> remote
+  "ResetCharacter" -> DownedService: Rangers die (death screen) and respawn at the outpost; dinos die
+  and come back as a Ranger (normal 180 s dino cooldown). Rate limited to one per 3 s.
+- **TURN HUMAN**: key H or the button on top of the dino panel (under it on phones). Calls
+  DinoMode "Revert"; back to the outpost as a Ranger, then DinoMode.RevertCooldown (20 s) before
+  you can inject again.
+- **Dino death never leaves you "already a dino"**: DinoModeService.EndSession clears the session
+  whenever the dino's character goes away (death, reset, void, LoadCharacter) and on any new
+  character; DownedService sends a dino whose humanoid hits 0 HP to Revert instead of "downed".
+  Player attribute DinoCooldownUntil (server time) shows when you can inject again.
+- **No pets as a dino**: on transform PetService.DismissAll (Beastmaster companion + tamed dinos)
+  and NurseryService.Refresh (nursery pets go home); the companion stays away while IsDino. They
+  come back with your Ranger body. (The dino's own Pack Call minions still work.)
+- **Flying dinos (Pteranodon, Cinderwing) rewritten**: PlatformStand + LinearVelocity +
+  AlignOrientation. WASD flies level relative to the camera (look clearly up/down + W to
+  climb/dive), Space up, Ctrl down, Shift faster, let go = hover, banking into turns. Hold Ctrl near
+  the ground to land (otherwise you skim it), or press Flight again. Flyers also take off with a
+  second Space while in the air. Input comes from Humanoid.MoveDirection (this game has no
+  PlayerModule), so keyboard / gamepad / touch all work.
+- **Dino camera zoomed out**: DinoLarge/DinoSmall offsets raised, plus CameraController.DinoScale
+  (big dinos up to 2x further, x1.25 while flying), pivot height scales too.

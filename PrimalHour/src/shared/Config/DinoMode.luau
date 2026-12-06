@@ -118,6 +118,7 @@ return {
 	CreditsPerDamage = 0.5,
 	DownBonus = 60, -- Credits per Ranger downed (x danger order)
 	KillReward = 2, -- Rangers earn species payout x this for killing a dino player
-	Cooldown = 180, -- seconds after dying before you can inject again
+	Cooldown = 180, -- seconds after dying (or resetting) before you can inject again
+	RevertCooldown = 20, -- seconds after turning back into a Ranger on purpose (TURN HUMAN / H)
 	Cap = { Base = 1, PerPlayers = 4, NightBonus = 1 }, -- max dino players = Base + floor(players / PerPlayers) (+1 at night)
 }

@@ -28,7 +28,28 @@ local DinoModeController = {}
 local cooldowns: { [number]: number } = {}
 local flying = false
 local flyMover: LinearVelocity? = nil
+local flyAlign: AlignOrientation? = nil
+local flyVelocity = Vector3.zero -- eased, so flight feels like gliding instead of snapping
 local hud = {} :: any
+
+-- WASD / thumbstick as (x = right, z = back) relative to the camera. Read from the Humanoid's
+-- MoveDirection (the movement scripts keep feeding it while we fly), so keyboard, gamepad and the
+-- touch stick all work the same.
+local function moveVector(): Vector3
+	local c = player.Character
+	local hum = c and c:FindFirstChildOfClass("Humanoid")
+	if not hum then
+		return Vector3.zero
+	end
+	local md = hum.MoveDirection
+	local cam = workspace.CurrentCamera.CFrame
+	local flatLook = Vector3.new(cam.LookVector.X, 0, cam.LookVector.Z)
+	local flatRight = Vector3.new(cam.RightVector.X, 0, cam.RightVector.Z)
+	if flatLook.Magnitude < 0.01 or md.Magnitude < 0.05 then
+		return Vector3.zero
+	end
+	return Vector3.new(md:Dot(flatRight.Unit), 0, -md:Dot(flatLook.Unit))
+end
 
 local function character()
 	return player.Character
@@ -90,6 +111,10 @@ end
 
 local function stopFlight()
 	flying = false
+	if flyAlign then
+		flyAlign:Destroy()
+		flyAlign = nil
+	end
 	if flyMover then
 		local a = flyMover.Attachment0
 		flyMover:Destroy()
@@ -98,23 +123,118 @@ local function stopFlight()
 		end
 		flyMover = nil
 	end
+	local c = character()
+	local hum = c and c:FindFirstChildOfClass("Humanoid")
+	if hum then
+		hum.PlatformStand = false
+		hum.AutoRotate = true
+		hum:ChangeState(Enum.HumanoidStateType.Freefall)
+	end
 end
 
+-- Flying: the Humanoid stops walking (PlatformStand) and we drive the body ourselves.
+--   W/A/S/D (or the stick) fly level; look clearly up + W = climb, look down + W = dive
+--   Space = straight up, Ctrl = straight down, Shift = fly faster. Let go = hover.
+--   Flyers also take off by pressing Space again while in the air (double jump).
+--   Hold Ctrl (DOWN) near the ground to land, or press the Flight ability again to drop.
 local function startFlight()
 	local r = rootPart()
-	if not r then
+	local c = character()
+	local hum = c and c:FindFirstChildOfClass("Humanoid")
+	if not r or not hum then
 		return
 	end
+	stopFlight()
 	flying = true
+	hum.PlatformStand = true
+	hum.AutoRotate = false
 	local att = Instance.new("Attachment")
+	att.Name = "PH_FlyAttachment"
 	att.Parent = r
 	local lv = Instance.new("LinearVelocity")
 	lv.Attachment0 = att
-	lv.MaxForce = 1e7
+	lv.MaxForce = math.huge
 	lv.RelativeTo = Enum.ActuatorRelativeTo.World
+	lv.VectorVelocity = Vector3.new(0, 35, 0)
 	lv.Parent = r
 	flyMover = lv
-	impulse(Vector3.new(0, 40, 0))
+	local align = Instance.new("AlignOrientation")
+	align.Mode = Enum.OrientationAlignmentMode.OneAttachment
+	align.Attachment0 = att
+	align.MaxTorque = math.huge
+	align.Responsiveness = 18
+	align.CFrame = r.CFrame
+	align.Parent = r
+	flyAlign = align
+	flyVelocity = Vector3.new(0, 35, 0) -- a hop into the air on take-off
+end
+
+local landParams = RaycastParams.new()
+landParams.FilterType = Enum.RaycastFilterType.Exclude
+
+local function stepFlight(dt: number)
+	local r = rootPart()
+	local c = character()
+	if not r or not c or not flyMover then
+		return
+	end
+	local cam = workspace.CurrentCamera.CFrame
+	local mv = moveVector()
+	-- level flight by default; you only climb / dive when you clearly look up or down
+	local flatLook = Vector3.new(cam.LookVector.X, 0, cam.LookVector.Z).Unit
+	local flatRight = Vector3.new(cam.RightVector.X, 0, cam.RightVector.Z).Unit
+	local dir = flatRight * mv.X - flatLook * mv.Z
+	if dir.Magnitude > 1 then
+		dir = dir.Unit
+	end
+	local lookY = cam.LookVector.Y
+	local pitchClimb = if math.abs(lookY) > 0.3 then (lookY - math.sign(lookY) * 0.3) / 0.7 else 0
+	local fast = UserInputService:IsKeyDown(Enum.KeyCode.LeftShift) or State.Sprinting
+	local speed = math.clamp(((c:GetAttribute("DinoRun") or 40) * 1.25), 45, 90) * (if fast then 1.6 else 1)
+	local vertical = 0
+	local goingDown = false
+	if UserInputService:IsKeyDown(Enum.KeyCode.Space) or UserInputService:IsKeyDown(Enum.KeyCode.ButtonA) or State.MobileUp then
+		vertical = 30
+	elseif UserInputService:IsKeyDown(Enum.KeyCode.LeftControl) or UserInputService:IsKeyDown(Enum.KeyCode.ButtonL1) or State.MobileDown then
+		vertical = -34
+		goingDown = true
+	end
+	-- moving forward while looking up / down climbs / dives
+	local forward = -mv.Z
+	vertical += forward * pitchClimb * speed * 0.8
+	local want = dir * speed + Vector3.new(0, vertical, 0)
+	-- a gentle bob while hovering so it looks alive
+	if want.Magnitude < 1 then
+		want = Vector3.new(0, math.sin(os.clock() * 2) * 1.5, 0)
+	end
+	flyVelocity = flyVelocity:Lerp(want, 1 - math.exp(-4 * dt))
+	-- don't fly into the sky forever
+	if r.Position.Y > 700 and flyVelocity.Y > 0 then
+		flyVelocity = Vector3.new(flyVelocity.X, 0, flyVelocity.Z)
+	end
+	flyMover.VectorVelocity = flyVelocity
+	-- face where you're flying (or where the camera looks when hovering), banking into turns
+	local flat = Vector3.new(flyVelocity.X, 0, flyVelocity.Z)
+	local face = if flat.Magnitude > 4 then flat.Unit else Vector3.new(cam.LookVector.X, 0, cam.LookVector.Z).Unit
+	local pitchTilt = math.clamp(-flyVelocity.Y / 120, -0.35, 0.35)
+	local bank = math.clamp(-mv.X * 0.35, -0.35, 0.35)
+	if flyAlign then
+		flyAlign.CFrame = CFrame.lookAt(Vector3.zero, face) * CFrame.Angles(pitchTilt, 0, bank)
+	end
+	-- near the ground: holding DOWN lands you; otherwise you skim over it instead of crashing
+	if flyVelocity.Y < 0 then
+		landParams.FilterDescendantsInstances = { c }
+		local hum = c:FindFirstChildOfClass("Humanoid")
+		local reach = (if hum then hum.HipHeight else 3) + r.Size.Y / 2 + 3
+		if workspace:Raycast(r.Position, Vector3.new(0, -reach, 0), landParams) then
+			if goingDown then
+				stopFlight()
+				return
+			end
+			flyVelocity = Vector3.new(flyVelocity.X, 0, flyVelocity.Z)
+			flyMover.VectorVelocity = flyVelocity
+		end
+	end
 end
 
 local function onMove(data)
@@ -272,6 +392,24 @@ local function buildHud()
 		local label = UIKit.Label({ Text = "", TextSize = 12, Position = UDim2.fromOffset(8, 0), Size = UDim2.new(1, -16, 1, 0), ZIndex = 3, Parent = row })
 		hud.rows[i] = { Frame = row, Cd = cd, Label = label }
 	end
+	-- TURN HUMAN button sitting on top of the panel
+	local human = Instance.new("TextButton")
+	human.Name = "TurnHuman"
+	human.Text = "TURN HUMAN  [H]"
+	human.FontFace = Theme.Display
+	human.TextSize = 13
+	human.TextColor3 = Color3.fromRGB(30, 24, 16)
+	human.BackgroundColor3 = Color3.fromRGB(235, 225, 200)
+	human.AnchorPoint = Vector2.new(1, 1)
+	human.Position = UDim2.new(1, 0, 0, -6)
+	human.Size = UDim2.fromOffset(150, 28)
+	human.Parent = panel
+	UIKit.Corner(human, 7)
+	UIKit.Stroke(human, Color3.new(0, 0, 0), 1.5, 0.3)
+	human.Activated:Connect(function()
+		DinoModeController.TurnHuman()
+	end)
+	hud.human = human
 	hud.footer = UIKit.Label({ Text = "", FontFace = Theme.Mono, TextSize = 11, TextXAlignment = Enum.TextXAlignment.Center, Position = UDim2.fromOffset(12, 232), Size = UDim2.new(1, -24, 0, 18), Parent = panel })
 
 	-- hit feedback under the crosshair
@@ -302,6 +440,10 @@ local function updateHud()
 	hud.level.Text = `LV {player:GetAttribute("DinoLevel") or 1}`
 	hud.chip.BackgroundColor3 = sideCfg.Color:Lerp(Color3.new(0, 0, 0), 0.55)
 	local mobile = require(Controllers.Device).IsMobile()
+	hud.human.Text = if mobile then "TURN HUMAN" else "TURN HUMAN  [H]"
+	-- phones: the panel sits at the top-left, so the button goes underneath it
+	hud.human.AnchorPoint = if mobile then Vector2.new(0, 0) else Vector2.new(1, 1)
+	hud.human.Position = if mobile then UDim2.new(0, 0, 1, 6) else UDim2.new(1, 0, 0, -6)
 	local sideKey = if mobile then "SIDE button:" else "[G]"
 	hud.chipText.Text = if side == "Good" then `GUARDIAN · protects Rangers   {sideKey} go Rogue` else `ROGUE · hunts Rangers   {sideKey} go Guardian`
 	hud.chipText.TextColor3 = sideCfg.Color:Lerp(Color3.new(1, 1, 1), 0.5)
@@ -401,6 +543,20 @@ function DinoModeController.ToggleSide()
 	sideBusy = false
 end
 
+-- Turn back into a Ranger (key H, or the TURN HUMAN button on the dino panel).
+local reverting = false
+function DinoModeController.TurnHuman()
+	if reverting or not species() then
+		return
+	end
+	reverting = true
+	stopFlight()
+	require(Controllers.Parent.UI.ShopKit).Invoke("DinoMode", "Revert")
+	task.delay(1, function()
+		reverting = false
+	end)
+end
+
 local function toggleEvolve()
 	local sp = species()
 	if sp then
@@ -468,6 +624,24 @@ function DinoModeController.Init()
 	bindDino("PH_DinoA3", function() use(3) end, Enum.KeyCode.Three, Enum.KeyCode.KeypadThree, Enum.KeyCode.ButtonB)
 	bindDino("PH_DinoSide", DinoModeController.ToggleSide, Enum.KeyCode.G, Enum.KeyCode.DPadLeft)
 	bindDino("PH_DinoEvolve", toggleEvolve, Enum.KeyCode.P, Enum.KeyCode.DPadDown)
+	bindDino("PH_DinoHuman", DinoModeController.TurnHuman, Enum.KeyCode.H)
+
+	-- flyers: Space while already in the air takes off (no need to find the Flight ability)
+	UserInputService.JumpRequest:Connect(function()
+		local sp = species()
+		if not sp or flying or not (Dinos[sp] and Dinos[sp].Flyer) then
+			return
+		end
+		local hum = character() and (character() :: Model):FindFirstChildOfClass("Humanoid")
+		if hum and hum:GetState() == Enum.HumanoidStateType.Freefall then
+			for slot, a in DinoMode.Abilities[sp] or {} do
+				if a.Type == "Flight" then
+					use(slot)
+					break
+				end
+			end
+		end
+	end)
 
 	Net.Get("ItemFx").OnClientEvent:Connect(function(kind, _, data)
 		if kind == "DinoMove" then
@@ -496,7 +670,7 @@ function DinoModeController.Init()
 		end
 	end)
 
-	RunService.RenderStepped:Connect(function()
+	RunService.RenderStepped:Connect(function(dt)
 		local sp = species()
 		local isDino = sp ~= nil
 		if isDino ~= State.DinoMode then
@@ -513,16 +687,19 @@ function DinoModeController.Init()
 			if State.CameraProfile ~= profile then
 				CameraController.SetProfile(profile)
 			end
+			-- bigger dinos pull the camera further out (and further still while flying)
+			CameraController.DinoScale = (if size >= 12 then math.clamp(0.55 + size / 22, 1, 2) else math.clamp(size / 4, 1, 1.5))
+				* (if flying then 1.25 else 1)
+		else
+			CameraController.DinoScale = 1
 			-- (phones/tablets: the labelled dino buttons live in UI/MobileControls)
 		end
-		-- flight steering: follow the camera; Space / UP climbs, Shift / DOWN dives
-		if flying and flyMover then
-			local cam = workspace.CurrentCamera.CFrame
-			local up = if UserInputService:IsKeyDown(Enum.KeyCode.Space) or State.MobileUp then 25
-				elseif UserInputService:IsKeyDown(Enum.KeyCode.LeftShift) or State.MobileDown then -25
-				else 0
-			local walk = (character() :: Model):GetAttribute("DinoRun") or 40
-			flyMover.VectorVelocity = cam.LookVector * Vector3.new(1, 0.4, 1) * walk * 1.2 + Vector3.new(0, up, 0)
+		if flying then
+			if not isDino or not flyMover or not flyMover.Parent then
+				stopFlight()
+			else
+				stepFlight(dt)
+			end
 		end
 		updateHud()
 	end)
