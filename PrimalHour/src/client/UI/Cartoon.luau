@@ -47,6 +47,10 @@ Cartoon.Colors = {
 	Backpacks = Color3.fromRGB(200, 120, 50),
 	Kits = Color3.fromRGB(225, 70, 90),
 	Armor = Color3.fromRGB(70, 120, 200),
+	-- v107 fishing hut tabs
+	FishSell = Color3.fromRGB(235, 175, 40),
+	FishRods = Color3.fromRGB(40, 150, 200),
+	FishLog = Color3.fromRGB(60, 170, 110),
 }
 
 local function lighten(c: Color3, k: number): Color3

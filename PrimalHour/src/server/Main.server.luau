@@ -41,6 +41,7 @@ local ORDER = {
 	"PetService",
 	"NurseryService",
 	"LootService",
+	"FishingService",
 	"UltimateService",
 	"DinoModeService",
 	"QuestService",

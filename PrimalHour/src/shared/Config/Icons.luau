@@ -66,7 +66,25 @@ for alias, id in ITEM_ALIAS do
 	itemIndex[alias] = itemIndex[id]
 end
 
+-- Fishing pictures (v107, tools/paint_fish_icons.py): every fish, fishing material, rod, fishing gun.
+Icons.FishSheet = "rbxassetid://99123570747680" -- 8x4 grid, 128px cells
+local FISH_ORDER = { "PebbleMinnow", "MudSkipper", "SpottedGar", "Armorfish", "Coelacanth", "GlowgillEel", "Dunkleosteus", "TitanSturgeon",
+	"SoggyBoot", "EmberMinnow", "CinderEel", "MagmaPuffer", "ObsidianPike", "PhoenixKoi", "MeltedHelmet", "SunkenChest",
+	"FishBone", "ShimmerScale", "RiverPearl", "LeviathanScale", "MoltenScale", "MagmaPearl", "ReedRod", "BoneRod",
+	"ObsidianRod", "AmberRod", "LeviathanRod", "ReefRepeater", "RiptideRifle", "LeviathanRailgun", "Fishing", "LavaFishing" }
+local fishIndex = {}
+for i, id in FISH_ORDER do
+	fishIndex[id] = i - 1
+end
+
 function Icons.ItemImage(label: ImageLabel, id: string)
+	local f = fishIndex[id]
+	if f then
+		label.Image = Icons.FishSheet
+		label.ImageRectSize = Vector2.new(128, 128)
+		label.ImageRectOffset = Vector2.new((f % 8) * 128, math.floor(f / 8) * 128)
+		return
+	end
 	local i = itemIndex[id] or itemIndex.Unknown
 	label.Image = Icons.ItemSheet
 	label.ImageRectSize = Vector2.new(128, 128)
@@ -74,7 +92,7 @@ function Icons.ItemImage(label: ImageLabel, id: string)
 end
 
 function Icons.HasItem(id: string): boolean
-	return itemIndex[id] ~= nil
+	return itemIndex[id] ~= nil or fishIndex[id] ~= nil
 end
 
 local CLASS_ORDER = { "Ranger", "FieldMedic", "Wrangler", "PaleoEngineer", "Tracker", "PyroVulcanist", "ApexHunter", "Chronoshifter", "Beastmaster" }

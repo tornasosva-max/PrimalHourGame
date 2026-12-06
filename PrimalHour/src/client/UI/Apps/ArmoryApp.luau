@@ -22,6 +22,8 @@ local ORDER = {
 	"ScatterBlaster", "BolaLauncher", "VolcanicRepeater", "SonicEmitter", "RaptorClaws", "ChronoRifle", "BigGameExpress", "AmberCannon",
 	-- boss drops (v92)
 	"TyrantCleaver", "QuakeMaul", "EmberLance", "ShadowfangSMG", "Tidebreaker",
+	-- fishing drops (v107)
+	"ReefRepeater", "RiptideRifle", "LeviathanRailgun",
 }
 
 local grid: ScrollingFrame
@@ -76,6 +78,9 @@ local function showDetail(id: string)
 		local chance = require(Shared.Config.Loot).Boss.WeaponChance * 100
 		line(`BOSS DROP: {chance}% from {def.BossDrop}`, Color3.fromRGB(255, 90, 100), 13, Theme.Mono)
 	end
+	if def.FishDrop then
+		line(`FISHING ONLY: {def.FishDrop}. Better rods = better odds.`, Color3.fromRGB(90, 200, 255), 13, Theme.Mono)
+	end
 	if def.Blueprint then
 		local have = (ClientData.Get("Blueprints") or {})[id]
 		line(if have then "BLUEPRINT: unlocked" else `BLUEPRINT: find the Field Log "{blueprintLog(id) or "?"}"`, if have then Color3.fromRGB(110, 220, 140) else Color3.fromRGB(120, 200, 255))
@@ -98,9 +103,9 @@ local function render()
 	for i, id in ORDER do
 		local def = Weapons.List[id]
 		local show = filter == "All"
-			or (filter == "Boss" and def.BossDrop ~= nil)
-			or (filter == "Guns" and not def.BossDrop and def.Category ~= "Melee")
-			or (filter == "Melee" and not def.BossDrop and def.Category == "Melee")
+			or (filter == "Boss" and (def.BossDrop ~= nil or def.FishDrop ~= nil))
+			or (filter == "Guns" and not def.BossDrop and not def.FishDrop and def.Category ~= "Melee")
+			or (filter == "Melee" and not def.BossDrop and not def.FishDrop and def.Category == "Melee")
 		if not show then
 			continue
 		end
@@ -122,6 +127,8 @@ local function render()
 			end
 		elseif def.BossDrop then
 			buttonText, enabled = "BOSS DROP ONLY", false
+		elseif def.FishDrop then
+			buttonText, enabled = "FISHING CATCH ONLY", false
 		elseif locked then
 			buttonText, enabled = "BLUEPRINT NEEDED", false
 		else

@@ -186,6 +186,22 @@ local function buildIcons(canvas: Frame)
 	outpost.Position = worldToMap(0, 900)
 	UIKit.Label({ Text = "OUTPOST", TextSize = 11, TextColor3 = Theme.Accent, TextXAlignment = Enum.TextXAlignment.Center, AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 1, 2), Size = UDim2.fromOffset(80, 12), ZIndex = 11, Parent = outpost })
 
+	-- v107 fishing huts
+	for _, spot in require(Shared.Config.Fishing).Spots do
+		local color = if spot.Id == "Lava" then Color3.fromRGB(255, 120, 40) else Color3.fromRGB(70, 170, 240)
+		local f = icon(iconLayer, "Circle", color, 13, 11)
+		f.Position = worldToMap(spot.Pos.X, spot.Pos.Y)
+		local pic = Instance.new("ImageLabel")
+		pic.BackgroundTransparency = 1
+		pic.AnchorPoint = Vector2.new(0.5, 0.5)
+		pic.Position = UDim2.fromScale(0.5, 0.5)
+		pic.Size = UDim2.fromOffset(22, 22)
+		pic.ZIndex = 12
+		require(Shared.Config.Icons).ItemImage(pic, if spot.Id == "Lava" then "LavaFishing" else "Fishing")
+		pic.Parent = f
+		UIKit.Label({ Text = spot.Name, TextSize = 10, TextColor3 = color, TextXAlignment = Enum.TextXAlignment.Center, AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 1, 4), Size = UDim2.fromOffset(90, 12), ZIndex = 11, Parent = f })
+	end
+
 	for _, def in Landmarks do
 		local f = icon(iconLayer, "Diamond", Color3.fromRGB(120, 120, 110), 10, 11)
 		f.Position = worldToMap(def.Pos.X, def.Pos.Y)

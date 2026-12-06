@@ -39,6 +39,7 @@ local RARITY_GLOW = {
 	Rare = Color3.fromRGB(90, 170, 255),
 	Epic = Color3.fromRGB(190, 110, 255),
 	Legendary = Color3.fromRGB(255, 200, 60),
+	Mythic = Color3.fromRGB(255, 70, 90),
 }
 
 local gui: ScreenGui
@@ -54,6 +55,22 @@ local function info(id: string)
 	local mat = Loot.Materials[id]
 	if mat then
 		return mat.Name, mat.Name, mat.Color, mat.Rarity
+	end
+	-- v107 fishing: fish, rods, fishing guns
+	local Shared = game:GetService("ReplicatedStorage").Shared
+	local Fishing = require(Shared.Config.Fishing)
+	local fish = Fishing.Fish[id]
+	if fish then
+		local color = if fish.Zone == "Lava" then Color3.fromRGB(240, 110, 40) else Color3.fromRGB(70, 150, 220)
+		return fish.Name, fish.Name, color, if fish.Rarity == "Junk" then nil else fish.Rarity
+	end
+	local rod = Fishing.Rods[id]
+	if rod then
+		return rod.Name, rod.Name, rod.Color, rod.Rarity
+	end
+	local w = require(Shared.Config.Weapons).List[id]
+	if w then
+		return w.Name, w.Name, Color3.fromRGB(80, 110, 160), w.Rarity
 	end
 	return id, id, Theme.Accent, nil
 end

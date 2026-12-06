@@ -484,6 +484,36 @@ commands.GiveMaterials = function(_, args)
 	return ok(`Gave {n} of every material to {t.DisplayName}.`)
 end
 
+-- v107 fishing: every rod (equips the best), or a bucket of fish to sell
+commands.GiveRods = function(_, args)
+	local t = findTarget(args.UserId)
+	if not t or not DataService.GetData(t) then
+		return fail("Player data not loaded.")
+	end
+	local Fishing = require(Shared.Config.Fishing)
+	local FishingService = require(Services.FishingService)
+	for _, id in Fishing.RodOrder do
+		FishingService.GiveRod(t, id)
+	end
+	return ok(`Gave {t.DisplayName} every fishing rod.`)
+end
+
+commands.GiveFish = function(_, args)
+	local t = findTarget(args.UserId)
+	local data = t and DataService.GetData(t)
+	if not data then
+		return fail("Player data not loaded.")
+	end
+	local Fishing = require(Shared.Config.Fishing)
+	data.Fishing = data.Fishing or { Rods = {}, Rod = "", Fish = {}, Caught = {}, Total = 0 }
+	data.Fishing.Fish = data.Fishing.Fish or {}
+	for _, id in Fishing.FishOrder do
+		data.Fishing.Fish[id] = (data.Fishing.Fish[id] or 0) + 3
+	end
+	DataService.Replicate(t, "Fishing")
+	return ok(`Gave {t.DisplayName} 3 of every fish.`)
+end
+
 commands.ClearMaterials = function(_, args)
 	local t = findTarget(args.UserId)
 	local data = t and DataService.GetData(t)
@@ -710,6 +740,18 @@ commands.TeleportTo = function(admin, args)
 	if args.Place == "Outpost" then
 		teleport(admin, CFrame.new(0, 30, 912))
 		return ok("Teleported to the Outpost.")
+	end
+	for _, spot in require(Shared.Config.Fishing).Spots do
+		if args.Place == "Fishing" .. spot.Id then
+			local dir = Vector3.new(spot.Facing.X, 0, spot.Facing.Y).Unit
+			-- in front of the counter (the dock side), looking at the shop
+			local p = Vector3.new(spot.Pos.X, 0, spot.Pos.Y) + dir * 6
+			dir = -dir
+			local WorldShape = require(Shared.Modules.WorldShape)
+			local y = WorldShape.Height(p.X, p.Z) + 6
+			teleport(admin, CFrame.lookAt(Vector3.new(p.X, y, p.Z), Vector3.new(p.X, y, p.Z) + dir))
+			return ok(`Teleported to the {spot.Name}.`)
+		end
 	end
 	local cf = biomeSpot(args.Place)
 	if not cf then

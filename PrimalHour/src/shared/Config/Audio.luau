@@ -86,6 +86,10 @@ local Audio = {
 			EmberLance = { Id = "118615484029122", Pitch = 0.82, Volume = 0.9, MaxSeconds = 1.6 },
 			ShadowfangSMG = { Id = "6224645687", Pitch = 1.1, Volume = 0.5, MaxSeconds = 0.35 },
 			Tidebreaker = { Id = "132711300701696", Pitch = 0.82, Volume = 1, MaxSeconds = 2 },
+			-- fishing drops (v107)
+			ReefRepeater = { Id = "5319503743", Pitch = 1.15, Volume = 0.55, MaxSeconds = 0.4 },
+			RiptideRifle = { Id = "118615484029122", Pitch = 1.1, Volume = 0.85, MaxSeconds = 1.5 },
+			LeviathanRailgun = { Id = "118615484029122", Pitch = 0.7, Volume = 1, MaxSeconds = 1.8 },
 			-- not player-held
 			AutoTurret = { Id = "5319503743", Pitch = 1.3, Volume = 0.4, MaxSeconds = 0.3 },
 			BaseTurret = { Id = "5319503743", Pitch = 1.15, Volume = 0.5, MaxSeconds = 0.35 }, -- outpost wall turrets

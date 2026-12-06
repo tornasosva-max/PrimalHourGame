@@ -51,6 +51,8 @@ local ORDER = {
 	UI.DiscoveryUI,
 	UI.BiomeBannerUI,
 	UI.AmberUI,
+	UI.FishingUI,
+	UI.FishingShopUI,
 	UI.TutorialUI,
 	UI.Tablet,
 	UI.DailyRewardsUI,

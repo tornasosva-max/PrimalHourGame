@@ -761,3 +761,38 @@ Tune it in `Config/Biomes.luau → Look`.
   (CanopyTree ~55 parts, Cypress ~41, TreeFern ~22, BasaltColumns ~21, Bones ~30 removed) to light ones
   (rocks, cycads, ferns, dead trees). Filler: 1221 props / 11k parts (was 3132 / 44k). Vegetation total
   ~57k parts (v104 ~46k, v105 ~90k). Empty 30x30 cells now ~6-28% per biome (v104: 30-60%).
+
+## v107 - Fishing
+- **How it plays:** get a rod at a Fishing Hut, face water (or lava with a HEATPROOF rod) and press **B**
+  (or tap FISH). The line casts out with a bobber; when a fish bites a big "HOOK IT!" pops up (click /
+  Space / B / tap within 1.6 s). Then the **reel minigame**: hold to lift the green catch bar and keep the
+  fish inside it until the meter fills (fish dart around more for rarer catches; the bar starts on the
+  fish, 1.2 s grace, slow drain - tuned for kids). Win = catch card ("YOU CAUGHT ...") + pickup feed.
+- **Catches** (Config/Fishing `Roll`): fish 72%, crafting materials 18%, junk 5%, sunken treasure 4%
+  (Credits, sometimes Amber / Fossil Shards), night-boss materials 0.4%, and fishing-only guns:
+  Rare **Reef Repeater** 0.5%, Legendary **Riptide Rifle** 0.1%, Mythic **Leviathan Railgun** 0.015%
+  (a duplicate gun turns into Fossil Shards). Better rods (Luck) shift all of it toward rarer results.
+- **Water fish:** Pebble Minnow, Mud Skipper, Spotted Gar, Bony Armorfish, Coelacanth, Glowgill Eel,
+  Dunkleosteus, Titan Sturgeon (+ Soggy Boot junk). **Lava fish:** Ember Minnow, Cinder Eel, Magma Puffer,
+  Obsidian Pike, Phoenix Koi (+ Melted Helmet). Fish go in a fish bucket (`data.Fishing.Fish`) and are
+  sold at a hut for Credits (8 - 1600 each).
+- **Materials:** Fish Bones, Shimmer Scales, River Pearls, Leviathan Scales (water), Molten Scales and
+  Magma Pearls (lava). Used for rods and 3 new fishing armours in Crafting: Tidescale Vest (Rare),
+  Magmafin Plate (Epic), Leviathan Scalemail (Legendary).
+- **Rods** (Config/Fishing `Rods`): Reed (buy 250 CR) -> Bone -> Obsidian (HEATPROOF) -> Amber -> Leviathan,
+  crafted at the hut from fishing materials + Credits. Each has Luck, faster bites and an easier reel.
+- **Fishing Huts** (build/FishingBuilder, positions in `Fishing.Spots`): a big blue bait shop on stilts on
+  the Riverbend bank (-594, 300) with a red/white striped roof, giant jumping-fish sign, rods on the wall,
+  hanging fish, a long dock with buoys and a rowing boat; and a basalt LAVA FISHING hut on the lava river
+  east of the lava lake (100, -864) with a stone jetty to the river edge. Counter = tag "FishingHut" +
+  prompt "FishingShop" (E). Both show on the map and have a floating fishing icon you see from far away.
+  WorldBuilder builds them (step "Fishing") and reserves their footprints; to rebuild only the huts run
+  `require(game.ServerStorage.Build.FishingBuilder).Build(workspace.World)` (also clears plants there).
+- **Shop** (client/UI/FishingShopUI): SELL FISH (per fish / SELL ALL), RODS (buy / craft / equip, with luck
+  and gun odds), FISH LOG (all fish, uncaught ones as shadows). Closes when you walk away.
+- **Code:** server/Services/FishingService (remote `Fishing`: Cast / Hook / Land / Lose / Stop / Buy / Craft /
+  Equip / Sell; event `FishingEvent`: Bite / Escaped / Stopped; the server rolls the catch and checks reel
+  time), client/UI/FishingUI (button, bite alert, minigame, catch card), PlayerPoseController (cast / wait /
+  reel / catch poses, bobber, line beam, splashes), ItemModels (rods + 3 guns), tools/paint_fish_icons.py
+  (fish sheet rbxassetid://99123570747680, `Icons.FishSheet`).
+- **Admin panel (Testing tab -> FISHING):** give all rods, +3 of every fish, teleport to either hut.

@@ -221,6 +221,73 @@ local function bandagePose(t: number, total: number): Pose
 	return wrap
 end
 
+-- Fishing (v107): cast (wind back, whip forward), hold, bite twitch, reel (lean back + crank), catch.
+local FISH_HOLD: Pose = {
+	Root = CFrame.new(0, -0.08, 0), Waist = A(-0.05, 0.1), Neck = A(0.12),
+	RS = A(1.45, 0, -0.15), RE = A(0.55), RW = A(0.35),
+	LS = A(1.0, 0, 0.55), LE = A(1.1),
+	RH = A(0.12), LH = A(-0.18), RK = A(-0.15), LK = A(-0.1),
+}
+local FISH_CAST_FRAMES = {
+	{ 0, FISH_HOLD },
+	-- wind back: rod up over the shoulder
+	{ 0.32, {
+		Root = CFrame.new(0, -0.05, 0), Waist = A(0.18, -0.35), Neck = A(-0.05, 0.25),
+		RS = A(2.95, 0, -0.25), RE = A(0.75), RW = A(-0.2), LS = A(1.25, 0, 0.45), LE = A(0.9),
+		RH = A(-0.15), RK = A(-0.1), LH = A(0.3), LK = A(-0.3),
+	} },
+	-- whip forward
+	{ 0.5, {
+		Root = CFrame.new(0, -0.22, 0), Waist = A(-0.3, 0.25), Neck = A(0.2, -0.1),
+		RS = A(1.35, 0, -0.05), RE = A(0.1), RW = A(0.5), LS = A(0.9, 0, 0.5), LE = A(0.8),
+		RH = A(0.25), RK = A(-0.35), LH = A(-0.1), LK = A(-0.15),
+	} },
+	{ 0.9, FISH_HOLD },
+}
+local FISH_CAST_RELEASE = 0.45 -- the bobber leaves the tip
+local FISH_CAST_LAND = 0.95
+
+local function fishPose(phase: string, t: number, clock: number): Pose
+	if phase == "Cast" then
+		return sample(FISH_CAST_FRAMES, math.clamp(t, 0, 0.9))
+	elseif phase == "Bite" then
+		local p = table.clone(FISH_HOLD)
+		local j = math.sin(clock * 38) * 0.08
+		p.RS = A(1.5 + j, 0, -0.15)
+		p.RW = A(0.35 - j * 2)
+		p.Neck = A(0.28)
+		return p
+	elseif phase == "Reel" then
+		local c = clock * 11
+		return {
+			Root = CFrame.new(0, -0.2, 0), Waist = A(0.28, 0.12 + math.sin(clock * 3) * 0.06), Neck = A(0.05),
+			RS = A(2.05 + math.sin(clock * 17) * 0.08, 0, -0.12 + math.sin(clock * 5) * 0.08), RE = A(0.35), RW = A(0.15),
+			LS = A(1.25 + math.sin(c) * 0.25, 0, 0.5 + math.cos(c) * 0.18), LE = A(1.15 + math.cos(c) * 0.3),
+			RH = A(-0.25), RK = A(-0.1), LH = A(0.45), LK = A(-0.45),
+		}
+	elseif phase == "Catch" then
+		local k = smooth(t / 0.35)
+		return {
+			Root = CFrame.new(0, -0.05 * k, 0), Waist = A(0.32 * k), Neck = A(-0.2 * k),
+			RS = A(1.45 + 1.4 * k, 0, -0.2), RE = A(0.3), RW = A(0.2),
+			LS = A(1.0 + 1.6 * k, 0, 0.6 * k + 0.2), LE = A(0.4),
+			RH = A(0.05), LH = A(-0.05),
+		}
+	elseif phase == "Lost" then
+		local k = smooth(t / 0.5)
+		local p = table.clone(FISH_HOLD)
+		p.RS = A(1.45 - 0.6 * k, 0, -0.15)
+		p.Neck = A(0.12 + 0.35 * k)
+		p.Waist = A(-0.05 - 0.15 * k)
+		return p
+	end
+	-- waiting: a gentle sway
+	local p = table.clone(FISH_HOLD)
+	p.RS = A(1.45 + math.sin(clock * 1.3) * 0.04, 0, -0.15)
+	p.Waist = A(-0.05, 0.1 + math.sin(clock * 0.7) * 0.04)
+	return p
+end
+
 -- Props ---------------------------------------------------------------------------------------------
 
 local WOOD = Color3.fromRGB(120, 84, 52)
@@ -624,6 +691,191 @@ local function syncWings(character: Model)
 	end
 end
 
+-- Fishing line + bobber (v107) -----------------------------------------------------------------------
+-- Every client draws them for every fishing character: the bobber flies out on the cast, bobs on the
+-- surface, dips on a bite, zig-zags while you reel, and flies back on a catch.
+
+local TweenService = game:GetService("TweenService")
+
+local function ripple(pos: Vector3, color: Color3, size: number?)
+	local cam = workspace.CurrentCamera
+	if (cam.CFrame.Position - pos).Magnitude > 220 then
+		return
+	end
+	local r = Instance.new("Part")
+	r.Shape = Enum.PartType.Cylinder
+	r.Size = Vector3.new(0.08, 1, 1)
+	r.CFrame = CFrame.new(pos + Vector3.new(0, 0.05, 0)) * CFrame.Angles(0, 0, math.rad(90))
+	r.Color = color
+	r.Material = Enum.Material.Neon
+	r.Transparency = 0.35
+	r.Anchored = true
+	r.CanCollide = false
+	r.CanQuery = false
+	r.CanTouch = false
+	r.CastShadow = false
+	r.Parent = cam
+	local s = size or 6
+	TweenService:Create(r, TweenInfo.new(0.9, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), { Size = Vector3.new(0.08, s, s), Transparency = 1 }):Play()
+	Debris:AddItem(r, 1)
+end
+
+type FishFx = { Bobber: BasePart, A1: Attachment, Line: Beam, Phase: string?, LastSplash: number, LastReel: number, Landed: boolean }
+
+local function fishColors(zone: string?): (Color3, Enum.Material, Color3)
+	if zone == "Lava" then
+		return Color3.fromRGB(255, 140, 40), Enum.Material.Neon, Color3.fromRGB(255, 200, 90)
+	end
+	return Color3.fromRGB(210, 235, 255), Enum.Material.Glass, Color3.fromRGB(180, 225, 255)
+end
+
+local function clearFish(rig: any)
+	local f = rig.Fish
+	if f then
+		f.Bobber:Destroy()
+		rig.Fish = nil
+	end
+end
+
+local function updateFishFx(character: Model, rig: any, phase: string, t: number, clock: number)
+	local target = character:GetAttribute("FishTarget")
+	local tool = rig.Tool
+	local tip = tool and tool.PrimaryPart and tool.PrimaryPart:FindFirstChild("Muzzle") :: Attachment?
+	if typeof(target) ~= "Vector3" or not tip then
+		clearFish(rig)
+		return
+	end
+	local zone = character:GetAttribute("FishZone")
+	local f: FishFx? = rig.Fish
+	if not f then
+		local b = Instance.new("Part")
+		b.Name = "PH_Bobber"
+		b.Shape = Enum.PartType.Ball
+		b.Size = Vector3.new(0.6, 0.6, 0.6)
+		b.Color = Color3.fromRGB(230, 50, 50)
+		b.Material = Enum.Material.SmoothPlastic
+		b.Anchored = true
+		b.CanCollide = false
+		b.CanQuery = false
+		b.CanTouch = false
+		b.CastShadow = false
+		local band = Instance.new("Part")
+		band.Shape = Enum.PartType.Cylinder
+		band.Size = Vector3.new(0.14, 0.64, 0.64)
+		band.Color = Color3.new(1, 1, 1)
+		band.Material = Enum.Material.SmoothPlastic
+		band.Anchored = true
+		band.CanCollide = false
+		band.CanQuery = false
+		band.CanTouch = false
+		band.Name = "Band"
+		band.Parent = b
+		local a1 = Instance.new("Attachment")
+		a1.Position = Vector3.new(0, 0.3, 0)
+		a1.Parent = b
+		local line = Instance.new("Beam")
+		line.Color = ColorSequence.new(Color3.fromRGB(240, 240, 240))
+		line.Width0 = 0.05
+		line.Width1 = 0.05
+		line.Segments = 12
+		line.FaceCamera = true
+		line.LightInfluence = 0.5
+		line.Transparency = NumberSequence.new(0.15)
+		line.Attachment1 = a1
+		line.Parent = b
+		b.Parent = workspace.CurrentCamera
+		f = { Bobber = b, A1 = a1, Line = line, Phase = nil, LastSplash = 0, LastReel = 0, Landed = false }
+		rig.Fish = f
+	end
+	local fx = f :: FishFx
+	fx.Line.Attachment0 = tip
+	if zone == "Lava" then
+		fx.Line.Color = ColorSequence.new(Color3.fromRGB(255, 220, 160))
+	end
+	local splashCol, splashMat, rippleCol = fishColors(zone)
+	local Sfx = require(script.Parent.SfxController)
+	local tipPos = tip.WorldPosition
+	local pos: Vector3
+	local slack = 0
+	if phase ~= fx.Phase then
+		fx.Phase = phase
+		if phase == "Bite" then
+			Sfx.Fx("Splash", target, 0.8, 1.5, 90)
+		elseif phase == "Catch" then
+			Sfx.Fx("Splash", target, 1, 0.9, 120)
+			burst(target, splashCol, 14, 22, splashMat)
+			ripple(target, rippleCol, 10)
+		end
+	end
+	if phase == "Cast" then
+		if t < FISH_CAST_RELEASE then
+			pos = tipPos
+			fx.Landed = false
+		elseif t < FISH_CAST_LAND then
+			local k = (t - FISH_CAST_RELEASE) / (FISH_CAST_LAND - FISH_CAST_RELEASE)
+			local mid = (tipPos + target) / 2 + Vector3.new(0, 6, 0)
+			pos = tipPos:Lerp(mid, k):Lerp(mid:Lerp(target, k), k) -- quadratic arc
+			slack = 2
+		else
+			pos = target
+		end
+		if not fx.Landed and t >= FISH_CAST_LAND then
+			fx.Landed = true
+			Sfx.Fx("Splash", target, 0.7, 1.25, 90)
+			burst(target, splashCol, 8, 12, splashMat)
+			ripple(target, rippleCol, 6)
+		end
+		if t >= 0.3 and t < 0.38 and not fx.Landed and (clock - fx.LastReel) > 0.6 then
+			fx.LastReel = clock
+			Sfx.Fx("MeleeWhoosh", tipPos, 0.6, 1.3, 60)
+		end
+	elseif phase == "Bite" then
+		local dip = math.abs(math.sin(clock * 12)) * 0.7
+		pos = target - Vector3.new(0, dip, 0)
+		if clock - fx.LastSplash > 0.35 then
+			fx.LastSplash = clock
+			burst(target, splashCol, 4, 9, splashMat)
+			ripple(target, rippleCol, 4)
+		end
+	elseif phase == "Reel" then
+		-- the fish fights: zig-zag around the spot and slowly comes closer
+		local pull = math.clamp(t / 12, 0, 0.45)
+		local base = target:Lerp(Vector3.new(tipPos.X, target.Y, tipPos.Z), pull)
+		pos = base + Vector3.new(math.sin(clock * 3.1) * 2.2, -0.25 + math.sin(clock * 9) * 0.15, math.cos(clock * 2.3) * 1.6)
+		if clock - fx.LastSplash > 0.5 then
+			fx.LastSplash = clock
+			burst(pos, splashCol, 5, 10, splashMat)
+			ripple(pos, rippleCol, 5)
+		end
+		if clock - fx.LastReel > 0.9 then
+			fx.LastReel = clock
+			Sfx.Fx("GrappleReel", tipPos, 0.35, 1.4, 50)
+		end
+	elseif phase == "Catch" then
+		-- whatever it is flies out of the water toward you
+		local k = math.clamp(t / 0.7, 0, 1)
+		local head = (character:FindFirstChild("Head") :: BasePart?)
+		local dest = if head then head.Position + Vector3.new(0, 2.5, 0) else tipPos
+		local mid = (target + dest) / 2 + Vector3.new(0, 7, 0)
+		pos = target:Lerp(mid, k):Lerp(mid:Lerp(dest, k), k)
+	else
+		pos = target + Vector3.new(0, math.sin(clock * 2.2) * 0.12, 0) -- waiting / lost: bob
+		if clock - fx.LastSplash > 2.2 then
+			fx.LastSplash = clock
+			ripple(target, rippleCol, 3)
+		end
+		slack = 1.2
+	end
+	fx.Bobber.CFrame = CFrame.new(pos)
+	local band = fx.Bobber:FindFirstChild("Band") :: BasePart?
+	if band then
+		band.CFrame = CFrame.new(pos) * CFrame.Angles(0, 0, math.rad(90))
+	end
+	-- a little sag in the line (taut while reeling)
+	fx.Line.CurveSize0 = -slack
+	fx.Line.CurveSize1 = slack * 0.5
+end
+
 -- Per character ------------------------------------------------------------------------------------
 
 local function getRig(character: Model): Rig?
@@ -650,6 +902,9 @@ local function getRig(character: Model): Rig?
 			if r and r.Tool then
 				r.Tool:Destroy()
 			end
+			if r then
+				clearFish(r)
+			end
 			rigs[character] = nil
 		end
 	end)
@@ -662,6 +917,7 @@ local function update(character: Model, dt: number)
 		local rig = rigs[character]
 		if rig then
 			attachTool(character, rig, nil)
+			clearFish(rig)
 			rig.Weight = 0
 		end
 		return
@@ -669,7 +925,7 @@ local function update(character: Model, dt: number)
 	local action = character:GetAttribute("Action")
 	local vehicle, seat = vehicleOf(hum)
 	local mode = if character:GetAttribute("Downed") then "Downed"
-		elseif action == "Mining" or action == "Digging" then action
+		elseif action == "Mining" or action == "Digging" or action == "Fishing" then action
 		elseif action == "Throwing" or action == "Healing" or action == "Placing" then action
 		elseif vehicle and seat and seat:IsA("VehicleSeat") then "Ride" -- passengers keep their arms free to shoot
 		elseif character:GetAttribute("Gliding") then "Glide"
@@ -696,13 +952,23 @@ local function update(character: Model, dt: number)
 	local toolKind = nil
 	if active and (mode == "Mining" or mode == "Digging") then
 		toolKind = mode
+	elseif active and mode == "Fishing" then
+		local rod = character:GetAttribute("FishRod")
+		toolKind = "Item:" .. (if type(rod) == "string" and rod ~= "" then rod else "ReedRod")
 	elseif timed and type(actionItem) == "string" then
 		-- the grenade leaves the hand at release; a placed item leaves it when it's set down
 		local holding = (mode == "Healing") or (mode == "Throwing" and actionT < THROW_RELEASE) or (mode == "Placing" and actionT < 0.55)
 		toolKind = if holding then "Item:" .. actionItem else nil
 	end
 	attachTool(character, rig, toolKind)
-	setHeldItemHidden(character, active and (mode == "Mining" or mode == "Digging" or mode == "Glide" or timed))
+	setHeldItemHidden(character, active and (mode == "Mining" or mode == "Digging" or mode == "Fishing" or mode == "Glide" or timed))
+	if mode == "Fishing" and active then
+		local phase = character:GetAttribute("FishPhase")
+		local ft = workspace:GetServerTimeNow() - (character:GetAttribute("FishPhaseAt") or 0)
+		updateFishFx(character, rig, if type(phase) == "string" then phase else "Wait", ft, os.clock())
+	elseif rig.Fish then
+		clearFish(rig)
+	end
 	-- one-shot sounds for the timed actions
 	if timed then
 		local key = tostring(character:GetAttribute("ActionAt"))
@@ -782,6 +1048,10 @@ local function update(character: Model, dt: number)
 				burst(blade.Position, Color3.fromRGB(135, 108, 75), 10, 14, Enum.Material.Ground)
 			end
 		end
+	elseif m == "Fishing" then
+		local phase = character:GetAttribute("FishPhase")
+		local ft = workspace:GetServerTimeNow() - (character:GetAttribute("FishPhaseAt") or 0)
+		pose = fishPose(if type(phase) == "string" then phase else "Wait", ft, clock)
 	elseif m == "Ride" and vehicle and seat then
 		pose = ridePose(character, vehicle, seat, clock)
 	elseif m == "Downed" then

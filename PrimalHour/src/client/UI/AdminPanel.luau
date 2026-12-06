@@ -431,6 +431,12 @@ local function buildTestingTab(page: Frame)
 	button(mats, "+500 of each", function() me("GiveMaterials", { Amount = 500 }) end)
 	button(mats, "Clear materials", function() me("ClearMaterials") end, true)
 
+	local fish = section(s, "FISHING")
+	button(fish, "Give all rods", function() me("GiveRods") end)
+	button(fish, "+3 of every fish", function() me("GiveFish") end)
+	button(fish, "TP: Fishing Hut", function() call("TeleportTo", { Place = "FishingRiver" }) end)
+	button(fish, "TP: Lava Dock", function() call("TeleportTo", { Place = "FishingLava" }) end)
+
 	local arm = section(s, "ARMOUR  (click one to wear it)", 180)
 	button(arm, "Own every armour", function() me("GiveAllArmor") end)
 	button(arm, "Take armour off", function() me("EquipArmor", { Id = "" }) end)

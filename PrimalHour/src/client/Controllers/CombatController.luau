@@ -774,7 +774,7 @@ function CombatController.Init()
 
 	-- Mining / digging / throwing / healing / placing: put the weapon away so it doesn't fight the
 	-- animation, and take it back out when you're done.
-	local HOLSTER_ACTIONS = { Mining = true, Digging = true, Throwing = true, Healing = true, Placing = true }
+	local HOLSTER_ACTIONS = { Mining = true, Digging = true, Throwing = true, Healing = true, Placing = true, Fishing = true }
 	local stowedSlot = 0
 	local function watchAction(character: Model)
 		character:GetAttributeChangedSignal("Action"):Connect(function()

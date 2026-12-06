@@ -449,6 +449,7 @@ local function reserveFixedSpots()
 	for _, u in Vehicles.SkyCourse.Updrafts do
 		Kit.Reserve(u.Pos.X, u.Pos.Y, (u.Radius or 10) + 10)
 	end
+	require(script.Parent.FishingBuilder).Reserve()
 end
 
 function WorldBuilder.BuildAsync()
@@ -470,6 +471,8 @@ function WorldBuilder.BuildAsync()
 	buildCollectibles(world)
 	progress("Vegetation")
 	buildVegetation(world)
+	progress("Fishing")
+	require(script.Parent.FishingBuilder).Build(world)
 	progress("Textures")
 	local MaterialSkins = require(game:GetService("ReplicatedStorage").Shared.Modules.MaterialSkins)
 	MaterialSkins.Apply()

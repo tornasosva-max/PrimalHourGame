@@ -25,6 +25,15 @@ return {
 	Materials = {}, -- [materialId] = count
 	Armor = { Owned = {}, Equipped = "" }, -- Owned[armorId] = true
 
+	-- Fishing (v107, Config.Fishing): rods you own, the rod you use, your fish bag, your fish log
+	Fishing = {
+		Rods = {}, -- [rodId] = true
+		Rod = "", -- the rod you fish with
+		Fish = {}, -- [fishId] = count waiting to be sold
+		Caught = {}, -- [fishId] = total ever caught (fish log)
+		Total = 0, -- total catches
+	},
+
 	-- Backpacks (Config.Backpacks): owned packs and the one you wear
 	Backpacks = { FieldSatchel = true },
 	Backpack = "FieldSatchel",

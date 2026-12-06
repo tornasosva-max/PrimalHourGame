@@ -71,6 +71,9 @@ local DEFINITIONS = {
 	GrappleFx = "Event", -- c->s (target, pullTime) relayed to the other players as ItemFx "Grapple"
 	Craft = "Function", -- c->s ("Craft" | "Equip" | "Unequip", armorId) -> { Ok, Message, Missing? }
 	Admin = "Function", -- c->s (action, args) -> { Ok, Message, Data? }; server checks the caller is an admin
+	-- Fishing (v107)
+	Fishing = "Function", -- c->s ("Cast", pos | "Hook" | "Land" | "Lose" | "Stop" | "Buy"/"Craft"/"Equip", rodId | "Sell", fishId|"All") -> { Ok, Message, ... }
+	FishingEvent = "Event", -- s->c ("Bite", { Rarity, Kind }) | ("Escaped") | ("Stopped", reason)
 }
 
 local Net = {}

@@ -36,11 +36,20 @@ Loot.Materials = {
 	WraithVeil = { Name = "Wraith Veil", Rarity = "Epic", Boss = "WraithQueen", Color = Color3.fromRGB(150, 220, 160), Desc = "A ghostly frill of the Mire Wraith Queen." },
 
 	PrimalCore = { Name = "Primal Core", Rarity = "Legendary", Color = Color3.fromRGB(255, 220, 90), Desc = "The beating heart of a night boss. Very rare." },
+
+	-- fishing materials (v107, Config.Fishing): craft fishing rods and fishing armour
+	FishBone = { Name = "Fish Bones", Rarity = "Common", Fishing = true, Color = Color3.fromRGB(240, 232, 215), Desc = "Fished up from rivers and lava." },
+	ShimmerScale = { Name = "Shimmer Scale", Rarity = "Uncommon", Fishing = true, Color = Color3.fromRGB(150, 215, 245), Desc = "Sparkly scales. Fish them up in rivers and the swamp." },
+	RiverPearl = { Name = "River Pearl", Rarity = "Rare", Fishing = true, Color = Color3.fromRGB(235, 235, 250), Desc = "A rare pearl from river clams." },
+	MoltenScale = { Name = "Molten Scale", Rarity = "Uncommon", Fishing = true, Color = Color3.fromRGB(255, 120, 40), Desc = "Still glowing. Fish it up from the lava." },
+	MagmaPearl = { Name = "Magma Pearl", Rarity = "Epic", Fishing = true, Color = Color3.fromRGB(255, 90, 30), Desc = "A burning pearl from deep in the lava." },
+	LeviathanScale = { Name = "Leviathan Scale", Rarity = "Legendary", Fishing = true, Color = Color3.fromRGB(60, 200, 220), Desc = "From something HUGE down there. Very rare." },
 }
 
 -- Display order in the inventory
 Loot.MaterialOrder = {
 	"Scrap", "Hide", "Bone", "Scales", "AncientResin", "ApexTooth",
+	"FishBone", "ShimmerScale", "RiverPearl", "MoltenScale", "MagmaPearl", "LeviathanScale",
 	"KingFang", "ColossusPlate", "EmberScale", "ShadowPelt", "LureCrystal", "IronShell", "MagmaHorn", "WraithVeil",
 	"PrimalCore",
 }
@@ -154,6 +163,26 @@ Loot.Armor = {
 		Color = Color3.fromRGB(85, 60, 45), Trim = Color3.fromRGB(245, 240, 220), Material = Enum.Material.Leather,
 	},
 
+	-- fishing armour (v107): made from fishing materials (Config.Fishing)
+	TidescaleVest = {
+		Name = "Tidescale Vest", Tier = "Fishing", Rarity = "Rare", HP = 35, DR = 0.02,
+		Cost = { ShimmerScale = 14, FishBone = 12, RiverPearl = 2, Credits = 12000 },
+		Desc = "Shimmering river scales stitched onto hide. Fish it up!",
+		Color = Color3.fromRGB(70, 150, 190), Trim = Color3.fromRGB(235, 235, 250), Material = Enum.Material.Glass,
+	},
+	MagmafinPlate = {
+		Name = "Magmafin Plate", Tier = "Fishing", Rarity = "Epic", HP = 48, DR = 0.035,
+		Cost = { MoltenScale = 16, MagmaPearl = 2, Scales = 10, Credits = 28000 },
+		Desc = "Plates of lava-fish scale that never stop glowing.",
+		Color = Color3.fromRGB(60, 35, 30), Trim = Color3.fromRGB(255, 120, 40), Material = Enum.Material.Basalt,
+	},
+	LeviathanScalemail = {
+		Name = "Leviathan Scalemail", Tier = "Fishing", Rarity = "Legendary", HP = 62, DR = 0.05,
+		Cost = { LeviathanScale = 4, RiverPearl = 6, MagmaPearl = 2, Credits = 45000 },
+		Desc = "Scales of the deep. The best armour you can fish for.",
+		Color = Color3.fromRGB(25, 90, 110), Trim = Color3.fromRGB(60, 230, 220), Material = Enum.Material.Metal,
+	},
+
 	-- boss armour: each needs its boss' material
 	KingsMantle = { Name = "King's Mantle", Tier = "Boss", Boss = "RedKing", Rarity = "Legendary", HP = 60, DR = 0.05,
 		Cost = { KingFang = 6, Scales = 20, ApexTooth = 3, Credits = 40000 }, Desc = "Crimson plate lined with the Red King's fangs.",
@@ -190,6 +219,7 @@ Loot.Armor = {
 
 Loot.ArmorOrder = {
 	"HideVest", "BonePlate", "ScaleMail", "ApexHarness",
+	"TidescaleVest", "MagmafinPlate", "LeviathanScalemail",
 	"KingsMantle", "ColossusBulwark", "CinderMail", "ShadowWeave", "AbyssCarapace", "IronAegis", "WarlordPlate", "WraithShroud",
 	"PrimalWarplate",
 }

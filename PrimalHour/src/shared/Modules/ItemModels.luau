@@ -572,6 +572,115 @@ DEFS.Tidebreaker = {
 	end,
 }
 
+-- Fishing drops (v107) ---------------------------------------------------------------------------------
+local CORAL = Color3.fromRGB(255, 130, 110)
+local SEA = Color3.fromRGB(40, 130, 150)
+
+DEFS.ReefRepeater = {
+	Hold = "Rifle",
+	Muzzle = Vector3.new(0, 0.3, -2.75),
+	Foregrip = Vector3.new(0, -0.1, -1.05),
+	Build = function(b)
+		stock(b, Color3.fromRGB(35, 95, 110))
+		pistolGrip(b, Color3.fromRGB(30, 80, 95))
+		b.Box(Vector3.new(0.36, 0.42, 1.5), at(0, 0.22, -0.45), SEA, STEELMAT, 0.08) -- receiver
+		b.Box(Vector3.new(0.38, 0.06, 1.3), at(0, 0.45, -0.45), Color3.fromRGB(120, 240, 255), Enum.Material.Neon) -- glow seam
+		b.Box(Vector3.new(0.32, 0.3, 1.0), at(0, 0.14, -1.55), Color3.fromRGB(35, 95, 110), STEELMAT) -- handguard
+		b.Cyl(1.0, 0.16, at(0, 0.3, -2.25), GUNMETAL, STEELMAT, 0.1) -- barrel
+		-- coral magazine with little branches
+		b.Box(Vector3.new(0.26, 0.75, 0.38), at(0, -0.3, -0.7) * CFrame.Angles(math.rad(8), 0, 0), CORAL, Enum.Material.Pebble)
+		b.Ball(Vector3.new(0.2, 0.2, 0.2), at(0.14, -0.45, -0.6), Color3.fromRGB(255, 200, 190), Enum.Material.Pebble)
+		b.Ball(Vector3.new(0.16, 0.16, 0.16), at(-0.14, -0.2, -0.82), Color3.fromRGB(255, 200, 190), Enum.Material.Pebble)
+		-- barnacles + a shell on the side
+		for i = 0, 3 do
+			b.Ball(Vector3.new(0.14, 0.1, 0.14), at(0.19, 0.12 + (i % 2) * 0.12, -1.25 - i * 0.18), Color3.fromRGB(225, 220, 200), Enum.Material.Pebble)
+		end
+		b.Wedge(Vector3.new(0.08, 0.3, 0.4), at(-0.2, 0.25, -0.3), Color3.fromRGB(240, 210, 180), Enum.Material.Marble)
+		b.Box(Vector3.new(0.14, 0.14, 0.3), at(0, 0.55, -0.35), Color3.fromRGB(120, 240, 255), Enum.Material.Neon) -- sight
+	end,
+}
+
+DEFS.RiptideRifle = {
+	Hold = "Rifle",
+	Muzzle = Vector3.new(0, 0.32, -3.4),
+	Foregrip = Vector3.new(0, 0.02, -1.05),
+	Build = function(b)
+		stock(b, Color3.fromRGB(25, 60, 100))
+		pistolGrip(b, Color3.fromRGB(25, 55, 90))
+		b.Box(Vector3.new(0.38, 0.46, 1.6), at(0, 0.24, -0.45), Color3.fromRGB(25, 70, 120), STEELMAT, 0.12) -- receiver
+		b.Box(Vector3.new(0.4, 0.08, 1.4), at(0, 0.49, -0.45), Color3.fromRGB(240, 220, 160), STEELMAT, 0.2) -- brass top
+		b.Box(Vector3.new(0.34, 0.3, 1.2), at(0, 0.16, -1.8), Color3.fromRGB(25, 60, 100), STEELMAT) -- handguard
+		b.Cyl(1.7, 0.2, at(0, 0.32, -2.45), GUNMETAL, STEELMAT, 0.1) -- barrel
+		for i = 0, 2 do
+			b.Cyl(0.08, 0.32, at(0, 0.32, -1.9 - i * 0.4), Color3.fromRGB(90, 220, 255), Enum.Material.Neon) -- wave rings
+		end
+		b.Cyl(0.35, 0.34, at(0, 0.32, -3.25), Color3.fromRGB(240, 220, 160), STEELMAT, 0.2) -- muzzle
+		b.Wedge(Vector3.new(0.08, 0.4, 0.6), at(0, 0.72, -0.6), Color3.fromRGB(240, 220, 160), Enum.Material.Marble) -- fin sight
+		b.Box(Vector3.new(0.24, 0.6, 0.35), at(0, -0.25, -0.75) * CFrame.Angles(math.rad(10), 0, 0), Color3.fromRGB(90, 220, 255), Enum.Material.Neon) -- water cell mag
+		b.Box(Vector3.new(0.28, 0.1, 0.4), at(0, -0.55, -0.8), DARK)
+	end,
+}
+
+DEFS.LeviathanRailgun = {
+	Hold = "Rifle",
+	Muzzle = Vector3.new(0, 0.32, -3.6),
+	Foregrip = Vector3.new(0, 0.02, -1.1),
+	Build = function(b)
+		stock(b, Color3.fromRGB(20, 40, 60))
+		pistolGrip(b, Color3.fromRGB(18, 35, 52))
+		b.Box(Vector3.new(0.44, 0.5, 1.7), at(0, 0.24, -0.45), Color3.fromRGB(20, 45, 65), STEELMAT, 0.15) -- receiver
+		b.Box(Vector3.new(0.46, 0.06, 1.5), at(0, 0.24, -0.45), TIDE, Enum.Material.Neon) -- core line
+		-- twin rails with glowing coils between them
+		for _, x in { -0.14, 0.14 } do
+			b.Box(Vector3.new(0.1, 0.16, 2.0), at(x, 0.32, -2.35), Color3.fromRGB(255, 210, 80), STEELMAT, 0.25)
+		end
+		for i = 0, 4 do
+			b.Box(Vector3.new(0.3, 0.3, 0.1), at(0, 0.32, -1.55 - i * 0.4), TIDE, Enum.Material.Neon)
+		end
+		b.Box(Vector3.new(0.34, 0.3, 1.0), at(0, 0.05, -1.6), Color3.fromRGB(20, 40, 60), STEELMAT) -- underbody
+		-- leviathan fang fins along the top
+		for i = 0, 2 do
+			b.Wedge(Vector3.new(0.08, 0.42, 0.42), at(0, 0.72, -0.2 - i * 0.45), BONE, Enum.Material.Marble)
+		end
+		b.Box(Vector3.new(0.28, 0.65, 0.38), at(0, -0.3, -0.75) * CFrame.Angles(math.rad(10), 0, 0), TIDE, Enum.Material.Neon) -- crystal cell
+		b.Box(Vector3.new(0.3, 0.1, 0.42), at(0, -0.62, -0.82), DARK)
+		b.Ball(Vector3.new(0.3, 0.3, 0.3), at(0, 0.32, -3.45), TIDE, Enum.Material.Neon) -- muzzle orb
+	end,
+}
+
+-- Fishing rods (v107): held in the right fist, pole runs out along -Z. Muzzle = the rod tip (the line
+-- starts there).
+local function fishingRod(pole: Color3, poleMat: Enum.Material, grip: Color3, reel: Color3, accent: Color3?, accentMat: Enum.Material?)
+	return {
+		Hold = "Gadget",
+		Muzzle = Vector3.new(0, 0, -6.9),
+		Build = function(b)
+			b.Cyl(1.3, 0.24, at(0, 0, 0.15), grip, Enum.Material.Fabric) -- cork grip
+			b.Cyl(0.12, 0.3, at(0, 0, -0.55), STEEL, STEELMAT, 0.2) -- ferrule
+			b.Cyl(3.2, 0.16, at(0, 0, -2.2), pole, poleMat) -- butt section
+			b.Cyl(3.0, 0.1, at(0, 0, -5.3), pole:Lerp(Color3.new(1, 1, 1), 0.08), poleMat) -- tip section
+			-- reel under the grip
+			b.Cyl(0.18, 0.55, at(0, -0.38, 0.05) * CFrame.Angles(0, math.rad(90), 0), reel, STEELMAT, 0.15)
+			b.Box(Vector3.new(0.08, 0.3, 0.12), at(0, -0.18, 0.05), DARK)
+			b.Box(Vector3.new(0.3, 0.06, 0.06), at(0.22, -0.38, 0.05), DARK) -- crank
+			b.Ball(Vector3.new(0.12, 0.12, 0.12), at(0.36, -0.46, 0.05), accent or ORANGE, accentMat)
+			-- line guides
+			for i, z in { -1.6, -3.2, -4.6, -5.9 } do
+				b.Cyl(0.05, 0.16 - i * 0.02, at(0, 0.1, z) * CFrame.Angles(math.rad(90), 0, 0), STEEL, STEELMAT)
+			end
+			if accent then
+				b.Ball(Vector3.new(0.22, 0.22, 0.22), at(0, 0, -6.85), accent, accentMat or Enum.Material.Neon) -- glowing tip
+				b.Cyl(0.15, 0.2, at(0, 0, -1.0), accent, accentMat or Enum.Material.Neon)
+			end
+		end,
+	}
+end
+DEFS.ReedRod = fishingRod(Color3.fromRGB(170, 190, 90), Enum.Material.Wood, Color3.fromRGB(150, 110, 70), Color3.fromRGB(150, 150, 140))
+DEFS.BoneRod = fishingRod(Color3.fromRGB(240, 232, 210), Enum.Material.Marble, Color3.fromRGB(120, 85, 55), Color3.fromRGB(200, 190, 170), Color3.fromRGB(240, 232, 210), Enum.Material.Marble)
+DEFS.ObsidianRod = fishingRod(Color3.fromRGB(45, 40, 55), Enum.Material.Glass, Color3.fromRGB(90, 60, 45), Color3.fromRGB(110, 100, 130), EMBER)
+DEFS.AmberRod = fishingRod(Color3.fromRGB(240, 150, 30), Enum.Material.Glass, Color3.fromRGB(110, 75, 45), Color3.fromRGB(255, 200, 70), Color3.fromRGB(255, 190, 60))
+DEFS.LeviathanRod = fishingRod(Color3.fromRGB(40, 140, 170), Enum.Material.SmoothPlastic, Color3.fromRGB(35, 55, 75), Color3.fromRGB(255, 210, 80), TIDE)
+
 -- Throwables / heals / placeables (v92): each has its own look ---------------------------------------
 DEFS.Flashbang = {
 	Hold = "Gadget",
