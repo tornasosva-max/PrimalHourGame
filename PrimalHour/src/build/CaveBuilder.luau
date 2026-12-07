@@ -455,6 +455,26 @@ local function part(parent: Instance, cf: CFrame, size: Vector3, color: Color3, 
 	return Kit.Part(props)
 end
 
+-- v118: the tunnel roofs are carved lumpy (balls of air above the corridor), so the roof is rarely at
+-- exactly H. Anything that hangs from it asks the terrain where the rock really is (no floating rock).
+local TERRAIN_ONLY = RaycastParams.new()
+TERRAIN_ONLY.FilterType = Enum.RaycastFilterType.Include
+TERRAIN_ONLY.FilterDescendantsInstances = { workspace.Terrain }
+TERRAIN_ONLY.IgnoreWater = true
+
+-- the roof straight above `p` (pushed `sink` studs up into the rock), or `p` if there is none
+local function roofAt(p: Vector3, sink: number?): Vector3
+	local from = Vector3.new(p.X, p.Y - 12, p.Z)
+	local hit = workspace:Raycast(from, Vector3.new(0, 70, 0), TERRAIN_ONLY)
+	return if hit then hit.Position + Vector3.new(0, sink or 0.5, 0) else p
+end
+
+-- the floor straight below `p` (pulled `sink` studs down into the ground), or `p` if there is none
+local function floorAt(p: Vector3, sink: number?): Vector3
+	local hit = workspace:Raycast(p + Vector3.new(0, 5, 0), Vector3.new(0, -16, 0), TERRAIN_ONLY)
+	return if hit then hit.Position - Vector3.new(0, sink or 0.3, 0) else p
+end
+
 local function deco(parent: Instance, cf: CFrame, size: Vector3, color: Color3, material: Enum.Material, extra: { [string]: any }?): BasePart
 	local e = extra or {}
 	e.CanCollide = false
@@ -869,12 +889,12 @@ local ROCK_TINT = {
 -- a little group of rock spikes hanging from the ceiling, sometimes with one growing up to meet them
 local function stalactites(parent: Instance, top: Vector3, floor: Vector3, rng: Random, color: Color3, tipGlow: Color3?)
 	for n = 1, rng:NextInteger(2, 4) do
-		local at = top + Vector3.new(rng:NextNumber(-3, 3), 0, rng:NextNumber(-3, 3))
+		local at = roofAt(top + Vector3.new(rng:NextNumber(-3, 3), 0, rng:NextNumber(-3, 3)), 0.8)
 		local len = rng:NextNumber(2.2, 5.5)
 		gem(parent, at, -Vector3.yAxis + Vector3.new(rng:NextNumber(-0.1, 0.1), 0, rng:NextNumber(-0.1, 0.1)), len, rng:NextNumber(0.7, 1.4), color:Lerp(Color3.new(0, 0, 0), rng:NextNumber(0, 0.2)), if n == 1 then tipGlow else nil, rng:NextNumber(0, 6), nil, { Mat = Enum.Material.Slate })
 	end
 	if rng:NextNumber() < 0.4 then
-		gem(parent, floor + Vector3.new(rng:NextNumber(-2, 2), -0.3, rng:NextNumber(-2, 2)), Vector3.yAxis, rng:NextNumber(1.8, 3.2), rng:NextNumber(0.9, 1.5), color, nil, rng:NextNumber(0, 6), nil, { Mat = Enum.Material.Slate })
+		gem(parent, floorAt(floor + Vector3.new(rng:NextNumber(-2, 2), 0, rng:NextNumber(-2, 2)), 0.4), Vector3.yAxis, rng:NextNumber(1.8, 3.2), rng:NextNumber(0.9, 1.5), color, nil, rng:NextNumber(0, 6), nil, { Mat = Enum.Material.Slate })
 	end
 end
 
@@ -944,7 +964,7 @@ end
 local function hangingRoots(parent: Instance, top: Vector3, rng: Random, glow: Color3)
 	for n = 1, 4 do
 		local len = rng:NextNumber(3, 7)
-		local q = top + Vector3.new(rng:NextNumber(-2.5, 2.5), 0, rng:NextNumber(-2.5, 2.5))
+		local q = roofAt(top + Vector3.new(rng:NextNumber(-2.5, 2.5), 0, rng:NextNumber(-2.5, 2.5)), 0.3)
 		deco(parent, CFrame.new(q - Vector3.new(0, len / 2, 0)) * CFrame.Angles(rng:NextNumber(-0.15, 0.15), 0, rng:NextNumber(-0.15, 0.15)), Vector3.new(0.25, len, 0.25), Color3.fromRGB(70, 90, 60), Enum.Material.Wood)
 		local bulb = deco(parent, CFrame.new(q - Vector3.new(0, len, 0)), Vector3.one * 0.6, glow, Enum.Material.Neon, { Shape = Enum.PartType.Ball })
 		if n == 1 then
@@ -1242,12 +1262,18 @@ local function buildCave(K: Ctx, folder: Instance, counts)
 					local onCeil = rng:NextNumber() < 0.35 or #walls == 0
 					local base, dir
 					if onCeil then
-						base = p + Vector3.new(rng:NextNumber(-5, 5), H - 1, rng:NextNumber(-5, 5))
+						base = roofAt(p + Vector3.new(rng:NextNumber(-5, 5), H - 1, rng:NextNumber(-5, 5)), 0.6)
 						dir = -Vector3.yAxis
 					else
 						local wdir = walls[rng:NextInteger(1, #walls)]
 						base = p + wdir * (W / 2 - 0.2) + Vector3.new(0, rng:NextNumber(3, H - 7), 0)
 						dir = -wdir
+						-- v118: the walls bulge (carved balls), so find where the rock really is
+						local mid = Vector3.new(p.X, base.Y, p.Z)
+						local hit = workspace:Raycast(mid, wdir * (W + 10), TERRAIN_ONLY)
+						if hit then
+							base = hit.Position + wdir * 0.5
+						end
 					end
 					local cl = Kit.Model("Crystals", decor)
 					local main
@@ -1285,7 +1311,8 @@ local function buildCave(K: Ctx, folder: Instance, counts)
 						local top = p + Vector3.new(rng:NextNumber(-6, 6), H - 0.3, rng:NextNumber(-6, 6))
 						for n = 1, 6 do
 							local len = rng:NextNumber(1, 3)
-							local w = deco(decor, CFrame.new(top + Vector3.new(rng:NextNumber(-2, 2), -len / 2, rng:NextNumber(-2, 2))), Vector3.new(0.08, len, 0.08), Color3.fromRGB(170, 230, 255), Enum.Material.Neon)
+							local q = roofAt(top + Vector3.new(rng:NextNumber(-2, 2), 0, rng:NextNumber(-2, 2)), 0.2)
+							local w = deco(decor, CFrame.new(q - Vector3.new(0, len / 2, 0)), Vector3.new(0.08, len, 0.08), Color3.fromRGB(170, 230, 255), Enum.Material.Neon)
 							if n == 1 then
 								light(w, 12, 0.6, Color3.fromRGB(130, 200, 255))
 							end

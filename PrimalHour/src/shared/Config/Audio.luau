@@ -27,6 +27,18 @@ local Audio = {
 		},
 		Boss = "1837301451", -- Epic Battle Simulator (APM): plays near a living night boss
 		BossRadius = 220,
+		-- v118 caves: slow, uneasy exploring music underground (instead of the surface tracks);
+		-- the boss track takes over inside a living Elder's lair
+		Cave = "1841178483", -- The Cavernous Deep (APM)
+		Caves = {
+			MossyHollow = "135763969159926", -- Crawling Caverns
+			DrownedGrotto = "86797327075286", -- Luminous Depths Pt. 1
+			BonepitCaverns = "129078333515876", -- Darkened Cavern
+			RustVaults = "1837163051", -- The Cavern (APM)
+			GlowrootCaverns = "1841178483", -- The Cavernous Deep (APM)
+			MagmaDepths = "77719566372748", -- Magmatic Pressure (APM)
+		},
+		CaveVolume = 0.22, -- a little under the surface music: the drips and rumbles carry the mood
 	},
 	Ambience = {
 		Birdsong = "9114892930", -- Jungle Birds Ambience 3 (Pro Sound Effects)
@@ -41,10 +53,19 @@ local Audio = {
 			Drip = "9120505101", -- Water Cave Trickle Into Small Puddles (Pro Sound Effects)
 			Lava = "318794788", -- Lava Bubbling Boiling Loop
 		},
+		-- v118: a deep, hollow drone under every cave (the "something is down here" feeling)
+		Drone = { Id = "9112795463", Volume = 0.32 }, -- Hollow Rumble 1: deep, steady, foreboding (Pro Sound Effects)
 		Accents = {
 			Drip = { Id = "9120526794", Length = 45 }, -- Water Drip Single Drops (Pro Sound Effects)
 			Creak = { Id = "9114496156", Length = 8.7 }, -- Floor Creaks, wood creaks (Pro Sound Effects)
+			-- v118 unsettling extras, mixed into every cave now and then
+			Rumble = { Id = "9114223511", Length = 90, Volume = 0.45 }, -- Earthquake, deep subterranean boom (PSE)
+			Rocks = { Id = "9118691572", Length = 5.2, Volume = 0.35 }, -- Rocks slide and fall (PSE)
+			Growl = { Id = "140520408524334", Length = 3, Volume = 0.16, Pitch = 0.55 }, -- a dino, far away in the dark
+			Presence = { Id = "9112775898", Length = 66, Volume = 0.3 }, -- Eerie Presence 1 (PSE)
 		},
+		Extras = { "Rumble", "Rocks", "Growl", "Presence" },
+		ExtraChance = 0.4, -- each accent: this chance to be one of the Extras instead of the cave's own
 		List = {
 			MossyHollow = { Bed = "Drip", Volume = 0.35, Accent = "Drip" },
 			DrownedGrotto = { Bed = "Drip", Volume = 0.6, Accent = "Drip" },
@@ -53,7 +74,7 @@ local Audio = {
 			GlowrootCaverns = { Bed = "Drip", Volume = 0.4, Accent = "Drip" },
 			MagmaDepths = { Bed = "Lava", Volume = 0.5, Accent = "Creak" },
 		},
-		AccentGap = { 5, 12 }, -- seconds between accents
+		AccentGap = { 6, 14 }, -- seconds between accents
 	},
 	Stingers = {
 		DuskSiren = "9073808042", -- outpost siren at dusk

@@ -28,20 +28,26 @@ local bloom: BloomEffect
 local sunRays: SunRaysEffect
 
 local bloodWeight = 0 -- 0..1, smoothed
--- v113 Deep Mines: inside the cave the sky is gone. Dim violet ambient, short spooky fog and strong
--- bloom so the ore veins, crystals and lanterns glow. Never pitch black (kid-friendly).
+-- v113 Deep Mines: inside the cave the sky is gone. Dim ambient, short spooky fog and strong
+-- bloom so the ore veins, crystals and lanterns glow.
 local Mining = require(Shared.Config.Mining)
 local caveWeight = 0
 local caveTint = Color3.fromRGB(128, 116, 150)
+-- v118: much darker - the headlamp is what you see by. Ambient is only a faint tint of the cave's
+-- colour (enough to make out the walls nearby), the far end of a tunnel fades to black, and the
+-- crystals, ore veins, mushrooms and camp lanterns are the bright spots.
+local CAVE_DIM = 0.2 -- cave Ambient (Config.Mining) x this
 local CAVE = {
-	Ambient = Color3.fromRGB(128, 116, 150),
-	OutdoorAmbient = Color3.fromRGB(96, 88, 120),
-	Brightness = 1,
-	ExposureCompensation = 0.55,
-	EnvironmentDiffuseScale = 0.25,
-	EnvironmentSpecularScale = 0.6,
-	Atmosphere = { Density = 0.38, Offset = 0, Color = Color3.fromRGB(70, 60, 96), Decay = Color3.fromRGB(40, 32, 58), Glare = 0, Haze = 1 },
-	ColorCorrection = { Brightness = 0.03, Contrast = 0.15, Saturation = 0.08, TintColor = Color3.fromRGB(228, 218, 255) },
+	Ambient = Color3.fromRGB(26, 23, 30),
+	OutdoorAmbient = Color3.fromRGB(14, 12, 18),
+	Brightness = 0,
+	ExposureCompensation = 0,
+	EnvironmentDiffuseScale = 0.04,
+	EnvironmentSpecularScale = 0.35,
+	-- (the Atmosphere is lit by the sky, so underground it glowed sky-blue: it fades out on the way
+	-- down and the cave uses plain black distance fog instead - see apply())
+	Atmosphere = { Density = 0, Offset = 0, Color = Color3.fromRGB(10, 9, 14), Decay = Color3.fromRGB(4, 4, 6), Glare = 0, Haze = 0 },
+	ColorCorrection = { Brightness = -0.02, Contrast = 0.2, Saturation = -0.05, TintColor = Color3.fromRGB(228, 222, 240) },
 	Bloom = { Intensity = 1.4, Size = 34, Threshold = 0.78 },
 	SunRays = { Intensity = 0, Spread = 0.3 },
 }
@@ -100,66 +106,15 @@ local fx = {} :: {
 	Heat: ParticleEmitter,
 }
 
--- v117 biome atmosphere: forest god rays (stronger sun rays + soft light shafts between the trees),
--- swamp fog (thicker air + ground fog), Magma heat (haze + shimmer); fireflies swarm thicker in
--- the green biomes at night.
+-- v117 biome atmosphere: swamp fog (thicker air + ground fog), Magma heat (haze + shimmer);
+-- fireflies swarm thicker in the green biomes at night. (v118: forest god rays removed)
 local ATMOS = {
-	Fernwood = { SunRays = 0.16, Shafts = 1, Fireflies = 2 },
-	Riverbend = { SunRays = 0.08, Shafts = 0.6, Fireflies = 1.6 },
+	Fernwood = { Fireflies = 2 },
+	Riverbend = { Fireflies = 1.6 },
 	Mirelight = { Density = 0.1, Haze = 1.2, Fog = 1, Fireflies = 2.2 },
 	Cinder = { Haze = 1, Heat = 1 },
 }
-local atmos = { SunRays = 0, Shafts = 0, Density = 0, Haze = 0, Fog = 0, Heat = 0 }
-local shafts: { { Part: BasePart, Offset: Vector3, Phase: number } } = {}
-
-local function buildShafts()
-	local rng = Random.new(117)
-	for i = 1, 7 do
-		local p = Instance.new("Part")
-		p.Name = "PH_LightShaft"
-		p.Anchored = true
-		p.CanCollide = false
-		p.CanQuery = false
-		p.CanTouch = false
-		p.CastShadow = false
-		p.Material = Enum.Material.Neon
-		p.Color = Color3.fromRGB(255, 238, 190)
-		p.Transparency = 1
-		p.Size = Vector3.new(rng:NextNumber(3, 7), 90, 0.2)
-		p.Parent = workspace.CurrentCamera
-		local a = i / 7 * math.pi * 2
-		table.insert(shafts, { Part = p, Offset = Vector3.new(math.cos(a), 0, math.sin(a)) * rng:NextNumber(18, 55), Phase = rng:NextNumber(0, 6) })
-	end
-end
-
-local function stepShafts(cameraPos: Vector3, weight: number)
-	local sun = Lighting:GetSunDirection()
-	local clock = os.clock()
-	for _, s in shafts do
-		local p = s.Part
-		if weight < 0.01 or sun.Y < 0.15 then
-			p.Transparency = 1
-			continue
-		end
-		-- each shaft drifts slowly and breathes in and out
-		local base = cameraPos + s.Offset + Vector3.new(math.sin(clock * 0.05 + s.Phase) * 6, 0, math.cos(clock * 0.04 + s.Phase) * 6)
-		local mid = base + Vector3.new(0, 4, 0)
-		local up = sun.Unit
-		-- broad side turned to the camera (seen edge-on a thin panel looks like a contrail)
-		local toCam = cameraPos - mid
-		local side = up:Cross(toCam)
-		if side.Magnitude < 0.01 then
-			side = Vector3.new(-sun.Z, 0, sun.X)
-			if side.Magnitude < 0.01 then
-				side = Vector3.xAxis
-			end
-		end
-		p.CFrame = CFrame.fromMatrix(mid, side.Unit, up) * CFrame.new(0, 30, 0)
-		local breathe = 0.5 + 0.5 * math.sin(clock * 0.3 + s.Phase)
-		p.Transparency = 1 - (0.035 + 0.035 * breathe) * weight
-	end
-end
-
+local atmos = { Density = 0, Haze = 0, Fog = 0, Heat = 0 }
 -- Blending helpers -------------------------------------------------------------------
 
 local function lerp(a: any, b: any, t: number): any
@@ -367,12 +322,24 @@ local function apply(preset: { [string]: any })
 
 	local a = preset.Atmosphere
 	local blendAmt = math.clamp(look.Blend, 0, 1)
-	atmosphere.Density = math.clamp(a.Density + weather.Density + look.Density + atmos.Density, 0, 1)
+	-- v118 caves: no Atmosphere underground (it's lit by the sky -> blue glow); black fog instead,
+	-- so tunnels fade into darkness a little past the headlamp
+	local surface = 1 - caveWeight
+	if caveWeight > 0.85 then
+		atmosphere.Parent = nil
+		Lighting.FogColor = Color3.new(0, 0, 0):Lerp(caveTint, 0.04)
+		Lighting.FogStart = 20
+		Lighting.FogEnd = 160
+	else
+		atmosphere.Parent = Lighting
+		Lighting.FogEnd = 100000
+	end
+	atmosphere.Density = math.clamp(a.Density + (weather.Density + look.Density + atmos.Density) * surface, 0, 1)
 	atmosphere.Offset = a.Offset
 	atmosphere.Color = a.Color:Lerp(matchBrightness(look.AtmosColor, a.Color, 1.05), blendAmt)
 	atmosphere.Decay = a.Decay:Lerp(matchBrightness(look.AtmosColor, a.Decay, 0.95), blendAmt * 0.8)
 	atmosphere.Glare = math.clamp(a.Glare + look.Glare, 0, 10)
-	atmosphere.Haze = math.clamp(a.Haze + weather.Haze + look.Haze + atmos.Haze, 0, 10)
+	atmosphere.Haze = math.clamp(a.Haze + (weather.Haze + look.Haze + atmos.Haze) * surface, 0, 10)
 
 	local c = preset.ColorCorrection
 	grade.Brightness = c.Brightness
@@ -384,8 +351,8 @@ local function apply(preset: { [string]: any })
 	bloom.Size = preset.Bloom.Size
 	bloom.Threshold = preset.Bloom.Threshold
 
-	sunRays.Intensity = preset.SunRays.Intensity + atmos.SunRays
-	sunRays.Spread = preset.SunRays.Spread + atmos.SunRays * 2
+	sunRays.Intensity = preset.SunRays.Intensity
+	sunRays.Spread = preset.SunRays.Spread
 end
 
 local function currentWeather(): string
@@ -449,11 +416,12 @@ local function update(dt: number)
 	if caveHere and caveHere.Ambient then
 		caveTint = caveTint:Lerp(caveHere.Ambient, math.min(1, step * 1.5))
 		local t = caveTint
-		CAVE.Ambient = t
-		CAVE.OutdoorAmbient = t:Lerp(Color3.new(0, 0, 0), 0.25)
-		CAVE.Atmosphere.Color = t:Lerp(Color3.new(0, 0, 0), 0.45)
-		CAVE.Atmosphere.Decay = t:Lerp(Color3.new(0, 0, 0), 0.68)
-		CAVE.ColorCorrection.TintColor = Color3.new(1, 1, 1):Lerp(t, 0.22)
+		local black = Color3.new(0, 0, 0)
+		CAVE.Ambient = black:Lerp(t, CAVE_DIM)
+		CAVE.OutdoorAmbient = black:Lerp(t, CAVE_DIM * 0.55)
+		CAVE.Atmosphere.Color = black:Lerp(t, 0.08)
+		CAVE.Atmosphere.Decay = black:Lerp(t, 0.03)
+		CAVE.ColorCorrection.TintColor = Color3.new(1, 1, 1):Lerp(t, 0.15)
 	end
 	if caveWeight > 0.001 then
 		preset = blend(preset, CAVE, caveWeight)
@@ -467,10 +435,9 @@ local function update(dt: number)
 		if caveHere and caveHere.Id == "MagmaDepths" then
 			want = { Heat = 1 }
 		end
-		local day = if info.Name == "Day" or info.Name == "Dawn" then 1 else 0
 		local k = math.min(1, step / 2.5)
 		for key, v in atmos do
-			local target = (want[key] or 0) * (if key == "SunRays" or key == "Shafts" then day else 1)
+			local target = want[key] or 0
 			atmos[key] = v + (target - v) * k
 		end
 	end
@@ -484,7 +451,6 @@ local function update(dt: number)
 	fx.Fireflies.Rate = if open and DayNight.Fireflies.Phases[info.Name] then DayNight.Fireflies.Rate * fly else 0
 	fx.Fog.Rate = 3 * atmos.Fog
 	fx.Heat.Rate = 22 * atmos.Heat
-	stepShafts(cameraPos, atmos.Shafts)
 
 	-- biome ambient particles (dust, spores, embers...)
 	if State.Biome ~= lookBiome then
@@ -516,7 +482,6 @@ function LightingController.Init()
 	grade.Enabled, bloom.Enabled, sunRays.Enabled = true, true, true
 
 	buildParticles()
-	buildShafts()
 	RunService.RenderStepped:Connect(update)
 end
 

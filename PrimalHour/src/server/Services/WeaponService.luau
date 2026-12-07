@@ -33,7 +33,7 @@ type Session = {
 	LastFire: { [string]: number },
 	ShotCount: number,
 	SpearOut: boolean,
-	Tether: { Rope: RopeConstraint, Anchor: Instance, Target: Model?, Until: number, Reeling: boolean }?,
+	Tether: { Rope: Beam, A0: Attachment, Anchor: Instance, Target: Model?, Until: number, Reeling: boolean, Warned: boolean }?,
 	DamageMultiplier: number, -- perks (Phase 7)
 	NextShotMultiplier: number?,
 	Combo: number?,
@@ -616,10 +616,20 @@ end
 
 -- Projectiles ------------------------------------------------------------------------------------------
 
+-- v118: the harpoon line is a Beam, not a RopeConstraint. A physics rope between a player (whose
+-- character the client simulates) and a heavy server-driven dino flung players across the map.
+-- Now: small dinos are dragged in by the server (see the Heartbeat at the bottom), big ones just hold
+-- the line, and pulling yourself to a wall runs on the client (character attribute "TetherAt").
 local function breakTether(player: Player)
 	local s = getSession(player)
+	if player.Character then
+		player.Character:SetAttribute("TetherAt", nil)
+	end
 	if s.Tether then
 		s.Tether.Rope:Destroy()
+		if s.Tether.A0 and s.Tether.A0.Parent then
+			s.Tether.A0:Destroy()
+		end
 		if s.Tether.Anchor:IsA("BasePart") and s.Tether.Anchor.Name == "TetherAnchor" then
 			s.Tether.Anchor:Destroy()
 		elseif s.Tether.Anchor:IsA("Attachment") then
@@ -638,20 +648,22 @@ local function makeTether(player: Player, position: Vector3, hitPart: BasePart?,
 	if not root then
 		return
 	end
-	local a0 = root:FindFirstChild("TetherAttachment") or Instance.new("Attachment")
+	local a0 = Instance.new("Attachment")
 	a0.Name = "TetherAttachment"
 	a0.Parent = root
 	local anchorInst: Instance
 	local a1 = Instance.new("Attachment")
-	if hitPart and not hitPart.Anchored and target then
+	if hitPart and target then
+		a1.Parent = hitPart -- (parent first: WorldPosition on a loose attachment is taken as a local offset)
 		a1.WorldPosition = position
-		a1.Parent = hitPart
 		anchorInst = a1
 	else
 		local anchorPart = Instance.new("Part")
 		anchorPart.Name = "TetherAnchor"
 		anchorPart.Anchored = true
 		anchorPart.CanCollide = false
+		anchorPart.CanQuery = false
+		anchorPart.CanTouch = false
 		anchorPart.Transparency = 1
 		anchorPart.Size = Vector3.new(0.5, 0.5, 0.5)
 		anchorPart.CFrame = CFrame.new(position)
@@ -659,16 +671,23 @@ local function makeTether(player: Player, position: Vector3, hitPart: BasePart?,
 		a1.Parent = anchorPart
 		anchorInst = anchorPart
 	end
-	local rope = Instance.new("RopeConstraint")
+	local rope = Instance.new("Beam")
+	rope.Name = "HarpoonLine"
 	rope.Attachment0 = a0
 	rope.Attachment1 = a1
-	rope.Length = (root.Position - position).Magnitude + 1
-	rope.Visible = true
-	rope.Color = BrickColor.new("Bright orange")
-	rope.Thickness = 0.15
+	rope.Color = ColorSequence.new(Color3.fromRGB(255, 140, 40))
+	rope.Width0 = 0.15
+	rope.Width1 = 0.15
+	rope.Segments = 1
+	rope.FaceCamera = true
+	rope.LightInfluence = 0.6
 	rope.Parent = root
 	local s = getSession(player)
-	s.Tether = { Rope = rope, Anchor = anchorInst, Target = target, Until = os.clock() + 8, Reeling = false }
+	s.Tether = { Rope = rope, A0 = a0, Anchor = anchorInst, Target = target, Until = os.clock() + 8, Reeling = false, Warned = false }
+	if not target then
+		-- a wall / cliff: the client pulls itself there while [G] is held
+		player.Character:SetAttribute("TetherAt", position)
+	end
 	if target then
 		target:SetAttribute("ReeledBy", player.UserId)
 		if stats.TierV then
@@ -1066,12 +1085,40 @@ function WeaponService.Init()
 		for player, s in sessions do
 			local t = s.Tether
 			if t then
-				if os.clock() > t.Until or not t.Rope.Parent then
+				local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart") :: BasePart?
+				local target = t.Target
+				local a1 = t.Rope.Attachment1
+				local targetGone = target ~= nil
+					and (not target.Parent or (target:GetAttribute("Health") or 1) <= 0 or target:GetAttribute("Captured") == true)
+				if os.clock() > t.Until or not t.Rope.Parent or not root or not a1 or not a1.Parent or targetGone then
 					breakTether(player)
+				elseif (a1.WorldPosition - root.Position).Magnitude > 140 then
+					breakTether(player) -- ran too far: the line snaps
 				elseif t.Reeling then
-					local stats = statsOf(player, "HarpoonGun")
-					t.Rope.Length = math.max(3, t.Rope.Length - stats.ReelSpeed * dt)
 					t.Until = math.max(t.Until, os.clock() + 1)
+					if target then
+						local troot = target.PrimaryPart or target:FindFirstChild("HumanoidRootPart") :: BasePart?
+						local small = (target:GetAttribute("Size") or 5) <= SMALL_DINO
+						local isPlayer = Players:GetPlayerFromCharacter(target) ~= nil
+						if small and not isPlayer and not target:GetAttribute("Guardian") and troot then
+							-- drag it in along the ground; it can't fight back while it's on the line
+							local to = root.Position - troot.Position
+							local flat = Vector3.new(to.X, 0, to.Z)
+							local dist = flat.Magnitude
+							if dist > 5 then
+								local stats = statsOf(player, "HarpoonGun")
+								local stepLen = math.min(stats.ReelSpeed * 0.6 * dt, dist - 5)
+								DamageService.Root(target, 0.3)
+								target:PivotTo(target:GetPivot() + flat.Unit * stepLen)
+								troot.AssemblyLinearVelocity = Vector3.zero
+							else
+								breakTether(player) -- reeled all the way in
+							end
+						elseif not t.Warned then
+							t.Warned = true
+							RewardService.Toast(player, "Too big to reel in!", "Warning")
+						end
+					end
 				end
 			end
 		end

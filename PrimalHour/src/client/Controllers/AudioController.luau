@@ -45,7 +45,7 @@ function AudioController.PlayOneShot(id: string, volume: number?)
 	end
 end
 
-local function crossfadeMusic(id: string)
+local function crossfadeMusic(id: string, volume: number?)
 	if id == currentMusicId then
 		return
 	end
@@ -62,7 +62,7 @@ local function crossfadeMusic(id: string)
 	currentMusic = makeSound(id, SoundService, true, 0, musicGroup)
 	if currentMusic then
 		currentMusic:Play()
-		TweenService:Create(currentMusic, fade, { Volume = Audio.Music.Volume }):Play()
+		TweenService:Create(currentMusic, fade, { Volume = volume or Audio.Music.Volume }):Play()
 	end
 end
 
@@ -77,9 +77,17 @@ end
 -- Which track should play right now: boss fight > night/blood moon > biome theme > phase.
 local State = require(script.Parent.State)
 local bossNear = false
-local function pickTrack(phase: string?, isBloodMoon: boolean): string
-	if bossNear and Audio.Music.Boss and Audio.Music.Boss ~= "" then
+local caveNow: string? = nil -- v118: the cave the camera is in (cave music)
+local inLair = false -- ...and inside its living Elder's lair (boss music)
+local function pickTrack(phase: string?, isBloodMoon: boolean): (string, number?)
+	if (bossNear or inLair) and Audio.Music.Boss and Audio.Music.Boss ~= "" then
 		return Audio.Music.Boss
+	end
+	if caveNow then
+		local id = (Audio.Music.Caves or {})[caveNow] or Audio.Music.Cave
+		if id and id ~= "" then
+			return id, Audio.Music.CaveVolume
+		end
 	end
 	if phase == "Night" then
 		return Audio.Music[if isBloodMoon then "BloodMoon" else "Night"] or ""
@@ -105,7 +113,7 @@ local function onPhase(phase: string?, isBloodMoon: boolean, isChange: boolean)
 	setAmbience("Birdsong", not isDark)
 	setAmbience("NightInsects", isDark)
 
-	if isChange then
+	if isChange and not caveNow then -- (no dusk siren / nightfall horn down in the mines)
 		if phase == "Dusk" then
 			AudioController.PlayOneShot(Audio.Stingers.DuskSiren, 0.8)
 		elseif phase == "Night" then
@@ -206,6 +214,8 @@ function AudioController.Init()
 			beds[name] = s
 		end
 	end
+	local drone = caveCfg.Drone and makeSound(caveCfg.Drone.Id, SoundService, true, 0, ambienceGroup)
+	local CollectionService = game:GetService("CollectionService")
 	local currentCave: string? = nil
 	local nextAccent = 0
 	task.spawn(function()
@@ -215,9 +225,33 @@ function AudioController.Init()
 			local cave = cam and Mining.CaveAt(cam.CFrame.Position)
 			local id = cave and cave.Id
 			local def = id and caveCfg.List[id]
+			-- v118: inside a living Elder's lair -> boss music
+			local lair = false
+			if id and cam then
+				local folder = workspace:FindFirstChild("World") and workspace.World:FindFirstChild("Mines") and workspace.World.Mines:FindFirstChild(id)
+				local center, radius = folder and folder:GetAttribute("LairCenter"), folder and folder:GetAttribute("LairRadius")
+				if typeof(center) == "Vector3" and type(radius) == "number" and (cam.CFrame.Position - center).Magnitude < radius + 6 then
+					for _, m in CollectionService:GetTagged("Dino") do
+						if m:GetAttribute("Guardian") == id and (m:GetAttribute("Health") or 0) > 0 then
+							lair = true
+							break
+						end
+					end
+				end
+			end
+			if id ~= caveNow or lair ~= inLair then
+				caveNow, inLair = id, lair
+				refreshMusic()
+			end
 			if id ~= currentCave then
 				currentCave = id
 				TweenService:Create(surfaceGroup, TweenInfo.new(2.5), { Volume = if id then 0 else 1 }):Play()
+				if drone then
+					if id and not drone.IsPlaying then
+						drone:Play()
+					end
+					TweenService:Create(drone, TweenInfo.new(3), { Volume = if id then caveCfg.Drone.Volume else 0 }):Play()
+				end
 				for name, s in beds do
 					local on = def ~= nil and def.Bed == name
 					if on and not s.IsPlaying then
@@ -228,11 +262,15 @@ function AudioController.Init()
 				nextAccent = os.clock() + 3
 			end
 			local accent = def and caveCfg.Accents[def.Accent]
+			-- v118: now and then something more unsettling instead (a far rumble, falling rocks, a growl)
+			if accent and caveCfg.Extras and math.random() < (caveCfg.ExtraChance or 0) then
+				accent = caveCfg.Accents[caveCfg.Extras[math.random(1, #caveCfg.Extras)]] or accent
+			end
 			if accent and os.clock() >= nextAccent then
 				nextAccent = os.clock() + math.random(caveCfg.AccentGap[1] * 10, caveCfg.AccentGap[2] * 10) / 10
-				local s = makeSound(accent.Id, SoundService, false, 0.35 + math.random() * 0.25, ambienceGroup)
+				local s = makeSound(accent.Id, SoundService, false, (accent.Volume or 0.35) + math.random() * 0.2, ambienceGroup)
 				if s then
-					s.PlaybackSpeed = 0.85 + math.random() * 0.3
+					s.PlaybackSpeed = (accent.Pitch or 1) * (0.85 + math.random() * 0.3)
 					s.TimePosition = math.random() * math.max(0, accent.Length - 4)
 					s:Play()
 					task.delay(3, function()

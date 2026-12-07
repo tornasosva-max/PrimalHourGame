@@ -63,6 +63,10 @@ function DamageService.Apply(target: Model, amount: number, info: HitInfo): (num
 	if not DamageService.IsAlive(target) or amount <= 0 then
 		return 0, false, false
 	end
+	-- v118: briefly untouchable (an Elder's entrance cutscene is playing for them)
+	if (target:GetAttribute("SafeUntil") or 0) > workspace:GetServerTimeNow() then
+		return 0, false, false
+	end
 	-- Guardian (Good side) dino players are friends of the Rangers: player weapons don't hurt them
 	if info.Player and (target:GetAttribute("IsDino") or target:GetAttribute("Minion")) and target:GetAttribute("DinoSide") == "Good" then
 		return 0, false, false

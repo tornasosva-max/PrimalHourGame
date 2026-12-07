@@ -1,4 +1,4 @@
--- CaveMapUI (v115): the cave minimap, the "CAVE DISCOVERED" banner and the guardian trophy card.
+-- CaveMapUI (v115, round echo map v118): the cave minimap, the "CAVE DISCOVERED" banner and the guardian trophy card.
 --
 -- Inside a cave a small map shows the maze as you explore it: tunnels fill in around you, ore you
 -- have seen shows as coloured dots, the EXIT is marked at the bottom and the deepest chamber (where
@@ -31,16 +31,30 @@ local CaveMapUI = {}
 
 local INK = Cartoon.INK
 local GOLD = Color3.fromRGB(255, 220, 110)
-local FLOOR = Color3.fromRGB(150, 135, 120)
+local BLACK = Color3.new(0, 0, 0)
+
+-- v118 look: a round "echo map" that scrolls with you (you stay in the middle). Tunnels are dark
+-- stone with a soft glow along their walls in the cave's own crystal colour; the Elder's lair and
+-- the exit get pins that stick to the rim when they're off the map.
+local RING = 184 -- map diameter (px)
+local CELL_PX = 26 -- one maze cell on the map
+local TUNNEL = math.floor(Mining.Width / Mining.Cell * CELL_PX + 0.5)
 
 local gui: ScreenGui
 local holder: Frame
 local title: TextLabel
+local view: CanvasGroup
 local canvas: Frame
-local dot: Frame
 local arrow: Frame
+local lairPin: TextLabel
+local exitPin: Frame
+local depthFill: Frame
+local depthText: TextLabel
 
-type Built = { Cave: any, Cell: number, Cols: number, Rows: number, Tiles: { [number]: { GuiObject } }, Ores: { [Model]: Frame }, Saved: string? }
+type Built = {
+	Cave: any, Cell: number, Cols: number, Rows: number, Tiles: { [number]: { GuiObject } }, Ores: { [Model]: Frame },
+	Saved: string?, Lair: Vector2?, Exit: Vector2,
+}
 local built: Built? = nil
 local explored: { [string]: { [number]: boolean } } = {}
 local seenOre: { [string]: { [Model]: boolean } } = {}
@@ -75,6 +89,12 @@ local function frame(props): Frame
 	return f
 end
 
+local function round(f: GuiObject, r: number?)
+	local c = Instance.new("UICorner")
+	c.CornerRadius = if r then UDim.new(0, r) else UDim.new(0.5, 0)
+	c.Parent = f
+end
+
 local function parseMap(folder: Instance?): { { number } }?
 	local s = folder and folder:GetAttribute("Map")
 	if type(s) ~= "string" then
@@ -101,6 +121,9 @@ end
 local function toPx(b: Built, fi: number, fj: number): UDim2
 	return UDim2.fromOffset(fi * b.Cell, (b.Rows - fj) * b.Cell)
 end
+local function toVec(b: Built, fi: number, fj: number): Vector2
+	return Vector2.new(fi * b.Cell, (b.Rows - fj) * b.Cell)
+end
 
 local function build(cave): Built?
 	local mines = workspace:FindFirstChild("World") and workspace.World:FindFirstChild("Mines")
@@ -109,18 +132,36 @@ local function build(cave): Built?
 	if not rows then
 		return nil
 	end
-	for _, c in canvas:GetChildren() do
-		if c ~= dot then
-			c:Destroy()
-		end
+	canvas:ClearAllChildren()
+	for _, f in mates do
+		f:Destroy()
 	end
+	table.clear(mates)
 	local cols, nrows = cave.Cols, #rows
-	local cell = math.floor(math.min(210 / cols, 130 / nrows))
+	local cell = CELL_PX
 	canvas.Size = UDim2.fromOffset(cols * cell, nrows * cell)
-	holder.Size = UDim2.fromOffset(cols * cell + 20, nrows * cell + 52)
-	local b: Built = { Cave = cave, Cell = cell, Cols = cols, Rows = nrows, Tiles = {}, Ores = {} }
-	local tile = math.max(3, math.floor(cell * 0.6))
-	local deepest = nil
+	local b: Built = { Cave = cave, Cell = cell, Cols = cols, Rows = nrows, Tiles = {}, Ores = {}, Exit = Vector2.zero }
+	-- each piece is drawn twice: a wider glowing "wall" behind, the dark stone floor on top
+	local glow = cave.Crystal
+	local floorCol = Color3.fromRGB(54, 50, 56):Lerp(cave.Crystal, 0.1)
+	local chamberCol = Color3.fromRGB(66, 60, 64):Lerp(cave.Crystal, 0.16)
+	local lairCol = Color3.fromRGB(92, 48, 44)
+	local EDGE = 3
+	local function piece(parts, anchor: Vector2, x: number, y: number, w: number, h: number, color: Color3, r: number?)
+		local edge = frame({ AnchorPoint = anchor, Position = UDim2.fromOffset(x, y), Size = UDim2.fromOffset(w + EDGE * 2, h + EDGE * 2),
+			BackgroundColor3 = glow, BackgroundTransparency = 0.45, ZIndex = 2, Visible = false, Parent = canvas })
+		local fill = frame({ AnchorPoint = anchor, Position = UDim2.fromOffset(x, y), Size = UDim2.fromOffset(w, h),
+			BackgroundColor3 = color, ZIndex = 3, Visible = false, Parent = canvas })
+		-- (anchor-aware nudge so the glow sits evenly around the fill)
+		edge.Position = UDim2.fromOffset(x + (anchor.X - 0.5) * EDGE * 2, y + (anchor.Y - 0.5) * EDGE * 2)
+		if r then
+			round(edge, r + EDGE)
+			round(fill, r)
+		end
+		table.insert(parts, edge)
+		table.insert(parts, fill)
+	end
+	local deepest: Vector2? = nil
 	for j, r in rows do
 		for i = 1, cols do
 			local bits = r[i] or 0
@@ -128,33 +169,29 @@ local function build(cave): Built?
 			local cx, cy = (i - 0.5) * cell, (nrows - j + 0.5) * cell
 			local chamber = bit32.band(bits, 4) ~= 0
 			local deep = bit32.band(bits, 8) ~= 0
-			local color = if deep then Color3.fromRGB(200, 120, 90) elseif chamber then Color3.fromRGB(170, 150, 125) else FLOOR
-			local size = if chamber then cell + 1 else tile
-			table.insert(parts, frame({ AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromOffset(cx, cy), Size = UDim2.fromOffset(size, size), BackgroundColor3 = color, ZIndex = 3, Visible = false, Parent = canvas }))
+			if chamber then
+				piece(parts, Vector2.new(0.5, 0.5), cx, cy, cell + 2, cell + 2, if deep then lairCol else chamberCol, 6)
+			else
+				piece(parts, Vector2.new(0.5, 0.5), cx, cy, TUNNEL, TUNNEL, floorCol, math.floor(TUNNEL / 2))
+			end
 			if bit32.band(bits, 1) ~= 0 and i < cols then -- tunnel to the right
-				table.insert(parts, frame({ AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.fromOffset(cx, cy), Size = UDim2.fromOffset(cell, tile), BackgroundColor3 = FLOOR, ZIndex = 3, Visible = false, Parent = canvas }))
+				piece(parts, Vector2.new(0, 0.5), cx, cy, cell, TUNNEL, floorCol, nil)
 			end
 			if bit32.band(bits, 2) ~= 0 and j < nrows then -- tunnel deeper (up on the map)
-				table.insert(parts, frame({ AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.fromOffset(cx, cy), Size = UDim2.fromOffset(tile, cell), BackgroundColor3 = FLOOR, ZIndex = 3, Visible = false, Parent = canvas }))
+				piece(parts, Vector2.new(0.5, 1), cx, cy, TUNNEL, cell, floorCol, nil)
 			end
 			b.Tiles[(j - 1) * cols + i] = parts
 			if deep and not deepest then
-				deepest = { cx, cy }
+				deepest = Vector2.new(cx, cy)
 			end
 		end
 	end
-	-- the Elder's lair (always shown, so you know where the goal is)
-	if deepest then
-		local star = Cartoon.Text(canvas, "★", math.max(14, cell), { TextXAlignment = Enum.TextXAlignment.Center, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromOffset(deepest[1], deepest[2]), Size = UDim2.fromOffset(cell * 2, cell * 2), TextColor3 = Color3.fromRGB(255, 110, 80), ZIndex = 6 })
-		star.Name = "Lair"
-	end
-	-- the exit, under the entrance column
+	b.Lair = deepest
 	local ei = (folder :: Instance):GetAttribute("EntranceI") or math.ceil(cols / 2)
-	local exit = frame({ AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.fromOffset((ei - 0.5) * cell, nrows * cell - 2), Size = UDim2.fromOffset(math.max(30, cell * 2.4), 14), BackgroundColor3 = Color3.fromRGB(70, 190, 90), ZIndex = 6, Parent = canvas })
-	UIKit.Corner(exit, 4)
-	UIKit.Stroke(exit, INK, 1.5, 0)
-	Cartoon.Text(exit, "EXIT", 11, { TextXAlignment = Enum.TextXAlignment.Center, Size = UDim2.fromScale(1, 1), ZIndex = 7 })
-	title.Text = cave.Name
+	b.Exit = Vector2.new((ei - 0.5) * cell, nrows * cell + cell * 0.35)
+	lairPin.TextColor3 = Color3.fromRGB(255, 120, 90)
+	title.Text = string.upper(cave.Name)
+	depthFill.BackgroundColor3 = cave.Crystal
 	return b
 end
 
@@ -217,13 +254,53 @@ local function updateOres(b: Built, pos: Vector3)
 		if not d then
 			local ore = Mining.Ores[m:GetAttribute("OreId") or ""]
 			local fi, fj = cellOf(b.Cave, m.PrimaryPart.Position)
-			d = frame({ AnchorPoint = Vector2.new(0.5, 0.5), Position = toPx(b, fi, fj), Size = UDim2.fromOffset(6, 6), BackgroundColor3 = ore and ore.Glow or Color3.new(1, 1, 1), ZIndex = 5, Parent = canvas })
-			UIKit.Corner(d, 3)
-			UIKit.Stroke(d, INK, 1, 0.2)
+			local col = ore and ore.Glow or Color3.new(1, 1, 1)
+			d = frame({ AnchorPoint = Vector2.new(0.5, 0.5), Position = toPx(b, fi, fj), Size = UDim2.fromOffset(7, 7), BackgroundColor3 = col, ZIndex = 5, Parent = canvas })
+			round(d)
+			UIKit.Stroke(d, col:Lerp(BLACK, 0.6), 1.5, 0)
 			b.Ores[m] = d
 		end
-		d.BackgroundTransparency = if m:GetAttribute("Depleted") then 0.75 else 0
+		d.BackgroundTransparency = if m:GetAttribute("Depleted") then 0.7 else 0
 	end
+end
+
+-- a pin for something that may be off the map: inside the ring it sits on the spot, outside it
+-- slides around the rim pointing the way
+local function placePin(pin: GuiObject, at: Vector2?, center: Vector2)
+	if not at then
+		pin.Visible = false
+		return
+	end
+	pin.Visible = true
+	local rel = at - center
+	local lim = RING / 2 - 13
+	local onEdge = rel.Magnitude > lim
+	if onEdge then
+		rel = rel.Unit * lim
+	end
+	pin.Position = UDim2.fromOffset(RING / 2 + rel.X, RING / 2 + rel.Y)
+	pin:SetAttribute("Edge", onEdge)
+end
+
+local lastFi, lastFj = 0, 0
+local function follow()
+	local b = built
+	if not b or not holder.Visible then
+		return
+	end
+	local c = player.Character
+	local root = c and c:FindFirstChild("HumanoidRootPart") :: BasePart?
+	if root then
+		lastFi, lastFj = cellOf(b.Cave, root.Position)
+	end
+	local me = toVec(b, math.clamp(lastFi, 0, b.Cols), math.clamp(lastFj, -0.4, b.Rows))
+	canvas.Position = UDim2.fromOffset(math.floor(RING / 2 - me.X + 0.5), math.floor(RING / 2 - me.Y + 0.5))
+	local look = workspace.CurrentCamera.CFrame.LookVector
+	arrow.Rotation = math.deg(math.atan2(look:Dot(b.Cave.Right), look:Dot(b.Cave.InDir)))
+	placePin(lairPin, b.Lair, me)
+	placePin(exitPin, b.Exit, me)
+	local pulse = 0.5 + 0.5 * math.sin(os.clock() * 4)
+	lairPin.TextTransparency = if lairPin:GetAttribute("Edge") then 0.15 * pulse else 0
 end
 
 local function update()
@@ -246,10 +323,10 @@ local function update()
 	local fi, fj = cellOf(cave, root.Position)
 	reveal(b, fi, fj)
 	updateOres(b, root.Position)
-	dot.Position = toPx(b, math.clamp(fi, 0, b.Cols), math.clamp(fj, -0.4, b.Rows))
-	local look = workspace.CurrentCamera.CFrame.LookVector
-	local dx, dy = look:Dot(cave.Right), look:Dot(cave.InDir)
-	arrow.Rotation = math.deg(math.atan2(dx, dy))
+	-- how deep you are, on the way to the lair
+	local frac = math.clamp(fj / math.max(1, b.Rows - 0.5), 0, 1)
+	depthFill.Size = UDim2.fromScale(frac, 1)
+	depthText.Text = if frac > 0.92 then "ELDER'S LAIR" else string.format("DEPTH  %d%%", math.floor(frac * 100 + 0.5))
 	-- v116: teammates in the same cave
 	for _, other in Players:GetPlayers() do
 		local r = other ~= player and other.Character and other.Character:FindFirstChild("HumanoidRootPart") :: BasePart?
@@ -257,8 +334,8 @@ local function update()
 		local f = mates[other]
 		if here and r then
 			if not f or f.Parent ~= canvas then
-				f = frame({ AnchorPoint = Vector2.new(0.5, 0.5), Size = UDim2.fromOffset(9, 9), BackgroundColor3 = Color3.fromRGB(80, 230, 140), ZIndex = 8, Parent = canvas })
-				UIKit.Corner(f, 5)
+				f = frame({ AnchorPoint = Vector2.new(0.5, 0.5), Size = UDim2.fromOffset(10, 10), BackgroundColor3 = Color3.fromRGB(80, 230, 140), ZIndex = 8, Parent = canvas })
+				round(f)
 				UIKit.Stroke(f, INK, 1.5, 0)
 				mates[other] = f
 			end
@@ -282,7 +359,7 @@ local function update()
 		title.Text = string.format("BLOOM! %d:%02d", left // 60, left % 60)
 		title.TextColor3 = cave.Crystal:Lerp(Color3.new(1, 1, 1), 0.2 + 0.3 * math.abs(math.sin(os.clock() * 3)))
 	else
-		title.Text = cave.Name
+		title.Text = string.upper(cave.Name)
 		title.TextColor3 = GOLD
 	end
 end
@@ -343,21 +420,67 @@ function CaveMapUI.Init()
 
 	-- top left, just right of the menu buttons column and under the quest / tutorial card
 	local mobile = Device.IsMobile()
-	holder = frame({ Name = "CaveMap", AnchorPoint = Vector2.new(0, 0), Position = UDim2.fromOffset(78, 168), Size = UDim2.fromOffset(230, 170), BackgroundColor3 = Color3.fromRGB(32, 26, 30), BackgroundTransparency = 0.2, Visible = false, Parent = gui })
-	UIKit.Corner(holder, 12)
-	UIKit.Stroke(holder, INK, 2.5, 0)
+	holder = frame({ Name = "CaveMap", AnchorPoint = Vector2.new(0, 0), Position = UDim2.fromOffset(78, 168), Size = UDim2.fromOffset(RING + 16, RING + 62), BackgroundTransparency = 1, Visible = false, Parent = gui })
 	local sc = Instance.new("UIScale")
-	sc.Scale = if mobile then math.clamp(workspace.CurrentCamera.ViewportSize.Y / 700, 0.6, 0.9) else 1
+	sc.Scale = if mobile then math.clamp(workspace.CurrentCamera.ViewportSize.Y / 760, 0.55, 0.85) else 1
 	sc.Parent = holder
-	title = Cartoon.Text(holder, "", 14, { TextXAlignment = Enum.TextXAlignment.Center, TextColor3 = GOLD, Position = UDim2.fromOffset(6, 4), Size = UDim2.new(1, -12, 0, 18) })
-	canvas = frame({ Position = UDim2.fromOffset(10, 24), Size = UDim2.fromOffset(200, 120), BackgroundColor3 = Color3.fromRGB(18, 14, 18), BackgroundTransparency = 0.1, ClipsDescendants = false, Parent = holder })
-	UIKit.Corner(canvas, 6)
-	dot = frame({ Name = "You", AnchorPoint = Vector2.new(0.5, 0.5), Size = UDim2.fromOffset(12, 12), BackgroundColor3 = Color3.fromRGB(90, 200, 255), ZIndex = 9, Parent = canvas })
-	UIKit.Corner(dot, 6)
-	UIKit.Stroke(dot, Color3.new(1, 1, 1), 2, 0)
-	arrow = frame({ AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(26, 26), BackgroundTransparency = 1, ZIndex = 9, Parent = dot })
-	local tip = Cartoon.Text(arrow, "▲", 12, { TextXAlignment = Enum.TextXAlignment.Center, AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.fromScale(0.5, -0.2), Size = UDim2.fromOffset(14, 12), TextColor3 = Color3.new(1, 1, 1), ZIndex = 10 })
+	-- name plate
+	local plate = frame({ AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 0), Size = UDim2.fromOffset(RING - 10, 24), BackgroundColor3 = Color3.fromRGB(28, 22, 24), BackgroundTransparency = 0.1, ZIndex = 4, Parent = holder })
+	round(plate, 8)
+	UIKit.Stroke(plate, INK, 2, 0)
+	title = Cartoon.Text(plate, "", 14, { TextXAlignment = Enum.TextXAlignment.Center, TextColor3 = GOLD, Size = UDim2.fromScale(1, 1), ZIndex = 5 })
+	-- the round map (a CanvasGroup clips to its rounded corner)
+	local ringPos = UDim2.new(0.5, 0, 0, 30)
+	local back = frame({ AnchorPoint = Vector2.new(0.5, 0), Position = ringPos, Size = UDim2.fromOffset(RING, RING), BackgroundColor3 = Color3.fromRGB(10, 9, 12), BackgroundTransparency = 0.08, Parent = holder })
+	round(back)
+	view = Instance.new("CanvasGroup")
+	view.AnchorPoint = Vector2.new(0.5, 0)
+	view.Position = ringPos
+	view.Size = UDim2.fromOffset(RING, RING)
+	view.BackgroundTransparency = 1
+	view.ZIndex = 2
+	view.Parent = holder
+	round(view)
+	canvas = frame({ BackgroundTransparency = 1, Parent = view })
+	-- faint range rings, like an echo-sounder
+	for _, k in { 0.33, 0.66 } do
+		local ringLine = frame({ AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(RING * k, RING * k), BackgroundTransparency = 1, ZIndex = 6, Parent = view })
+		round(ringLine)
+		UIKit.Stroke(ringLine, Color3.fromRGB(255, 255, 255), 1, 0.9)
+	end
+	-- you: always in the middle, the arrow shows where you're looking
+	local you = frame({ Name = "You", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(12, 12), BackgroundColor3 = Color3.fromRGB(90, 200, 255), ZIndex = 9, Parent = view })
+	round(you)
+	UIKit.Stroke(you, Color3.new(1, 1, 1), 2, 0)
+	arrow = frame({ AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(30, 30), BackgroundTransparency = 1, ZIndex = 9, Parent = you })
+	local tip = Cartoon.Text(arrow, "▲", 12, { TextXAlignment = Enum.TextXAlignment.Center, AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.fromScale(0.5, -0.22), Size = UDim2.fromOffset(14, 12), TextColor3 = Color3.new(1, 1, 1), ZIndex = 10 })
 	tip.TextStrokeTransparency = 0
+	-- pins: the Elder's lair and the way out
+	lairPin = Cartoon.Text(view, "★", 22, { TextXAlignment = Enum.TextXAlignment.Center, AnchorPoint = Vector2.new(0.5, 0.5), Size = UDim2.fromOffset(26, 26), TextColor3 = Color3.fromRGB(255, 120, 90), ZIndex = 11 })
+	lairPin.TextStrokeTransparency = 0
+	exitPin = frame({ AnchorPoint = Vector2.new(0.5, 0.5), Size = UDim2.fromOffset(34, 15), BackgroundColor3 = Color3.fromRGB(70, 190, 90), ZIndex = 11, Parent = view })
+	round(exitPin, 5)
+	UIKit.Stroke(exitPin, INK, 1.5, 0)
+	Cartoon.Text(exitPin, "EXIT", 10, { TextXAlignment = Enum.TextXAlignment.Center, Size = UDim2.fromScale(1, 1), ZIndex = 12 })
+	-- the rim, drawn over the map
+	local rim = frame({ AnchorPoint = Vector2.new(0.5, 0), Position = ringPos, Size = UDim2.fromOffset(RING, RING), BackgroundTransparency = 1, ZIndex = 20, Parent = holder })
+	round(rim)
+	UIKit.Stroke(rim, INK, 3, 0)
+	local inner = frame({ AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.new(1, -6, 1, -6), BackgroundTransparency = 1, ZIndex = 20, Parent = rim })
+	round(inner)
+	UIKit.Stroke(inner, Color3.fromRGB(150, 130, 100), 1.5, 0.3)
+	local deeper = Cartoon.Text(rim, "▲ DEEPER", 10, { TextXAlignment = Enum.TextXAlignment.Center, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0.5, 0, 0, 0), Size = UDim2.fromOffset(70, 14), TextColor3 = Color3.fromRGB(230, 220, 200), ZIndex = 21 })
+	deeper.BackgroundTransparency = 0
+	deeper.BackgroundColor3 = Color3.fromRGB(28, 22, 24)
+	round(deeper, 6)
+	-- depth gauge under the map
+	local gauge = frame({ AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, RING + 36), Size = UDim2.fromOffset(RING - 30, 16), BackgroundColor3 = Color3.fromRGB(28, 22, 24), BackgroundTransparency = 0.1, ClipsDescendants = true, ZIndex = 4, Parent = holder })
+	round(gauge, 6)
+	UIKit.Stroke(gauge, INK, 2, 0)
+	depthFill = frame({ Size = UDim2.fromScale(0, 1), BackgroundColor3 = GOLD, BackgroundTransparency = 0.35, ZIndex = 5, Parent = gauge })
+	round(depthFill, 6)
+	depthText = Cartoon.Text(gauge, "", 10, { TextXAlignment = Enum.TextXAlignment.Center, Size = UDim2.fromScale(1, 1), ZIndex = 6 })
+	depthText.TextStrokeTransparency = 0.2
 
 	for _, m in CollectionService:GetTagged("OreNode") do
 		indexOre(m)
@@ -373,6 +496,8 @@ function CaveMapUI.Init()
 			update()
 		end
 	end)
+	-- the map scrolls smoothly every frame (cheap: one Position write + two pins)
+	RunService.RenderStepped:Connect(follow)
 
 	Net.Get("MiningEvent").OnClientEvent:Connect(function(kind, data)
 		data = if type(data) == "table" then data else {}

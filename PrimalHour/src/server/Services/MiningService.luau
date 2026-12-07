@@ -818,7 +818,20 @@ local function lairEntryLoop()
 						local flat = Vector3.new(r.Position.X - center.X, 0, r.Position.Z - center.Z).Magnitude
 						if flat < radius * 0.95 and math.abs(r.Position.Y - center.Y) < 30 then
 							seen[player] = true
-							g:SetAttribute("WakingUntil", workspace:GetServerTimeNow() + 3.6)
+							local untilT = workspace:GetServerTimeNow() + 3.6
+							g:SetAttribute("WakingUntil", untilT)
+							-- v118: the player can't steer during the shot, so nothing gets a free bite:
+							-- they're untouchable and every dino chasing them nearby freezes too
+							-- (+0.6 s so they get a moment to react once the camera comes back)
+							if player.Character then
+								player.Character:SetAttribute("SafeUntil", untilT + 0.6)
+							end
+							for _, m in CollectionService:GetTagged("Dino") do
+								local mr = m:IsA("Model") and m.PrimaryPart
+								if mr and m ~= g and (mr.Position - r.Position).Magnitude < 160 then
+									m:SetAttribute("WakingUntil", untilT + 0.6)
+								end
+							end
 						end
 					end
 				end

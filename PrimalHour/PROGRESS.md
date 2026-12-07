@@ -1044,3 +1044,30 @@ Measured on a Galaxy A06 (705x338 usable). Everything below only changes on phon
 - CaveMapUI banners queue up and wait for cutscenes instead of stacking.
 - Tested in Studio: Elder intro (head on screen, name card, Elder held), mining cheer, Hall, forest
   beams, swamp fog, heat haze, mud footprints. Still needs a real-phone check.
+## v118 - Darker caves, echo map, cave mood, no floating rock, harpoon + Elder intro fixes
+- **Sun beams removed** (LightingController): the v117 light-shaft panels and the forest SunRays boost are gone.
+- **Darker caves**: cave ambient is now ~20% of the cave's colour (CAVE_DIM), no sun brightness, no
+  exposure boost. The Atmosphere is taken out underground (it is lit by the sky and glowed blue in the
+  tunnels) and plain black distance fog (20-160 studs) is used instead. The headlamp is what you see by;
+  crystals, veins, mushrooms and lanterns are the bright spots.
+- **No floating rock** (CaveBuilder): roofs/walls are carved lumpy, so hanging decor now raycasts the
+  terrain (roofAt / floorAt helpers, wall raycast for wall crystals). Floating decor went 1376 -> 1 in
+  the check. Ore layout unchanged (same rng calls). Cave parts rebuilt in the place.
+- **New cave map** (CaveMapUI): round "echo map" that scrolls with you (you stay in the middle, arrow =
+  where you look). Tunnels are dark stone with a glow edge in the cave's crystal colour, chambers are
+  blobs, the Elder lair is red. Lair star and EXIT pins stick to the rim when off the map. Depth gauge
+  under it ("DEPTH 40%" -> "ELDER'S LAIR"). CanvasGroup clips the round shape.
+- **Cave mood** (AudioController + Config.Audio): every cave plays its own slow, uneasy music
+  (Music.Caves / Music.Cave, CaveVolume 0.22), a deep "Hollow Rumble" drone under everything, and
+  extra accents now and then (far rumble, falling rocks, a distant pitched-down growl, eerie presence).
+  Inside a living Elder's lair the boss track takes over. No dusk siren / nightfall horn underground.
+- **Elder intro safety**: when the intro starts the player gets SafeUntil (intro + 0.6 s; DinoService
+  damagePlayer and DamageService.Apply both skip) and every dino within 160 studs gets WakingUntil too.
+  Tested: chased by 3 cave dinos, no damage after the intro began, all 3 froze.
+- **Harpoon fixed** (WeaponService): the line is a Beam now, not a RopeConstraint. The old attachment
+  was given its WorldPosition before being parented (so it sat far away) and the physics rope yanked
+  players across the map. Small dinos (Size <= 6, not Elders, not players) are dragged in by the server
+  while you hold [G]; big ones just hold the line ("Too big to reel in!"). Hit a wall/cliff: the client
+  pulls you there with a capped LinearVelocity (CombatController.pullToTether, character attribute
+  TetherAt). The line snaps past 140 studs or when the dino dies. Tested: small dino 28 -> 5 studs with
+  the player not moving, big dino no movement, wall pull 48 studs in 2.2 s (max ~51 studs/s).

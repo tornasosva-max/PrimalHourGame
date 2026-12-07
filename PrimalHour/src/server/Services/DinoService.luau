@@ -585,6 +585,10 @@ local function damagePlayer(d: Dino, player: Player, amount: number)
 	if not h or h.Health <= 0 then
 		return
 	end
+	-- v118: an Elder's entrance is playing for them - no free bites while the camera is away
+	if (c:GetAttribute("SafeUntil") or 0) > workspace:GetServerTimeNow() then
+		return
+	end
 	if d.Enraged then
 		amount *= 1.5
 	end

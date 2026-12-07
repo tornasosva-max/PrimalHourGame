@@ -561,6 +561,45 @@ end
 
 -- Alt action (G) -----------------------------------------------------------------------------------------
 
+-- v118: harpoon stuck in a wall / cliff (server sets the character attribute "TetherAt"): while [G]
+-- is held we pull ourselves there with a capped LinearVelocity - smooth, never a fling.
+local reelHeld = false
+local function pullToTether()
+	reelHeld = true
+	local character = player.Character
+	local root = character and character:FindFirstChild("HumanoidRootPart") :: BasePart?
+	if not root or character:GetAttribute("TetherAt") == nil or root:FindFirstChild("PH_ReelPull") then
+		return
+	end
+	local speed = math.min(Weapons.List.HarpoonGun.Stats.ReelSpeed or 45, 50)
+	local att = Instance.new("Attachment")
+	att.Name = "PH_ReelPull"
+	att.Parent = root
+	local lv = Instance.new("LinearVelocity")
+	lv.Attachment0 = att
+	lv.MaxForce = 4e4 * root.AssemblyMass
+	lv.RelativeTo = Enum.ActuatorRelativeTo.World
+	lv.Parent = root
+	local started = os.clock()
+	local conn
+	conn = RunService.Heartbeat:Connect(function()
+		local at = character:GetAttribute("TetherAt")
+		local to = if typeof(at) == "Vector3" then at - root.Position else nil
+		if not reelHeld or not to or not root.Parent or to.Magnitude < 4 or os.clock() - started > 4 then
+			conn:Disconnect()
+			lv:Destroy()
+			att:Destroy()
+			-- arrive gently: keep a little of the speed, plus a hop to land on the ledge
+			root.AssemblyLinearVelocity = root.AssemblyLinearVelocity * 0.25 + Vector3.new(0, if to and to.Magnitude < 4 then 18 else 0, 0)
+			if to and to.Magnitude < 4 then
+				Net.Get("WeaponAlt"):FireServer("Release")
+			end
+			return
+		end
+		lv.VectorVelocity = to.Unit * math.min(speed, to.Magnitude * 6)
+	end)
+end
+
 local function onAlt(_, inputState)
 	if not canAct() then
 		return Enum.ContextActionResult.Pass
@@ -577,6 +616,7 @@ local function onAlt(_, inputState)
 				Net.Get("WeaponAlt"):FireServer("Release")
 			else
 				Net.Get("WeaponAlt"):FireServer("ReelStart")
+				pullToTether()
 			end
 			lastAltTap = os.clock()
 		elseif id == "RaptorClaws" then
@@ -598,6 +638,7 @@ local function onAlt(_, inputState)
 		end
 	elseif inputState == Enum.UserInputState.End then
 		if id == "HarpoonGun" then
+			reelHeld = false
 			Net.Get("WeaponAlt"):FireServer("ReelStop")
 		elseif id == "ObsidianSpear" and altDownAt and player.Character and player.Character:FindFirstChild("HeldItem") then
 			local charge = math.clamp((os.clock() - altDownAt) / 0.8, 0, 1)
