@@ -52,11 +52,16 @@ local function update()
 		if c and root then
 			local inside = Mining.InCave(root.Position) and not c:GetAttribute("IsDino")
 			local spot, glow = lampsFor(c)
-			if spot and glow and spot:GetAttribute("On") ~= inside then
-				spot:SetAttribute("On", inside)
+			-- v115: the lamp's level (upgraded at the Pickaxe Stand) sets how far and wide it shines
+			local lvl = c:GetAttribute("Headlamp") or 1
+			local lamp = Mining.Headlamps[lvl] or Mining.Headlamps[1]
+			local key = if inside then lvl else 0
+			if spot and glow and spot:GetAttribute("On") ~= key then
+				spot:SetAttribute("On", key)
 				local info = TweenInfo.new(0.6)
-				TweenService:Create(spot, info, { Range = if inside then 46 else 0, Brightness = if inside then 2.6 else 0 }):Play()
-				TweenService:Create(glow, info, { Range = if inside then 16 else 0, Brightness = if inside then 0.7 else 0 }):Play()
+				spot.Angle = lamp.Angle
+				TweenService:Create(spot, info, { Range = if inside then lamp.Range else 0, Brightness = if inside then lamp.Brightness else 0 }):Play()
+				TweenService:Create(glow, info, { Range = if inside then lamp.Glow else 0, Brightness = if inside then 0.7 else 0 }):Play()
 			end
 		end
 	end

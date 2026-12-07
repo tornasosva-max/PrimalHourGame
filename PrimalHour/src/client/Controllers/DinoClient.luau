@@ -78,7 +78,7 @@ local function buildTag(a: Anim)
 		return
 	end
 	-- night bosses override name / danger / size through attributes
-	local boss = model:GetAttribute("Boss") ~= nil
+	local boss = model:GetAttribute("Boss") ~= nil or model:GetAttribute("Guardian") ~= nil -- v115 cave Elders too
 	local displayName = model:GetAttribute("DisplayName") or def.DisplayName
 	local size = model:GetAttribute("Size") or def.Size
 	local danger = DinosConfig.DangerClasses[if boss then "Apex" else def.Danger]

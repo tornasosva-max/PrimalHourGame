@@ -1442,7 +1442,7 @@ function HUD.Init()
 					ePrompts[prompt] = nil
 				end
 			end
-			if next(ePrompts) or State.CaptureAvailable or State.DinoMode or State.Vehicle ~= nil
+			if next(ePrompts) or State.CaptureAvailable or State.DinoMode or State.Vehicle ~= nil or State.InteractNear
 				or State.TabletOpen or State.Cinematic or not root.Visible then
 				return
 			end

@@ -115,6 +115,49 @@ for _, c in Mining.Caves do
 	Mining.CaveById[c.Id] = c
 end
 
+-- v115 per cave:
+--   Find      Credits for discovering it (first time you walk in)
+--   Guardian  the Elder that lives in the deepest chamber (GuardianService). Scale = size, Health =
+--             its HP, Credits + Ore = what everyone who hurt it gets, Trophy = the name of its trophy.
+local EXTRA = {
+	MossyHollow = { Find = 250, Guardian = { Species = "Gloomstalker", Name = "Elder Gloomstalker", Scale = 2, Health = 1800, Credits = 1200, Ore = { JadeShard = 10, Sapphire = 3 }, Trophy = "Mossy Fang" } },
+	DrownedGrotto = { Find = 400, Guardian = { Species = "Grottosuchus", Name = "Elder Grottosuchus", Scale = 1.5, Health = 2600, Credits = 1800, Ore = { Sapphire = 6, Amethyst = 1 }, Trophy = "Grotto Scale" } },
+	BonepitCaverns = { Find = 600, Guardian = { Species = "Tarclaw", Name = "Elder Tarclaw", Scale = 2, Health = 3400, Credits = 2600, Ore = { Sapphire = 4, Amethyst = 4 }, Trophy = "Tar-Black Claw" } },
+	RustVaults = { Find = 600, Guardian = { Species = "Rubyhorn", Name = "Elder Rubyhorn", Scale = 1.45, Health = 3600, Credits = 2800, Ore = { Amethyst = 5, Sunstone = 1 }, Trophy = "Ruby Horn" } },
+	GlowrootCaverns = { Find = 800, Guardian = { Species = "Glowmaw", Name = "Elder Glowmaw", Scale = 1.7, Health = 4500, Credits = 3800, Ore = { Amethyst = 5, Sunstone = 3 }, Trophy = "Glowing Lure" } },
+	MagmaDepths = { Find = 1200, Guardian = { Species = "Magmajaw", Name = "Elder Magmajaw", Scale = 1.35, Health = 7000, Credits = 6000, Ore = { Sunstone = 4, VoidCrystal = 1 }, Trophy = "Magma Heart" } },
+}
+for id, extra in EXTRA do
+	local c = Mining.CaveById[id]
+	c.Find = extra.Find
+	c.Guardian = extra.Guardian
+end
+Mining.GuardianRespawn = 600 -- seconds before a beaten Elder comes back
+
+-- v115 Ore Pouch: mined ore goes in your pouch until you take it back to a Pickaxe Stand (just walk
+-- up to one). Level 1 is free; upgrade at the stand. AutoSell sells Ironstone + Jade when you deposit.
+Mining.Pouches = {
+	{ Name = "Leather Pouch", Cap = 30 },
+	{ Name = "Miner's Satchel", Cap = 60, Cost = { Credits = 2500 } },
+	{ Name = "Ore Backpack", Cap = 120, Cost = { Credits = 9000, IronOre = 20 } },
+	{ Name = "Crystal Hauler", Cap = 250, Cost = { Credits = 25000, Sapphire = 10 } },
+}
+Mining.AutoSellIds = { IronOre = true, JadeShard = true }
+
+-- v115 Headlamps (CaveController reads the character attribute "Headlamp" = level).
+Mining.Headlamps = {
+	{ Name = "Miner's Lamp", Range = 46, Angle = 70, Brightness = 2.6, Glow = 16 },
+	{ Name = "Bright Lamp", Range = 62, Angle = 82, Brightness = 3.1, Glow = 20, Cost = { Credits = 2000 } },
+	{ Name = "Floodlamp", Range = 80, Angle = 95, Brightness = 3.6, Glow = 25, Cost = { Credits = 7500, IronOre = 15 } },
+	{ Name = "Sunbeam Lamp", Range = 105, Angle = 110, Brightness = 4.3, Glow = 32, Cost = { Credits = 20000, Sunstone = 2 } },
+}
+
+-- v115 Strike streak: PERFECT strikes in a row, across veins. Every StreakStep adds +1 ore to the
+-- next vein you break (up to StreakMax extra). Any non-perfect strike (or StreakTimeout idle) resets it.
+Mining.StreakStep = 5
+Mining.StreakMax = 4
+Mining.StreakTimeout = 40
+
 -- The cave a position is in (maze, chambers or the lower half of the ramp), or nil.
 function Mining.CaveAt(p: Vector3): any
 	for _, c in Mining.Caves do

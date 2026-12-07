@@ -10,6 +10,7 @@ local Shared = ReplicatedStorage.Shared
 local Landmarks = require(Shared.Config.Landmarks)
 local FieldLogs = require(Shared.Config.FieldLogs)
 local WorldConfig = require(Shared.Config.World)
+local Mining = require(Shared.Config.Mining)
 local WorldShape = require(Shared.Modules.WorldShape)
 local Net = require(Shared.Modules.Net)
 local Signal = require(Shared.Modules.Signal)
@@ -22,6 +23,7 @@ local ExplorationService = {}
 ExplorationService.LandmarkDiscovered = Signal.new() -- (player, landmarkId)
 ExplorationService.FieldLogFound = Signal.new() -- (player, logId)
 ExplorationService.BiomeChanged = Signal.new() -- (player, biome)
+ExplorationService.CaveDiscovered = Signal.new() -- (player, caveId)
 
 local GRID = WorldConfig.Map.Grid
 local CELLS = GRID * GRID
@@ -111,6 +113,20 @@ local function tickPlayer(player: Player)
 			if (flat - def.Pos).Magnitude <= def.Radius then
 				discover(player, data, def)
 			end
+		end
+	end
+
+	-- v115: caves light up on the map (and pay out) the first time you walk in
+	local cave = Mining.CaveAt(pos)
+	if cave then
+		data.Mining = data.Mining or {}
+		data.Mining.Found = data.Mining.Found or {}
+		if not data.Mining.Found[cave.Id] then
+			data.Mining.Found[cave.Id] = os.time()
+			DataService.Replicate(player, "Mining")
+			local granted = RewardService.Grant(player, { Credits = cave.Find or 250 }, "Cave", { TimeOfDay = false, Silent = true })
+			Net.Get("MiningEvent"):FireClient(player, "Discovered", { Cave = cave.Id, Credits = granted and granted.Credits })
+			ExplorationService.CaveDiscovered:Fire(player, cave.Id)
 		end
 	end
 end

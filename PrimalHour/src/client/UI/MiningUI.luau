@@ -304,6 +304,9 @@ local function strike(s)
 		if ok and type(res) == "table" and res.Ok and not s.Closed then
 			s.Hp = res.Hp
 			s.SetHp(res.Hp, res.Max)
+			if res.Streak and s.SetStreak then
+				s.SetStreak(res.Streak)
+			end
 		end
 	end)
 	newZone(s)
@@ -340,6 +343,27 @@ local function buildPanel(res)
 	Cartoon.Text(holder, string.upper(ore.Name), 24, { TextColor3 = rarityColor:Lerp(Color3.new(1, 1, 1), 0.25), Position = UDim2.fromOffset(84, 12), Size = UDim2.new(1, -150, 0, 28), ZIndex = 4 })
 	local tag = Cartoon.Text(holder, string.upper(ore.Rarity) .. " ORE  ·  " .. string.upper(pick.Name), 13, { TextColor3 = Color3.fromRGB(220, 210, 200), Position = UDim2.fromOffset(84, 40), Size = UDim2.new(1, -150, 0, 16), ZIndex = 4 })
 	tag.TextStrokeTransparency = 0.4
+	-- v115: ore pouch fill (bottom left) and the PERFECT streak badge (above the panel)
+	local pouchFull = (res.Pouch or 0) >= (res.PouchCap or 1) - 1
+	local pouchLbl = Cartoon.Text(holder, `POUCH {res.Pouch or 0}/{res.PouchCap or "?"}`, 13, { TextColor3 = if pouchFull then Color3.fromRGB(255, 120, 100) else Color3.fromRGB(230, 220, 200), Position = UDim2.new(0, 18, 1, -30), Size = UDim2.fromOffset(110, 16), ZIndex = 6 })
+	pouchLbl.TextStrokeTransparency = 0.3
+	local streakBox = frame({ AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 0, -4), Size = UDim2.fromOffset(250, 34), BackgroundColor3 = Color3.fromRGB(40, 30, 20), BackgroundTransparency = 0.1, ZIndex = 6, Visible = false, Parent = holder })
+	round(streakBox, 17)
+	UIKit.Stroke(streakBox, GOLD, 2.5, 0)
+	local streakLbl = Cartoon.Text(streakBox, "", 18, { TextXAlignment = Enum.TextXAlignment.Center, TextColor3 = GOLD, Size = UDim2.fromScale(1, 1), ZIndex = 7 })
+	local streakScale = Instance.new("UIScale")
+	streakScale.Parent = streakBox
+	local function setStreak(n: number)
+		local bonus = math.min(math.floor(n / Mining.StreakStep), Mining.StreakMax)
+		streakBox.Visible = n >= 2
+		local toNext = Mining.StreakStep - n % Mining.StreakStep
+		streakLbl.Text = if bonus >= Mining.StreakMax then `STREAK x{n}  ·  +{bonus} ORE (MAX)`
+			elseif bonus > 0 then `STREAK x{n}  ·  +{bonus} ORE`
+			else `STREAK x{n}  ·  {toNext} more = +1 ORE`
+		streakScale.Scale = 1.18
+		TweenService:Create(streakScale, TweenInfo.new(0.25, Enum.EasingStyle.Back), { Scale = 1 }):Play()
+	end
+	setStreak(res.Streak or 0)
 
 	-- vein health: one chunky segment per hit point
 	local hpRow = frame({ Position = UDim2.fromOffset(84, 60), Size = UDim2.new(1, -110, 0, 14), BackgroundTransparency = 1, ZIndex = 4, Parent = holder })
@@ -440,7 +464,7 @@ local function buildPanel(res)
 		Zone = res.Zone, Speed = res.Speed, OreColor = oreColor, Pos = res.Pos,
 		Panel = panel, Meter = meter, Segments = segments, NeedlePivot = pivot, Flash = flash, Kick = kick,
 		Needle = 0, Phase = math.random() * 2, Freeze = 0, LastStrike = 0, Combo = 0, Closed = false, Busy = false,
-		Hint = hint, Started = os.clock(),
+		Hint = hint, Started = os.clock(), SetStreak = setStreak,
 	}
 	s.SetHp = function(hp: number, _max: number)
 		for i, pip in pips do
@@ -479,6 +503,30 @@ local function buildPanel(res)
 		end
 	end)
 	return s
+end
+
+-- The vein a click would mine: the closest one within 11 studs, favouring the one you face.
+local function pickTarget(): Model?
+	local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart") :: BasePart?
+	if not root then
+		return nil
+	end
+	local best, bestScore = nil, math.huge
+	local look = workspace.CurrentCamera.CFrame.LookVector * Vector3.new(1, 0, 1)
+	for _, m in CollectionService:GetTagged("OreNode") do
+		if m:IsA("Model") and m.PrimaryPart and not m:GetAttribute("Depleted") then
+			local to = m.PrimaryPart.Position - root.Position
+			local d = to.Magnitude
+			if d < 11 then
+				local facing = if look.Magnitude > 0.1 and d > 0.1 then look.Unit:Dot((to * Vector3.new(1, 0, 1)).Unit) else 1
+				local score = d - facing * 4
+				if score < bestScore then
+					best, bestScore = m, score
+				end
+			end
+		end
+	end
+	return best
 end
 
 local function start(model: Model)
@@ -592,6 +640,10 @@ local function done(data)
 	if data.Bonus and #data.Bonus > 0 then
 		Cartoon.Text(card, table.concat(data.Bonus, "   "), 13, { TextColor3 = Color3.fromRGB(150, 255, 170), Position = UDim2.fromOffset(92, 80), Size = UDim2.new(1, -100, 0, 16), ZIndex = 42 })
 	end
+	if data.PouchCap then
+		local full = data.Pouch >= data.PouchCap
+		Cartoon.Text(card, if full then `POUCH FULL ({data.Pouch}/{data.PouchCap}): go back to a Pickaxe Stand!` else `In your pouch: {data.Pouch}/{data.PouchCap}`, 12, { TextColor3 = if full then Color3.fromRGB(255, 130, 110) else Color3.fromRGB(220, 210, 200), Position = UDim2.fromOffset(92, 98), Size = UDim2.new(1, -100, 0, 14), ZIndex = 42 })
+	end
 	sfx("LevelUp", 1.2, nil, 0.45)
 	task.delay(2.2, function()
 		TweenService:Create(sc, TweenInfo.new(0.25, Enum.EasingStyle.Back, Enum.EasingDirection.In), { Scale = 0 }):Play()
@@ -621,6 +673,8 @@ function MiningUI.Init()
 		data = if type(data) == "table" then data else {}
 		if kind == "Done" then
 			done(data)
+		elseif kind == "Deposited" then
+			NotifyUI.Toast(if (data.Sold or 0) > 0 then `Pouch emptied! Auto-sold {data.Sold} ore for {data.Credits} Credits.` else "Pouch emptied into your materials!", "Info")
 		elseif kind == "Ended" then
 			local s = session
 			if s and s.Token == data.Token then
@@ -637,27 +691,52 @@ function MiningUI.Init()
 		if key ~= "ToolUse" or id ~= "Pickaxe" or (session and not session.Closed) then
 			return
 		end
-		local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart") :: BasePart?
-		if not root then
-			return
-		end
-		local best, bestScore = nil, math.huge
-		local look = workspace.CurrentCamera.CFrame.LookVector * Vector3.new(1, 0, 1)
-		for _, m in CollectionService:GetTagged("OreNode") do
-			if m:IsA("Model") and m.PrimaryPart and not m:GetAttribute("Depleted") then
-				local to = m.PrimaryPart.Position - root.Position
-				local d = to.Magnitude
-				if d < 11 then
-					local facing = if look.Magnitude > 0.1 and d > 0.1 then look.Unit:Dot((to * Vector3.new(1, 0, 1)).Unit) else 1
-					local score = d - facing * 4
-					if score < bestScore then
-						best, bestScore = m, score
-					end
-				end
-			end
-		end
+		local best = pickTarget()
 		if best then
 			start(best)
+		end
+	end)
+	-- v115: while the pickaxe is out, the vein a click would mine glows (outline + "MINE" tag)
+	local hl = Instance.new("Highlight")
+	hl.Name = "PH_MineTarget"
+	hl.FillTransparency = 0.82
+	hl.OutlineTransparency = 0.1
+	hl.DepthMode = Enum.HighlightDepthMode.Occluded
+	hl.Enabled = false
+	hl.Parent = workspace.CurrentCamera
+	local tag = Instance.new("BillboardGui")
+	tag.Name = "PH_MineTag"
+	tag.Size = UDim2.fromOffset(150, 34)
+	tag.StudsOffsetWorldSpace = Vector3.new(0, 4.2, 0)
+	tag.AlwaysOnTop = true
+	tag.Enabled = false
+	tag.Parent = player:WaitForChild("PlayerGui")
+	local tagText = Cartoon.Text(tag, "", 16, { TextXAlignment = Enum.TextXAlignment.Center, Size = UDim2.fromScale(1, 1) })
+	local shownFor: Model? = nil
+	local acc = 0
+	RunService.Heartbeat:Connect(function(dt)
+		acc += dt
+		if acc < 0.1 then
+			return
+		end
+		acc = 0
+		local c = player.Character
+		local holding = c and c:GetAttribute("Equipped") == "Pickaxe" and not (session and not session.Closed)
+		local target = if holding then pickTarget() else nil
+		if target ~= shownFor then
+			shownFor = target
+			if target then
+				local ore = Mining.Ores[target:GetAttribute("OreId") or ""]
+				local glow = ore and ore.Glow or Color3.new(1, 1, 1)
+				hl.Adornee = target
+				hl.OutlineColor = glow
+				hl.FillColor = glow
+				tag.Adornee = target.PrimaryPart
+				tagText.Text = (if Device.IsMobile() then "TAP: MINE " else "CLICK: MINE ") .. string.upper(ore and ore.Name or "ORE")
+				tagText.TextColor3 = glow:Lerp(Color3.new(1, 1, 1), 0.45)
+			end
+			hl.Enabled = target ~= nil
+			tag.Enabled = target ~= nil
 		end
 	end)
 	player.CharacterAdded:Connect(function()

@@ -35,6 +35,7 @@ local statsLabel: TextLabel
 local pinIcons: { [Instance]: Frame } = {}
 local teammateIcons: { [Player]: Frame } = {}
 local landmarkIcons: { [string]: { Frame: Frame, Def: any } } = {}
+local caveIcons: { [string]: any } = {}
 local heartbeat: RBXScriptConnection?
 
 local function worldToMap(x: number, z: number): UDim2
@@ -202,6 +203,15 @@ local function buildIcons(canvas: Frame)
 		UIKit.Label({ Text = spot.Name, TextSize = 10, TextColor3 = color, TextXAlignment = Enum.TextXAlignment.Center, AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 1, 4), Size = UDim2.fromOffset(90, 12), ZIndex = 11, Parent = f })
 	end
 
+	-- v115 caves: a dark mouth icon at every cave entrance, lit up in the cave's colour once found
+	for _, cave in require(Shared.Config.Mining).Caves do
+		local f = icon(iconLayer, "Circle", Color3.fromRGB(60, 56, 58), 14, 11)
+		f.Position = worldToMap(cave.Entrance.X, cave.Entrance.Z)
+		local mark = UIKit.Label({ Name = "Mark", Text = "?", TextSize = 11, TextColor3 = Color3.new(1, 1, 1), TextXAlignment = Enum.TextXAlignment.Center, Size = UDim2.fromScale(1, 1), ZIndex = 12, Parent = f })
+		local label = UIKit.Label({ Name = "Label", Text = "CAVE ?", TextSize = 10, TextColor3 = Color3.fromRGB(170, 165, 160), TextXAlignment = Enum.TextXAlignment.Center, AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 1, 3), Size = UDim2.fromOffset(120, 12), ZIndex = 12, Parent = f })
+		caveIcons[cave.Id] = { Frame = f, Cave = cave, Mark = mark, Label = label }
+	end
+
 	for _, def in Landmarks do
 		local f = icon(iconLayer, "Diamond", Color3.fromRGB(120, 120, 110), 10, 11)
 		f.Position = worldToMap(def.Pos.X, def.Pos.Y)
@@ -230,6 +240,18 @@ local function updateLandmarkIcons()
 		entry.Frame.Visible = discovered or isRevealed(x, z)
 		entry.Frame.BackgroundColor3 = if discovered then Theme.Accent else Color3.fromRGB(120, 120, 110)
 		entry.Frame.Label.Text = if discovered then entry.Def.Name else "?"
+	end
+end
+
+local function updateCaveIcons()
+	local found = (ClientData.Get("Mining") or {}).Found or {}
+	for id, entry in caveIcons do
+		local known = found[id] ~= nil
+		entry.Frame.Visible = known or isRevealed(entry.Cave.Entrance.X, entry.Cave.Entrance.Z)
+		entry.Frame.BackgroundColor3 = if known then entry.Cave.Crystal else Color3.fromRGB(60, 56, 58)
+		entry.Mark.Text = if known then "▼" else "?"
+		entry.Label.Text = if known then entry.Cave.Name else "CAVE ?"
+		entry.Label.TextColor3 = if known then entry.Cave.Crystal:Lerp(Color3.new(1, 1, 1), 0.4) else Color3.fromRGB(170, 165, 160)
 	end
 end
 
@@ -363,7 +385,7 @@ function MapApp.Build(container: Frame)
 	layout.Padding = UDim.new(0, 4)
 	layout.Parent = legend
 	statsLabel = UIKit.Label({ Text = "", TextSize = 14, TextColor3 = Theme.Accent, TextYAlignment = Enum.TextYAlignment.Top, Position = UDim2.fromOffset(MAP_SIZE + 30, 260), Size = UDim2.new(1, -(MAP_SIZE + 44), 0, 40), Parent = container })
-	UIKit.Label({ Text = "◆ landmark   ■ supply drop\n● teammate   ▲ you", TextSize = 12, TextColor3 = Theme.TextDim, TextYAlignment = Enum.TextYAlignment.Top, Position = UDim2.fromOffset(MAP_SIZE + 30, 310), Size = UDim2.new(1, -(MAP_SIZE + 44), 0, 40), Parent = container })
+	UIKit.Label({ Text = "◆ landmark   ■ supply drop   ▼ cave\n● teammate   ▲ you", TextSize = 12, TextColor3 = Theme.TextDim, TextYAlignment = Enum.TextYAlignment.Top, Position = UDim2.fromOffset(MAP_SIZE + 30, 310), Size = UDim2.new(1, -(MAP_SIZE + 44), 0, 40), Parent = container })
 
 	revealed = ClientData.Get("MapRevealed") or ""
 	local fog
@@ -374,6 +396,7 @@ function MapApp.Build(container: Frame)
 		loading:Destroy()
 		applyFog(fog)
 		updateLandmarkIcons()
+		updateCaveIcons()
 		updateLegend()
 	end)
 
@@ -383,8 +406,11 @@ function MapApp.Build(container: Frame)
 			if fog then
 				applyFog(fog)
 				updateLandmarkIcons()
+				updateCaveIcons()
 				updateLegend()
 			end
+		elseif key == "Mining" and fog then
+			updateCaveIcons()
 		elseif (key == "Landmarks" or key == "FieldLogs") and fog then
 			updateLandmarkIcons()
 			updateLegend()

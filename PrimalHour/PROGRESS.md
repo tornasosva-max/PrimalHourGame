@@ -962,3 +962,30 @@ Measured on a Galaxy A06 (705x338 usable). Everything below only changes on phon
   call errors; Forge rows show real damage; stand message points to every cave.
 - Note: Studio's device simulator gives a 1x1 viewport while the Studio window is minimized, so the
   phone layout was checked from code (panel scales with screen height, tap anywhere strikes).
+## v115 - Cave polish: guardians, map, sounds, pouch, headlamps, streaks
+- **Softer Magma arrival** (DinoService): 25 s of calm after you walk into any cave, no spawns in the
+  entrance tunnel (ENTRANCE_SAFE 110), spawn points 75+ studs away. Cave dinos roar ("Spotted") when
+  they first see you and hold 1.6 s before charging. Emberfangs toned down (speed, damage, pairs).
+- **E at the Pickaxe Stand** always opens the stand (MiningShopUI fallback + State.InteractNear, so
+  HUD's E no longer flips the Guns/Utility bar there).
+- **Vein target**: holding the pickaxe, the vein a click would mine gets an outline + "CLICK: MINE X" tag.
+- **Cave map** (new UI/CaveMapUI): minimap in every cave, top left. Tunnels fill in as you explore,
+  ore you've seen = coloured dots, EXIT marked, star = the Elder's lair. Deeper = up. Built from the
+  cave folder attributes Map / EntranceI / LairCenter (CaveBuilder; needs a parts rebuild).
+- **Cave discovery**: first time in a cave = "CAVE DISCOVERED!" banner + Credits (cave.Find), stored in
+  data.Mining.Found (ExplorationService). The world map shows all 6 caves (grey "?" until found).
+- **Cave guardians** (MiningService): an Elder (big version of the cave's dino, cave.Guardian) wakes in
+  the deepest chamber when someone is in its cave. Everyone who hurt it gets Credits, rare ore and the
+  cave's trophy (data.Mining.Trophies, TROPHY WON card + server announce). Back after 10 min.
+  Model attributes Guardian / DisplayName (not "Boss", so night-boss code ignores it).
+- **Cave sounds** (Config.Audio.Caves, AudioController): drip trickle / bubbling lava beds per cave plus
+  random drips or timber creaks; birds, insects and rain fade out underground.
+- **Ore pouch**: mined ore goes into data.Mining.Pouch (cap by Mining.Pouches level, 30-250). Walk up to
+  any Pickaxe Stand to empty it into your materials. Full pouch = can't start a vein.
+- **Stand GEAR tab**: upgrade pouch + headlamp (Mining.Headlamps: range / angle / brightness, read by
+  CaveController from the character attribute "Headlamp"), Auto-sell toggle (Ironstone + Jade sold on
+  deposit), and the cave trophy list.
+- **Perfect streak**: PERFECT strikes in a row across veins; every 5 = +1 ore on the next vein (max +4).
+  Badge above the mining panel; any non-perfect strike or 40 s idle resets it.
+- Tested in Studio: discovery payout, Elder spawn + kill reward, pouch fill + deposit, upgrades,
+  streak, cave sounds, map. Still needs a real-phone check (Studio's simulator can't run here).

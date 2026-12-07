@@ -67,7 +67,36 @@ local function miningData(data)
 	m.Mined = m.Mined or {}
 	m.Pickaxe = m.Pickaxe or ""
 	m.Total = m.Total or 0
+	-- v115
+	m.Found = m.Found or {}
+	m.Pouch = m.Pouch or {}
+	m.PouchLvl = m.PouchLvl or 1
+	m.Lamp = m.Lamp or 1
+	m.Trophies = m.Trophies or {}
+	if m.AutoSell == nil then
+		m.AutoSell = false
+	end
 	return m
+end
+
+-- v115 Ore Pouch ------------------------------------------------------------------------------------------
+local function pouchCount(m): number
+	local n = 0
+	for _, v in m.Pouch do
+		n += v
+	end
+	return n
+end
+
+local function pouchCap(m): number
+	local p = Mining.Pouches[m.PouchLvl] or Mining.Pouches[1]
+	return p.Cap
+end
+
+-- v115 Strike streak (PERFECTs in a row, across veins) ----------------------------------------------------
+local streaks: { [Player]: { N: number, At: number } } = {}
+local function streakBonus(n: number): number
+	return math.min(math.floor(n / Mining.StreakStep), Mining.StreakMax)
 end
 
 -- The pick you mine with (everyone has the Stone Pick).
@@ -177,6 +206,12 @@ local function finish(player: Player, data, s: Session)
 		amount += 1
 		table.insert(bonus, "FLAWLESS +1")
 	end
+	local st = streaks[player]
+	local extra = st and streakBonus(st.N) or 0
+	if extra > 0 then
+		amount += extra
+		table.insert(bonus, `STREAK +{extra}`)
+	end
 	-- the weapon roll: every weapon this ore can drop, rarest first
 	local found = nil
 	local chances = Mining.WeaponChances(s.Ore, s.Pick)
@@ -193,8 +228,16 @@ local function finish(player: Player, data, s: Session)
 	local pos = model.PrimaryPart.Position
 	Net.Get("ItemFx"):FireAllClients("OreShatter", pos, { Ore = s.Ore })
 	setDepleted(model, true)
-	require(Services.LootService).AddMaterials(player, { [mat] = amount }, "Mining")
+	-- v115: into the ore pouch (empty it at any Pickaxe Stand)
 	local m = miningData(data)
+	local room = math.max(0, pouchCap(m) - pouchCount(m))
+	local kept = math.min(amount, room)
+	if kept > 0 then
+		m.Pouch[mat] = (m.Pouch[mat] or 0) + kept
+	end
+	if kept < amount then
+		table.insert(bonus, "POUCH FULL")
+	end
 	m.Mined[s.Ore] = (m.Mined[s.Ore] or 0) + 1
 	m.Total += 1
 	DataService.Replicate(player, "Mining")
@@ -203,7 +246,8 @@ local function finish(player: Player, data, s: Session)
 		gotWeapon = grantWeapon(player, data, found, "FIND")
 	end
 	Net.Get("MiningEvent"):FireClient(player, "Done", {
-		Token = s.Token, Ore = s.Ore, Material = mat, Amount = amount, Bonus = bonus,
+		Token = s.Token, Ore = s.Ore, Material = mat, Amount = kept, Bonus = bonus,
+		Pouch = pouchCount(m), PouchCap = pouchCap(m),
 		Weapon = if gotWeapon then found else nil, Combo = s.BestCombo, Flawless = s.Perfects == s.Strikes,
 	})
 	if ore.Rarity == "Mythic" or ore.Rarity == "Legendary" then
@@ -260,6 +304,10 @@ actions.Start = function(player: Player, data, model)
 		end
 		return result(false, `Too hard! {ore.Name} needs {need}. Get one at the Pickaxe Stand.`, { NeedPower = ore.Power })
 	end
+	local mm = miningData(data)
+	if pouchCount(mm) >= pouchCap(mm) then
+		return result(false, "Your ore pouch is full! Walk back to a Pickaxe Stand to empty it.", { PouchFull = true })
+	end
 	if sessions[player] then
 		endSession(player)
 	end
@@ -288,6 +336,8 @@ actions.Start = function(player: Player, data, model)
 		Token = s.Token, Ore = s.Ore, Pick = pickId, Hp = s.Hp, Max = s.Max,
 		Zone = math.clamp(ore.Zone + pick.Zone, 0.05, 0.4), Speed = ore.Speed, Damage = pick.Damage,
 		Pos = model.PrimaryPart.Position, Weapons = weapons,
+		Pouch = pouchCount(mm), PouchCap = pouchCap(mm),
+		Streak = if streaks[player] and os.clock() - streaks[player].At <= Mining.StreakTimeout then streaks[player].N else 0,
 	})
 end
 
@@ -322,12 +372,20 @@ actions.Strike = function(player: Player, data, arg)
 	if dmg > 0 then
 		dmg += pick.Damage
 	end
+	local st = streaks[player]
+	if not st or now - st.At > Mining.StreakTimeout then
+		st = { N = 0, At = now }
+		streaks[player] = st
+	end
+	st.At = now
 	if quality == "Perfect" then
 		s.Perfects += 1
 		s.Combo += 1
 		s.BestCombo = math.max(s.BestCombo, s.Combo)
+		st.N += 1
 	else
 		s.Combo = 0
+		st.N = 0
 	end
 	s.Hp = math.max(0, s.Hp - dmg)
 	local c = player.Character
@@ -343,7 +401,7 @@ actions.Strike = function(player: Player, data, arg)
 			end
 		end)
 	end
-	return result(true, "", { Hp = s.Hp, Max = s.Max, Quality = quality, Combo = s.Combo, Damage = dmg })
+	return result(true, "", { Hp = s.Hp, Max = s.Max, Quality = quality, Combo = s.Combo, Damage = dmg, Streak = st.N, StreakBonus = streakBonus(st.N) })
 end
 
 actions.Stop = function(player: Player)
@@ -524,6 +582,176 @@ actions.Sell = function(player: Player, data, which)
 	return result(true, `Sold {count} for {total} Credits!`)
 end
 
+-- v115: pouch, headlamp and auto-sell upgrades at the stand ------------------------------------------------
+
+actions.UpgradePouch = function(player: Player, data)
+	if not atStand(player) then
+		return result(false, STAND_MSG)
+	end
+	local m = miningData(data)
+	local nxt = Mining.Pouches[m.PouchLvl + 1]
+	if not nxt then
+		return result(false, "Your pouch is already the biggest there is!")
+	end
+	local ok, msg = pay(player, data, nxt.Cost, "Pouch")
+	if not ok then
+		return result(false, msg or "Can't afford that.")
+	end
+	m.PouchLvl += 1
+	DataService.Replicate(player, "Mining")
+	Net.Get("ItemFx"):FireClient(player, "Crafted", Vector3.zero, { Id = "Pouch" })
+	return result(true, `{nxt.Name}! You can carry {nxt.Cap} ore now.`)
+end
+
+actions.UpgradeLamp = function(player: Player, data)
+	if not atStand(player) then
+		return result(false, STAND_MSG)
+	end
+	local m = miningData(data)
+	local nxt = Mining.Headlamps[m.Lamp + 1]
+	if not nxt then
+		return result(false, "Your headlamp is already the brightest there is!")
+	end
+	local ok, msg = pay(player, data, nxt.Cost, "Headlamp")
+	if not ok then
+		return result(false, msg or "Can't afford that.")
+	end
+	m.Lamp += 1
+	DataService.Replicate(player, "Mining")
+	if player.Character then
+		player.Character:SetAttribute("Headlamp", m.Lamp)
+	end
+	Net.Get("ItemFx"):FireClient(player, "Crafted", Vector3.zero, { Id = "Headlamp" })
+	return result(true, `{nxt.Name} fitted! The caves just got brighter.`)
+end
+
+actions.AutoSell = function(player: Player, data, on)
+	local m = miningData(data)
+	m.AutoSell = on == true
+	DataService.Replicate(player, "Mining")
+	return result(true, if m.AutoSell then "Auto-sell ON: Ironstone and Jade sell when you empty your pouch." else "Auto-sell OFF.")
+end
+
+-- Empty the pouch into your materials (auto-selling the common ore if you turned that on).
+local function deposit(player: Player, data)
+	local m = miningData(data)
+	if not next(m.Pouch) then
+		return
+	end
+	local keep, sold, credits = {}, 0, 0
+	for id, n in m.Pouch do
+		if n > 0 then
+			if m.AutoSell and Mining.AutoSellIds[id] and PRICE[id] then
+				sold += n
+				credits += PRICE[id] * n
+			else
+				keep[id] = n
+			end
+		end
+	end
+	m.Pouch = {}
+	DataService.Replicate(player, "Mining")
+	if next(keep) then
+		require(Services.LootService).AddMaterials(player, keep, "Mining")
+	end
+	if credits > 0 then
+		RewardService.Grant(player, { Credits = credits }, "OreSold", { TimeOfDay = false, Text = `Auto-sold {sold} ore` })
+	end
+	Net.Get("MiningEvent"):FireClient(player, "Deposited", { Sold = sold, Credits = credits })
+end
+
+-- v115 Cave guardians: an Elder lives in the deepest chamber of every cave -----------------------------------
+local guardians: { [string]: Model } = {}
+local guardianBack: { [string]: number } = {}
+
+local function lairOf(cave): Vector3
+	local folder = workspace:FindFirstChild("World") and workspace.World:FindFirstChild("Mines")
+	local f = folder and folder:FindFirstChild(cave.Id)
+	local at = f and f:GetAttribute("LairCenter")
+	if typeof(at) == "Vector3" then
+		return at
+	end
+	return cave.Base + cave.InDir * (cave.Depth - Mining.Cell / 2)
+end
+
+local function spawnGuardian(cave)
+	local g = cave.Guardian
+	local DinoService = require(Services.DinoService)
+	local def = require(Shared.Config.Dinos).List[g.Species]
+	if not def then
+		return
+	end
+	local model = DinoService.Spawn(g.Species, lairOf(cave) + Vector3.new(0, 2, 0), { Size = def.Size * g.Scale })
+	if not model then
+		return
+	end
+	guardians[cave.Id] = model
+	model:SetAttribute("Guardian", cave.Id)
+	model:SetAttribute("DisplayName", g.Name)
+	model:SetAttribute("Health", g.Health)
+	model:SetAttribute("MaxHealth", g.Health)
+	model:SetAttribute("Level", 40 + cave.Tier * 5)
+	model:SetAttribute("Size", def.Size * g.Scale)
+	model:SetAttribute("SedationResist", 1)
+	if def.Size * g.Scale >= 12 then
+		model:SetAttribute("ShakeSize", def.Size * g.Scale)
+		CollectionService:AddTag(model, "BigFootsteps")
+	end
+end
+
+local function guardianLoop()
+	while true do
+		task.wait(3)
+		for _, cave in Mining.Caves do
+			local g = guardians[cave.Id]
+			local alive = g ~= nil and g.Parent ~= nil and (g:GetAttribute("Health") or 0) > 0
+			if not alive and cave.Guardian and os.clock() >= (guardianBack[cave.Id] or 0) then
+				-- only wake it up when someone is in its cave
+				for _, player in Players:GetPlayers() do
+					local root = rootOf(player)
+					if root and Mining.CaveAt(root.Position) == cave then
+						spawnGuardian(cave)
+						break
+					end
+				end
+			end
+		end
+	end
+end
+
+local function onGuardianKilled(target: Model)
+	local caveId = target:GetAttribute("Guardian")
+	local cave = caveId and Mining.CaveById[caveId]
+	if not cave or target:GetAttribute("GuardianPaid") then
+		return
+	end
+	target:SetAttribute("GuardianPaid", true)
+	guardians[caveId] = nil
+	guardianBack[caveId] = os.clock() + Mining.GuardianRespawn
+	local g = cave.Guardian
+	local winners = {}
+	for player, dealt in require(Services.DamageService).GetShares(target) do
+		local data = player.Parent and DataService.GetData(player)
+		if data and dealt > 0 then
+			table.insert(winners, player.DisplayName)
+			local m = miningData(data)
+			m.Trophies[caveId] = (m.Trophies[caveId] or 0) + 1
+			DataService.Replicate(player, "Mining")
+			RewardService.Grant(player, { Credits = g.Credits }, "Guardian", { TimeOfDay = false, Text = string.upper(g.Name) })
+			require(Services.LootService).AddMaterials(player, g.Ore, "Guardian")
+			Net.Get("MiningEvent"):FireClient(player, "Trophy", { Cave = caveId, Name = g.Name, Trophy = g.Trophy, Count = m.Trophies[caveId], Credits = g.Credits })
+		end
+	end
+	if #winners > 0 then
+		Net.Get("Announce"):FireAllClients({
+			Icon = "Star",
+			Text = `{string.upper(g.Name)} DEFEATED`,
+			Subtext = `{table.concat(winners, ", ")} won the {g.Trophy} in {cave.Name}!`,
+			Color = cave.Crystal,
+		})
+	end
+end
+
 -- Ticking --------------------------------------------------------------------------------------------------
 
 local function tick()
@@ -554,7 +782,34 @@ function MiningService.Init()
 		return handler(player, data, arg)
 	end)
 	RunService.Heartbeat:Connect(tick)
+	-- v115: walk up to a stand to empty your pouch; everyone's headlamp level on their character
+	task.spawn(function()
+		while true do
+			task.wait(0.75)
+			for _, player in Players:GetPlayers() do
+				local data = DataService.GetData(player)
+				local c = player.Character
+				local root = rootOf(player)
+				if data and c and root then
+					local m = miningData(data)
+					if c:GetAttribute("Headlamp") ~= m.Lamp then
+						c:SetAttribute("Headlamp", m.Lamp)
+					end
+					if next(m.Pouch) and not sessions[player] and Mining.NearStand(root.Position) then
+						deposit(player, data)
+					end
+				end
+			end
+		end
+	end)
+	task.spawn(guardianLoop)
+	require(Services.DamageService).Killed:Connect(function(target)
+		if typeof(target) == "Instance" and target:GetAttribute("Guardian") then
+			onGuardianKilled(target)
+		end
+	end)
 	Players.PlayerRemoving:Connect(function(player)
+		streaks[player] = nil
 		local s = sessions[player]
 		sessions[player] = nil
 		if s then

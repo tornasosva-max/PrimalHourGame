@@ -34,6 +34,27 @@ local Audio = {
 		Rain = "5911952995", -- Rain seamless loop
 		Volume = 0.4,
 	},
+	-- v115 caves: a looping bed per cave + random short "accents" (a few seconds cut from a longer
+	-- file). The surface birds / insects / rain fade out while you're underground.
+	Caves = {
+		Beds = {
+			Drip = "9120505101", -- Water Cave Trickle Into Small Puddles (Pro Sound Effects)
+			Lava = "318794788", -- Lava Bubbling Boiling Loop
+		},
+		Accents = {
+			Drip = { Id = "9120526794", Length = 45 }, -- Water Drip Single Drops (Pro Sound Effects)
+			Creak = { Id = "9114496156", Length = 8.7 }, -- Floor Creaks, wood creaks (Pro Sound Effects)
+		},
+		List = {
+			MossyHollow = { Bed = "Drip", Volume = 0.35, Accent = "Drip" },
+			DrownedGrotto = { Bed = "Drip", Volume = 0.6, Accent = "Drip" },
+			BonepitCaverns = { Bed = "Lava", Volume = 0.22, Accent = "Creak" },
+			RustVaults = { Bed = "Drip", Volume = 0.2, Accent = "Creak" },
+			GlowrootCaverns = { Bed = "Drip", Volume = 0.4, Accent = "Drip" },
+			MagmaDepths = { Bed = "Lava", Volume = 0.5, Accent = "Creak" },
+		},
+		AccentGap = { 5, 12 }, -- seconds between accents
+	},
 	Stingers = {
 		DuskSiren = "9073808042", -- outpost siren at dusk
 		Nightfall = "115253554508615", -- dark horn

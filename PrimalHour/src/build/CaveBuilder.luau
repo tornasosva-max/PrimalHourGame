@@ -1275,6 +1275,40 @@ local function buildCave(K: Ctx, folder: Instance, counts)
 		task.wait()
 	end
 	buildStand(K, caveFolder)
+	-- v115: the maze layout for the cave map (CaveMapUI). One char per cell, rows j = 1..Rows joined
+	-- by "/": a hex digit with bit 1 = open towards i+1, 2 = open towards j+1, 4 = chamber,
+	-- 8 = the deepest chamber (the guardian's lair).
+	local rowsOut = {}
+	for j = 1, K.Rows do
+		local row = {}
+		for i = 1, K.Cols do
+			local k = cellKey(i, j)
+			local v = 0
+			if isOpen(K, i, j, i + 1, j) then
+				v += 1
+			end
+			if isOpen(K, i, j, i, j + 1) then
+				v += 2
+			end
+			local ch = m.ChamberOf[k]
+			if ch then
+				v += 4
+				if ch.Deepest then
+					v += 8
+				end
+			end
+			table.insert(row, string.format("%x", v))
+		end
+		table.insert(rowsOut, table.concat(row))
+	end
+	caveFolder:SetAttribute("Map", table.concat(rowsOut, "/"))
+	caveFolder:SetAttribute("EntranceI", K.EntranceI)
+	for _, ch in m.Chambers do
+		if ch.Deepest then
+			caveFolder:SetAttribute("LairCenter", ch.Center)
+			caveFolder:SetAttribute("LairRadius", ch.Radius)
+		end
+	end
 end
 
 function CaveBuilder.Build(world: Instance)

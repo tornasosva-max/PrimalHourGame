@@ -174,8 +174,12 @@ function AudioController.Init()
 	ambienceGroup.Name = "PH_Ambience"
 	ambienceGroup.Parent = masterGroup
 
+	-- v115: the surface sounds share a group that fades out underground
+	local surfaceGroup = Instance.new("SoundGroup")
+	surfaceGroup.Name = "PH_Surface"
+	surfaceGroup.Parent = ambienceGroup
 	for name, id in { Birdsong = Audio.Ambience.Birdsong, NightInsects = Audio.Ambience.NightInsects, Rain = Audio.Ambience.Rain } do
-		local sound = makeSound(id, SoundService, true, 0, ambienceGroup)
+		local sound = makeSound(id, SoundService, true, 0, surfaceGroup)
 		if sound then
 			sound:Play()
 			ambience[name] = sound
@@ -190,6 +194,54 @@ function AudioController.Init()
 	State.Changed:Connect(function(key)
 		if key == "Biome" then
 			refreshMusic()
+		end
+	end)
+	-- v115 cave ambience: each cave's bed loop + random drips / creaks; the surface goes quiet
+	local Mining = require(Shared.Config.Mining)
+	local caveCfg = Audio.Caves
+	local beds: { [string]: Sound } = {}
+	for name, id in caveCfg.Beds do
+		local s = makeSound(id, SoundService, true, 0, ambienceGroup)
+		if s then
+			beds[name] = s
+		end
+	end
+	local currentCave: string? = nil
+	local nextAccent = 0
+	task.spawn(function()
+		while true do
+			task.wait(0.5)
+			local cam = workspace.CurrentCamera
+			local cave = cam and Mining.CaveAt(cam.CFrame.Position)
+			local id = cave and cave.Id
+			local def = id and caveCfg.List[id]
+			if id ~= currentCave then
+				currentCave = id
+				TweenService:Create(surfaceGroup, TweenInfo.new(2.5), { Volume = if id then 0 else 1 }):Play()
+				for name, s in beds do
+					local on = def ~= nil and def.Bed == name
+					if on and not s.IsPlaying then
+						s:Play()
+					end
+					TweenService:Create(s, TweenInfo.new(2.5), { Volume = if on then def.Volume else 0 }):Play()
+				end
+				nextAccent = os.clock() + 3
+			end
+			local accent = def and caveCfg.Accents[def.Accent]
+			if accent and os.clock() >= nextAccent then
+				nextAccent = os.clock() + math.random(caveCfg.AccentGap[1] * 10, caveCfg.AccentGap[2] * 10) / 10
+				local s = makeSound(accent.Id, SoundService, false, 0.35 + math.random() * 0.25, ambienceGroup)
+				if s then
+					s.PlaybackSpeed = 0.85 + math.random() * 0.3
+					s.TimePosition = math.random() * math.max(0, accent.Length - 4)
+					s:Play()
+					task.delay(3, function()
+						TweenService:Create(s, TweenInfo.new(0.8), { Volume = 0 }):Play()
+						task.wait(0.9)
+						s:Destroy()
+					end)
+				end
+			end
 		end
 	end)
 	-- boss music while you're near the night boss

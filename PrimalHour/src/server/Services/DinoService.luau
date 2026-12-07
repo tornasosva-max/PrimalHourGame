@@ -1377,6 +1377,11 @@ local function think(d: Dino)
 			d.LastSeenTarget = os.clock()
 			setState(d, if danger == "Apex" then "Attack" else "Stalk")
 			alertGroup(d, "Stalk", seen)
+			-- v115: cave dinos give themselves away with a screech when they spot you (fair warning
+			-- in the dark), then hold back a moment before the rush
+			if d.Def.Cave and special(d, "Spotted", 14) then
+				model:SetAttribute("RoarAt", now())
+			end
 		end
 	end
 	if not target then
@@ -1423,7 +1428,8 @@ local function think(d: Dino)
 			goal = r.Position + Vector3.new(math.cos(angle), 0, math.sin(angle)) * 16
 		end
 		moveTo(d, goal, d.Def.Speed.Walk * 1.3)
-		if dist < 32 or os.clock() - d.StateSince > 8 then
+		local held = d.Def.Cave and os.clock() - d.StateSince < 1.6
+		if not held and (dist < 32 or os.clock() - d.StateSince > 8) then
 			setState(d, "Attack")
 			alertGroup(d, "Attack", target)
 		end
@@ -1906,10 +1912,21 @@ local function caveSpecies(cave, depth: number): string?
 	end
 	return nil
 end
-local function spawnCaveNear(root: BasePart)
+-- v115: a calm moment when you walk in (no spawns for the first stretch), and never right by the mouth
+local CAVE_GRACE = 25
+local ENTRANCE_SAFE = 110
+local caveEnteredAt: { [Player]: number } = {}
+local function spawnCaveNear(root: BasePart, player: Player?)
 	local cave = Mining.CaveAt(root.Position)
 	if not cave then
 		return
+	end
+	if player and os.clock() - (caveEnteredAt[player] or 0) < CAVE_GRACE then
+		return
+	end
+	local fromMouth = (Vector3.new(root.Position.X, 0, root.Position.Z) - Vector3.new(cave.Entrance.X, 0, cave.Entrance.Z)).Magnitude
+	if fromMouth < ENTRANCE_SAFE * 0.6 then
+		return -- still in the entrance tunnel
 	end
 	local near = 0
 	for _, d in dinos do
@@ -1924,7 +1941,8 @@ local function spawnCaveNear(root: BasePart)
 	for _, p in CollectionService:GetTagged("CaveSpawn") do
 		if p:IsA("BasePart") and p:GetAttribute("Cave") == cave.Id then
 			local dist = (p.Position - root.Position).Magnitude
-			if dist > 60 and dist < 190 and not lineOfSight(root.Position, p.Position) then
+			local mouth = (Vector3.new(p.Position.X, 0, p.Position.Z) - Vector3.new(cave.Entrance.X, 0, cave.Entrance.Z)).Magnitude
+			if dist > 75 and dist < 190 and mouth > ENTRANCE_SAFE and not lineOfSight(root.Position, p.Position) then
 				table.insert(options, p)
 			end
 		end
@@ -1953,9 +1971,15 @@ local function spawnLoop()
 		local total = count()
 		for _, player in Players:GetPlayers() do
 			local root = charRoot(player)
+			if not (root and Mining.InCave(root.Position)) then
+				caveEnteredAt[player] = nil
+			end
 			if root and Mining.InCave(root.Position) then
+				if not caveEnteredAt[player] then
+					caveEnteredAt[player] = os.clock()
+				end
 				if total < SpawnTables.MaxDinosServer then
-					spawnCaveNear(root)
+					spawnCaveNear(root, player)
 					total = count()
 				end
 			elseif root and total < SpawnTables.MaxDinosServer then

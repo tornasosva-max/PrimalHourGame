@@ -329,9 +329,68 @@ local function drawSell()
 	end
 end
 
+-- GEAR (v115): ore pouch, headlamp, auto-sell and your cave trophies -------------------------------------
+
+local function upgradeRow(order: number, title: string, color: Color3, iconId: string, levels, lvl: number, describe: (any) -> string, action: string)
+	local cur = levels[lvl] or levels[1]
+	local nxt = levels[lvl + 1]
+	local r = row(order, 112, ROCK:Lerp(color, 0.25))
+	local medal = Cartoon.ItemMedal(r, 64, color, iconId)
+	medal.Position = UDim2.fromOffset(8, 10)
+	txt(r, `{title}: {cur.Name}`, 18, { Position = UDim2.fromOffset(84, 6), Size = UDim2.new(1, -270, 0, 24), ZIndex = 3, TextColor3 = Cartoon.Lighten(color, 0.45) })
+	small(r, `Now: {describe(cur)}   (level {lvl}/{#levels})`, 12, { Position = UDim2.fromOffset(84, 32), Size = UDim2.new(1, -270, 0, 16), ZIndex = 3 })
+	if nxt then
+		local line, can = costLine(nxt.Cost)
+		small(r, `Next: {nxt.Name}, {describe(nxt)}`, 12, { Position = UDim2.fromOffset(84, 52), Size = UDim2.new(1, -270, 0, 16), ZIndex = 3, TextColor3 = Color3.fromRGB(190, 225, 255) })
+		small(r, "Cost: " .. line, 12, { Position = UDim2.fromOffset(84, 72), Size = UDim2.new(1, -270, 0, 32), ZIndex = 3, TextColor3 = if can then Color3.fromRGB(170, 240, 160) else Color3.fromRGB(255, 170, 150) })
+		actionButton(r, "UPGRADE", PURPLE, can, function()
+			call(action)
+		end)
+	else
+		small(r, "Fully upgraded!", 13, { Position = UDim2.fromOffset(84, 56), Size = UDim2.new(1, -270, 0, 18), ZIndex = 3, TextColor3 = Color3.fromRGB(170, 240, 160) })
+		actionButton(r, "MAX", GREEN, false)
+	end
+end
+
+local function drawGear()
+	local m = miningData()
+	local info = row(0, 46, Color3.fromRGB(60, 120, 150))
+	small(info, "Mined ore goes in your POUCH. Walk up to any Pickaxe Stand to empty it. A bigger pouch = longer trips!", 13,
+		{ Position = UDim2.fromOffset(14, 0), Size = UDim2.new(1, -28, 1, 0), ZIndex = 3, TextXAlignment = Enum.TextXAlignment.Center })
+	upgradeRow(1, "ORE POUCH", Color3.fromRGB(190, 140, 80), "IronOre", Mining.Pouches, m.PouchLvl or 1, function(p)
+		return `holds {p.Cap} ore`
+	end, "UpgradePouch")
+	upgradeRow(2, "HEADLAMP", Color3.fromRGB(255, 210, 110), "Sunstone", Mining.Headlamps, m.Lamp or 1, function(l)
+		return `shines {l.Range} studs, {l.Angle}° wide`
+	end, "UpgradeLamp")
+
+	-- auto-sell toggle
+	local on = m.AutoSell == true
+	local r = row(3, 74, ROCK:Lerp(GOLD, 0.25))
+	txt(r, `AUTO-SELL: {if on then "ON" else "OFF"}`, 18, { Position = UDim2.fromOffset(16, 8), Size = UDim2.new(1, -200, 0, 24), ZIndex = 3, TextColor3 = if on then Color3.fromRGB(170, 240, 160) else Color3.fromRGB(235, 228, 210) })
+	small(r, "Sell Ironstone + Jade for Credits automatically when you empty your pouch.", 12, { Position = UDim2.fromOffset(16, 36), Size = UDim2.new(1, -200, 0, 30), ZIndex = 3 })
+	actionButton(r, if on then "TURN OFF" else "TURN ON", if on then Color3.fromRGB(200, 70, 60) else GREEN, true, function()
+		call("AutoSell", not on)
+	end)
+
+	-- trophies from the cave guardians
+	local trophies = m.Trophies or {}
+	local found = m.Found or {}
+	local tr = row(4, 40 + #Mining.Caves * 20, Color3.fromRGB(120, 70, 50))
+	txt(tr, "CAVE TROPHIES", 17, { Position = UDim2.fromOffset(16, 6), Size = UDim2.new(1, -32, 0, 22), ZIndex = 3 })
+	for i, cave in Mining.Caves do
+		local g = cave.Guardian
+		local n = trophies[cave.Id] or 0
+		local text = if n > 0 then `★ {g.Trophy} x{n}  (beat the {g.Name})`
+			elseif found[cave.Id] then `☆ {g.Trophy}: beat the {g.Name} deep in {cave.Name}`
+			else "☆ ???  (find this cave first)"
+		small(tr, text, 12, { Position = UDim2.fromOffset(16, 12 + i * 20), Size = UDim2.new(1, -32, 0, 18), ZIndex = 3, TextColor3 = if n > 0 then Color3.fromRGB(255, 220, 120) else Color3.fromRGB(200, 190, 175) })
+	end
+end
+
 -- Panel --------------------------------------------------------------------------------------------------
 
-local DRAW = { MinePicks = drawPicks, MineForge = drawForge, MineKits = drawKits, MineSell = drawSell }
+local DRAW = { MinePicks = drawPicks, MineForge = drawForge, MineKits = drawKits, MineSell = drawSell, MineGear = drawGear }
 
 local function redraw()
 	if not panel or not panel.Visible then
@@ -434,10 +493,11 @@ local function build()
 		{ "MineForge", "FORGE", "Weapons" },
 		{ "MineKits", "KITS", "Consumables" },
 		{ "MineSell", "SELL ORE", "Coin" },
+		{ "MineGear", "GEAR", "Backpacks" },
 	}, function(id)
 		tab = id
 		redraw()
-	end, { Position = UDim2.fromOffset(84, 64), Size = UDim2.new(1, -100, 0, 44), Width = 150, Height = 38 })
+	end, { Position = UDim2.fromOffset(84, 64), Size = UDim2.new(1, -100, 0, 44), Width = 128, Height = 38 })
 	selectTab = sel
 
 	body = Instance.new("ScrollingFrame")
@@ -464,6 +524,17 @@ end
 
 function MiningShopUI.Init()
 	build()
+	local standPromptShown = 0
+	ProximityPromptService.PromptShown:Connect(function(prompt)
+		if prompt.Name == "PickaxeStand" then
+			standPromptShown += 1
+		end
+	end)
+	ProximityPromptService.PromptHidden:Connect(function(prompt)
+		if prompt.Name == "PickaxeStand" then
+			standPromptShown = math.max(0, standPromptShown - 1)
+		end
+	end)
 	ProximityPromptService.PromptTriggered:Connect(function(prompt)
 		if prompt.Name == "PickaxeStand" then
 			if panel.Visible then
@@ -471,6 +542,37 @@ function MiningShopUI.Init()
 			else
 				MiningShopUI.Open()
 			end
+		end
+	end)
+	-- v115: right at a stand, E always opens it. Roblox hides a prompt whose part is off camera (you're
+	-- leaning on the counter, camera behind you), and then E used to flip the quick bar instead.
+	local function atCounter(): boolean
+		local c = player.Character
+		local root = c and c:FindFirstChild("HumanoidRootPart") :: BasePart?
+		if not root then
+			return false
+		end
+		for _, m in game:GetService("CollectionService"):GetTagged("PickaxeStand") do
+			if m:IsA("Model") and m.PrimaryPart and (m.PrimaryPart.Position - root.Position).Magnitude < 12 then
+				return true
+			end
+		end
+		return false
+	end
+	game:GetService("UserInputService").InputBegan:Connect(function(input, processed)
+		if processed or input.KeyCode ~= Enum.KeyCode.E or standPromptShown > 0 or panel.Visible then
+			return
+		end
+		if atCounter() then
+			MiningShopUI.Open()
+		end
+	end)
+	local nearAcc = 0
+	RunService.Heartbeat:Connect(function(dt)
+		nearAcc += dt
+		if nearAcc >= 0.2 then
+			nearAcc = 0
+			State.InteractNear = atCounter() or nil
 		end
 	end)
 	ClientData.Changed:Connect(function(key)
