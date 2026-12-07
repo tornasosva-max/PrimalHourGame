@@ -30,6 +30,14 @@ local RewardService = require(Services.RewardService)
 
 local MiningService = {}
 MiningService.Mined = Signal.new() -- (player, oreId, amount)
+MiningService.Perfect = Signal.new() -- (player) v116: a PERFECT strike (quests)
+MiningService.GuardianBeaten = Signal.new() -- (player, caveId) v116 (quests)
+
+-- v116 Crystal Bloom: the cave that's blooming right now (ReplicatedStorage attributes, so clients see it)
+function MiningService.Blooming(caveId: string?): boolean
+	return caveId ~= nil and ReplicatedStorage:GetAttribute("BloomCave") == caveId
+		and workspace:GetServerTimeNow() < (ReplicatedStorage:GetAttribute("BloomUntil") or 0)
+end
 
 type Session = {
 	Token: number,
@@ -76,7 +84,23 @@ local function miningData(data)
 	if m.AutoSell == nil then
 		m.AutoSell = false
 	end
+	-- v116
+	m.Explored = m.Explored or {} -- [caveId] = "0"/"1" per maze cell (the cave map remembers)
+	m.Lift = m.Lift or {} -- [caveId] = true once you've reached the Elder's chamber
 	return m
+end
+
+-- v116: a pet out with you carries some ore too (Mining.PetPouch extra slots)
+local function hasPet(player: Player?): boolean
+	if not player then
+		return false
+	end
+	for _, d in require(Services.DinoService).All() do
+		if d.Owner == player and not d.Dead then
+			return true
+		end
+	end
+	return false
 end
 
 -- v115 Ore Pouch ------------------------------------------------------------------------------------------
@@ -88,9 +112,9 @@ local function pouchCount(m): number
 	return n
 end
 
-local function pouchCap(m): number
+local function pouchCap(m, player: Player?): number
 	local p = Mining.Pouches[m.PouchLvl] or Mining.Pouches[1]
-	return p.Cap
+	return p.Cap + (if hasPet(player) then Mining.PetPouch else 0)
 end
 
 -- v115 Strike streak (PERFECTs in a row, across veins) ----------------------------------------------------
@@ -212,6 +236,12 @@ local function finish(player: Player, data, s: Session)
 		amount += extra
 		table.insert(bonus, `STREAK +{extra}`)
 	end
+	-- v116 Crystal Bloom: +1 ore in the blooming cave
+	local blooming = MiningService.Blooming(model:GetAttribute("Cave"))
+	if blooming then
+		amount += Mining.Bloom.Bonus
+		table.insert(bonus, `BLOOM +{Mining.Bloom.Bonus}`)
+	end
 	-- the weapon roll: every weapon this ore can drop, rarest first
 	local found = nil
 	local chances = Mining.WeaponChances(s.Ore, s.Pick)
@@ -230,7 +260,7 @@ local function finish(player: Player, data, s: Session)
 	setDepleted(model, true)
 	-- v115: into the ore pouch (empty it at any Pickaxe Stand)
 	local m = miningData(data)
-	local room = math.max(0, pouchCap(m) - pouchCount(m))
+	local room = math.max(0, pouchCap(m, player) - pouchCount(m))
 	local kept = math.min(amount, room)
 	if kept > 0 then
 		m.Pouch[mat] = (m.Pouch[mat] or 0) + kept
@@ -247,14 +277,14 @@ local function finish(player: Player, data, s: Session)
 	end
 	Net.Get("MiningEvent"):FireClient(player, "Done", {
 		Token = s.Token, Ore = s.Ore, Material = mat, Amount = kept, Bonus = bonus,
-		Pouch = pouchCount(m), PouchCap = pouchCap(m),
+		Pouch = pouchCount(m), PouchCap = pouchCap(m, player),
 		Weapon = if gotWeapon then found else nil, Combo = s.BestCombo, Flawless = s.Perfects == s.Strikes,
 	})
 	if ore.Rarity == "Mythic" or ore.Rarity == "Legendary" then
 		Net.Get("Feed"):FireAllClients({ Text = `{player.DisplayName} mined a {string.upper(ore.Name)}!`, Color = ore.Glow })
 	end
 	MiningService.Mined:Fire(player, s.Ore, amount)
-	task.delay(ore.Respawn, function()
+	task.delay(if blooming then ore.Respawn * Mining.Bloom.Regrow else ore.Respawn, function()
 		if model.Parent then
 			setDepleted(model, false)
 		end
@@ -305,7 +335,7 @@ actions.Start = function(player: Player, data, model)
 		return result(false, `Too hard! {ore.Name} needs {need}. Get one at the Pickaxe Stand.`, { NeedPower = ore.Power })
 	end
 	local mm = miningData(data)
-	if pouchCount(mm) >= pouchCap(mm) then
+	if pouchCount(mm) >= pouchCap(mm, player) then
 		return result(false, "Your ore pouch is full! Walk back to a Pickaxe Stand to empty it.", { PouchFull = true })
 	end
 	if sessions[player] then
@@ -336,7 +366,7 @@ actions.Start = function(player: Player, data, model)
 		Token = s.Token, Ore = s.Ore, Pick = pickId, Hp = s.Hp, Max = s.Max,
 		Zone = math.clamp(ore.Zone + pick.Zone, 0.05, 0.4), Speed = ore.Speed, Damage = pick.Damage,
 		Pos = model.PrimaryPart.Position, Weapons = weapons,
-		Pouch = pouchCount(mm), PouchCap = pouchCap(mm),
+		Pouch = pouchCount(mm), PouchCap = pouchCap(mm, player),
 		Streak = if streaks[player] and os.clock() - streaks[player].At <= Mining.StreakTimeout then streaks[player].N else 0,
 	})
 end
@@ -383,6 +413,7 @@ actions.Strike = function(player: Player, data, arg)
 		s.Combo += 1
 		s.BestCombo = math.max(s.BestCombo, s.Combo)
 		st.N += 1
+		MiningService.Perfect:Fire(player)
 	else
 		s.Combo = 0
 		st.N = 0
@@ -699,20 +730,59 @@ local function spawnGuardian(cave)
 	end
 end
 
+local function lairRadius(cave): number
+	local folder = workspace:FindFirstChild("World") and workspace.World:FindFirstChild("Mines")
+	local f = folder and folder:FindFirstChild(cave.Id)
+	return (f and f:GetAttribute("LairRadius")) or 30
+end
+
+local function playersIn(cave): number
+	local n = 0
+	for _, player in Players:GetPlayers() do
+		local root = rootOf(player)
+		if root and Mining.CaveAt(root.Position) == cave then
+			n += 1
+		end
+	end
+	return n
+end
+
 local function guardianLoop()
 	while true do
-		task.wait(3)
+		task.wait(2)
 		for _, cave in Mining.Caves do
 			local g = guardians[cave.Id]
 			local alive = g ~= nil and g.Parent ~= nil and (g:GetAttribute("Health") or 0) > 0
+			local here = playersIn(cave)
 			if not alive and cave.Guardian and os.clock() >= (guardianBack[cave.Id] or 0) then
 				-- only wake it up when someone is in its cave
-				for _, player in Players:GetPlayers() do
-					local root = rootOf(player)
-					if root and Mining.CaveAt(root.Position) == cave then
-						spawnGuardian(cave)
-						break
+				if here > 0 then
+					spawnGuardian(cave)
+				end
+			elseif alive and g then
+				-- v116: tougher with more Rangers in the cave (never drops below what's already been dealt)
+				local want = cave.Guardian.Health * (1 + Mining.GuardianPerPlayer * math.max(0, here - 1))
+				local max = g:GetAttribute("MaxHealth") or want
+				if want > max then
+					local hp = g:GetAttribute("Health") or max
+					g:SetAttribute("MaxHealth", want)
+					g:SetAttribute("Health", hp + (want - max))
+				end
+				-- v116 leash: dragged too far from its chamber, it stomps back home and heals up
+				local d = require(Services.DinoService).Get(g)
+				local lair = lairOf(cave)
+				if d and d.Root and (d.Root.Position - lair).Magnitude > lairRadius(cave) + Mining.GuardianLeash then
+					local back = lair + Vector3.new(0, (g:GetAttribute("HipHeight") or 3) + 1, 0)
+					d.Target = nil
+					d.State = "Wander"
+					d.Goal = nil
+					d.StateSince = os.clock()
+					if d.Align then
+						d.Align.Position = back
 					end
+					g:PivotTo(CFrame.new(back) * d.Root.CFrame.Rotation)
+					g:SetAttribute("Health", g:GetAttribute("MaxHealth"))
+					g:SetAttribute("RoarAt", workspace:GetServerTimeNow())
 				end
 			end
 		end
@@ -740,6 +810,8 @@ local function onGuardianKilled(target: Model)
 			RewardService.Grant(player, { Credits = g.Credits }, "Guardian", { TimeOfDay = false, Text = string.upper(g.Name) })
 			require(Services.LootService).AddMaterials(player, g.Ore, "Guardian")
 			Net.Get("MiningEvent"):FireClient(player, "Trophy", { Cave = caveId, Name = g.Name, Trophy = g.Trophy, Count = m.Trophies[caveId], Credits = g.Credits })
+			MiningService.GuardianBeaten:Fire(player, caveId)
+			MiningService.RefreshBadge(player)
 		end
 	end
 	if #winners > 0 then
@@ -750,6 +822,328 @@ local function onGuardianKilled(target: Model)
 			Color = cave.Crystal,
 		})
 	end
+end
+
+-- v116 Deep Lift: reach the Elder's chamber once, then ride straight down from the stand --------------------
+local liftSpots: { [string]: Vector3 } = {}
+
+local function caveFolder(caveId: string): Instance?
+	local mines = workspace:FindFirstChild("World") and workspace.World:FindFirstChild("Mines")
+	return mines and mines:FindFirstChild(caveId)
+end
+
+local function cellCenter(cave, i: number, j: number): Vector3
+	return cave.Base + cave.Right * ((i - 0.5) * Mining.Cell - cave.HalfW) + cave.InDir * ((j - 0.5) * Mining.Cell)
+end
+
+-- the nearest plain tunnel cell just outside the Elder's chamber
+local function computeLift(cave): Vector3?
+	local f = caveFolder(cave.Id)
+	local map = f and f:GetAttribute("Map")
+	if type(map) ~= "string" then
+		return nil
+	end
+	local lair, radius = lairOf(cave), lairRadius(cave)
+	local best, bestD = nil, math.huge
+	local j = 0
+	for line in string.gmatch(map, "[^/]+") do
+		j += 1
+		for i = 1, #line do
+			local bits = tonumber(string.sub(line, i, i), 16) or 0
+			if bit32.band(bits, 4) == 0 then
+				local c = cellCenter(cave, i, j)
+				local d = (Vector3.new(c.X, 0, c.Z) - Vector3.new(lair.X, 0, lair.Z)).Magnitude
+				if d >= radius + 12 and d < bestD then
+					best, bestD = c, d
+				end
+			end
+		end
+	end
+	if not best then
+		return nil
+	end
+	local params = RaycastParams.new()
+	params.FilterType = Enum.RaycastFilterType.Include
+	params.FilterDescendantsInstances = { workspace.Terrain, f :: Instance }
+	local hit = workspace:Raycast(Vector3.new(best.X, cave.Floor + 20, best.Z), Vector3.new(0, -60, 0), params)
+	return Vector3.new(best.X, if hit then hit.Position.Y else cave.Floor, best.Z)
+end
+
+local function standOf(caveId: string): Model?
+	local f = caveFolder(caveId)
+	local s = f and f:FindFirstChild("PickaxeStand")
+	return if s and s:IsA("Model") and s.PrimaryPart then s else nil
+end
+
+local function buildLift(cave, spot: Vector3)
+	local f = caveFolder(cave.Id)
+	if not f or f:FindFirstChild("DeepLift") then
+		return
+	end
+	local m = Instance.new("Model")
+	m.Name = "DeepLift"
+	local function part(name, size, cf, color, mat, shape)
+		local p = Instance.new("Part")
+		p.Name = name
+		p.Anchored = true
+		p.Size = size
+		p.CFrame = cf
+		p.Color = color
+		p.Material = mat
+		if shape then
+			p.Shape = shape
+		end
+		p.TopSurface = Enum.SurfaceType.Smooth
+		p.Parent = m
+		return p
+	end
+	local base = part("Platform", Vector3.new(1, 12, 12), CFrame.new(spot + Vector3.new(0, 0.5, 0)) * CFrame.Angles(0, 0, math.rad(90)), Color3.fromRGB(70, 66, 64), Enum.Material.DiamondPlate, Enum.PartType.Cylinder)
+	local ring = part("Ring", Vector3.new(0.3, 12.6, 12.6), CFrame.new(spot + Vector3.new(0, 1.05, 0)) * CFrame.Angles(0, 0, math.rad(90)), cave.Crystal, Enum.Material.Neon, Enum.PartType.Cylinder)
+	ring.CanCollide = false
+	ring.Transparency = 0.3
+	for k = 0, 3 do
+		local a = k * math.pi / 2 + math.pi / 4
+		part("Post", Vector3.new(0.8, 12, 0.8), CFrame.new(spot + Vector3.new(math.cos(a) * 5.2, 6.5, math.sin(a) * 5.2)), Color3.fromRGB(150, 110, 70), Enum.Material.Wood)
+	end
+	local top = part("Top", Vector3.new(12, 0.8, 12), CFrame.new(spot + Vector3.new(0, 12.6, 0)), Color3.fromRGB(120, 85, 55), Enum.Material.Wood)
+	top.CanCollide = false
+	local light = Instance.new("PointLight")
+	light.Color = cave.Crystal
+	light.Range = 18
+	light.Brightness = 1.2
+	light.Parent = ring
+	m.PrimaryPart = base
+	local prompt = Instance.new("ProximityPrompt")
+	prompt.Name = "DeepLift"
+	prompt.ActionText = "Ride up to the surface"
+	prompt.ObjectText = "Deep Lift"
+	prompt.HoldDuration = 0.4
+	prompt.MaxActivationDistance = 12
+	prompt.RequiresLineOfSight = false
+	prompt.Parent = base
+	prompt.Triggered:Connect(function(player)
+		local stand = standOf(cave.Id)
+		local c = player.Character
+		if stand and c and not c:GetAttribute("IsDino") then
+			if sessions[player] then
+				endSession(player)
+			end
+			c:PivotTo(stand.PrimaryPart.CFrame * CFrame.new(0, 3, -8))
+			Net.Get("ItemFx"):FireClient(player, "Crafted", Vector3.zero, { Id = "Lift" })
+		end
+	end)
+	m.Parent = f
+end
+
+actions.Lift = function(player: Player, data)
+	local root = rootOf(player)
+	if not root or not atStand(player) then
+		return result(false, STAND_MSG)
+	end
+	-- the cave whose stand you're at
+	local caveId, best = nil, math.huge
+	for _, cave in Mining.Caves do
+		local s = standOf(cave.Id)
+		local d = s and (s.PrimaryPart.Position - root.Position).Magnitude or math.huge
+		if d < best then
+			caveId, best = cave.Id, d
+		end
+	end
+	local cave = caveId and Mining.CaveById[caveId]
+	local m = miningData(data)
+	if not cave then
+		return result(false, "No lift here.")
+	end
+	if not m.Lift[cave.Id] then
+		return result(false, `Reach the Elder's chamber in {cave.Name} once (★ on your cave map) to unlock its Deep Lift.`)
+	end
+	local spot = liftSpots[cave.Id]
+	if not spot or player.Character:GetAttribute("IsDino") then
+		return result(false, "The lift isn't working right now.")
+	end
+	if sessions[player] then
+		endSession(player)
+	end
+	player.Character:PivotTo(CFrame.new(spot + Vector3.new(0, 4, 0)) * CFrame.Angles(0, math.atan2(cave.InDir.X, cave.InDir.Z) + math.pi, 0))
+	return result(true, `Down you go! The Deep Lift will bring you back up.`)
+end
+
+-- v116 trophy badge over your head (everyone sees it) ---------------------------------------------------------
+function MiningService.RefreshBadge(player: Player)
+	local data = DataService.GetData(player)
+	local c = player.Character
+	local head = c and c:FindFirstChild("Head")
+	if not data or not head then
+		return
+	end
+	local n = 0
+	for _, v in miningData(data).Trophies do
+		n += v
+	end
+	player:SetAttribute("Trophies", n)
+	local old = head:FindFirstChild("PH_TrophyBadge")
+	if n <= 0 then
+		if old then
+			old:Destroy()
+		end
+		return
+	end
+	local gui = old or Instance.new("BillboardGui")
+	gui.Name = "PH_TrophyBadge"
+	gui.Size = UDim2.fromOffset(160, 22)
+	gui.StudsOffset = Vector3.new(0, 3.4, 0)
+	gui.MaxDistance = 70
+	gui.LightInfluence = 0
+	local label = gui:FindFirstChild("Text") or Instance.new("TextLabel")
+	label.Name = "Text"
+	label.BackgroundTransparency = 1
+	label.Size = UDim2.fromScale(1, 1)
+	label.Font = Enum.Font.FredokaOne
+	label.TextScaled = true
+	label.TextColor3 = Color3.fromRGB(255, 215, 90)
+	label.TextStrokeTransparency = 0.2
+	label.Text = `★ {n} ELDER TROPH{if n == 1 then "Y" else "IES"}`
+	label.Parent = gui
+	gui.Parent = head
+end
+
+-- v116 the cave map remembers: explored cells saved per cave -----------------------------------------------
+local function markExplored(player: Player, m, cave, pos: Vector3): boolean
+	local cells = cave.Cols * cave.Rows
+	local s = m.Explored[cave.Id]
+	if type(s) ~= "string" or #s ~= cells then
+		s = string.rep("0", cells)
+	end
+	local d = pos - cave.Base
+	local ci = math.floor((d:Dot(cave.Right) + cave.HalfW) / Mining.Cell) + 1
+	local cj = math.floor(d:Dot(cave.InDir) / Mining.Cell) + 1
+	local bytes = { string.byte(s, 1, -1) }
+	local changed = false
+	for dj = -1, 1 do
+		for di = -1, 1 do
+			local i, j = ci + di, cj + dj
+			if i >= 1 and i <= cave.Cols and j >= 1 and j <= cave.Rows then
+				local idx = (j - 1) * cave.Cols + i
+				if bytes[idx] ~= 49 then
+					bytes[idx] = 49
+					changed = true
+				end
+			end
+		end
+	end
+	if changed then
+		m.Explored[cave.Id] = string.char(table.unpack(bytes))
+	elseif m.Explored[cave.Id] ~= s then
+		m.Explored[cave.Id] = s
+	end
+	return changed
+end
+
+-- v116 Crystal Bloom: every so often one cave's ore blooms (faster regrowth + bonus ore) ---------------------
+local function bloomLoop()
+	while true do
+		task.wait(math.random(Mining.Bloom.Every[1], Mining.Bloom.Every[2]))
+		local cave = Mining.Caves[math.random(1, #Mining.Caves)]
+		MiningService.StartBloom(cave.Id)
+		task.wait(Mining.Bloom.Duration)
+	end
+end
+
+function MiningService.StartBloom(caveId: string)
+	local cave = Mining.CaveById[caveId]
+	if not cave then
+		return
+	end
+	local untilT = workspace:GetServerTimeNow() + Mining.Bloom.Duration
+	ReplicatedStorage:SetAttribute("BloomCave", caveId)
+	ReplicatedStorage:SetAttribute("BloomUntil", untilT)
+	for _, m in CollectionService:GetTagged("OreNode") do
+		if m:GetAttribute("Cave") == caveId and m:GetAttribute("Depleted") then
+			setDepleted(m, false)
+		end
+	end
+	Net.Get("Announce"):FireAllClients({
+		Icon = "Star",
+		Text = `CRYSTAL BLOOM: {cave.Name}`,
+		Subtext = `Ore is bursting out of the walls for {math.floor(Mining.Bloom.Duration / 60)} minutes: +{Mining.Bloom.Bonus} ore per vein and fast regrowth!`,
+		Color = cave.Crystal,
+	})
+	Net.Get("Feed"):FireAllClients({ Text = `CRYSTAL BLOOM in {cave.Name}!`, Color = cave.Crystal })
+	task.delay(Mining.Bloom.Duration, function()
+		if ReplicatedStorage:GetAttribute("BloomUntil") == untilT then
+			ReplicatedStorage:SetAttribute("BloomCave", nil)
+			ReplicatedStorage:SetAttribute("BloomUntil", nil)
+		end
+	end)
+end
+
+-- v116 Hall of Elders at the outpost: one pedestal per cave Elder; your own trophies light up (CaveController)
+local function buildHall()
+	local outpost = workspace:FindFirstChild("World") and workspace.World:FindFirstChild("Outpost")
+	if not outpost or outpost:FindFirstChild("HallOfElders") then
+		return
+	end
+	local hall = Instance.new("Model")
+	hall.Name = "HallOfElders"
+	local c = Mining.Hall.Center
+	local stone = Color3.fromRGB(120, 112, 104)
+	local function part(name, size, cf, color, mat)
+		local p = Instance.new("Part")
+		p.Name = name
+		p.Anchored = true
+		p.Size = size
+		p.CFrame = cf
+		p.Color = color
+		p.Material = mat
+		p.TopSurface = Enum.SurfaceType.Smooth
+		p.Parent = hall
+		return p
+	end
+	local base = part("Base", Vector3.new(44, 1, 13), CFrame.new(c + Vector3.new(0, 0.5, 0)), Color3.fromRGB(90, 84, 80), Enum.Material.Slate)
+	hall.PrimaryPart = base
+	local back = part("Back", Vector3.new(44, 9, 1.2), CFrame.new(c + Vector3.new(0, 5, 6)), Color3.fromRGB(70, 62, 58), Enum.Material.Cobblestone)
+	local sign = Instance.new("SurfaceGui")
+	sign.Face = Enum.NormalId.Front
+	sign.CanvasSize = Vector2.new(880, 180)
+	sign.LightInfluence = 0
+	sign.Parent = back
+	local t = Instance.new("TextLabel")
+	t.BackgroundTransparency = 1
+	t.Size = UDim2.new(1, 0, 0, 60)
+	t.Font = Enum.Font.FredokaOne
+	t.TextScaled = true
+	t.TextColor3 = Color3.fromRGB(255, 215, 90)
+	t.TextStrokeTransparency = 0.3
+	t.Text = "HALL OF ELDERS"
+	t.Parent = sign
+	local n = #Mining.Caves
+	for i, cave in Mining.Caves do
+		local x = (i - (n + 1) / 2) * 6.8
+		local ped = part("Pedestal", Vector3.new(3.4, 3.4, 3.4), CFrame.new(c + Vector3.new(x, 2.7, 0)), stone, Enum.Material.Marble)
+		ped:SetAttribute("Cave", cave.Id)
+		local gem = part("Trophy", Vector3.new(1.8, 2.6, 1.8), CFrame.new(c + Vector3.new(x, 6, 0)) * CFrame.Angles(0, math.rad(45), 0), Color3.fromRGB(60, 58, 60), Enum.Material.Glass)
+		gem.CanCollide = false
+		gem.Transparency = 0.5
+		gem:SetAttribute("Cave", cave.Id)
+		CollectionService:AddTag(gem, "EldersTrophy")
+		local plate = Instance.new("SurfaceGui")
+		plate.Face = Enum.NormalId.Front
+		plate.CanvasSize = Vector2.new(200, 200)
+		plate.LightInfluence = 0
+		plate.Parent = ped
+		local l = Instance.new("TextLabel")
+		l.BackgroundTransparency = 1
+		l.Size = UDim2.fromScale(1, 1)
+		l.Font = Enum.Font.FredokaOne
+		l.TextScaled = true
+		l.TextWrapped = true
+		l.TextColor3 = cave.Crystal:Lerp(Color3.new(1, 1, 1), 0.3)
+		l.Text = `{string.upper(cave.Guardian.Trophy)}\n{cave.Name}`
+		l.Parent = plate
+	end
+	-- the hall faces the yard's centre (-Z side of the back wall)
+	hall:PivotTo(hall:GetPivot())
+	hall.Parent = outpost
 end
 
 -- Ticking --------------------------------------------------------------------------------------------------
@@ -795,6 +1189,19 @@ function MiningService.Init()
 					if c:GetAttribute("Headlamp") ~= m.Lamp then
 						c:SetAttribute("Headlamp", m.Lamp)
 					end
+					-- v116: remember the explored maze + unlock the Deep Lift at the Elder's chamber
+					local cave = Mining.CaveAt(root.Position)
+					if cave then
+						local dirty = markExplored(player, m, cave, root.Position)
+						if not m.Lift[cave.Id] and (root.Position - lairOf(cave)).Magnitude < lairRadius(cave) + 10 then
+							m.Lift[cave.Id] = true
+							dirty = true
+							Net.Get("MiningEvent"):FireClient(player, "LiftUnlocked", { Cave = cave.Id })
+						end
+						if dirty then
+							DataService.Replicate(player, "Mining")
+						end
+					end
 					if next(m.Pouch) and not sessions[player] and Mining.NearStand(root.Position) then
 						deposit(player, data)
 					end
@@ -803,6 +1210,37 @@ function MiningService.Init()
 		end
 	end)
 	task.spawn(guardianLoop)
+	-- v116: deep lifts, the bloom timer, the Hall of Elders and trophy badges
+	task.defer(function()
+		for _, cave in Mining.Caves do
+			local ok, spot = pcall(computeLift, cave)
+			if ok and spot then
+				liftSpots[cave.Id] = spot
+				buildLift(cave, spot)
+			elseif not ok then
+				warn("[MiningService] lift", cave.Id, spot)
+			end
+		end
+		local ok, err = pcall(buildHall)
+		if not ok then
+			warn("[MiningService] hall", err)
+		end
+	end)
+	task.spawn(bloomLoop)
+	local function hookBadge(player: Player)
+		player.CharacterAdded:Connect(function(c)
+			c:WaitForChild("Head", 10)
+			task.wait(1)
+			MiningService.RefreshBadge(player)
+		end)
+		if player.Character then
+			task.delay(2, MiningService.RefreshBadge, player)
+		end
+	end
+	for _, p in Players:GetPlayers() do
+		hookBadge(p)
+	end
+	Players.PlayerAdded:Connect(hookBadge)
 	require(Services.DamageService).Killed:Connect(function(target)
 		if typeof(target) == "Instance" and target:GetAttribute("Guardian") then
 			onGuardianKilled(target)

@@ -989,3 +989,27 @@ Measured on a Galaxy A06 (705x338 usable). Everything below only changes on phon
   Badge above the mining panel; any non-perfect strike or 40 s idle resets it.
 - Tested in Studio: discovery payout, Elder spawn + kill reward, pouch fill + deposit, upgrades,
   streak, cave sounds, map. Still needs a real-phone check (Studio's simulator can't run here).
+## v116 - Caves, round two: lifts, Hall of Elders, blooms, quests, pet sniffing
+- **Cave map remembers**: explored cells are saved per cave (data.Mining.Explored, "0"/"1" per cell,
+  MiningService player loop) and merged into the map by CaveMapUI. Teammates in the same cave show as
+  green dots.
+- **Elders scale + leash**: +60% health per extra Ranger in the cave (Mining.GuardianPerPlayer; only goes
+  up). Dragged more than LairRadius + 45 from its chamber, it teleports home, heals and roars.
+- **Deep Lift**: reaching an Elder's chamber unlocks that cave's lift (data.Mining.Lift, banner). A lift
+  platform is built at runtime on the nearest tunnel cell outside the chamber (prompt "Ride up to the
+  surface" -> the stand). Ride down from the stand's GEAR tab (Mining action "Lift").
+- **Trophies on show**: "★ N ELDER TROPHIES" badge over your head (server BillboardGui, player attribute
+  Trophies). Hall of Elders in the outpost yard (Mining.Hall.Center, between the Garage and Time Gate,
+  built at server start): one pedestal per Elder; your own trophies glow (CaveController, tag EldersTrophy).
+- **Cave contracts** (Config.Quests DailyPool): mine 8 veins, 3 Sapphire, 2 Amethyst, 25 PERFECT strikes,
+  beat an Elder, discover a cave. QuestService matches def.Ore; MiningService.Perfect / GuardianBeaten signals.
+- **Crystal Bloom** (Mining.Bloom): every 15-25 min one cave blooms for 4 min: all its veins regrow at
+  once, +1 ore per vein, 4x faster regrowth. Server announce + feed, "BLOOM! m:ss" on the cave map, the
+  cave pulses on the world map. ReplicatedStorage attributes BloomCave / BloomUntil.
+  MiningService.StartBloom(caveId) to trigger one by hand.
+- **Pets help mine**: a pet out with you in a cave = +15 pouch space (Mining.PetPouch) and every 25 s it
+  sniffs the nearest Rare+ vein within 140 studs: sparkly beam from the pet to it + it shows on your map.
+- **Perf**: MiningUI vein targeting and the cave map only look at the current cave's veins (cached index)
+  instead of scanning every ore node several times a second.
+- Tested in Studio: lifts built in all 6 caves, ride down, Elder kill -> badge + glowing hall gem, bloom
+  timer, saved map. Still needs a real-phone check.

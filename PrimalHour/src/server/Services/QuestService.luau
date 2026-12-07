@@ -66,6 +66,9 @@ local function matches(def, kind: string, info): boolean
 	if def.Night and not info.Night then
 		return false
 	end
+	if def.Ore and def.Ore ~= info.Ore then
+		return false
+	end
 	if def.Danger and info.Species then
 		local d = DinosConfig.List[info.Species]
 		if not d or d.Danger ~= def.Danger then
@@ -317,6 +320,20 @@ function QuestService.Init()
 	end)
 	ResourceService.FossilDug:Connect(function(player)
 		QuestService.Record(player, "Fossil")
+	end)
+	-- v116 cave contracts
+	local MiningService = require(Services.MiningService)
+	MiningService.Mined:Connect(function(player, oreId)
+		QuestService.Record(player, "Mine", { Ore = oreId })
+	end)
+	MiningService.Perfect:Connect(function(player)
+		QuestService.Record(player, "Perfect")
+	end)
+	MiningService.GuardianBeaten:Connect(function(player)
+		QuestService.Record(player, "Guardian")
+	end)
+	ExplorationService.CaveDiscovered:Connect(function(player)
+		QuestService.Record(player, "Cave")
 	end)
 	RewardService.Granted:Connect(function(player, granted)
 		if granted.Credits then

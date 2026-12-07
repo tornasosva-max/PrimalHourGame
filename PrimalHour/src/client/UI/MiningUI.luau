@@ -505,16 +505,45 @@ local function buildPanel(res)
 	return s
 end
 
+local oreIndex: { [string]: { Model } }? = nil
+local function oresIn(caveId: string): { Model }
+	if not oreIndex then
+		local idx = {}
+		oreIndex = idx
+		local function add(m: Instance)
+			local id = m:GetAttribute("Cave")
+			if m:IsA("Model") and type(id) == "string" then
+				idx[id] = idx[id] or {}
+				if not table.find(idx[id], m) then
+					table.insert(idx[id], m)
+				end
+			end
+		end
+		for _, m in CollectionService:GetTagged("OreNode") do
+			add(m)
+		end
+		CollectionService:GetInstanceAddedSignal("OreNode"):Connect(function(m)
+			task.defer(add, m)
+		end)
+	end
+	return (oreIndex :: any)[caveId] or {}
+end
+
 -- The vein a click would mine: the closest one within 11 studs, favouring the one you face.
 local function pickTarget(): Model?
 	local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart") :: BasePart?
 	if not root then
 		return nil
 	end
+	-- v116 perf: only the veins of the cave you're in (index built once, kept up to date)
+	local cave = Mining.CaveAt(root.Position)
+	if not cave then
+		return nil
+	end
 	local best, bestScore = nil, math.huge
 	local look = workspace.CurrentCamera.CFrame.LookVector * Vector3.new(1, 0, 1)
-	for _, m in CollectionService:GetTagged("OreNode") do
-		if m:IsA("Model") and m.PrimaryPart and not m:GetAttribute("Depleted") then
+	for _, m in oresIn(cave.Id) do
+		if m.PrimaryPart and not m:GetAttribute("Depleted") then
 			local to = m.PrimaryPart.Position - root.Position
 			local d = to.Magnitude
 			if d < 11 then

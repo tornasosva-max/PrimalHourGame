@@ -357,16 +357,41 @@ local function drawGear()
 	local info = row(0, 46, Color3.fromRGB(60, 120, 150))
 	small(info, "Mined ore goes in your POUCH. Walk up to any Pickaxe Stand to empty it. A bigger pouch = longer trips!", 13,
 		{ Position = UDim2.fromOffset(14, 0), Size = UDim2.new(1, -28, 1, 0), ZIndex = 3, TextXAlignment = Enum.TextXAlignment.Center })
-	upgradeRow(1, "ORE POUCH", Color3.fromRGB(190, 140, 80), "IronOre", Mining.Pouches, m.PouchLvl or 1, function(p)
+	-- v116 Deep Lift of the cave whose stand this is
+	do
+		local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart") :: BasePart?
+		local here, bestD = nil, math.huge
+		for _, cave in Mining.Caves do
+			local f = workspace:FindFirstChild("World") and workspace.World:FindFirstChild("Mines") and workspace.World.Mines:FindFirstChild(cave.Id)
+			local s = f and f:FindFirstChild("PickaxeStand")
+			if root and s and s:IsA("Model") and s.PrimaryPart then
+				local d = (s.PrimaryPart.Position - root.Position).Magnitude
+				if d < bestD then
+					here, bestD = cave, d
+				end
+			end
+		end
+		if here then
+			local open = (m.Lift or {})[here.Id] == true
+			local lr = row(1, 74, ROCK:Lerp(here.Crystal, 0.3))
+			txt(lr, `DEEP LIFT: {here.Name}`, 18, { Position = UDim2.fromOffset(16, 8), Size = UDim2.new(1, -200, 0, 24), ZIndex = 3, TextColor3 = here.Crystal:Lerp(Color3.new(1, 1, 1), 0.4) })
+			small(lr, if open then "Ride straight down next to the Elder's chamber. The lift down there brings you back up." else "Locked: reach the Elder's chamber (★ on your cave map) once to unlock it.", 12, { Position = UDim2.fromOffset(16, 36), Size = UDim2.new(1, -200, 0, 30), ZIndex = 3 })
+			actionButton(lr, if open then "RIDE DOWN" else "LOCKED", Color3.fromRGB(60, 150, 210), open, function()
+				-- (the panel closes by itself once you're away from the stand)
+				call("Lift")
+			end)
+		end
+	end
+	upgradeRow(2, "ORE POUCH", Color3.fromRGB(190, 140, 80), "IronOre", Mining.Pouches, m.PouchLvl or 1, function(p)
 		return `holds {p.Cap} ore`
 	end, "UpgradePouch")
-	upgradeRow(2, "HEADLAMP", Color3.fromRGB(255, 210, 110), "Sunstone", Mining.Headlamps, m.Lamp or 1, function(l)
+	upgradeRow(3, "HEADLAMP", Color3.fromRGB(255, 210, 110), "Sunstone", Mining.Headlamps, m.Lamp or 1, function(l)
 		return `shines {l.Range} studs, {l.Angle}° wide`
 	end, "UpgradeLamp")
 
 	-- auto-sell toggle
 	local on = m.AutoSell == true
-	local r = row(3, 74, ROCK:Lerp(GOLD, 0.25))
+	local r = row(4, 74, ROCK:Lerp(GOLD, 0.25))
 	txt(r, `AUTO-SELL: {if on then "ON" else "OFF"}`, 18, { Position = UDim2.fromOffset(16, 8), Size = UDim2.new(1, -200, 0, 24), ZIndex = 3, TextColor3 = if on then Color3.fromRGB(170, 240, 160) else Color3.fromRGB(235, 228, 210) })
 	small(r, "Sell Ironstone + Jade for Credits automatically when you empty your pouch.", 12, { Position = UDim2.fromOffset(16, 36), Size = UDim2.new(1, -200, 0, 30), ZIndex = 3 })
 	actionButton(r, if on then "TURN OFF" else "TURN ON", if on then Color3.fromRGB(200, 70, 60) else GREEN, true, function()
@@ -376,7 +401,7 @@ local function drawGear()
 	-- trophies from the cave guardians
 	local trophies = m.Trophies or {}
 	local found = m.Found or {}
-	local tr = row(4, 40 + #Mining.Caves * 20, Color3.fromRGB(120, 70, 50))
+	local tr = row(5, 40 + #Mining.Caves * 20, Color3.fromRGB(120, 70, 50))
 	txt(tr, "CAVE TROPHIES", 17, { Position = UDim2.fromOffset(16, 6), Size = UDim2.new(1, -32, 0, 22), ZIndex = 3 })
 	for i, cave in Mining.Caves do
 		local g = cave.Guardian

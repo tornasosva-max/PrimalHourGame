@@ -21,6 +21,7 @@ local Net = require(Shared.Modules.Net)
 local UI = script.Parent
 local Controllers = UI.Parent.Controllers
 local Device = require(Controllers.Device)
+local ClientData = require(Controllers.ClientData)
 local UIKit = require(UI.UIKit)
 local Cartoon = require(UI.Cartoon)
 
@@ -39,10 +40,31 @@ local canvas: Frame
 local dot: Frame
 local arrow: Frame
 
-type Built = { Cave: any, Cell: number, Cols: number, Rows: number, Tiles: { [number]: { GuiObject } }, Ores: { [Model]: Frame } }
+type Built = { Cave: any, Cell: number, Cols: number, Rows: number, Tiles: { [number]: { GuiObject } }, Ores: { [Model]: Frame }, Saved: string? }
 local built: Built? = nil
 local explored: { [string]: { [number]: boolean } } = {}
 local seenOre: { [string]: { [Model]: boolean } } = {}
+local mates: { [Player]: Frame } = {}
+
+-- v116: ore veins of each cave, kept up to date (no full tag scan every tick)
+local oresByCave: { [string]: { Model } } = {}
+local function indexOre(m: Instance)
+	if not m:IsA("Model") then
+		return
+	end
+	local id = m:GetAttribute("Cave")
+	if type(id) ~= "string" then
+		return
+	end
+	local list = oresByCave[id]
+	if not list then
+		list = {}
+		oresByCave[id] = list
+	end
+	if not table.find(list, m) then
+		table.insert(list, m)
+	end
+end
 
 local function frame(props): Frame
 	local f = Instance.new("Frame")
@@ -142,6 +164,16 @@ local function reveal(b: Built, fi: number, fj: number)
 		mem = {}
 		explored[b.Cave.Id] = mem
 	end
+	-- v116: cells saved on the server (data.Mining.Explored) from earlier visits
+	local saved = ((ClientData.Get("Mining") or {}).Explored or {})[b.Cave.Id]
+	if type(saved) == "string" and saved ~= b.Saved then
+		b.Saved = saved
+		for idx = 1, #saved do
+			if string.byte(saved, idx) == 49 then
+				mem[idx] = true
+			end
+		end
+	end
 	local ci, cj = math.floor(fi) + 1, math.floor(fj) + 1
 	for dj = -1, 1 do
 		for di = -1, 1 do
@@ -167,8 +199,8 @@ local function updateOres(b: Built, pos: Vector3)
 		seen = {}
 		seenOre[b.Cave.Id] = seen
 	end
-	for _, m in CollectionService:GetTagged("OreNode") do
-		if m:IsA("Model") and m.PrimaryPart and m:GetAttribute("Cave") == b.Cave.Id and not seen[m] and (m.PrimaryPart.Position - pos).Magnitude < 50 then
+	for _, m in oresByCave[b.Cave.Id] or {} do
+		if m.PrimaryPart and not seen[m] and ((m.PrimaryPart.Position - pos).Magnitude < 50 or m:GetAttribute("Sniffed")) then
 			seen[m] = true
 		end
 	end
@@ -218,6 +250,41 @@ local function update()
 	local look = workspace.CurrentCamera.CFrame.LookVector
 	local dx, dy = look:Dot(cave.Right), look:Dot(cave.InDir)
 	arrow.Rotation = math.deg(math.atan2(dx, dy))
+	-- v116: teammates in the same cave
+	for _, other in Players:GetPlayers() do
+		local r = other ~= player and other.Character and other.Character:FindFirstChild("HumanoidRootPart") :: BasePart?
+		local here = r and Mining.CaveAt(r.Position) == cave
+		local f = mates[other]
+		if here and r then
+			if not f or f.Parent ~= canvas then
+				f = frame({ AnchorPoint = Vector2.new(0.5, 0.5), Size = UDim2.fromOffset(9, 9), BackgroundColor3 = Color3.fromRGB(80, 230, 140), ZIndex = 8, Parent = canvas })
+				UIKit.Corner(f, 5)
+				UIKit.Stroke(f, INK, 1.5, 0)
+				mates[other] = f
+			end
+			local oi, oj = cellOf(cave, r.Position)
+			f.Position = toPx(b, math.clamp(oi, 0, b.Cols), math.clamp(oj, -0.4, b.Rows))
+		elseif f then
+			f:Destroy()
+			mates[other] = nil
+		end
+	end
+	for p, f in mates do
+		if not p.Parent then
+			f:Destroy()
+			mates[p] = nil
+		end
+	end
+	-- v116: Crystal Bloom in this cave
+	local blooming = ReplicatedStorage:GetAttribute("BloomCave") == cave.Id and workspace:GetServerTimeNow() < (ReplicatedStorage:GetAttribute("BloomUntil") or 0)
+	if blooming then
+		local left = math.max(0, math.floor((ReplicatedStorage:GetAttribute("BloomUntil") - workspace:GetServerTimeNow())))
+		title.Text = string.format("BLOOM! %d:%02d", left // 60, left % 60)
+		title.TextColor3 = cave.Crystal:Lerp(Color3.new(1, 1, 1), 0.2 + 0.3 * math.abs(math.sin(os.clock() * 3)))
+	else
+		title.Text = cave.Name
+		title.TextColor3 = GOLD
+	end
 end
 
 -- Banners -------------------------------------------------------------------------------------------------
@@ -266,6 +333,12 @@ function CaveMapUI.Init()
 	local tip = Cartoon.Text(arrow, "▲", 12, { TextXAlignment = Enum.TextXAlignment.Center, AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.fromScale(0.5, -0.2), Size = UDim2.fromOffset(14, 12), TextColor3 = Color3.new(1, 1, 1), ZIndex = 10 })
 	tip.TextStrokeTransparency = 0
 
+	for _, m in CollectionService:GetTagged("OreNode") do
+		indexOre(m)
+	end
+	CollectionService:GetInstanceAddedSignal("OreNode"):Connect(function(m)
+		task.defer(indexOre, m)
+	end)
 	local acc = 0
 	RunService.Heartbeat:Connect(function(dt)
 		acc += dt
@@ -286,6 +359,10 @@ function CaveMapUI.Init()
 			banner("CAVE DISCOVERED!" .. (if data.Credits then `   +{data.Credits} CR` else ""), cave.Name,
 				if g then `The {g.Name} guards the deepest chamber (★ on your map). Beat it to win the {g.Trophy}!` else "Explore it for rare ore!",
 				cave.Crystal, 5.5)
+		elseif kind == "LiftUnlocked" then
+			banner("DEEP LIFT UNLOCKED!", cave.Name,
+				"A lift waits right here. Next time, ride it down from the Pickaxe Stand (GEAR tab) and skip the long walk!",
+				cave.Crystal, 6)
 		elseif kind == "Trophy" then
 			banner(`TROPHY WON!   +{data.Credits or 0} CR`, string.upper(data.Trophy or "TROPHY"),
 				`You beat the {data.Name}! Rare ore went to your materials. You have {data.Count or 1} of these. It comes back in a while.`,

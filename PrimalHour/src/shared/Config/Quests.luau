@@ -5,6 +5,7 @@
 --   SupplyDrop {Night?}         Landmark                  FieldLog
 --   Amber                       Fossil                    EarnCredits
 --   ApexDamage                  SurviveNight
+--   Mine {Ore?}  Perfect  Guardian  Cave   (v116 caves)
 
 local DailyPool = {
 	{ Type = "Capture", Species = "Triceratops", Need = 2, Text = "Tranq and capture 2 Triceratops", Reward = { Credits = 900, Amber = 20 } },
@@ -21,6 +22,13 @@ local DailyPool = {
 	{ Type = "Landmark", Need = 2, Text = "Log 2 new landmarks", Reward = { Credits = 600, Amber = 15 } },
 	{ Type = "EarnCredits", Need = 3000, Text = "Earn 3,000 Credits", Reward = { Credits = 500, Amber = 20 } },
 	{ Type = "SurviveNight", Need = 1, Text = "Survive a night in the valley", Reward = { Credits = 1000, Amber = 25 } },
+	-- v116 caves
+	{ Type = "Mine", Need = 8, Text = "Mine 8 ore veins in any cave", Reward = { Credits = 700, Amber = 15 } },
+	{ Type = "Mine", Ore = "Sapphire", Need = 3, Text = "Mine 3 Sapphire Clusters", Reward = { Credits = 900, Amber = 20 } },
+	{ Type = "Mine", Ore = "Amethyst", Need = 2, Text = "Mine 2 Amethyst Geodes", Reward = { Credits = 1100, Amber = 25 } },
+	{ Type = "Perfect", Need = 25, Text = "Land 25 PERFECT pickaxe strikes", Reward = { Credits = 800, Amber = 20 } },
+	{ Type = "Guardian", Need = 1, Text = "Beat a cave Elder (★ on the cave map)", Reward = { Credits = 1500, Amber = 30 } },
+	{ Type = "Cave", Need = 1, Text = "Discover a new cave", Reward = { Credits = 600, Amber = 15 } },
 }
 
 -- Weekly expedition: one chain of steps, done in order.

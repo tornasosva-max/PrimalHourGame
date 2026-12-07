@@ -133,6 +133,19 @@ for id, extra in EXTRA do
 	c.Guardian = extra.Guardian
 end
 Mining.GuardianRespawn = 600 -- seconds before a beaten Elder comes back
+Mining.GuardianPerPlayer = 0.6 -- v116: +60% Elder health for every extra Ranger in its cave
+Mining.GuardianLeash = 45 -- v116: studs past its chamber before it storms back home (and heals)
+
+-- v116 Crystal Bloom: every Every[1]..Every[2] seconds one cave blooms for Duration seconds:
+-- +Bonus ore per vein, veins regrow in Regrow x the time, and every mined-out vein there grows back.
+Mining.Bloom = { Every = { 900, 1500 }, Duration = 240, Bonus = 1, Regrow = 0.25 }
+
+-- v116 a pet out with you in the caves carries this much extra ore, and sniffs out rare veins
+Mining.PetPouch = 15
+Mining.PetSniff = { Every = 25, Range = 140, MinRarity = 3 } -- Rare+ (Mining.Ores Rarity rank)
+
+-- v116 Hall of Elders (outpost yard, between the Garage and the Time Gate)
+Mining.Hall = { Center = Vector3.new(78, 23, 893) }
 
 -- v115 Ore Pouch: mined ore goes in your pouch until you take it back to a Pickaxe Stand (just walk
 -- up to one). Level 1 is free; upgrade at the stand. AutoSell sells Ironstone + Jade when you deposit.

@@ -330,6 +330,22 @@ local function updateDynamic()
 			teammateIcons[p] = nil
 		end
 	end
+	-- v116: a blooming cave pulses on the map
+	local bloom = ReplicatedStorage:GetAttribute("BloomCave")
+	local blooming = bloom and workspace:GetServerTimeNow() < (ReplicatedStorage:GetAttribute("BloomUntil") or 0)
+	for id, entry in caveIcons do
+		local on = blooming and id == bloom
+		if on then
+			entry.Frame.Visible = true
+			entry.Frame.Size = UDim2.fromOffset(14 + 6 * math.abs(math.sin(os.clock() * 4)), 14 + 6 * math.abs(math.sin(os.clock() * 4)))
+			entry.Label.Text = "CRYSTAL BLOOM: " .. entry.Cave.Name
+			entry.Frame:SetAttribute("Bloom", true)
+		elseif entry.Frame:GetAttribute("Bloom") then
+			entry.Frame:SetAttribute("Bloom", nil)
+			entry.Frame.Size = UDim2.fromOffset(14, 14)
+			updateCaveIcons()
+		end
+	end
 	-- pins
 	local pins = ReplicatedStorage:FindFirstChild("MapPins")
 	local seen = {}

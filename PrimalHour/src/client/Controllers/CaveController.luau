@@ -116,7 +116,118 @@ local function animateFloats()
 	end
 end
 
+-- v116 Hall of Elders: your own trophies light up on their pedestals at the outpost --------------------
+local RANK = { Common = 1, Uncommon = 2, Rare = 3, Epic = 4, Legendary = 5, Mythic = 6 }
+
+local function paintHall()
+	local ClientData = require(script.Parent.ClientData)
+	local trophies = (ClientData.Get("Mining") or {}).Trophies or {}
+	for _, gem in CollectionService:GetTagged("EldersTrophy") do
+		local cave = Mining.CaveById[gem:GetAttribute("Cave") or ""]
+		if gem:IsA("BasePart") and cave then
+			local have = (trophies[cave.Id] or 0) > 0
+			gem.Material = if have then Enum.Material.Neon else Enum.Material.Glass
+			gem.Color = if have then cave.Crystal else Color3.fromRGB(60, 58, 60)
+			gem.Transparency = if have then 0.05 else 0.5
+			local light = gem:FindFirstChild("Glow") :: PointLight?
+			if have and not light then
+				light = Instance.new("PointLight")
+				light.Name = "Glow"
+				light.Range = 10
+				light.Brightness = 1.5
+				light.Color = cave.Crystal
+				light.Parent = gem
+			elseif not have and light then
+				light:Destroy()
+			end
+		end
+	end
+end
+
+-- v116 your pet sniffs out rare ore nearby: a glowing trail from your pet to the vein ------------------
+local function myPet(): Model?
+	local me = Players.LocalPlayer.UserId
+	for _, m in CollectionService:GetTagged("Dino") do
+		if m:GetAttribute("OwnerId") == me and m.PrimaryPart and (m:GetAttribute("Health") or 1) > 0 then
+			return m
+		end
+	end
+	return nil
+end
+
+local function sniff()
+	local c = Players.LocalPlayer.Character
+	local root = c and c:FindFirstChild("HumanoidRootPart") :: BasePart?
+	local cave = root and Mining.CaveAt(root.Position)
+	local pet = cave and myPet()
+	if not root or not cave or not pet or (pet.PrimaryPart.Position - root.Position).Magnitude > 60 then
+		return
+	end
+	local cfg = Mining.PetSniff
+	local best, bd = nil, cfg.Range
+	for _, m in CollectionService:GetTagged("OreNode") do
+		local ore = Mining.Ores[m:GetAttribute("OreId") or ""]
+		if ore and m:GetAttribute("Cave") == cave.Id and m.PrimaryPart and not m:GetAttribute("Depleted") and (RANK[ore.Rarity] or 0) >= cfg.MinRarity then
+			local d = (m.PrimaryPart.Position - root.Position).Magnitude
+			if d < bd then
+				best, bd = m, d
+			end
+		end
+	end
+	if not best then
+		return
+	end
+	local ore = Mining.Ores[best:GetAttribute("OreId")]
+	best:SetAttribute("Sniffed", true) -- (client-only) shows on your cave map
+	local a0 = Instance.new("Attachment")
+	a0.Parent = pet.PrimaryPart
+	local a1 = Instance.new("Attachment")
+	a1.Parent = best.PrimaryPart
+	local beam = Instance.new("Beam")
+	beam.Attachment0 = a0
+	beam.Attachment1 = a1
+	beam.Color = ColorSequence.new(ore.Glow)
+	beam.LightEmission = 1
+	beam.FaceCamera = true
+	beam.Width0 = 0.6
+	beam.Width1 = 0.6
+	beam.Segments = 20
+	beam.CurveSize0 = 6
+	beam.Texture = "rbxasset://textures/particles/sparkles_main.dds"
+	beam.TextureSpeed = 2
+	beam.TextureLength = 3
+	beam.Transparency = NumberSequence.new(0.2)
+	beam.Parent = a0
+	pet:SetAttribute("RoarAt", workspace:GetServerTimeNow())
+	local ok, NotifyUI = pcall(require, script.Parent.Parent.UI.NotifyUI)
+	if ok then
+		NotifyUI.Toast(`Your pet sniffed out a {ore.Name}! Follow the sparkly trail.`, "Info")
+	end
+	task.delay(7, function()
+		beam:Destroy()
+		a0:Destroy()
+		a1:Destroy()
+	end)
+end
+
 function CaveController.Init()
+	-- v116
+	task.defer(paintHall)
+	CollectionService:GetInstanceAddedSignal("EldersTrophy"):Connect(function()
+		task.defer(paintHall)
+	end)
+	require(script.Parent.ClientData).Changed:Connect(function(key)
+		if key == "Mining" then
+			paintHall()
+		end
+	end)
+	task.spawn(function()
+		while true do
+			task.wait(Mining.PetSniff.Every)
+			pcall(sniff)
+		end
+	end)
+
 	local acc = 0
 	RunService.Heartbeat:Connect(function(dt)
 		acc += dt
