@@ -9,6 +9,7 @@ local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
+local UserInputService = game:GetService("UserInputService")
 
 local Shared = ReplicatedStorage.Shared
 local Audio = require(Shared.Config.Audio)
@@ -271,6 +272,41 @@ function isWet(root: BasePart, hum: Humanoid): boolean
 	return water ~= nil and feet < water + 0.6
 end
 
+-- v117: which footstep for the ground under you
+local GRASS = {
+	[Enum.Material.Grass] = true, [Enum.Material.LeafyGrass] = true, [Enum.Material.Ground] = true,
+	[Enum.Material.Sand] = true, [Enum.Material.Snow] = true, [Enum.Material.Fabric] = true,
+}
+local WOOD = {
+	[Enum.Material.Wood] = true, [Enum.Material.WoodPlanks] = true,
+}
+local STONE = {
+	[Enum.Material.Rock] = true, [Enum.Material.Slate] = true, [Enum.Material.Basalt] = true, [Enum.Material.Limestone] = true,
+	[Enum.Material.Sandstone] = true, [Enum.Material.Cobblestone] = true, [Enum.Material.Concrete] = true, [Enum.Material.Marble] = true,
+	[Enum.Material.Granite] = true, [Enum.Material.Brick] = true, [Enum.Material.Pavement] = true, [Enum.Material.Asphalt] = true,
+	[Enum.Material.CrackedLava] = true, [Enum.Material.Glacier] = true, [Enum.Material.Salt] = true, [Enum.Material.Metal] = true,
+	[Enum.Material.DiamondPlate] = true, [Enum.Material.CorrodedMetal] = true, [Enum.Material.SmoothPlastic] = true, [Enum.Material.Plastic] = true,
+}
+local function pickOf(list: any): string?
+	if type(list) == "table" and #list > 0 then
+		return list[rng:NextInteger(1, #list)]
+	end
+	return nil
+end
+local function surfaceStep(mat: Enum.Material): string?
+	if GRASS[mat] then
+		return pickOf(Sfx.GrassSteps) or Sfx.Footstep
+	elseif WOOD[mat] then
+		return pickOf(Sfx.WoodSteps) or Sfx.Footstep
+	elseif STONE[mat] then
+		return pickOf(Sfx.StoneSteps) or Sfx.Footstep
+	end
+	return Sfx.Footstep
+end
+
+-- v117: GroundFx hooks in here for footprints / splashes / dust on every step
+SfxController.OnStep = function(_root: BasePart, _mat: Enum.Material, _wet: boolean, _size: number, _speed: number) end
+
 local function stepCharacters(t: number, camPos: Vector3)
 	for _, p in Players:GetPlayers() do
 		local character = p.Character
@@ -293,8 +329,10 @@ local function stepCharacters(t: number, camPos: Vector3)
 		if grounded and speed > 3 and not hum.Sit then
 			if t >= w.Next then
 				local own = p == Players.LocalPlayer
-				local id = if isWet(root, hum) then Sfx.WetStep else Sfx.Footstep
+				local wet = isWet(root, hum)
+				local id = if wet then Sfx.WetStep else surfaceStep(hum.FloorMaterial)
 				SfxController.PlayAt(id, root, if own then 0.35 else 0.5, rng:NextNumber(0.92, 1.08), 70)
+				SfxController.OnStep(root, hum.FloorMaterial, wet, 2, speed)
 				-- walk ~0.42 s between steps, sprint ~0.3 s
 				w.Next = t + math.clamp(7 / speed, 0.26, 0.5)
 			end
@@ -307,11 +345,11 @@ end
 local function stepDinos(t: number, camPos: Vector3)
 	for _, model in CollectionService:GetTagged("Dino") do
 		local size = sizeOf(model)
-		if size < 10 or model:GetAttribute("Dead") then
+		if model:GetAttribute("Dead") or model:GetAttribute("Form") == "Flyer" then
 			continue
 		end
 		local root = model.PrimaryPart
-		if not root or (root.Position - camPos).Magnitude > 220 then
+		if not root or (root.Position - camPos).Magnitude > (if size < 10 then 90 else 220) then
 			continue
 		end
 		local w = walkers[model]
@@ -327,7 +365,10 @@ local function stepDinos(t: number, camPos: Vector3)
 		local speed = if w.Last then (Vector3.new(pos.X - w.Last.X, 0, pos.Z - w.Last.Z)).Magnitude / 0.1 else 0
 		w.Last = pos
 		if speed > 3 and t >= w.Next then
-			if size >= 14 then
+			SfxController.OnStep(root, Enum.Material.Air, false, size, speed) -- (v117 GroundFx works out the ground itself)
+			if size < 10 then
+				-- small dinos: no step sound, just the ground effects
+			elseif size >= 14 then
 				-- real heavy dinosaur footfall for the big ones
 				SfxController.Fx("DinoBigStep", root, math.clamp(size / 24, 0.6, 1.4), math.clamp(1.25 - size * 0.015, 0.6, 1.05), 150 + size * 6)
 			else
@@ -362,10 +403,20 @@ function SfxController.Init()
 
 	-- UI click on every button in our UI (not the Roblox touch buttons or the hotbar taps)
 	local playerGui = localPlayer:WaitForChild("PlayerGui")
+	-- v117: a touch of pitch variety so rapid clicking doesn't sound robotic, and a soft tick when the
+	-- mouse moves onto a button (throttled)
+	local lastHover = 0
 	local function hookButton(b: Instance)
 		if b:IsA("GuiButton") and b.Name ~= "Tap" and not b:FindFirstAncestor("ContextActionGui") then
 			b.Activated:Connect(function()
-				SfxController.Play2D(Sfx.UiClick, 0.45)
+				SfxController.Play2D(Sfx.UiClick, 0.45, rng:NextNumber(0.95, 1.06))
+			end)
+			b.MouseEnter:Connect(function()
+				local now = os.clock()
+				if now - lastHover > 0.08 and UserInputService.MouseEnabled then
+					lastHover = now
+					SfxController.Play2D(Sfx.UiClick, 0.12, 1.6)
+				end
 			end)
 		end
 	end
@@ -399,6 +450,41 @@ function SfxController.Init()
 		onPlayer(p)
 	end
 	Players.PlayerAdded:Connect(onPlayer)
+
+	-- v117: distant dino calls, each biome with its own voice (out on the surface only; more at night)
+	local CALLS = {
+		Fernwood = { { "Roar", 0.9 }, { "SmallRoar", 0.8 } },
+		Riverbend = { { "SmallRoar", 0.9 }, { "Roar", 1.1 } },
+		TarPits = { { "BigRoar", 0.75 }, { "Roar", 0.7 } },
+		Redstone = { { "Roar", 0.8 }, { "BigRoar", 0.9 } },
+		Mirelight = { { "Roar", 0.65 }, { "SmallRoar", 0.6 } },
+		Cinder = { { "BigRoar", 0.65 } },
+		Fracture = { { "Roar", 1.25 }, { "SmallRoar", 1.3 } },
+	}
+	task.spawn(function()
+		local State = require(script.Parent.State)
+		while true do
+			local night = false
+			pcall(function()
+				local Clock = require(Shared.Modules.DayNightClock)
+				local name = Clock.GetPhaseInfo(Clock.GetCycleTime()).Name
+				night = name == "Night" or name == "Dusk"
+			end)
+			task.wait(if night then rng:NextNumber(16, 30) else rng:NextNumber(28, 55))
+			local list = CALLS[State.Biome or ""]
+			local cam = workspace.CurrentCamera
+			local inCave = false
+			pcall(function()
+				inCave = require(script.Parent.LightingController).InCave == true
+			end)
+			if list and cam and not inCave and not State.Cinematic then
+				local pick = list[rng:NextInteger(1, #list)]
+				local a = rng:NextNumber(0, math.pi * 2)
+				local at = cam.CFrame.Position + Vector3.new(math.cos(a), 0.15, math.sin(a)) * rng:NextNumber(170, 260)
+				SfxController.PlayAt(Sfx[pick[1]], at, rng:NextNumber(0.5, 0.8), pick[2] * rng:NextNumber(0.92, 1.05), 420, 4)
+			end
+		end
+	end)
 
 	local acc = 0
 	RunService.Heartbeat:Connect(function(dt)

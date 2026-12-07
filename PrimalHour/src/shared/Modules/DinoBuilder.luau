@@ -251,9 +251,33 @@ local function decorateBody(ctx: Ctx, body: BasePart, len: number, h: number, w:
 		light.Parent = body
 	end
 	if L.GlowCracks then
+		-- v117: jagged lava veins (zig-zag pairs) running over the back and down the flanks
 		for i = 1, 5 do
-			local crack = part(ctx, "GlowCrack", Vector3.new(w * 1.01, h * 0.05, len * 0.04), body.CFrame * CFrame.new(0, h * (i / 6 - 0.4), (i - 3) * len * 0.12) * CFrame.Angles(0.3, 0, 0.2), L.Accent, "Body", { Material = Enum.Material.Neon })
-			weld(body, crack)
+			local z = (i - 3) * len * 0.15
+			local y = h * (if i % 2 == 0 then 0.18 else -0.05)
+			for seg = -1, 1, 2 do
+				local crack = part(ctx, "GlowCrack", Vector3.new(w * 0.56, h * 0.045, len * 0.035),
+					body.CFrame * CFrame.new(seg * w * 0.24, y + seg * h * 0.06, z + seg * len * 0.02) * CFrame.Angles(0.25 * seg, (i % 3 - 1) * 0.25, 0.35 * seg),
+					L.Accent, "Body", { Material = Enum.Material.Neon })
+				weld(body, crack)
+			end
+		end
+		-- a branching vein along the spine
+		for i = -2, 2 do
+			local vein = part(ctx, "GlowCrack", Vector3.new(w * 0.05, h * 0.04, len * 0.2),
+				body.CFrame * CFrame.new(((i % 2) - 0.5) * w * 0.08, h * 0.5, i * len * 0.19) * CFrame.Angles(0, (if i % 2 == 0 then 0.3 else -0.3), 0),
+				L.Accent, "Body", { Material = Enum.Material.Neon })
+			weld(body, vein)
+		end
+	end
+	if L.Shards then
+		-- v117: cave-grown crystal shards poking out of the spine
+		for i = -1, 2 do
+			local tall = h * (0.45 - math.abs(i - 0.5) * 0.08)
+			local gem = part(ctx, "Crystal", Vector3.new(w * 0.12, tall, w * 0.12),
+				body.CFrame * CFrame.new(((i % 2) - 0.5) * w * 0.18, h * 0.5 + tall * 0.3, i * len * 0.2) * CFrame.Angles(math.rad(-20), 0, ((i % 2) - 0.5) * 0.6) * CFrame.Angles(0, math.rad(45), 0),
+				L.Accent, "Body", { Material = Enum.Material.Neon, Transparency = 0.15 })
+			weld(body, gem)
 		end
 	end
 end

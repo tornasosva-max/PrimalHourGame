@@ -176,6 +176,67 @@ local function onItemFx(kind: string, pos: any, data: any)
 		TweenService:Create(flash, TweenInfo.new(0.4), { Size = Vector3.one * 14, Transparency = 1 }):Play()
 		TweenService:Create(light, TweenInfo.new(0.5), { Brightness = 0 }):Play()
 		Debris:AddItem(flash, 0.55)
+		-- v117: a crystal shockwave ring, then the ore pops out and gets pulled into the miner's pouch
+		local ring = Instance.new("Part")
+		ring.Shape = Enum.PartType.Cylinder
+		ring.Anchored = true
+		ring.CanCollide = false
+		ring.CanQuery = false
+		ring.CanTouch = false
+		ring.Material = Enum.Material.Neon
+		ring.Color = ore.Glow
+		ring.Transparency = 0.35
+		ring.Size = Vector3.new(0.15, 2, 2)
+		ring.CFrame = CFrame.new(pos + Vector3.new(0, 0.6, 0)) * CFrame.Angles(0, 0, math.rad(90))
+		ring.Parent = workspace.CurrentCamera
+		TweenService:Create(ring, TweenInfo.new(0.5, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), { Size = Vector3.new(0.1, 16, 16), Transparency = 1 }):Play()
+		Debris:AddItem(ring, 0.55)
+		local miner: BasePart? = nil
+		local bestD = 26
+		for _, pl in Players:GetPlayers() do
+			local r = pl.Character and pl.Character:FindFirstChild("HumanoidRootPart") :: BasePart?
+			if r and (r.Position - pos).Magnitude < bestD then
+				miner, bestD = r, (r.Position - pos).Magnitude
+			end
+		end
+		if miner and (workspace.CurrentCamera.CFrame.Position - pos).Magnitude < 150 then
+			for i = 1, 6 do
+				local gem = Instance.new("Part")
+				gem.Size = Vector3.new(0.45, 0.7, 0.45)
+				gem.Anchored = true
+				gem.CanCollide = false
+				gem.CanQuery = false
+				gem.CanTouch = false
+				gem.Material = Enum.Material.Neon
+				gem.Color = ore.Glow
+				gem.Parent = workspace.CurrentCamera
+				local a = i / 6 * math.pi * 2
+				local start = pos + Vector3.new(0, 1.5, 0)
+				local peak = start + Vector3.new(math.cos(a) * 2.6, 3 + math.random() * 1.5, math.sin(a) * 2.6)
+				local t0 = os.clock()
+				local spin = math.random() * 6
+				task.spawn(function()
+					while gem.Parent do
+						local t = os.clock() - t0
+						if t < 0.4 then -- pop up and out
+							local k = t / 0.4
+							gem.CFrame = CFrame.new(start:Lerp(peak, 1 - (1 - k) ^ 2)) * CFrame.Angles(spin + t * 9, t * 7, 0)
+						else -- hang a beat, then get sucked toward the miner
+							local k = math.clamp((t - 0.4 - i * 0.04) / 0.35, 0, 1)
+							local target = if miner.Parent then miner.Position else peak
+							gem.CFrame = CFrame.new(peak:Lerp(target, k * k)) * CFrame.Angles(spin + t * 9, t * 7, 0)
+							gem.Size = Vector3.new(0.45, 0.7, 0.45) * (1 - k * 0.7)
+							if k >= 1 then
+								gem:Destroy()
+								break
+							end
+						end
+						RunService.Heartbeat:Wait()
+					end
+				end)
+				Debris:AddItem(gem, 2)
+			end
+		end
 		local node = nodeAt(pos)
 		if node then
 			for _, p in node:GetDescendants() do

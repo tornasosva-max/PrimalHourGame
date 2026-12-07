@@ -118,6 +118,16 @@ local MINE_RECOIL: Pose = {
 	RH = A(0.45, 0, 0.12), RK = A(-0.85),
 	LH = A(0.85, 0, -0.12), LK = A(-1.0),
 }
+-- v117 follow-through: the body keeps driving into the blow a beat after the pick bites
+local MINE_FOLLOW: Pose = {
+	Root = CFrame.new(0, -0.8, 0) * A(0, -0.16, 0),
+	Waist = A(-0.82, 0.3, 0.05),
+	Neck = A(0.48, -0.16),
+	RS = A(0.5, 0, -0.1), RE = A(0.08), RW = A(0.5),
+	LS = A(0.62, 0, 0.4), LE = A(0.26), LW = A(0.25),
+	RH = A(0.6, 0, 0.12), RK = A(-1.05),
+	LH = A(1.0, 0, -0.12), LK = A(-1.2),
+}
 local MINE_IMPACT = 0.1 -- seconds from the click to the pick biting the rock
 local MINE_RECOVER = 0.85 -- back at the ready
 local function mineFrames(glance: boolean)
@@ -125,7 +135,7 @@ local function mineFrames(glance: boolean)
 	return {
 		{ 0, MINE_READY },
 		{ MINE_IMPACT, hit }, -- the downswing
-		{ 0.18, hit }, -- the bite
+		{ 0.18, if glance then hit else MINE_FOLLOW }, -- the bite, driving on through
 		{ 0.34, MINE_RECOIL }, -- bounce
 		{ 0.5, MINE_RECOIL },
 		{ MINE_RECOVER, MINE_READY }, -- heave it back over the shoulder
@@ -666,6 +676,43 @@ local function rollPose(t: number): Pose
 	}
 end
 
+-- Celebrations (v117): the server sets CheerAt + CheerKind on the character.
+--   Break  - "dig out": the vein shatters and the miner hoists the pick high, other fist on the hip
+--   Trophy - an Elder beaten: a little jump with both arms thrown up in a V, then pumping
+--   Level  - a level-up: a right fist pump or two
+local CHEER_TIME = 1.5
+local function cheerPose(kind: string, t: number): Pose
+	local pump = math.abs(math.sin(t * 7.5))
+	if kind == "Trophy" then
+		local hop = math.max(0, math.sin(math.clamp(t / 0.5, 0, 1) * math.pi))
+		return {
+			Root = CFrame.new(0, hop * 0.9 - 0.1, 0),
+			Waist = A(0.18 + pump * 0.06), Neck = A(-0.35),
+			RS = A(2.7 + pump * 0.15, 0, -0.5), RE = A(0.15), RW = A(0.2),
+			LS = A(2.7 + pump * 0.15, 0, 0.5), LE = A(0.15), LW = A(0.2),
+			RH = A(0.25 * hop), RK = A(-0.5 * hop),
+			LH = A(0.25 * hop), LK = A(-0.5 * hop),
+		}
+	elseif kind == "Level" then
+		return {
+			Root = CFrame.new(0, -0.08 - pump * 0.06, 0),
+			Waist = A(0.12, -0.15), Neck = A(-0.25, 0.1),
+			RS = A(2.55 + pump * 0.4, 0, -0.2), RE = A(0.7 - pump * 0.4),
+			LS = A(0.5, 0, 0.55), LE = A(1.25),
+			RK = A(-0.15 - pump * 0.1), LK = A(-0.15 - pump * 0.1),
+		}
+	end
+	-- Break
+	local lift = math.clamp(t / 0.35, 0, 1)
+	return {
+		Root = CFrame.new(0, -0.15 + lift * 0.1, 0),
+		Waist = A(0.22 * lift, -0.2), Neck = A(-0.3 * lift, 0.1),
+		RS = A(1.2 + 1.8 * lift + pump * 0.08 * lift, 0, -0.25), RE = A(0.3), RW = A(-0.3),
+		LS = A(0.35, 0, 0.6), LE = A(1.3), LW = A(0.3),
+		RH = A(-0.1), RK = A(-0.2), LH = A(0.3), LK = A(-0.35),
+	}
+end
+
 -- Wingsuit fabric + air trails ------------------------------------------------------------------------
 -- Built on each client for every gliding character (character attribute "Gliding"). The arm wings
 -- are triangles from shoulder to hand to hip, welded to the UpperTorso (the glide pose holds the
@@ -1040,7 +1087,9 @@ local function update(character: Model, dt: number)
 	end
 	local action = character:GetAttribute("Action")
 	local vehicle, seat = vehicleOf(hum)
+	local cheerT = workspace:GetServerTimeNow() - (character:GetAttribute("CheerAt") or -10)
 	local mode = if character:GetAttribute("Downed") then "Downed"
+		elseif cheerT >= 0 and cheerT < CHEER_TIME and not vehicle and (action == nil or action == "Mining") then "Cheer"
 		elseif action == "Mining" or action == "Digging" or action == "Fishing" then action
 		elseif action == "Throwing" or action == "Healing" or action == "Placing" then action
 		elseif vehicle and seat and seat:IsA("VehicleSeat") then "Ride" -- passengers keep their arms free to shoot
@@ -1083,13 +1132,16 @@ local function update(character: Model, dt: number)
 		toolKind = "Item:" .. (toolModel or (if character:GetAttribute("Equipped") == "Pickaxe" then "StonePick" else "ReedRod"))
 	elseif active and mode == "Flex" then
 		toolKind = "Item:" .. character:GetAttribute("FlexFish")
+	elseif active and mode == "Cheer" and character:GetAttribute("CheerKind") == "Break" then
+		local pick = character:GetAttribute("MinePick")
+		toolKind = "Item:" .. (if toolType(toolModel) == "Pick" then toolModel elseif type(pick) == "string" and pick ~= "" then pick else "IronPick")
 	elseif timed and type(actionItem) == "string" then
 		-- the grenade leaves the hand at release; a placed item leaves it when it's set down
 		local holding = (mode == "Healing") or (mode == "Throwing" and actionT < THROW_RELEASE) or (mode == "Placing" and actionT < 0.55)
 		toolKind = if holding then "Item:" .. actionItem else nil
 	end
 	attachTool(character, rig, toolKind)
-	setHeldItemHidden(character, active and (mode == "Mining" or mode == "Digging" or mode == "Fishing" or mode == "Glide" or mode == "Flex" or mode == "Carry" or timed))
+	setHeldItemHidden(character, active and (toolKind ~= nil and mode == "Cheer" or mode == "Mining" or mode == "Digging" or mode == "Fishing" or mode == "Glide" or mode == "Flex" or mode == "Carry" or timed))
 	-- both hands on the pick / rod
 	local twoHanded = active and (mode == "Mining" or mode == "Fishing" or mode == "Carry") and toolKind ~= nil and toolType(string.sub(toolKind, 6)) ~= nil
 	local r2 = rig :: any
@@ -1185,6 +1237,16 @@ local function update(character: Model, dt: number)
 			pose.RS = (pose.RS :: CFrame) * A(k)
 			pose.LS = (pose.LS :: CFrame) * A(k * 0.8)
 			pose.Waist = (pose.Waist :: CFrame) * A(k * 0.3)
+		end
+		-- v117: a PERFECT strike gets a proud little hop as the pick springs back up
+		if character:GetAttribute("MineClick") and character:GetAttribute("MineQuality") == "Perfect" and t > 0.2 and t < 0.62 then
+			local h = math.sin((t - 0.2) / 0.42 * math.pi)
+			pose = table.clone(pose)
+			pose.Root = (pose.Root or CFrame.identity) * CFrame.new(0, h * 0.32, 0)
+			pose.Waist = (pose.Waist :: CFrame) * A(h * 0.25)
+			pose.Neck = (pose.Neck :: CFrame) * A(-h * 0.25)
+			pose.RK = (pose.RK or CFrame.identity) * A(h * 0.35)
+			pose.LK = (pose.LK or CFrame.identity) * A(h * 0.35)
 		end
 		-- the pick bites: sparks, chips of rock and crystal, dust, a flash and a camera jolt
 		if active and prev < MINE_IMPACT and rig.Clock >= MINE_IMPACT and rig.Tool then
@@ -1286,6 +1348,9 @@ local function update(character: Model, dt: number)
 		end
 	elseif m == "Placing" then
 		pose = sample(PLACE_FRAMES, math.clamp(actionT, 0, 0.85))
+	elseif m == "Cheer" then
+		local kind = character:GetAttribute("CheerKind")
+		pose = cheerPose(if type(kind) == "string" then kind else "Level", math.max(0, cheerT))
 	else
 		pose = {}
 	end
@@ -1295,7 +1360,7 @@ local function update(character: Model, dt: number)
 	-- swings), quicker for the pick strike so the hit still lands hard
 	local r3 = rig :: any
 	r3.Smooth = r3.Smooth or {}
-	local rate = if m == "Mining" then 26 elseif m == "Fishing" or m == "Carry" or m == "Flex" then 14 else 0
+	local rate = if m == "Mining" then 26 elseif m == "Fishing" or m == "Carry" or m == "Flex" or m == "Cheer" then 14 else 0
 	local alpha = if rate > 0 then 1 - math.exp(-dt * rate) else 1
 	for name, j in rig.Joints do
 		local target = pose[name]

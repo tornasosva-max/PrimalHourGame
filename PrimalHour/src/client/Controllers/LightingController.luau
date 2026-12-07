@@ -5,6 +5,7 @@
 --  * per-biome weather overlay + camera-following particles (rain, ash, fireflies)
 
 local Lighting = game:GetService("Lighting")
+local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
@@ -94,7 +95,70 @@ local fx = {} :: {
 	Ash: ParticleEmitter,
 	Fireflies: ParticleEmitter,
 	BiomeFX: ParticleEmitter,
+	GroundVol: Part,
+	Fog: ParticleEmitter,
+	Heat: ParticleEmitter,
 }
+
+-- v117 biome atmosphere: forest god rays (stronger sun rays + soft light shafts between the trees),
+-- swamp fog (thicker air + ground fog), Magma heat (haze + shimmer); fireflies swarm thicker in
+-- the green biomes at night.
+local ATMOS = {
+	Fernwood = { SunRays = 0.16, Shafts = 1, Fireflies = 2 },
+	Riverbend = { SunRays = 0.08, Shafts = 0.6, Fireflies = 1.6 },
+	Mirelight = { Density = 0.1, Haze = 1.2, Fog = 1, Fireflies = 2.2 },
+	Cinder = { Haze = 1, Heat = 1 },
+}
+local atmos = { SunRays = 0, Shafts = 0, Density = 0, Haze = 0, Fog = 0, Heat = 0 }
+local shafts: { { Part: BasePart, Offset: Vector3, Phase: number } } = {}
+
+local function buildShafts()
+	local rng = Random.new(117)
+	for i = 1, 7 do
+		local p = Instance.new("Part")
+		p.Name = "PH_LightShaft"
+		p.Anchored = true
+		p.CanCollide = false
+		p.CanQuery = false
+		p.CanTouch = false
+		p.CastShadow = false
+		p.Material = Enum.Material.Neon
+		p.Color = Color3.fromRGB(255, 238, 190)
+		p.Transparency = 1
+		p.Size = Vector3.new(rng:NextNumber(3, 7), 90, 0.2)
+		p.Parent = workspace.CurrentCamera
+		local a = i / 7 * math.pi * 2
+		table.insert(shafts, { Part = p, Offset = Vector3.new(math.cos(a), 0, math.sin(a)) * rng:NextNumber(18, 55), Phase = rng:NextNumber(0, 6) })
+	end
+end
+
+local function stepShafts(cameraPos: Vector3, weight: number)
+	local sun = Lighting:GetSunDirection()
+	local clock = os.clock()
+	for _, s in shafts do
+		local p = s.Part
+		if weight < 0.01 or sun.Y < 0.15 then
+			p.Transparency = 1
+			continue
+		end
+		-- each shaft drifts slowly and breathes in and out
+		local base = cameraPos + s.Offset + Vector3.new(math.sin(clock * 0.05 + s.Phase) * 6, 0, math.cos(clock * 0.04 + s.Phase) * 6)
+		local mid = base + Vector3.new(0, 4, 0)
+		local up = sun.Unit
+		-- broad side turned to the camera (seen edge-on a thin panel looks like a contrail)
+		local toCam = cameraPos - mid
+		local side = up:Cross(toCam)
+		if side.Magnitude < 0.01 then
+			side = Vector3.new(-sun.Z, 0, sun.X)
+			if side.Magnitude < 0.01 then
+				side = Vector3.xAxis
+			end
+		end
+		p.CFrame = CFrame.fromMatrix(mid, side.Unit, up) * CFrame.new(0, 30, 0)
+		local breathe = 0.5 + 0.5 * math.sin(clock * 0.3 + s.Phase)
+		p.Transparency = 1 - (0.035 + 0.035 * breathe) * weight
+	end
+end
 
 -- Blending helpers -------------------------------------------------------------------
 
@@ -240,6 +304,50 @@ local function buildParticles()
 	biomeFx.Rate = 0
 	biomeFx.Parent = volume
 
+	-- v117: low swamp fog rolling along the ground, and heat shimmer rising off hot ground
+	local groundVol = Instance.new("Part")
+	groundVol.Name = "PH_GroundFxVolume"
+	groundVol.Anchored = true
+	groundVol.CanCollide = false
+	groundVol.CanQuery = false
+	groundVol.CanTouch = false
+	groundVol.Transparency = 1
+	groundVol.Size = Vector3.new(110, 2, 110)
+	groundVol.Parent = workspace.CurrentCamera
+	local fog = Instance.new("ParticleEmitter")
+	fog.Name = "SwampFog"
+	fog.Texture = SMOKE
+	fog.Color = ColorSequence.new(Color3.fromRGB(190, 205, 190))
+	fog.LightInfluence = 0.8
+	fog.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(0.35, 0.82), NumberSequenceKeypoint.new(0.7, 0.85), NumberSequenceKeypoint.new(1, 1) })
+	fog.Size = NumberSequence.new(14, 22)
+	fog.Speed = NumberRange.new(0.5, 1.5)
+	fog.SpreadAngle = Vector2.new(180, 10)
+	fog.RotSpeed = NumberRange.new(-6, 6)
+	fog.Rotation = NumberRange.new(0, 360)
+	fog.Lifetime = NumberRange.new(9, 14)
+	fog.Shape = Enum.ParticleEmitterShape.Box
+	fog.ShapeStyle = Enum.ParticleEmitterShapeStyle.Volume
+	fog.Rate = 0
+	fog.Parent = groundVol
+	local heat = Instance.new("ParticleEmitter")
+	heat.Name = "HeatHaze"
+	heat.Texture = SMOKE
+	heat.Color = ColorSequence.new(Color3.fromRGB(255, 200, 160))
+	heat.LightEmission = 0.3
+	heat.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(0.3, 0.9), NumberSequenceKeypoint.new(1, 1) })
+	heat.Size = NumberSequence.new(3, 7)
+	heat.Speed = NumberRange.new(3, 6)
+	heat.EmissionDirection = Enum.NormalId.Top
+	heat.SpreadAngle = Vector2.new(8, 8)
+	heat.Squash = NumberSequence.new(-1.5) -- tall wavering columns
+	heat.Lifetime = NumberRange.new(1.5, 2.5)
+	heat.Shape = Enum.ParticleEmitterShape.Box
+	heat.ShapeStyle = Enum.ParticleEmitterShapeStyle.Volume
+	heat.Rate = 0
+	heat.Parent = groundVol
+	fx.GroundVol, fx.Fog, fx.Heat = groundVol, fog, heat
+
 	fx.Anchor = anchor
 	fx.Rain = rain
 	fx.Ash = ash
@@ -259,12 +367,12 @@ local function apply(preset: { [string]: any })
 
 	local a = preset.Atmosphere
 	local blendAmt = math.clamp(look.Blend, 0, 1)
-	atmosphere.Density = math.clamp(a.Density + weather.Density + look.Density, 0, 1)
+	atmosphere.Density = math.clamp(a.Density + weather.Density + look.Density + atmos.Density, 0, 1)
 	atmosphere.Offset = a.Offset
 	atmosphere.Color = a.Color:Lerp(matchBrightness(look.AtmosColor, a.Color, 1.05), blendAmt)
 	atmosphere.Decay = a.Decay:Lerp(matchBrightness(look.AtmosColor, a.Decay, 0.95), blendAmt * 0.8)
 	atmosphere.Glare = math.clamp(a.Glare + look.Glare, 0, 10)
-	atmosphere.Haze = math.clamp(a.Haze + weather.Haze + look.Haze, 0, 10)
+	atmosphere.Haze = math.clamp(a.Haze + weather.Haze + look.Haze + atmos.Haze, 0, 10)
 
 	local c = preset.ColorCorrection
 	grade.Brightness = c.Brightness
@@ -276,8 +384,8 @@ local function apply(preset: { [string]: any })
 	bloom.Size = preset.Bloom.Size
 	bloom.Threshold = preset.Bloom.Threshold
 
-	sunRays.Intensity = preset.SunRays.Intensity
-	sunRays.Spread = preset.SunRays.Spread
+	sunRays.Intensity = preset.SunRays.Intensity + atmos.SunRays
+	sunRays.Spread = preset.SunRays.Spread + atmos.SunRays * 2
 end
 
 local function currentWeather(): string
@@ -297,6 +405,9 @@ local function update(dt: number)
 	local cameraPos = workspace.CurrentCamera.CFrame.Position
 	fx.Anchor.CFrame = CFrame.new(cameraPos + Vector3.new(0, 28, 0))
 	fx.FireflyVolume.CFrame = CFrame.new(cameraPos + Vector3.new(0, -3, 0))
+	local me = Players.LocalPlayer.Character
+	local myRoot = me and me:FindFirstChild("HumanoidRootPart") :: BasePart?
+	fx.GroundVol.CFrame = CFrame.new(if myRoot then myRoot.Position - Vector3.new(0, 2.5, 0) else cameraPos - Vector3.new(0, 8, 0))
 
 	accumulator += dt
 	if accumulator < 0.1 then
@@ -350,13 +461,30 @@ local function update(dt: number)
 	LightingController.InCave = caveWeight > 0.5
 
 	stepLook(step)
+	-- v117 biome atmosphere (none of it down in the mines, except the Magma Depths' heat)
+	do
+		local want = if caveWeight > 0.5 then {} else (ATMOS[State.Biome or ""] or {})
+		if caveHere and caveHere.Id == "MagmaDepths" then
+			want = { Heat = 1 }
+		end
+		local day = if info.Name == "Day" or info.Name == "Dawn" then 1 else 0
+		local k = math.min(1, step / 2.5)
+		for key, v in atmos do
+			local target = (want[key] or 0) * (if key == "SunRays" or key == "Shafts" then day else 1)
+			atmos[key] = v + (target - v) * k
+		end
+	end
 	apply(preset)
 
 	-- Particles (no rain or ash falling through the cave roof)
 	local open = caveWeight < 0.5
 	fx.Rain.Rate = if open and def.Particles == "Rain" then 900 else 0
 	fx.Ash.Rate = if open and def.Particles == "Ash" then 120 else 0
-	fx.Fireflies.Rate = if open and DayNight.Fireflies.Phases[info.Name] then DayNight.Fireflies.Rate else 0
+	local fly = (ATMOS[State.Biome or ""] or {}).Fireflies or 1
+	fx.Fireflies.Rate = if open and DayNight.Fireflies.Phases[info.Name] then DayNight.Fireflies.Rate * fly else 0
+	fx.Fog.Rate = 3 * atmos.Fog
+	fx.Heat.Rate = 22 * atmos.Heat
+	stepShafts(cameraPos, atmos.Shafts)
 
 	-- biome ambient particles (dust, spores, embers...)
 	if State.Biome ~= lookBiome then
@@ -388,6 +516,7 @@ function LightingController.Init()
 	grade.Enabled, bloom.Enabled, sunRays.Enabled = true, true, true
 
 	buildParticles()
+	buildShafts()
 	RunService.RenderStepped:Connect(update)
 end
 

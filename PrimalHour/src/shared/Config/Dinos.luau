@@ -141,7 +141,7 @@ local Dinos = {
 		Danger = "Predator", Diet = "Carnivore", Health = 220, Payout = 70, Size = 4, Group = "Pack", GroupSize = { 2, 3 },
 		Times = { "Dawn", "Day", "Dusk", "Night" }, Biomes = {}, Cave = true,
 		Speed = { Walk = 9, Run = 27 }, Damage = 10, AttackRange = 5, AttackCooldown = 1.4, Sight = 70,
-		Form = "Biped", Look = { Primary = C(200, 196, 190), Secondary = C(235, 230, 222), Accent = C(120, 200, 255), Slim = true, Claws = true, GlowEyes = true, BrowRidges = true },
+		Form = "Biped", Look = { Primary = C(200, 196, 190), Secondary = C(235, 230, 222), Accent = C(120, 200, 255), Slim = true, Claws = true, GlowEyes = true, BrowRidges = true, Shards = true },
 		Description = "Pale, eyeless raptors that hunt the Deep Mines by sound. Their eyes glow in the dark... even though they can't see.",
 	},
 	CrystalbackGeodon = {
@@ -159,7 +159,7 @@ local Dinos = {
 		Times = { "Dawn", "Day", "Dusk", "Night" }, Biomes = {}, Cave = true,
 		Speed = { Walk = 5, Run = 21 }, Damage = 32, AttackRange = 8, AttackCooldown = 2, Sight = 45,
 		TailSweep = { Radius = 13, Damage = 20, Cooldown = 8 },
-		Form = "Croc", Look = { Primary = C(150, 170, 180), Secondary = C(210, 225, 230), Accent = C(90, 220, 255), GlowEyes = true },
+		Form = "Croc", Look = { Primary = C(150, 170, 180), Secondary = C(210, 225, 230), Accent = C(90, 220, 255), GlowEyes = true, Shards = true },
 		Description = "A pale cave croc from the Drowned Grotto. It waits in the dark pools with only its glowing eyes showing.",
 	},
 	Tarclaw = {
@@ -183,7 +183,7 @@ local Dinos = {
 		Times = { "Dawn", "Day", "Dusk", "Night" }, Biomes = {}, Cave = true,
 		Speed = { Walk = 6, Run = 23 }, Damage = 24, AttackRange = 7, AttackCooldown = 1.8, Sight = 60,
 		Roar = { Radius = 20, Stun = 1, Cooldown = 18 },
-		Form = "Biped", Look = { Primary = C(30, 50, 60), Secondary = C(70, 110, 120), Accent = C(120, 255, 170), GlowLure = true, LongSnout = true, GlowEyes = true, Slim = true },
+		Form = "Biped", Look = { Primary = C(30, 50, 60), Secondary = C(70, 110, 120), Accent = C(120, 255, 170), GlowLure = true, LongSnout = true, GlowEyes = true, Slim = true, Shards = true },
 		Description = "A lantern-jawed hunter of the Glowroot Caverns. The friendly green light in the dark is its lure.",
 	},
 	Emberfang = {

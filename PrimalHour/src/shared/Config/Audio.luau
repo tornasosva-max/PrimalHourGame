@@ -68,6 +68,10 @@ local Audio = {
 	Sfx = {
 		Footstep = "74732964293646", -- gravel step (players; big dinos use it pitched way down)
 		WetStep = "106996643110996", -- mud / shallow water / swamp
+		-- v117 footsteps by surface (free Creator Store audio): a random one of each set per step
+		GrassSteps = { "129956418693357", "78534941650081", "110522236020035" }, -- footstep grass 1-3
+		StoneSteps = { "133325104274958", "93803555891980", "85682518019906", "80346333847986" }, -- Stone Footstep 1-4 (YuvoNet)
+		WoodSteps = { "116028889166618", "92705710431057" }, -- footstep wood 1 / 3
 		Roar = "140520408524334", -- mid-size dinos (raptors, dilos, herbivores...)
 		SmallRoar = "257002167", -- size <= 6 (compies, gallimimus, raptors)
 		BigRoar = "89654743385917", -- size >= 12 (T-rex, mutants, Apex)

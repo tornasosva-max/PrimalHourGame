@@ -289,7 +289,33 @@ end
 
 -- Banners -------------------------------------------------------------------------------------------------
 
+local showBanner: (string, string, string, Color3, number) -> ()
+-- v117: banners queue up (entering a lair can unlock the lift and finish discovery at once) and wait
+-- for the Elder entrance cutscene to finish, so they never stack on top of each other
+local bannerQueue = {}
+local bannerBusy = false
 local function banner(top: string, big: string, sub: string, color: Color3, seconds: number)
+	table.insert(bannerQueue, { top, big, sub, color, seconds })
+	if bannerBusy then
+		return
+	end
+	bannerBusy = true
+	task.spawn(function()
+		while #bannerQueue > 0 do
+			local State = require(Controllers.State)
+			local waited = 0
+			while State.Cinematic and waited < 8 do
+				waited += task.wait(0.2)
+			end
+			local b = table.remove(bannerQueue, 1)
+			showBanner(b[1], b[2], b[3], b[4], b[5])
+			task.wait(b[5] + 0.4)
+		end
+		bannerBusy = false
+	end)
+end
+
+function showBanner(top: string, big: string, sub: string, color: Color3, seconds: number)
 	local card = frame({ AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 90), Size = UDim2.fromOffset(520, 120), BackgroundTransparency = 1, ZIndex = 30, Parent = gui })
 	local sc = Instance.new("UIScale")
 	sc.Scale = 0.2

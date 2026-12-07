@@ -56,6 +56,10 @@ function ProgressionService.AddXP(player: Player, amount: number, reason: string
 		-- golden burst + fanfare on the Ranger (everyone nearby sees it); the levelling player also
 		-- gets the big "LEVEL UP!" pop-up (UI/UltimateUI)
 		local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart") :: BasePart?
+		if player.Character then -- v117: a fist-pump (PlayerPoseController)
+			player.Character:SetAttribute("CheerKind", "Level")
+			player.Character:SetAttribute("CheerAt", workspace:GetServerTimeNow())
+		end
 		Net.Get("ItemFx"):FireAllClients("RangerLevelUp", if root then root.Position else Vector3.zero, {
 			Player = player,
 			Level = entry.Level,

@@ -859,6 +859,66 @@ local function bones(parent: Instance, at: Vector3, rng: Random, yaw: number)
 	deco(parent, F * CFrame.new(0, 0.3, 6), Vector3.new(0.6, 0.6, 8), BONE, Enum.Material.Limestone)
 end
 
+-- v117 decor ---------------------------------------------------------------------------------------------
+
+local ROCK_TINT = {
+	Moss = Color3.fromRGB(120, 125, 110), Water = Color3.fromRGB(95, 110, 120), Bones = Color3.fromRGB(150, 140, 120),
+	Rust = Color3.fromRGB(150, 110, 80), Roots = Color3.fromRGB(80, 90, 95), Lava = Color3.fromRGB(55, 45, 45),
+}
+
+-- a little group of rock spikes hanging from the ceiling, sometimes with one growing up to meet them
+local function stalactites(parent: Instance, top: Vector3, floor: Vector3, rng: Random, color: Color3, tipGlow: Color3?)
+	for n = 1, rng:NextInteger(2, 4) do
+		local at = top + Vector3.new(rng:NextNumber(-3, 3), 0, rng:NextNumber(-3, 3))
+		local len = rng:NextNumber(2.2, 5.5)
+		gem(parent, at, -Vector3.yAxis + Vector3.new(rng:NextNumber(-0.1, 0.1), 0, rng:NextNumber(-0.1, 0.1)), len, rng:NextNumber(0.7, 1.4), color:Lerp(Color3.new(0, 0, 0), rng:NextNumber(0, 0.2)), if n == 1 then tipGlow else nil, rng:NextNumber(0, 6), nil, { Mat = Enum.Material.Slate })
+	end
+	if rng:NextNumber() < 0.4 then
+		gem(parent, floor + Vector3.new(rng:NextNumber(-2, 2), -0.3, rng:NextNumber(-2, 2)), Vector3.yAxis, rng:NextNumber(1.8, 3.2), rng:NextNumber(0.9, 1.5), color, nil, rng:NextNumber(0, 6), nil, { Mat = Enum.Material.Slate })
+	end
+end
+
+local function crate(parent: Instance, cf: CFrame, s: number)
+	local c = part(parent, cf * CFrame.new(0, s / 2, 0), Vector3.one * s, WOOD, Enum.Material.WoodPlanks, { Name = "Crate" })
+	for _, y in { -0.42, 0.42 } do
+		deco(parent, cf * CFrame.new(0, s / 2 + y * s, 0), Vector3.new(s * 1.02, s * 0.1, s * 1.02), WOOD_DARK, Enum.Material.Wood)
+	end
+	return c
+end
+
+-- an abandoned miners' camp: crates, a bedroll, a lamp, a pick left leaning on the crates and a
+-- cart that's lost a wheel
+local function minerCamp(parent: Instance, center: Vector3, along: Vector3, rng: Random, oreColor: Color3)
+	local m = Kit.Model("MinerCamp", parent)
+	local side = Vector3.new(along.Z, 0, -along.X)
+	local crates = center + side * 4.2
+	crate(m, CFrame.new(crates) * CFrame.Angles(0, rng:NextNumber(0, 1), 0), 2.4)
+	crate(m, CFrame.new(crates + along * 2.6) * CFrame.Angles(0, rng:NextNumber(0, 1), 0), 2)
+	crate(m, CFrame.new(crates + Vector3.new(0, 2.4, 0) + along * 0.3) * CFrame.Angles(0, rng:NextNumber(0, 1), 0), 1.6)
+	lantern(m, CFrame.new(crates + Vector3.new(0, 4.6, 0) + along * 0.3), 1.1)
+	-- the pick, leaning on the crates
+	local lean = CFrame.lookAt(crates - side * 1.5, crates) * CFrame.Angles(math.rad(-20), 0, 0)
+	deco(m, lean * CFrame.new(0, 1.4, 0), Vector3.new(0.25, 2.8, 0.25), WOOD, Enum.Material.Wood)
+	deco(m, lean * CFrame.new(0, 2.8, 0) * CFrame.Angles(0, 0, math.rad(90)), Vector3.new(0.3, 1.9, 0.3), IRON, Enum.Material.Metal)
+	-- bedroll and a blanket
+	local bed = center - side * 3.5
+	deco(m, CFrame.lookAt(bed, bed + along) * CFrame.new(0, 0.25, 0), Vector3.new(2.2, 0.5, 5), Color3.fromRGB(120, 60, 50), Enum.Material.Fabric)
+	deco(m, CFrame.lookAt(bed, bed + along) * CFrame.new(0, 0.55, -1.9), Vector3.new(1.8, 0.5, 1), Color3.fromRGB(200, 190, 160), Enum.Material.Fabric)
+	-- a cold fire ring
+	local fire = center + along * 3
+	for k = 1, 7 do
+		local a = k / 7 * math.pi * 2
+		deco(m, CFrame.new(fire + Vector3.new(math.cos(a) * 1.3, 0.25, math.sin(a) * 1.3)) * CFrame.Angles(k, k * 2, 0), Vector3.new(0.7, 0.5, 0.6), Color3.fromRGB(90, 85, 85), Enum.Material.Slate)
+	end
+	local ember = deco(m, CFrame.new(fire + Vector3.new(0, 0.12, 0)), Vector3.new(1.6, 0.2, 1.6), Color3.fromRGB(255, 120, 40), Enum.Material.Neon, { Transparency = 0.3 })
+	light(ember, 12, 0.6, Color3.fromRGB(255, 140, 60))
+	-- the broken cart, tipped over with a wheel lying beside it
+	local cartAt = center - along * 3.2 + side * 1.5
+	cart(m, CFrame.lookAt(cartAt, cartAt + side) * CFrame.Angles(0, 0, math.rad(14)), oreColor)
+	deco(m, CFrame.new(cartAt + side * 3 + Vector3.new(0, 0.15, 0)) * CFrame.Angles(0, 0, math.rad(90)), Vector3.new(0.3, 1.1, 1.1), IRON, Enum.Material.Metal, { Shape = Enum.PartType.Cylinder })
+	return m
+end
+
 local function tarPuddle(parent: Instance, at: Vector3, r: number)
 	local p = deco(parent, CFrame.new(at + Vector3.new(0, 0.08, 0)) * CFrame.Angles(0, 0, math.rad(90)), Vector3.new(0.12, r * 2, r * 2), Color3.fromRGB(18, 14, 16), Enum.Material.Glass, { Shape = Enum.PartType.Cylinder, Reflectance = 0.25 })
 	return p
@@ -1127,6 +1187,8 @@ local function buildCave(K: Ctx, folder: Instance, counts)
 	task.wait()
 
 	local index = 0
+	local drng = Random.new(cave.Seed + 117)
+	local camps = 0
 	for j = 1, K.Rows do
 		for i = 1, K.Cols do
 			local k = cellKey(i, j)
@@ -1232,6 +1294,27 @@ local function buildCave(K: Ctx, folder: Instance, counts)
 						cart(decor, CFrame.lookAt(p, p + cave.Right) * CFrame.new(rng:NextNumber(-3, 3), 0, 0), cave.Crystal)
 					end
 				end
+				-- v117 (own random stream, so the ore layout above stays exactly the same)
+				local tint = ROCK_TINT[theme] or Color3.fromRGB(110, 105, 100)
+				if drng:NextNumber() < 0.45 then
+					stalactites(decor, p + Vector3.new(drng:NextNumber(-4, 4), H - 0.4, drng:NextNumber(-4, 4)), p + Vector3.new(drng:NextNumber(-4, 4), 0, drng:NextNumber(-4, 4)), drng, tint,
+						if theme == "Lava" then Color3.fromRGB(255, 110, 40) elseif theme == "Water" then Color3.fromRGB(150, 220, 255) else nil)
+				end
+				if (theme == "Water" or theme == "Bones" or theme == "Rust") and #walls > 0 and drng:NextNumber() < 0.12 then
+					local wdir = walls[drng:NextInteger(1, #walls)]
+					mushrooms(decor, p + wdir * (W / 2 - 2.2) + Vector3.new(wdir.Z, 0, -wdir.X) * drng:NextNumber(-4, 4), drng,
+						if theme == "Water" then Color3.fromRGB(120, 200, 255) elseif theme == "Bones" then Color3.fromRGB(255, 200, 120) else Color3.fromRGB(255, 160, 90))
+				end
+				if #walls >= 3 and camps < 2 and depth > 0.15 and depth < 0.75 and drng:NextNumber() < 0.45 then
+					camps += 1
+					local open = cave.InDir
+					for _, v in DIRS do
+						if isOpen(K, i, j, i + v[1], j + v[2]) then
+							open = stepDir(K, v)
+						end
+					end
+					minerCamp(decor, p - open * 1.5, open, drng, cave.Crystal)
+				end
 			end
 		end
 		task.wait()
@@ -1263,6 +1346,35 @@ local function buildCave(K: Ctx, folder: Instance, counts)
 		light(hang, 32, 0.9, col)
 		if theme == "Bones" or (ch.Deepest and theme ~= "Moss") then
 			bones(decor, ch.Center + Vector3.new(ch.Radius * 0.45, 0, -ch.Radius * 0.2), rng, rng:NextNumber(0, 6))
+		end
+		-- v117: crystal clusters growing out of the chamber floor between the ore veins
+		for k = 1, if ch.Deepest then 5 else 3 do
+			local a = (k + 0.5) / (if ch.Deepest then 5 else 3) * math.pi * 2 + drng:NextNumber(-0.3, 0.3)
+			local out = Vector3.new(math.cos(a), 0, math.sin(a))
+			local base = ch.Center + out * (ch.Radius - 5)
+			local cl = Kit.Model("ChamberCrystals", decor)
+			local main
+			for n = 1, drng:NextInteger(3, 5) do
+				local d = (Vector3.yAxis * 1.3 - out * 0.4 + Vector3.new(drng:NextNumber(-0.5, 0.5), 0, drng:NextNumber(-0.5, 0.5))).Unit
+				local c = gem(cl, base + Vector3.new(drng:NextNumber(-1.2, 1.2), -0.3, drng:NextNumber(-1.2, 1.2)), d, drng:NextNumber(2.5, 6), drng:NextNumber(0.7, 1.3), col, if n == 1 then col:Lerp(Color3.new(1, 1, 1), 0.3) else nil, drng:NextNumber(0, 6))
+				main = main or c
+			end
+			light(main, 18, 0.8, col)
+		end
+		-- the lair: old bones scattered round the Elder's den, whatever the cave
+		if ch.Deepest then
+			for k = 1, 3 do
+				local a = k / 3 * math.pi * 2 + 0.6
+				local at = ch.Center + Vector3.new(math.cos(a), 0, math.sin(a)) * (ch.Radius * 0.62)
+				if k == 1 and theme ~= "Bones" then
+					bones(decor, at, drng, drng:NextNumber(0, 6))
+				else
+					for n = 1, 5 do -- loose bones and a small skull
+						deco(decor, CFrame.new(at + Vector3.new(drng:NextNumber(-2.5, 2.5), 0.2, drng:NextNumber(-2.5, 2.5))) * CFrame.Angles(0, drng:NextNumber(0, 6), math.rad(90)), Vector3.new(0.35, drng:NextNumber(1.6, 3), 0.35), BONE, Enum.Material.Limestone)
+					end
+					deco(decor, CFrame.new(at + Vector3.new(0, 0.55, 0)) * CFrame.Angles(0.2, drng:NextNumber(0, 6), 0), Vector3.new(1.2, 1, 1.6), BONE, Enum.Material.Limestone)
+				end
+			end
 		end
 		if theme == "Lava" then
 			lavaPool(decor, ch.Center + Vector3.new(-ch.Radius * 0.4, 0, ch.Radius * 0.2), ch.Radius * 0.26)

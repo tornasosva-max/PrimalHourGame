@@ -280,6 +280,11 @@ local function finish(player: Player, data, s: Session)
 		Pouch = pouchCount(m), PouchCap = pouchCap(m, player),
 		Weapon = if gotWeapon then found else nil, Combo = s.BestCombo, Flawless = s.Perfects == s.Strikes,
 	})
+	-- v117: the "dig out" pose (PlayerPoseController): pick raised high over the broken vein
+	if player.Character then
+		player.Character:SetAttribute("CheerKind", "Break")
+		player.Character:SetAttribute("CheerAt", workspace:GetServerTimeNow())
+	end
 	if ore.Rarity == "Mythic" or ore.Rarity == "Legendary" then
 		Net.Get("Feed"):FireAllClients({ Text = `{player.DisplayName} mined a {string.upper(ore.Name)}!`, Color = ore.Glow })
 	end
@@ -789,6 +794,39 @@ local function guardianLoop()
 	end
 end
 
+-- v117: the first time a Ranger steps into an Elder's lair, every client plays its entrance
+-- (ElderFx: camera, roar, name card). The Elder holds still for it instead of biting them mid-scene.
+local lairSeen: { [Model]: { [Player]: boolean } } = {}
+local function lairEntryLoop()
+	while true do
+		task.wait(0.25)
+		for _, cave in Mining.Caves do
+			local g = guardians[cave.Id]
+			if g and g.Parent and (g:GetAttribute("Health") or 0) > 0 then
+				local seen = lairSeen[g]
+				if not seen then
+					seen = {}
+					lairSeen[g] = seen
+					g.Destroying:Once(function()
+						lairSeen[g] = nil
+					end)
+				end
+				local center, radius = lairOf(cave), lairRadius(cave)
+				for _, player in Players:GetPlayers() do
+					local r = rootOf(player)
+					if r and not seen[player] then
+						local flat = Vector3.new(r.Position.X - center.X, 0, r.Position.Z - center.Z).Magnitude
+						if flat < radius * 0.95 and math.abs(r.Position.Y - center.Y) < 30 then
+							seen[player] = true
+							g:SetAttribute("WakingUntil", workspace:GetServerTimeNow() + 3.6)
+						end
+					end
+				end
+			end
+		end
+	end
+end
+
 local function onGuardianKilled(target: Model)
 	local caveId = target:GetAttribute("Guardian")
 	local cave = caveId and Mining.CaveById[caveId]
@@ -812,6 +850,10 @@ local function onGuardianKilled(target: Model)
 			Net.Get("MiningEvent"):FireClient(player, "Trophy", { Cave = caveId, Name = g.Name, Trophy = g.Trophy, Count = m.Trophies[caveId], Credits = g.Credits })
 			MiningService.GuardianBeaten:Fire(player, caveId)
 			MiningService.RefreshBadge(player)
+			if player.Character then -- v117: both arms up (PlayerPoseController)
+				player.Character:SetAttribute("CheerKind", "Trophy")
+				player.Character:SetAttribute("CheerAt", workspace:GetServerTimeNow())
+			end
 		end
 	end
 	if #winners > 0 then
@@ -1099,9 +1141,9 @@ local function buildHall()
 		p.Parent = hall
 		return p
 	end
-	local base = part("Base", Vector3.new(44, 1, 13), CFrame.new(c + Vector3.new(0, 0.5, 0)), Color3.fromRGB(90, 84, 80), Enum.Material.Slate)
+	local base = part("Base", Vector3.new(32, 1, 13), CFrame.new(c + Vector3.new(0, 0.5, 0)), Color3.fromRGB(90, 84, 80), Enum.Material.Slate)
 	hall.PrimaryPart = base
-	local back = part("Back", Vector3.new(44, 9, 1.2), CFrame.new(c + Vector3.new(0, 5, 6)), Color3.fromRGB(70, 62, 58), Enum.Material.Cobblestone)
+	local back = part("Back", Vector3.new(32, 9, 1.2), CFrame.new(c + Vector3.new(0, 5, 6)), Color3.fromRGB(70, 62, 58), Enum.Material.Cobblestone)
 	local sign = Instance.new("SurfaceGui")
 	sign.Face = Enum.NormalId.Front
 	sign.CanvasSize = Vector2.new(880, 180)
@@ -1118,7 +1160,7 @@ local function buildHall()
 	t.Parent = sign
 	local n = #Mining.Caves
 	for i, cave in Mining.Caves do
-		local x = (i - (n + 1) / 2) * 6.8
+		local x = (i - (n + 1) / 2) * 5
 		local ped = part("Pedestal", Vector3.new(3.4, 3.4, 3.4), CFrame.new(c + Vector3.new(x, 2.7, 0)), stone, Enum.Material.Marble)
 		ped:SetAttribute("Cave", cave.Id)
 		local gem = part("Trophy", Vector3.new(1.8, 2.6, 1.8), CFrame.new(c + Vector3.new(x, 6, 0)) * CFrame.Angles(0, math.rad(45), 0), Color3.fromRGB(60, 58, 60), Enum.Material.Glass)
@@ -1141,8 +1183,76 @@ local function buildHall()
 		l.Text = `{string.upper(cave.Guardian.Trophy)}\n{cave.Name}`
 		l.Parent = plate
 	end
-	-- the hall faces the yard's centre (-Z side of the back wall)
-	hall:PivotTo(hall:GetPivot())
+	-- v117: a grand front: two carved columns and a lintel with a crystal keystone (an archway over
+	-- the whole hall), banners on the back wall between the trophies, and torches on the columns
+	local dark = Color3.fromRGB(70, 62, 58)
+	for _, sx in { -1, 1 } do
+		local x = sx * 15.4
+		part("Column", Vector3.new(2.4, 12, 2.4), CFrame.new(c + Vector3.new(x, 7, -5.6)), stone, Enum.Material.Marble)
+		part("ColumnFoot", Vector3.new(3.2, 1, 3.2), CFrame.new(c + Vector3.new(x, 1.5, -5.6)), dark, Enum.Material.Slate)
+		part("ColumnCap", Vector3.new(3.2, 1, 3.2), CFrame.new(c + Vector3.new(x, 13.4, -5.6)), dark, Enum.Material.Slate)
+		part("BackPillar", Vector3.new(2.4, 12, 2.4), CFrame.new(c + Vector3.new(x, 7, 6)), stone, Enum.Material.Marble)
+		-- torch on the inner face of the column
+		local bracket = part("TorchBracket", Vector3.new(0.4, 0.4, 1.6), CFrame.new(c + Vector3.new(x - sx * 1.5, 8, -5.6)), Color3.fromRGB(60, 60, 64), Enum.Material.Metal)
+		bracket.CanCollide = false
+		local stick = part("Torch", Vector3.new(0.5, 2, 0.5), CFrame.new(c + Vector3.new(x - sx * 2, 8.8, -5.6)), Color3.fromRGB(105, 72, 45), Enum.Material.Wood)
+		stick.CanCollide = false
+		local flame = part("TorchFlame", Vector3.new(0.8, 1, 0.8), CFrame.new(c + Vector3.new(x - sx * 2, 10.2, -5.6)), Color3.fromRGB(255, 170, 60), Enum.Material.Neon)
+		flame.CanCollide = false
+		flame.Transparency = 0.2
+		local fire = Instance.new("Fire")
+		fire.Size = 2.5
+		fire.Heat = 6
+		fire.Color = Color3.fromRGB(255, 150, 50)
+		fire.SecondaryColor = Color3.fromRGB(255, 220, 120)
+		fire.Parent = flame
+		local light = Instance.new("PointLight")
+		light.Color = Color3.fromRGB(255, 180, 90)
+		light.Range = 22
+		light.Brightness = 1.6
+		light.Shadows = false
+		light.Parent = flame
+	end
+	part("Lintel", Vector3.new(33.6, 1.6, 2.8), CFrame.new(c + Vector3.new(0, 14.7, -5.6)), stone, Enum.Material.Marble)
+	part("LintelTrim", Vector3.new(34, 0.5, 3.2), CFrame.new(c + Vector3.new(0, 15.7, -5.6)), dark, Enum.Material.Slate)
+	for _, sx in { -1, 1 } do -- roof beams back to the wall
+		part("Beam", Vector3.new(1.4, 1.2, 12.4), CFrame.new(c + Vector3.new(sx * 15.4, 14.6, 0.2)), dark, Enum.Material.Wood)
+	end
+	part("BackTop", Vector3.new(33.2, 4, 1.2), CFrame.new(c + Vector3.new(0, 11.5, 6)), Color3.fromRGB(70, 62, 58), Enum.Material.Cobblestone)
+	local key = part("Keystone", Vector3.new(2.2, 3, 1.4), CFrame.new(c + Vector3.new(0, 15.2, -7.2)) * CFrame.Angles(0, 0, math.rad(45)), Color3.fromRGB(255, 215, 90), Enum.Material.Neon)
+	key.CanCollide = false
+	local keyLight = Instance.new("PointLight")
+	keyLight.Color = Color3.fromRGB(255, 215, 90)
+	keyLight.Range = 14
+	keyLight.Brightness = 1
+	keyLight.Parent = key
+	-- banners: deep red with gold trim and a gold star, hanging between the trophies
+	for k = -2, 2 do
+		local x = k * 5
+		local cloth = part("Banner", Vector3.new(2, 5.2, 0.12), CFrame.new(c + Vector3.new(x, 4.6, 5.3)), Color3.fromRGB(140, 30, 40), Enum.Material.Fabric)
+		cloth.CanCollide = false
+		local rod = part("BannerRod", Vector3.new(2.4, 0.25, 0.25), CFrame.new(c + Vector3.new(x, 7.3, 5.25)), Color3.fromRGB(200, 170, 80), Enum.Material.Metal)
+		rod.CanCollide = false
+		local trim = part("BannerTrim", Vector3.new(2, 0.35, 0.14), CFrame.new(c + Vector3.new(x, 2.15, 5.28)), Color3.fromRGB(230, 190, 80), Enum.Material.Fabric)
+		trim.CanCollide = false
+		local star = Instance.new("SurfaceGui")
+		star.Face = Enum.NormalId.Front
+		star.CanvasSize = Vector2.new(100, 200)
+		star.LightInfluence = 0.4
+		star.Parent = cloth
+		local s = Instance.new("TextLabel")
+		s.BackgroundTransparency = 1
+		s.Size = UDim2.fromScale(1, 0.6)
+		s.Position = UDim2.fromScale(0, 0.15)
+		s.Font = Enum.Font.FredokaOne
+		s.TextScaled = true
+		s.TextColor3 = Color3.fromRGB(255, 215, 90)
+		s.Text = "★"
+		s.Parent = star
+	end
+	-- v117: built facing -Z, then turned to face the yard (-X): it sits in the 35-stud gap between the
+	-- Garage and the Time Gate, so it's 32 wide
+	hall:PivotTo(CFrame.new(base.Position) * CFrame.Angles(0, math.rad(90), 0))
 	hall.Parent = outpost
 end
 
@@ -1210,6 +1320,7 @@ function MiningService.Init()
 		end
 	end)
 	task.spawn(guardianLoop)
+	task.spawn(lairEntryLoop)
 	-- v116: deep lifts, the bloom timer, the Hall of Elders and trophy badges
 	task.defer(function()
 		for _, cave in Mining.Caves do

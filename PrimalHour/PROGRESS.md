@@ -1013,3 +1013,34 @@ Measured on a Galaxy A06 (705x338 usable). Everything below only changes on phon
   instead of scanning every ore node several times a second.
 - Tested in Studio: lifts built in all 6 caves, ride down, Elder kill -> badge + glowing hall gem, bloom
   timer, saved map. Still needs a real-phone check.
+## v117 - Polish pass: animation, models, effects, lighting, sound
+- **Dino life** (DinoClient): idle breathing/tail sway/head looks, wind-up lean before bites and
+  abilities (server AttackSlowAt, 0.45 s bite), death sink + fade, sparkle on capture.
+- **Player poses** (PlayerPoseController): pickaxe follow-through (MINE_FOLLOW), a hop on PERFECT strikes,
+  cheers driven by character attributes CheerKind/CheerAt: "Break" (vein dug out, MiningService),
+  "Trophy" (Elder beaten), "Level" (ProgressionService level-up). 1.5 s, skipped in vehicles.
+- **Elder entrance** (new client/Controllers/ElderFx.luau): first time per session you walk into a living
+  Elder's lair -> 3.4 s camera shot (CameraController.PlayShot, picks a clear angle by raycast, keeps
+  out of the centre crystal), roar + shake, letterbox name card "GUARDIAN OF <cave>". Server freezes the
+  Elder meanwhile: MiningService lairEntryLoop sets "WakingUntil" (DinoService treats it like a stun).
+  PlayShot has a watchdog so a death mid-shot can't leave the camera stuck.
+- **Elder looks** (ElderFx): crown spikes, scars, glowing chevron markings, sparkle aura + light.
+  Tag reads "★ NAME ★  CAVE ELDER". Cave dinos: eye lights, pulsing GlowCracks/crystals; DinoBuilder has
+  jagged cracks + spine vein and a new Shards look (Gloomstalker, Grottosuchus, Glowmaw).
+- **Cave decor** (CaveBuilder, separate drng = Seed+117 so ore layouts are unchanged): stalactites,
+  mushrooms (Water/Bones/Rust caves), miner camps in dead ends (max 2/cave), chamber crystal clusters,
+  bones in lairs. Rebuilt in the place.
+- **Hall of Elders**: compact 32-wide hall with columns, torches, lintel, gold keystone, red ★ banners,
+  rotated 90° to face the yard.
+- **Impact FX** (new client/Controllers/ImpactFx.luau): hit sparks + camera shake scaled to damage
+  (more on kills); per footstep (SfxController.OnStep) water splash rings + sound, footprints on
+  Mud/Sand/Snow (three-toed for big dinos, fade after 6 s, max 90), dust puffs when sprinting.
+- **Mining FX** (MiningUI): shockwave ring and gems that fly to you on crystal shatter.
+- **Lighting** (LightingController ATMOS per biome): Fernwood/Riverbend god rays (sun rays + soft beam
+  panels facing the camera), more fireflies at night in forests/swamp, Mirelight ground fog,
+  Cinder + Magma Depths heat haze.
+- **Sound** (SfxController, Audio GrassSteps/StoneSteps/WoodSteps): footsteps by surface, distant biome
+  dino calls (more often at night, not in caves/cutscenes), varied UI click pitch + hover tick.
+- CaveMapUI banners queue up and wait for cutscenes instead of stacking.
+- Tested in Studio: Elder intro (head on screen, name card, Elder held), mining cheer, Hall, forest
+  beams, swamp fog, heat haze, mud footprints. Still needs a real-phone check.

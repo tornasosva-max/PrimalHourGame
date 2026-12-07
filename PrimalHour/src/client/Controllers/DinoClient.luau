@@ -100,7 +100,7 @@ local function buildTag(a: Anim)
 	badge.BorderSizePixel = 0
 	badge.Parent = gui
 	UIKit.Label({
-		Text = if boss then `☠ {string.upper(displayName)} ☠  NIGHT BOSS` else `{string.upper(displayName)}  Lv{model:GetAttribute("Level") or 1}`,
+		Text = if model:GetAttribute("Guardian") then `★ {string.upper(displayName)} ★  CAVE ELDER` elseif boss then `☠ {string.upper(displayName)} ☠  NIGHT BOSS` else `{string.upper(displayName)}  Lv{model:GetAttribute("Level") or 1}`,
 		TextSize = if boss then 14 else 12,
 		TextColor3 = danger.Color,
 		TextStrokeTransparency = 0.4,
@@ -292,6 +292,7 @@ local function nearestPlayerHead(pos: Vector3, range: number): Vector3?
 end
 
 local ATTACK_T = { 0, 0.16, 0.3, 0.4, 0.62 }
+local IDLE_DUR = { Sniff = 2.4, Shake = 1.1, Yawn = 1.8, Stretch = 1.8 } -- v117 idle actions (seconds)
 
 -- Impact effects ---------------------------------------------------------------------------------------
 
@@ -444,9 +445,40 @@ local function animate(a: Anim, dt: number)
 	end
 
 	local attackSince = t - (model:GetAttribute("AttackAt") or -10)
+	-- v117: a big dino's bite winds up 1.5x longer (server hits at 0.45 s instead of 0.3 s)
+	local atkScale = if model:GetAttribute("AttackSlowAt") ~= nil and model:GetAttribute("AttackSlowAt") == model:GetAttribute("AttackAt") then 1.5 else 1
+	attackSince /= atkScale
 	local roarSince = t - (model:GetAttribute("RoarAt") or -10)
 	local attacking = attackSince < ATTACK_T[#ATTACK_T]
 	local roaring = roarSince < 1.6
+
+	-- v117 idle life: when a dino stands around with nobody close, it sniffs, shakes, yawns or stretches
+	local idleKind, idleK, idleSince = nil, 0, 0
+	if not (dead or asleep or stunned or flyer or attacking or roaring or moving or model:GetAttribute("Grazing") or model:GetAttribute("PlayerDino")) then
+		if not a.NextIdle then
+			a.NextIdle = clock + 3 + math.random() * 6
+		end
+		if a.IdleKind == nil and clock >= a.NextIdle and not nearestPlayerHead(pos, 22 + size) then
+			local kinds = { "Sniff", "Shake", "Yawn", "Stretch" }
+			a.IdleKind = kinds[math.random(1, #kinds)]
+			a.IdleAt = clock
+		end
+	elseif a.IdleKind then
+		a.IdleKind = nil -- something happened: snap out of it
+		a.NextIdle = clock + 4 + math.random() * 6
+	end
+	if a.IdleKind then
+		local dur = IDLE_DUR[a.IdleKind]
+		idleSince = clock - a.IdleAt
+		if idleSince >= dur then
+			a.IdleKind = nil
+			a.NextIdle = clock + 6 + math.random() * 10
+		else
+			idleKind = a.IdleKind
+			-- ease in over 0.25 s, out over the last 0.3 s
+			idleK = smooth(idleSince / 0.25) * (1 - smooth((idleSince - (dur - 0.3)) / 0.3))
+		end
+	end
 
 	-- PELVIS: bob, lean, bank, breathe, lunge -------------------------------------------------
 	local bob = -math.abs(math.cos(a.Phase)) * size * 0.035 * swing
@@ -479,8 +511,20 @@ local function animate(a: Anim, dt: number)
 		lean += 0.16 * k
 		push += 0.06 * size * k
 	end
+	-- v117: weight shifts from foot to foot on every step (bipeds sway more than four-legged dinos)
+	local sway = math.sin(a.Phase) * swing * (if form == "Biped" then 0.06 else 0.03)
 	local pelvis = CFrame.new(0, bob + breathe * size * 0.5, push + hitK * size * 0.06)
-		* CFrame.Angles(lean + breathe + hitK * 0.1, attackYaw + hitK * 0.08 * a.HitSide, bank + hitK * 0.12 * a.HitSide)
+		* CFrame.Angles(lean + breathe + hitK * 0.1, attackYaw + hitK * 0.08 * a.HitSide, bank + sway + hitK * 0.12 * a.HitSide)
+	if idleKind == "Shake" then
+		-- a wet-dog shake from nose to tail
+		local w = math.sin(idleSince * 24) * idleK
+		pelvis = pelvis * CFrame.Angles(0, w * 0.06, w * 0.12)
+	elseif idleKind == "Stretch" then
+		-- front end down, rump up, a long lazy stretch
+		pelvis = pelvis * CFrame.new(0, -size * 0.04 * idleK, 0) * CFrame.Angles(-0.16 * idleK, 0, 0)
+	elseif idleKind == "Sniff" then
+		pelvis = pelvis * CFrame.Angles(-0.06 * idleK, 0, 0)
+	end
 	if stagK > 0 then
 		pelvis = pelvis
 			* CFrame.new(0, -size * 0.05 * stagK, size * 0.03 * stagK)
@@ -506,7 +550,44 @@ local function animate(a: Anim, dt: number)
 		local fall = 1 - (1 - k) ^ 3
 		local bounce = math.sin(math.clamp((k - 0.7) / 0.3, 0, 1) * math.pi) * 0.06
 		local side = if a.Seed % 2 < 1 then 1 else -1
-		pelvis = CFrame.new(0, -hip * 0.6 * fall + bounce * size, 0) * CFrame.Angles(0, 0, side * 1.45 * fall)
+		-- v117: after a while the body sinks into the ground and fades away (it despawns at 10 s)
+		local since = t - (model:GetAttribute("DiedAt") or t)
+		local fade = math.clamp((since - 8.2) / 1.6, 0, 1)
+		pelvis = CFrame.new(0, -hip * 0.6 * fall + bounce * size - fade * size * 0.25, 0) * CFrame.Angles(0, 0, side * 1.45 * fall)
+		-- a puff of dust where it lands
+		if k >= 0.85 and not a.DeathDust then
+			a.DeathDust = true
+			local cam = workspace.CurrentCamera
+			if cam and (cam.CFrame.Position - pos).Magnitude < 200 then
+				local att = Instance.new("Attachment")
+				att.Parent = workspace.Terrain
+				att.WorldPosition = pos - Vector3.new(0, hip * 0.8, 0)
+				local e = Instance.new("ParticleEmitter")
+				e.Texture = "rbxasset://textures/particles/smoke_main.dds"
+				e.Color = ColorSequence.new(Color3.fromRGB(160, 140, 115))
+				e.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.45), NumberSequenceKeypoint.new(1, 1) })
+				e.Size = NumberSequence.new(size * 0.15, size * 0.45)
+				e.Lifetime = NumberRange.new(0.8, 1.4)
+				e.Speed = NumberRange.new(size * 0.3, size * 0.6)
+				e.SpreadAngle = Vector2.new(85, 85)
+				e.EmissionDirection = Enum.NormalId.Top
+				e.Drag = 3
+				e.Rate = 0
+				e.Parent = att
+				e:Emit(math.clamp(math.floor(size * 1.2), 6, 24))
+				Debris:AddItem(att, 2)
+			end
+		end
+		if fade > 0 and fade ~= a.Faded then
+			a.Faded = fade
+			for _, p in model:GetDescendants() do
+				if p:IsA("BasePart") then
+					p.LocalTransparencyModifier = fade
+				elseif p:IsA("Decal") then
+					p.Transparency = math.max(p.Transparency, fade)
+				end
+			end
+		end
 	end
 	-- Dino Mode abilities: a readable pose for each (spin sweep, rear-up stomp, head-down charge...)
 	local abilityKind = model:GetAttribute("AbilityKind")
@@ -653,6 +734,13 @@ local function animate(a: Anim, dt: number)
 		if dead or asleep then
 			yaw, pitch = 0.12 * i * (if a.Seed % 2 < 1 then 1 else -1), -0.08
 		end
+		-- v117: a running dino holds its tail out stiff and a little raised for balance; a stretch lifts it
+		if not (dead or asleep) then
+			pitch += (run * 0.05 + (if idleKind == "Stretch" then 0.12 * idleK else 0)) * (4 - i) * 0.5
+			if idleKind == "Shake" then
+				yaw += math.sin(idleSince * 24 - i * 0.9) * 0.22 * idleK
+			end
+		end
 		if attacking and style == "TailWhip" then
 			yaw += keys(attackSince, ATTACK_T, { 0, 0.3, -0.6, -0.4, 0 }) * i * 0.45 -- the tail lags, then cracks like a whip
 		elseif abilityActive and (abilityKind == "TailSweep" or abilityKind == "Spin") then
@@ -756,6 +844,21 @@ local function animate(a: Anim, dt: number)
 			jaw = 0.6
 		end
 	end
+	-- v117 idle actions
+	if idleKind == "Sniff" then
+		-- nose to the ground, quick little sniffs, slowly sweeping side to side
+		neckLocal = neckLocal * CFrame.Angles(-0.55 * idleK + math.sin(idleSince * 16) * 0.04 * idleK, math.sin(idleSince * 1.6) * 0.35 * idleK, 0)
+		jaw = math.max(jaw, 0.06 * idleK)
+	elseif idleKind == "Shake" then
+		neckLocal = neckLocal * CFrame.Angles(0, math.sin(idleSince * 24 + 0.6) * 0.32 * idleK, 0)
+	elseif idleKind == "Yawn" then
+		-- head tips back and the jaw stretches wide open
+		neckLocal = neckLocal * CFrame.Angles(0.4 * idleK, 0, math.sin(idleSince * 2) * 0.06 * idleK)
+		jaw = math.max(jaw, idleK * smooth((idleSince - 0.2) / 0.6))
+	elseif idleKind == "Stretch" then
+		neckLocal = neckLocal * CFrame.Angles(0.22 * idleK, 0, 0)
+		jaw = math.max(jaw, 0.25 * idleK)
+	end
 	-- flinch: head jerks up and away from the hit with a pained yelp of the jaw
 	neckLocal = neckLocal * CFrame.Angles(0.25 * hitK, 0.35 * hitK * a.HitSide, 0.1 * hitK * a.HitSide)
 	jaw = math.max(jaw, math.min(hitK, 1) * 0.55)
@@ -797,7 +900,7 @@ local function animate(a: Anim, dt: number)
 		local fresh = a.LastAttackAt ~= nil
 		a.LastAttackAt = attackAt
 		if fresh and not dead and (model:GetAttribute("PlayerDino") or model:GetAttribute("Boss") or size >= 10) and (workspace.CurrentCamera.CFrame.Position - pos).Magnitude < 220 then
-			task.delay(0.24, slashFx, model, style, size)
+			task.delay(0.24 * atkScale, slashFx, model, style, size)
 		end
 	end
 	-- auras: rare player dinos sparkle, enraged bosses burn
@@ -1043,9 +1146,44 @@ local function onItemFx(kind: string, position: Vector3, data)
 			Debris:AddItem(ring, 1.6)
 		end
 	elseif kind == "Capture" then
-		local beam = fxPart({ Size = Vector3.new(data.Size or 6, 200, data.Size or 6), CFrame = CFrame.new(position + Vector3.new(0, 100, 0)), Color = Color3.fromRGB(120, 200, 255), Transparency = 0.4 })
+		local size = (type(data) == "table" and data.Size) or 6
+		local beam = fxPart({ Size = Vector3.new(size, 200, size), CFrame = CFrame.new(position + Vector3.new(0, 100, 0)), Color = Color3.fromRGB(120, 200, 255), Transparency = 0.4 })
 		TweenService:Create(beam, TweenInfo.new(0.8), { Transparency = 1 }):Play()
 		Debris:AddItem(beam, 0.85)
+		-- v117: rings rise up the beam, sparkles burst and the dino fades into light
+		for i = 0, 2 do
+			local ring = fxPart({ Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.3, size * 1.6, size * 1.6), CFrame = CFrame.new(position) * CFrame.Angles(0, 0, math.rad(90)), Color = Color3.fromRGB(170, 230, 255), Transparency = 0.3 })
+			TweenService:Create(ring, TweenInfo.new(0.7, Enum.EasingStyle.Quad, Enum.EasingDirection.Out, 0, false, i * 0.15), {
+				CFrame = CFrame.new(position + Vector3.new(0, size * 1.5, 0)) * CFrame.Angles(0, 0, math.rad(90)),
+				Size = Vector3.new(0.1, size * 0.4, size * 0.4),
+				Transparency = 1,
+			}):Play()
+			Debris:AddItem(ring, 1.2)
+		end
+		local att = Instance.new("Attachment")
+		att.Parent = workspace.Terrain
+		att.WorldPosition = position
+		local e = Instance.new("ParticleEmitter")
+		e.Texture = "rbxasset://textures/particles/sparkles_main.dds"
+		e.Color = ColorSequence.new(Color3.fromRGB(170, 230, 255))
+		e.LightEmission = 1
+		e.Size = NumberSequence.new(size * 0.18, 0)
+		e.Lifetime = NumberRange.new(0.6, 1.1)
+		e.Speed = NumberRange.new(size * 0.6, size * 1.4)
+		e.SpreadAngle = Vector2.new(180, 180)
+		e.Rate = 0
+		e.Parent = att
+		e:Emit(40)
+		Debris:AddItem(att, 1.5)
+		for m, a in anims do
+			if (a.Root.Position - position).Magnitude < size + 4 and m:GetAttribute("SleepingUntil") then
+				for _, p in m:GetDescendants() do
+					if p:IsA("BasePart") then
+						TweenService:Create(p, TweenInfo.new(0.5), { LocalTransparencyModifier = 1 }):Play()
+					end
+				end
+			end
+		end
 	end
 end
 

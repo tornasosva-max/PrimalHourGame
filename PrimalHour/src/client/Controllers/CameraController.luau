@@ -55,6 +55,7 @@ local flyby: {
 	Angle: number,
 	Done: (() -> ())?,
 }? = nil
+local shot: { Get: (number) -> (CFrame, number?), Duration: number, Started: number, Done: (() -> ())? }? = nil
 
 local gamepadLook = Vector2.zero
 local activeTouches: { [InputObject]: boolean } = {}
@@ -278,6 +279,27 @@ local function update(dt: number)
 		end
 	end
 
+	-- v117: a scripted shot (Elder entrance) blends in, holds, then blends back to the gameplay camera
+	if shot then
+		local t = (os.clock() - shot.Started) / shot.Duration
+		if t >= 1 then
+			local done = shot.Done
+			shot = nil
+			State.Set("Cinematic", false)
+			if done then
+				task.spawn(done)
+			end
+		else
+			local ok, cf, shotFov = pcall(shot.Get, t)
+			if ok and typeof(cf) == "CFrame" then
+				local w = math.min(1, t / 0.12, (1 - t) / 0.14)
+				w = w * w * (3 - 2 * w)
+				finalCFrame = finalCFrame:Lerp(cf * shakeRotation, w)
+				camera.FieldOfView = fov + ((shotFov or 55) - fov) * w
+			end
+		end
+	end
+
 	camera.CFrame = finalCFrame
 	camera.Focus = CFrame.new(if flyby then flyby.Center else pivot)
 
@@ -318,8 +340,26 @@ function CameraController.PlayFlyby(center: Vector3, radius: number, height: num
 	State.Set("Cinematic", true)
 end
 
+-- v117: a scripted camera shot. get(t) returns the camera CFrame (and an optional FOV) for t = 0..1.
+function CameraController.PlayShot(get: (number) -> (CFrame, number?), duration: number, onDone: (() -> ())?)
+	local this = { Get = get, Duration = duration, Started = os.clock(), Done = onDone }
+	shot = this
+	State.Set("Cinematic", true)
+	-- watchdog: the camera loop pauses while you have no character (dead / respawning), so make
+	-- sure the shot always ends and hands the camera back
+	task.delay(duration + 0.5, function()
+		if shot == this then
+			shot = nil
+			State.Set("Cinematic", false)
+			if onDone then
+				task.spawn(onDone)
+			end
+		end
+	end)
+end
+
 function CameraController.IsCinematic(): boolean
-	return flyby ~= nil
+	return flyby ~= nil or shot ~= nil
 end
 
 -- Weapon recoil: kicks the view up (degrees) with a little random yaw.

@@ -242,7 +242,7 @@ local function speedFactor(d: Dino): number
 end
 
 local function immobile(d: Dino): boolean
-	return status(d, "SleepingUntil") or status(d, "StunnedUntil") or status(d, "RootedUntil") or status(d, "EncasedUntil") or status(d, "StaggerUntil")
+	return status(d, "SleepingUntil") or status(d, "StunnedUntil") or status(d, "WakingUntil") or status(d, "RootedUntil") or status(d, "EncasedUntil") or status(d, "StaggerUntil")
 end
 
 -- Movement ----------------------------------------------------------------------------------------------
@@ -634,7 +634,7 @@ local function tryAttack(d: Dino, player: Player): boolean
 	end
 	local reach = d.Def.AttackRange + (d.Model:GetAttribute("Size") or 4) * 0.35
 	local dist = (root.Position - d.Root.Position).Magnitude
-	if dist > reach or os.clock() - d.LastAttack < d.Def.AttackCooldown or status(d, "StunnedUntil") then
+	if dist > reach or os.clock() - d.LastAttack < d.Def.AttackCooldown or status(d, "StunnedUntil") or status(d, "WakingUntil") then
 		return false
 	end
 	-- packs take turns (v102): about one bite per 0.9 s from one group, so a raptor pack circles
@@ -665,9 +665,14 @@ local function tryAttack(d: Dino, player: Player): boolean
 		style = "TailWhip"
 	end
 	d.Model:SetAttribute("AttackStyle", style)
-	d.Model:SetAttribute("AttackAt", now())
+	-- v117: big dinos wind up longer (a readable tell, so you can dodge); DinoClient stretches the pose
+	-- to match when AttackSlowAt == AttackAt
+	local slow = (d.Model:GetAttribute("Size") or d.Def.Size) >= 10 and not d.Owner
+	local at = now()
+	d.Model:SetAttribute("AttackSlowAt", if slow then at else nil)
+	d.Model:SetAttribute("AttackAt", at)
 	face(d, root.Position)
-	task.delay(0.3, function()
+	task.delay(if slow then 0.45 else 0.3, function()
 		local r = charRoot(player)
 		if r and dinos[d.Model] and not d.Dead and (r.Position - d.Root.Position).Magnitude <= reach + 3 then
 			damagePlayer(d, player, d.Def.Damage)
@@ -706,7 +711,7 @@ end
 
 local function useAbilities(d: Dino, player: Player, dist: number)
 	local def = d.Def
-	if status(d, "StunnedUntil") then
+	if status(d, "StunnedUntil") or status(d, "WakingUntil") then -- (v117 WakingUntil: an Elder's entrance)
 		return
 	end
 	if def.Spit and dist < def.Spit.Range and dist > def.AttackRange + 2 and special(d, "Spit", def.Spit.Cooldown) then
