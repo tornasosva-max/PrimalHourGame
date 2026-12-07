@@ -10,23 +10,129 @@
 
 local Mining = {}
 
--- Cave layout (shared by the builder, the server and the client) -----------------------------------
-Mining.Cave = {
-	Min = Vector2.new(-448, -1416), -- maze area (x, z)
-	Max = Vector2.new(448, -1096),
-	Cell = 32,
-	Floor = 12, -- maze floor height
-	Height = 20, -- corridor height
-	Width = 16, -- corridor width
-	Entrance = Vector3.new(48, 33, -1012), -- top of the ramp, on the Magma Fields
-	Seed = 7311,
+-- Caves (v114): one cave in the mountain wall of every biome (shared by the builder, the server and
+-- the client). Each is its own maze. Rarer ore and nastier dinos the more dangerous the biome; the
+-- Magma Depths are the biggest and richest of all.
+--   Mouth    (x, z) top of the ramp, on the valley floor at the foot of the wall
+--   In       direction into the mountain ("N" = -Z, "S" = +Z, "E" = +X, "W" = -X)
+--   Start    studs from the mouth to the first row of the maze
+--   Cols / Rows   maze size in cells (Cell studs each); Bands = ore by depth; Dinos = who lives there
+--   Ambient  the cave's light colour (LightingController)
+local WorldShape = require(script.Parent.Parent.Modules.WorldShape)
+
+Mining.Cell = 40 -- maze cell size
+Mining.Width = 24 -- corridor width (roomy: v114 was 16)
+Mining.Height = 28 -- corridor height
+
+local DIR = { N = Vector3.new(0, 0, -1), S = Vector3.new(0, 0, 1), E = Vector3.new(1, 0, 0), W = Vector3.new(-1, 0, 0) }
+
+Mining.Caves = {
+	{
+		Id = "MossyHollow", Name = "MOSSY HOLLOW", Biome = "Fernwood", Mouth = Vector2.new(-260, 1000), In = "S", Start = 95,
+		Cols = 12, Rows = 8, Seed = 4101, Tier = 1, Chambers = 3,
+		Ambient = Color3.fromRGB(120, 150, 120), Crystal = Color3.fromRGB(110, 255, 170),
+		Bands = {
+			{ Upto = 0.4, Ores = { Ironstone = 75, Jade = 25 } },
+			{ Upto = 0.75, Ores = { Ironstone = 45, Jade = 45, Sapphire = 10 } },
+			{ Upto = 1.01, Ores = { Jade = 45, Sapphire = 40, Amethyst = 15 } },
+		},
+		Dinos = { { Id = "Gloomstalker", Weight = 70 }, { Id = "CrystalbackGeodon", Weight = 30, MinDepth = 0.5 } },
+	},
+	{
+		Id = "DrownedGrotto", Name = "DROWNED GROTTO", Biome = "Riverbend", Mouth = Vector2.new(-1000, 120), In = "W", Start = 95,
+		Cols = 12, Rows = 8, Seed = 4202, Tier = 2, Chambers = 3,
+		Ambient = Color3.fromRGB(110, 140, 170), Crystal = Color3.fromRGB(110, 190, 255),
+		Bands = {
+			{ Upto = 0.35, Ores = { Ironstone = 60, Jade = 40 } },
+			{ Upto = 0.7, Ores = { Jade = 45, Sapphire = 50, Amethyst = 5 } },
+			{ Upto = 1.01, Ores = { Sapphire = 60, Amethyst = 35, Sunstone = 5 } },
+		},
+		Dinos = { { Id = "Grottosuchus", Weight = 45 }, { Id = "Gloomstalker", Weight = 55 } },
+	},
+	{
+		Id = "BonepitCaverns", Name = "BONEPIT CAVERNS", Biome = "TarPits", Mouth = Vector2.new(1000, 330), In = "E", Start = 95,
+		Cols = 12, Rows = 8, Seed = 4303, Tier = 3, Chambers = 3,
+		Ambient = Color3.fromRGB(150, 130, 110), Crystal = Color3.fromRGB(255, 200, 120),
+		Bands = {
+			{ Upto = 0.3, Ores = { Ironstone = 50, Jade = 35, Sapphire = 15 } },
+			{ Upto = 0.65, Ores = { Jade = 25, Sapphire = 50, Amethyst = 25 } },
+			{ Upto = 1.01, Ores = { Sapphire = 30, Amethyst = 55, Sunstone = 15 } },
+		},
+		Dinos = { { Id = "Tarclaw", Weight = 60 }, { Id = "CrystalbackGeodon", Weight = 40, MinDepth = 0.35 } },
+	},
+	{
+		Id = "RustVaults", Name = "RUST VAULTS", Biome = "Redstone", Mouth = Vector2.new(-1000, -460), In = "W", Start = 95,
+		Cols = 12, Rows = 8, Seed = 4404, Tier = 3, Chambers = 3,
+		Ambient = Color3.fromRGB(170, 120, 100), Crystal = Color3.fromRGB(255, 120, 90),
+		Bands = {
+			{ Upto = 0.3, Ores = { Ironstone = 45, Jade = 30, Sapphire = 25 } },
+			{ Upto = 0.65, Ores = { Sapphire = 50, Amethyst = 40, Sunstone = 10 } },
+			{ Upto = 1.01, Ores = { Sapphire = 20, Amethyst = 55, Sunstone = 25 } },
+		},
+		Dinos = { { Id = "Rubyhorn", Weight = 40 }, { Id = "Gloomstalker", Weight = 60 } },
+	},
+	{
+		Id = "GlowrootCaverns", Name = "GLOWROOT CAVERNS", Biome = "Mirelight", Mouth = Vector2.new(1000, -330), In = "E", Start = 95,
+		Cols = 12, Rows = 8, Seed = 4505, Tier = 4, Chambers = 3,
+		Ambient = Color3.fromRGB(110, 160, 140), Crystal = Color3.fromRGB(150, 255, 200),
+		Bands = {
+			{ Upto = 0.3, Ores = { Jade = 40, Sapphire = 45, Amethyst = 15 } },
+			{ Upto = 0.65, Ores = { Sapphire = 30, Amethyst = 50, Sunstone = 20 } },
+			{ Upto = 1.01, Ores = { Amethyst = 45, Sunstone = 45, Voidcrystal = 10 } },
+		},
+		Dinos = { { Id = "Glowmaw", Weight = 45 }, { Id = "Gloomstalker", Weight = 55 } },
+	},
+	{
+		-- the most dangerous biome: the biggest cave, the best ore, fire-breathing cave dinos
+		Id = "MagmaDepths", Name = "THE MAGMA DEPTHS", Biome = "Cinder", Mouth = Vector2.new(48, -1012), In = "N", Start = 84,
+		Cols = 20, Rows = 9, Seed = 7311, Tier = 5, Chambers = 5, Main = true,
+		Ambient = Color3.fromRGB(170, 110, 100), Crystal = Color3.fromRGB(255, 120, 60),
+		Bands = {
+			{ Upto = 0.2, Ores = { Ironstone = 30, Jade = 30, Sapphire = 40 } },
+			{ Upto = 0.45, Ores = { Sapphire = 35, Amethyst = 50, Sunstone = 15 } },
+			{ Upto = 0.7, Ores = { Amethyst = 45, Sunstone = 45, Voidcrystal = 10 } },
+			{ Upto = 0.88, Ores = { Amethyst = 25, Sunstone = 50, Voidcrystal = 25 } },
+			{ Upto = 1.01, Ores = { Sunstone = 50, Voidcrystal = 50 } },
+		},
+		Dinos = { { Id = "Emberfang", Weight = 55 }, { Id = "Magmajaw", Weight = 25, MinDepth = 0.35 }, { Id = "CrystalbackGeodon", Weight = 20, MinDepth = 0.5 } },
+	},
 }
 
--- True when a position is inside the mines (maze, chambers or the lower half of the ramp).
-function Mining.InCave(p: Vector3): boolean
-	local c = Mining.Cave
-	return p.X > c.Min.X - 40 and p.X < c.Max.X + 40 and p.Z < c.Max.Y + 18 and p.Z > c.Min.Y - 40 and p.Y < c.Floor + 46
+-- Derived frame of every cave: Right / In axes, Floor height, Base = centre of the maze's front edge.
+for _, c in Mining.Caves do
+	local inDir = DIR[c.In]
+	c.InDir = inDir
+	c.Right = inDir:Cross(Vector3.yAxis) -- maze columns run along this
+	local ground = WorldShape.Height(c.Mouth.X, c.Mouth.Y)
+	c.Entrance = Vector3.new(c.Mouth.X, ground, c.Mouth.Y)
+	c.Floor = math.floor(ground - 12)
+	c.Base = Vector3.new(c.Mouth.X, c.Floor, c.Mouth.Y) + inDir * c.Start
+	c.HalfW = c.Cols * Mining.Cell / 2
+	c.Depth = c.Rows * Mining.Cell
 end
+Mining.CaveById = {}
+for _, c in Mining.Caves do
+	Mining.CaveById[c.Id] = c
+end
+
+-- The cave a position is in (maze, chambers or the lower half of the ramp), or nil.
+function Mining.CaveAt(p: Vector3): any
+	for _, c in Mining.Caves do
+		local d = p - c.Base
+		local u, v = d:Dot(c.Right), d:Dot(c.InDir)
+		if math.abs(u) < c.HalfW + 40 and v > -c.Start * 0.45 and v < c.Depth + 44 and p.Y < c.Floor + Mining.Height + 30 and p.Y > c.Floor - 30 then
+			return c
+		end
+	end
+	return nil
+end
+
+function Mining.InCave(p: Vector3): boolean
+	return Mining.CaveAt(p) ~= nil
+end
+
+-- (old single-cave name kept for anything that still asks)
+Mining.Cave = Mining.CaveById.MagmaDepths
 
 -- Ores -----------------------------------------------------------------------------------------------
 -- Power = pickaxe power needed. Hits = strikes to break (a PERFECT strike counts double).
@@ -72,15 +178,8 @@ Mining.Ores = {
 }
 Mining.OreOrder = { "Ironstone", "Jade", "Sapphire", "Amethyst", "Sunstone", "Voidcrystal" }
 
--- Which ores grow at a given maze depth (0 = the entrance, 1 = the deepest point). Weights.
-Mining.DepthBands = {
-	{ Upto = 0.18, Ores = { Ironstone = 75, Jade = 25 } },
-	{ Upto = 0.38, Ores = { Ironstone = 35, Jade = 45, Sapphire = 20 } },
-	{ Upto = 0.58, Ores = { Jade = 30, Sapphire = 50, Amethyst = 20 } },
-	{ Upto = 0.78, Ores = { Sapphire = 35, Amethyst = 50, Sunstone = 15 } },
-	{ Upto = 0.92, Ores = { Amethyst = 50, Sunstone = 40, Voidcrystal = 10 } },
-	{ Upto = 1.01, Ores = { Sunstone = 55, Voidcrystal = 45 } },
-}
+-- Which ores grow at a given maze depth (0 = the entrance, 1 = the deepest point): each cave's Bands.
+Mining.DepthBands = Mining.CaveById.MagmaDepths.Bands
 
 -- Strike results (MiningUI): damage dealt to the ore.
 Mining.Strike = { Perfect = 2, Good = 1, Miss = 0 }

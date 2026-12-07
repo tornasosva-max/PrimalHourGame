@@ -23,7 +23,7 @@ local Theme = UIKit.Theme
 
 local GearApp = {}
 
-local GADGET_ORDER = { "Pickaxe", "FossilBrush", "MotionScanner", "ScentMask", "DinoCall", "NightVision", "GrappleHook" }
+local GADGET_ORDER = { "FossilBrush", "MotionScanner", "ScentMask", "DinoCall", "NightVision", "GrappleHook" }
 local CONSUMABLE_ORDER = { "Bandage", "MedSyringe", "Adrenaline", "MeatBait", "FernBundle", "SmokeBomb", "Flashbang", "TarGrenade", "TripwireSnare", "FencePost", "AutoTurret" }
 local RANK = { Common = 1, Uncommon = 2, Rare = 3, Epic = 4, Legendary = 5, Mythic = 6 }
 

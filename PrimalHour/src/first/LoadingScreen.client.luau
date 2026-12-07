@@ -47,7 +47,7 @@ local TIPS = {
 	{ "Ammonite", "Each class has its own skill tree. Spend your points in the tablet." },
 	{ "Coin", "Log in every day for a Daily Supply crate. Day 7 is the Chronos Cache!" },
 	{ "Fern", "Grab a rod at a Fishing Hut. Rare catches can even be guns!" },
-	{ "Footprint", "Deep in the mountain behind the Magma Fields lies a crystal cave. Bring a pickaxe!" },
+	{ "Footprint", "Every biome has a cave in its mountain. The Magma Depths hide the rarest ores... and the meanest dinos!" },
 	{ "Bone", "Craft armour at the Crafting Station from dino loot, fish scales or cave ores." },
 	{ "Egg", "Collect DNA and you can play as a dinosaur yourself in the Gene Lab." },
 }

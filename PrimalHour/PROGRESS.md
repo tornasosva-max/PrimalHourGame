@@ -923,3 +923,42 @@ Measured on a Galaxy A06 (705x338 usable). Everything below only changes on phon
   Ranger in the cave a headlamp SpotLight + soft glow.
 - **Icons**: tools/paint_mine_icons.py -> Icons.MineSheet (ores, picks, crystal weapons, kits, armour).
 - **Debug**: DebugCommand "GivePickaxe" (default VoidPick).
+## v114 - Tools in hand, six biome caves, cave dinos with powers, focus mode
+- **Equip to mine / fish**: the Pickaxe and the Fishing Rod are utility-bar TOOLS now (Gadgets.Tool,
+  forced onto the bar once via data.ToolsOnBar). Mining (ore + amber) needs Equipped == "Pickaxe",
+  fishing needs "FishingRod" (server checks; "Take out your PICKAXE first!"). Click / tap with the
+  tool out = use it (CombatController -> State "ToolUse"; MiningUI mines the vein you face within
+  11 studs, FishingUI casts). The held model is your chosen pick / rod (WeaponService.ToolModelId,
+  character attribute ToolModel). CombatController no longer stows the tool when Action becomes
+  Mining / Fishing (that bug ended the session with "You put your pickaxe away").
+- **Two-handed grips + smoother animation** (PlayerPoseController): TOOL_GRIPS per type (Pick/Rod),
+  a local left-hand IKControl "PHP_LeftGrip" (not "PH_" so gun code leaves it alone), a Carry pose
+  while the tool is out, and per-joint exponential smoothing (rig.Smooth) so poses blend instead
+  of snapping.
+- **Focus mode** (client/UI/Focus.luau): Focus.Enter(key, keep) fades every other ScreenGui out
+  (0.32 s smooth), Exit fades them back. Used by mining (keeps PH_Mining) and the fishing reel
+  (keeps PH_Fishing), on PC and mobile. Toasts / damage FX / downed screen always stay.
+- **Six caves** (Config/Mining.Caves, one in each biome's mountain): Mossy Hollow (Fernwood),
+  Drowned Grotto (Riverbend), Bonepit Caverns (TarPits), Rust Vaults (Redstone), Glowroot Caverns
+  (Mirelight), Magma Depths (Cinder, biggest: 20x9 cells, 5 chambers, richest bands - Voidcrystal
+  up to 50%). Mining.CaveAt(p) / CaveById. Wider tunnels (Cell 40, Width 24, Height 28), braided
+  maze (0.7) + extra openings so it's loops, not one path. Each cave has its own theme (wall /
+  floor material, decor: moss, water pools, bones + tar, rust + carts, roots, lava), light colour
+  (LightingController tints the CAVE preset with cave.Ambient) and a Pickaxe Stand at the mouth.
+  Build: require(ServerStorage.Build.CaveBuilder).BuildAll() (Carve + Build); parts only: .Build(workspace.World).
+- **New ore models** (CaveBuilder oreNode): iron boulder with nuggets + glowing seams, jade pebbles,
+  open amethyst geode, sapphire / sun / void crystal clusters; Sunstone + Void have a floating heart
+  with a halo (and orbiting shards for Void) that bob and spin (CaveController, tag "OreFloat").
+  Sparkle "Glint" emitters. Veins snap to the real terrain floor (raycast).
+- **Cave dinos per cave** (cave.Dinos weights, MinDepth): new Grottosuchus (pale cave croc, tail
+  slap), Tarclaw (tar-spitting raptor pack), Rubyhorn (ruby-horned quad, roar), Glowmaw (lantern
+  lure hunter), Emberfang (Magma raptors: FireSpit lob + burning puddle, Pounce leap) and Magmajaw
+  (Magma Mutant: fire Breath + Eruption lava stomp). New wild abilities in DinoService.useAbilities:
+  FireSpit, Pounce, Eruption; Spit can carry a Color (tar). Geodon got a Stomp.
+  All 8 cave dinos are playable with the serum (DinoMode.Abilities + Gene Lab ORDER).
+- **No x-ray nametags**: DinoClient hides a dino's tag/health bar when a wall or rock is between you
+  and it (two raycasts per 0.15 s; pinged dinos still show).
+- **Stand fixes**: Cartoon.Decorate overlay is Interactable=false; action buttons can't get stuck if a
+  call errors; Forge rows show real damage; stand message points to every cave.
+- Note: Studio's device simulator gives a 1x1 viewport while the Studio window is minimized, so the
+  phone layout was checked from code (panel scales with screen height, tap anywhere strikes).

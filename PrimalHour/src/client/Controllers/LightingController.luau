@@ -31,6 +31,7 @@ local bloodWeight = 0 -- 0..1, smoothed
 -- bloom so the ore veins, crystals and lanterns glow. Never pitch black (kid-friendly).
 local Mining = require(Shared.Config.Mining)
 local caveWeight = 0
+local caveTint = Color3.fromRGB(128, 116, 150)
 local CAVE = {
 	Ambient = Color3.fromRGB(128, 116, 150),
 	OutdoorAmbient = Color3.fromRGB(96, 88, 120),
@@ -330,8 +331,19 @@ local function update(dt: number)
 	weather.Saturation += ((def.SaturationAdd or 0) - weather.Saturation) * wa
 
 	-- Deep Mines overlay (fades in over ~1.5 s as you walk down the ramp)
-	local inCave = Mining.InCave(cameraPos)
+	local caveHere = Mining.CaveAt(cameraPos)
+	local inCave = caveHere ~= nil
 	caveWeight += ((if inCave then 1 else 0) - caveWeight) * math.min(1, step * 1.4)
+	-- v114: every cave has its own light colour (mossy green, grotto blue, magma red...)
+	if caveHere and caveHere.Ambient then
+		caveTint = caveTint:Lerp(caveHere.Ambient, math.min(1, step * 1.5))
+		local t = caveTint
+		CAVE.Ambient = t
+		CAVE.OutdoorAmbient = t:Lerp(Color3.new(0, 0, 0), 0.25)
+		CAVE.Atmosphere.Color = t:Lerp(Color3.new(0, 0, 0), 0.45)
+		CAVE.Atmosphere.Decay = t:Lerp(Color3.new(0, 0, 0), 0.68)
+		CAVE.ColorCorrection.TintColor = Color3.new(1, 1, 1):Lerp(t, 0.22)
+	end
 	if caveWeight > 0.001 then
 		preset = blend(preset, CAVE, caveWeight)
 	end

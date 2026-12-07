@@ -1183,7 +1183,9 @@ function ItemModels.Build(id: string): Model
 	model.PrimaryPart = handle
 
 	local b = builderFor(handle, model)
-	local def = DEFS[id]
+	-- v114: the Pickaxe / Fishing Rod tools look like the iron pick / reed rod in menus (in your
+	-- hands they show the one you picked: WeaponService.ToolModelId)
+	local def = DEFS[id] or (if id == "Pickaxe" then DEFS.IronPick elseif id == "FishingRod" then DEFS.ReedRod else nil)
 	if def then
 		def.Build(b)
 		model:SetAttribute("Hold", def.Hold)

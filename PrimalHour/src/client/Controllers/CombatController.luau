@@ -313,6 +313,7 @@ local function poseCharacters()
 			local hum = character:FindFirstChildOfClass("Humanoid")
 			local seatPart = hum and hum.SeatPart
 			local busy = character:GetAttribute("Action") ~= nil or character:GetAttribute("Gliding") == true or (seatPart ~= nil and (seatPart:IsA("VehicleSeat") or seatPart.Name == "GunnerSeat"))
+				or equipped == "Pickaxe" or equipped == "FishingRod" -- (v114: PlayerPoseController carries the tools in both hands)
 				if equipped and equipped ~= "" and not character:GetAttribute("Downed") and not busy then
 					local pitch = 0
 					local swing = 0
@@ -542,6 +543,12 @@ local function useCurrent()
 		fireWeapon(id, info.Def)
 	elseif info.Kind == "Gadget" then
 		if info.Def.Passive then
+			return
+		end
+		if info.Def.Tool then
+			-- v114 Pickaxe / Fishing Rod: clicking uses it (MiningUI mines the vein you face,
+			-- FishingUI casts)
+			State.Changed:Fire("ToolUse", id)
 			return
 		end
 		if not useGadgetLocal(id, info.Def) then
@@ -808,7 +815,10 @@ function CombatController.Init()
 			local action = character:GetAttribute("Action")
 			if HOLSTER_ACTIONS[action] then
 				firing = false
-				if State.ActiveSlot > 0 then
+				-- v114: mining / fishing NEED the pickaxe / rod in hand: never stow the tool itself
+				local held = character:GetAttribute("Equipped")
+				local toolAction = (action == "Mining" and held == "Pickaxe") or (action == "Fishing" and held == "FishingRod")
+				if State.ActiveSlot > 0 and not toolAction then
 					stowedSlot = State.ActiveSlot
 					holster()
 				end

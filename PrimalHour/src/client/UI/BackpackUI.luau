@@ -82,9 +82,17 @@ local function entries(which: string): { any }
 				table.insert(list, { Id = id, Name = d.Name, Rarity = d.Rarity or "Common", Count = n, Kind = "Utility", Desc = what })
 			end
 		end
+		-- v114: the tools (everyone has the Pickaxe; the rod once you own one)
+		local data = { Fishing = ClientData.Get("Fishing"), Gadgets = gads, Weapons = {}, Consumables = {} }
+		for _, id in { "Pickaxe", "FishingRod" } do
+			local info = Items.Get(id)
+			if info and Items.Owns(data, id) then
+				table.insert(list, { Id = id, Name = info.Def.Name, Rarity = "Common", Kind = "Utility", Desc = info.Def.Description or "" })
+			end
+		end
 		for id, owned in gads do
 			local info = Items.Get(id)
-			if info and owned then
+			if info and owned and not info.Def.Tool then
 				table.insert(list, { Id = id, Name = info.Def.Name, Rarity = info.Def.Rarity or "Common", Kind = if info.Def.Passive then "Passive" else "Utility",
 					Desc = info.Def.Description or "" })
 			end

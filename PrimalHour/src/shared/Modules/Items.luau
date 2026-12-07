@@ -31,6 +31,11 @@ function Items.Owns(data, id: string): boolean
 	end
 	if info.Kind == "Weapon" then
 		return data.Weapons[id] ~= nil
+	elseif id == "Pickaxe" then
+		return true -- everyone has at least the Stone Pick
+	elseif id == "FishingRod" then
+		local f = data.Fishing
+		return f ~= nil and type(f.Rods) == "table" and next(f.Rods) ~= nil
 	elseif info.Kind == "Gadget" then
 		return data.Gadgets[id] == true
 	else
@@ -62,7 +67,7 @@ end
 
 -- The order new utility items drop into the utility bar.
 Items.UtilityOrder = {
-	"Bandage", "MedSyringe", "Flashbang", "SmokeBomb", "TarGrenade", "AutoTurret", "FencePost",
+	"Pickaxe", "FishingRod", "Bandage", "MedSyringe", "Flashbang", "SmokeBomb", "TarGrenade", "AutoTurret", "FencePost",
 	"TripwireSnare", "Adrenaline", "MeatBait", "FernBundle", "GrappleHook", "MotionScanner",
 	"NightVision", "DinoCall", "ScentMask",
 }
@@ -115,12 +120,30 @@ function Items.FillUtility(data): (boolean, boolean)
 			end
 		end
 	end
+	-- v114: the Pickaxe and the Fishing Rod are tools you must hold. The first time (per tool), make
+	-- room for them even on a full bar (the last slots give way; those items stay in the BAG).
+	data.ToolsOnBar = data.ToolsOnBar or {}
+	for n, id in { "Pickaxe", "FishingRod" } do
+		if not data.ToolsOnBar[id] and Items.Owns(data, id) then
+			data.ToolsOnBar[id] = true
+			if not table.find(ub, id) then
+				local free = table.find(ub, "")
+				ub[free or (Items.BarSize - 2 + n)] = id
+				changedU = true
+			end
+		end
+	end
 	for _, id in Items.UtilityOrder do
 		if Items.Owns(data, id) then
 			put(id)
 		end
 	end
 	return changedH, changedU
+end
+
+-- v114: is this character holding a tool (Equipped attribute set by WeaponService)?
+function Items.Holding(character: Instance?, id: string): boolean
+	return character ~= nil and character:GetAttribute("Equipped") == id
 end
 
 Items.RarityColors = {

@@ -79,8 +79,8 @@ local function onAmber(model: Model, player: Player)
 	if not data then
 		return
 	end
-	if AmberCfg.RequiresGadget and not data.Gadgets[AmberCfg.RequiresGadget] then
-		RewardService.Toast(player, "You need a Pickaxe to mine Amber. Buy one in the Gear app.", "Warning")
+	if AmberCfg.RequiresGadget and not (player.Character and player.Character:GetAttribute("Equipped") == AmberCfg.RequiresGadget) then
+		RewardService.Toast(player, "Take out your PICKAXE first! It's on your utility bar.", "Warning")
 		return
 	end
 	if require(Services.CargoService).SpaceFor(player, "Amber") <= 0 then
@@ -296,7 +296,7 @@ local function hookNode(model: Instance)
 		-- swing the pickaxe while the Mine prompt is held
 		prompt.PromptButtonHoldBegan:Connect(function(player)
 			local data = DataService.GetData(player)
-			if data and (not AmberCfg.RequiresGadget or data.Gadgets[AmberCfg.RequiresGadget]) and not model:GetAttribute("Depleted") then
+			if data and (not AmberCfg.RequiresGadget or (player.Character and player.Character:GetAttribute("Equipped") == AmberCfg.RequiresGadget)) and not model:GetAttribute("Depleted") then
 				setAction(player, "Mining", 20)
 			end
 		end)

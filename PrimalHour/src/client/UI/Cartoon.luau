@@ -280,6 +280,7 @@ function Cartoon.Decorate(frame: GuiObject, spots: { any }?, zIndex: number?): F
 	holder.Size = UDim2.fromScale(1, 1)
 	holder.ZIndex = zIndex or 5
 	holder.Active = false
+	holder.Interactable = false -- (v114) a full-size overlay must never eat clicks meant for the buttons under it
 	holder.Parent = frame
 	for _, s in spots or Cartoon.EDGE_DECOR do
 		local img = Cartoon.Icon(holder, s[1], s[6], {

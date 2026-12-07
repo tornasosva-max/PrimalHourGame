@@ -112,8 +112,12 @@ local function actionButton(parent: Instance, text: string, color: Color3, enabl
 				return
 			end
 			busy = true
-			onClick()
+			-- never leave every button dead if a call errors
+			local ok, err = pcall(onClick)
 			busy = false
+			if not ok then
+				warn("[MiningShop]", err)
+			end
 		end)
 	end
 	return b
@@ -241,7 +245,7 @@ local function drawForge()
 		local medal = Cartoon.ItemMedal(r, 74, color, wid)
 		medal.Position = UDim2.fromOffset(8, 8)
 		txt(r, w.Name, 19, { Position = UDim2.fromOffset(92, 6), Size = UDim2.new(1, -280, 0, 24), ZIndex = 3, TextColor3 = Cartoon.Lighten(color, 0.4) })
-		small(r, `{string.upper(w.Rarity)} {string.upper(w.Category or "")}  ·  {w.Damage or "?"} damage`, 12, { Position = UDim2.fromOffset(92, 30), Size = UDim2.new(1, -280, 0, 16), ZIndex = 3, TextColor3 = Color3.fromRGB(255, 225, 140) })
+		small(r, `{string.upper(w.Rarity)} {string.upper(w.Category or "")}  ·  {w.Damage or (w.Stats and w.Stats.Damage) or "?"} damage`, 12, { Position = UDim2.fromOffset(92, 30), Size = UDim2.new(1, -280, 0, 16), ZIndex = 3, TextColor3 = Color3.fromRGB(255, 225, 140) })
 		-- best drop chance with your current pick
 		local best, bestOre = 0, nil
 		for _, oid in Mining.OreOrder do
@@ -321,7 +325,7 @@ local function drawSell()
 		end)
 	end
 	if not any then
-		small(body, "No ore yet. Head down the ramp into the Deep Mines!", 14, { LayoutOrder = 99, Size = UDim2.new(1, -16, 0, 30), TextXAlignment = Enum.TextXAlignment.Center })
+		small(body, "No ore yet. Head into a cave! The Magma Depths have the rarest ore.", 14, { LayoutOrder = 99, Size = UDim2.new(1, -16, 0, 30), TextXAlignment = Enum.TextXAlignment.Center })
 	end
 end
 

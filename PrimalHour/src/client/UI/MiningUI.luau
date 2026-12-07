@@ -242,6 +242,9 @@ local function closeUI(s, delay: number?)
 	end
 	ContextActionService:UnbindAction("PH_MineStrike")
 	State.SetMouseFree("Mining", false)
+	task.delay(math.max(0, (delay or 0) - 0.1), function()
+		require(UI.Focus).Exit("Mining") -- the HUD fades back in
+	end)
 	local hum = player.Character and player.Character:FindFirstChildOfClass("Humanoid")
 	if hum then
 		hum.AutoRotate = true
@@ -496,10 +499,22 @@ local function start(model: Model)
 		if res.NeedPower then
 			sfx("Warning", 1, nil, 0.5)
 		end
+		if res.NeedTool then
+			-- show the utility bar so the pickaxe slot is right there
+			sfx("Warning", 1, nil, 0.4)
+			pcall(function()
+				local HUD = require(UI.HUD)
+				if HUD.SetBarPage and State.BarPage ~= "Utility" then
+					task.spawn(HUD.SetBarPage, "Utility")
+				end
+			end)
+		end
 		return
 	end
 	local s = buildPanel(res)
 	session = s
+	-- v114: every other screen fades away; only the minigame stays
+	require(UI.Focus).Enter("Mining", { PH_Mining = true })
 	State.SetMouseFree("Mining", true)
 	-- face the vein and stay facing it
 	local c = player.Character
@@ -617,6 +632,34 @@ function MiningUI.Init()
 		end
 	end)
 	Net.Get("ItemFx").OnClientEvent:Connect(onItemFx)
+	-- v114: holding the Pickaxe, click / tap to mine the vein in front of you
+	State.Changed:Connect(function(key, id)
+		if key ~= "ToolUse" or id ~= "Pickaxe" or (session and not session.Closed) then
+			return
+		end
+		local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart") :: BasePart?
+		if not root then
+			return
+		end
+		local best, bestScore = nil, math.huge
+		local look = workspace.CurrentCamera.CFrame.LookVector * Vector3.new(1, 0, 1)
+		for _, m in CollectionService:GetTagged("OreNode") do
+			if m:IsA("Model") and m.PrimaryPart and not m:GetAttribute("Depleted") then
+				local to = m.PrimaryPart.Position - root.Position
+				local d = to.Magnitude
+				if d < 11 then
+					local facing = if look.Magnitude > 0.1 and d > 0.1 then look.Unit:Dot((to * Vector3.new(1, 0, 1)).Unit) else 1
+					local score = d - facing * 4
+					if score < bestScore then
+						best, bestScore = m, score
+					end
+				end
+			end
+		end
+		if best then
+			start(best)
+		end
+	end)
 	player.CharacterAdded:Connect(function()
 		if session then
 			closeUI(session)

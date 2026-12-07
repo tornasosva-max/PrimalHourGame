@@ -172,7 +172,37 @@ local function sendAmmo(player: Player, weaponId: string, reloadSeconds: number?
 	Net.Get("AmmoUpdate"):FireClient(player, weaponId, s.Ammo[weaponId], stats and stats.Magazine, reloadSeconds)
 end
 
-local function attachModel(player: Player, itemId: string?)
+-- v114: the Pickaxe / Fishing Rod tools show the pick / rod the player picked.
+local attachModel: (Player, string?) -> ()
+local function toolModelId(player: Player, itemId: string): string
+	local data = DataService.GetData(player)
+	if itemId == "Pickaxe" then
+		local Mining = require(ReplicatedStorage.Shared.Config.Mining)
+		local m = data and data.Mining
+		local id = m and m.Pickaxe
+		if type(id) == "string" and Mining.Pickaxes[id] and (id == "StonePick" or (m.Pickaxes and m.Pickaxes[id])) then
+			return id
+		end
+		return "StonePick"
+	elseif itemId == "FishingRod" then
+		local Fishing = require(ReplicatedStorage.Shared.Config.Fishing)
+		local f = data and data.Fishing
+		local id = f and f.Rod
+		if type(id) == "string" and Fishing.Rods[id] and f.Rods and f.Rods[id] then
+			return id
+		end
+		for rid in f and f.Rods or {} do
+			if Fishing.Rods[rid] then
+				return rid
+			end
+		end
+		return "ReedRod"
+	end
+	return itemId
+end
+WeaponService.ToolModelId = toolModelId
+
+function attachModel(player: Player, itemId: string?): ()
 	local character = player.Character
 	if not character then
 		return
@@ -194,6 +224,7 @@ local function attachModel(player: Player, itemId: string?)
 	end
 	character:SetAttribute("Equipped", itemId or "")
 	character:SetAttribute("HoldStyle", nil)
+	character:SetAttribute("ToolModel", nil)
 	character:SetAttribute("ReloadAt", nil) -- switching weapons cancels the reload animation
 	if not itemId then
 		return
@@ -206,9 +237,16 @@ local function attachModel(player: Player, itemId: string?)
 	if not hand then
 		return
 	end
-	local model = ItemModels.Build(itemId)
+	local modelId = toolModelId(player, itemId)
+	local model = ItemModels.Build(modelId)
 	model.Name = "HeldItem"
 	model:SetAttribute("ItemId", itemId)
+	model:SetAttribute("ModelId", modelId)
+	if modelId ~= itemId then
+		character:SetAttribute("ToolModel", modelId) -- (PlayerPoseController carries this one)
+	else
+		character:SetAttribute("ToolModel", nil)
+	end
 	local handle = model.PrimaryPart :: BasePart
 	local style = model:GetAttribute("Hold") or "Gadget"
 	local hold = ItemModels.HoldOffsets[style]
@@ -976,8 +1014,17 @@ function WeaponService.Init()
 	end)
 	DataService.Replicated:Connect(function(player, path)
 		local top = string.match(path, "^[^%.]+")
-		if top == "Consumables" or top == "Gadgets" or top == "Weapons" then
+		if top == "Consumables" or top == "Gadgets" or top == "Weapons" or top == "Fishing" then
 			WeaponService.RefreshBars(player)
+		end
+		-- v114: a new pick / rod picked at the stand or hut: rebuild the held tool to match
+		if top == "Mining" or top == "Fishing" then
+			local held = getSession(player).ItemId
+			local c = player.Character
+			local cur = c and c:FindFirstChild("HeldItem")
+			if (held == "Pickaxe" or held == "FishingRod") and cur and cur:GetAttribute("ModelId") ~= toolModelId(player, held) then
+				attachModel(player, held)
+			end
 		end
 	end)
 	Net.OnServerEvent("UpgradeWeapon", 2, 3, function(player, weaponId)

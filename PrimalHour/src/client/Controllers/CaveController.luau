@@ -3,6 +3,7 @@
 -- looks where they look, and a faint glow around them so the tunnel near you is never pitch black.
 -- Client-side, so everyone sees everyone's lamps without any server work.
 
+local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -61,6 +62,55 @@ local function update()
 	end
 end
 
+-- v114: the floating hearts of Sunstone / Void Crystal nodes bob, spin and orbit (client-only,
+-- only near the camera). Everything turns around the node's Heart.
+type Float = { Part: BasePart, Center: Vector3, Offset: CFrame, Seed: number, Kind: string }
+local floats: { [BasePart]: Float } = {}
+
+local function addFloat(part: Instance)
+	if not part:IsA("BasePart") or floats[part] then
+		return
+	end
+	local model = part.Parent
+	local heart = model and model:FindFirstChild("Heart") :: BasePart?
+	local heartF = heart and floats[heart]
+	local center = if heartF then heartF.Center elseif heart then heart.Position else part.Position
+	floats[part] = {
+		Part = part,
+		Center = center,
+		Offset = CFrame.new(center):ToObjectSpace(part.CFrame),
+		Seed = (center.X * 0.37 + center.Z * 0.11) % 6.28,
+		Kind = part.Name,
+	}
+end
+
+local function animateFloats()
+	local cam = workspace.CurrentCamera
+	if not cam then
+		return
+	end
+	local camPos = cam.CFrame.Position
+	local t = os.clock()
+	local parts, cfs = {}, {}
+	for part, f in floats do
+		if not part.Parent then
+			floats[part] = nil
+		elseif (f.Center - camPos).Magnitude < 160 then
+			local bob = math.sin(t * 1.6 + f.Seed) * 0.35
+			local spin = t * (if f.Kind == "Shard" then 1.4 elseif f.Kind == "Halo" then -0.6 else 0.8) + f.Seed
+			local cf = CFrame.new(f.Center + Vector3.new(0, bob, 0)) * CFrame.Angles(0, spin, 0)
+			if f.Kind == "Halo" then
+				cf *= CFrame.Angles(math.sin(t * 0.9 + f.Seed) * 0.35, 0, 0)
+			end
+			table.insert(parts, part)
+			table.insert(cfs, cf * f.Offset)
+		end
+	end
+	if #parts > 0 then
+		workspace:BulkMoveTo(parts, cfs, Enum.BulkMoveMode.FireCFrameChanged)
+	end
+end
+
 function CaveController.Init()
 	local acc = 0
 	RunService.Heartbeat:Connect(function(dt)
@@ -70,6 +120,18 @@ function CaveController.Init()
 			update()
 		end
 	end)
+	-- hearts first so the other parts can find their centre
+	local tagged = CollectionService:GetTagged("OreFloat")
+	table.sort(tagged, function(a, b)
+		return (a.Name == "Heart") and b.Name ~= "Heart"
+	end)
+	for _, p in tagged do
+		addFloat(p)
+	end
+	CollectionService:GetInstanceAddedSignal("OreFloat"):Connect(function(p)
+		task.defer(addFloat, p)
+	end)
+	RunService.RenderStepped:Connect(animateFloats)
 end
 
 return CaveController

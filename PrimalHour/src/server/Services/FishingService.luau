@@ -204,6 +204,10 @@ actions.Cast = function(player: Player, data, pos)
 	if action ~= nil and action ~= "Fishing" then
 		return result(false, "You're busy.")
 	end
+	-- v114: you have to be holding your rod (utility bar)
+	if c:GetAttribute("Equipped") ~= "FishingRod" then
+		return result(false, "Take out your FISHING ROD first! It's on your utility bar.", { NeedTool = "FishingRod" })
+	end
 	local zone, surface = zoneAt(pos.X, pos.Z)
 	if not zone then
 		return result(false, "Cast into water (or lava)!")
@@ -464,6 +468,10 @@ local function tick()
 		end
 		if c:GetAttribute("Action") ~= "Fishing" then
 			stop(player)
+			continue
+		end
+		if c:GetAttribute("Equipped") ~= "FishingRod" then
+			stop(player, "You put your rod away, so you stopped fishing.")
 			continue
 		end
 		if (Vector3.new(root.Position.X, 0, root.Position.Z) - Vector3.new(s.Origin.X, 0, s.Origin.Z)).Magnitude > 7 then

@@ -92,6 +92,11 @@ local function rodDef()
 	return f.Rod and Fishing.Rods[f.Rod], f.Rod
 end
 
+local function holdingRod(): boolean
+	local c = player.Character
+	return c ~= nil and c:GetAttribute("Equipped") == "FishingRod"
+end
+
 local function say(text: string, color: Color3?, seconds: number?)
 	message.Text = text
 	message.TextColor3 = color or Color3.new(1, 1, 1)
@@ -317,6 +322,9 @@ end
 local function endReel()
 	ContextActionService:UnbindAction("PH_FishReel")
 	State.SetMouseFree("Fishing", false)
+	task.delay(0.15, function()
+		require(UI.Focus).Exit("Fishing")
+	end)
 	if reel then
 		reel.Conn:Disconnect()
 		if reel.TouchA then
@@ -359,6 +367,8 @@ end
 startReel = function(info)
 	state = "Reel"
 	State.SetMouseFree("Fishing", true)
+	-- v114: the reel takes the whole screen; everything else fades away until it's over
+	require(UI.Focus).Enter("Fishing", { PH_Fishing = true })
 	local zone = info.Zone or "Water"
 	-- v110: squashed so even the wildest fish stays winnable for younger players
 	local raw = math.clamp(tonumber(info.Difficulty) or 1, 0.5, 7)
@@ -625,6 +635,17 @@ local function cast()
 		say(`Your {rod.Name} would burn up! Lava needs a HEATPROOF rod (Obsidian Rod or better).`, Color3.fromRGB(255, 150, 90), 4)
 		return
 	end
+	-- v114: the rod has to be in your hands (utility bar). Tapping the pill takes it out.
+	if not holdingRod() then
+		busy = true
+		local slot = require(UI.Loadout).Equip("FishingRod", { Hold = true, Quiet = true })
+		busy = false
+		if slot then
+			sfx("UiClick", 1.1, 0.6)
+			say("Rod out! Now cast it (tap FISH, press B or click).", Color3.fromRGB(180, 230, 255), 3)
+		end
+		return
+	end
 	busy = true
 	local res = invoke("Cast", castTarget)
 	busy = false
@@ -686,6 +707,8 @@ local function refreshPill()
 				text, color = "NEED A ROD (FISHING HUT)", Color3.fromRGB(120, 110, 100)
 			elseif zone == "Lava" and not rod.Heatproof then
 				text, color = "NEED A HEATPROOF ROD", Color3.fromRGB(120, 110, 100)
+			elseif not holdingRod() then
+				text = if UserInputService.TouchEnabled and not UserInputService.KeyboardEnabled then "TAP: TAKE OUT ROD" else "TAKE OUT ROD  [B]"
 			else
 				text = if UserInputService.TouchEnabled and not UserInputService.KeyboardEnabled then "TAP TO FISH" else "FISH  [B]"
 			end
@@ -806,6 +829,12 @@ function FishingUI.Init()
 			return -- handled by the bound actions
 		end
 		task.spawn(cast)
+	end)
+	-- v114: holding the rod, click / tap casts (and reels back in while you wait)
+	State.Changed:Connect(function(key, id)
+		if key == "ToolUse" and id == "FishingRod" and state ~= "Reel" and state ~= "Bite" then
+			task.spawn(cast)
+		end
 	end)
 
 	Net.Get("FishingEvent").OnClientEvent:Connect(function(kind, data)

@@ -239,6 +239,10 @@ actions.Start = function(player: Player, data, model)
 	if model:GetAttribute("Depleted") then
 		return result(false, "This vein is mined out. It grows back soon.")
 	end
+	-- v114: you have to be holding your pickaxe (utility bar)
+	if c:GetAttribute("Equipped") ~= "Pickaxe" then
+		return result(false, "Take out your PICKAXE first! It's on your utility bar.", { NeedTool = "Pickaxe" })
+	end
 	local other = model:GetAttribute("BeingMined")
 	if other and other ~= player.UserId then
 		return result(false, "Someone is already mining this vein.")
@@ -267,7 +271,6 @@ actions.Start = function(player: Player, data, model)
 	}
 	sessions[player] = s
 	model:SetAttribute("BeingMined", player.UserId)
-	require(Services.WeaponService).EquipSlot(player, 0) -- put the gun away
 	c:SetAttribute("Action", "Mining")
 	c:SetAttribute("MineClick", true)
 	c:SetAttribute("MineOre", s.Ore)
@@ -300,6 +303,10 @@ actions.Strike = function(player: Player, data, arg)
 	local root = rootOf(player)
 	if not root or (root.Position - s.Model.PrimaryPart.Position).Magnitude > 18 then
 		endSession(player, "You walked away from the vein.")
+		return result(false, "")
+	end
+	if player.Character and player.Character:GetAttribute("Equipped") ~= "Pickaxe" then
+		endSession(player, "You put your pickaxe away.")
 		return result(false, "")
 	end
 	local quality = if arg.Quality == "Perfect" or arg.Quality == "Good" then arg.Quality else "Miss"
@@ -346,7 +353,7 @@ end
 
 -- The Pickaxe Stand ---------------------------------------------------------------------------------------
 
-local STAND_MSG = "Go to the Pickaxe Stand at the mouth of the Deep Mines (south side of the Magma Fields)."
+local STAND_MSG = "Go to a Pickaxe Stand. There is one at the mouth of every cave in the mountains around the map."
 
 local function atStand(player: Player): boolean
 	local root = rootOf(player)

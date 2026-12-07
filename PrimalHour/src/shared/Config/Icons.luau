@@ -76,6 +76,7 @@ local fishIndex = {}
 for i, id in FISH_ORDER do
 	fishIndex[id] = i - 1
 end
+fishIndex.FishingRod = fishIndex.ReedRod -- v114 the Fishing Rod tool (utility bar)
 
 -- Mining pictures (v113, tools/paint_mine_icons.py): ore materials, pickaxes, crystal weapons, ore kits, armour.
 Icons.MineSheet = "rbxassetid://95007103378846" -- 8x4 grid, 128px cells

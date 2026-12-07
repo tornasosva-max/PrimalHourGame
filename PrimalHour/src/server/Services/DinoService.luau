@@ -714,10 +714,10 @@ local function useAbilities(d: Dino, player: Player, dist: number)
 		if r then
 			face(d, r.Position)
 			d.Model:SetAttribute("AttackAt", now())
-			Net.Get("ItemFx"):FireAllClients("Spit", d.Root.Position, { To = r.Position })
+			Net.Get("ItemFx"):FireAllClients("Spit", d.Root.Position, { To = r.Position, Color = def.Spit.Color })
 			task.delay(0.4, function()
 				damagePlayer(d, player, def.Spit.Damage)
-				Net.Get("ItemFx"):FireClient(player, "Blind", r.Position, { Duration = def.Spit.Blind })
+				Net.Get("ItemFx"):FireClient(player, "Blind", r.Position, { Duration = def.Spit.Blind, Color = def.Spit.Color })
 			end)
 		end
 	end
@@ -768,6 +768,98 @@ local function useAbilities(d: Dino, player: Player, dist: number)
 				local r = charRoot(p)
 				if r and validTarget(p, d) and (r.Position - d.Root.Position).Magnitude < def.Stomp.Radius then
 					damagePlayer(d, p, def.Stomp.Damage)
+				end
+			end
+		end)
+	end
+	-- v114 cave abilities --------------------------------------------------------------------------
+	-- FireSpit: a lobbed magma glob; leaves a burning puddle where it lands (dodge it!).
+	if def.FireSpit and dist < def.FireSpit.Range and dist > def.AttackRange + 2 and not d.Scripted and special(d, "FireSpit", def.FireSpit.Cooldown) then
+		local r = charRoot(player)
+		if r and lineOfSight(d.Root.Position + Vector3.new(0, 2, 0), r.Position) then
+			local at = r.Position
+			face(d, at)
+			d.Model:SetAttribute("AbilityKind", "Spit")
+			d.Model:SetAttribute("AbilityDuration", 0.5)
+			d.Model:SetAttribute("AbilityAt", now())
+			Net.Get("ItemFx"):FireAllClients("Spit", d.Root.Position + Vector3.new(0, 1.5, 0), { To = at, Fire = true })
+			task.delay(0.45, function()
+				if not dinos[d.Model] or d.Dead then
+					return
+				end
+				local floorY = (caveGround(at.X, at.Z, at.Y) or groundY(at.X, at.Z))
+				local spot = Vector3.new(at.X, floorY, at.Z)
+				local radius = def.FireSpit.Radius or 5
+				Net.Get("ItemFx"):FireAllClients("BossPatch", spot, { Radius = radius, Duration = def.FireSpit.Burn or 3, Color = Color3.fromRGB(255, 110, 20) })
+				local r2 = charRoot(player)
+				if r2 and (flat(r2.Position) - flat(spot)).Magnitude < radius + 1.5 then
+					damagePlayer(d, player, def.FireSpit.Damage)
+				end
+				task.spawn(function()
+					local t = 0
+					while t < (def.FireSpit.Burn or 3) and dinos[d.Model] and not d.Dead do
+						task.wait(0.5)
+						t += 0.5
+						for _, p in Players:GetPlayers() do
+							local pr = charRoot(p)
+							if pr and validTarget(p, d) and (flat(pr.Position) - flat(spot)).Magnitude < radius and math.abs(pr.Position.Y - spot.Y) < 8 then
+								damagePlayer(d, p, def.FireSpit.Damage * 0.15)
+							end
+						end
+					end
+				end)
+			end)
+		end
+	end
+	-- Pounce: crouch, then leap onto the target in an arc.
+	if def.Pounce and dist > def.AttackRange + 3 and dist < def.Pounce.Range and not d.Scripted and special(d, "Pounce", def.Pounce.Cooldown) then
+		local r = charRoot(player)
+		if r and lineOfSight(d.Root.Position + Vector3.new(0, 2, 0), r.Position) then
+			face(d, r.Position)
+			d.Model:SetAttribute("AbilityKind", "Pounce")
+			d.Model:SetAttribute("AbilityDuration", 0.8)
+			d.Model:SetAttribute("AbilityAt", now())
+			d.Scripted = true
+			d.Align.MaxVelocity = 0.01
+			local from = d.Root.Position
+			local dir = flat(r.Position - from)
+			local to = r.Position - (if dir.Magnitude > 0.1 then dir.Unit * 3 else Vector3.zero)
+			task.spawn(function()
+				task.wait(0.3) -- crouch tell
+				local t0 = os.clock()
+				local dur = 0.45
+				while os.clock() - t0 < dur and dinos[d.Model] and not d.Dead do
+					local k = math.min(1, (os.clock() - t0) / dur)
+					local p = from:Lerp(to, k)
+					d.Align.Position = Vector3.new(p.X, hoverY(d, p.X, p.Z) + math.sin(k * math.pi) * 5, p.Z)
+					d.Align.MaxVelocity = 140
+					task.wait()
+				end
+				d.Scripted = false
+				local r2 = charRoot(player)
+				if r2 and dinos[d.Model] and not d.Dead and (r2.Position - d.Root.Position).Magnitude < def.AttackRange + 5 then
+					d.Model:SetAttribute("AttackStyle", "Swipe")
+					d.Model:SetAttribute("AttackAt", now())
+					damagePlayer(d, player, def.Pounce.Damage)
+				end
+			end)
+		end
+	end
+	-- Eruption: a lava stomp; the ground around it burns for a moment.
+	if def.Eruption and dist < def.Eruption.Radius and not d.Scripted and special(d, "Eruption", def.Eruption.Cooldown) then
+		d.Model:SetAttribute("StompAt", now())
+		task.delay(0.8, function()
+			if not dinos[d.Model] or d.Dead then
+				return
+			end
+			local feet = d.Root.Position - Vector3.new(0, d.Model:GetAttribute("HipHeight") or 0, 0)
+			EffectsService.ShakeAt(d.Root.Position, 1, def.Eruption.Radius * 3)
+			Net.Get("ItemFx"):FireAllClients("Stomp", feet, { Radius = def.Eruption.Radius, Fire = true })
+			Net.Get("ItemFx"):FireAllClients("BossPatch", feet, { Radius = def.Eruption.Radius * 0.7, Duration = 3, Color = Color3.fromRGB(255, 90, 20) })
+			for _, p in Players:GetPlayers() do
+				local r = charRoot(p)
+				if r and validTarget(p, d) and (r.Position - d.Root.Position).Magnitude < def.Eruption.Radius then
+					damagePlayer(d, p, def.Eruption.Damage)
 				end
 			end
 		end)
@@ -1795,8 +1887,30 @@ end
 
 -- v113 Deep Mines: cave dinos come out of the dark from spawn points out of sight. Gloomstalker packs
 -- anywhere past the first stretch, Crystalback Geodons only in the deeper half.
-local CAVE_SPECIES = { "Gloomstalker", "CrystalbackGeodon" }
+-- v114: every cave has its own dinos (Config.Mining.Caves[...].Dinos, with an optional MinDepth).
+local function caveSpecies(cave, depth: number): string?
+	local total = 0
+	for _, e in cave.Dinos do
+		if depth >= (e.MinDepth or 0) and Dinos[e.Id] then
+			total += e.Weight
+		end
+	end
+	local roll = rng:NextNumber() * total
+	for _, e in cave.Dinos do
+		if depth >= (e.MinDepth or 0) and Dinos[e.Id] then
+			roll -= e.Weight
+			if roll <= 0 then
+				return e.Id
+			end
+		end
+	end
+	return nil
+end
 local function spawnCaveNear(root: BasePart)
+	local cave = Mining.CaveAt(root.Position)
+	if not cave then
+		return
+	end
 	local near = 0
 	for _, d in dinos do
 		if d.Def.Cave and (d.Root.Position - root.Position).Magnitude < 320 then
@@ -1808,7 +1922,7 @@ local function spawnCaveNear(root: BasePart)
 	end
 	local options = {}
 	for _, p in CollectionService:GetTagged("CaveSpawn") do
-		if p:IsA("BasePart") then
+		if p:IsA("BasePart") and p:GetAttribute("Cave") == cave.Id then
 			local dist = (p.Position - root.Position).Magnitude
 			if dist > 60 and dist < 190 and not lineOfSight(root.Position, p.Position) then
 				table.insert(options, p)
@@ -1820,9 +1934,9 @@ local function spawnCaveNear(root: BasePart)
 	end
 	local sp = options[rng:NextInteger(1, #options)]
 	local depth = sp:GetAttribute("Depth") or 0
-	local species = if depth > 0.45 and rng:NextNumber() < 0.4 then CAVE_SPECIES[2] else CAVE_SPECIES[1]
-	local def = Dinos[species]
-	if not def then
+	local species = caveSpecies(cave, depth)
+	local def = species and Dinos[species]
+	if not species or not def then
 		return
 	end
 	local n = rng:NextInteger(def.GroupSize[1], def.GroupSize[2])

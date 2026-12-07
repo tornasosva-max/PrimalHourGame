@@ -1,14 +1,16 @@
--- CaveBuilder (v113, edit-time): the Deep Mines, a big maze carved into the south mountain of the
--- Magma Fields (Config.Mining.Cave).
+-- CaveBuilder (v114, edit-time): the caves of the valley (Config.Mining.Caves), one carved into the
+-- mountain wall of every biome. Each is its own maze with roomy tunnels, lots of loops and domed
+-- chambers, and its own look (moss, water, bones, rust, glowing roots, lava).
 --
---   CaveBuilder.Carve()        terrain: fills the mountain solid, carves the maze, the chambers and
---                              the ramp down from the Magma Fields. Run after TerrainBuilder.
---   CaveBuilder.Build(world)   parts: ore veins (tag "OreNode"), crystals, lanterns, timber, the
---                              Pickaxe Stand (tag "PickaxeStand") and the cave-dino spawn points.
+--   CaveBuilder.Carve()        terrain: fills the mountain solid, carves every maze, chamber and ramp.
+--                              Run after TerrainBuilder.
+--   CaveBuilder.Build(world)   parts: ore veins (tag "OreNode"), crystals and decor, a Pickaxe Stand at
+--                              every mouth (tag "PickaxeStand") and cave-dino spawn points ("CaveSpawn").
 --   CaveBuilder.BuildAll()     both.
 --
--- The maze is a seeded recursive-backtracker grid with a few loops braided in and big domed
--- chambers. Ore rarity follows the walking distance from the entrance (Mining.DepthBands).
+-- The maze is a seeded recursive-backtracker grid, then heavily braided (most dead ends opened up
+-- and extra walls knocked through) so it's a web of loops, not one long path. Ore rarity follows the
+-- walking distance from the entrance (the cave's Bands).
 
 local CollectionService = game:GetService("CollectionService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -21,14 +23,9 @@ local Kit = require(script.Parent.Kit)
 
 local CaveBuilder = {}
 
-local C = Mining.Cave
-local COLS = math.floor((C.Max.X - C.Min.X) / C.Cell)
-local ROWS = math.floor((C.Max.Y - C.Min.Y) / C.Cell)
-local W, H = C.Width, C.Height
+local CELL, W, H = Mining.Cell, Mining.Width, Mining.Height
 
 local Air = Enum.Material.Air
-local WALL = Enum.Material.Limestone
-local FLOOR = Enum.Material.Cobblestone
 local VEIN = Enum.Material.Glacier
 
 local FONT = Font.new("rbxasset://fonts/families/FredokaOne.json", Enum.FontWeight.Bold)
@@ -36,8 +33,20 @@ local WOOD = Color3.fromRGB(105, 72, 45)
 local WOOD_DARK = Color3.fromRGB(70, 48, 32)
 local IRON = Color3.fromRGB(70, 72, 78)
 local LAMP = Color3.fromRGB(255, 180, 90)
+local BONE = Color3.fromRGB(225, 215, 195)
 
--- Maze ------------------------------------------------------------------------------------------------
+-- the look of each cave: terrain wall / floor materials, decor theme
+local THEMES = {
+	MossyHollow = { Wall = Enum.Material.Limestone, Floor = Enum.Material.LeafyGrass, Decor = "Moss" },
+	DrownedGrotto = { Wall = Enum.Material.Slate, Floor = Enum.Material.Cobblestone, Decor = "Water" },
+	BonepitCaverns = { Wall = Enum.Material.Limestone, Floor = Enum.Material.Ground, Decor = "Bones" },
+	RustVaults = { Wall = Enum.Material.Sandstone, Floor = Enum.Material.Ground, Decor = "Rust" },
+	GlowrootCaverns = { Wall = Enum.Material.Slate, Floor = Enum.Material.Mud, Decor = "Roots" },
+	MagmaDepths = { Wall = Enum.Material.Basalt, Floor = Enum.Material.Cobblestone, Decor = "Lava" },
+}
+
+local DIRS = { { 1, 0 }, { -1, 0 }, { 0, 1 }, { 0, -1 } }
+local OFFS = { { 0, 0 }, { 1, 0 }, { 0, 1 }, { 1, 1 } }
 
 local function cellKey(i: number, j: number): number
 	return j * 100 + i
@@ -48,24 +57,53 @@ local function edgeKey(a: number, b: number): number
 	end
 	return a * 10000 + b
 end
-local function cellPos(i: number, j: number): Vector3
-	return Vector3.new(C.Min.X + (i - 0.5) * C.Cell, C.Floor, C.Max.Y - (j - 0.5) * C.Cell)
-end
-local DIRS = { { 1, 0 }, { -1, 0 }, { 0, 1 }, { 0, -1 } }
 
-local entranceI = math.floor((C.Entrance.X - C.Min.X) / C.Cell) + 1
+-- Per-cave context -------------------------------------------------------------------------------------
 
--- Returns { Edges = set, Depth = {[key]=0..1}, Chambers = { {i, j, center, radius, deepest} } }
-local mazeCache = nil
-function CaveBuilder.Maze()
-	if mazeCache then
-		return mazeCache
+type Ctx = {
+	Cave: any,
+	Cols: number,
+	Rows: number,
+	EntranceI: number,
+	Theme: any,
+	Maze: any?,
+}
+
+local contexts: { [string]: Ctx } = {}
+local function ctxOf(cave): Ctx
+	local k = contexts[cave.Id]
+	if k then
+		return k
 	end
-	local rng = Random.new(C.Seed)
+	k = {
+		Cave = cave,
+		Cols = cave.Cols,
+		Rows = cave.Rows,
+		EntranceI = math.floor(cave.Cols / 2) + 1,
+		Theme = THEMES[cave.Id] or THEMES.BonepitCaverns,
+	}
+	contexts[cave.Id] = k
+	return k
+end
+
+local function cellPos(K: Ctx, i: number, j: number): Vector3
+	local c = K.Cave
+	return c.Base + c.Right * ((i - 0.5) * CELL - c.HalfW) + c.InDir * ((j - 0.5) * CELL)
+end
+
+-- The maze ---------------------------------------------------------------------------------------------
+
+local function maze(K: Ctx)
+	if K.Maze then
+		return K.Maze
+	end
+	local COLS, ROWS = K.Cols, K.Rows
+	local cave = K.Cave
+	local rng = Random.new(cave.Seed)
 	local edges: { [number]: boolean } = {}
 	local visited = {}
-	local stack = { { entranceI, 1 } }
-	visited[cellKey(entranceI, 1)] = true
+	local stack = { { K.EntranceI, 1 } }
+	visited[cellKey(K.EntranceI, 1)] = true
 	local lastDir = nil
 	while #stack > 0 do
 		local top = stack[#stack]
@@ -74,7 +112,6 @@ function CaveBuilder.Maze()
 			local ni, nj = top[1] + v[1], top[2] + v[2]
 			if ni >= 1 and ni <= COLS and nj >= 1 and nj <= ROWS and not visited[cellKey(ni, nj)] then
 				table.insert(options, d)
-				-- longer straight runs read better as tunnels
 				if d == lastDir then
 					table.insert(options, d)
 				end
@@ -92,6 +129,9 @@ function CaveBuilder.Maze()
 			lastDir = d
 		end
 	end
+	local function inside(i, j)
+		return i >= 1 and i <= COLS and j >= 1 and j <= ROWS
+	end
 	local function degree(i, j)
 		local n = 0
 		for _, v in DIRS do
@@ -101,14 +141,14 @@ function CaveBuilder.Maze()
 		end
 		return n
 	end
-	-- braid: open up some dead ends into loops (a maze you can get lost in, not a single path)
+	-- braid hard (v114): most dead ends open into a loop...
 	for j = 1, ROWS do
 		for i = 1, COLS do
-			if degree(i, j) == 1 and rng:NextNumber() < 0.28 and not (i == entranceI and j == 1) then
+			if degree(i, j) == 1 and rng:NextNumber() < 0.7 and not (i == K.EntranceI and j == 1) then
 				local options = {}
 				for _, v in DIRS do
 					local ni, nj = i + v[1], j + v[2]
-					if ni >= 1 and ni <= COLS and nj >= 1 and nj <= ROWS and not edges[edgeKey(cellKey(i, j), cellKey(ni, nj))] then
+					if inside(ni, nj) and not edges[edgeKey(cellKey(i, j), cellKey(ni, nj))] then
 						table.insert(options, { ni, nj })
 					end
 				end
@@ -119,9 +159,20 @@ function CaveBuilder.Maze()
 			end
 		end
 	end
+	-- ...and extra walls are knocked through all over, so there are many ways round
+	for j = 1, ROWS do
+		for i = 1, COLS do
+			for _, v in { { 1, 0 }, { 0, 1 } } do
+				local ni, nj = i + v[1], j + v[2]
+				if inside(ni, nj) and rng:NextNumber() < 0.13 then
+					edges[edgeKey(cellKey(i, j), cellKey(ni, nj))] = true
+				end
+			end
+		end
+	end
 	local function bfs()
-		local dist = { [cellKey(entranceI, 1)] = 0 }
-		local queue = { { entranceI, 1 } }
+		local dist = { [cellKey(K.EntranceI, 1)] = 0 }
+		local queue = { { K.EntranceI, 1 } }
 		local head, maxD = 1, 1
 		while head <= #queue do
 			local c = queue[head]
@@ -140,26 +191,27 @@ function CaveBuilder.Maze()
 		return dist, maxD
 	end
 	local dist, maxD = bfs()
-	-- chambers: 2x2 blocks of cells opened into a domed hall at set depths
+	-- chambers: 2x2 blocks of cells opened into a domed hall, spread over the depths
 	local chambers = {}
 	local taken = {}
-	for n, target in { 0.32, 0.55, 0.72, 0.86, 1.0 } do
+	local count = cave.Chambers or 3
+	for n = 1, count do
+		local target = if n == count then 1 else 0.25 + 0.6 * (n - 1) / math.max(1, count - 1)
 		local best, bestScore = nil, math.huge
-		for j = 1, ROWS - 1 do
+		for j = 2, ROWS - 1 do
 			for i = 1, COLS - 1 do
 				local free = true
-				for _, o in { { 0, 0 }, { 1, 0 }, { 0, 1 }, { 1, 1 } } do
+				for _, o in OFFS do
 					if taken[cellKey(i + o[1], j + o[2])] then
 						free = false
 					end
 				end
-				-- keep chambers apart
 				for _, ch in chambers do
 					if math.abs(ch.I - i) < 4 and math.abs(ch.J - j) < 4 then
 						free = false
 					end
 				end
-				if free and j > 1 then
+				if free then
 					local f = (dist[cellKey(i, j)] or 0) / maxD
 					local score = math.abs(f - target) + rng:NextNumber() * 0.03
 					if score < bestScore then
@@ -170,20 +222,19 @@ function CaveBuilder.Maze()
 		end
 		if best then
 			local i, j = best[1], best[2]
-			for _, o in { { 0, 0 }, { 1, 0 }, { 0, 1 }, { 1, 1 } } do
+			for _, o in OFFS do
 				taken[cellKey(i + o[1], j + o[2])] = true
 			end
 			edges[edgeKey(cellKey(i, j), cellKey(i + 1, j))] = true
 			edges[edgeKey(cellKey(i, j + 1), cellKey(i + 1, j + 1))] = true
 			edges[edgeKey(cellKey(i, j), cellKey(i, j + 1))] = true
 			edges[edgeKey(cellKey(i + 1, j), cellKey(i + 1, j + 1))] = true
-			local center = (cellPos(i, j) + cellPos(i + 1, j + 1)) / 2
-			table.insert(chambers, { I = i, J = j, Center = center, Radius = if n == 5 then 36 else 28 + rng:NextNumber() * 4, Deepest = n == 5, Index = n })
+			local center = (cellPos(K, i, j) + cellPos(K, i + 1, j + 1)) / 2
+			local deepest = n == count
+			table.insert(chambers, { I = i, J = j, Center = center, Radius = if deepest then 44 else 36 + rng:NextNumber() * 4, Deepest = deepest, Index = n })
 		end
 	end
 	dist, maxD = bfs()
-	-- depth = rank by walking distance (0 = nearest the entrance, 1 = the furthest cell), so each
-	-- band of Mining.DepthBands covers that share of the maze
 	local order = {}
 	for k in dist do
 		table.insert(order, k)
@@ -200,34 +251,38 @@ function CaveBuilder.Maze()
 	end
 	local chamberOf = {}
 	for _, ch in chambers do
-		for _, o in { { 0, 0 }, { 1, 0 }, { 0, 1 }, { 1, 1 } } do
+		for _, o in OFFS do
 			chamberOf[cellKey(ch.I + o[1], ch.J + o[2])] = ch
 		end
 	end
-	mazeCache = { Edges = edges, Depth = depth, Chambers = chambers, ChamberOf = chamberOf }
-	return mazeCache
+	K.Maze = { Edges = edges, Depth = depth, Chambers = chambers, ChamberOf = chamberOf }
+	return K.Maze
 end
 
-local function isOpen(i, j, ni, nj): boolean
-	return CaveBuilder.Maze().Edges[edgeKey(cellKey(i, j), cellKey(ni, nj))] == true
+local function isOpen(K: Ctx, i, j, ni, nj): boolean
+	return maze(K).Edges[edgeKey(cellKey(i, j), cellKey(ni, nj))] == true
 end
 
--- Ramp from the Magma Fields down to the entrance cell -------------------------------------------------
-
-local RAMP_TOP = Vector3.new(C.Entrance.X, 0, C.Entrance.Z)
-local RAMP_BOTTOM_Z = C.Max.Y - 12
-local function rampPoint(t: number): Vector3
-	local z = RAMP_TOP.Z + (RAMP_BOTTOM_Z - RAMP_TOP.Z) * t
-	local x = C.Entrance.X + math.sin(t * math.pi) * 9
-	local top = C.Entrance.Y + 0.5
-	local y = top + (C.Floor - top) * (t * t * (3 - 2 * t))
-	return Vector3.new(x, y, z)
+-- world direction of a grid step (columns run along Right, rows along In)
+local function stepDir(K: Ctx, v): Vector3
+	return K.Cave.Right * v[1] + K.Cave.InDir * v[2]
 end
 
--- Where the ramp goes under the rock (the mine mouth)
-local function mouthT(): number
+-- The ramp from the valley floor down to the entrance cell ---------------------------------------------
+
+local function rampPoint(K: Ctx, t: number): Vector3
+	local c = K.Cave
+	local a = c.Entrance
+	local b = cellPos(K, K.EntranceI, 1) - c.InDir * (CELL * 0.4)
+	local p = a:Lerp(b, t) + c.Right * (math.sin(t * math.pi) * 8)
+	local top = a.Y + 0.5
+	local y = top + (c.Floor - top) * (t * t * (3 - 2 * t))
+	return Vector3.new(p.X, y, p.Z)
+end
+
+local function mouthT(K: Ctx): number
 	for t = 0, 1, 0.01 do
-		local p = rampPoint(t)
+		local p = rampPoint(K, t)
 		if WorldShape.Height(p.X, p.Z) > p.Y + H - 1 then
 			return t
 		end
@@ -239,118 +294,154 @@ end
 
 function CaveBuilder.ApplyColors()
 	local terrain = workspace.Terrain
-	terrain:SetMaterialColor(WALL, Color3.fromRGB(64, 58, 70))
-	terrain:SetMaterialColor(FLOOR, Color3.fromRGB(84, 76, 78))
+	terrain:SetMaterialColor(Enum.Material.Limestone, Color3.fromRGB(64, 58, 70))
+	terrain:SetMaterialColor(Enum.Material.Cobblestone, Color3.fromRGB(84, 76, 78))
 	terrain:SetMaterialColor(VEIN, Color3.fromRGB(110, 70, 170))
 end
 
-function CaveBuilder.Carve()
+local function carveCave(K: Ctx)
 	local terrain = workspace.Terrain
-	CaveBuilder.ApplyColors()
-	local maze = CaveBuilder.Maze()
-	-- 1. the mountain is a hollow shell in the voxel build: fill it solid under the whole mine area
-	local x0, x1 = C.Min.X - 32, C.Max.X + 32
-	local z0, z1 = C.Min.Y - 40, C.Entrance.Z + 16
+	local cave = K.Cave
+	local WALL, FLOOR = K.Theme.Wall, K.Theme.Floor
+	local m = maze(K)
+	-- 1. fill the mountain solid under the whole cave (+ the ramp)
+	local corners = {
+		cave.Base + cave.Right * (cave.HalfW + 48) + cave.InDir * (cave.Depth + 48),
+		cave.Base - cave.Right * (cave.HalfW + 48) + cave.InDir * (cave.Depth + 48),
+		cave.Base + cave.Right * (cave.HalfW + 48) - cave.InDir * (cave.Start + 16),
+		cave.Base - cave.Right * (cave.HalfW + 48) - cave.InDir * (cave.Start + 16),
+	}
+	local x0, x1, z0, z1 = math.huge, -math.huge, math.huge, -math.huge
+	for _, p in corners do
+		x0, x1 = math.min(x0, p.X), math.max(x1, p.X)
+		z0, z1 = math.min(z0, p.Z), math.max(z1, p.Z)
+	end
 	local S = 8
+	local bottom = cave.Floor - 24
 	for x = x0, x1, S do
 		for z = z0, z1, S do
 			local h = math.min(WorldShape.Height(x, z), WorldShape.Height(x + S, z), WorldShape.Height(x, z + S), WorldShape.Height(x + S, z + S))
-			local top = math.min(h - 4, 150)
-			local bottom = C.Floor - 24
+			local top = math.min(h - 4, 160)
 			if top > bottom then
 				terrain:FillBlock(CFrame.new(x + S / 2, (top + bottom) / 2, z + S / 2), Vector3.new(S, top - bottom, S), WALL)
 			end
 		end
 		task.wait()
 	end
-	-- 2. corridors: every cell, and every open passage between two cells
-	local rng = Random.new(C.Seed + 1)
-	for j = 1, ROWS do
-		for i = 1, COLS do
-			local p = cellPos(i, j)
+	-- 2. corridors: every cell, every open passage between two cells
+	local rng = Random.new(cave.Seed + 1)
+	for j = 1, K.Rows do
+		for i = 1, K.Cols do
+			local p = cellPos(K, i, j)
 			terrain:FillBlock(CFrame.new(p + Vector3.new(0, H / 2, 0)), Vector3.new(W, H, W), Air)
 			for _, v in { { 1, 0 }, { 0, 1 } } do
-				if isOpen(i, j, i + v[1], j + v[2]) then
-					local q = cellPos(i + v[1], j + v[2])
+				if isOpen(K, i, j, i + v[1], j + v[2]) then
+					local q = cellPos(K, i + v[1], j + v[2])
+					local d = q - p
 					local mid = (p + q) / 2 + Vector3.new(0, H / 2, 0)
-					local size = if v[1] ~= 0 then Vector3.new(C.Cell + W, H, W) else Vector3.new(W, H, C.Cell + W)
+					local size = if math.abs(d.X) > 1 then Vector3.new(CELL + W, H, W) else Vector3.new(W, H, CELL + W)
 					terrain:FillBlock(CFrame.new(mid), size, Air)
-					-- round the tunnel out a little
-					terrain:FillBall(mid + Vector3.new(rng:NextNumber(-2, 2), H * 0.2, rng:NextNumber(-2, 2)), W * 0.62, Air)
+					terrain:FillBall(mid + Vector3.new(rng:NextNumber(-2, 2), H * 0.22, rng:NextNumber(-2, 2)), W * 0.62, Air)
 				end
 			end
-			-- lumpy ceilings
-			terrain:FillBall(p + Vector3.new(rng:NextNumber(-3, 3), H * 0.55 + rng:NextNumber(-1, 3), rng:NextNumber(-3, 3)), W * 0.7, Air)
+			-- lumpy, rounded ceilings and wider "rooms" where corridors cross
+			terrain:FillBall(p + Vector3.new(rng:NextNumber(-3, 3), H * 0.55 + rng:NextNumber(-1, 3), rng:NextNumber(-3, 3)), W * 0.75, Air)
 		end
 		task.wait()
 	end
 	-- 3. domed chambers with a flat floor
-	for _, ch in maze.Chambers do
+	for _, ch in m.Chambers do
 		local r = ch.Radius
-		terrain:FillBall(ch.Center + Vector3.new(0, r * 0.62, 0), r, Air)
+		terrain:FillBall(ch.Center + Vector3.new(0, r * 0.6, 0), r, Air)
 		terrain:FillCylinder(CFrame.new(ch.Center - Vector3.new(0, 10, 0)), 20, r + 2, WALL)
 		task.wait()
 	end
-	-- 4. the ramp down from the Magma Fields
+	-- 4. the ramp down from the valley
 	local steps = 60
 	for s = 0, steps do
 		local t = s / steps
-		local p = rampPoint(t)
-		local q = rampPoint(math.min(1, t + 1 / steps))
+		local p = rampPoint(K, t)
+		local q = rampPoint(K, math.min(1, t + 1 / steps))
 		local dir = Vector3.new(q.X - p.X, 0, q.Z - p.Z)
-		local cf = CFrame.lookAt(p, p + (if dir.Magnitude > 0.01 then dir else Vector3.new(0, 0, -1)))
+		local cf = CFrame.lookAt(p, p + (if dir.Magnitude > 0.01 then dir else cave.InDir))
 		terrain:FillBlock(cf * CFrame.new(0, H / 2 + 1, 0), Vector3.new(W + 2, H + 2, 6), Air)
 		terrain:FillBlock(cf * CFrame.new(0, -2, 0), Vector3.new(W + 2, 4, 6), FLOOR)
 	end
-	-- a wide, tall mouth where the ramp goes into the cliff (reads as a cave from far away)
-	local mt = mouthT()
-	local mp = rampPoint(mt)
+	local mt = mouthT(K)
+	local mp = rampPoint(K, mt)
 	for k = 0, 3 do
-		local p = rampPoint(math.min(1, mt + k * 0.035))
-		terrain:FillBall(p + Vector3.new(0, 12 - k * 1.5, -2), 13 - k * 1.5, Air)
+		local p = rampPoint(K, math.min(1, mt + k * 0.035))
+		terrain:FillBall(p + Vector3.new(0, 14 - k * 1.5, 0) - cave.InDir * 2, 15 - k * 1.5, Air)
 	end
-	terrain:FillBlock(CFrame.new(mp - Vector3.new(0, 2, 0)), Vector3.new(W + 8, 4, 16), FLOOR)
+	terrain:FillBlock(CFrame.lookAt(mp, mp + cave.InDir) * CFrame.new(0, -2, 0), Vector3.new(W + 8, 4, 16), FLOOR)
 	task.wait()
-	-- 5. floors, stalactites and crystal veins
-	for j = 1, ROWS do
-		for i = 1, COLS do
-			local p = cellPos(i, j)
+	-- 5. floors, stalactites, crystal veins, theme touches
+	for j = 1, K.Rows do
+		for i = 1, K.Cols do
+			local p = cellPos(K, i, j)
 			terrain:FillBlock(CFrame.new(p - Vector3.new(0, 1.5, 0)), Vector3.new(W + 4, 3, W + 4), FLOOR)
 			for _, v in { { 1, 0 }, { 0, 1 } } do
-				if isOpen(i, j, i + v[1], j + v[2]) then
-					local q = cellPos(i + v[1], j + v[2])
-					local size = if v[1] ~= 0 then Vector3.new(C.Cell, 3, W + 4) else Vector3.new(W + 4, 3, C.Cell)
+				if isOpen(K, i, j, i + v[1], j + v[2]) then
+					local q = cellPos(K, i + v[1], j + v[2])
+					local d = q - p
+					local size = if math.abs(d.X) > 1 then Vector3.new(CELL, 3, W + 4) else Vector3.new(W + 4, 3, CELL)
 					terrain:FillBlock(CFrame.new((p + q) / 2 - Vector3.new(0, 1.5, 0)), size, FLOOR)
 				end
 			end
-			local depth = maze.Depth[cellKey(i, j)] or 0
-			-- stalactites hanging from the ceiling
-			if rng:NextNumber() < 0.55 then
-				local top = p + Vector3.new(rng:NextNumber(-5, 5), H + 1, rng:NextNumber(-5, 5))
-				local len = rng:NextInteger(3, 5)
+			local depth = m.Depth[cellKey(i, j)] or 0
+			if rng:NextNumber() < 0.5 then
+				local top = p + Vector3.new(rng:NextNumber(-6, 6), H + 1, rng:NextNumber(-6, 6))
+				local len = rng:NextInteger(3, 6)
 				for k = 0, len do
-					terrain:FillBall(top - Vector3.new(0, k * 2, 0), 2.6 * (1 - k / (len + 1)) + 0.6, WALL)
+					terrain:FillBall(top - Vector3.new(0, k * 2.2, 0), 2.8 * (1 - k / (len + 1)) + 0.6, WALL)
 				end
 			end
-			-- deep tunnels get glowing crystal veins in the walls
-			if depth > 0.55 and rng:NextNumber() < 0.35 then
+			if depth > 0.45 and rng:NextNumber() < 0.35 then
 				local v = DIRS[rng:NextInteger(1, 4)]
-				local wall = p + Vector3.new(v[1] * (W / 2 + 1.5), rng:NextNumber(4, H - 4), v[2] * (W / 2 + 1.5))
-				terrain:FillBall(wall, 3.4, VEIN)
+				local wall = p + stepDir(K, v) * (W / 2 + 1.5) + Vector3.new(0, rng:NextNumber(4, H - 5), 0)
+				terrain:FillBall(wall, 3.6, VEIN)
+			end
+			-- Magma Depths: glowing lava cracks along the floor edges
+			if K.Theme.Decor == "Lava" and rng:NextNumber() < 0.5 then
+				local v = DIRS[rng:NextInteger(1, 4)]
+				if not isOpen(K, i, j, i + v[1], j + v[2]) then
+					local side = stepDir(K, v)
+					local along = Vector3.new(side.Z, 0, -side.X)
+					for k = -2, 2 do
+						terrain:FillBall(p + side * (W / 2 - 1.5) + along * (k * 2.2 + rng:NextNumber(-0.6, 0.6)) - Vector3.new(0, 0.6, 0), 1.5, Enum.Material.CrackedLava)
+					end
+				end
 			end
 		end
 		task.wait()
 	end
-	-- chamber stalagmites round the edges
-	for _, ch in maze.Chambers do
-		for k = 1, 7 do
-			local a = k / 7 * math.pi * 2 + rng:NextNumber(-0.3, 0.3)
-			local base = ch.Center + Vector3.new(math.cos(a), 0, math.sin(a)) * (ch.Radius - 6)
-			local len = rng:NextInteger(3, 6)
+	-- chambers: stalagmites; water pools in the Drowned Grotto
+	for _, ch in m.Chambers do
+		for k = 1, 8 do
+			local a = k / 8 * math.pi * 2 + rng:NextNumber(-0.3, 0.3)
+			local base = ch.Center + Vector3.new(math.cos(a), 0, math.sin(a)) * (ch.Radius - 7)
+			local len = rng:NextInteger(3, 7)
 			for s = 0, len do
-				terrain:FillBall(base + Vector3.new(0, s * 2.2, 0), 3 * (1 - s / (len + 1)) + 0.5, WALL)
+				terrain:FillBall(base + Vector3.new(0, s * 2.2, 0), 3.2 * (1 - s / (len + 1)) + 0.5, WALL)
 			end
 		end
+		if K.Theme.Decor == "Water" then
+			terrain:FillCylinder(CFrame.new(ch.Center + Vector3.new(ch.Radius * 0.35, -1.2, 0)), 2.4, ch.Radius * 0.4, Air)
+			terrain:FillCylinder(CFrame.new(ch.Center + Vector3.new(ch.Radius * 0.35, -1.6, 0)), 1.6, ch.Radius * 0.4, Enum.Material.Water)
+		elseif K.Theme.Decor == "Lava" then
+			terrain:FillCylinder(CFrame.new(ch.Center + Vector3.new(-ch.Radius * 0.4, -0.9, ch.Radius * 0.2)), 2, ch.Radius * 0.26, Enum.Material.CrackedLava)
+		end
+	end
+end
+
+function CaveBuilder.Carve()
+	CaveBuilder.ApplyColors()
+	-- the v113 Deep Mines sat a little lower and further west: fill what's left of it back in
+	local terrain = workspace.Terrain
+	terrain:FillBlock(CFrame.new(0, 18, -1260), Vector3.new(960, 40, 360), Enum.Material.Basalt)
+	task.wait()
+	for _, cave in Mining.Caves do
+		carveCave(ctxOf(cave))
 	end
 end
 
@@ -380,6 +471,21 @@ local function light(p: BasePart, range: number, brightness: number, color: Colo
 	l.Shadows = false
 	l.Parent = p
 	return l
+end
+
+local function sparkles(p: BasePart, color: Color3, rate: number, size: number?)
+	local e = Instance.new("ParticleEmitter")
+	e.Name = "Glint"
+	e.Texture = "rbxasset://textures/particles/sparkles_main.dds"
+	e.Color = ColorSequence.new(color)
+	e.LightEmission = 1
+	e.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0), NumberSequenceKeypoint.new(0.3, size or 0.45), NumberSequenceKeypoint.new(1, 0) })
+	e.Lifetime = NumberRange.new(0.6, 1.4)
+	e.Rate = rate
+	e.Speed = NumberRange.new(0.2, 1)
+	e.SpreadAngle = Vector2.new(180, 180)
+	e.Parent = p
+	return e
 end
 
 local function bigSign(p: BasePart, face: Enum.NormalId, text: string, fg: Color3, bg: Color3, stroke: Color3)
@@ -414,8 +520,8 @@ local function bigSign(p: BasePart, face: Enum.NormalId, text: string, fg: Color
 	ts.Parent = label
 end
 
--- A pointed crystal standing on `base`, pointing along `dir`. Returns the body.
-local function crystal(parent: Instance, base: Vector3, dir: Vector3, length: number, width: number, color: Color3, material: Enum.Material, spin: number, tag: string?): BasePart
+-- a frame standing on `base` with +Y pointing along `dir`
+local function frameAlong(base: Vector3, dir: Vector3, spin: number): CFrame
 	dir = dir.Unit
 	local right = dir:Cross(Vector3.new(0.3, 0, 1).Unit)
 	if right.Magnitude < 0.1 then
@@ -423,15 +529,35 @@ local function crystal(parent: Instance, base: Vector3, dir: Vector3, length: nu
 	end
 	right = right.Unit
 	local back = right:Cross(dir).Unit
-	local frame = CFrame.fromMatrix(base, right, dir, back) * CFrame.Angles(0, spin, 0)
-	local body = deco(parent, frame * CFrame.new(0, length * 0.36, 0), Vector3.new(width, length * 0.72, width), color, material, { Reflectance = if material == Enum.Material.Glass then 0.15 else 0 })
-	-- two wedges back to back make the pointed tip
-	local tipH = length * 0.32
-	local tipCf = frame * CFrame.new(0, length * 0.72 + tipH / 2 - 0.02, 0)
-	local t1 = deco(parent, tipCf * CFrame.new(0, 0, -width / 4), Vector3.new(width, tipH, width / 2), color, material, { ClassName = "WedgePart" })
-	local t2 = deco(parent, tipCf * CFrame.new(0, 0, width / 4) * CFrame.Angles(0, math.pi, 0), Vector3.new(width, tipH, width / 2), color, material, { ClassName = "WedgePart" })
+	return CFrame.fromMatrix(base, right, dir, back) * CFrame.Angles(0, spin, 0)
+end
+
+-- A cut gem: a glassy eight-sided prism with a glowing core and a pointed tip. Returns the body.
+local function gem(parent: Instance, base: Vector3, dir: Vector3, length: number, width: number, color: Color3, glow: Color3?, spin: number, tag: string?, opts: { Octo: boolean?, Mat: Enum.Material? }?): BasePart
+	local o = opts or {}
+	local mat = o.Mat or Enum.Material.Glass
+	local frame = frameAlong(base, dir, spin)
+	local bodyH = length * 0.7
+	local glass = { Transparency = if mat == Enum.Material.Glass then 0.22 else 0, Reflectance = if mat == Enum.Material.Glass then 0.12 else 0 }
+	local parts = {}
+	local body = deco(parent, frame * CFrame.new(0, bodyH / 2, 0), Vector3.new(width, bodyH, width), color, mat, table.clone(glass))
+	table.insert(parts, body)
+	if o.Octo then
+		table.insert(parts, deco(parent, frame * CFrame.new(0, bodyH / 2, 0) * CFrame.Angles(0, math.rad(45), 0), Vector3.new(width * 0.98, bodyH * 0.98, width * 0.98), color, mat, table.clone(glass)))
+	end
+	if glow then
+		table.insert(parts, deco(parent, frame * CFrame.new(0, bodyH * 0.48, 0), Vector3.new(width * 0.42, bodyH * 0.86, width * 0.42), glow, Enum.Material.Neon))
+	end
+	-- the tip: two crossed roofs = a four-sided point
+	local tipH = length * 0.3
+	local tipCf = frame * CFrame.new(0, bodyH + tipH / 2 - 0.02, 0)
+	for _, rot in { 0, math.pi / 2 } do
+		local r = tipCf * CFrame.Angles(0, rot, 0)
+		table.insert(parts, deco(parent, r * CFrame.new(0, 0, -width / 4), Vector3.new(width, tipH, width / 2), color, mat, { ClassName = "WedgePart", Transparency = glass.Transparency, Reflectance = glass.Reflectance }))
+		table.insert(parts, deco(parent, r * CFrame.new(0, 0, width / 4) * CFrame.Angles(0, math.pi, 0), Vector3.new(width, tipH, width / 2), color, mat, { ClassName = "WedgePart", Transparency = glass.Transparency, Reflectance = glass.Reflectance }))
+	end
 	if tag then
-		for _, p in { body, t1, t2 } do
+		for _, p in parts do
 			CollectionService:AddTag(p, tag)
 		end
 	end
@@ -439,65 +565,166 @@ local function crystal(parent: Instance, base: Vector3, dir: Vector3, length: nu
 end
 
 -- Ore veins ---------------------------------------------------------------------------------------------
+-- v114: every ore looks like its own thing, big and shiny, so it's worth walking over to:
+--   Ironstone  a rusty boulder studded with metal nuggets and glowing orange seams
+--   Jade       smooth green jade pebbles bulging out of a mossy rock, a few small points
+--   Sapphire   a fan of tall blue crystal spires with icy cores
+--   Amethyst   a cracked-open geode: a rock shell full of purple points
+--   Sunstone   golden crystals around a floating little sun with a halo
+--   Voidcrystal obsidian spikes with pink veins round a hovering void orb and floating shards
 
-local function oreNode(parent: Instance, oreId: string, ground: Vector3, normal: Vector3, rng: Random, index: number)
+local function rock(m: Model, cf: CFrame, s: number, color: Color3, rng: Random)
+	return part(m, cf * CFrame.Angles(rng:NextNumber(0, 6), rng:NextNumber(0, 6), rng:NextNumber(0, 6)), Vector3.new(s, s * rng:NextNumber(0.7, 0.95), s * rng:NextNumber(0.8, 1.1)), color, Enum.Material.Slate, { Name = "Rock" })
+end
+
+local function seam(m: Model, cf: CFrame, len: number, color: Color3)
+	local p = deco(m, cf, Vector3.new(0.22, len, 0.22), color, Enum.Material.Neon, { Name = "Seam" })
+	CollectionService:AddTag(p, "OreCrystal")
+	return p
+end
+
+local function oreNode(parent: Instance, oreId: string, ground: Vector3, normal: Vector3, rng: Random, index: number, caveId: string)
 	local ore = Mining.Ores[oreId]
 	local tier = table.find(Mining.OreOrder, oreId) or 1
+	-- v114: sit on the real (smoothed) terrain floor, not the cell's nominal height, so veins never
+	-- sink into the floor or hide in the grass
+	do
+		local params = RaycastParams.new()
+		params.FilterType = Enum.RaycastFilterType.Include
+		params.FilterDescendantsInstances = { workspace.Terrain }
+		local probe = ground + Vector3.new(normal.X, 0, normal.Z).Unit * 2
+		local hit = workspace:Raycast(probe + Vector3.new(0, 8, 0), Vector3.new(0, -16, 0), params)
+		if hit then
+			ground = Vector3.new(ground.X, hit.Position.Y - 0.2, ground.Z)
+		end
+	end
 	local m = Kit.Model(`Ore_{oreId}_{index}`, parent)
 	m:SetAttribute("NodeType", "Ore")
 	m:SetAttribute("OreId", oreId)
 	m:SetAttribute("Tier", tier)
 	m:SetAttribute("Ground", ground)
+	m:SetAttribute("Cave", caveId)
 	local flat = Vector3.new(normal.X, 0, normal.Z).Unit
 	local F = CFrame.lookAt(ground, ground + flat) -- -Z points out of the wall into the tunnel
-	local base = part(m, F * CFrame.new(0, 1.2, -1.5), Vector3.new(2, 2, 2), ore.Rock, Enum.Material.Slate, { Name = "Base", Transparency = 1, CanCollide = false, CanQuery = false })
+	local base = part(m, F * CFrame.new(0, 1.4, -1.6), Vector3.new(2, 2, 2), ore.Rock, Enum.Material.Slate, { Name = "Base", Transparency = 1, CanCollide = false, CanQuery = false })
 	m.PrimaryPart = base
-	-- the rock mound it grows out of, pushed into the wall
+	local out = F.LookVector
+	local up = Vector3.yAxis
+	local center = F * CFrame.new(0, 1.8, -0.6)
+	local glints = nil
+	-- loose pebbles round the foot of every vein
 	for k = 1, 4 do
-		local s = rng:NextNumber(2.6, 4.2) * (1 + tier * 0.06)
-		part(m, F * CFrame.new(rng:NextNumber(-1.8, 1.8), s * 0.25, rng:NextNumber(0, 1.6)) * CFrame.Angles(rng:NextNumber(0, 6), rng:NextNumber(0, 6), rng:NextNumber(0, 6)), Vector3.new(s, s * 0.8, s), ore.Rock, Enum.Material.Slate, { Name = "Rock" })
+		local s = rng:NextNumber(0.5, 1.1)
+		deco(m, F * CFrame.new(rng:NextNumber(-3, 3), s * 0.3, rng:NextNumber(-3.2, -1)) * CFrame.Angles(rng:NextNumber(0, 6), rng:NextNumber(0, 6), 0), Vector3.new(s, s * 0.7, s), if k % 2 == 0 then ore.Rock else ore.Color:Lerp(ore.Rock, 0.5), Enum.Material.Slate)
 	end
-	local center = F * CFrame.new(0, 1.6, -0.4)
-	local out = F.LookVector -- (out of the wall, into the tunnel)
 	if oreId == "Ironstone" then
-		-- rusty metal nuggets studding the rock
-		for k = 1, 9 do
-			local p = center * CFrame.new(rng:NextNumber(-2, 2), rng:NextNumber(-1, 1.6), rng:NextNumber(-0.8, 0.8))
+		for k = 1, 4 do
+			local s = rng:NextNumber(3.2, 4.6)
+			rock(m, F * CFrame.new(rng:NextNumber(-2, 2), s * 0.3, rng:NextNumber(-0.5, 1.6)), s, ore.Rock:Lerp(Color3.fromRGB(120, 80, 60), 0.25), rng)
+		end
+		for k = 1, 10 do
+			local p = center * CFrame.new(rng:NextNumber(-2.2, 2.2), rng:NextNumber(-1.2, 1.8), rng:NextNumber(-1.1, 0.2))
 			local s = rng:NextNumber(0.7, 1.4)
-			local nug = deco(m, p * CFrame.Angles(rng:NextNumber(0, 6), rng:NextNumber(0, 6), 0), Vector3.new(s, s * 0.8, s), if k % 3 == 0 then ore.Glow else ore.Color, if k % 3 == 0 then Enum.Material.Neon else Enum.Material.CorrodedMetal, { Name = "Nugget" })
+			local nug = deco(m, p * CFrame.Angles(rng:NextNumber(0, 6), rng:NextNumber(0, 6), 0), Vector3.new(s, s * 0.75, s), if k % 3 == 0 then Color3.fromRGB(205, 210, 215) else ore.Color, if k % 3 == 0 then Enum.Material.Metal else Enum.Material.CorrodedMetal, { Name = "Nugget", Reflectance = if k % 3 == 0 then 0.25 else 0 })
 			CollectionService:AddTag(nug, "OreCrystal")
 		end
-		light(base, 9, 0.6, ore.Glow)
+		for k = 1, 3 do
+			seam(m, center * CFrame.new(rng:NextNumber(-1.6, 1.6), rng:NextNumber(-0.6, 1), -1.15) * CFrame.Angles(0, 0, rng:NextNumber(-1, 1)), rng:NextNumber(1.6, 2.6), ore.Glow)
+		end
+		light(base, 11, 0.8, ore.Glow)
+		glints = sparkles(base, Color3.fromRGB(255, 230, 200), 1.5)
+	elseif oreId == "Jade" then
+		for k = 1, 3 do
+			local s = rng:NextNumber(3, 4.2)
+			rock(m, F * CFrame.new(rng:NextNumber(-1.8, 1.8), s * 0.3, rng:NextNumber(0, 1.6)), s, ore.Rock, rng)
+		end
+		for k = 1, 6 do
+			local s = rng:NextNumber(1, 1.9)
+			local p = center * CFrame.new(rng:NextNumber(-2, 2), rng:NextNumber(-1, 1.5), rng:NextNumber(-1.2, 0))
+			local lump = deco(m, p, Vector3.new(s, s * 0.85, s), ore.Color, Enum.Material.Glass, { Shape = Enum.PartType.Ball, Name = "Jade", Transparency = 0.15, Reflectance = 0.1 })
+			CollectionService:AddTag(lump, "OreCrystal")
+			local core = deco(m, p, Vector3.one * s * 0.45, ore.Glow, Enum.Material.Neon, { Shape = Enum.PartType.Ball })
+			CollectionService:AddTag(core, "OreCrystal")
+		end
+		for k = 1, 3 do
+			gem(m, center.Position + out * 0.3 + Vector3.new(rng:NextNumber(-1.5, 1.5), 0.5, rng:NextNumber(-1, 1)), (out * 0.5 + up + Vector3.new(rng:NextNumber(-0.4, 0.4), 0, rng:NextNumber(-0.4, 0.4))).Unit, rng:NextNumber(1.8, 2.6), 0.6, ore.Color, ore.Glow, rng:NextNumber(0, 6), "OreCrystal")
+		end
+		light(base, 12, 0.9, ore.Glow)
+		glints = sparkles(base, ore.Glow, 2)
+	elseif oreId == "Amethyst" then
+		-- a cracked-open geode: a cup of rock with the open side facing the tunnel
+		local gc = F * CFrame.new(0, 2.2, -0.4)
+		for k = 0, 7 do
+			local a = k / 8 * math.pi * 2
+			local cf = gc * CFrame.Angles(0, 0, a) * CFrame.new(0, 2.4, 0.4) * CFrame.Angles(math.rad(-25), 0, 0)
+			part(m, cf, Vector3.new(2.6, 1.3, 2.6), ore.Rock, Enum.Material.Slate, { Name = "Shell" })
+		end
+		part(m, gc * CFrame.new(0, 0, 1.3), Vector3.new(5, 5, 1.2), ore.Rock, Enum.Material.Slate, { Name = "Back" })
+		deco(m, gc * CFrame.new(0, 0, 0.6), Vector3.new(4.2, 4.2, 0.3), ore.Color:Lerp(Color3.new(1, 1, 1), 0.15), Enum.Material.Neon, { Name = "Lining" })
+		for k = 1, 9 do
+			local a = rng:NextNumber(0, math.pi * 2)
+			local r = rng:NextNumber(0.4, 1.8)
+			local at = (gc * CFrame.new(math.cos(a) * r, math.sin(a) * r, 0.4)).Position
+			local dir = (out * 1.2 + (at - gc.Position) * 0.6).Unit
+			gem(m, at, dir, rng:NextNumber(1.3, 2.4), rng:NextNumber(0.45, 0.7), ore.Color, if k % 3 == 1 then ore.Glow else nil, rng:NextNumber(0, 6), "OreCrystal")
+		end
+		local lining = m:FindFirstChild("Lining") :: BasePart
+		CollectionService:AddTag(lining, "OreCrystal")
+		light(lining, 14, 1.3, ore.Glow)
+		glints = sparkles(base, ore.Glow, 3)
 	else
-		local count = 4 + math.min(tier, 4)
-		local size = 0.85 + tier * 0.22
+		-- crystal clusters (Sapphire, Sunstone, Voidcrystal)
+		local void = oreId == "Voidcrystal"
+		local sun = oreId == "Sunstone"
+		local rockColor = if void then Color3.fromRGB(30, 22, 38) else ore.Rock
+		for k = 1, 4 do
+			local s = rng:NextNumber(2.6, 4) * (1 + tier * 0.05)
+			rock(m, F * CFrame.new(rng:NextNumber(-1.8, 1.8), s * 0.25, rng:NextNumber(0, 1.6)), s, rockColor, rng)
+		end
+		local count = 5 + math.min(tier - 2, 3)
+		local size = 0.9 + tier * 0.2
 		for k = 1, count do
 			local a = (k / count) * math.pi * 2 + rng:NextNumber(-0.4, 0.4)
-			local spread = Vector3.new(math.cos(a), 0, math.sin(a)) * rng:NextNumber(0.25, 0.7)
-			local dir = (out * 0.55 + Vector3.yAxis * 0.9 + spread).Unit
-			local L = size * rng:NextNumber(1.8, 3.4)
-			local Wd = size * rng:NextNumber(0.45, 0.7)
-			local mat = if k == 1 then Enum.Material.Neon else Enum.Material.Glass
-			local col = if oreId == "Voidcrystal" and k > 1 then Color3.fromRGB(45, 20, 60) else ore.Color
-			crystal(m, center.Position + spread * 1.6 + out * 0.4, dir, L, Wd, col, mat, rng:NextNumber(0, 6), "OreCrystal")
+			local spread = Vector3.new(math.cos(a), 0, math.sin(a)) * rng:NextNumber(0.25, 0.75)
+			local dir = (out * 0.55 + up * 0.95 + spread).Unit
+			local col = if void and k % 2 == 0 then Color3.fromRGB(40, 22, 55) else ore.Color
+			gem(m, center.Position + spread * 1.6 + out * 0.4 - Vector3.new(0, 0.6, 0), dir, size * rng:NextNumber(1.8, 3.2), size * rng:NextNumber(0.5, 0.7), col, if k % 2 == 1 then ore.Glow else nil, rng:NextNumber(0, 6), "OreCrystal")
 		end
-		-- a big central crystal
-		local main = crystal(m, center.Position + out * 0.6, (out * 0.35 + Vector3.yAxis).Unit, size * 4.2, size * 0.95, ore.Color, Enum.Material.Glass, rng:NextNumber(0, 6), "OreCrystal")
-		light(main, 9 + tier * 2, 0.9 + tier * 0.15, ore.Glow)
-		if oreId == "Sunstone" or oreId == "Voidcrystal" then
-			local heart = deco(m, center * CFrame.new(0, 0.6, -0.8), Vector3.one * (1.4 + tier * 0.1), ore.Glow, Enum.Material.Neon, { Shape = Enum.PartType.Ball, Name = "Heart" })
+		local main = gem(m, center.Position + out * 0.6 - Vector3.new(0, 0.6, 0), (out * 0.3 + up).Unit, size * 4.4, size * 1.05, ore.Color, ore.Glow, rng:NextNumber(0, 6), "OreCrystal", { Octo = true })
+		light(main, 11 + tier * 2, 1 + tier * 0.15, ore.Glow)
+		glints = sparkles(base, ore.Glow, 1.5 + tier * 0.6, 0.55)
+		if void then
+			for k = 1, 3 do
+				seam(m, center * CFrame.new(rng:NextNumber(-1.8, 1.8), rng:NextNumber(-1.2, 0.2), -0.8) * CFrame.Angles(0, 0, rng:NextNumber(-1.2, 1.2)), rng:NextNumber(1.4, 2.4), ore.Glow)
+			end
+		end
+		if sun or void then
+			-- a floating heart above the cluster (it bobs and turns: CaveController)
+			local hp = center * CFrame.new(0, 3.6 + tier * 0.2, -1.4)
+			local heart = deco(m, hp, Vector3.one * (1.3 + tier * 0.1), if void then Color3.fromRGB(35, 10, 45) else ore.Glow, if void then Enum.Material.Glass else Enum.Material.Neon, { Shape = Enum.PartType.Ball, Name = "Heart", Transparency = if void then 0.1 else 0 })
 			CollectionService:AddTag(heart, "OreCrystal")
-			local sparkle = Instance.new("ParticleEmitter")
-			sparkle.Texture = "rbxasset://textures/particles/sparkles_main.dds"
-			sparkle.Color = ColorSequence.new(ore.Glow)
-			sparkle.LightEmission = 1
-			sparkle.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.5), NumberSequenceKeypoint.new(1, 0) })
-			sparkle.Lifetime = NumberRange.new(1, 2)
-			sparkle.Rate = 6
-			sparkle.Speed = NumberRange.new(1, 2.5)
-			sparkle.SpreadAngle = Vector2.new(180, 180)
-			sparkle.Parent = heart
+			CollectionService:AddTag(heart, "OreFloat")
+			local inner = deco(m, hp, Vector3.one * (0.7 + tier * 0.05), ore.Glow, Enum.Material.Neon, { Shape = Enum.PartType.Ball, Name = "HeartCore" })
+			CollectionService:AddTag(inner, "OreCrystal")
+			CollectionService:AddTag(inner, "OreFloat")
+			-- a thin glowing halo round it
+			local halo = deco(m, hp * CFrame.Angles(0, 0, math.rad(90)), Vector3.new(0.08, 3.2, 3.2), ore.Glow, Enum.Material.Neon, { Shape = Enum.PartType.Cylinder, Name = "Halo", Transparency = 0.45 })
+			CollectionService:AddTag(halo, "OreCrystal")
+			CollectionService:AddTag(halo, "OreFloat")
+			sparkles(heart, ore.Glow, 8, 0.6)
+			light(heart, 16, 1.6, ore.Glow)
+			if void then
+				for k = 1, 4 do
+					local a = k / 4 * math.pi * 2
+					local sh = deco(m, hp * CFrame.new(math.cos(a) * 2.2, math.sin(a * 2) * 0.4, math.sin(a) * 2.2) * CFrame.Angles(a, a * 2, 0), Vector3.new(0.35, 0.9, 0.35), ore.Color, Enum.Material.Neon, { Name = "Shard" })
+					CollectionService:AddTag(sh, "OreCrystal")
+					CollectionService:AddTag(sh, "OreFloat")
+				end
+			end
 		end
+	end
+	if glints then
+		glints:SetAttribute("BaseRate", glints.Rate)
 	end
 	for _, d in m:GetDescendants() do
 		if d:IsA("BasePart") then
@@ -509,15 +736,15 @@ local function oreNode(parent: Instance, oreId: string, ground: Vector3, normal:
 	prompt.ActionText = "Mine"
 	prompt.ObjectText = ore.Name
 	prompt.HoldDuration = 0
-	prompt.MaxActivationDistance = 11
+	prompt.MaxActivationDistance = 12
 	prompt.RequiresLineOfSight = false
 	prompt.Parent = base
 	CollectionService:AddTag(m, "OreNode")
 	return m
 end
 
-local function pickOre(depth: number, rng: Random): string
-	for _, band in Mining.DepthBands do
+local function pickOre(bands, depth: number, rng: Random): string
+	for _, band in bands do
 		if depth <= band.Upto then
 			local total = 0
 			for _, w in band.Ores do
@@ -538,8 +765,8 @@ local function pickOre(depth: number, rng: Random): string
 	return "Ironstone"
 end
 
-local function bandColor(depth: number): Color3
-	for _, band in Mining.DepthBands do
+local function bandColor(K: Ctx, depth: number): Color3
+	for _, band in K.Cave.Bands do
 		if depth <= band.Upto then
 			local best, bw = "Ironstone", -1
 			for id, w in band.Ores do
@@ -547,39 +774,36 @@ local function bandColor(depth: number): Color3
 					best, bw = id, w
 				end
 			end
-			return Mining.Ores[best].Glow
+			return Mining.Ores[best].Glow:Lerp(K.Cave.Crystal, 0.4)
 		end
 	end
-	return Color3.fromRGB(200, 120, 255)
+	return K.Cave.Crystal
 end
 
--- Timber + lanterns ----------------------------------------------------------------------------------
+-- Timber, lanterns, carts -------------------------------------------------------------------------------
 
 local function lantern(parent: Instance, cf: CFrame, bright: number?)
 	deco(parent, cf * CFrame.new(0, 0.9, 0), Vector3.new(0.12, 1.4, 0.12), IRON, Enum.Material.Metal)
 	local box = deco(parent, cf, Vector3.new(1, 1.2, 1), IRON, Enum.Material.Metal, { Transparency = 0.2 })
 	local glow = deco(parent, cf, Vector3.new(0.7, 0.85, 0.7), LAMP, Enum.Material.Neon)
 	deco(parent, cf * CFrame.new(0, 0.72, 0), Vector3.new(1.3, 0.25, 1.3), IRON, Enum.Material.Metal)
-	light(glow, 24, bright or 1.3, LAMP)
+	light(glow, 26, bright or 1.3, LAMP)
 	return box
 end
 
--- A timber support frame across a tunnel. F: centre on the floor, -Z along the tunnel.
 local function support(parent: Instance, F: CFrame, width: number, height: number, withLamp: boolean)
 	local m = Kit.Model("Support", parent)
 	for _, s in { -1, 1 } do
-		part(m, F * CFrame.new(s * (width / 2 - 0.6), height / 2, 0) * CFrame.Angles(0, 0, s * 0.04), Vector3.new(1.1, height, 1.1), WOOD, Enum.Material.Wood)
-		-- angled brace
-		deco(m, F * CFrame.new(s * (width / 2 - 2.2), height - 1.9, 0) * CFrame.Angles(0, 0, s * math.rad(45)), Vector3.new(0.6, 3.6, 0.6), WOOD_DARK, Enum.Material.Wood)
+		part(m, F * CFrame.new(s * (width / 2 - 0.6), height / 2, 0) * CFrame.Angles(0, 0, s * 0.04), Vector3.new(1.2, height, 1.2), WOOD, Enum.Material.Wood)
+		deco(m, F * CFrame.new(s * (width / 2 - 2.4), height - 2.1, 0) * CFrame.Angles(0, 0, s * math.rad(45)), Vector3.new(0.6, 4, 0.6), WOOD_DARK, Enum.Material.Wood)
 	end
-	part(m, F * CFrame.new(0, height + 0.5, 0), Vector3.new(width, 1.1, 1.2), WOOD, Enum.Material.Wood)
+	part(m, F * CFrame.new(0, height + 0.55, 0), Vector3.new(width, 1.2, 1.3), WOOD, Enum.Material.Wood)
 	if withLamp then
 		lantern(m, F * CFrame.new(width * 0.18, height - 1.6, 0))
 	end
 	return m
 end
 
--- Mine rails along the ramp (two rails + sleepers between points a and b on the floor)
 local function rails(parent: Instance, a: Vector3, b: Vector3)
 	local dir = b - a
 	local F = CFrame.lookAt(a, b)
@@ -607,9 +831,69 @@ local function cart(parent: Instance, cf: CFrame, oreColor: Color3)
 	end
 end
 
--- The Pickaxe Stand -------------------------------------------------------------------------------------
+-- Theme decor -------------------------------------------------------------------------------------------
 
-local STAND_POS = Vector2.new(C.Entrance.X + 34, C.Entrance.Z + 6)
+local function mushrooms(parent: Instance, base: Vector3, rng: Random, glow: Color3, big: boolean?)
+	for n = 1, 3 do
+		local h = rng:NextNumber(0.8, 2) * (if big then 2.2 else 1)
+		local q = base + Vector3.new(rng:NextNumber(-1.4, 1.4), 0, rng:NextNumber(-1.4, 1.4))
+		deco(parent, CFrame.new(q + Vector3.new(0, h / 2, 0)), Vector3.new(0.3, h, 0.3) * (if big then 1.8 else 1), Color3.fromRGB(220, 215, 200), Enum.Material.SmoothPlastic)
+		local cap = deco(parent, CFrame.new(q + Vector3.new(0, h, 0)), Vector3.new(1.3, 0.6, 1.3) * rng:NextNumber(0.8, 1.3) * (if big then 2 else 1), glow, Enum.Material.Neon, { Shape = Enum.PartType.Ball })
+		if n == 1 then
+			light(cap, if big then 16 else 10, 0.7, glow)
+		end
+	end
+end
+
+local function bones(parent: Instance, at: Vector3, rng: Random, yaw: number)
+	local F = CFrame.new(at) * CFrame.Angles(0, yaw, 0)
+	-- a skull and a ribcage half sunk in the floor
+	deco(parent, F * CFrame.new(0, 1, 0) * CFrame.Angles(0.2, 0, 0.15), Vector3.new(2.4, 1.8, 3.4), BONE, Enum.Material.Limestone)
+	deco(parent, F * CFrame.new(0, 0.5, -2.2), Vector3.new(1.6, 0.8, 1.8), BONE, Enum.Material.Limestone)
+	for r = 1, 5 do
+		local z = 3 + r * 1.2
+		for _, s in { -1, 1 } do
+			deco(parent, F * CFrame.new(s * 1.2, 1.2, z) * CFrame.Angles(0, 0, s * math.rad(35)), Vector3.new(0.4, 3.2 - r * 0.2, 0.4), BONE, Enum.Material.Limestone)
+		end
+	end
+	deco(parent, F * CFrame.new(0, 0.3, 6), Vector3.new(0.6, 0.6, 8), BONE, Enum.Material.Limestone)
+end
+
+local function tarPuddle(parent: Instance, at: Vector3, r: number)
+	local p = deco(parent, CFrame.new(at + Vector3.new(0, 0.08, 0)) * CFrame.Angles(0, 0, math.rad(90)), Vector3.new(0.12, r * 2, r * 2), Color3.fromRGB(18, 14, 16), Enum.Material.Glass, { Shape = Enum.PartType.Cylinder, Reflectance = 0.25 })
+	return p
+end
+
+local function lavaPool(parent: Instance, at: Vector3, r: number)
+	local p = deco(parent, CFrame.new(at + Vector3.new(0, 0.12, 0)) * CFrame.Angles(0, 0, math.rad(90)), Vector3.new(0.14, r * 2, r * 2), Color3.fromRGB(255, 110, 30), Enum.Material.Neon, { Shape = Enum.PartType.Cylinder })
+	light(p, r * 4 + 8, 1.4, Color3.fromRGB(255, 120, 50))
+	local e = Instance.new("ParticleEmitter")
+	e.Texture = "rbxasset://textures/particles/sparkles_main.dds"
+	e.Color = ColorSequence.new(Color3.fromRGB(255, 150, 60))
+	e.LightEmission = 1
+	e.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.3), NumberSequenceKeypoint.new(1, 0) })
+	e.Lifetime = NumberRange.new(1, 2)
+	e.Rate = 4
+	e.Speed = NumberRange.new(2, 4)
+	e.SpreadAngle = Vector2.new(20, 20)
+	e.EmissionDirection = Enum.NormalId.Right
+	e.Parent = p
+	return p
+end
+
+local function hangingRoots(parent: Instance, top: Vector3, rng: Random, glow: Color3)
+	for n = 1, 4 do
+		local len = rng:NextNumber(3, 7)
+		local q = top + Vector3.new(rng:NextNumber(-2.5, 2.5), 0, rng:NextNumber(-2.5, 2.5))
+		deco(parent, CFrame.new(q - Vector3.new(0, len / 2, 0)) * CFrame.Angles(rng:NextNumber(-0.15, 0.15), 0, rng:NextNumber(-0.15, 0.15)), Vector3.new(0.25, len, 0.25), Color3.fromRGB(70, 90, 60), Enum.Material.Wood)
+		local bulb = deco(parent, CFrame.new(q - Vector3.new(0, len, 0)), Vector3.one * 0.6, glow, Enum.Material.Neon, { Shape = Enum.PartType.Ball })
+		if n == 1 then
+			light(bulb, 12, 0.7, glow)
+		end
+	end
+end
+
+-- The Pickaxe Stand (one at every cave mouth) ------------------------------------------------------------
 
 local function item(parent: Instance, id: string, cf: CFrame, scale: number?)
 	local ok, model = pcall(ItemModels.Build, id)
@@ -633,8 +917,15 @@ local function item(parent: Instance, id: string, cf: CFrame, scale: number?)
 	model.Parent = parent
 end
 
-local function buildStand(parent: Instance)
-	local gx, gz = STAND_POS.X, STAND_POS.Y
+local function standPos(K: Ctx): Vector3
+	local c = K.Cave
+	return c.Entrance + c.Right * 34 - c.InDir * 6
+end
+
+local function buildStand(K: Ctx, parent: Instance)
+	local c = K.Cave
+	local sp = standPos(K)
+	local gx, gz = sp.X, sp.Z
 	local top = -math.huge
 	for x = -10, 10, 2.5 do
 		for z = -8, 8, 2.5 do
@@ -642,13 +933,13 @@ local function buildStand(parent: Instance)
 		end
 	end
 	local floorY = top + 0.6
-	-- faces the Magma Fields (north, +Z) and the ramp a little
-	local F = CFrame.lookAt(Vector3.new(gx, floorY, gz), Vector3.new(gx - 6, floorY, gz + 20))
+	-- faces out into the valley (and a little toward the ramp)
+	local face = Vector3.new(gx, floorY, gz) - c.InDir * 20 - c.Right * 6
+	local F = CFrame.lookAt(Vector3.new(gx, floorY, gz), face)
 	local m = Kit.Model("PickaxeStand", parent)
-	-- stone platform reaching down into the ground
+	m:SetAttribute("Cave", c.Id)
 	part(m, F * CFrame.new(0, -1.6, 1), Vector3.new(20, 3.2, 15), Color3.fromRGB(70, 62, 60), Enum.Material.Slate)
 	part(m, F * CFrame.new(0, -0.05, 1), Vector3.new(19, 0.3, 14), Color3.fromRGB(120, 92, 60), Enum.Material.WoodPlanks)
-	-- back wall of logs + posts
 	for k = 0, 6 do
 		part(m, F * CFrame.new(0, 0.7 + k * 1.35, 7.6) * CFrame.Angles(0, 0, math.rad(90)), Vector3.new(1.3, 18, 1.3), if k % 2 == 0 then WOOD else WOOD_DARK, Enum.Material.Wood, { Shape = Enum.PartType.Cylinder })
 	end
@@ -657,14 +948,12 @@ local function buildStand(parent: Instance)
 			part(m, F * CFrame.new(x, 5.2, z), Vector3.new(1.2, 10.4, 1.2), WOOD_DARK, Enum.Material.Wood)
 		end
 	end
-	-- striped slanted roof
 	local ang = math.rad(14)
 	for k = 0, 6 do
 		local x = -9.6 + 1.4 + k * 2.8
 		part(m, F * CFrame.new(x, 11.3, 1.2) * CFrame.Angles(ang, 0, 0), Vector3.new(2.8, 0.5, 15.2), if k % 2 == 0 then Color3.fromRGB(210, 120, 40) else Color3.fromRGB(70, 50, 40), Enum.Material.Fabric)
 	end
 	part(m, F * CFrame.new(0, 10.5, -5.6), Vector3.new(19.6, 0.8, 0.8), WOOD_DARK, Enum.Material.Wood)
-	-- counter with the prompt
 	local counter = part(m, F * CFrame.new(0, 1.8, -3.4), Vector3.new(12, 3.6, 2), WOOD, Enum.Material.WoodPlanks)
 	counter.Name = "Counter"
 	part(m, F * CFrame.new(0, 3.75, -3.4), Vector3.new(12.6, 0.3, 2.6), Color3.fromRGB(150, 110, 70), Enum.Material.Wood)
@@ -683,19 +972,15 @@ local function buildStand(parent: Instance)
 	prompt.RequiresLineOfSight = false
 	prompt.UIOffset = Vector2.new(0, 40)
 	prompt.Parent = counter
-	-- every pickaxe on the back wall
-	-- every pickaxe on the back wall, two rows of three, heads crossed sideways like on a rack
 	for i, id in Mining.PickaxeOrder do
 		local col = (i - 1) % 3
 		local row = math.floor((i - 1) / 3)
 		local x = -4.6 + col * 4.6
 		local y = 8.2 - row * 4.6
-		-- (shifted so the middle of the pick sits on the hook)
 		item(m, id, F * CFrame.new(x, y, 6.7) * CFrame.Angles(math.rad(90), 0, 0) * CFrame.Angles(0, 0, math.rad(90)) * CFrame.new(0, 0, 1.4), 1)
 		local pick = Mining.Pickaxes[id]
 		deco(m, F * CFrame.new(x, y - 2.5, 6.9), Vector3.new(2.6, 0.4, 0.12), pick.Glow or pick.Head, if pick.Glow then Enum.Material.Neon else Enum.Material.SmoothPlastic)
 	end
-	-- forge: stone hearth with glowing coals, and an anvil
 	local hearth = F * CFrame.new(-6.4, 0, 3.6)
 	part(m, hearth * CFrame.new(0, 1.3, 0), Vector3.new(4, 2.6, 3.4), Color3.fromRGB(80, 74, 72), Enum.Material.Cobblestone)
 	local coals = deco(m, hearth * CFrame.new(0, 2.65, 0), Vector3.new(3.2, 0.3, 2.6), Color3.fromRGB(255, 110, 30), Enum.Material.Neon)
@@ -706,12 +991,11 @@ local function buildStand(parent: Instance)
 	fire.Color = Color3.fromRGB(255, 120, 40)
 	fire.SecondaryColor = Color3.fromRGB(255, 220, 90)
 	fire.Parent = coals
-	part(m, hearth * CFrame.new(0, 5.2, 1.2), Vector3.new(1.6, 6, 1.6), Color3.fromRGB(70, 64, 62), Enum.Material.Cobblestone) -- chimney
+	part(m, hearth * CFrame.new(0, 5.2, 1.2), Vector3.new(1.6, 6, 1.6), Color3.fromRGB(70, 64, 62), Enum.Material.Cobblestone)
 	local anvil = F * CFrame.new(-2, 0, 3.2)
 	part(m, anvil * CFrame.new(0, 0.8, 0), Vector3.new(1.4, 1.6, 1.4), WOOD_DARK, Enum.Material.Wood)
 	part(m, anvil * CFrame.new(0, 1.9, 0), Vector3.new(1.2, 0.6, 2.6), IRON, Enum.Material.Metal)
 	part(m, anvil * CFrame.new(0, 2.05, -1.6), Vector3.new(0.7, 0.35, 0.8), IRON, Enum.Material.Metal, { ClassName = "WedgePart" })
-	-- crates of ore at the front corners
 	local rng = Random.new(77)
 	for n, spot in { { 7.6, -6.2 }, { -9.4, -6.6 }, { 10.2, -2.6 } } do
 		local cf = F * CFrame.new(spot[1], 1.1, spot[2]) * CFrame.Angles(0, rng:NextNumber(-0.4, 0.4), 0)
@@ -721,19 +1005,17 @@ local function buildStand(parent: Instance)
 			deco(m, cf * CFrame.new((k % 2 - 0.5) * 0.9, 1.25, (math.floor(k / 2) % 2 - 0.5) * 0.9) * CFrame.Angles(k, k * 1.7, 0), Vector3.one * 0.85, ore.Color, if k == 1 then Enum.Material.Neon else Enum.Material.Glass)
 		end
 	end
-	-- lanterns
 	lantern(m, F * CFrame.new(-8.8, 8.6, -6.2))
 	lantern(m, F * CFrame.new(8.8, 8.6, -6.2))
-	-- a tall sign post toward the camp
 	local post = F * CFrame.new(-11.5, 0, -8)
 	part(m, post * CFrame.new(0, 4, 0), Vector3.new(0.8, 8, 0.8), WOOD_DARK, Enum.Material.Wood)
-	local sign = part(m, post * CFrame.new(0, 7.2, 0) * CFrame.Angles(0, math.rad(20), 0), Vector3.new(7, 2.2, 0.4), Color3.fromRGB(40, 30, 26), Enum.Material.Wood)
-	bigSign(sign, Enum.NormalId.Back, "DEEP MINES ↓", Color3.fromRGB(200, 140, 255), Color3.fromRGB(40, 30, 26), Color3.fromRGB(20, 12, 8))
-	bigSign(sign, Enum.NormalId.Front, "DEEP MINES ↓", Color3.fromRGB(200, 140, 255), Color3.fromRGB(40, 30, 26), Color3.fromRGB(20, 12, 8))
+	local sign = part(m, post * CFrame.new(0, 7.2, 0) * CFrame.Angles(0, math.rad(20), 0), Vector3.new(8, 2.2, 0.4), Color3.fromRGB(40, 30, 26), Enum.Material.Wood)
+	bigSign(sign, Enum.NormalId.Back, c.Name .. " ↓", c.Crystal, Color3.fromRGB(40, 30, 26), Color3.fromRGB(20, 12, 8))
+	bigSign(sign, Enum.NormalId.Front, c.Name .. " ↓", c.Crystal, Color3.fromRGB(40, 30, 26), Color3.fromRGB(20, 12, 8))
 	Kit.Reserve(gx, gz, 18)
 end
 
--- Remove plants / props that ended up on the ramp or the stand.
+-- Remove plants / props that ended up on a ramp or a stand.
 local function clearArea(test: (Vector3) -> boolean)
 	local world = workspace:FindFirstChild("World")
 	if not world then
@@ -764,37 +1046,47 @@ local function clearArea(test: (Vector3) -> boolean)
 end
 
 function CaveBuilder.Reserve()
-	for t = 0, 0.5, 0.1 do
-		local p = rampPoint(t)
-		Kit.Reserve(p.X, p.Z, 16)
+	for _, cave in Mining.Caves do
+		local K = ctxOf(cave)
+		for t = 0, 0.5, 0.1 do
+			local p = rampPoint(K, t)
+			Kit.Reserve(p.X, p.Z, 18)
+		end
+		local sp = standPos(K)
+		Kit.Reserve(sp.X, sp.Z, 18)
 	end
-	Kit.Reserve(STAND_POS.X, STAND_POS.Y, 18)
 end
 
-function CaveBuilder.Build(world: Instance)
-	local folder = Kit.Folder("Mines", world)
-	local maze = CaveBuilder.Maze()
-	local rng = Random.new(C.Seed + 2)
+local function buildCave(K: Ctx, folder: Instance, counts)
+	local cave = K.Cave
+	local theme = K.Theme.Decor
+	local m = maze(K)
+	local rng = Random.new(cave.Seed + 2)
+	local caveFolder = Instance.new("Folder")
+	caveFolder.Name = cave.Id
+	caveFolder.Parent = folder
 	local decor = Instance.new("Folder")
 	decor.Name = "Decor"
-	decor.Parent = folder
+	decor.Parent = caveFolder
 	local nodes = Instance.new("Folder")
 	nodes.Name = "Ores"
-	nodes.Parent = folder
+	nodes.Parent = caveFolder
 	local spawns = Instance.new("Folder")
 	spawns.Name = "CaveSpawns"
-	spawns.Parent = folder
+	spawns.Parent = caveFolder
 
 	-- clear the surface props off the ramp and the stand
-	local rampTop = rampPoint(0)
+	local sp = standPos(K)
 	clearArea(function(p)
-		local onRamp = math.abs(p.X - C.Entrance.X - 4) < 16 and p.Z < rampTop.Z + 8 and p.Z > C.Max.Y - 10
-		local onStand = (Vector2.new(p.X, p.Z) - STAND_POS).Magnitude < 16
+		local d = p - cave.Base
+		local u, v = d:Dot(cave.Right), d:Dot(cave.InDir)
+		local onRamp = math.abs(u) < 18 and v > -cave.Start - 10 and v < 10
+		local onStand = (Vector2.new(p.X, p.Z) - Vector2.new(sp.X, sp.Z)).Magnitude < 16
 		return onRamp or onStand
 	end)
 
 	-- the ramp: rails, timber frames, a mouth with a big sign
-	local mt = mouthT()
+	local mt = mouthT(K)
 	local prev = nil
 	local rayParams = RaycastParams.new()
 	rayParams.FilterType = Enum.RaycastFilterType.Include
@@ -805,62 +1097,58 @@ function CaveBuilder.Build(world: Instance)
 	end
 	for s = 0, 24 do
 		local t = s / 24
-		local p = onFloor(rampPoint(t))
+		local p = onFloor(rampPoint(K, t))
 		if prev then
 			rails(decor, prev, p)
 		end
 		prev = p
 		if t >= mt - 0.02 and s % 3 == 0 then
-			local q = rampPoint(math.min(1, t + 0.02))
+			local q = rampPoint(K, math.min(1, t + 0.02))
 			local F = CFrame.lookAt(p, Vector3.new(q.X, p.Y, q.Z))
-			support(decor, F, W + 1, H - 3, s % 6 == 0)
+			support(decor, F, W + 1, H - 4, s % 6 == 0)
 		end
 	end
-	-- the mouth
 	do
-		local p = onFloor(rampPoint(mt))
-		local q = rampPoint(mt + 0.03)
+		local p = onFloor(rampPoint(K, mt))
+		local q = rampPoint(K, mt + 0.03)
 		local F = CFrame.lookAt(p, Vector3.new(q.X, p.Y, q.Z))
-		local m = support(decor, F, W + 3, H - 2, true)
-		m.Name = "Mouth"
-		local sign = part(m, F * CFrame.new(0, H + 0.6, -0.8), Vector3.new(14, 3.2, 0.5), Color3.fromRGB(40, 30, 26), Enum.Material.Wood)
-		bigSign(sign, Enum.NormalId.Back, "THE DEEP MINES", Color3.fromRGB(210, 150, 255), Color3.fromRGB(40, 30, 26), Color3.fromRGB(15, 8, 20))
-		local warn = part(m, F * CFrame.new(-W / 2 + 0.6, 6, -1.4) * CFrame.Angles(0, 0, math.rad(-6)), Vector3.new(4.2, 2.4, 0.3), Color3.fromRGB(240, 200, 40), Enum.Material.Wood)
+		local mouth = support(decor, F, W + 3, H - 3, true)
+		mouth.Name = "Mouth"
+		local sign = part(mouth, F * CFrame.new(0, H - 1.4, -0.8), Vector3.new(16, 3.4, 0.5), Color3.fromRGB(40, 30, 26), Enum.Material.Wood)
+		bigSign(sign, Enum.NormalId.Back, cave.Name, cave.Crystal, Color3.fromRGB(40, 30, 26), Color3.fromRGB(15, 8, 20))
+		local warn = part(mouth, F * CFrame.new(-W / 2 + 0.8, 6, -1.4) * CFrame.Angles(0, 0, math.rad(-6)), Vector3.new(4.4, 2.4, 0.3), Color3.fromRGB(240, 200, 40), Enum.Material.Wood)
 		bigSign(warn, Enum.NormalId.Back, "DANGER!\nDINOS IN THE DARK", Color3.fromRGB(30, 20, 10), Color3.fromRGB(240, 200, 40), Color3.fromRGB(30, 20, 10))
 		for _, s in { -1, 1 } do
-			lantern(decor, F * CFrame.new(s * (W / 2 + 2.5), 7, 2) , 1.6)
+			lantern(decor, F * CFrame.new(s * (W / 2 + 2.5), 7, 2), 1.6)
 			part(decor, F * CFrame.new(s * (W / 2 + 2.5), 3.2, 2), Vector3.new(0.6, 6.4, 0.6), WOOD_DARK, Enum.Material.Wood)
 		end
-		cart(decor, F * CFrame.new(-W / 2 + 3, 0, 6) * CFrame.Angles(0, math.rad(8), 0), Mining.Ores.Jade.Color)
+		cart(decor, F * CFrame.new(-W / 2 + 3.5, 0, 6) * CFrame.Angles(0, math.rad(8), 0), cave.Crystal)
 	end
 	task.wait()
 
-	-- the maze: supports in the shallow part, crystals deeper, ore veins along the walls
 	local index = 0
-	local counts = {}
-	for j = 1, ROWS do
-		for i = 1, COLS do
+	for j = 1, K.Rows do
+		for i = 1, K.Cols do
 			local k = cellKey(i, j)
-			local depth = maze.Depth[k] or 0
-			local p = cellPos(i, j)
-			local chamber = maze.ChamberOf[k]
-			-- which sides are solid wall
+			local depth = m.Depth[k] or 0
+			local p = cellPos(K, i, j)
+			local chamber = m.ChamberOf[k]
 			local walls = {}
 			for _, v in DIRS do
-				if not isOpen(i, j, i + v[1], j + v[2]) then
-					table.insert(walls, Vector3.new(v[1], 0, v[2]))
+				if not isOpen(K, i, j, i + v[1], j + v[2]) then
+					table.insert(walls, stepDir(K, v))
 				end
 			end
-			-- spawn point for cave dinos (not near the entrance)
-			if depth > 0.14 then
-				local sp = part(spawns, CFrame.new(p + Vector3.new(0, 3, 0)), Vector3.one, Color3.new(1, 0, 0), Enum.Material.SmoothPlastic, { Name = "Spawn", Transparency = 1, CanCollide = false, CanQuery = false, CanTouch = false })
-				sp:SetAttribute("Depth", depth)
-				game:GetService("CollectionService"):AddTag(sp, "CaveSpawn")
+			if depth > 0.12 then
+				local s = part(spawns, CFrame.new(p + Vector3.new(0, 3, 0)), Vector3.one, Color3.new(1, 0, 0), Enum.Material.SmoothPlastic, { Name = "Spawn", Transparency = 1, CanCollide = false, CanQuery = false, CanTouch = false })
+				s:SetAttribute("Depth", depth)
+				s:SetAttribute("Cave", cave.Id)
+				CollectionService:AddTag(s, "CaveSpawn")
 			end
 			if not chamber then
-				-- ore veins: dead ends always have one (a reward for exploring), other cells sometimes
-				local want = if #walls >= 3 then 2 elseif rng:NextNumber() < 0.42 then 1 else 0
-				if i == entranceI and j <= 2 then
+				-- ore veins: dead ends always get two (a reward for exploring), other cells sometimes
+				local want = if #walls >= 3 then 2 elseif rng:NextNumber() < 0.36 then 1 else 0
+				if i == K.EntranceI and j <= 1 then
 					want = math.min(want, 1)
 				end
 				local used = {}
@@ -874,101 +1162,140 @@ function CaveBuilder.Build(world: Instance)
 					end
 					used[wi] = true
 					local wdir = walls[wi]
-					local side = Vector3.new(wdir.Z, 0, -wdir.X) * rng:NextNumber(-3.5, 3.5)
-					local ground = p + wdir * (W / 2 - 1.2) + side
+					local side = Vector3.new(wdir.Z, 0, -wdir.X) * rng:NextNumber(-5, 5)
+					local ground = p + wdir * (W / 2 - 1.4) + side
 					index += 1
-					local oreId = pickOre(depth, rng)
+					local oreId = pickOre(cave.Bands, depth, rng)
 					counts[oreId] = (counts[oreId] or 0) + 1
-					oreNode(nodes, oreId, ground, -wdir, rng, index)
+					oreNode(nodes, oreId, ground, -wdir, rng, index, cave.Id)
 				end
-				-- shallow tunnels: old timber supports and lanterns
-				if depth < 0.22 and rng:NextNumber() < 0.55 then
-					local along = if isOpen(i, j, i + 1, j) or isOpen(i, j, i - 1, j) then Vector3.xAxis else Vector3.zAxis
-					local F = CFrame.lookAt(p, p + along)
-					support(decor, F, W + 1, H - 3, rng:NextNumber() < 0.6)
-				elseif rng:NextNumber() < 0.55 then
-					-- glowing crystal cluster on a wall or the ceiling
-					local col = bandColor(depth)
+				-- shallow tunnels: old timber; the Rust Vaults are timbered all the way down
+				local timber = if theme == "Rust" then 0.45 else (if depth < 0.22 then 0.5 else 0)
+				if rng:NextNumber() < timber then
+					local along = if isOpen(K, i, j, i + 1, j) or isOpen(K, i, j, i - 1, j) then cave.Right else cave.InDir
+					support(decor, CFrame.lookAt(p, p + along), W + 1, H - 4, rng:NextNumber() < 0.6)
+				elseif rng:NextNumber() < 0.5 then
+					-- a glowing crystal cluster on a wall or the ceiling
+					local col = bandColor(K, depth)
 					local onCeil = rng:NextNumber() < 0.35 or #walls == 0
 					local base, dir
 					if onCeil then
-						base = p + Vector3.new(rng:NextNumber(-4, 4), H - 0.5, rng:NextNumber(-4, 4))
+						base = p + Vector3.new(rng:NextNumber(-5, 5), H - 1, rng:NextNumber(-5, 5))
 						dir = -Vector3.yAxis
 					else
 						local wdir = walls[rng:NextInteger(1, #walls)]
-						base = p + wdir * (W / 2 - 0.2) + Vector3.new(0, rng:NextNumber(3, H - 6), 0)
+						base = p + wdir * (W / 2 - 0.2) + Vector3.new(0, rng:NextNumber(3, H - 7), 0)
 						dir = -wdir
 					end
 					local cl = Kit.Model("Crystals", decor)
 					local main
 					for n = 1, rng:NextInteger(3, 5) do
 						local d = (dir + Vector3.new(rng:NextNumber(-0.6, 0.6), rng:NextNumber(-0.4, 0.6), rng:NextNumber(-0.6, 0.6))).Unit
-						local c = crystal(cl, base, d, rng:NextNumber(1.6, 3.2), rng:NextNumber(0.45, 0.8), col, if n == 1 then Enum.Material.Neon else Enum.Material.Glass, rng:NextNumber(0, 6))
+						local c = gem(cl, base, d, rng:NextNumber(1.8, 3.6), rng:NextNumber(0.5, 0.85), col, if n == 1 then col:Lerp(Color3.new(1, 1, 1), 0.3) else nil, rng:NextNumber(0, 6))
 						main = main or c
 					end
-					light(main, 18, 0.9, col)
+					light(main, 20, 0.9, col)
 				end
-				-- glowing mushrooms near the entrance
-				if depth < 0.4 and rng:NextNumber() < 0.3 and #walls > 0 then
+				-- theme touches
+				if #walls > 0 then
 					local wdir = walls[rng:NextInteger(1, #walls)]
-					local base = p + wdir * (W / 2 - 1.5) + Vector3.new(wdir.Z, 0, -wdir.X) * rng:NextNumber(-4, 4)
-					local glow = Color3.fromRGB(90, 240, 210)
-					for n = 1, 3 do
-						local h = rng:NextNumber(0.8, 2)
-						local q = base + Vector3.new(rng:NextNumber(-1.2, 1.2), 0, rng:NextNumber(-1.2, 1.2))
-						deco(decor, CFrame.new(q + Vector3.new(0, h / 2, 0)), Vector3.new(0.3, h, 0.3), Color3.fromRGB(220, 215, 200), Enum.Material.SmoothPlastic)
-						local cap = deco(decor, CFrame.new(q + Vector3.new(0, h, 0)), Vector3.new(1.3, 0.6, 1.3) * rng:NextNumber(0.8, 1.3), glow, Enum.Material.Neon, { Shape = Enum.PartType.Ball })
-						if n == 1 then
-							light(cap, 10, 0.6, glow)
+					local along = Vector3.new(wdir.Z, 0, -wdir.X)
+					local at = p + wdir * (W / 2 - 2) + along * rng:NextNumber(-5, 5)
+					local roll = rng:NextNumber()
+					if theme == "Moss" and roll < 0.45 then
+						mushrooms(decor, at, rng, Color3.fromRGB(90, 240, 210))
+					elseif theme == "Roots" and roll < 0.5 then
+						if rng:NextNumber() < 0.5 then
+							mushrooms(decor, at, rng, Color3.fromRGB(140, 255, 160), rng:NextNumber() < 0.35)
+						else
+							hangingRoots(decor, p + Vector3.new(rng:NextNumber(-5, 5), H - 0.5, rng:NextNumber(-5, 5)), rng, Color3.fromRGB(150, 255, 190))
 						end
+					elseif theme == "Bones" and roll < 0.25 then
+						if rng:NextNumber() < 0.5 then
+							bones(decor, at - wdir * 2, rng, rng:NextNumber(0, 6))
+						else
+							tarPuddle(decor, p + Vector3.new(rng:NextNumber(-5, 5), 0, rng:NextNumber(-5, 5)), rng:NextNumber(2, 4))
+						end
+					elseif theme == "Lava" and roll < 0.22 and depth > 0.15 then
+						lavaPool(decor, at - wdir * 1.5, rng:NextNumber(1.6, 3))
+					elseif theme == "Water" and roll < 0.3 then
+						-- drips of light: pale blue glow-worms on the ceiling
+						local top = p + Vector3.new(rng:NextNumber(-6, 6), H - 0.3, rng:NextNumber(-6, 6))
+						for n = 1, 6 do
+							local len = rng:NextNumber(1, 3)
+							local w = deco(decor, CFrame.new(top + Vector3.new(rng:NextNumber(-2, 2), -len / 2, rng:NextNumber(-2, 2))), Vector3.new(0.08, len, 0.08), Color3.fromRGB(170, 230, 255), Enum.Material.Neon)
+							if n == 1 then
+								light(w, 12, 0.6, Color3.fromRGB(130, 200, 255))
+							end
+						end
+					elseif theme == "Rust" and roll < 0.12 then
+						cart(decor, CFrame.lookAt(p, p + cave.Right) * CFrame.new(rng:NextNumber(-3, 3), 0, 0), cave.Crystal)
 					end
 				end
 			end
 		end
 		task.wait()
 	end
-	-- chambers: rich ore round the walls and a big glowing centrepiece
-	for _, ch in maze.Chambers do
-		local depth = maze.Depth[cellKey(ch.I, ch.J)] or 0.5
-		local n = if ch.Deepest then 9 else 6
+	-- chambers: a ring of rich ore and a big glowing centrepiece
+	for _, ch in m.Chambers do
+		local depth = m.Depth[cellKey(ch.I, ch.J)] or 0.5
+		local n = if ch.Deepest then 10 else 7
 		for k = 1, n do
 			local a = k / n * math.pi * 2 + rng:NextNumber(-0.2, 0.2)
 			local out = Vector3.new(math.cos(a), 0, math.sin(a))
-			local ground = ch.Center + out * (ch.Radius - 10)
+			local ground = ch.Center + out * (ch.Radius - 11)
 			index += 1
-			local oreId = if ch.Deepest then (if k % 2 == 0 then "Voidcrystal" else "Sunstone") else pickOre(math.min(1, depth + 0.12), rng)
+			local oreId = pickOre(cave.Bands, if ch.Deepest then 1 else math.min(1, depth + 0.15), rng)
 			counts[oreId] = (counts[oreId] or 0) + 1
-			oreNode(nodes, oreId, ground, -out, rng, index)
+			oreNode(nodes, oreId, ground, -out, rng, index, cave.Id)
 		end
-		-- centrepiece: a huge crystal formation
-		local col = if ch.Deepest then Mining.Ores.Voidcrystal.Glow else bandColor(math.min(1, depth + 0.1))
-		local cl = Kit.Model(if ch.Deepest then "VoidHeart" else "GiantCrystals", decor)
+		local col = bandColor(K, math.min(1, depth + 0.1))
+		local cl = Kit.Model(if ch.Deepest then "HeartCrystal" else "GiantCrystals", decor)
 		local main
 		for k = 1, if ch.Deepest then 9 else 6 do
 			local d = (Vector3.yAxis + Vector3.new(rng:NextNumber(-0.5, 0.5), 0, rng:NextNumber(-0.5, 0.5))).Unit
-			local c = crystal(cl, ch.Center + Vector3.new(rng:NextNumber(-2, 2), -0.5, rng:NextNumber(-2, 2)), d, rng:NextNumber(6, 14), rng:NextNumber(1.4, 2.6), if ch.Deepest and k % 2 == 0 then Color3.fromRGB(40, 20, 55) else col, if k == 1 then Enum.Material.Neon else Enum.Material.Glass, rng:NextNumber(0, 6))
+			local c = gem(cl, ch.Center + Vector3.new(rng:NextNumber(-2, 2), -0.5, rng:NextNumber(-2, 2)), d, rng:NextNumber(7, 15), rng:NextNumber(1.6, 2.8), col, if k <= 2 then col:Lerp(Color3.new(1, 1, 1), 0.35) else nil, rng:NextNumber(0, 6), nil, { Octo = k == 1 })
 			c.CanCollide = true
 			main = main or c
 		end
-		light(main, 40, 1.6, col)
-		-- a giant hanging crystal from the dome
-		local hang = crystal(cl, ch.Center + Vector3.new(0, ch.Radius * 1.5, 0), -Vector3.yAxis, 10, 2.4, col, Enum.Material.Glass, 0)
-		light(hang, 30, 0.9, col)
-		if ch.Deepest then
-			-- old bones of something that didn't make it out
-			local bone = Color3.fromRGB(220, 210, 190)
-			local skullAt = ch.Center + Vector3.new(ch.Radius * 0.45, 0, -ch.Radius * 0.2)
-			deco(decor, CFrame.new(skullAt + Vector3.new(0, 1.6, 0)) * CFrame.Angles(0, 0.6, 0.2), Vector3.new(3.4, 2.6, 5), bone, Enum.Material.Limestone)
-			deco(decor, CFrame.new(skullAt + Vector3.new(1.6, 0.8, 2.4)) * CFrame.Angles(0, 0.6, 0), Vector3.new(2.2, 1.2, 3.2), bone, Enum.Material.Limestone)
-			for r = 1, 6 do
-				deco(decor, CFrame.new(skullAt + Vector3.new(-4 - r * 1.3, 1.2, r * 0.6)) * CFrame.Angles(0, 0.6, math.rad(70)), Vector3.new(0.5, 4.4, 0.5), bone, Enum.Material.Limestone)
+		light(main, 44, 1.6, col)
+		local hang = gem(cl, ch.Center + Vector3.new(0, ch.Radius * 1.45, 0), -Vector3.yAxis, 11, 2.6, col, col, 0)
+		light(hang, 32, 0.9, col)
+		if theme == "Bones" or (ch.Deepest and theme ~= "Moss") then
+			bones(decor, ch.Center + Vector3.new(ch.Radius * 0.45, 0, -ch.Radius * 0.2), rng, rng:NextNumber(0, 6))
+		end
+		if theme == "Lava" then
+			lavaPool(decor, ch.Center + Vector3.new(-ch.Radius * 0.4, 0, ch.Radius * 0.2), ch.Radius * 0.26)
+		elseif theme == "Roots" or theme == "Moss" then
+			for k = 1, 3 do
+				local a = rng:NextNumber(0, 6)
+				mushrooms(decor, ch.Center + Vector3.new(math.cos(a), 0, math.sin(a)) * (ch.Radius * 0.55), rng, if theme == "Moss" then Color3.fromRGB(90, 240, 210) else Color3.fromRGB(140, 255, 160), true)
 			end
 		end
 		task.wait()
 	end
+	buildStand(K, caveFolder)
+end
+
+function CaveBuilder.Build(world: Instance)
+	local folder = Kit.Folder("Mines", world)
+	local counts = {}
+	local perCave = {}
+	for _, cave in Mining.Caves do
+		local before = 0
+		for _, v in counts do
+			before += v
+		end
+		buildCave(ctxOf(cave), folder, counts)
+		local after = 0
+		for _, v in counts do
+			after += v
+		end
+		perCave[cave.Id] = after - before
+	end
 	folder:SetAttribute("OreCounts", game:GetService("HttpService"):JSONEncode(counts))
-	buildStand(folder)
-	return counts
+	folder:SetAttribute("PerCave", game:GetService("HttpService"):JSONEncode(perCave))
+	return counts, perCave
 end
 
 function CaveBuilder.BuildAll()

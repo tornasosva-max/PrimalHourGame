@@ -25,9 +25,10 @@ local GeneLabApp = {}
 local MAGENTA = Color3.fromRGB(220, 50, 200)
 local ORDER = {
 	"Compsognathus", "Gallimimus", "Parasaurolophus", -- common
-	"Pachycephalosaurus", "Triceratops", "Ankylosaurus", -- uncommon
+	"Pachycephalosaurus", "Triceratops", "Ankylosaurus", "CrystalbackGeodon", "Rubyhorn", -- uncommon
 	"Dilophosaurus", "Pteranodon", "Velociraptor", "Utahraptor", "Therizinosaurus", "Deinosuchus", -- rare
-	"MireWraith", "AshbornCarnotaurus", "ShadowbackAllosaurus", "GlowjawSpinosaurus", -- epic
+	"Gloomstalker", "Tarclaw", "Emberfang", "Glowmaw", "Grottosuchus", -- rare (caves)
+	"MireWraith", "AshbornCarnotaurus", "ShadowbackAllosaurus", "GlowjawSpinosaurus", "Magmajaw", -- epic
 	"TyrannusRex", "Cinderwing", "HollowTitan", -- legendary
 }
 

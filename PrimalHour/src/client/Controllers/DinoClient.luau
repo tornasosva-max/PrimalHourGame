@@ -124,6 +124,11 @@ local function buildTag(a: Anim)
 	a.Bar = bar
 end
 
+local occParams = RaycastParams.new()
+occParams.FilterType = Enum.RaycastFilterType.Exclude
+occParams.IgnoreWater = true
+occParams.RespectCanCollide = true
+
 local function updateTag(a: Anim)
 	-- rebuild if the gui was cleared, or the name changed (a night boss's attributes arrive after it spawns)
 	local wantName = a.Model:GetAttribute("DisplayName")
@@ -154,7 +159,28 @@ local function updateTag(a: Anim)
 		statusLabel.Text = status
 	end
 	local showTags = SettingsController.Get("DinoTags") ~= false or model:GetAttribute("Boss") ~= nil
-	a.Tag.Enabled = showTags and not model:GetAttribute("Dead") and not (a.Stealth and not CollectionService:HasTag(model, "PingedDino"))
+	-- v114: no x-ray nametags. A dino behind a wall / rock / cave rock keeps its tag hidden
+	-- (pinged dinos still show, that's the point of pinging).
+	local clock = os.clock()
+	if clock - ((a :: any).OccAt or 0) > 0.15 then
+		(a :: any).OccAt = clock
+		local cam = workspace.CurrentCamera
+		local origin = cam.CFrame.Position
+		occParams.FilterDescendantsInstances = { cam, player.Character :: Instance, model.Parent :: Instance }
+		local size = model:GetAttribute("Size") or 4
+		local visible = false
+		for _, lift in { 0.5, size * 0.5 } do
+			local target = a.Root.Position + Vector3.new(0, lift, 0)
+			local hit = workspace:Raycast(origin, target - origin, occParams)
+			if not hit or hit.Instance:IsDescendantOf(model) then
+				visible = true
+				break
+			end
+		end
+		(a :: any).Occluded = not visible
+	end
+	local occluded = (a :: any).Occluded and not CollectionService:HasTag(model, "PingedDino")
+	a.Tag.Enabled = showTags and not occluded and not model:GetAttribute("Dead") and not (a.Stealth and not CollectionService:HasTag(model, "PingedDino"))
 end
 
 -- Animation ---------------------------------------------------------------------------------------
@@ -841,11 +867,44 @@ end
 local function onItemFx(kind: string, position: Vector3, data)
 	data = data or {}
 	if kind == "Spit" and typeof(data.To) == "Vector3" then
-		local blob = fxPart({ Shape = Enum.PartType.Ball, Size = Vector3.one * 1.2, CFrame = CFrame.new(position), Color = Color3.fromRGB(150, 230, 60) })
-		TweenService:Create(blob, TweenInfo.new(0.4), { CFrame = CFrame.new(data.To) }):Play()
+		local fire = data.Fire == true
+		local blob = fxPart({ Shape = Enum.PartType.Ball, Size = Vector3.one * (if fire then 1.6 else 1.2), CFrame = CFrame.new(position), Color = if fire then Color3.fromRGB(255, 120, 30) elseif typeof(data.Color) == "Color3" then data.Color else Color3.fromRGB(150, 230, 60) })
+		if fire then
+			blob.Material = Enum.Material.Neon
+			local light = Instance.new("PointLight")
+			light.Color = Color3.fromRGB(255, 130, 40)
+			light.Range = 14
+			light.Brightness = 2
+			light.Parent = blob
+			local trail = Instance.new("ParticleEmitter")
+			trail.Texture = "rbxasset://textures/particles/fire_main.dds"
+			trail.Color = ColorSequence.new(Color3.fromRGB(255, 200, 60), Color3.fromRGB(255, 60, 20))
+			trail.LightEmission = 1
+			trail.Size = NumberSequence.new(1.4, 0)
+			trail.Lifetime = NumberRange.new(0.3)
+			trail.Rate = 80
+			trail.Speed = NumberRange.new(1)
+			trail.Parent = blob
+		end
+		-- lobbed arc instead of a straight line
+		local from, to = position, data.To :: Vector3
+		local h = math.min(8, (to - from).Magnitude * 0.15)
+		local t0 = os.clock()
+		local conn
+		conn = RunService.Heartbeat:Connect(function()
+			local k = math.min(1, (os.clock() - t0) / 0.42)
+			if not blob.Parent then
+				conn:Disconnect()
+				return
+			end
+			blob.CFrame = CFrame.new(from:Lerp(to, k) + Vector3.new(0, math.sin(k * math.pi) * h, 0))
+			if k >= 1 then
+				conn:Disconnect()
+			end
+		end)
 		Debris:AddItem(blob, 0.45)
 	elseif kind == "Blind" then
-		screenOverlay(Color3.fromRGB(150, 220, 70), 0.05, data.Duration or 3)
+		screenOverlay(if typeof(data.Color) == "Color3" then data.Color else Color3.fromRGB(150, 220, 70), 0.05, data.Duration or 3)
 	elseif kind == "Stun" then
 		screenOverlay(Color3.new(1, 1, 1), 0.6, 0.6)
 		MovementController.SpeedMultiplier = 0.05
@@ -876,7 +935,7 @@ local function onItemFx(kind: string, position: Vector3, data)
 			end)
 		end
 	elseif kind == "Stomp" then
-		local ring = fxPart({ Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.5, 4, 4), CFrame = CFrame.new(position) * CFrame.Angles(0, 0, math.rad(90)), Color = Color3.fromRGB(200, 170, 120), Transparency = 0.3, Material = Enum.Material.Sand })
+		local ring = fxPart({ Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.5, 4, 4), CFrame = CFrame.new(position) * CFrame.Angles(0, 0, math.rad(90)), Color = if data.Fire then Color3.fromRGB(255, 110, 30) else Color3.fromRGB(200, 170, 120), Transparency = 0.3, Material = if data.Fire then Enum.Material.Neon else Enum.Material.Sand })
 		TweenService:Create(ring, TweenInfo.new(0.7), { Size = Vector3.new(0.5, (data.Radius or 40) * 2, (data.Radius or 40) * 2), Transparency = 1 }):Play()
 		Debris:AddItem(ring, 0.75)
 	elseif kind == "DinoAbility" then

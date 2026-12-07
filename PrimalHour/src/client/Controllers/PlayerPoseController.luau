@@ -282,6 +282,18 @@ local FISH_CAST_FRAMES = {
 	{ 0.9, FISH_HOLD },
 }
 local FISH_CAST_RELEASE = 0.45 -- the bobber leaves the tip
+
+-- v114: carrying a tool (held from the utility bar). Arms only: the legs keep walking.
+local CARRY_PICK: Pose = {
+	Waist = A(0.04, 0.1), Neck = A(0, -0.05),
+	RS = A(0.62, 0, -0.12), RE = A(1.05), RW = A(0.15),
+	LS = A(0.85, 0, 0.35), LE = A(0.9),
+}
+local CARRY_ROD: Pose = {
+	Waist = A(0.02, 0.06),
+	RS = A(0.78, 0, -0.1), RE = A(0.75), RW = A(0.25),
+	LS = A(0.6, 0, 0.3), LE = A(0.9),
+}
 local FISH_CAST_LAND = 0.95
 
 local function fishPose(phase: string, t: number, clock: number): Pose
@@ -345,11 +357,34 @@ local function prop(model: Model, name: string, size: Vector3, cf: CFrame, color
 	return p
 end
 
+-- v114: two-handed tools. The pick / rod goes through the right fist (tilted along the forearm a
+-- little, like a real grip) and the left hand holds the haft too (IK to the "PHP_LeftGrip" point).
+-- Grip = tool CFrame in RightHand space. Left = the left hand's spot on the tool (tool space).
+-- Live tuning: set a CFrame attribute "TuneGrip<Type>" / Vector3 "TuneLeft<Type>" on your character.
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local MiningCfg = require(ReplicatedStorage.Shared.Config.Mining)
+local FishingCfg = require(ReplicatedStorage.Shared.Config.Fishing)
+local TOOL_GRIPS = {
+	Pick = { Grip = CFrame.new(0, -0.3, -0.02) * CFrame.Angles(math.rad(-58), 0, 0), Left = Vector3.new(0, 0, -0.95) },
+	Rod = { Grip = CFrame.new(0, -0.3, -0.02) * CFrame.Angles(math.rad(-62), 0, 0), Left = Vector3.new(0, -0.05, 0.62) },
+}
+local function toolType(id: string?): string?
+	if not id then
+		return nil
+	end
+	if MiningCfg.Pickaxes[id] then
+		return "Pick"
+	elseif FishingCfg.Rods[id] then
+		return "Rod"
+	end
+	return nil
+end
+
 -- Tools are built along -Z (the direction a held tool points out of the fist).
 local function buildTool(kind: string): Model
 	if string.sub(kind, 1, 5) == "Item:" then
 		-- the real item model (grenade, bandage roll, syringe, turret kit...)
-		local ItemModels = require(game:GetService("ReplicatedStorage").Shared.Modules.ItemModels)
+		local ItemModels = require(ReplicatedStorage.Shared.Modules.ItemModels)
 		local item = ItemModels.Build(string.sub(kind, 6))
 		item.Name = "PH_PoseTool"
 		return item
@@ -396,6 +431,17 @@ local function attachTool(character: Model, rig: Rig, kind: string?)
 	local tool = buildTool(kind)
 	-- tool -Z runs out of the fist along the arm (hand -Y), like the weapon grips
 	local grip = CFrame.new(0, -0.25, 0) * CFrame.Angles(math.rad(-90), 0, 0)
+	local tt = toolType(string.sub(kind, 6))
+	if tt then
+		local g = TOOL_GRIPS[tt]
+		local tune = character:GetAttribute("TuneGrip" .. tt)
+		grip = if typeof(tune) == "CFrame" then tune else g.Grip
+		local left = character:GetAttribute("TuneLeft" .. tt)
+		local att = Instance.new("Attachment")
+		att.Name = "PHP_LeftGrip"
+		att.Position = if typeof(left) == "Vector3" then left else g.Left
+		att.Parent = tool.PrimaryPart
+	end
 	tool:PivotTo(hand.CFrame * grip)
 	local weld = Instance.new("Weld")
 	weld.Part0 = hand
@@ -405,6 +451,38 @@ local function attachTool(character: Model, rig: Rig, kind: string?)
 	weld.Parent = tool.PrimaryPart
 	tool.Parent = workspace.CurrentCamera -- local visual only
 	rig.Tool = tool
+end
+
+-- v114: the left hand on the haft (local IKControl, solved after our pose)
+local function leftGrip(character: Model, rig: any, weight: number)
+	local hum = character:FindFirstChildOfClass("Humanoid")
+	if not hum then
+		return
+	end
+	local target = rig.Tool and rig.Tool.PrimaryPart and rig.Tool.PrimaryPart:FindFirstChild("PHP_LeftGrip") :: Attachment?
+	local ik = rig.LeftIK :: IKControl?
+	if not target or weight <= 0.01 then
+		if ik then
+			ik.Enabled = false
+		end
+		return
+	end
+	if not ik or not ik.Parent then
+		local c = Instance.new("IKControl")
+		c.Name = "PHP_LeftGrip"
+		c.Type = Enum.IKControlType.Position
+		c.ChainRoot = character:FindFirstChild("LeftUpperArm")
+		c.EndEffector = character:FindFirstChild("LeftHand")
+		c.Priority = 2
+		c.SmoothTime = 0
+		c.Parent = hum
+		rig.LeftIK = c
+		ik = c
+	end
+	local k = ik :: IKControl
+	k.Target = target
+	k.Weight = weight
+	k.Enabled = true
 end
 
 local function setHeldItemHidden(character: Model, hidden: boolean)
@@ -954,6 +1032,7 @@ local function update(character: Model, dt: number)
 		local rig = rigs[character]
 		if rig then
 			attachTool(character, rig, nil)
+			leftGrip(character, rig, 0)
 			clearFish(rig)
 			rig.Weight = 0
 		end
@@ -968,7 +1047,10 @@ local function update(character: Model, dt: number)
 		elseif character:GetAttribute("Gliding") then "Glide"
 		elseif workspace:GetServerTimeNow() - (character:GetAttribute("LandRollAt") or -10) < ROLL_TIME then "Roll"
 		elseif type(character:GetAttribute("FlexFish")) == "string" then "Flex"
+		elseif (character:GetAttribute("Equipped") == "Pickaxe" or character:GetAttribute("Equipped") == "FishingRod") and not (vehicle and seat) then "Carry"
 		else nil
+	local toolModel = character:GetAttribute("ToolModel")
+	toolModel = if type(toolModel) == "string" and toolModel ~= "" then toolModel else nil
 	local rig = getRig(character)
 	if not rig then
 		return
@@ -989,14 +1071,16 @@ local function update(character: Model, dt: number)
 	local actionItem = character:GetAttribute("ActionItem")
 	local toolKind = nil
 	if active and mode == "Mining" then
-		-- v113: the real pickaxe model (Config.Mining); amber deposits use the iron one
+		-- v113: the real pickaxe model (Config.Mining); v114: the one you're holding
 		local pick = character:GetAttribute("MinePick")
-		toolKind = "Item:" .. (if type(pick) == "string" and pick ~= "" and character:GetAttribute("MineOre") then pick else "IronPick")
+		toolKind = "Item:" .. (if toolType(toolModel) == "Pick" then toolModel elseif type(pick) == "string" and pick ~= "" and character:GetAttribute("MineOre") then pick else "IronPick")
 	elseif active and mode == "Digging" then
 		toolKind = mode
 	elseif active and mode == "Fishing" then
 		local rod = character:GetAttribute("FishRod")
-		toolKind = "Item:" .. (if type(rod) == "string" and rod ~= "" then rod else "ReedRod")
+		toolKind = "Item:" .. (if type(rod) == "string" and rod ~= "" then rod elseif toolType(toolModel) == "Rod" then toolModel else "ReedRod")
+	elseif active and mode == "Carry" then
+		toolKind = "Item:" .. (toolModel or (if character:GetAttribute("Equipped") == "Pickaxe" then "StonePick" else "ReedRod"))
 	elseif active and mode == "Flex" then
 		toolKind = "Item:" .. character:GetAttribute("FlexFish")
 	elseif timed and type(actionItem) == "string" then
@@ -1005,7 +1089,15 @@ local function update(character: Model, dt: number)
 		toolKind = if holding then "Item:" .. actionItem else nil
 	end
 	attachTool(character, rig, toolKind)
-	setHeldItemHidden(character, active and (mode == "Mining" or mode == "Digging" or mode == "Fishing" or mode == "Glide" or mode == "Flex" or timed))
+	setHeldItemHidden(character, active and (mode == "Mining" or mode == "Digging" or mode == "Fishing" or mode == "Glide" or mode == "Flex" or mode == "Carry" or timed))
+	-- both hands on the pick / rod
+	local twoHanded = active and (mode == "Mining" or mode == "Fishing" or mode == "Carry") and toolKind ~= nil and toolType(string.sub(toolKind, 6)) ~= nil
+	local r2 = rig :: any
+	r2.LeftW = (r2.LeftW or 0) + ((if twoHanded then 1 else 0) - (r2.LeftW or 0)) * math.min(1, dt * 10)
+	-- (the bait hand lets go while reeling: it's on the crank)
+	local fishPhase = character:GetAttribute("FishPhase")
+	local leftWeight = r2.LeftW * (if mode == "Fishing" and fishPhase == "Catch" then 0.4 else 1)
+	leftGrip(character, rig, if twoHanded then leftWeight else 0)
 	if mode == "Fishing" and active then
 		local phase = character:GetAttribute("FishPhase")
 		local ft = workspace:GetServerTimeNow() - (character:GetAttribute("FishPhaseAt") or 0)
@@ -1042,7 +1134,8 @@ local function update(character: Model, dt: number)
 		end
 	end
 	if rig.Weight <= 0 then
-		rig.Mode = nil
+		rig.Mode = nil;
+		(rig :: any).Smooth = nil
 		return
 	end
 
@@ -1161,6 +1254,18 @@ local function update(character: Model, dt: number)
 			RS = A(2.75 + bob * 0.1, 0, -0.18), RE = A(0.2), RW = A(0, math.sin(clock * 6) * 0.35, 0),
 			LS = A(0.25, 0, 0.75), LE = A(1.2), LW = A(0.3),
 		}
+	elseif m == "Carry" then
+		-- v114: tool out, both hands on it; a little bob in step with the walk
+		local hrp = character:FindFirstChild("HumanoidRootPart") :: BasePart?
+		local speed = if hrp then Vector3.new(hrp.AssemblyLinearVelocity.X, 0, hrp.AssemblyLinearVelocity.Z).Magnitude else 0
+		local walk = math.clamp(speed / 16, 0, 1)
+		local step = math.sin(clock * (5 + walk * 5)) * walk
+		local b = math.sin(clock * 1.9)
+		local rod = character:GetAttribute("Equipped") == "FishingRod"
+		local base = if rod then CARRY_ROD else CARRY_PICK
+		pose = table.clone(base)
+		pose.RS = (pose.RS :: CFrame) * A(b * 0.03 + step * 0.06, 0, 0)
+		pose.Waist = (pose.Waist :: CFrame) * A(b * 0.02, step * 0.05)
 	elseif m == "Ride" and vehicle and seat then
 		pose = ridePose(character, vehicle, seat, clock)
 	elseif m == "Downed" then
@@ -1186,10 +1291,24 @@ local function update(character: Model, dt: number)
 	end
 
 	local w = smooth(rig.Weight)
+	-- v114: every joint eases toward its target instead of snapping from key to key (no more choppy
+	-- swings), quicker for the pick strike so the hit still lands hard
+	local r3 = rig :: any
+	r3.Smooth = r3.Smooth or {}
+	local rate = if m == "Mining" then 26 elseif m == "Fishing" or m == "Carry" or m == "Flex" then 14 else 0
+	local alpha = if rate > 0 then 1 - math.exp(-dt * rate) else 1
 	for name, j in rig.Joints do
 		local target = pose[name]
 		if target then
-			j.Transform = if w >= 1 then target else j.Transform:Lerp(target, w)
+			local final = if w >= 1 then target else j.Transform:Lerp(target, w)
+			if alpha < 1 then
+				local prev = r3.Smooth[name]
+				final = if prev then prev:Lerp(final, alpha) else final
+			end
+			r3.Smooth[name] = final
+			j.Transform = final
+		else
+			r3.Smooth[name] = nil
 		end
 	end
 end
