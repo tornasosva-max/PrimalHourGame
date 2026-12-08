@@ -9,6 +9,7 @@ local ServerScriptService = game:GetService("ServerScriptService")
 
 local Shared = ReplicatedStorage.Shared
 local WorldConfig = require(Shared.Config.World)
+local Net = require(Shared.Modules.Net)
 
 local Services = ServerScriptService.Server.Services
 local DayNightService = require(Services.DayNightService)
@@ -104,17 +105,8 @@ end
 
 local function erupt(vent: BasePart)
 	local pos = vent.Position
-	local fire = Instance.new("Fire")
-	fire.Size = 12
-	fire.Heat = 25
-	fire.Color = Color3.fromRGB(255, 140, 40)
-	fire.SecondaryColor = Color3.fromRGB(255, 60, 20)
-	fire.Parent = vent
-	local light = Instance.new("PointLight")
-	light.Color = Color3.fromRGB(255, 130, 40)
-	light.Range = 30
-	light.Brightness = 5
-	light.Parent = vent
+	-- The look (fire column, shockwave, smoke, light) is drawn by every client (CombatFx "Eruption").
+	Net.Get("ItemFx"):FireAllClients("Eruption", pos, { Radius = Cfg.MethaneRadius })
 	EffectsService.ShakeAt(pos, 0.45, 70)
 	for _, player in Players:GetPlayers() do
 		local character = player.Character
@@ -124,10 +116,6 @@ local function erupt(vent: BasePart)
 			humanoid:TakeDamage(Cfg.MethaneDamage)
 		end
 	end
-	task.delay(1.8, function()
-		fire:Destroy()
-		light:Destroy()
-	end)
 end
 
 local function runVent(vent: BasePart)
@@ -135,14 +123,9 @@ local function runVent(vent: BasePart)
 	while vent.Parent do
 		task.wait(Cfg.MethaneInterval + math.random() * 4)
 		if anyPlayerNear(vent.Position, 160) then
-			-- warning hiss: small smoke puff first
-			local smoke = Instance.new("Smoke")
-			smoke.Color = Color3.fromRGB(120, 130, 100)
-			smoke.Size = 3
-			smoke.RiseVelocity = 6
-			smoke.Parent = vent
+			-- warning hiss: a sickly green gas jet first, then the blast (drawn by CombatFx "VentHiss")
+			Net.Get("ItemFx"):FireAllClients("VentHiss", vent.Position, { Duration = 1.2 })
 			task.wait(1.2)
-			smoke:Destroy()
 			erupt(vent)
 		end
 	end

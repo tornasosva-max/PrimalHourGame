@@ -194,13 +194,8 @@ consumableHandlers.SmokeBomb = function(_, def, aim)
 	p.Transparency = 1
 	p:SetAttribute("Radius", def.Radius)
 	CollectionService:AddTag(p, "SmokeCloud")
-	local smoke = Instance.new("Smoke")
-	smoke.Size = def.Radius
-	smoke.Opacity = 0.9
-	smoke.RiseVelocity = 2
-	smoke.Color = Color3.fromRGB(200, 200, 200)
-	smoke.Parent = p
-	Net.Get("ItemFx"):FireAllClients("Smoke", p.Position, {})
+	-- the billowing cloud itself is drawn by every client (CombatFx "Smoke")
+	Net.Get("ItemFx"):FireAllClients("Smoke", p.Position, { Radius = def.Radius, Duration = def.Duration })
 	task.delay(def.Duration, function()
 		p:Destroy()
 	end)
@@ -220,7 +215,7 @@ end
 consumableHandlers.TarGrenade = function(player, def, aim)
 	local at = groundAt(aim)
 	DamageService.Patch(at, def.Radius, def.Duration, { Slow = def.Slow, Player = player, Color = Color3.fromRGB(20, 16, 16) })
-	Net.Get("ItemFx"):FireAllClients("TarSplat", at, {})
+	Net.Get("ItemFx"):FireAllClients("TarSplat", at, { Radius = def.Radius, Duration = def.Duration })
 	return true
 end
 

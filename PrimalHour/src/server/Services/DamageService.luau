@@ -15,6 +15,7 @@ local RunService = game:GetService("RunService")
 local Shared = ReplicatedStorage.Shared
 local Weapons = require(Shared.Config.Weapons)
 local Signal = require(Shared.Modules.Signal)
+local Net = require(Shared.Modules.Net)
 
 local DamageService = {}
 DamageService.Damaged = Signal.new() -- (target, amount, info)
@@ -195,6 +196,8 @@ function DamageService.Encase(target: Model, seconds: number, shatterDamage: num
 	task.delay(seconds, function()
 		shell.Material = Enum.Material.Neon
 		task.wait(0.1)
+		-- amber bursts into glittering shards (CombatFx "Encased")
+		Net.Get("ItemFx"):FireAllClients("Encased", shell.Position, { Size = math.max(size.X, size.Y, size.Z) })
 		shell:Destroy()
 		if target.Parent then
 			DamageService.Apply(target, shatterDamage, { Player = info.Player, Weapon = info.Weapon, Kind = "Shatter" })
@@ -231,18 +234,14 @@ end
 -- Ground patches (magma, tar) -----------------------------------------------------------------
 
 function DamageService.Patch(position: Vector3, radius: number, seconds: number, opts: { Dps: number?, Slow: number?, Player: Player?, Color: Color3? })
-	local disc = Instance.new("Part")
-	disc.Name = "Patch"
-	disc.Shape = Enum.PartType.Cylinder
-	disc.Anchored = true
-	disc.CanCollide = false
-	disc.CanQuery = false
-	disc.Size = Vector3.new(0.3, radius * 2, radius * 2)
-	disc.CFrame = CFrame.new(position + Vector3.new(0, 0.15, 0)) * CFrame.Angles(0, 0, math.rad(90))
-	disc.Color = opts.Color or Color3.fromRGB(255, 90, 20)
-	disc.Material = Enum.Material.Neon
-	disc.Transparency = 0.35
-	disc.Parent = workspace
+	-- The look (licking flames + glowing scorch, or a glossy tar puddle) is drawn by every client
+	-- (CombatFx "Patch"); the server only ticks the damage.
+	Net.Get("ItemFx"):FireAllClients("Patch", position, {
+		Radius = radius,
+		Duration = seconds,
+		Tar = opts.Slow ~= nil and opts.Dps == nil,
+		Color = opts.Color,
+	})
 	local endTime = now() + seconds
 	task.spawn(function()
 		while now() < endTime do
@@ -256,7 +255,6 @@ function DamageService.Patch(position: Vector3, radius: number, seconds: number,
 			end
 			task.wait(0.5)
 		end
-		disc:Destroy()
 	end)
 end
 

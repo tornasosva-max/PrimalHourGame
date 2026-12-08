@@ -20,6 +20,7 @@ local Controllers = UI.Parent.Controllers
 local UIKit = require(UI.UIKit)
 local Sfx = require(Controllers.SfxController)
 local State = require(Controllers.State)
+local Vfx = require(Controllers.Vfx)
 local Theme = UIKit.Theme
 
 local player = Players.LocalPlayer
@@ -97,57 +98,21 @@ end
 
 -- World effects ---------------------------------------------------------------------------------------
 
--- Expanding ring + rising sparkles at a position.
+-- Ultimate cast: a swirl of light at the feet, a ring racing out over the ground, a flash and
+-- stars rising around the caster.
 local function burst(position: Vector3, color: Color3, radius: number)
-	local ring = Instance.new("Part")
-	ring.Anchored = true
-	ring.CanCollide = false
-	ring.CanQuery = false
-	ring.CanTouch = false
-	ring.CastShadow = false
-	ring.Shape = Enum.PartType.Cylinder
-	ring.Material = Enum.Material.Neon
-	ring.Color = color
-	ring.Transparency = 0.15
-	ring.Size = Vector3.new(0.3, 2, 2)
-	ring.CFrame = CFrame.new(position - Vector3.new(0, 2.6, 0)) * CFrame.Angles(0, 0, math.rad(90))
-	ring.Parent = workspace.CurrentCamera
-	TweenService:Create(ring, TweenInfo.new(0.7, Enum.EasingStyle.Quart, Enum.EasingDirection.Out), {
-		Size = Vector3.new(0.3, radius * 2, radius * 2),
-		Transparency = 1,
-	}):Play()
-	Debris:AddItem(ring, 0.8)
+	local gp, gn = Vfx.Ground(position, 8)
+	local feet = gp or position - Vector3.new(0, 2.6, 0)
+	Vfx.Shockwave(feet + Vector3.new(0, 0.3, 0), gn, radius, color, 0.6)
+	Vfx.Emit("GroundSwirl", Vfx.Axis(feet + Vector3.new(0, 0.25, 0), gn or Vector3.yAxis), 1, { Color = color, Scale = radius / 9 })
+	Vfx.Emit("RisingGlints", feet + Vector3.new(0, 0.5, 0), 18, { Color = color:Lerp(Color3.new(1, 1, 1), 0.3), Scale = 1.1, Spread = 40 })
+	Vfx.Burst(feet + Vector3.new(0, 2.6, 0), { Color = color, Radius = 7, Ring = true })
+end
 
-	local holder = Instance.new("Part")
-	holder.Anchored = true
-	holder.CanCollide = false
-	holder.CanQuery = false
-	holder.Transparency = 1
-	holder.Size = Vector3.new(4, 0.2, 4)
-	holder.CFrame = CFrame.new(position - Vector3.new(0, 2.5, 0))
-	holder.Parent = workspace.CurrentCamera
-	local pe = Instance.new("ParticleEmitter")
-	pe.Texture = "rbxasset://textures/particles/sparkles_main.dds"
-	pe.Color = ColorSequence.new(color, Color3.new(1, 1, 1))
-	pe.LightEmission = 1
-	pe.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.9), NumberSequenceKeypoint.new(1, 0) })
-	pe.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0), NumberSequenceKeypoint.new(1, 1) })
-	pe.Lifetime = NumberRange.new(0.8, 1.4)
-	pe.Speed = NumberRange.new(6, 14)
-	pe.SpreadAngle = Vector2.new(35, 35)
-	pe.EmissionDirection = Enum.NormalId.Top
-	pe.Acceleration = Vector3.new(0, -4, 0)
-	pe.Rate = 0
-	pe.Parent = holder
-	pe:Emit(40)
-	Debris:AddItem(holder, 2)
-
-	local light = Instance.new("PointLight")
-	light.Color = color
-	light.Range = radius * 1.5
-	light.Brightness = 4
-	light.Parent = holder
-	TweenService:Create(light, TweenInfo.new(0.8), { Brightness = 0 }):Play()
+-- Level up / pet milestone: a column of light with rings and rising stars on the player.
+local function pillar(position: Vector3, color: Color3, scale: number)
+	local gp = Vfx.Ground(position, 8)
+	Vfx.LevelUp(gp or position - Vector3.new(0, 2.6, 0), { Color = color, Scale = scale })
 end
 
 -- Screen pop-ups --------------------------------------------------------------------------------------
@@ -367,7 +332,7 @@ local function onLevelUp(position: Vector3, data)
 	end
 	local character = typeof(data.Player) == "Instance" and (data.Player :: Player).Character
 	local root = character and character:FindFirstChild("HumanoidRootPart") :: BasePart?
-	burst(if root then root.Position else position, GOLD, 12)
+	pillar(if root then root.Position else position, GOLD, 1)
 end
 
 -- Kill streaks (ItemFx "KillStreak", only sent to the killer) -----------------------------------------
@@ -529,7 +494,7 @@ function UltimateUI.Init()
 			end
 			flash(if kind == "PetHatched" then green else GOLD, 0.35)
 			if position.Magnitude > 1 then
-				burst(position, if kind == "PetHatched" then green else GOLD, if kind == "PetHatched" then 10 else 16)
+				pillar(position, if kind == "PetHatched" then green else GOLD, if kind == "PetHatched" then 0.7 else 1)
 			end
 		elseif kind == "KillStreak" then
 			onKillStreak(data)

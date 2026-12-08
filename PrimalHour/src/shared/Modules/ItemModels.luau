@@ -650,14 +650,18 @@ DEFS.LeviathanRailgun = {
 
 local function sparkleOn(p: BasePart, color: Color3, rate: number)
 	local e = Instance.new("ParticleEmitter")
-	e.Texture = "rbxasset://textures/particles/sparkles_main.dds"
-	e.Color = ColorSequence.new(color)
-	e.LightEmission = 1
-	e.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.25), NumberSequenceKeypoint.new(1, 0) })
+	e.Texture = require(script.Parent.Parent.Config.VfxTextures).Star
+	e.Color = ColorSequence.new(color:Lerp(Color3.new(1, 1, 1), 0.35), color)
+	e.LightEmission = 0.75
+	e.Brightness = 3
+	e.LightInfluence = 0
+	e.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0), NumberSequenceKeypoint.new(0.3, 0.35), NumberSequenceKeypoint.new(1, 0) })
 	e.Lifetime = NumberRange.new(0.5, 1)
 	e.Rate = rate
 	e.Speed = NumberRange.new(0.5, 1.5)
 	e.SpreadAngle = Vector2.new(180, 180)
+	e.Rotation = NumberRange.new(-25, 25)
+	e.RotSpeed = NumberRange.new(-60, 60)
 	e.Parent = p
 end
 

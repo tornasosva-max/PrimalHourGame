@@ -189,13 +189,15 @@ local function sniff()
 	beam.Color = ColorSequence.new(ore.Glow)
 	beam.LightEmission = 1
 	beam.FaceCamera = true
-	beam.Width0 = 0.6
-	beam.Width1 = 0.6
+	beam.Width0 = 1.1
+	beam.Width1 = 1.1
 	beam.Segments = 20
 	beam.CurveSize0 = 6
-	beam.Texture = "rbxasset://textures/particles/sparkles_main.dds"
+	beam.Texture = require(ReplicatedStorage.Shared.Config.VfxTextures).Star
+	beam.TextureMode = Enum.TextureMode.Static
 	beam.TextureSpeed = 2
-	beam.TextureLength = 3
+	beam.TextureLength = 1.6
+	beam.Brightness = 3
 	beam.Transparency = NumberSequence.new(0.2)
 	beam.Parent = a0
 	pet:SetAttribute("RoarAt", workspace:GetServerTimeNow())

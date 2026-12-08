@@ -11,6 +11,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local WorldConfig = require(ReplicatedStorage.Shared.Config.World)
 local WorldShape = require(ReplicatedStorage.Shared.Modules.WorldShape)
+local VfxTextures = require(ReplicatedStorage.Shared.Config.VfxTextures)
 local Kit = require(script.Parent.Kit)
 local Part = Kit.Part
 
@@ -42,10 +43,13 @@ local function sparkles(parent: BasePart, color: Color3, rate: number, size: num
 	att.Parent = parent
 	local e = Instance.new("ParticleEmitter")
 	e.Name = "Sparkle"
-	e.Texture = "rbxasset://textures/particles/sparkles_main.dds"
-	e.Color = ColorSequence.new(color)
-	e.LightEmission = 1
+	e.Texture = VfxTextures.Star
+	e.Color = ColorSequence.new(color:Lerp(Color3.new(1, 1, 1), 0.35), color)
+	e.LightEmission = 0.75
+	e.Brightness = 3
 	e.LightInfluence = 0
+	e.Rotation = NumberRange.new(-25, 25)
+	e.RotSpeed = NumberRange.new(-50, 50)
 	e.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0), NumberSequenceKeypoint.new(0.3, size), NumberSequenceKeypoint.new(1, 0) })
 	e.Transparency = NumberSequence.new(0.1)
 	e.Lifetime = NumberRange.new(1.6, 2.6)

@@ -821,10 +821,13 @@ local function buildWings(character: Model): Model?
 	-- wind streak particles rushing past the body
 	local wind = Instance.new("ParticleEmitter")
 	wind.Name = "Wind"
-	wind.Texture = "rbxasset://textures/particles/smoke_main.dds"
+	wind.Texture = require(ReplicatedStorage.Shared.Config.VfxTextures).Wisp
 	wind.Color = ColorSequence.new(Color3.fromRGB(230, 240, 255))
-	wind.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(0.3, 0.75), NumberSequenceKeypoint.new(1, 1) })
-	wind.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.4), NumberSequenceKeypoint.new(1, 0.1) })
+	wind.LightInfluence = 0.5
+	wind.LightEmission = 0.2
+	wind.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(0.3, 0.72), NumberSequenceKeypoint.new(1, 1) })
+	wind.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.9), NumberSequenceKeypoint.new(1, 0.3) })
+	wind.Rotation = NumberRange.new(0, 360)
 	wind.Lifetime = NumberRange.new(0.25, 0.4)
 	wind.Rate = 30
 	wind.Speed = NumberRange.new(0, 2)
@@ -859,27 +862,17 @@ end
 
 local TweenService = game:GetService("TweenService")
 
+-- v119: water / lava splash from the Vfx library (crown + droplets + ripple ring); lava adds embers
 local function ripple(pos: Vector3, color: Color3, size: number?)
-	local cam = workspace.CurrentCamera
-	if (cam.CFrame.Position - pos).Magnitude > 220 then
-		return
+	local Vfx = require(script.Parent.Vfx)
+	local s = (size or 6) / 6
+	local lava = color.R > 0.9 and color.B < 0.5
+	Vfx.Splash(pos, s, color)
+	if lava then
+		local up = Vfx.Axis(pos, Vector3.yAxis)
+		Vfx.Emit("Embers", up, math.floor(4 + 4 * s), { Color = Vfx.Hot(color), Scale = 0.7 })
+		Vfx.Emit("Smoke", up, 1, { Color = Color3.fromRGB(90, 80, 75), Scale = 0.5 * s })
 	end
-	local r = Instance.new("Part")
-	r.Shape = Enum.PartType.Cylinder
-	r.Size = Vector3.new(0.08, 1, 1)
-	r.CFrame = CFrame.new(pos + Vector3.new(0, 0.05, 0)) * CFrame.Angles(0, 0, math.rad(90))
-	r.Color = color
-	r.Material = Enum.Material.Neon
-	r.Transparency = 0.35
-	r.Anchored = true
-	r.CanCollide = false
-	r.CanQuery = false
-	r.CanTouch = false
-	r.CastShadow = false
-	r.Parent = cam
-	local s = size or 6
-	TweenService:Create(r, TweenInfo.new(0.9, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), { Size = Vector3.new(0.08, s, s), Transparency = 1 }):Play()
-	Debris:AddItem(r, 1)
 end
 
 type FishFx = { Bobber: BasePart, A1: Attachment, Line: Beam, Phase: string?, LastSplash: number, LastReel: number, Landed: boolean }
@@ -954,7 +947,7 @@ local function updateFishFx(character: Model, rig: any, phase: string, t: number
 	if zone == "Lava" then
 		fx.Line.Color = ColorSequence.new(Color3.fromRGB(255, 220, 160))
 	end
-	local splashCol, splashMat, rippleCol = fishColors(zone)
+	local splashCol, splashMat = fishColors(zone)
 	local Sfx = require(script.Parent.SfxController)
 	local tipPos = tip.WorldPosition
 	local pos: Vector3
@@ -965,8 +958,8 @@ local function updateFishFx(character: Model, rig: any, phase: string, t: number
 			Sfx.Fx("Splash", target, 0.8, 1.5, 90)
 		elseif phase == "Catch" then
 			Sfx.Fx("Splash", target, 1, 0.9, 120)
-			burst(target, splashCol, 14, 22, splashMat)
-			ripple(target, rippleCol, 10)
+			ripple(target, splashCol, 14)
+			burst(target, splashCol, 4, 18, splashMat)
 		end
 	end
 	if phase == "Cast" then
@@ -984,8 +977,7 @@ local function updateFishFx(character: Model, rig: any, phase: string, t: number
 		if not fx.Landed and t >= FISH_CAST_LAND then
 			fx.Landed = true
 			Sfx.Fx("Splash", target, 0.7, 1.25, 90)
-			burst(target, splashCol, 8, 12, splashMat)
-			ripple(target, rippleCol, 6)
+			ripple(target, splashCol, 8)
 		end
 		if t >= 0.3 and t < 0.38 and not fx.Landed and (clock - fx.LastReel) > 0.6 then
 			fx.LastReel = clock
@@ -996,8 +988,7 @@ local function updateFishFx(character: Model, rig: any, phase: string, t: number
 		pos = target - Vector3.new(0, dip, 0)
 		if clock - fx.LastSplash > 0.35 then
 			fx.LastSplash = clock
-			burst(target, splashCol, 4, 9, splashMat)
-			ripple(target, rippleCol, 4)
+			ripple(target, splashCol, 4)
 		end
 	elseif phase == "Reel" then
 		-- the fish fights: zig-zag around the spot and slowly comes closer
@@ -1006,8 +997,7 @@ local function updateFishFx(character: Model, rig: any, phase: string, t: number
 		pos = base + Vector3.new(math.sin(clock * 3.1) * 2.2, -0.25 + math.sin(clock * 9) * 0.15, math.cos(clock * 2.3) * 1.6)
 		if clock - fx.LastSplash > 0.5 then
 			fx.LastSplash = clock
-			burst(pos, splashCol, 5, 10, splashMat)
-			ripple(pos, rippleCol, 5)
+			ripple(pos, splashCol, 5)
 		end
 		if clock - fx.LastReel > 0.9 then
 			fx.LastReel = clock
@@ -1257,33 +1247,17 @@ local function update(character: Model, dt: number)
 			local perfect = quality == "Perfect"
 			local Sfx = require(script.Parent.SfxController)
 			Sfx.Fx("PickaxeHit", at, if perfect then 1.15 else 0.9, (if glance then 1.35 elseif perfect then 0.85 else 1) + math.random() * 0.1, 90)
-			burst(at, Color3.fromRGB(255, 220, 140), if perfect then 12 else (if glance then 5 else 7), if perfect then 26 else 18, Enum.Material.Neon)
+			-- v119: the pick tip's own strike (sparks, impact star, a puff of rock dust); the vein's chips and
+			-- shards come from MiningUI's "OreHit"
+			local Vfx = require(script.Parent.Vfx)
+			local hot = if perfect then oreColor else Color3.fromRGB(255, 210, 130)
+			Vfx.Emit("Impact", at, 1, { Color = hot:Lerp(Color3.new(1, 1, 1), 0.5), Scale = if perfect then 0.9 else 0.6 })
+			Vfx.Emit("Sparks", at, if perfect then 12 elseif glance then 5 else 7, { Color = Vfx.Hot(hot), Scale = if perfect then 0.8 else 0.6, Spread = 75 })
 			if not glance then
-				burst(at, oreColor, if perfect then 8 else 5, 16, Enum.Material.Glass)
-				burst(at, Color3.fromRGB(95, 88, 92), 5, 11, Enum.Material.Slate)
+				burst(at, Color3.fromRGB(95, 88, 92), 3, 11, Enum.Material.Slate)
+				Vfx.Emit("Dust", at, 2, { Color = Color3.fromRGB(160, 150, 145), Scale = if perfect then 0.7 else 0.5 })
 			end
-			local cam = workspace.CurrentCamera
-			if cam and (cam.CFrame.Position - at).Magnitude < 120 then
-				local dust = Instance.new("Part")
-				dust.Shape = Enum.PartType.Ball
-				dust.Anchored = true
-				dust.CanCollide = false
-				dust.CanQuery = false
-				dust.CanTouch = false
-				dust.Material = Enum.Material.SmoothPlastic
-				dust.Color = Color3.fromRGB(150, 140, 135)
-				dust.Transparency = 0.55
-				dust.Size = Vector3.one * 1.2
-				dust.CFrame = CFrame.new(at)
-				dust.Parent = cam
-				game:GetService("TweenService"):Create(dust, TweenInfo.new(0.6, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), { Size = Vector3.one * (if perfect then 6 else 4), Transparency = 1, CFrame = CFrame.new(at + Vector3.new(0, 1.2, 0)) }):Play()
-				Debris:AddItem(dust, 0.65)
-				local flash = Instance.new("PointLight")
-				flash.Color = if perfect then oreColor else Color3.fromRGB(255, 200, 120)
-				flash.Range = if perfect then 18 else 10
-				flash.Brightness = if perfect then 4 else 2
-				flash.Parent = dust
-			end
+			Vfx.Light(at, hot, if perfect then 4 else 2, if perfect then 18 else 10, 0.18)
 			if character == Players.LocalPlayer.Character then
 				require(script.Parent.CameraShake).AddTrauma(if perfect then 0.38 elseif glance then 0.12 else 0.24)
 			end
@@ -1296,10 +1270,14 @@ local function update(character: Model, dt: number)
 		if active and blade then
 			if prev < DIG_PLUNGE_T and rig.Clock >= DIG_PLUNGE_T then
 				require(script.Parent.SfxController).Fx("ShovelDig", blade.Position, 1, 0.95 + math.random() * 0.1, 80)
-				burst(blade.Position, Color3.fromRGB(120, 95, 65), 7, 10, Enum.Material.Ground)
+				burst(blade.Position, Color3.fromRGB(120, 95, 65), 4, 10, Enum.Material.Ground)
+				require(script.Parent.Vfx).Emit("Dust", blade.Position, 3, { Color = Color3.fromRGB(150, 125, 95), Scale = 0.55 })
 			elseif prev < DIG_TOSS_T and rig.Clock >= DIG_TOSS_T then
 				require(script.Parent.SfxController).Fx("ShovelToss", blade.Position, 1, 0.95 + math.random() * 0.1, 80)
-				burst(blade.Position, Color3.fromRGB(135, 108, 75), 10, 14, Enum.Material.Ground)
+				burst(blade.Position, Color3.fromRGB(135, 108, 75), 6, 14, Enum.Material.Ground)
+				local Vfx = require(script.Parent.Vfx)
+				Vfx.Emit("Debris", blade.Position, 6, { Color = Color3.fromRGB(125, 100, 70), Scale = 0.6, Spread = 50 })
+				Vfx.Emit("Dust", blade.Position, 3, { Color = Color3.fromRGB(160, 135, 105), Scale = 0.7 })
 			end
 		end
 	elseif m == "Fishing" then

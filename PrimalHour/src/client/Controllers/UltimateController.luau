@@ -17,6 +17,8 @@ local Controllers = script.Parent
 local State = require(Controllers.State)
 local Actions = require(Controllers.Actions)
 local MovementController = require(Controllers.MovementController)
+local Vfx = require(Controllers.Vfx)
+local T = require(Shared.Config.VfxTextures)
 
 local player = Players.LocalPlayer
 
@@ -103,13 +105,86 @@ local function onFx(kind: string, position: Vector3, data)
 			MovementController.InfiniteStamina = false
 		end)
 	elseif kind == "HealZone" then
-		sphere(position, data.Radius or 16, Color3.fromRGB(90, 230, 140), data.Duration or 2)
+		-- a dome of soft green light, a glowing ring on the ground and healing pluses rising inside
+		local r = data.Radius or 16
+		local dur = data.Duration or 2
+		local green = Color3.fromRGB(90, 230, 140)
+		sphere(position, r, green, dur)
+		local gp, gn = Vfx.Ground(position + Vector3.new(0, 2, 0), 10)
+		local feet = gp or position - Vector3.new(0, 2.5, 0)
+		Vfx.Decal(feet, gn, { Texture = T.Ring, Size = r * 2.1, Color = green, Glow = true, Brightness = 2, Life = dur + 0.4, FadeAt = 0.8, Grow = 0.25, Spin = 20 })
+		Vfx.Shockwave(feet + Vector3.new(0, 0.3, 0), gn, r, green, 0.6)
+		local a = Vfx.AttachAt(feet + Vector3.new(0, 0.5, 0))
+		local plus = Vfx.Loop("Plus", a, math.clamp(r * 0.8, 6, 18), { Color = green:Lerp(Color3.new(1, 1, 1), 0.3), Spread = 60, Props = { Speed = NumberRange.new(4, 9) } })
+		local glints = Vfx.Loop("RisingGlints", a, 8, { Color = green:Lerp(Color3.new(1, 1, 1), 0.4), Spread = 70, Scale = 0.8 })
+		task.delay(dur, function()
+			Vfx.StopLoop(plus)
+			Vfx.StopLoop(glints)
+			Vfx.Reap(a, 2)
+		end)
+		Vfx.Heal(feet + Vector3.new(0, 2, 0), { Color = green, Scale = 1.4 })
 	elseif kind == "SleepMist" then
-		sphere(position, data.Radius or 25, Color3.fromRGB(140, 200, 255), 2)
+		-- a rolling bank of pale blue sleeping mist with drifting sparkles
+		local r = data.Radius or 25
+		local blue = Color3.fromRGB(170, 215, 255)
+		sphere(position, r, Color3.fromRGB(140, 200, 255), 1.2)
+		Vfx.Smoke(position, r * 0.8, 2.5, blue)
+		Vfx.Emit("Glints", position + Vector3.new(0, 2, 0), 16, { Color = blue, Scale = 1.4, Spread = 180, Speed = r / 8 })
+		Vfx.Shockwave(position, Vector3.yAxis, r, blue, 0.8)
 	elseif kind == "Inferno" then
-		sphere(position, data.Radius or 18, Color3.fromRGB(255, 110, 30), data.Duration or 8, Enum.Material.Neon)
+		-- a ring of fire that follows the caster for the whole duration
+		local r = data.Radius or 18
+		local dur = data.Duration or 8
+		local who = data.Player
+		local character = if typeof(who) == "Instance" and who:IsA("Player") then who.Character else nil
+		local root = character and character:FindFirstChild("HumanoidRootPart") :: BasePart?
+		Vfx.Explosion(position, { Radius = r * 0.5, Scorch = false, Debris = false, Shake = 0.3 })
+		if root then
+			-- a dense wall of fire: tall tongues + wide low licks overlapping all the way round, embers
+			-- and dark smoke curling off the top
+			local spots = {}
+			local n = math.clamp(math.floor(r * 1.2), 14, 26)
+			local NR, NS = NumberRange.new, Vfx.NS
+			for i = 1, n do
+				local ang = i / n * math.pi * 2
+				local att = Instance.new("Attachment")
+				att.Parent = root
+				att.CFrame = CFrame.new(math.cos(ang) * r * 0.55, -2.4, math.sin(ang) * r * 0.55)
+				Vfx.Loop("FlameLoop", att, 10, { Spread = 16, Props = { Size = Vfx.FlameSize(2.3), Squash = Vfx.FlameSquash } })
+				Vfx.Loop("FlameLoop", att, 6, { Spread = 65, Props = { Lifetime = NR(0.35, 0.6), Speed = NR(0.5, 1.6), Acceleration = Vector3.new(0, 2.5, 0), Size = NS(0, 3.4, 1, 1.1) } })
+				if i % 2 == 0 then
+					Vfx.Loop("Embers", att, 4, { Color = Vfx.Hot(Color3.fromRGB(255, 140, 40)), Size = 0.9 })
+				end
+				if i % 4 == 0 then
+					Vfx.Loop("SmokeLoop", att, 1.2, { Size = 1.1, Props = { Acceleration = Vector3.new(0, 4, 0) } })
+				end
+				table.insert(spots, att)
+			end
+			local light = Instance.new("PointLight")
+			light.Color = Color3.fromRGB(255, 130, 40)
+			light.Range = math.min(r * 1.8, 40)
+			light.Brightness = 2
+			light.Shadows = false
+			light.Parent = root
+			Vfx.Animate(dur, function(k)
+				light.Brightness = (1.8 + math.noise(k * dur * 5, 0.1) * 1) * (1 - math.max(0, k - 0.9) / 0.1)
+			end)
+			task.delay(dur, function()
+				for _, att in spots do
+					for _, e in att:GetChildren() do
+						Vfx.StopLoop(e)
+					end
+					Debris:AddItem(att, 1.2)
+				end
+				light:Destroy()
+			end)
+		end
 	elseif kind == "Rewind" then
-		sphere(position, 4, Color3.fromRGB(170, 120, 255), 0.6, Enum.Material.Neon)
+		-- a purple time vortex where you were
+		local purple = Color3.fromRGB(170, 120, 255)
+		Vfx.Emit("Swirl", position, 1, { Color = purple, Scale = 1.2 })
+		Vfx.Emit("ImplodeRing", position, 1, { Color = purple:Lerp(Color3.new(1, 1, 1), 0.3), Scale = 0.8 })
+		Vfx.Burst(position, { Color = purple, Radius = 6 })
 	elseif kind == "Vanish" then
 		local character = player.Character
 		if character then

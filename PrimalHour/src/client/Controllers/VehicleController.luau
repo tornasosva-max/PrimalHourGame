@@ -278,24 +278,19 @@ local function stopGlide(landed: boolean?)
 			pcall(function()
 				require(Controllers.CameraShake).AddTrauma(0.25)
 			end)
-			-- dust puff
-			local puff = Instance.new("Part")
-			puff.Anchored, puff.CanCollide, puff.CanQuery, puff.Transparency = true, false, false, 1
-			puff.Size = Vector3.new(4, 0.5, 4)
-			puff.CFrame = CFrame.new(root.Position - Vector3.new(0, 2.8, 0))
-			puff.Parent = workspace.CurrentCamera
-			local pe = Instance.new("ParticleEmitter")
-			pe.Texture = "rbxasset://textures/particles/smoke_main.dds"
-			pe.Color = ColorSequence.new(Color3.fromRGB(170, 150, 120))
-			pe.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1.5), NumberSequenceKeypoint.new(1, 4) })
-			pe.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.4), NumberSequenceKeypoint.new(1, 1) })
-			pe.Lifetime = NumberRange.new(0.6, 1)
-			pe.Speed = NumberRange.new(6, 12)
-			pe.SpreadAngle = Vector2.new(80, 10)
-			pe.Rate = 0
-			pe.Parent = puff
-			pe:Emit(18)
-			game:GetService("Debris"):AddItem(puff, 1.5)
+			-- dust puff + a ring of dust rolling out (v119: Vfx library), or a splash on water
+			local Vfx = require(Controllers.Vfx)
+			local g, _, gmat = Vfx.Ground(root.Position, 8)
+			local at = g or (root.Position - Vector3.new(0, 2.8, 0))
+			if gmat == Enum.Material.Water then
+				Vfx.Splash(at, 1.6)
+			else
+				local dust = Color3.fromRGB(178, 158, 126)
+				Vfx.Dust(at, dust, 0.8, 9)
+				local a = Vfx.AttachAt(Vfx.Axis(at + Vector3.new(0, 0.2, 0), Vector3.yAxis))
+				Vfx.Emit("DustRing", a, 1, { Scale = 0.5, Color = dust })
+				Vfx.Reap(a, 1.5)
+			end
 		else
 			root.AssemblyLinearVelocity = Vector3.new(v.X * 0.3, math.min(v.Y, 0), v.Z * 0.3)
 		end
@@ -680,8 +675,8 @@ function VehicleController.Init()
 				local aim = if aimHit then aimHit.Position else cam.Position + cam.LookVector * def.Gun.Range
 				local dir = (aim - origin).Unit
 				Net.Get("VehicleFire"):FireServer(origin, dir)
-				CombatFx.MuzzleFlash(origin)
-				CombatFx.Tracer(origin, aim, "VolcanicRepeater")
+				CombatFx.MuzzleFlash(origin, nil, dir, "VolcanicRepeater")
+				CombatFx.Tracer(origin, aim, "VolcanicRepeater", aimHit)
 				CameraController.AddRecoil(0.6)
 			end
 		end

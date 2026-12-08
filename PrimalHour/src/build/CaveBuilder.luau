@@ -19,6 +19,8 @@ local Shared = ReplicatedStorage.Shared
 local Mining = require(Shared.Config.Mining)
 local WorldShape = require(Shared.Modules.WorldShape)
 local ItemModels = require(Shared.Modules.ItemModels)
+local VfxEmitters = require(Shared.Modules.VfxEmitters)
+local VfxTextures = require(Shared.Config.VfxTextures)
 local Kit = require(script.Parent.Kit)
 
 local CaveBuilder = {}
@@ -496,9 +498,13 @@ end
 local function sparkles(p: BasePart, color: Color3, rate: number, size: number?)
 	local e = Instance.new("ParticleEmitter")
 	e.Name = "Glint"
-	e.Texture = "rbxasset://textures/particles/sparkles_main.dds"
-	e.Color = ColorSequence.new(color)
-	e.LightEmission = 1
+	e.Texture = VfxTextures.Star
+	e.Color = ColorSequence.new(color:Lerp(Color3.new(1, 1, 1), 0.35), color)
+	e.LightEmission = 0.75
+	e.Brightness = 3
+	e.LightInfluence = 0
+	e.Rotation = NumberRange.new(-25, 25)
+	e.RotSpeed = NumberRange.new(-60, 60)
 	e.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0), NumberSequenceKeypoint.new(0.3, size or 0.45), NumberSequenceKeypoint.new(1, 0) })
 	e.Lifetime = NumberRange.new(0.6, 1.4)
 	e.Rate = rate
@@ -947,10 +953,12 @@ end
 local function lavaPool(parent: Instance, at: Vector3, r: number)
 	local p = deco(parent, CFrame.new(at + Vector3.new(0, 0.12, 0)) * CFrame.Angles(0, 0, math.rad(90)), Vector3.new(0.14, r * 2, r * 2), Color3.fromRGB(255, 110, 30), Enum.Material.Neon, { Shape = Enum.PartType.Cylinder })
 	light(p, r * 4 + 8, 1.4, Color3.fromRGB(255, 120, 50))
-	local e = Instance.new("ParticleEmitter")
-	e.Texture = "rbxasset://textures/particles/sparkles_main.dds"
-	e.Color = ColorSequence.new(Color3.fromRGB(255, 150, 60))
+	local e = Instance.new("ParticleEmitter") -- glowing embers drifting off the lava
+	e.Texture = VfxTextures.Glow
+	e.Color = ColorSequence.new(Color3.fromRGB(255, 225, 160), Color3.fromRGB(255, 120, 40))
 	e.LightEmission = 1
+	e.Brightness = 3
+	e.LightInfluence = 0
 	e.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.3), NumberSequenceKeypoint.new(1, 0) })
 	e.Lifetime = NumberRange.new(1, 2)
 	e.Rate = 4
@@ -1065,12 +1073,7 @@ local function buildStand(K: Ctx, parent: Instance)
 	part(m, hearth * CFrame.new(0, 1.3, 0), Vector3.new(4, 2.6, 3.4), Color3.fromRGB(80, 74, 72), Enum.Material.Cobblestone)
 	local coals = deco(m, hearth * CFrame.new(0, 2.65, 0), Vector3.new(3.2, 0.3, 2.6), Color3.fromRGB(255, 110, 30), Enum.Material.Neon)
 	light(coals, 16, 1.6, Color3.fromRGB(255, 130, 50))
-	local fire = Instance.new("Fire")
-	fire.Size = 3
-	fire.Heat = 4
-	fire.Color = Color3.fromRGB(255, 120, 40)
-	fire.SecondaryColor = Color3.fromRGB(255, 220, 90)
-	fire.Parent = coals
+	VfxEmitters.Fire(coals, 1.1, nil, { Volume = true, NoSmoke = true })
 	part(m, hearth * CFrame.new(0, 5.2, 1.2), Vector3.new(1.6, 6, 1.6), Color3.fromRGB(70, 64, 62), Enum.Material.Cobblestone)
 	local anvil = F * CFrame.new(-2, 0, 3.2)
 	part(m, anvil * CFrame.new(0, 0.8, 0), Vector3.new(1.4, 1.6, 1.4), WOOD_DARK, Enum.Material.Wood)

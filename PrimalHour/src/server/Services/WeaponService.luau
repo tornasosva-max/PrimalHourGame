@@ -15,6 +15,7 @@ local Items = require(Shared.Modules.Items)
 local ItemModels = require(Shared.Modules.ItemModels)
 local Net = require(Shared.Modules.Net)
 local Signal = require(Shared.Modules.Signal)
+local VfxEmitters = require(Shared.Modules.VfxEmitters)
 
 local Services = ServerScriptService.Server.Services
 local DataService = require(Services.DataService)
@@ -372,23 +373,29 @@ local function flareLight(position: Vector3, seconds: number)
 	p.CanCollide = false
 	p.CanQuery = false
 	p.Shape = Enum.PartType.Ball
-	p.Size = Vector3.new(0.6, 0.6, 0.6)
+	p.Size = Vector3.new(0.35, 0.35, 0.35)
 	p.Material = Enum.Material.Neon
-	p.Color = Color3.fromRGB(255, 80, 50)
-	p.CFrame = CFrame.new(position + Vector3.new(0, 0.4, 0))
+	p.Color = Color3.fromRGB(255, 120, 90)
+	p.CFrame = CFrame.new(position + Vector3.new(0, 0.3, 0))
 	local l = Instance.new("PointLight")
 	l.Color = Color3.fromRGB(255, 110, 70)
 	l.Range = 40
 	l.Brightness = 4
 	l.Parent = p
-	local fire = Instance.new("Fire")
-	fire.Size = 2
-	fire.Heat = 4
-	fire.Color = Color3.fromRGB(255, 80, 40)
-	fire.Parent = p
+	-- A sputtering red signal flare: tinted flame, hot glow, spitting sparks and a red smoke trail.
+	local red = Color3.fromRGB(255, 70, 45)
+	local fx = VfxEmitters.Fire(p, 1.1, red, { Tint = true, NoSmoke = true })
+	table.insert(fx, VfxEmitters.Glow(p, 3.2, red))
+	table.insert(fx, VfxEmitters.Sparks(p, 0.7, Color3.fromRGB(255, 120, 80), { Rate = 2 }))
+	table.insert(fx, VfxEmitters.Smoke(p, 1.2, Color3.fromRGB(190, 80, 70), 0.35, { Lift = 2.5 }))
 	p.Parent = workspace
 	task.delay(seconds, function()
-		p:Destroy()
+		VfxEmitters.Fade(fx)
+		l.Enabled = false
+		p.Transparency = 1
+		task.delay(4.5, function()
+			p:Destroy()
+		end)
 	end)
 end
 

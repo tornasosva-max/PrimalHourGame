@@ -101,11 +101,13 @@ local function decorateElder(model: Model)
 	att.Name = "PH_ElderAura"
 	att.Parent = body
 	local motes = Instance.new("ParticleEmitter")
-	motes.Texture = "rbxasset://textures/particles/sparkles_main.dds"
+	motes.Texture = require(Shared.Config.VfxTextures).Glow
 	motes.Color = ColorSequence.new(bright, accent)
 	motes.LightEmission = 1
-	motes.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(0.25, 0.3), NumberSequenceKeypoint.new(1, 1) })
-	motes.Size = NumberSequence.new(bw * 0.08, bw * 0.02)
+	motes.LightInfluence = 0
+	motes.Brightness = 2.5
+	motes.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(0.25, 0.2), NumberSequenceKeypoint.new(1, 1) })
+	motes.Size = NumberSequence.new(bw * 0.16, bw * 0.04)
 	motes.Lifetime = NumberRange.new(1.8, 2.8)
 	motes.Speed = NumberRange.new(bh * 0.2, bh * 0.45)
 	motes.SpreadAngle = Vector2.new(60, 60)

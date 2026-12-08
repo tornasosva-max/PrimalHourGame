@@ -16,6 +16,7 @@ local ServerScriptService = game:GetService("ServerScriptService")
 local Shared = ReplicatedStorage.Shared
 local WorldConfig = require(Shared.Config.World)
 local Net = require(Shared.Modules.Net)
+local VfxEmitters = require(Shared.Modules.VfxEmitters)
 local Signal = require(Shared.Modules.Signal)
 
 local Services = ServerScriptService.Server.Services
@@ -309,17 +310,12 @@ local function dropSatchel(position: Vector3, c: Cargo, ownerName: string, owner
 	light.Brightness = 2
 	light.Parent = glow
 	-- amber sparkles drifting up off the bag so other Rangers can spot it
-	local spark = Instance.new("ParticleEmitter")
-	spark.Texture = "rbxasset://textures/particles/sparkles_main.dds"
-	spark.Color = ColorSequence.new(Color3.fromRGB(255, 190, 80))
-	spark.LightEmission = 1
-	spark.Size = NumberSequence.new(0.35, 0)
-	spark.Lifetime = NumberRange.new(0.8, 1.4)
-	spark.Speed = NumberRange.new(1.5, 3)
-	spark.SpreadAngle = Vector2.new(35, 35)
-	spark.EmissionDirection = Enum.NormalId.Top
-	spark.Rate = 6
-	spark.Parent = glow	local prompt = Instance.new("ProximityPrompt")
+	local amberGold = Color3.fromRGB(255, 190, 80)
+	local rise = VfxEmitters.Sparkle(glow, 0.9, amberGold, { Rate = 1.6 })
+	rise.Speed = NumberRange.new(1.5, 3)
+	rise.SpreadAngle = Vector2.new(35, 35)
+	VfxEmitters.Embers(glow, 0.6, amberGold, { Rate = 0.6 })
+	local prompt = Instance.new("ProximityPrompt")
 	prompt.ActionText = "Recover Cargo"
 	prompt.ObjectText = `{ownerName}'s satchel`
 	prompt.HoldDuration = 1.2

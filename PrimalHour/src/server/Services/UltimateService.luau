@@ -282,7 +282,7 @@ effects.Inferno = function(player, p)
 	if not root then
 		return
 	end
-	fx("Inferno", root.Position, { Radius = p.Radius, Duration = p.Duration })
+	fx("Inferno", root.Position, { Radius = p.Radius, Duration = p.Duration, Player = player })
 	task.spawn(function()
 		local endT = os.clock() + p.Duration
 		while os.clock() < endT do
@@ -308,12 +308,9 @@ effects.AshCloud = function(player, p, aim)
 	cloud.Position = pos
 	cloud:SetAttribute("Radius", p.Radius)
 	CollectionService:AddTag(cloud, "SmokeCloud")
-	local smoke = Instance.new("Smoke")
-	smoke.Color = Color3.fromRGB(70, 60, 55)
-	smoke.Size = p.Radius
-	smoke.Opacity = 0.8
-	smoke.Parent = cloud
 	cloud.Parent = workspace
+	-- the look (smouldering ash smoke + drifting embers) is drawn by every client
+	fx("AshCloud", pos, { Radius = p.Radius, Duration = p.Duration })
 	task.spawn(function()
 		local endT = os.clock() + p.Duration
 		while os.clock() < endT do

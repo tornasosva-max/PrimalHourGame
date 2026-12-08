@@ -404,8 +404,11 @@ local function buildCollectibles(world: Instance)
 	local lake = surface("LavaLake", CFrame.new(c.X, lakeY, c.Y) * UPRIGHT, Vector3.new(0.4, 86, 86), Enum.PartType.Cylinder)
 	local embers = Instance.new("ParticleEmitter")
 	embers.Name = "Embers"
-	embers.Color = ColorSequence.new(Color3.fromRGB(255, 200, 80), Color3.fromRGB(255, 80, 20))
+	embers.Texture = require(Shared.Config.VfxTextures).Glow
+	embers.Color = ColorSequence.new(Color3.fromRGB(255, 220, 140), Color3.fromRGB(255, 80, 20))
 	embers.LightEmission = 1
+	embers.Brightness = 3
+	embers.LightInfluence = 0
 	embers.Size = NumberSequence.new(0.5, 0)
 	embers.Lifetime = NumberRange.new(2, 4)
 	embers.Rate = 6

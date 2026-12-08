@@ -455,7 +455,7 @@ local function fireWeapon(id: string, def)
 		recoilKick = math.min(0.35, recoilKick + (stats.Recoil or 1) * 0.05)
 		CameraShake.AddTrauma(math.min(0.25, (stats.Recoil or 1) * 0.03))
 		local muzzle = muzzlePosition() or origin
-		CombatFx.MuzzleFlash(muzzle, if CombatFx.IsWater(id) then Color3.fromRGB(120, 210, 255) else nil)
+		CombatFx.MuzzleFlash(muzzle, nil, dir, id)
 		if def.Mode == "Hitscan" then
 			-- draw local tracers with the same seed the server uses
 			local rng = Random.new(seed)
@@ -471,7 +471,7 @@ local function fireWeapon(id: string, def)
 					d = (cf * CFrame.Angles(math.sin(a2) * r, math.cos(a2) * r, 0)).LookVector
 				end
 				local hit = workspace:Raycast(origin, d * stats.Range, params)
-				CombatFx.Tracer(muzzle, if hit then hit.Position else origin + d * stats.Range, id)
+				CombatFx.Tracer(muzzle, if hit then hit.Position else origin + d * stats.Range, id, hit)
 			end
 		end
 	end

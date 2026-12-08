@@ -12,6 +12,7 @@ local Vehicles = require(Shared.Config.Vehicles)
 local VehicleBuilder = require(Shared.Modules.VehicleBuilder)
 local WorldShape = require(Shared.Modules.WorldShape)
 local Net = require(Shared.Modules.Net)
+local VfxEmitters = require(Shared.Modules.VfxEmitters)
 
 local Services = ServerScriptService.Server.Services
 local DataService = require(Services.DataService)
@@ -176,15 +177,13 @@ function VehicleService.Damage(model: Model, amount: number, flipFrom: Vector3?,
 		if model.PrimaryPart then
 			Net.Get("ItemFx"):FireAllClients("Burst", model.PrimaryPart.Position, { Radius = 10 })
 			EffectsService.ShakeAt(model.PrimaryPart.Position, 0.5, 90)
-			local fire = Instance.new("Fire")
-			fire.Size = 8
-			fire.Heat = 12
-			fire.Parent = model.PrimaryPart
+			-- burning wreck: flames licking out of the engine, sparks and a thick black plume
+			local chassis = model.PrimaryPart
+			local top = Vector3.new(0, chassis.Size.Y * 0.5 + 0.4, 0)
+			VfxEmitters.Fire(chassis, 2.4, nil, { Offset = top, Name = "WreckFx", NoSmoke = true })
+			VfxEmitters.Sparks(chassis, 0.8, nil, { Offset = top, Name = "WreckFx", Rate = 0.6 })
+			VfxEmitters.Smoke(chassis, 3, Color3.fromRGB(34, 32, 32), 0.7, { Offset = top + Vector3.new(0, 1.5, 0), Name = "WreckSmoke", Lift = 4 })
 		end
-		local smoke = Instance.new("Smoke")
-		smoke.Color = Color3.fromRGB(40, 40, 40)
-		smoke.Size = 6
-		smoke.Parent = model.PrimaryPart
 		-- kick everyone out
 		for _, s in model:GetDescendants() do
 			if (s:IsA("Seat") or s:IsA("VehicleSeat")) and s.Occupant then
@@ -225,9 +224,14 @@ local function addRepairPrompt(model: Model)
 		model:SetAttribute("Health", math.min(max, hp + Vehicles.RepairPerSecond * 3))
 		if model:GetAttribute("Health") > max * 0.2 and model:GetAttribute("Wrecked") then
 			model:SetAttribute("Wrecked", nil)
-			local smoke = model.PrimaryPart:FindFirstChildOfClass("Smoke")
-			if smoke then
-				smoke:Destroy()
+			for _, name in { "WreckFx", "WreckSmoke" } do
+				local fx = model.PrimaryPart:FindFirstChild(name)
+				if fx then
+					VfxEmitters.Fade(fx:GetChildren() :: any)
+					task.delay(5, function()
+						fx:Destroy()
+					end)
+				end
 			end
 		end
 		RewardService.Toast(player, `Repaired: {math.floor(model:GetAttribute("Health"))}/{max}`, "Info")

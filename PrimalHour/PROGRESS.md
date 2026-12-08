@@ -1071,3 +1071,34 @@ Measured on a Galaxy A06 (705x338 usable). Everything below only changes on phon
   pulls you there with a capped LinearVelocity (CombatController.pullToTether, character attribute
   TetherAt). The line snaps past 140 studs or when the dino dies. Tested: small dino 28 -> 5 studs with
   the player not moving, big dino no movement, wall pull 48 studs in 2.2 s (max ~51 studs/s).
+## v119 - VFX overhaul: original sprite sheets, one Vfx library, every effect redone
+- **Original sprites**: `tools/vfx_textures.py` draws all VFX sprites (PNGs in `assets/vfx`: glow, flare,
+  spark, star, impact, rings, smoke/fire/flame/explosion flipbooks (Grid4x4), muzzle/debris/shards/
+  splash/leaf (Grid2x2), slash/tracer/trail/pillar/lightning beams, droplet, plus, swirl, crack,
+  scorch, claw, bubble, orb, wisp). Uploaded to Roblox; ids in `shared/Config/VfxTextures.luau`.
+  No more Roblox stock particle textures (`rbxasset://textures/particles/...`) anywhere in src.
+- **client/Controllers/Vfx.luau** = the one effects library. Presets (Emit/Loop by name with Color/
+  Scale/Size/Speed/Spread/Props), and ready-made effects: Hit, Muzzle, Tracer, Explosion, FireJet,
+  Smoke (multi-puff cloud over the whole radius), FireArea (tall tongues + wide low licks, scorch/glow/
+  crack decals, flickering light), Heal, LevelUp, Capture, Shatter, Chip, Splash, Dust, Stomp, Burst,
+  Shockwave, Lightning, Projectile, Sparkle, ClawSwipe, Slash, Decal, Trail, Light. FlameSize/
+  FlameSquash give every flame its own height/width. Distance LOD + quality scaling (mobile 0.8).
+- **shared/Modules/VfxEmitters.luau** = server-safe looping emitters (Fire, Smoke, Embers, Sparkle,
+  Sparks, Motes, Glow, Fade) used by campfires, torches, flares, wrecks, supply beacons, cargo.
+- **Rewired**: CombatFx (muzzles, tracers, impacts, eruption = FireJet, vent hiss, ash cloud, patches,
+  tar, encase, supply-drop landing dust ring), ImpactFx, MeleeAnim trails, BossFx (telegraph rings,
+  blasts, fire/toxic pools, shockwaves, boulders), DinoClient (claw/tail/headbutt swipes, auras, spit,
+  fire breath cone, stomps, roars, charges, level-up, capture, death dust), UltimateController (heal
+  dome, sleep mist, inferno = dense ring of varied flames + smoke, rewind), UltimateUI (level-up/pet
+  pillars), MiningUI + AmberUI (strike chips, crystal shatter, glassy physical chips that shrink away),
+  PlayerPoseController (pick strike sparks, shovel dirt, fishing splashes incl. lava embers, glider wind
+  wisps), VehicleController (glide landing dust ring / splash), LightingController (rain streaks, ash
+  flakes, glow fireflies/biome motes, flipbook fog + heat haze), ElderFx motes, CaveController pet
+  sniff trail. Server: Weapon flare, Hazard vents, Vehicle wrecks, SupplyDrop beacon, Mining torches,
+  Cargo, SkyCourse, DamageService patches; builders (camps, outposts, nodes, caves, flora, world).
+- **Graphics-quality finding**: Studio on Automatic runs at a low level that thins particles a lot, so
+  effects looked weak in tests. Test VFX with `settings().Rendering.QualityLevel = Level21`, then put
+  it back to Automatic (done).
+- Tested at Level21 with frozen-frame screenshots: eruption fire column, supply-drop dust ring, ash
+  cloud, fire/toxic boss pools, boss blast, fire breath cone, acid spit, ore + amber shatter, heal
+  zone, inferno ring, campfire, torch. No script errors on boot. Not yet checked on a real phone.

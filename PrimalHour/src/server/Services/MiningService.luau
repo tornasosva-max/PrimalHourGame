@@ -22,6 +22,7 @@ local Mining = require(Shared.Config.Mining)
 local Loot = require(Shared.Config.Loot)
 local Weapons = require(Shared.Config.Weapons)
 local Net = require(Shared.Modules.Net)
+local VfxEmitters = require(Shared.Modules.VfxEmitters)
 local Signal = require(Shared.Modules.Signal)
 
 local Services = ServerScriptService.Server.Services
@@ -1210,15 +1211,10 @@ local function buildHall()
 		bracket.CanCollide = false
 		local stick = part("Torch", Vector3.new(0.5, 2, 0.5), CFrame.new(c + Vector3.new(x - sx * 2, 8.8, -5.6)), Color3.fromRGB(105, 72, 45), Enum.Material.Wood)
 		stick.CanCollide = false
-		local flame = part("TorchFlame", Vector3.new(0.8, 1, 0.8), CFrame.new(c + Vector3.new(x - sx * 2, 10.2, -5.6)), Color3.fromRGB(255, 170, 60), Enum.Material.Neon)
+		local flame = part("TorchFlame", Vector3.new(0.6, 0.4, 0.6), CFrame.new(c + Vector3.new(x - sx * 2, 9.95, -5.6)), Color3.fromRGB(255, 170, 60), Enum.Material.Neon)
 		flame.CanCollide = false
-		flame.Transparency = 0.2
-		local fire = Instance.new("Fire")
-		fire.Size = 2.5
-		fire.Heat = 6
-		fire.Color = Color3.fromRGB(255, 150, 50)
-		fire.SecondaryColor = Color3.fromRGB(255, 220, 120)
-		fire.Parent = flame
+		flame.Transparency = 0.3
+		VfxEmitters.Fire(flame, 0.85, nil, { NoSmoke = true, Rate = 0.8 })
 		local light = Instance.new("PointLight")
 		light.Color = Color3.fromRGB(255, 180, 90)
 		light.Range = 22

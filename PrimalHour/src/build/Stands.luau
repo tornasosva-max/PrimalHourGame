@@ -15,6 +15,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Kit = require(script.Parent.Kit)
 local ItemModels = require(ReplicatedStorage.Shared.Modules.ItemModels)
+local VfxEmitters = require(ReplicatedStorage.Shared.Modules.VfxEmitters)
 local BackpackBuilder = require(ReplicatedStorage.Shared.Modules.BackpackBuilder)
 
 local Stands = {}
@@ -493,17 +494,10 @@ themes.Crafting = function(m: Model, F: CFrame)
 	local coals = deco(m, "Coals", forge.CFrame * CFrame.new(0, 1.0, -1.32), Vector3.new(2.4, 1.2, 0.1), Color3.fromRGB(255, 110, 30), Enum.Material.Neon)
 	point(coals, 14, 2, Color3.fromRGB(255, 140, 60))
 	deco(m, "Chimney", F * CFrame.new(5.2, 6.6, 3.8), Vector3.new(1.6, 6, 1.4), Color3.fromRGB(70, 66, 64), Enum.Material.Cobblestone)
-	local fire = Instance.new("Fire")
-	fire.Size = 3
-	fire.Heat = 6
-	fire.Color = Color3.fromRGB(255, 120, 40)
-	fire.SecondaryColor = Color3.fromRGB(255, 220, 90)
-	fire.Parent = coals
-	local smoke = Instance.new("Smoke")
-	smoke.Size = 2
-	smoke.Opacity = 0.08
-	smoke.RiseVelocity = 3
-	smoke.Parent = deco(m, "ChimneyTop", F * CFrame.new(5.2, 9.7, 3.8), Vector3.new(1.2, 0.2, 1.0), DARK, Enum.Material.Metal)
+	-- forge flames licking out of the coal mouth, and smoke from the chimney
+	VfxEmitters.Fire(coals, 0.8, nil, { NoSmoke = true, Offset = Vector3.new(0, -0.3, -0.2) })
+	local chimneyTop = deco(m, "ChimneyTop", F * CFrame.new(5.2, 9.7, 3.8), Vector3.new(1.2, 0.2, 1.0), DARK, Enum.Material.Metal)
+	VfxEmitters.Smoke(chimneyTop, 0.8, Color3.fromRGB(95, 92, 90), 0.25, { Rate = 0.8 })
 	-- anvil + hammer on the counter
 	local anvil = deco(m, "Anvil", F * CFrame.new(2.4, 4.35, -2.9), Vector3.new(1.8, 0.7, 0.9), Color3.fromRGB(70, 74, 82), Enum.Material.Metal)
 	deco(m, "AnvilHorn", anvil.CFrame * CFrame.new(-1.15, 0.15, 0), Vector3.new(0.7, 0.35, 0.5), Color3.fromRGB(70, 74, 82), Enum.Material.Metal)

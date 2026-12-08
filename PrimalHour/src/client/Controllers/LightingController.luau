@@ -153,8 +153,15 @@ end
 
 -- Particles ----------------------------------------------------------------------------
 
-local SPARKLE = "rbxasset://textures/particles/sparkles_main.dds"
-local SMOKE = "rbxasset://textures/particles/smoke_main.dds"
+-- v119: original sprites (Config.VfxTextures) instead of Roblox's stock particle textures
+local T = require(Shared.Config.VfxTextures)
+local GLOW = T.Glow
+local SMOKE = T.Smoke -- Grid4x4 flipbook
+
+local function smokeFlipbook(e: ParticleEmitter)
+	e.FlipbookLayout = Enum.ParticleFlipbookLayout.Grid4x4
+	e.FlipbookMode = Enum.ParticleFlipbookMode.OneShot
+end
 
 -- Ambient particle styles for Config.Biomes[*].Look.Particles
 local BIOME_PARTICLES = {
@@ -178,12 +185,13 @@ local function buildParticles()
 
 	local rain = Instance.new("ParticleEmitter")
 	rain.Name = "Rain"
-	rain.Texture = SPARKLE
+	rain.Texture = T.Spark
 	rain.Color = ColorSequence.new(Color3.fromRGB(190, 210, 230))
 	rain.LightEmission = 0.2
-	rain.Transparency = NumberSequence.new(0.45)
-	rain.Size = NumberSequence.new(0.12)
-	rain.Squash = NumberSequence.new(-3) -- stretch into streaks
+	rain.LightInfluence = 0.7
+	rain.Transparency = NumberSequence.new(0.5)
+	rain.Size = NumberSequence.new(0.22)
+	rain.Squash = NumberSequence.new(-1.5) -- stretch into streaks
 	rain.Orientation = Enum.ParticleOrientation.VelocityParallel
 	rain.EmissionDirection = Enum.NormalId.Bottom
 	rain.Speed = NumberRange.new(90, 110)
@@ -193,10 +201,14 @@ local function buildParticles()
 
 	local ash = Instance.new("ParticleEmitter")
 	ash.Name = "Ash"
-	ash.Texture = SMOKE
+	ash.Texture = T.Debris
+	ash.FlipbookLayout = Enum.ParticleFlipbookLayout.Grid2x2
+	ash.FlipbookMode = Enum.ParticleFlipbookMode.Random
+	ash.FlipbookFramerate = NumberRange.new(0.5, 1)
 	ash.Color = ColorSequence.new(Color3.fromRGB(70, 66, 62))
-	ash.Transparency = NumberSequence.new(0.35)
-	ash.Size = NumberSequence.new(0.25)
+	ash.LightInfluence = 1
+	ash.Transparency = NumberSequence.new(0.3)
+	ash.Size = NumberSequence.new(0.22)
 	ash.EmissionDirection = Enum.NormalId.Bottom
 	ash.Speed = NumberRange.new(6, 10)
 	ash.SpreadAngle = Vector2.new(40, 40)
@@ -207,7 +219,7 @@ local function buildParticles()
 
 	local fireflies = Instance.new("ParticleEmitter")
 	fireflies.Name = "Fireflies"
-	fireflies.Texture = SPARKLE
+	fireflies.Texture = GLOW
 	fireflies.Color = ColorSequence.new(Color3.fromRGB(210, 255, 120))
 	fireflies.LightEmission = 1
 	fireflies.LightInfluence = 0
@@ -218,7 +230,7 @@ local function buildParticles()
 		NumberSequenceKeypoint.new(0.7, 0.3),
 		NumberSequenceKeypoint.new(1, 1),
 	})
-	fireflies.Size = NumberSequence.new(0.18)
+	fireflies.Size = NumberSequence.new(0.42)
 	fireflies.EmissionDirection = Enum.NormalId.Top
 	fireflies.Speed = NumberRange.new(0.5, 1.5)
 	fireflies.SpreadAngle = Vector2.new(180, 180)
@@ -244,7 +256,7 @@ local function buildParticles()
 	-- per-biome ambient particles, floating around the player (configured on biome change)
 	local biomeFx = Instance.new("ParticleEmitter")
 	biomeFx.Name = "BiomeFX"
-	biomeFx.Texture = SPARKLE
+	biomeFx.Texture = GLOW
 	biomeFx.LightInfluence = 0.4
 	biomeFx.Transparency = NumberSequence.new({
 		NumberSequenceKeypoint.new(0, 1),
@@ -272,6 +284,7 @@ local function buildParticles()
 	local fog = Instance.new("ParticleEmitter")
 	fog.Name = "SwampFog"
 	fog.Texture = SMOKE
+	smokeFlipbook(fog)
 	fog.Color = ColorSequence.new(Color3.fromRGB(190, 205, 190))
 	fog.LightInfluence = 0.8
 	fog.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(0.35, 0.82), NumberSequenceKeypoint.new(0.7, 0.85), NumberSequenceKeypoint.new(1, 1) })
@@ -288,6 +301,7 @@ local function buildParticles()
 	local heat = Instance.new("ParticleEmitter")
 	heat.Name = "HeatHaze"
 	heat.Texture = SMOKE
+	smokeFlipbook(heat)
 	heat.Color = ColorSequence.new(Color3.fromRGB(255, 200, 160))
 	heat.LightEmission = 0.3
 	heat.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(0.3, 0.9), NumberSequenceKeypoint.new(1, 1) })
@@ -461,7 +475,7 @@ local function update(dt: number)
 		local e = fx.BiomeFX
 		if p then
 			e.Color = ColorSequence.new(p.Color)
-			e.Size = NumberSequence.new(p.Size)
+			e.Size = NumberSequence.new(p.Size * 2.2) -- soft glow sprite: the bright core is ~half its size
 			e.Speed = NumberRange.new(p.Speed[1], p.Speed[2])
 			e.Acceleration = p.Accel
 			e.LightEmission = p.Glow

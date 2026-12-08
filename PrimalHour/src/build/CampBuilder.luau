@@ -9,6 +9,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Shared = ReplicatedStorage.Shared
 local BiomesConfig = require(Shared.Config.Biomes)
 local WorldShape = require(Shared.Modules.WorldShape)
+local VfxEmitters = require(Shared.Modules.VfxEmitters)
 local Kit = require(script.Parent.Kit)
 local OutpostBuilder = require(script.Parent.OutpostBuilder)
 local Part = Kit.Part
@@ -34,6 +35,21 @@ local function lantern(parent: Instance, pos: Vector3)
 	Part({ Name = "LanternPole", Size = Vector3.new(0.6, 9, 0.6), CFrame = CFrame.new(pos + Vector3.new(0, 4.5, 0)), Color = WOOD_DARK, Material = Enum.Material.Wood, Parent = parent })
 	local glass = Part({ Name = "Lantern", Size = Vector3.new(1.2, 1.6, 1.2), CFrame = CFrame.new(pos + Vector3.new(0, 9.4, 0)), Color = WARM, Material = Enum.Material.Neon, CanCollide = false, Parent = parent })
 	light(glass, 22, 1.5)
+	VfxEmitters.Glow(glass, 3.2, WARM, { Rate = 0.6 }) -- soft halo around the lamp
+end
+
+-- A teepee of logs on a bed of glowing coals (the flames themselves are particles: VfxEmitters.Fire).
+function CampBuilder.Campfire(parent: Instance, at: Vector3): Model
+	local m = Kit.Model("CampfireLogs", parent)
+	Part({ Name = "Coals", Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.25, 2.6, 2.6), CFrame = CFrame.new(at + Vector3.new(0, 0.12, 0)) * CFrame.Angles(0, 0, math.rad(90)), Color = Color3.fromRGB(255, 96, 24), Material = Enum.Material.Neon, CanCollide = false, CastShadow = false, Parent = m })
+	for i = 0, 4 do
+		local a = i / 5 * math.pi * 2 + 0.3
+		local cf = CFrame.new(at) * CFrame.Angles(0, a, 0) * CFrame.new(0, 0.75, 0.75) * CFrame.Angles(math.rad(-50), 0, 0)
+		Part({ Name = "Log", Size = Vector3.new(0.45, 2.2, 0.45), CFrame = cf, Color = if i % 2 == 0 then Color3.fromRGB(70, 48, 32) else Color3.fromRGB(52, 38, 28), Material = Enum.Material.Wood, CanCollide = false, Parent = m })
+		-- the charred, glowing tip where the logs meet
+		Part({ Name = "LogTip", Size = Vector3.new(0.47, 0.35, 0.47), CFrame = cf * CFrame.new(0, 0.95, 0), Color = Color3.fromRGB(255, 110, 30), Material = Enum.Material.Neon, CanCollide = false, CastShadow = false, Parent = m })
+	end
+	return m
 end
 
 local function buildCamp(parent: Instance, biome: string, def)
@@ -76,11 +92,8 @@ local function buildCamp(parent: Instance, biome: string, def)
 		for _, s2 in { -1, 1 } do
 			local p = c + Vector3.new(side * wallR, 6, s2 * 5.2)
 			Part({ Name = "GatePost", Size = Vector3.new(2.2, 14, 2.2), CFrame = CFrame.new(p), Color = WOOD_DARK, Material = Enum.Material.Wood, Parent = m })
-			local torch = Part({ Name = "Torch", Size = Vector3.new(0.8, 0.8, 0.8), CFrame = CFrame.new(p + Vector3.new(0, 7.6, 0)), Color = Color3.fromRGB(255, 140, 40), Material = Enum.Material.Neon, CanCollide = false, Parent = m })
-			local fire = Instance.new("Fire")
-			fire.Size = 2.5
-			fire.Heat = 6
-			fire.Parent = torch
+			local torch = Part({ Name = "Torch", Shape = Enum.PartType.Ball, Size = Vector3.new(0.7, 0.7, 0.7), CFrame = CFrame.new(p + Vector3.new(0, 7.5, 0)), Color = Color3.fromRGB(255, 140, 40), Material = Enum.Material.Neon, CanCollide = false, Parent = m })
+			VfxEmitters.Fire(torch, 1, nil, { NoSmoke = true, Rate = 0.8 })
 		end
 		Part({ Name = "GateBeam", Size = Vector3.new(2, 1.6, 12.6), CFrame = CFrame.new(c + Vector3.new(side * wallR, 12.6, 0)), Color = WOOD, Material = Enum.Material.Wood, Parent = m })
 	end
@@ -110,11 +123,9 @@ local function buildCamp(parent: Instance, biome: string, def)
 
 	-- campfire
 	local fireBase = Part({ Name = "FirePit", Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.8, 5, 5), CFrame = CFrame.new(c + Vector3.new(-9, 0.4, 5)) * CFrame.Angles(0, 0, math.rad(90)), Color = Color3.fromRGB(60, 58, 56), Material = Enum.Material.Slate, Parent = m })
-	local flame = Part({ Name = "Flame", Size = Vector3.new(1, 1, 1), CFrame = CFrame.new(c + Vector3.new(-9, 1.4, 5)), Transparency = 1, CanCollide = false, Parent = m })
-	local fire = Instance.new("Fire")
-	fire.Size = 5
-	fire.Heat = 9
-	fire.Parent = flame
+	local flame = Part({ Name = "Flame", Size = Vector3.new(2, 0.4, 2), CFrame = CFrame.new(c + Vector3.new(-9, 1.2, 5)), Transparency = 1, CanCollide = false, Parent = m })
+	CampBuilder.Campfire(m, c + Vector3.new(-9, 0.8, 5))
+	VfxEmitters.Fire(flame, 1.6, nil, { Volume = true }) -- the campfire: flames, embers and a thin smoke trail
 	light(flame, 24, 2, Color3.fromRGB(255, 150, 60))
 	for i = 1, 3 do
 		local a = i / 3 * math.pi * 2

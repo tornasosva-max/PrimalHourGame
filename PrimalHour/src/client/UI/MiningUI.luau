@@ -28,6 +28,7 @@ local UI = script.Parent
 local Controllers = UI.Parent.Controllers
 local State = require(Controllers.State)
 local Device = require(Controllers.Device)
+local Vfx = require(Controllers.Vfx)
 local UIKit = require(UI.UIKit)
 local Cartoon = require(UI.Cartoon)
 local NotifyUI = require(UI.NotifyUI)
@@ -106,8 +107,12 @@ local function chips(pos: Vector3, color: Color3, count: number, speed: number, 
 		local p = Instance.new("Part")
 		local s = if big then 0.35 + math.random() * 0.6 else 0.15 + math.random() * 0.3
 		p.Size = Vector3.new(s, s * 1.8, s)
-		p.Color = if i % 3 == 0 then Color3.fromRGB(85, 80, 84) else color
-		p.Material = if i % 3 == 0 then Enum.Material.Slate elseif i % 2 == 0 then Enum.Material.Neon else Enum.Material.Glass
+		local rock = i % 3 == 0
+		p.Color = if rock then Color3.fromRGB(85, 80, 84) else color
+		p.Material = if rock then Enum.Material.Slate else Enum.Material.Glass
+		p.Transparency = if rock then 0 else 0.2
+		p.Reflectance = if rock then 0 else 0.25
+		p.CastShadow = false
 		p.CanCollide = big == true
 		p.CanQuery = false
 		p.CanTouch = false
@@ -115,7 +120,14 @@ local function chips(pos: Vector3, color: Color3, count: number, speed: number, 
 		p.AssemblyLinearVelocity = Vector3.new((math.random() - 0.5) * speed, speed * (0.4 + math.random() * 0.7), (math.random() - 0.5) * speed)
 		p.AssemblyAngularVelocity = Vector3.new(math.random() * 20, math.random() * 20, 0)
 		p.Parent = cam
-		Debris:AddItem(p, if big then 1.8 else 0.9)
+		-- shrink away instead of popping out of existence
+		local life = if big then 1.8 else 0.9
+		task.delay(life - 0.35, function()
+			if p.Parent then
+				TweenService:Create(p, TweenInfo.new(0.33, Enum.EasingStyle.Quad, Enum.EasingDirection.In), { Size = p.Size * 0.05 }):Play()
+			end
+		end)
+		Debris:AddItem(p, life)
 	end
 end
 
@@ -132,7 +144,14 @@ local function onItemFx(kind: string, pos: any, data: any)
 		local progress = tonumber(data.Progress) or 0
 		if data.Quality ~= "Miss" then
 			sfx("AmberCrack", 0.85 + progress * 0.5, pos, 0.8)
-			chips(pos, ore.Color, if data.Quality == "Perfect" then 10 else 6, 18)
+			-- pick strike: impact star, sparks, rock chips and crystal glints (bigger on a Perfect)
+			local perfect = data.Quality == "Perfect"
+			local at = pos + Vector3.new(0, 1.5, 0)
+			Vfx.Chip(at, nil, ore.Glow or ore.Color, Color3.fromRGB(85, 80, 84), if perfect then 1.5 else 1.05)
+			Vfx.Emit("Shards", at, if perfect then 6 else 3, { Color = ore.Color, Scale = 0.55, Spread = 70 })
+			if perfect then
+				Vfx.Emit("Glints", at, 5, { Color = (ore.Glow or ore.Color):Lerp(Color3.new(1, 1, 1), 0.4), Scale = 0.9 })
+			end
 		end
 		local node = nodeAt(pos)
 		if node then
@@ -156,41 +175,12 @@ local function onItemFx(kind: string, pos: any, data: any)
 		end
 	elseif kind == "OreShatter" then
 		sfx("AmberShatter", 1.1, pos, 1.1)
-		chips(pos, ore.Color, 24, 30, true)
-		local flash = Instance.new("Part")
-		flash.Shape = Enum.PartType.Ball
-		flash.Anchored = true
-		flash.CanCollide = false
-		flash.CanQuery = false
-		flash.Material = Enum.Material.Neon
-		flash.Color = ore.Glow
-		flash.Size = Vector3.one * 2
-		flash.Transparency = 0.15
-		flash.CFrame = CFrame.new(pos + Vector3.new(0, 1.5, 0))
-		flash.Parent = workspace.CurrentCamera
-		local light = Instance.new("PointLight")
-		light.Color = ore.Glow
-		light.Range = 30
-		light.Brightness = 5
-		light.Parent = flash
-		TweenService:Create(flash, TweenInfo.new(0.4), { Size = Vector3.one * 14, Transparency = 1 }):Play()
-		TweenService:Create(light, TweenInfo.new(0.5), { Brightness = 0 }):Play()
-		Debris:AddItem(flash, 0.55)
-		-- v117: a crystal shockwave ring, then the ore pops out and gets pulled into the miner's pouch
-		local ring = Instance.new("Part")
-		ring.Shape = Enum.PartType.Cylinder
-		ring.Anchored = true
-		ring.CanCollide = false
-		ring.CanQuery = false
-		ring.CanTouch = false
-		ring.Material = Enum.Material.Neon
-		ring.Color = ore.Glow
-		ring.Transparency = 0.35
-		ring.Size = Vector3.new(0.15, 2, 2)
-		ring.CFrame = CFrame.new(pos + Vector3.new(0, 0.6, 0)) * CFrame.Angles(0, 0, math.rad(90))
-		ring.Parent = workspace.CurrentCamera
-		TweenService:Create(ring, TweenInfo.new(0.5, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), { Size = Vector3.new(0.1, 16, 16), Transparency = 1 }):Play()
-		Debris:AddItem(ring, 0.55)
+		chips(pos, ore.Color, 10, 30, true) -- a few real rocks bounce off the floor
+		-- v119: the vein bursts into glittering crystal shards with a flash and a light ring
+		Vfx.Shatter(pos + Vector3.new(0, 1.5, 0), { Color = ore.Glow, Scale = 1.3, Rock = Color3.fromRGB(85, 80, 84), Crystal = true })
+		Vfx.Shockwave(pos + Vector3.new(0, 0.6, 0), Vector3.yAxis, 8, ore.Glow, 0.5)
+		Vfx.Light(pos + Vector3.new(0, 1.5, 0), ore.Glow, 5, 30, 0.5)
+		-- then the ore pops out and gets pulled into the miner's pouch
 		local miner: BasePart? = nil
 		local bestD = 26
 		for _, pl in Players:GetPlayers() do
@@ -210,6 +200,8 @@ local function onItemFx(kind: string, pos: any, data: any)
 				gem.Material = Enum.Material.Neon
 				gem.Color = ore.Glow
 				gem.Parent = workspace.CurrentCamera
+				-- a glowing streak behind each gem as it flies to the miner
+				Vfx.Trail(gem, { Color = Vfx.Hot(ore.Glow, 0.4), Width = 0.45, Life = 0.25 })
 				local a = i / 6 * math.pi * 2
 				local start = pos + Vector3.new(0, 1.5, 0)
 				local peak = start + Vector3.new(math.cos(a) * 2.6, 3 + math.random() * 1.5, math.sin(a) * 2.6)
@@ -227,6 +219,9 @@ local function onItemFx(kind: string, pos: any, data: any)
 							gem.CFrame = CFrame.new(peak:Lerp(target, k * k)) * CFrame.Angles(spin + t * 9, t * 7, 0)
 							gem.Size = Vector3.new(0.45, 0.7, 0.45) * (1 - k * 0.7)
 							if k >= 1 then
+								if i == 6 then
+									Vfx.Sparkle(target, ore.Glow, 0.8, 6) -- the pouch twinkles as the last one lands
+								end
 								gem:Destroy()
 								break
 							end

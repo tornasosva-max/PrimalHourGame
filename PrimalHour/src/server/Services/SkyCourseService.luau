@@ -17,6 +17,7 @@ local Shared = ReplicatedStorage.Shared
 local Vehicles = require(Shared.Config.Vehicles)
 local SkyCourse = require(Shared.Modules.SkyCourse)
 local Net = require(Shared.Modules.Net)
+local VfxTextures = require(Shared.Config.VfxTextures)
 
 local Services = ServerScriptService.Server.Services
 local RewardService = require(Services.RewardService)
@@ -44,10 +45,13 @@ local function seq(points: { { number } }): NumberSequence
 	return NumberSequence.new(kps)
 end
 
+-- Particles use the game's own sprites (VfxTextures): billowing smoke flipbook by default.
 local function emitter(parent: Instance, name: string, props: { [string]: any }): ParticleEmitter
 	local e = Instance.new("ParticleEmitter")
 	e.Name = name
-	e.Texture = "rbxasset://textures/particles/smoke_main.dds"
+	e.Texture = VfxTextures.Smoke
+	e.FlipbookLayout = Enum.ParticleFlipbookLayout.Grid4x4
+	e.FlipbookMode = Enum.ParticleFlipbookMode.OneShot
 	e.EmissionDirection = Enum.NormalId.Top
 	e.Rate = 0
 	for k, v in props do
@@ -146,9 +150,10 @@ local function buildGeyser(parent: Instance, u: SkyCourse.Updraft)
 		Rate = 3,
 	})
 	emitter(vent, "Bubbles", {
-		Texture = "rbxasset://textures/particles/sparkles_main.dds",
+		Texture = VfxTextures.Bubble,
+		FlipbookLayout = Enum.ParticleFlipbookLayout.None,
 		Color = ColorSequence.new(Color3.fromRGB(200, 245, 255)),
-		LightEmission = 1,
+		LightEmission = 0.4,
 		Size = seq({ { 0, 0.3 }, { 1, 0.9 } }),
 		Transparency = seq({ { 0, 0.2 }, { 1, 1 } }),
 		Lifetime = NumberRange.new(0.3, 0.7),
@@ -170,9 +175,12 @@ local function buildGeyser(parent: Instance, u: SkyCourse.Updraft)
 	})
 	-- spray: droplets thrown out that rain back down around the basin
 	emitter(core, "Spray", {
-		Texture = "rbxasset://textures/particles/sparkles_main.dds",
+		Texture = VfxTextures.Droplet,
+		FlipbookLayout = Enum.ParticleFlipbookLayout.None,
+		Orientation = Enum.ParticleOrientation.VelocityParallel,
 		Color = ColorSequence.new(Color3.fromRGB(210, 240, 255)),
-		LightEmission = 0.5,
+		LightEmission = 0.3,
+		LightInfluence = 0.6,
 		Size = seq({ { 0, 0.8 }, { 1, 0.4 } }),
 		Transparency = seq({ { 0, 0 }, { 1, 0.6 } }),
 		Lifetime = NumberRange.new(1.5, 2.6),

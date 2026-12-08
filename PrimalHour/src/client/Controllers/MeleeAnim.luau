@@ -14,6 +14,7 @@
 --   roll + lifts it out to that arm's side, elbow + bends the forearm forward.
 
 local Players = game:GetService("Players")
+local VfxTextures = require(game:GetService("ReplicatedStorage").Shared.Config.VfxTextures)
 
 local player = Players.LocalPlayer
 
@@ -278,15 +279,20 @@ local function ensureTrails(character: Model): { Trail }
 				local tr = Instance.new("Trail")
 				tr.Attachment0 = a0
 				tr.Attachment1 = a1
-				tr.Lifetime = 0.16
+				tr.Lifetime = 0.18
 				tr.MinLength = 0.05
 				tr.FaceCamera = false
-				tr.LightEmission = 0.6
+				-- a bright swoosh: white-hot along the blade's edge fading into the weapon's colour
+				tr.Texture = VfxTextures.Trail
+				tr.TextureMode = Enum.TextureMode.Stretch
+				tr.LightEmission = 0.8
+				tr.Brightness = 2
+				tr.LightInfluence = 0
 				local itemId = held:GetAttribute("ItemId")
 				local c = if itemId == "RaptorClaws" then Color3.fromRGB(255, 90, 70) elseif itemId == "ObsidianSpear" then Color3.fromRGB(170, 120, 255) elseif itemId == "BoneClub" then Color3.fromRGB(255, 230, 190) else Color3.fromRGB(220, 235, 255)
-				tr.Color = ColorSequence.new(c)
-				tr.Transparency = NumberSequence.new(0.35, 1)
-				tr.WidthScale = NumberSequence.new(1, 0.2)
+				tr.Color = ColorSequence.new(c:Lerp(Color3.new(1, 1, 1), 0.6), c)
+				tr.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.05), NumberSequenceKeypoint.new(0.5, 0.4), NumberSequenceKeypoint.new(1, 1) })
+				tr.WidthScale = NumberSequence.new(1, 0.3)
 				tr.Enabled = false
 				tr.Parent = handle
 				cached = { tr }

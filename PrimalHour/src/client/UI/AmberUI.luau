@@ -17,6 +17,7 @@ local Net = require(ReplicatedStorage.Shared.Modules.Net)
 local UI = script.Parent
 local Controllers = UI.Parent.Controllers
 local State = require(Controllers.State)
+local Vfx = require(Controllers.Vfx)
 local UIKit = require(UI.UIKit)
 local Theme = UIKit.Theme
 
@@ -87,15 +88,23 @@ local function chips(pos: Vector3, count: number, speed: number, big: boolean?)
 		local p = Instance.new("Part")
 		p.Size = Vector3.one * (if big then 0.3 + math.random() * 0.5 else 0.15 + math.random() * 0.25)
 		p.Color = if math.random() < 0.6 then AMBER else AMBER_DEEP
-		p.Material = if math.random() < 0.5 then Enum.Material.Neon else Enum.Material.Glass
-		p.Transparency = 0.1
+		p.Material = Enum.Material.Glass
+		p.Transparency = 0.15
+		p.Reflectance = 0.15
 		p.CanCollide = big == true
 		p.CanQuery = false
 		p.CanTouch = false
 		p.CFrame = CFrame.new(pos + Vector3.new(0, 1.5, 0)) * CFrame.Angles(math.random() * 6, math.random() * 6, 0)
 		p.AssemblyLinearVelocity = Vector3.new((math.random() - 0.5) * speed, speed * (0.5 + math.random() * 0.7), (math.random() - 0.5) * speed)
+		p.CastShadow = false
 		p.Parent = cam
-		Debris:AddItem(p, if big then 1.6 else 0.8)
+		local life = if big then 1.6 else 0.8
+		task.delay(life - 0.3, function()
+			if p.Parent then
+				TweenService:Create(p, TweenInfo.new(0.28, Enum.EasingStyle.Quad, Enum.EasingDirection.In), { Size = p.Size * 0.05 }):Play()
+			end
+		end)
+		Debris:AddItem(p, life)
 	end
 end
 
@@ -107,7 +116,11 @@ local function onItemFx(kind: string, pos: any, data: any)
 	if kind == "AmberHit" then
 		local progress = tonumber(data.Progress) or 0
 		sfx("AmberCrack", 0.9 + progress * 0.5, pos, 0.9)
-		chips(pos, 6, 16)
+		chips(pos, 3, 16)
+		Vfx.Chip(pos + Vector3.new(0, 1.5, 0), nil, AMBER, Color3.fromRGB(120, 84, 50), 1 + progress * 0.5)
+		if progress > 0.5 then
+			Vfx.Sparkle(pos + Vector3.new(0, 1.5, 0), AMBER, 0.8, 3)
+		end
 		for _, p in depositParts(pos) do
 			local base = p.CFrame
 			task.spawn(function()
@@ -126,20 +139,11 @@ local function onItemFx(kind: string, pos: any, data: any)
 		end
 	elseif kind == "AmberShatter" then
 		sfx("AmberShatter", 1, pos, 1.1)
-		chips(pos, 26, 30, true)
-		local flash = Instance.new("Part")
-		flash.Shape = Enum.PartType.Ball
-		flash.Anchored = true
-		flash.CanCollide = false
-		flash.CanQuery = false
-		flash.Material = Enum.Material.Neon
-		flash.Color = AMBER
-		flash.Size = Vector3.one * 2
-		flash.Transparency = 0.2
-		flash.CFrame = CFrame.new(pos + Vector3.new(0, 1.5, 0))
-		flash.Parent = workspace.CurrentCamera
-		TweenService:Create(flash, TweenInfo.new(0.35), { Size = Vector3.one * 12, Transparency = 1 }):Play()
-		Debris:AddItem(flash, 0.4)
+		chips(pos, 12, 30, true)
+		local at = pos + Vector3.new(0, 1.5, 0)
+		Vfx.Shatter(at, { Color = AMBER, Scale = 1.3, Rock = Color3.fromRGB(120, 84, 50), Crystal = true })
+		Vfx.Shockwave(Vfx.Ground(pos) or pos, nil, 9, AMBER)
+		Vfx.Sparkle(at, Color3.fromRGB(255, 215, 120), 1.2, 10)
 	end
 end
 

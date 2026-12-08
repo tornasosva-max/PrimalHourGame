@@ -13,6 +13,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local WorldConfig = require(ReplicatedStorage.Shared.Config.World)
 local Kit = require(script.Parent.Kit)
+local VfxEmitters = require(ReplicatedStorage.Shared.Modules.VfxEmitters)
 local Part = Kit.Part
 
 local OutpostDetail = {}
@@ -270,12 +271,7 @@ local function dressYard(folder: Instance)
 	deco(gen, "GenStripe", CFrame.new(gc + Vector3.new(0, 5.2, 0)), Vector3.new(11.1, 0.4, 6.1), ORANGE, Enum.Material.SmoothPlastic)
 	cylinder(gen, "Exhaust", gc + Vector3.new(4, 6, 2), gc + Vector3.new(4, 11, 2), 0.8, GRIME, Enum.Material.Metal)
 	local smokeAnchor = deco(gen, "SmokeAnchor", CFrame.new(gc + Vector3.new(4, 11.5, 2)), Vector3.new(0.5, 0.5, 0.5), GRIME, Enum.Material.SmoothPlastic, { Transparency = 1 })
-	local smoke = Instance.new("Smoke")
-	smoke.Color = Color3.fromRGB(90, 88, 84)
-	smoke.Opacity = 0.08
-	smoke.RiseVelocity = 3
-	smoke.Size = 1.5
-	smoke.Parent = smokeAnchor
+	VfxEmitters.Smoke(smokeAnchor, 0.8, Color3.fromRGB(90, 88, 84), 0.25, { Rate = 0.8 }) -- exhaust fumes
 	deco(gen, "GenLight", CFrame.new(gc + Vector3.new(-4.6, 4.5, -3.05)), Vector3.new(0.5, 0.5, 0.1), Color3.fromRGB(90, 255, 120), Enum.Material.Neon)
 	cylinder(gen, "Cable", gc + Vector3.new(5.5, 0.25, 0), Vector3.new(-48.5, Y + 0.25, 975), 0.4, GRIME, Enum.Material.Rubber)
 

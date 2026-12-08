@@ -18,10 +18,10 @@ local WorldShape = require(Shared.Modules.WorldShape)
 local Controllers = script.Parent
 local SfxController = require(Controllers.SfxController)
 local CameraShake = require(Controllers.CameraShake)
+local Vfx = require(Controllers.Vfx)
 
 local ImpactFx = {}
 
-local rng = Random.new()
 local MAX_PRINTS = 90
 local prints: { BasePart } = {}
 local stepSide: { [BasePart]: number } = {}
@@ -70,20 +70,10 @@ local function hitSparks(pos: Vector3, damage: number, weak: boolean, killed: bo
 		return -- shotgun pellets: one burst is plenty
 	end
 	lastSpark = clock
-	local big = math.clamp(damage / 60, 0.6, 2.2) * (if weak then 1.4 else 1)
+	local big = math.clamp(damage / 60, 0.6, 2.2) * (if weak then 1.3 else 1)
 	local color = if killed then Color3.fromRGB(255, 90, 60) elseif weak then Color3.fromRGB(255, 220, 90) else Color3.fromRGB(255, 170, 70)
-	local flash = fx({ Shape = Enum.PartType.Ball, Material = Enum.Material.Neon, Color = color, Size = Vector3.one * 0.5 * big, CFrame = CFrame.new(pos), Transparency = 0.1 })
-	TweenService:Create(flash, TweenInfo.new(0.16), { Size = Vector3.one * 2.2 * big, Transparency = 1 }):Play()
-	Debris:AddItem(flash, 0.18)
-	local toCam = (cam.CFrame.Position - pos).Unit
-	for _ = 1, math.floor(5 + big * 3) do
-		local dir = (toCam + Vector3.new(rng:NextNumber(-1, 1), rng:NextNumber(-0.4, 1), rng:NextNumber(-1, 1))).Unit
-		local len = rng:NextNumber(0.4, 0.9) * big
-		local s = fx({ Material = Enum.Material.Neon, Color = color:Lerp(Color3.new(1, 1, 1), rng:NextNumber(0, 0.5)), Size = Vector3.new(0.08, 0.08, len), CFrame = CFrame.lookAt(pos, pos + dir) })
-		local to = pos + dir * rng:NextNumber(1.5, 3.5) * big
-		TweenService:Create(s, TweenInfo.new(0.22, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), { CFrame = CFrame.lookAt(to, to + dir), Size = Vector3.new(0.04, 0.04, len * 0.3), Transparency = 1 }):Play()
-		Debris:AddItem(s, 0.25)
-	end
+	-- impact star + sparks thrown back at the shooter; golden glints on a weak spot, a ring on a kill
+	Vfx.Hit(pos, { Color = color, Scale = 0.75 + big * 0.35, Weak = weak, Kill = killed })
 	-- the camera feels the hit: a whisper for a pistol, a thump for a big rifle, more on a kill
 	CameraShake.AddTrauma(math.clamp(damage / 500, 0.02, 0.12) + (if killed then 0.08 else 0))
 end
@@ -119,28 +109,17 @@ local function footprint(at: Vector3, normal: Vector3, forward: Vector3, color: 
 end
 
 local function splash(at: Vector3, s: number)
-	local ring = fx({ Shape = Enum.PartType.Cylinder, Color = Color3.fromRGB(220, 240, 255), Material = Enum.Material.Glass, Transparency = 0.35, Size = Vector3.new(0.08, s * 0.8, s * 0.8), CFrame = CFrame.new(at + Vector3.new(0, 0.05, 0)) * CFrame.Angles(0, 0, math.rad(90)) })
-	TweenService:Create(ring, TweenInfo.new(0.5, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), { Size = Vector3.new(0.05, s * 3, s * 3), Transparency = 1 }):Play()
-	Debris:AddItem(ring, 0.55)
-	for _ = 1, math.floor(4 + s * 2) do
-		local d = fx({ Shape = Enum.PartType.Ball, Color = Color3.fromRGB(200, 230, 255), Material = Enum.Material.Glass, Transparency = 0.25, Size = Vector3.one * rng:NextNumber(0.15, 0.3) * math.min(s, 3), CFrame = CFrame.new(at) })
-		local out = Vector3.new(rng:NextNumber(-1, 1), 0, rng:NextNumber(-1, 1)) * s * 0.9
-		local up = rng:NextNumber(0.8, 1.6) * math.min(s, 3)
-		TweenService:Create(d, TweenInfo.new(0.2, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), { CFrame = CFrame.new(at + out * 0.5 + Vector3.new(0, up, 0)) }):Play()
-		task.delay(0.2, function()
-			TweenService:Create(d, TweenInfo.new(0.22, Enum.EasingStyle.Quad, Enum.EasingDirection.In), { CFrame = CFrame.new(at + out), Transparency = 1 }):Play()
-		end)
-		Debris:AddItem(d, 0.5)
-	end
+	-- a crown of spray, droplets and a ripple ring on the surface
+	local k = math.min(s, 3)
+	Vfx.Emit("SplashCrown", at + Vector3.new(0, 0.1, 0), 1, { Scale = 0.45 * k })
+	Vfx.Emit("Droplets", at + Vector3.new(0, 0.1, 0), math.floor(3 + 2 * k), { Scale = 0.4 * k, Spread = 50 })
+	Vfx.Emit("Ripple", Vfx.Axis(at + Vector3.new(0, 0.08, 0), Vector3.yAxis), 1, { Scale = 0.5 * k })
 end
 
 local lastDust: { [BasePart]: number } = {}
 local function dust(at: Vector3, color: Color3, s: number)
-	for _ = 1, 2 do
-		local p = fx({ Shape = Enum.PartType.Ball, Color = color, Transparency = 0.55, Size = Vector3.one * 0.6 * s, CFrame = CFrame.new(at + Vector3.new(rng:NextNumber(-0.4, 0.4), 0.3, rng:NextNumber(-0.4, 0.4)) * s) })
-		TweenService:Create(p, TweenInfo.new(0.7, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), { Size = Vector3.one * 2.2 * s, Transparency = 1, CFrame = p.CFrame + Vector3.new(0, 0.8 * s, 0) }):Play()
-		Debris:AddItem(p, 0.75)
-	end
+	-- soft kicked-up dust that drifts and fades
+	Vfx.Emit("Dust", at + Vector3.new(0, 0.3, 0), 2, { Color = color, Scale = 0.35 * s, Spread = 70, Props = { Speed = NumberRange.new(1, 3 * s) } })
 end
 
 local function onStep(root: BasePart, _mat: Enum.Material, wet: boolean, size: number, speed: number)

@@ -1,15 +1,18 @@
--- CombatFx: purely visual combat effects drawn locally (tracers, muzzle flashes,
--- projectile visuals, scan pulses, slow bubbles, sonic cones, flashes).
--- Nothing here affects gameplay; the server decides hits.
+-- CombatFx: purely visual combat effects drawn locally (tracers, muzzle flashes, impacts,
+-- projectile visuals, gadgets and grenades). Nothing here affects gameplay; the server decides hits.
+-- v119: everything is drawn with the Vfx library (textured particles / beams / decals) instead of
+-- glowing Neon blocks.
 
-local Debris = game:GetService("Debris")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local TweenService = game:GetService("TweenService")
 
 local Net = require(ReplicatedStorage.Shared.Modules.Net)
+local Vfx = require(script.Parent.Vfx)
 
+local T = Vfx.Tex
+local WHITE = Color3.new(1, 1, 1)
 local CombatFx = {}
 
 local TRACER_COLORS = {
@@ -19,6 +22,30 @@ local TRACER_COLORS = {
 	ChronoRifle = Color3.fromRGB(140, 210, 255),
 	BigGameExpress = Color3.fromRGB(255, 240, 200),
 	AutoTurret = Color3.fromRGB(255, 200, 80),
+}
+local TRACER_WIDTH = { BigGameExpress = 0.24, VolcanicRepeater = 0.14, FlareRevolver = 0.14 }
+local MUZZLE_SCALE = { BigGameExpress = 1.6, FlareRevolver = 1.1, VolcanicRepeater = 1.15, TranqRifle = 0.9 }
+
+-- what flies up when a shot hits the ground / a wall
+local SURFACE: { [Enum.Material]: Color3 } = {
+	[Enum.Material.Grass] = Color3.fromRGB(105, 125, 70),
+	[Enum.Material.LeafyGrass] = Color3.fromRGB(95, 120, 60),
+	[Enum.Material.Ground] = Color3.fromRGB(135, 112, 86),
+	[Enum.Material.Mud] = Color3.fromRGB(88, 68, 50),
+	[Enum.Material.Sand] = Color3.fromRGB(215, 195, 145),
+	[Enum.Material.Sandstone] = Color3.fromRGB(200, 160, 120),
+	[Enum.Material.Rock] = Color3.fromRGB(140, 135, 130),
+	[Enum.Material.Slate] = Color3.fromRGB(110, 110, 115),
+	[Enum.Material.Basalt] = Color3.fromRGB(80, 78, 78),
+	[Enum.Material.Limestone] = Color3.fromRGB(200, 195, 175),
+	[Enum.Material.Snow] = Color3.fromRGB(232, 238, 245),
+	[Enum.Material.Ice] = Color3.fromRGB(190, 225, 245),
+	[Enum.Material.Glacier] = Color3.fromRGB(190, 225, 245),
+	[Enum.Material.Salt] = Color3.fromRGB(230, 225, 220),
+	[Enum.Material.CrackedLava] = Color3.fromRGB(95, 62, 50),
+	[Enum.Material.Asphalt] = Color3.fromRGB(90, 90, 95),
+	[Enum.Material.Concrete] = Color3.fromRGB(150, 150, 150),
+	[Enum.Material.Cobblestone] = Color3.fromRGB(140, 135, 130),
 }
 
 local folder: Folder
@@ -38,12 +65,55 @@ local function fxPart(props: { [string]: any }): BasePart
 	return p
 end
 
+local function isCreature(inst: Instance?): boolean
+	local node = inst
+	while node and node ~= workspace do
+		if node:IsA("Model") and (node:FindFirstChildOfClass("Humanoid") or node:GetAttribute("Species") ~= nil or node:HasTag("Dino")) then
+			return true
+		end
+		node = node.Parent
+	end
+	return false
+end
+
+-- A shot landing on the world: dust and chips of whatever it hit (creatures get ImpactFx sparks).
+local surfaceParams = RaycastParams.new()
+surfaceParams.FilterType = Enum.RaycastFilterType.Exclude
+surfaceParams.IgnoreWater = false
+local lastSurface = 0
+
+local function surfaceImpact(pos: Vector3, normal: Vector3, material: Enum.Material?, inst: Instance?, color: Color3, scale: number)
+	local clock = os.clock()
+	if clock - lastSurface < 0.03 then
+		return -- shotgun pellets: a few is plenty
+	end
+	lastSurface = clock
+	if material == Enum.Material.Water then
+		Vfx.Splash(pos, 0.5 * scale)
+		return
+	end
+	local surf = (material and SURFACE[material]) or (inst and inst:IsA("BasePart") and (inst :: BasePart).Color) or Color3.fromRGB(140, 130, 120)
+	local metal = material == Enum.Material.Metal or material == Enum.Material.DiamondPlate or material == Enum.Material.CorrodedMetal
+	Vfx.Hit(pos, { Normal = normal, Color = color, Scale = 0.55 * scale, Kind = if metal then nil else "Rock", Surface = surf, Light = false })
+end
+
+-- find what an end point (from another player's shot) is resting on
+local function probeSurface(from: Vector3, to: Vector3): RaycastResult?
+	local dir = to - from
+	if dir.Magnitude < 0.5 then
+		return nil
+	end
+	local u = dir.Unit
+	surfaceParams.FilterDescendantsInstances = { folder, Vfx.Folder() }
+	return workspace:Raycast(to - u * 0.6, u * 1.6, surfaceParams)
+end
+
 -- Water guns (v110, the fishing guns): a see-through jet of water, droplets flying along it and a
 -- splash where it lands, instead of a bullet line. Width / colour per gun.
 local WATER_GUNS = {
-	ReefRepeater = { Width = 0.32, Color = Color3.fromRGB(110, 200, 255), Drops = 2, Splash = 3 },
-	RiptideRifle = { Width = 0.6, Color = Color3.fromRGB(70, 170, 255), Drops = 3, Splash = 5 },
-	LeviathanRailgun = { Width = 1.1, Color = Color3.fromRGB(60, 230, 230), Drops = 4, Splash = 8, Ring = true },
+	ReefRepeater = { Width = 0.32, Color = Color3.fromRGB(110, 200, 255), Drops = 2, Splash = 0.6 },
+	RiptideRifle = { Width = 0.6, Color = Color3.fromRGB(70, 170, 255), Drops = 3, Splash = 1 },
+	LeviathanRailgun = { Width = 1.1, Color = Color3.fromRGB(60, 230, 230), Drops = 5, Splash = 1.8, Ring = true },
 }
 
 function CombatFx.IsWater(weaponId: string?): boolean
@@ -51,94 +121,62 @@ function CombatFx.IsWater(weaponId: string?): boolean
 end
 
 local function waterShot(from: Vector3, to: Vector3, look)
-	local length = (to - from).Magnitude
 	local w = look.Width
-	local cf = CFrame.lookAt((from + to) / 2, to)
-	-- the jet: a glassy outer stream and a bright core
-	local jet = fxPart({ Size = Vector3.new(w, w, length), CFrame = cf, Color = look.Color, Material = Enum.Material.Glass, Transparency = 0.35 })
-	local core = fxPart({ Size = Vector3.new(w * 0.35, w * 0.35, length), CFrame = cf, Color = Color3.fromRGB(225, 250, 255), Transparency = 0.25 })
-	TweenService:Create(jet, TweenInfo.new(0.18), { Transparency = 1, Size = Vector3.new(w * 1.6, w * 1.6, length) }):Play()
-	TweenService:Create(core, TweenInfo.new(0.12), { Transparency = 1 }):Play()
-	Debris:AddItem(jet, 0.2)
-	Debris:AddItem(core, 0.14)
-	-- droplets racing down the stream
 	local dir = (to - from).Unit
+	-- a glassy outer stream that swells as it fades, and a bright core
+	Vfx.Beam(from, to, { Texture = T.Trail, Color = look.Color, Width = w * 2.2, Alpha = 0.25, LightEmission = 0.35, Brightness = 1.6, Life = 0.22, Shrink = -0.5, TextureSpeed = 4 })
+	Vfx.Beam(from, to, { Texture = T.Tracer, Color = look.Color:Lerp(WHITE, 0.65), Width = w * 0.75, Brightness = 2.5, Life = 0.12 })
+	-- droplets spraying off the stream
 	for i = 1, look.Drops do
-		local s = w * (0.6 + math.random() * 0.5)
-		local start = from + dir * (length * (i - 1) / (look.Drops * 2))
-		local drop = fxPart({ Shape = Enum.PartType.Ball, Size = Vector3.new(s, s, s), CFrame = CFrame.new(start), Color = look.Color, Material = Enum.Material.Glass, Transparency = 0.2 })
-		TweenService:Create(drop, TweenInfo.new(math.min(0.25, length / 300), Enum.EasingStyle.Linear), { CFrame = CFrame.new(to), Transparency = 0.6 }):Play()
-		Debris:AddItem(drop, math.min(0.25, length / 300) + 0.02)
+		local p = from:Lerp(to, i / (look.Drops + 1))
+		Vfx.Emit("Droplets", Vfx.Axis(p, dir), 2, { Scale = 0.45 + w * 0.3, Spread = 30, Color = look.Color:Lerp(WHITE, 0.4) })
 	end
-	-- the splash: drops thrown up and out, and (big guns) a ring of water
-	for _ = 1, look.Splash do
-		local s = 0.25 + math.random() * w * 0.5
-		local p = fxPart({ Shape = Enum.PartType.Ball, Size = Vector3.new(s, s, s), CFrame = CFrame.new(to), Color = look.Color:Lerp(Color3.new(1, 1, 1), math.random() * 0.5), Material = Enum.Material.Glass, Transparency = 0.15 })
-		local out = Vector3.new(math.random() - 0.5, 0, math.random() - 0.5).Unit * (1 + math.random() * 2.5 * w + 1)
-		local up = 1 + math.random() * 2.5
-		TweenService:Create(p, TweenInfo.new(0.16, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), { CFrame = CFrame.new(to + out * 0.6 + Vector3.new(0, up, 0)) }):Play()
-		task.delay(0.16, function()
-			if p.Parent then
-				TweenService:Create(p, TweenInfo.new(0.22, Enum.EasingStyle.Quad, Enum.EasingDirection.In), { CFrame = CFrame.new(to + out + Vector3.new(0, -0.5, 0)), Transparency = 1 }):Play()
-			end
-		end)
-		Debris:AddItem(p, 0.4)
-	end
+	-- the splash where it lands
+	Vfx.Splash(to, look.Splash, look.Color:Lerp(WHITE, 0.45))
+	Vfx.Emit("Glow", to, 1, { Color = look.Color, Scale = 0.4 + w * 0.5 })
 	if look.Ring then
-		local ring = fxPart({ Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.2, 1, 1), CFrame = CFrame.new(to) * CFrame.Angles(0, 0, math.rad(90)), Color = look.Color, Material = Enum.Material.Glass, Transparency = 0.3 })
-		TweenService:Create(ring, TweenInfo.new(0.3), { Size = Vector3.new(0.2, 7, 7), Transparency = 1 }):Play()
-		Debris:AddItem(ring, 0.32)
+		Vfx.Emit("AirRing", Vfx.Axis(to, -dir), 1, { Color = look.Color:Lerp(WHITE, 0.3), Scale = 1.1 })
+		Vfx.Emit("Bubbles", to, 6, { Color = look.Color:Lerp(WHITE, 0.5), Scale = 1.4 })
 	end
 end
 
--- Crystal guns (v113, the mining drops): a glowing beam with crystal shards spinning along it and
--- a burst of glittering shards where it hits. Prism = rainbow colours; Void = a black core.
+-- Crystal guns (v113, the mining drops): a glowing beam with glittering shards and a crystal burst
+-- where it hits. Prism = a rainbow beam; Void = a black core.
 local CRYSTAL_GUNS = {
-	GeodeCarbine = { Width = 0.22, Color = Color3.fromRGB(120, 180, 255), Shards = 1, Burst = 3 },
-	PrismScatter = { Width = 0.18, Color = Color3.fromRGB(205, 130, 255), Shards = 1, Burst = 2, Prism = true },
-	VoidheartRailgun = { Width = 0.9, Color = Color3.fromRGB(255, 70, 180), Shards = 4, Burst = 9, Void = true },
+	GeodeCarbine = { Width = 0.22, Color = Color3.fromRGB(120, 180, 255), Shards = 2, Burst = 0.7 },
+	PrismScatter = { Width = 0.18, Color = Color3.fromRGB(205, 130, 255), Shards = 1, Burst = 0.55, Prism = true },
+	VoidheartRailgun = { Width = 0.9, Color = Color3.fromRGB(255, 70, 180), Shards = 5, Burst = 1.6, Void = true },
 }
 local PRISM = { Color3.fromRGB(255, 90, 90), Color3.fromRGB(255, 200, 60), Color3.fromRGB(90, 255, 140), Color3.fromRGB(80, 170, 255), Color3.fromRGB(200, 110, 255) }
+local RAINBOW = ColorSequence.new({
+	ColorSequenceKeypoint.new(0, PRISM[1]),
+	ColorSequenceKeypoint.new(0.25, PRISM[2]),
+	ColorSequenceKeypoint.new(0.5, PRISM[3]),
+	ColorSequenceKeypoint.new(0.75, PRISM[4]),
+	ColorSequenceKeypoint.new(1, PRISM[5]),
+})
 
 local function crystalShot(from: Vector3, to: Vector3, look)
-	local length = (to - from).Magnitude
 	local w = look.Width
 	local color = if look.Prism then PRISM[math.random(1, #PRISM)] else look.Color
-	local cf = CFrame.lookAt((from + to) / 2, to)
-	local beam = fxPart({ Size = Vector3.new(w, w, length), CFrame = cf, Color = color, Transparency = 0.15 })
-	TweenService:Create(beam, TweenInfo.new(0.16), { Transparency = 1, Size = Vector3.new(w * 0.2, w * 0.2, length) }):Play()
-	Debris:AddItem(beam, 0.18)
+	if look.Prism then
+		Vfx.Beam(from, to, { Texture = T.Tracer, Color = RAINBOW, Width = w * 1.2, Brightness = 3, Life = 0.16 })
+		Vfx.Beam(from, to, { Texture = T.Tracer, Color = RAINBOW, Width = w * 5, Alpha = 0.55, Brightness = 1.5, Life = 0.22, Shrink = 0.3 })
+	else
+		Vfx.Tracer(from, to, { Color = color, Width = w, Life = 0.16 })
+	end
 	if look.Void then
-		local core = fxPart({ Size = Vector3.new(w * 0.45, w * 0.45, length), CFrame = cf, Color = Color3.fromRGB(20, 5, 30), Material = Enum.Material.SmoothPlastic, Transparency = 0 })
-		TweenService:Create(core, TweenInfo.new(0.22), { Transparency = 1 }):Play()
-		Debris:AddItem(core, 0.24)
+		Vfx.Beam(from, to, { Texture = T.Tracer, Color = Color3.fromRGB(25, 4, 35), Width = w * 0.9, LightEmission = 0, Brightness = 1, Life = 0.28, Shrink = 0.2 })
+		Vfx.Beam(from, to, { Texture = T.Lightning1, Color = color, Width = w * 2.2, Brightness = 3, Life = 0.2, TextureSpeed = 6 })
 	end
-	-- spinning shards racing down the beam
-	local dir = (to - from).Unit
-	for i = 1, look.Shards do
-		local s = w * 0.9 + 0.25
-		local start = from + dir * (length * (i - 1) / (look.Shards * 2))
-		local shard = fxPart({ Size = Vector3.new(s * 0.5, s * 0.5, s * 1.6), CFrame = CFrame.lookAt(start, to), Color = color, Material = Enum.Material.Glass, Transparency = 0.1 })
-		local t = math.min(0.2, length / 350)
-		TweenService:Create(shard, TweenInfo.new(t, Enum.EasingStyle.Linear), { CFrame = CFrame.lookAt(to, to + dir) * CFrame.Angles(0, 0, math.pi * 3) }):Play()
-		Debris:AddItem(shard, t + 0.02)
+	-- glittering shards hanging along the beam
+	for _ = 1, look.Shards do
+		local p = from:Lerp(to, math.random())
+		Vfx.Emit("Glints", p, 1, { Color = color:Lerp(WHITE, 0.3), Scale = 0.5 + w })
 	end
-	-- glittering shards burst out where it hits
-	for _ = 1, look.Burst do
-		local s = 0.2 + math.random() * (0.25 + w * 0.3)
-		local c = if look.Prism then PRISM[math.random(1, #PRISM)] else color
-		local p = fxPart({ Size = Vector3.new(s, s * 2, s), CFrame = CFrame.new(to) * CFrame.Angles(math.random() * 6, math.random() * 6, 0), Color = c, Material = Enum.Material.Glass, Transparency = 0.1 })
-		local out = (Vector3.new(math.random() - 0.5, math.random() * 0.8, math.random() - 0.5)).Unit * (1.5 + math.random() * 2.5 + w * 3)
-		TweenService:Create(p, TweenInfo.new(0.3, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), { CFrame = CFrame.new(to + out) * CFrame.Angles(math.random() * 6, math.random() * 6, 0), Transparency = 1 }):Play()
-		Debris:AddItem(p, 0.32)
-	end
-	local flash = fxPart({ Shape = Enum.PartType.Ball, Size = Vector3.one * (0.8 + w), CFrame = CFrame.new(to), Color = color, Transparency = 0.2 })
-	TweenService:Create(flash, TweenInfo.new(0.18), { Size = Vector3.one * (2 + w * 4), Transparency = 1 }):Play()
-	Debris:AddItem(flash, 0.2)
+	Vfx.Hit(to, { Kind = "Crystal", Color = color, Scale = look.Burst, Light = look.Void == true })
 	if look.Void then
-		local ring = fxPart({ Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.2, 1, 1), CFrame = CFrame.new(to) * CFrame.Angles(0, 0, math.rad(90)), Color = color, Transparency = 0.2 })
-		TweenService:Create(ring, TweenInfo.new(0.32), { Size = Vector3.new(0.2, 9, 9), Transparency = 1 }):Play()
-		Debris:AddItem(ring, 0.34)
+		Vfx.Burst(to, { Color = color, Radius = 7, Glints = false })
 	end
 end
 
@@ -146,7 +184,8 @@ function CombatFx.IsCrystal(weaponId: string?): boolean
 	return CRYSTAL_GUNS[weaponId or ""] ~= nil
 end
 
-function CombatFx.Tracer(from: Vector3, to: Vector3, weaponId: string?)
+-- hit: the local raycast result when we have it (own shots); otherwise the end point is probed
+function CombatFx.Tracer(from: Vector3, to: Vector3, weaponId: string?, hit: RaycastResult?)
 	local length = (to - from).Magnitude
 	if length < 0.5 then
 		return
@@ -161,48 +200,60 @@ function CombatFx.Tracer(from: Vector3, to: Vector3, weaponId: string?)
 		crystalShot(from, to, crystalLook)
 		return
 	end
-	local color = TRACER_COLORS[weaponId or ""] or Color3.fromRGB(255, 230, 170)
-	local width = if weaponId == "BigGameExpress" then 0.25 else 0.1
-	local tracer = fxPart({
-		Size = Vector3.new(width, width, length),
-		CFrame = CFrame.lookAt((from + to) / 2, to),
-		Color = color,
-		Transparency = 0.2,
-	})
-	TweenService:Create(tracer, TweenInfo.new(0.12), { Transparency = 1, Size = Vector3.new(0.02, 0.02, length) }):Play()
-	Debris:AddItem(tracer, 0.15)
-	-- impact spark
-	local spark = fxPart({ Shape = Enum.PartType.Ball, Size = Vector3.new(0.6, 0.6, 0.6), CFrame = CFrame.new(to), Color = color, Transparency = 0.1 })
-	TweenService:Create(spark, TweenInfo.new(0.2), { Size = Vector3.new(1.6, 1.6, 1.6), Transparency = 1 }):Play()
-	Debris:AddItem(spark, 0.22)
+	local color = TRACER_COLORS[weaponId or ""] or Color3.fromRGB(255, 220, 160)
+	Vfx.Tracer(from, to, { Color = color, Width = TRACER_WIDTH[weaponId or ""] or 0.1 })
+	local surface = hit or probeSurface(from, to)
+	if surface and not isCreature(surface.Instance) then
+		surfaceImpact(surface.Position, surface.Normal, surface.Material, surface.Instance, color, if weaponId == "BigGameExpress" then 1.6 else 1)
+	end
 end
 
-function CombatFx.MuzzleFlash(position: Vector3, color: Color3?)
-	local flash = fxPart({ Shape = Enum.PartType.Ball, Size = Vector3.new(0.7, 0.7, 0.7), CFrame = CFrame.new(position), Color = color or Color3.fromRGB(255, 200, 120), Transparency = 0.1 })
-	local light = Instance.new("PointLight")
-	light.Color = color or Color3.fromRGB(255, 200, 120)
-	light.Range = 14
-	light.Brightness = 3
-	light.Parent = flash
-	Debris:AddItem(flash, 0.06)
+-- direction: where the shot goes (defaults to the camera's look)
+function CombatFx.MuzzleFlash(position: Vector3, color: Color3?, direction: Vector3?, weaponId: string?)
+	local dir = direction
+	if not dir or dir.Magnitude < 1e-3 then
+		local cam = workspace.CurrentCamera
+		dir = if cam then cam.CFrame.LookVector else Vector3.new(0, 0, -1)
+	end
+	local d = (dir :: Vector3).Unit
+	local water = WATER_GUNS[weaponId or ""]
+	if water then
+		Vfx.Emit("Droplets", Vfx.Axis(position, d), 4, { Scale = 0.5 + water.Width * 0.4, Spread = 18, Color = water.Color:Lerp(WHITE, 0.4) })
+		Vfx.Emit("Glow", position, 1, { Color = water.Color, Scale = 0.35 })
+		return
+	end
+	local crystal = CRYSTAL_GUNS[weaponId or ""]
+	if crystal then
+		Vfx.Muzzle(CFrame.lookAt(position, position + d), { Color = crystal.Color, Scale = 0.8 + crystal.Width * 0.5, NoSmoke = true })
+		Vfx.Emit("Glints", position, 2, { Color = crystal.Color:Lerp(WHITE, 0.4), Scale = 0.5 })
+		return
+	end
+	Vfx.Muzzle(CFrame.lookAt(position, position + d), { Color = color or TRACER_COLORS[weaponId or ""] or Color3.fromRGB(255, 190, 90), Scale = MUZZLE_SCALE[weaponId or ""] or 1 })
 end
 
 local PROJECTILE_LOOKS = {
-	ObsidianSpear = { Size = Vector3.new(0.3, 0.3, 6), Color = Color3.fromRGB(30, 24, 36) },
-	HarpoonGun = { Size = Vector3.new(0.25, 0.25, 3), Color = Color3.fromRGB(150, 150, 155) },
-	BolaLauncher = { Size = Vector3.new(1.6, 0.4, 0.4), Color = Color3.fromRGB(255, 122, 26) },
-	AmberCannon = { Size = Vector3.new(1.6, 1.6, 1.6), Color = Color3.fromRGB(255, 150, 30), Ball = true },
+	ObsidianSpear = { Size = Vector3.new(0.3, 0.3, 6), Color = Color3.fromRGB(30, 24, 36), Trail = Color3.fromRGB(190, 120, 255) },
+	HarpoonGun = { Size = Vector3.new(0.25, 0.25, 3), Color = Color3.fromRGB(150, 150, 155), Trail = Color3.fromRGB(230, 235, 240) },
+	BolaLauncher = { Size = Vector3.new(1.6, 0.4, 0.4), Color = Color3.fromRGB(255, 122, 26), Trail = Color3.fromRGB(255, 170, 80) },
+	AmberCannon = { Size = Vector3.new(1.6, 1.6, 1.6), Color = Color3.fromRGB(255, 150, 30), Ball = true, Trail = Color3.fromRGB(255, 170, 50), Glow = true },
 }
 
 function CombatFx.Projectile(weaponId: string, origin: Vector3, velocity: Vector3, gravity: number, lifetime: number)
-	local look = PROJECTILE_LOOKS[weaponId] or { Size = Vector3.new(0.5, 0.5, 1), Color = Color3.new(1, 1, 1) }
+	local look = PROJECTILE_LOOKS[weaponId] or { Size = Vector3.new(0.5, 0.5, 1), Color = Color3.new(1, 1, 1), Trail = Color3.new(1, 1, 1) }
 	local p = fxPart({ Size = look.Size, Color = look.Color, Material = if look.Ball then Enum.Material.Glass else Enum.Material.Metal })
 	if look.Ball then
 		p.Shape = Enum.PartType.Ball
 	end
+	Vfx.Trail(p, { Color = Vfx.Hot(look.Trail, 0.4), Width = math.min(look.Size.X, look.Size.Y) * 1.6 + 0.2, Life = 0.25, Alpha = 0.2 })
+	if look.Glow then
+		local a = Instance.new("Attachment")
+		a.Parent = p
+		Vfx.Loop("HeadGlow", a, 40, { Color = look.Trail, Size = 2.2 })
+		Vfx.Loop("Embers", a, 12, { Color = Vfx.Hot(look.Trail), Size = 0.6, Props = { LockedToPart = false, Speed = NumberRange.new(0.5, 2) } })
+	end
 	local params = RaycastParams.new()
 	params.FilterType = Enum.RaycastFilterType.Exclude
-	params.FilterDescendantsInstances = { folder }
+	params.FilterDescendantsInstances = { folder, Vfx.Folder() }
 	local pos, vel, t = origin, velocity, 0
 	local conn
 	conn = RunService.RenderStepped:Connect(function(dt)
@@ -215,8 +266,13 @@ function CombatFx.Projectile(weaponId: string, origin: Vector3, velocity: Vector
 			conn:Disconnect()
 			if hit then
 				p.CFrame = CFrame.lookAt(hit.Position, hit.Position + step)
+				if look.Ball then
+					Vfx.Shatter(hit.Position, { Color = look.Color, Scale = 0.9 })
+				elseif not isCreature(hit.Instance) then
+					surfaceImpact(hit.Position, hit.Normal, hit.Material, hit.Instance, look.Trail, if weaponId == "ObsidianSpear" then 1.3 else 0.9)
+				end
 			end
-			Debris:AddItem(p, if weaponId == "ObsidianSpear" then 1.2 else 0.05)
+			Vfx.Reap(p, if weaponId == "ObsidianSpear" then 1.2 else 0.05)
 			return
 		end
 		pos += step
@@ -224,16 +280,6 @@ function CombatFx.Projectile(weaponId: string, origin: Vector3, velocity: Vector
 			p.CFrame = CFrame.lookAt(pos, pos + step)
 		end
 	end)
-end
-
-local function sphere(position: Vector3, radius: number, color: Color3, seconds: number, material: Enum.Material?)
-	local s = fxPart({ Shape = Enum.PartType.Ball, Size = Vector3.one, CFrame = CFrame.new(position), Color = color, Transparency = 0.6, Material = material or Enum.Material.ForceField })
-	TweenService:Create(s, TweenInfo.new(math.min(0.3, seconds)), { Size = Vector3.one * radius * 2 }):Play()
-	task.delay(seconds, function()
-		TweenService:Create(s, TweenInfo.new(0.3), { Transparency = 1 }):Play()
-		Debris:AddItem(s, 0.35)
-	end)
-	return s
 end
 
 -- Thrown grenades (v92): the real item model arcs from the hand, spins, lands, bounces once,
@@ -261,22 +307,12 @@ local function thrown(from: Vector3, data)
 		end
 	end
 	model.Parent = folder
-	-- a faint trail behind it
 	local handle = model.PrimaryPart :: BasePart
-	local a0 = Instance.new("Attachment")
-	a0.Position = Vector3.new(0, 0.12, -0.3)
-	a0.Parent = handle
-	local a1 = Instance.new("Attachment")
-	a1.Position = Vector3.new(0, -0.12, -0.3)
-	a1.Parent = handle
-	local trail = Instance.new("Trail")
-	trail.Attachment0 = a0
-	trail.Attachment1 = a1
-	trail.Lifetime = 0.18
-	trail.Color = ColorSequence.new(Color3.fromRGB(255, 240, 210))
-	trail.Transparency = NumberSequence.new(0.5, 1)
-	trail.FaceCamera = true
-	trail.Parent = handle
+	Vfx.Trail(handle, { Color = Color3.fromRGB(255, 240, 210), Width = 0.35, Life = 0.2, Alpha = 0.45, LightEmission = 0.4 })
+	local fuseAtt = Instance.new("Attachment")
+	fuseAtt.Position = Vector3.new(0, 0.3, 0)
+	fuseAtt.Parent = handle
+	local sputter: ParticleEmitter? = nil
 
 	local Sfx = require(script.Parent.SfxController)
 	local flight = math.max(0.2, data.Time or 0.6)
@@ -302,10 +338,7 @@ local function thrown(from: Vector3, data)
 			if not landed then
 				landed = true
 				Sfx.Fx("GrenadeBounce", to, 1, 0.95 + math.random() * 0.1, 70)
-				-- dust puff where it hits
-				local puff = fxPart({ Shape = Enum.PartType.Ball, Size = Vector3.one * 0.6, CFrame = CFrame.new(to), Color = Color3.fromRGB(150, 135, 110), Material = Enum.Material.SmoothPlastic, Transparency = 0.4 })
-				TweenService:Create(puff, TweenInfo.new(0.35), { Size = Vector3.one * 2.4, Transparency = 1 }):Play()
-				Debris:AddItem(puff, 0.4)
+				Vfx.Dust(to, Color3.fromRGB(170, 155, 130), 0.5, 3)
 			end
 			local bt = t - flight
 			local bounceTime = 0.28
@@ -317,26 +350,24 @@ local function thrown(from: Vector3, data)
 				if not bounced then
 					bounced = true
 					Sfx.Fx("GrenadeBounce", rest, 0.55, 1.15, 50)
+					if item == "SmokeBomb" then
+						sputter = Vfx.Loop("SmokeLoop", fuseAtt, 14, { Color = Color3.fromRGB(215, 215, 210), Size = 0.6 })
+					end
 				end
-				-- settle on its side and keep rolling a tiny bit
+				-- settle on its side
 				pos = rest + Vector3.new(0, 0.25, 0)
 				rot = CFrame.Angles(0, math.atan2(-dir.X, -dir.Z), 0) * CFrame.Angles(0, 0, math.rad(90))
-				-- fuse effects
 				if item == "Flashbang" and os.clock() >= nextBlink then
 					nextBlink = os.clock() + 0.15
-					local blink = fxPart({ Shape = Enum.PartType.Ball, Size = Vector3.one * 0.5, CFrame = CFrame.new(pos + Vector3.new(0, 0.35, 0)), Color = Color3.fromRGB(255, 60, 40), Transparency = 0.1 })
-					Debris:AddItem(blink, 0.06)
-				elseif item == "SmokeBomb" and os.clock() >= nextBlink then
-					nextBlink = os.clock() + 0.08
-					local puff = fxPart({ Shape = Enum.PartType.Ball, Size = Vector3.one * 0.5, CFrame = CFrame.new(pos + Vector3.new(0, 0.3, 0)), Color = Color3.fromRGB(200, 200, 200), Material = Enum.Material.SmoothPlastic, Transparency = 0.3 })
-					TweenService:Create(puff, TweenInfo.new(0.6), { Size = Vector3.one * 2.5, Transparency = 1, CFrame = puff.CFrame + Vector3.new(math.random() - 0.5, 1.5, math.random() - 0.5) }):Play()
-					Debris:AddItem(puff, 0.65)
+					Vfx.Emit("Flash", fuseAtt, 1, { Color = Color3.fromRGB(255, 60, 40), Scale = 0.25 })
+					Vfx.Emit("Sparks", fuseAtt, 2, { Color = Vfx.Hot(Color3.fromRGB(255, 150, 60)), Scale = 0.25, Spread = 40 })
 				end
 			end
 		end
 		model:PivotTo(CFrame.new(pos) * rot)
 		if t >= flight + math.max(fuse, 0.05) then
 			conn:Disconnect()
+			Vfx.StopLoop(sputter)
 			if item == "SmokeBomb" then
 				-- the canister stays a moment in the smoke
 				task.delay(4, function()
@@ -349,25 +380,12 @@ local function thrown(from: Vector3, data)
 	end)
 end
 
--- Heal landed: green crosses rise around the character and a "+70 HP" number pops.
+-- Heal landed: plus signs rise around the character and a "+70 HP" number pops.
 local function healed(position: Vector3, data)
 	local character = data.Character
 	local root = typeof(character) == "Instance" and character:FindFirstChild("HumanoidRootPart") :: BasePart?
 	local base = if root then root.Position else position
-	local ring = fxPart({ Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.2, 2, 2), CFrame = CFrame.new(base - Vector3.new(0, 2.6, 0)) * CFrame.Angles(0, 0, math.rad(90)), Color = Color3.fromRGB(90, 255, 140), Transparency = 0.35 })
-	TweenService:Create(ring, TweenInfo.new(0.6, Enum.EasingStyle.Quad), { Size = Vector3.new(0.2, 9, 9), Transparency = 1 }):Play()
-	Debris:AddItem(ring, 0.65)
-	for i = 1, 10 do
-		local a = i / 10 * math.pi * 2
-		local p0 = base + Vector3.new(math.cos(a) * 1.6, -1.5 + math.random() * 1.5, math.sin(a) * 1.6)
-		local cross = fxPart({ Size = Vector3.new(0.35, 0.12, 0.12), CFrame = CFrame.new(p0), Color = Color3.fromRGB(110, 255, 150), Transparency = 0.1 })
-		local bar = fxPart({ Size = Vector3.new(0.12, 0.35, 0.12), CFrame = CFrame.new(p0), Color = Color3.fromRGB(110, 255, 150), Transparency = 0.1 })
-		local rise = Vector3.new(0, 2.5 + math.random() * 1.5, 0)
-		TweenService:Create(cross, TweenInfo.new(0.9), { CFrame = cross.CFrame + rise, Transparency = 1 }):Play()
-		TweenService:Create(bar, TweenInfo.new(0.9), { CFrame = bar.CFrame + rise, Transparency = 1 }):Play()
-		Debris:AddItem(cross, 0.95)
-		Debris:AddItem(bar, 0.95)
-	end
+	Vfx.Heal(base, {})
 	if root and type(data.Amount) == "number" and data.Amount > 0 then
 		local bb = Instance.new("BillboardGui")
 		bb.Size = UDim2.fromOffset(120, 40)
@@ -386,7 +404,7 @@ local function healed(position: Vector3, data)
 		label.Parent = bb
 		TweenService:Create(bb, TweenInfo.new(1.1), { StudsOffset = Vector3.new(0, 5, 0) }):Play()
 		TweenService:Create(label, TweenInfo.new(1.1, Enum.EasingStyle.Quad, Enum.EasingDirection.In), { TextTransparency = 1, TextStrokeTransparency = 1 }):Play()
-		Debris:AddItem(bb, 1.15)
+		Vfx.Reap(bb, 1.15)
 	end
 end
 
@@ -444,6 +462,7 @@ function CombatFx.Grapple(character: Model, target: Vector3, pullTime: number): 
 	local clawAtt = Instance.new("Attachment")
 	clawAtt.Position = Vector3.new(0, 0, 0.3)
 	clawAtt.Parent = claw.PrimaryPart
+	Vfx.Trail(claw.PrimaryPart :: BasePart, { Color = Color3.fromRGB(255, 200, 120), Width = 0.3, Life = 0.12, Alpha = 0.4, LightEmission = 0.6 })
 	-- the rope starts at the gun's muzzle (or the hand)
 	local startAtt = muzzleAtt
 	local tempAtt: Attachment? = nil
@@ -464,6 +483,9 @@ function CombatFx.Grapple(character: Model, target: Vector3, pullTime: number): 
 	rope.Transparency = NumberSequence.new(0)
 	rope.Parent = claw.PrimaryPart
 	Sfx.Fx("GrappleFire", from, 1, 1, 120)
+	if muzzleAtt then
+		Vfx.Emit("Sparks", Vfx.Axis(from, target - from), 5, { Color = Vfx.Hot(Color3.fromRGB(255, 190, 90)), Scale = 0.4, Spread = 20 })
+	end
 
 	local start = os.clock()
 	local latched = false
@@ -485,14 +507,7 @@ function CombatFx.Grapple(character: Model, target: Vector3, pullTime: number): 
 				claw:PivotTo(CFrame.lookAt(target - (target - fromNow).Unit * 0.3, target + (target - fromNow).Unit))
 				rope.CurveSize0, rope.CurveSize1 = 0, 0
 				Sfx.Fx("GrappleLatch", target, 1, 1, 140)
-				for _ = 1, 10 do
-					local s = fxPart({ Size = Vector3.new(0.08, 0.08, 0.5), CFrame = CFrame.lookAt(target, target + Vector3.new(math.random() - 0.5, math.random(), math.random() - 0.5)), Color = Color3.fromRGB(255, 200, 90) })
-					TweenService:Create(s, TweenInfo.new(0.25), { CFrame = s.CFrame * CFrame.new(0, 0, -2.5), Transparency = 1 }):Play()
-					Debris:AddItem(s, 0.3)
-				end
-				local dust = fxPart({ Shape = Enum.PartType.Ball, Size = Vector3.one, CFrame = CFrame.new(target), Color = Color3.fromRGB(150, 140, 120), Material = Enum.Material.SmoothPlastic, Transparency = 0.4 })
-				TweenService:Create(dust, TweenInfo.new(0.4), { Size = Vector3.one * 3, Transparency = 1 }):Play()
-				Debris:AddItem(dust, 0.45)
+				Vfx.Chip(target, (fromNow - target).Unit, Color3.fromRGB(255, 200, 90), nil, 1)
 				-- winch whirr while reeling in
 				local def = require(ReplicatedStorage.Shared.Config.Audio).Fx.GrappleReel
 				if root and def and def.Id ~= "" then
@@ -532,6 +547,26 @@ function CombatFx.Grapple(character: Model, target: Vector3, pullTime: number): 
 	return travel
 end
 
+-- the slow field: a wobbly water bubble that hangs for `seconds`
+local function slowBubble(position: Vector3, radius: number, seconds: number)
+	local color = Color3.fromRGB(120, 200, 255)
+	local s = fxPart({ Shape = Enum.PartType.Ball, Size = Vector3.one, CFrame = CFrame.new(position), Color = color, Transparency = 0.65, Material = Enum.Material.ForceField })
+	TweenService:Create(s, TweenInfo.new(math.min(0.3, seconds), Enum.EasingStyle.Back), { Size = Vector3.one * radius * 2 }):Play()
+	Vfx.Shockwave(position, Vector3.yAxis, radius * 1.1, color, 0.5)
+	local a = Vfx.AttachAt(position)
+	Vfx.Loop("Bubbles", a, 10, { Color = color:Lerp(WHITE, 0.4), Size = 1.4, Speed = 1.5, Props = { SpreadAngle = Vector2.new(180, 180) } })
+	Vfx.Emit("Bubbles", a, 14, { Color = color:Lerp(WHITE, 0.4), Scale = 1.6, Spread = 180 })
+	task.delay(seconds, function()
+		TweenService:Create(s, TweenInfo.new(0.3), { Transparency = 1, Size = Vector3.one * radius * 2.2 }):Play()
+		Vfx.Reap(s, 0.35)
+		for _, e in a:GetChildren() do
+			Vfx.StopLoop(e)
+		end
+		Vfx.Reap(a, 1.6)
+		Vfx.Splash(position, 1.2, color)
+	end)
+end
+
 function CombatFx.Item(kind: string, position: Vector3, data)
 	data = data or {}
 	if kind == "Grapple" then
@@ -540,63 +575,60 @@ function CombatFx.Item(kind: string, position: Vector3, data)
 			CombatFx.Grapple(who.Character, data.To, data.Pull or 1)
 		end
 	elseif kind == "Zap" and type(data.To) == "table" then
-		-- jagged lightning from the shock rod's orb to everything it hits
+		-- crackling lightning from the shock rod's orb to everything it hits
+		Vfx.Emit("Orb", position, 2, { Color = Color3.fromRGB(150, 225, 255), Scale = 1.3 })
 		for _, to in data.To do
 			if typeof(to) == "Vector3" then
-				local points = { position }
-				local n = 6
-				for i = 1, n - 1 do
-					local p = position:Lerp(to, i / n)
-					table.insert(points, p + Vector3.new(math.random() - 0.5, math.random() - 0.5, math.random() - 0.5) * 1.6)
-				end
-				table.insert(points, to)
-				for i = 1, #points - 1 do
-					local a, b = points[i], points[i + 1]
-					local seg = fxPart({ Size = Vector3.new(0.14, 0.14, (b - a).Magnitude), CFrame = CFrame.lookAt((a + b) / 2, b), Color = Color3.fromRGB(170, 235, 255), Transparency = 0 })
-					TweenService:Create(seg, TweenInfo.new(0.15), { Transparency = 1 }):Play()
-					Debris:AddItem(seg, 0.16)
-				end
-				local flash = fxPart({ Shape = Enum.PartType.Ball, Size = Vector3.one * 1.2, CFrame = CFrame.new(to), Color = Color3.fromRGB(150, 230, 255), Transparency = 0.3 })
-				TweenService:Create(flash, TweenInfo.new(0.2), { Size = Vector3.one * 3, Transparency = 1 }):Play()
-				Debris:AddItem(flash, 0.22)
+				Vfx.Lightning(position, to, Color3.fromRGB(150, 225, 255), 1, 0.3)
+				Vfx.Hit(to, { Kind = "Energy", Color = Color3.fromRGB(150, 225, 255), Scale = 1.1 })
 			end
 		end
+		Vfx.Light(position, Color3.fromRGB(150, 220, 255), 5, 24, 0.3)
 	elseif kind == "Thrown" then
 		thrown(position, data)
 	elseif kind == "Healed" then
 		healed(position, data)
 	elseif kind == "ScanPulse" then
-		local ring = fxPart({ Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.3, 2, 2), CFrame = CFrame.new(position) * CFrame.Angles(0, 0, math.rad(90)), Color = Color3.fromRGB(60, 255, 140), Transparency = 0.4 })
-		TweenService:Create(ring, TweenInfo.new(1.2, Enum.EasingStyle.Quad), { Size = Vector3.new(0.3, data.Radius * 2, data.Radius * 2), Transparency = 1 }):Play()
-		Debris:AddItem(ring, 1.3)
+		local r = data.Radius or 40
+		local green = Color3.fromRGB(60, 255, 140)
+		local a = Vfx.AttachAt(Vfx.Axis(position - Vector3.new(0, 2.5, 0), Vector3.yAxis))
+		Vfx.Emit("Shockwave", a, 1, { Color = green, Scale = r / 10, Lifetime = NumberRange.new(1.2), Props = { Texture = T.RingThin } })
+		Vfx.Emit("Shockwave", a, 1, { Color = green:Lerp(WHITE, 0.3), Scale = r / 14, Lifetime = NumberRange.new(0.9), Props = { Texture = T.RingThin } })
+		Vfx.Emit("Glow", position, 1, { Color = green, Scale = 1.2 })
+		Vfx.Reap(a, 1.6)
 	elseif kind == "SlowBubble" then
-		sphere(position, data.Radius or 10, Color3.fromRGB(120, 200, 255), data.Time or 3)
+		slowBubble(position, data.Radius or 10, data.Time or 3)
 	elseif kind == "Burst" then
-		sphere(position, data.Radius or 6, Color3.fromRGB(255, 120, 30), 0.3, Enum.Material.Neon)
+		Vfx.Explosion(position, { Radius = (data.Radius or 6) * 1.2 })
 	elseif kind == "SonicCone" then
-		local dir = data.Direction or Vector3.new(0, 0, -1)
-		for i = 1, 4 do
+		local dir = (data.Direction or Vector3.new(0, 0, -1)).Unit
+		local range = data.Range or 30
+		local cone = math.tan(math.rad((data.Angle or 40) / 2)) * range
+		local color = Color3.fromRGB(80, 220, 255)
+		for i = 0, 3 do
 			task.delay(i * 0.05, function()
-				local d = data.Range * i / 4
-				local r = math.tan(math.rad(data.Angle / 2)) * d
-				local ring = fxPart({ Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.2, r * 2, r * 2), CFrame = CFrame.lookAt(position + dir * d, position + dir * (d + 1)) * CFrame.Angles(0, math.rad(90), 0), Color = Color3.fromRGB(80, 220, 255), Transparency = 0.5 })
-				TweenService:Create(ring, TweenInfo.new(0.3), { Transparency = 1 }):Play()
-				Debris:AddItem(ring, 0.35)
+				Vfx.Emit("Shockwave", Vfx.Axis(position + dir * 1.5, dir), 1, {
+					Color = color,
+					Lifetime = NumberRange.new(0.35),
+					Props = { Speed = NumberRange.new(range / 0.35), Size = Vfx.NS(0, 1, 1, cone * 2), Transparency = Vfx.NS(0, 0.1, 0.7, 0.4, 1, 1) },
+				})
 			end)
 		end
+		Vfx.Emit("Wisps", Vfx.Axis(position + dir * 2, dir), 6, { Color = color:Lerp(WHITE, 0.4), Scale = 1.2, Spread = data.Angle or 40, Speed = range / 4 })
 	elseif kind == "Flash" then
-		sphere(position, data.Radius or 20, Color3.new(1, 1, 1), 0.15, Enum.Material.Neon)
-		local core = fxPart({ Shape = Enum.PartType.Ball, Size = Vector3.one * 2, CFrame = CFrame.new(position + Vector3.new(0, 0.5, 0)), Color = Color3.new(1, 1, 1), Transparency = 0 })
-		local light = Instance.new("PointLight")
-		light.Range = 60
-		light.Brightness = 12
-		light.Parent = core
-		TweenService:Create(light, TweenInfo.new(0.5), { Brightness = 0 }):Play()
-		TweenService:Create(core, TweenInfo.new(0.5), { Transparency = 1, Size = Vector3.one * 6 }):Play()
-		Debris:AddItem(core, 0.55)
+		local r = data.Radius or 20
+		local a = Vfx.AttachAt(position + Vector3.new(0, 0.8, 0))
+		Vfx.Emit("Flash", a, 1, { Color = WHITE, Scale = r / 4, Lifetime = NumberRange.new(0.3) })
+		Vfx.Emit("Impact", a, 1, { Color = Color3.fromRGB(255, 250, 230), Scale = r / 6 })
+		Vfx.Emit("Glow", a, 1, { Color = Color3.fromRGB(255, 250, 220), Scale = r / 3, Lifetime = NumberRange.new(0.6) })
+		Vfx.Emit("AirRing", a, 1, { Color = WHITE, Scale = r / 4 })
+		Vfx.Emit("Sparks", a, 16, { Color = Vfx.Hot(Color3.fromRGB(255, 240, 200)), Scale = 1.2, Spread = 180 })
+		Vfx.Emit("Smoke", a, 4, { Color = Color3.fromRGB(220, 220, 215), Scale = 1.2, Spread = 70 })
+		Vfx.Reap(a, 3)
+		Vfx.Light(position, Color3.new(1, 1, 1), 12, 60, 0.6)
 		local cam = workspace.CurrentCamera
 		local dist = (cam.CFrame.Position - position).Magnitude
-		if dist < (data.Radius or 20) * 1.5 then
+		if dist < r * 1.5 then
 			local gui = Players.LocalPlayer.PlayerGui:FindFirstChild("PH_Notify")
 			if gui then
 				local white = Instance.new("Frame")
@@ -605,33 +637,129 @@ function CombatFx.Item(kind: string, position: Vector3, data)
 				white.BackgroundTransparency = 0.1
 				white.Parent = gui
 				TweenService:Create(white, TweenInfo.new(1.2), { BackgroundTransparency = 1 }):Play()
-				Debris:AddItem(white, 1.3)
+				Vfx.Reap(white, 1.3)
 			end
 		end
+	elseif kind == "Smoke" then
+		Vfx.Smoke(position + Vector3.new(0, 1, 0), data.Radius or 10, data.Duration or 8)
 	elseif kind == "TarSplat" then
-		-- glossy black splash + flying droplets
-		local disc = fxPart({ Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.15, 1, 1), CFrame = CFrame.new(position + Vector3.new(0, 0.1, 0)) * CFrame.Angles(0, 0, math.rad(90)), Color = Color3.fromRGB(18, 14, 14), Material = Enum.Material.Glass, Transparency = 0 })
-		TweenService:Create(disc, TweenInfo.new(0.25, Enum.EasingStyle.Back), { Size = Vector3.new(0.15, 9, 9) }):Play()
-		task.delay(2.5, function()
-			TweenService:Create(disc, TweenInfo.new(1), { Transparency = 1 }):Play()
-			Debris:AddItem(disc, 1.05)
-		end)
-		for _ = 1, 10 do
-			local drop = Instance.new("Part")
-			drop.Shape = Enum.PartType.Ball
-			drop.Size = Vector3.one * (0.25 + math.random() * 0.3)
-			drop.Color = Color3.fromRGB(20, 16, 16)
-			drop.Material = Enum.Material.Glass
-			drop.CanCollide = false
-			drop.CanQuery = false
-			drop.CanTouch = false
-			drop.CFrame = CFrame.new(position + Vector3.new(0, 0.5, 0))
-			drop.AssemblyLinearVelocity = Vector3.new((math.random() - 0.5) * 30, 12 + math.random() * 10, (math.random() - 0.5) * 30)
-			drop.Parent = folder
-			Debris:AddItem(drop, 0.9)
+		-- a glossy black splash + flying blobs + a sticky puddle
+		local tar = Color3.fromRGB(22, 18, 18)
+		local a = Vfx.AttachAt(position + Vector3.new(0, 0.3, 0))
+		Vfx.Emit("SplashCrown", a, 2, { Color = tar, Scale = 2, Props = { LightInfluence = 1 } })
+		Vfx.Emit("Droplets", a, 14, { Color = tar, Scale = 1.6, Spread = 60, Props = { LightInfluence = 1 } })
+		Vfx.Emit("Smoke", a, 3, { Color = Color3.fromRGB(60, 55, 50), Scale = 0.9, Spread = 60 })
+		Vfx.Reap(a, 3)
+		local gp, gn = Vfx.Ground(position, 6)
+		if gp then
+			local r = data.Radius or 5
+			Vfx.Decal(gp, gn, { Texture = T.Scorch, Size = r * 2.2, Color = Color3.fromRGB(10, 8, 8), Life = data.Duration or 8, FadeAt = 0.8, Grow = 0.25 })
+			Vfx.Decal(gp, gn, { Texture = T.Splash, Size = r * 1.5, Color = Color3.fromRGB(70, 60, 60), Alpha = 0.6, Life = data.Duration or 8, FadeAt = 0.8, Grow = 0.25 })
 		end
-	elseif kind == "Call" or kind == "SnareTrip" then
-		sphere(position, 4, Color3.fromRGB(255, 200, 80), 0.4, Enum.Material.Neon)
+	elseif kind == "Call" then
+		-- the dino lure: a warm pulse that dinos can "smell"
+		local gold = Color3.fromRGB(255, 200, 80)
+		Vfx.Burst(position, { Color = gold, Radius = 5, Ground = true })
+		Vfx.Emit("Wisps", position, 6, { Color = gold, Scale = 1.2 })
+	elseif kind == "SnareTrip" then
+		Vfx.Burst(position, { Color = Color3.fromRGB(255, 200, 80), Radius = 4, Glints = false })
+		Vfx.Dust(position, Color3.fromRGB(170, 150, 120), 1, 5)
+		Vfx.Emit("Leaves", position, 6, { Color = Color3.fromRGB(110, 150, 70), Scale = 0.9 })
+	elseif kind == "Patch" then
+		-- ground patches (magma shots, tar): data.Tar / Radius / Duration / Color
+		local r = data.Radius or 4
+		local dur = data.Duration or 4
+		if data.Tar then
+			-- the puddle decal comes with "TarSplat"; here the tar just keeps bubbling
+			if Vfx.Lod(position) > 0 then
+				for i = 1, 3 do
+					local ang = i / 3 * math.pi * 2 + math.random()
+					local p = position + Vector3.new(math.cos(ang), 0, math.sin(ang)) * r * (if i == 1 then 0 else 0.5)
+					local gp = Vfx.Ground(p + Vector3.new(0, 2, 0), 6) or p
+					local a = Vfx.AttachAt(gp + Vector3.new(0, 0.2, 0))
+					local bubbles = Vfx.Loop("Bubbles", a, 1.5, { Color = Color3.fromRGB(40, 34, 32), Scale = 0.8, Spread = 70, Props = { LightInfluence = 1, Speed = NumberRange.new(0.4, 1.2), Acceleration = Vector3.zero, Lifetime = NumberRange.new(0.5, 0.9) } })
+					task.delay(dur, function()
+						Vfx.StopLoop(bubbles)
+						Vfx.Reap(a, 2.5)
+					end)
+				end
+			end
+		else
+			Vfx.FireArea(position, r, dur, data.Color)
+		end
+	elseif kind == "Encased" then
+		Vfx.Shatter(position, { Color = Color3.fromRGB(255, 160, 40), Scale = math.clamp((data.Size or 6) / 6, 0.8, 3) })
+	elseif kind == "AshCloud" then
+		-- smouldering ash: thick grey-brown smoke with embers drifting through it and a warm glow
+		local r = data.Radius or 14
+		local d = data.Duration or 8
+		local a = Vfx.Smoke(position + Vector3.new(0, 2, 0), r, d, Color3.fromRGB(86, 83, 82))
+		if a then
+			local ember = Color3.fromRGB(255, 120, 40)
+			local em = Vfx.Loop("Embers", a, 12, { Color = Vfx.Hot(ember), Scale = math.clamp(r / 8, 1, 3), Spread = 180 })
+			local light = Instance.new("PointLight")
+			light.Color = ember
+			light.Range = math.min(r * 1.6, 40)
+			light.Brightness = 1.2
+			light.Shadows = false
+			light.Parent = a
+			Vfx.Animate(d, function(k)
+				light.Brightness = (1 + math.noise(k * d * 3, 0.3) * 0.8) * (1 - math.max(0, k - 0.85) / 0.15)
+			end)
+			task.delay(d, function()
+				Vfx.StopLoop(em)
+				light:Destroy()
+			end)
+		end
+		local gp, gn = Vfx.Ground(position + Vector3.new(0, 2, 0), 6)
+		if gp then
+			Vfx.Decal(gp, gn, { Texture = T.Scorch, Size = r * 1.6, Color = Color3.fromRGB(30, 26, 24), Life = d + 2, FadeAt = 0.8, Grow = 0.3 })
+		end
+	elseif kind == "DropLanded" then
+		-- supply crate slamming down: dust ring, debris, a ground crack and a little shake
+		local dust = Color3.fromRGB(190, 170, 140)
+		Vfx.Stomp(position + Vector3.new(0, 1, 0), { Radius = 20, Shake = 0.3 })
+		Vfx.Dust(position + Vector3.new(0, 1, 0), dust, 2, 8)
+		for i = 1, 6 do
+			local a = i / 6 * math.pi * 2
+			Vfx.Dust(position + Vector3.new(math.cos(a) * 5, 1, math.sin(a) * 5), dust, 1.4, 2)
+		end
+	elseif kind == "VentHiss" then
+		-- methane warning: a sickly green gas jet sputtering out of the vent
+		if Vfx.Lod(position) <= 0 then
+			return
+		end
+		local gas = Color3.fromRGB(150, 175, 110)
+		local a = Vfx.AttachAt(position)
+		local dur = data.Duration or 1.2
+		local jet = Vfx.Loop("SmokeLoop", a, 18, { Color = gas, Scale = 0.9, Speed = 2.2, Spread = 12, Props = { LightInfluence = 0.6 } })
+		local sputter = Vfx.Loop("Wisps", a, 8, { Color = gas:Lerp(WHITE, 0.3), Scale = 0.8, Speed = 1.6, Spread = 25, Props = { LightEmission = 0.3, LightInfluence = 0.5 } })
+		Vfx.Emit("DustRing", Vfx.Axis(position, Vector3.yAxis), 1, { Color = Color3.fromRGB(120, 110, 95), Scale = 0.6 })
+		task.delay(dur, function()
+			Vfx.StopLoop(jet)
+			Vfx.StopLoop(sputter)
+			Vfx.Reap(a, 3)
+		end)
+	elseif kind == "Eruption" then
+		-- methane vent blast: a roaring flame jet, a ground shockwave, embers and a black smoke column
+		local r = data.Radius or 14
+		local orange = Color3.fromRGB(255, 140, 40)
+		Vfx.FireJet(position, { Scale = 1.2, Duration = 0.8 })
+		local a = Vfx.AttachAt(position)
+		Vfx.Emit("Embers", a, 34, { Scale = 1.5, Speed = 2.6, Spread = 28 })
+		Vfx.Emit("Sparks", a, 20, { Color = Vfx.Hot(orange), Scale = 1.4, Spread = 32 })
+		task.delay(0.15, function()
+			Vfx.Emit("Smoke", a, 12, { Color = Color3.fromRGB(46, 42, 40), Scale = 2.2, Speed = 2.6, Spread = 18 })
+		end)
+		Vfx.Emit("DustRing", Vfx.Axis(position, Vector3.yAxis), 1, { Color = Color3.fromRGB(110, 95, 80), Scale = r / 8 })
+		Vfx.Shockwave(position + Vector3.new(0, 0.4, 0), Vector3.yAxis, r, orange, 0.45)
+		Vfx.Light(position + Vector3.new(0, 6, 0), orange, 7, 44, 1.6)
+		Vfx.Reap(a, 6)
+		local gp, gn = Vfx.Ground(position + Vector3.new(0, 2, 0), 6)
+		if gp then
+			Vfx.Decal(gp, gn, { Texture = T.Scorch, Size = r * 0.9, Color = Color3.fromRGB(22, 14, 10), Life = 6, FadeAt = 0.6, Grow = 0.2 })
+			Vfx.Decal(gp, gn, { Texture = T.Crack, Size = r * 0.6, Color = orange, Glow = true, Brightness = 2, Life = 2.2, FadeAt = 0.3 })
+		end
 	end
 end
 
@@ -651,6 +779,10 @@ function CombatFx.Init()
 		if att then
 			muzzle = att.WorldPosition
 		end
+		local first = ends[1]
+		if typeof(first) == "Vector3" then
+			CombatFx.MuzzleFlash(muzzle, nil, first - muzzle, weaponId)
+		end
 		for _, to in ends do
 			CombatFx.Tracer(muzzle, to, weaponId)
 		end
@@ -658,13 +790,22 @@ function CombatFx.Init()
 	end)
 	Net.Get("ProjectileFx").OnClientEvent:Connect(function(weaponId, origin, velocity, gravity, lifetime, shooter)
 		CombatFx.Projectile(weaponId, origin, velocity, gravity, lifetime)
+		if typeof(origin) == "Vector3" and typeof(velocity) == "Vector3" and shooter ~= Players.LocalPlayer then
+			CombatFx.MuzzleFlash(origin, PROJECTILE_LOOKS[weaponId] and PROJECTILE_LOOKS[weaponId].Trail, velocity, weaponId)
+		end
 		-- the shooter already heard it locally
 		if typeof(origin) == "Vector3" and shooter ~= game:GetService("Players").LocalPlayer then
 			require(script.Parent.SfxController).Gunshot(weaponId, origin, shooter and shooter.Character)
 		end
 	end)
 	Net.Get("ItemFx").OnClientEvent:Connect(function(kind, position, data)
-		CombatFx.Item(kind, position, data)
+		if typeof(position) ~= "Vector3" then
+			return
+		end
+		local ok, err = pcall(CombatFx.Item, kind, position, data)
+		if not ok then
+			warn("[CombatFx]", kind, err)
+		end
 	end)
 end
 

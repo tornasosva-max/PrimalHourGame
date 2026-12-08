@@ -13,6 +13,7 @@ local WorldConfig = require(Shared.Config.World)
 local Biomes = require(Shared.Config.Biomes).List
 local WorldShape = require(Shared.Modules.WorldShape)
 local Signal = require(Shared.Modules.Signal)
+local VfxEmitters = require(Shared.Modules.VfxEmitters)
 
 local Services = ServerScriptService.Server.Services
 local RewardService = require(Services.RewardService)
@@ -243,13 +244,12 @@ function SupplyDropService.SpawnDrop(): boolean
 				end
 			end
 			game:GetService("Debris"):AddItem(chute, 2.5)
-			-- smoke plume
-			local smoke = Instance.new("Smoke")
-			smoke.Color = Color3.fromRGB(255, 120, 60)
-			smoke.Opacity = 0.35
-			smoke.RiseVelocity = 14
-			smoke.Size = 6
-			smoke.Parent = model.Beacon
+			-- signal flare: a sputtering red-orange flame on the beacon and a tall coloured smoke
+			-- column you can spot from across the map
+			local signal = Color3.fromRGB(255, 110, 60)
+			VfxEmitters.Fire(model.Beacon, 0.7, Color3.fromRGB(255, 80, 50), { Tint = true, NoSmoke = true })
+			VfxEmitters.Sparks(model.Beacon, 0.5, signal, { Rate = 1.5 })
+			VfxEmitters.Smoke(model.Beacon, 2.2, signal, 0.6, { Lift = 9, Rate = 2.2 })
 			local prompt = Instance.new("ProximityPrompt")
 			prompt.ActionText = "Open"
 			prompt.ObjectText = "Supply Drop"

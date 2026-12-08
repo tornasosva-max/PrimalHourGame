@@ -13,6 +13,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local WorldConfig = require(ReplicatedStorage.Shared.Config.World)
 local Kit = require(script.Parent.Kit)
+local VfxTextures = require(ReplicatedStorage.Shared.Config.VfxTextures)
 local Part = Kit.Part
 
 local OutpostBuilder = {}
@@ -684,10 +685,13 @@ local function timeGate(parent: Instance, center: Vector3)
 		att.Parent = core
 		local sparks = Instance.new("ParticleEmitter")
 		sparks.Name = "Sparks"
-		sparks.Texture = "rbxasset://textures/particles/sparkles_main.dds"
+		sparks.Texture = VfxTextures.Spark
+		sparks.Orientation = Enum.ParticleOrientation.VelocityParallel
 		sparks.Color = ColorSequence.new(Color3.fromRGB(150, 220, 255), Color3.fromRGB(255, 160, 60))
 		sparks.LightEmission = 1
-		sparks.Size = NumberSequence.new(0.4, 0)
+		sparks.Brightness = 3
+		sparks.LightInfluence = 0
+		sparks.Size = NumberSequence.new(0.6, 0)
 		sparks.Speed = NumberRange.new(10, 25)
 		sparks.SpreadAngle = Vector2.new(80, 80)
 		sparks.Lifetime = NumberRange.new(0.3, 0.7)

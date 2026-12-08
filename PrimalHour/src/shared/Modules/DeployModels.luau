@@ -211,10 +211,13 @@ function DeployModels.ShockRod(at: CFrame): Model
 	-- crackling sparks around the orb
 	local sparks = Instance.new("ParticleEmitter")
 	sparks.Name = "Sparks"
-	sparks.Color = ColorSequence.new(Color3.fromRGB(170, 240, 255))
+	sparks.Color = ColorSequence.new(Color3.fromRGB(235, 250, 255), Color3.fromRGB(150, 225, 255))
 	sparks.LightEmission = 1
-	sparks.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.25), NumberSequenceKeypoint.new(1, 0) })
-	sparks.Texture = "rbxasset://textures/particles/sparkles_main.dds"
+	sparks.Brightness = 3
+	sparks.LightInfluence = 0
+	sparks.Orientation = Enum.ParticleOrientation.VelocityParallel
+	sparks.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.35), NumberSequenceKeypoint.new(1, 0) })
+	sparks.Texture = require(script.Parent.Parent.Config.VfxTextures).Spark
 	sparks.Lifetime = NumberRange.new(0.12, 0.25)
 	sparks.Rate = 14
 	sparks.Speed = NumberRange.new(4, 8)

@@ -4,6 +4,8 @@
 local CollectionService = game:GetService("CollectionService")
 
 local Kit = require(script.Parent.Kit)
+local VfxEmitters = require(game:GetService("ReplicatedStorage").Shared.Modules.VfxEmitters)
+local VfxTextures = require(game:GetService("ReplicatedStorage").Shared.Config.VfxTextures)
 local Part, Beam = Kit.Part, Kit.Beam
 
 local Flora = {}
@@ -684,7 +686,9 @@ function Flora.LavaVent(parent: Instance, ground: Vector3, rng: Random): Model
 	light.Parent = core
 	local smoke = Instance.new("ParticleEmitter")
 	smoke.Name = "Smoke"
-	smoke.Texture = "rbxasset://textures/particles/smoke_main.dds"
+	smoke.Texture = VfxTextures.Smoke
+	smoke.FlipbookLayout = Enum.ParticleFlipbookLayout.Grid4x4
+	smoke.FlipbookMode = Enum.ParticleFlipbookMode.OneShot
 	smoke.Color = ColorSequence.new(Color3.fromRGB(120, 110, 115), Color3.fromRGB(70, 66, 70))
 	smoke.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.55), NumberSequenceKeypoint.new(1, 1) })
 	smoke.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 2), NumberSequenceKeypoint.new(1, 7) })
@@ -697,6 +701,7 @@ function Flora.LavaVent(parent: Instance, ground: Vector3, rng: Random): Model
 	smoke.RotSpeed = NumberRange.new(-20, 20)
 	smoke.LightInfluence = 0.6
 	smoke.Parent = core
+	VfxEmitters.Embers(core, 1, Color3.fromRGB(255, 130, 40), { Rate = 0.5 }) -- sparks spat out of the hole
 	return m
 end
 
