@@ -22,6 +22,17 @@ Where they differ, the newer instruction wins (noted below).
    => terrain shape, colour variation, prop density, hero landmarks. The hub layout is a good model for
    the bigger Outpost. (This clip shows no studs; the studs come from video 1 + the prompt.)
 
+### Owner's verdict on the references (overrides the notes above and the style prompt where they differ)
+- Video 1: ONLY its advice counts. Do not copy or look at the map/house it shows.
+- Video 2: go for something LIKE it, but:
+  - it has too many different colours and looks bad -> keep each biome's palette tight and calm
+    (a few close shades, subtle variation, no rainbow noise);
+  - it is very round/hilly -> our biomes are MOSTLY FLAT with a LOT of detail (props, paths, small
+    raised blocks, rocks, fences, structures). Height lives at the edges (cliffs/walls), in landmarks
+    and in a few features - not rolling hills everywhere. This overrides "height variation everywhere".
+- Lighting: the three NEW biomes (Candy, Toy, Ice Age) get lighting that fits their theme (their
+  per-biome Look in Config/Biomes). Everything else about lighting stays untouched.
+
 ## A. Decisions from chat
 
 ### Why
@@ -146,6 +157,5 @@ Detail must not destroy frame rate.
 ```
 
 Note on B vs. per-biome lighting: the per-biome Look/ATMOS tints in `Config/Biomes.luau` and
-LightingController count as lighting -> leave them as they are, even for the renamed fantasy biomes,
-unless the owner says otherwise. (Open question for the owner: Candy/Toy/Ice Age still use the old
-Tar Pits/Redstone/Mirelight lighting tints.)
+LightingController count as lighting -> leave them as they are, EXCEPT the three new fantasy biomes
+(Candy, Toy, Ice Age), which the owner wants re-lit to fit their themes.
