@@ -10,6 +10,18 @@ Where they differ, the newer instruction wins (noted below).
   then biome by biome. After the map, the owner reviews flaws; a separate prompt for guns etc. comes later.
 - The owner gave full permission to do the whole restyle without asking at each step.
 
+## Reference videos (owner sent 2026-12-07; frames looked at, videos not in the repo)
+1. "Make Your Roblox Map Look 10x Better" TikTok (source of the style prompt): a plain classic-Roblox
+   house + stud grass turned into a rich scene - studded grass with colour patches, stone path, flowers,
+   lamp posts, warm sunset. => classic STUDS on top surfaces, scenery/props make it rich.
+2. Voxel map clip: round stone plaza hub with square building pads around it and dirt paths leading out,
+   rivers looping around; terrain of small stepped blocks (terraces) with per-block colour variation;
+   blocky trees with layered canopies and stacked-cone pines; biomes: pink cherry-blossom forest with a
+   blue pond, waterfall and wooden bridge; green terraced jungle with one GIANT hero tree; snowy pine
+   forest on stepped snow; pale sand canyon with terraced walls, a wooden lookout tower and blocky rocks.
+   => terrain shape, colour variation, prop density, hero landmarks. The hub layout is a good model for
+   the bigger Outpost. (This clip shows no studs; the studs come from video 1 + the prompt.)
+
 ## A. Decisions from chat
 
 ### Why
