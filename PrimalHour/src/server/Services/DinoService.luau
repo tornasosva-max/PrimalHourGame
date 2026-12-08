@@ -1481,6 +1481,10 @@ end
 
 -- Spawning -----------------------------------------------------------------------------------------------
 
+-- v122: the fantasy biomes spawn themed versions of their dinos (ReplicatedStorage.DinoModels.<Theme>_<Species>)
+local BIOME_THEME = { TarPits = "Candy", Redstone = "Toy", Mirelight = "Ice" }
+local THEME_PREFIX = { Candy = "Gummy", Toy = "Toy", Ice = "Woolly" }
+
 local function count(): number
 	local n = 0
 	for _ in dinos do
@@ -1495,8 +1499,11 @@ function DinoService.Spawn(species: string, position: Vector3, opts: { Group: { 
 	if not def then
 		return nil
 	end
-	local model = DinoBuilder.Build(species, opts.Size)
 	local biome = WorldShape.BiomeAt(position.X, position.Z)
+	-- fantasy biomes dress their wild dinos (Gummy / Toy / Woolly models); pets and cave dinos stay normal
+	local theme = if opts.Owner or def.Cave then nil else BIOME_THEME[biome]
+	local model = DinoBuilder.Build(species, opts.Size, theme)
+	local themed = model:GetAttribute("Theme") ~= nil
 	local tier = (BiomesConfig.List[biome] and BiomesConfig.List[biome].Tier) or 1
 	local level = DinosConfig.LevelForTier(tier)
 	-- Richer biomes breed tougher dinos (Config.Biomes[*].DinoPower: health and bite)
@@ -1508,7 +1515,7 @@ function DinoService.Spawn(species: string, position: Vector3, opts: { Group: { 
 	model:SetAttribute("Level", level + math.floor((power - 1) * 10))
 	model:SetAttribute("Power", power)
 	model:SetAttribute("Danger", def.Danger)
-	model:SetAttribute("DisplayName", def.DisplayName)
+	model:SetAttribute("DisplayName", if themed then `{THEME_PREFIX[theme]} {def.DisplayName}` else def.DisplayName)
 	model:SetAttribute("Flyer", def.Flyer == true)
 	model:SetAttribute("SedationResist", def.SedationResist)
 	model:SetAttribute("Biome", biome)

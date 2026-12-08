@@ -1162,3 +1162,70 @@ Measured on a Galaxy A06 (705x338 usable). Everything below only changes on phon
   the ground, no script errors. Not checked yet: vehicles on the new water, every cave from inside.
 - Next passes (one biome at a time): Riverbend, Candy, Toy, Ice Age (themed lighting + kits + dinos),
   Magma, Fracture, the Outpost remodel, blocky caves.
+
+## v122 - Candy Land, Toy Box, Ice Age: renamed, rebuilt from blocks, themed dinos
+Owner feedback: old titles still showing, old parts in the new biomes, Candy looked like tar pits,
+remodel the dinos to fit their biome. Internal keys stay TarPits / Redstone / Mirelight.
+- **Names**: Candy Land / Toy Box / Ice Age everywhere players read them (debug camp + TP labels, the
+  survey quest note). Caves: GUMDROP CAVERNS (BonepitCaverns), TOY CHEST VAULTS (RustVaults),
+  FROSTBITE CAVERNS (GlowrootCaverns) in `Config/Mining` (Ids unchanged) + the cave dino descriptions.
+- **Candy Land really is candy now**: pink frosting ground, milk-chocolate pools (`Palettes` TarPits
+  Special (176,104,56)/(164,96,52), `Ground` refl 0.03 on chocolate so the sky no longer greys it),
+  lollipop / cotton-candy trees, gingerbread houses, peppermint camp.
+- **No old parts in the fantasy biomes** - `src/build/Voxel/FantasyObjects.luau` (new):
+  * block versions of the gameplay objects, same names / tags / attributes / prompts as the originals:
+    amber deposit (chocolate pile + caramel / toy blocks / frosted stone + snow cap, stepped glass
+    crystals, mosquito chunk), fossil dig (biscuit / sandbox / packed-snow pit, blocky bones, candy-cane
+    / crayon / post stakes), field-log recorder, nest (cookie / toy blocks / snow, block eggs).
+    `NodeBuilder` and `WorldBuilder` call them when `FantasyObjects.Theme(biome)` is set.
+  * `FantasyObjects.Restyle(model, theme)`: wood / stone / metal / cloth and round parts -> studded
+    theme blocks (used on cave stands and mouths).
+  * Camps (`CampBuilder` themed pass): every part is a block, no metal left (locker, armory + trader
+    terminals, flag pole -> painted blocks).
+  * Landmarks: Toy Train track fits its pad and lies level; outpost sign, candy spoon and toy-castle
+    nest sticks are studded blocks.
+  * Survey: no Metal / Slate / Wood / Grass etc. left on the fantasy surface (only 4 leaves of one
+    Riverbend tree that hangs over the border).
+- **Themed cave entrances** (`CaveBuilder.lineEntrance`, fantasy biomes only): the open cut is walled
+  with courses of the biome's blocks up to the ground, a block facade over the opening, the first ~40
+  studs of tunnel lined (walls, plank roof, floor), hanging cliff faces carried down to the floor, and
+  every rock voxel left at the surface around the mouth replaced by a block. They live in
+  `workspace.Landscape.CaveEntrances.<cave id>` so ground raycasts see them. Step 1 of `carveCave` now
+  keeps the cave rock a cell back from every cliff face (smooth rock bulged ~1 stud through the hollow
+  block cliffs as a grey coat - this was in every cave, not just the fantasy ones).
+- **Fantasy cave interiors** (still smooth terrain, but no longer the old rock): `CaveBuilder` THEMES give
+  them plain, untextured materials nothing else uses, coloured in `ApplyColors`: Gumdrop Caverns =
+  pink Cobblestone (236,158,196), Toy Chest Vaults = plastic-blue Glacier (84,136,214), Frostbite
+  Caverns = Ice (176,214,240); all three floor in white Snow. The crystal veins of every cave moved
+  from Glacier to Ice; Drowned Grotto / Magma Depths floors are Slate / Basalt (Cobblestone is Candy's
+  now). Asphalt was ruled out: terrain Asphalt is tar (MovementController slows you on it).
+  End of `buildCave`: in the fantasy caves every old-style prop inside (timbers, carts, ore rocks,
+  stalactites, bones, miner camps) goes through `FantasyObjects.Restyle`, and the Bonepit tar puddles
+  become dark chocolate. Applied in place this time (ReplaceMaterial per cave box + Restyle), so no
+  terrain rebuild was needed. Note: Studio meshes far terrain lazily after a big ReplaceMaterial, so a
+  screen capture can show a cave with no rock; park `workspace.CurrentCamera` there a few seconds first.
+  Truly blocky cave interiors are still their own phase.
+- **Themed look, fantasy biomes only** (the owner's 'themed lighting for new biomes'; every other biome's
+  lighting untouched): Config/Biomes Look / MapColor / Weather for Candy (pink sugary glow, Sugar
+  particles), Toy (clean playroom light, Confetti) and Ice Age (cold blue light, Snowflakes, weather
+  Snow 60 / Clear 40 instead of swamp fog); DayNight weather "Snow" + a snowfall emitter in
+  LightingController (swamp fog removed from Mirelight, fewer fireflies in the three). Candy's methane
+  vents erupt as soda (HazardService / CombatFx Soda flag).
+- **Themed dinos** (18 new models, 6 species per biome):
+  * Blender: `tools/blender/themed_dinos.py` (parametric generator: Gummy candy dinos with frosting,
+    candy-cane horns, licorice; Toy dinos as painted toys with wind-up keys; Woolly Ice dinos with
+    chunky fur, coats, ruffs, ice sails), `contact_sheet.py` (one render per species, tiled),
+    `themed_rigs_to_luau.py` (rig json -> one Rigs module per species).
+  * Assets: Candy 116459127389393, Toy 85732375261692, Ice 99050235761165 -> templates
+    `ReplicatedStorage.DinoModels.<Theme>_<Species>` (rigged by `DinoRig.Rig(name, imported, keep)`;
+    look per theme: Candy glossy, Toy smooth, Ice matte; Glow parts take GlowColor).
+  * `DinoBuilder.Build(species, size, theme)` uses the themed template when there is one;
+    `DinoService` picks the theme from the biome it spawns in (not pets, not cave dinos) and names them
+    "Gummy ..." / "Toy ..." / "Woolly ...".
+  * Animations (`DinoClient`, by the Theme attribute): Candy hop, idle bounce and jelly jiggle; Toy
+    stepped clicky waddle + spinning wind-up key; Ice slow lumbering roll, idle shiver and frosty breath.
+- Checked: 29 screenshots in `PrimalHour/screenshots/v122` (every fantasy biome: aerial, camp,
+  landmarks, nodes, nests, cave mouth + inside, dino lineup; one normal cave); terrain + world rebuild
+  runs clean. The dino lineup was a photo-only showcase (`workspace.ThemedLineup`, removed before
+  saving). Not checked yet: a playtest of themed dino spawns / animations.
+- Studio crashed once mid-session (new studio id); Team Create kept everything.

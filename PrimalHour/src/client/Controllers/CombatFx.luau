@@ -724,6 +724,30 @@ function CombatFx.Item(kind: string, position: Vector3, data)
 			local a = i / 6 * math.pi * 2
 			Vfx.Dust(position + Vector3.new(math.cos(a) * 5, 1, math.sin(a) * 5), dust, 1.4, 2)
 		end
+	elseif kind == "VentHiss" and data.Soda then
+		-- Candy Land soda vent warning: fizzing pink bubbles sputter out of the hole
+		if Vfx.Lod(position) <= 0 then
+			return
+		end
+		local fizz = Color3.fromRGB(255, 214, 228)
+		local a = Vfx.AttachAt(position)
+		local jet = Vfx.Loop("Wisps", a, 22, { Color = fizz, Scale = 0.7, Speed = 2.4, Spread = 14, Props = { LightEmission = 0.4, LightInfluence = 0.4 } })
+		task.delay(data.Duration or 1.2, function()
+			Vfx.StopLoop(jet)
+			Vfx.Reap(a, 3)
+		end)
+	elseif kind == "Eruption" and data.Soda then
+		-- Candy Land soda geyser burst: a tall pink-and-white foam spray and a sugary splash ring
+		local r = data.Radius or 14
+		local pink = Color3.fromRGB(255, 160, 196)
+		local a = Vfx.AttachAt(position)
+		Vfx.Emit("Smoke", a, 16, { Color = Color3.fromRGB(255, 240, 246), Scale = 1.6, Speed = 4.2, Spread = 10 })
+		Vfx.Emit("Wisps", a, 26, { Color = pink, Scale = 1.2, Speed = 3.6, Spread = 22, Props = { LightEmission = 0.3 } })
+		Vfx.Emit("Sparks", a, 18, { Color = Color3.fromRGB(255, 250, 252), Scale = 1.0, Spread = 30 })
+		Vfx.Emit("DustRing", Vfx.Axis(position, Vector3.yAxis), 1, { Color = pink, Scale = r / 8 })
+		Vfx.Shockwave(position + Vector3.new(0, 0.4, 0), Vector3.yAxis, r, pink, 0.45)
+		Vfx.Light(position + Vector3.new(0, 6, 0), pink, 4, 36, 1.2)
+		Vfx.Reap(a, 6)
 	elseif kind == "VentHiss" then
 		-- methane warning: a sickly green gas jet sputtering out of the vent
 		if Vfx.Lod(position) <= 0 then

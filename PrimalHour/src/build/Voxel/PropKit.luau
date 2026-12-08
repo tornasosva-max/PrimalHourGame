@@ -8,9 +8,31 @@ local ServerStorage = game:GetService("ServerStorage")
 local PropKit = {}
 
 -- tiny decorations: no collision/touch/query/shadow (cheap on phones)
-local DECO = { Flowers = true, Grass = true, Fern = true, Mushrooms = true, Vines = true }
+local DECO = {
+	Flowers = true, Grass = true, Fern = true, Mushrooms = true, Vines = true,
+	-- Candy / Toy / Ice ground cover
+	Sprinkles = true, Wrapped = true, Peppermints = true, Marshmallows = true,
+	Bits = true, Puzzle = true, Track = true, Lumps = true, Drift = true,
+}
 -- props you can bump into get a simple box collision
-local SOLID = { Rock = true, Log = true, Stump = true, Bones = true, Nest = true }
+local SOLID = {
+	Rock = true, Log = true, Stump = true, Bones = true, Nest = true,
+	-- Candy
+	ChocoBar = true, ChocoRock = true, Cookie = true, CookieStand = true, Gumdrop = true, Cupcake = true,
+	Donut = true, IceCream = true, Fence = true,
+	-- Toy
+	Blocks = true, Bricks = true, Top = true, Soldier = true, Car = true, Duck = true, Rings = true,
+	Crayon = true, Dice = true, Domino = true, Robot = true, Teddy = true, Ball = true, Horse = true,
+	-- Ice
+	IceRock = true, Snowman = true, Sled = true, Spikes = true,
+}
+-- big landmark / hero pieces: real (convex-decomposed) collision, so you can walk through an arch,
+-- under ribs and into the gingerbread house's doorway
+local HERO = {
+	GingerHouse = true, Cake = true, Titan = true, Geyser = true, CookieDig = true,
+	Castle = true, Train = true, DominoArch = true, Rocket = true, JackBox = true, GiantBlocks = true,
+	Crystal = true, Outpost = true, Mammoth = true, Tusks = true, Igloo = true,
+}
 
 local function category(name: string): string
 	-- "FW_Tree_A" -> "Tree", "FW_GiantTree_Crown2" -> "GiantTree"
@@ -63,6 +85,12 @@ function PropKit.Install(kitName: string, imported: Instance): { [string]: any }
 				pcall(function()
 					d.CollisionFidelity = Enum.CollisionFidelity.Box
 				end)
+			elseif HERO[cat] then
+				d.CanCollide = true
+				d.CanTouch = false
+				pcall(function()
+					d.CollisionFidelity = Enum.CollisionFidelity.PreciseConvexDecomposition
+				end)
 			else
 				-- trees, bushes, giant tree: visual only; trunks get invisible colliders when placed
 				d.CanCollide = false
@@ -86,6 +114,29 @@ PropKit.Trunks = {
 	FW_TreeFern_B = { 2, 8 },
 	FW_Cycad = { 3, 3 },
 	FW_GiantTree_Trunk = { 9, 34 },
+	-- Candy Land
+	CD_Lollipop_A = { 1.2, 10 },
+	CD_Lollipop_B = { 1.2, 8 },
+	CD_Lollipop_C = { 1, 6 },
+	CD_Cotton_A = { 2, 9 },
+	CD_Cotton_B = { 2, 11 },
+	CD_Cotton_C = { 1.6, 6 },
+	CD_Cane_A = { 1.6, 12 },
+	CD_Cane_B = { 1.2, 7 },
+	-- Toy Box
+	TY_Tree_Ball = { 1.4, 6 },
+	TY_Tree_BallS = { 1.4, 4 },
+	TY_Tree_Cone = { 1.6, 5 },
+	TY_Tree_ConeS = { 1.6, 4 },
+	TY_Tree_Topiary = { 1.4, 11 },
+	-- Ice Age (pines are dense to the ground: a fatter column)
+	IC_Pine_A = { 3, 14 },
+	IC_Pine_B = { 4, 18 },
+	IC_Pine_C = { 2.4, 9 },
+	IC_GiantPine = { 8, 34 },
+	IC_DeadTree = { 1.8, 11 },
+	IC_Birch_A = { 1.6, 12 },
+	IC_Birch_B = { 1.6, 9 },
 }
 
 -- Clone a prop with its base origin at `cf`. tint (0..1) darkens slightly for variety.

@@ -301,7 +301,7 @@ themes.Quests = function(m: Model, F: CFrame)
 	local board = deco(m, "CorkBoard", F * CFrame.new(0, 6.4, 4.2), Vector3.new(12.4, 7, 0.25), Color3.fromRGB(150, 112, 72), Enum.Material.Fabric)
 	deco(m, "BoardFrame", board.CFrame * CFrame.new(0, 0, 0.05), Vector3.new(13, 7.6, 0.2), WOOD, Enum.Material.Wood)
 	local notes = {
-		{ -4.4, 8.4, "BOUNTY\nRAPTOR PACK" }, { -1.4, 8.6, "CAPTURE\nALIVE" }, { 1.8, 8.3, "SURVEY\nTAR PITS" },
+		{ -4.4, 8.4, "BOUNTY\nRAPTOR PACK" }, { -1.4, 8.6, "CAPTURE\nALIVE" }, { 1.8, 8.3, "SURVEY\nCANDY LAND" },
 		{ 4.6, 8.5, "WANTED\nALPHA REX" }, { -3.2, 5.1, "ESCORT\nSUPPLY RUN" }, { 0.4, 4.9, "SALVAGE\nOLD MAST" }, { 3.8, 5.2, "NIGHT\nPATROL" },
 	}
 	local rng = Random.new(7)

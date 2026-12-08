@@ -10,6 +10,7 @@ export type BlockOpts = {
 	studs: boolean?, -- false = smooth top (water, glowing bits)
 	mat: Enum.Material?,
 	transp: number?,
+	refl: number?, -- Reflectance (glossy chocolate / ice)
 	shape: string?, -- "Wedge" | "CornerWedge"
 	name: string?,
 	parent: Instance?,
@@ -45,6 +46,9 @@ function VoxelKit:Block(size: Vector3, cf: CFrame, color: Color3, opts: BlockOpt
 	p.BottomSurface = Enum.SurfaceType.Smooth
 	if o.transp then
 		p.Transparency = o.transp
+	end
+	if o.refl then
+		p.Reflectance = o.refl
 	end
 	if o.deco then
 		p.CanCollide = false

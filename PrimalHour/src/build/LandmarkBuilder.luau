@@ -377,6 +377,208 @@ kinds.WrongStar = function(m, g)
 	end
 end
 
+-- v122: the fantasy-biome landmarks are built from the Blender kits (Candy / Toy / Ice) ------------
+
+local PropKit = require(script.Parent.Voxel.PropKit)
+
+local function place(kit: string, names: { string }, cf: CFrame, m: Instance)
+	for _, n in names do
+		PropKit.Place(kit, n, cf, m, 1)
+	end
+end
+
+-- a yaw that turns local -Z (the front of the kit pieces) toward the nearest trail
+local function faceTrail(g: Vector3): CFrame
+	local Network = require(script.Parent.Voxel.Network)
+	local gx = Network.PathDist(g.X + 4, g.Z) - Network.PathDist(g.X - 4, g.Z)
+	local gz = Network.PathDist(g.X, g.Z + 4) - Network.PathDist(g.X, g.Z - 4)
+	local yaw = math.atan2(gx, gz)
+	if yaw ~= yaw or math.abs(gx) == math.huge or math.abs(gz) == math.huge then
+		yaw = 0 -- no trail nearby (PathDist is huge both sides)
+	end
+	return CFrame.new(g) * CFrame.Angles(0, math.round(yaw / (math.pi / 2)) * math.pi / 2, 0)
+end
+
+local function block(m: Instance, name: string, cf: CFrame, size: Vector3, color: Color3, mat: Enum.Material?, extra: { [string]: any }?)
+	local props = { Name = name, CFrame = cf, Size = size, Color = color, Material = mat or Enum.Material.Plastic, Parent = m }
+	for k, v in extra or {} do
+		props[k] = v
+	end
+	local p = Part(props)
+	if (mat or Enum.Material.Plastic) == Enum.Material.Plastic then
+		p.TopSurface = Enum.SurfaceType.Studs
+	end
+	return p
+end
+
+kinds.CandyTitan = function(m, g)
+	place("Candy", { "CD_Titan_Spine", "CD_Titan_Ribs", "CD_Titan_Legs" }, CFrame.new(g) * CFrame.Angles(0, 0.5, 0), m)
+	local glow = block(m, "CandyGlow", CFrame.new(g + Vector3.new(0, 12, 0)), Vector3.new(1, 1, 1), Color3.new(1, 1, 1), nil, { Transparency = 1, CanCollide = false, CanQuery = false })
+	light(glow, Color3.fromRGB(255, 190, 230), 40, 1.2)
+end
+
+kinds.SodaGeyser = function(m, g)
+	local cf = CFrame.new(g) * CFrame.Angles(0, 0.3, 0)
+	place("Candy", { "CD_Geyser_Bottle", "CD_Geyser_Foam" }, cf, m)
+	-- the hazard: same MethaneVent tag as the old chimney, drawn as a soda burst (Soda attribute)
+	local vent = Part({ Name = "Vent", Size = Vector3.new(3, 1, 3), CFrame = cf * CFrame.new(0, 30.5, 0), Transparency = 1, CanCollide = false, Parent = m })
+	vent:SetAttribute("Soda", true)
+	CollectionService:AddTag(vent, "MethaneVent")
+	light(vent, Color3.fromRGB(255, 200, 225), 30, 1)
+end
+
+kinds.CookieDig = function(m, g)
+	local cf = faceTrail(g)
+	place("Candy", { "CD_CookieDig" }, cf, m)
+	-- candy-cane survey stakes with licorice tape round the pit, a cookie-tin crate and a giant spoon
+	local RED, WHITE = Color3.fromRGB(214, 70, 84), Color3.fromRGB(250, 246, 240)
+	for i = 1, 4 do
+		local a = i * math.pi / 2 + math.pi / 4
+		local base = cf * CFrame.new(math.cos(a) * 17, 0, math.sin(a) * 17)
+		for k = 0, 5 do
+			block(m, "Stake", base * CFrame.new(0, 0.5 + k, 0), Vector3.new(0.8, 1, 0.8), if k % 2 == 0 then RED else WHITE, nil, { TopSurface = Enum.SurfaceType.Smooth })
+		end
+		local a2 = a + math.pi / 2
+		local p0 = (cf * CFrame.new(math.cos(a) * 17, 5, math.sin(a) * 17)).Position
+		local p1 = (cf * CFrame.new(math.cos(a2) * 17, 5, math.sin(a2) * 17)).Position
+		Kit.Plank(p0, p1, 0.25, 0.4, { Name = "Tape", Color = Color3.fromRGB(60, 40, 44), Material = Enum.Material.SmoothPlastic, CanCollide = false, Parent = m })
+	end
+	block(m, "CookieTin", cf * CFrame.new(10, 1.5, -12) * CFrame.Angles(0, 0.4, 0), Vector3.new(5, 3, 5), Color3.fromRGB(96, 136, 190))
+	block(m, "TinLid", cf * CFrame.new(10, 3.2, -12) * CFrame.Angles(0, 0.4, 0), Vector3.new(5.4, 0.4, 5.4), Color3.fromRGB(226, 196, 110))
+	block(m, "SpoonHandle", cf * CFrame.new(-11, 2.6, -9) * CFrame.Angles(0.5, 0.3, 0.2), Vector3.new(0.8, 8, 0.4), Color3.fromRGB(240, 150, 184))
+	block(m, "SpoonBowl", cf * CFrame.new(-11, 0.7, -11.6) * CFrame.Angles(0.5, 0.3, 0.2), Vector3.new(2.6, 0.5, 3.4), Color3.fromRGB(240, 150, 184))
+end
+
+kinds.ToyCastle = function(m, g)
+	local cf = faceTrail(g)
+	place("Toy", { "TY_Castle_Keep", "TY_Castle_Towers" }, cf, m)
+	-- (Pteranodons nest on the turrets: little stick nests on two tower tops)
+	for _, t in { { -10, -9 }, { 10, 9 } } do
+		local top = cf * CFrame.new(t[1], 26.4, t[2])
+		for i = 1, 8 do
+			local a = i / 8 * math.pi * 2
+			Beam((top * CFrame.new(math.cos(a) * 2.2, 0.3, math.sin(a) * 2.2)).Position, (top * CFrame.new(math.cos(a + 0.9) * 2.2, 0.6, math.sin(a + 0.9) * 2.2)).Position, 0.4, { Name = "Stick", Color = Color3.fromRGB(196, 160, 112), Material = Enum.Material.Plastic, CanCollide = false, Parent = m })
+		end
+	end
+end
+
+kinds.ToyTrain = function(m, g)
+	-- an oval loop of wooden track with the train standing on it; it stays inside the flat landmark
+	-- pad (radius 30), so the toy towers around never cut through it, and it lies level on the pad
+	local R1, R2 = 25, 17
+	local n = 22
+	local padY = Kit.GroundY(g.X, g.Z)
+	local pts = {}
+	for i = 0, n - 1 do
+		local a = i / n * math.pi * 2
+		pts[i] = Vector3.new(g.X + math.cos(a) * R1, 0, g.Z + math.sin(a) * R2)
+	end
+	for i = 0, n - 1 do
+		local p0, p1 = pts[i], pts[(i + 1) % n]
+		local mid = (p0 + p1) / 2
+		local y = padY
+		local dir = (p1 - p0)
+		local cf = CFrame.lookAt(Vector3.new(mid.X, y, mid.Z), Vector3.new(mid.X, y, mid.Z) + dir)
+		place("Toy", { "TY_Track" }, cf, m)
+	end
+	local function onTrack(t: number): CFrame
+		local a = t / n * math.pi * 2
+		local p = Vector3.new(g.X + math.cos(a) * R1, 0, g.Z + math.sin(a) * R2)
+		local tangent = Vector3.new(-math.sin(a) * R1, 0, math.cos(a) * R2).Unit
+		local y = padY + 0.8
+		return CFrame.lookAt(Vector3.new(p.X, y, p.Z), Vector3.new(p.X, y, p.Z) - tangent)
+	end
+	place("Toy", { "TY_Train_Engine" }, onTrack(4), m)
+	place("Toy", { "TY_Train_Wagon" }, onTrack(2.95), m)
+	place("Toy", { "TY_Train_Wagon" }, onTrack(2.05), m)
+	-- a station sign
+	local sign = block(m, "StationSign", CFrame.new(g + Vector3.new(0, 6, 0)), Vector3.new(10, 3, 0.6), Color3.fromRGB(86, 130, 188))
+	Kit.Sign(sign, Enum.NormalId.Front, "TOY TOWN", Color3.fromRGB(250, 246, 236), Color3.fromRGB(86, 130, 188))
+	block(m, "SignPost", CFrame.new(g + Vector3.new(0, 2.25, 0)), Vector3.new(0.8, 4.5, 0.8), Color3.fromRGB(224, 192, 142))
+end
+
+kinds.DominoArch = function(m, g)
+	local cf = faceTrail(g)
+	place("Toy", { "TY_DominoArch" }, cf, m)
+	-- a long curving run of dominoes leading out of the arch, the far end mid-topple
+	local n = 22
+	for k = 0, n - 1 do
+		local a = k / n * math.pi * 0.9
+		local lp = Vector3.new(math.sin(a) * 18, 0, -6 - math.cos(a) * 10 - k * 0.8)
+		local wp = cf * lp
+		local y = Kit.GroundY(wp.X, wp.Z)
+		local nxt = cf * Vector3.new(math.sin(a + 0.1) * 18, 0, -6 - math.cos(a + 0.1) * 10 - (k + 1) * 0.8)
+		local tip = if k > n - 4 then math.rad(-25 * (k - (n - 4))) else 0
+		local dcf = CFrame.lookAt(Vector3.new(wp.X, y, wp.Z), Vector3.new(nxt.X, y, nxt.Z)) * CFrame.Angles(tip, 0, 0)
+		place("Toy", { "TY_Domino" }, dcf, m)
+	end
+end
+
+kinds.ToyRocket = function(m, g)
+	place("Toy", { "TY_Rocket" }, CFrame.new(g) * CFrame.Angles(0, 0.4, 0), m)
+	local b = Part({ Name = "Light", Shape = Enum.PartType.Ball, Size = Vector3.new(1.6, 1.6, 1.6), CFrame = CFrame.new(g + Vector3.new(0, 30.8, 0)), Color = ORANGE, Material = Enum.Material.Neon, CanCollide = false, Parent = m })
+	light(b, ORANGE, 40, 3)
+	CollectionService:AddTag(b, "BlinkingBeacon")
+end
+
+local ICE_GLOW = Color3.fromRGB(150, 228, 255)
+
+local function glowShards(m: Instance, g: Vector3, rng: Random, count: number, rMin: number, rMax: number)
+	for _ = 1, count do
+		local a = rng:NextNumber(0, math.pi * 2)
+		local r = rng:NextNumber(rMin, rMax)
+		local x, z = g.X + math.cos(a) * r, g.Z + math.sin(a) * r
+		local y = Kit.GroundY(x, z)
+		local h = rng:NextNumber(1.5, 4)
+		block(m, "GlowShard", CFrame.new(x, y + h / 2, z) * CFrame.Angles(rng:NextNumber(-0.25, 0.25), rng:NextNumber(0, 6.28), rng:NextNumber(-0.25, 0.25)), Vector3.new(0.8, h, 0.8), ICE_GLOW, Enum.Material.Neon, { CanCollide = false, CanQuery = false, CastShadow = false })
+	end
+end
+
+kinds.CrystalGrove = function(m, g, rng)
+	place("Ice", { "IC_Crystal_Big" }, CFrame.new(g) * CFrame.Angles(0, 0.2, 0), m)
+	for i = 1, 7 do
+		local a = i / 7 * math.pi * 2
+		local p = g + Vector3.new(math.cos(a) * 20, 0, math.sin(a) * 20)
+		place("Ice", { if i % 2 == 0 then "IC_Spikes_A" else "IC_Spikes_B" }, CFrame.new(Kit.Ground(p.X, p.Z)) * CFrame.Angles(0, a, 0), m)
+	end
+	glowShards(m, g, rng, 18, 8, 26)
+	local core = block(m, "Core", CFrame.new(g + Vector3.new(0, 14, 0)), Vector3.new(1.4, 10, 1.4), ICE_GLOW, Enum.Material.Neon, { CanCollide = false, CanQuery = false })
+	light(core, ICE_GLOW, 50, 2)
+end
+
+kinds.FrozenOutpost = function(m, g, rng)
+	local cf = faceTrail(g)
+	place("Ice", { "IC_Outpost_Hut", "IC_Outpost_Roof", "IC_Outpost_Ice" }, cf, m)
+	local sign = block(m, "Sign", cf * CFrame.new(0, 5.8, -5.6), Vector3.new(10, 2.2, 0.4), Color3.fromRGB(126, 92, 64))
+	Kit.Sign(sign, Enum.NormalId.Front, "CHRONOS OUTPOST 7", Color3.fromRGB(244, 247, 251), Color3.fromRGB(126, 92, 64))
+	local lamp = Part({ Name = "WindowGlow", Size = Vector3.new(1, 1, 1), CFrame = cf * CFrame.new(0, 3.5, -3), Transparency = 1, CanCollide = false, CanQuery = false, Parent = m })
+	light(lamp, Color3.fromRGB(255, 200, 130), 22, 1.2)
+	place("Ice", { "IC_Sled" }, cf * CFrame.new(-12, 0, -10) * CFrame.Angles(0, 0.5, 0), m)
+	place("Ice", { "IC_Snowman" }, cf * CFrame.new(13, 0, -12) * CFrame.Angles(0, -0.3, 0), m)
+	glowShards(m, g, rng, 6, 10, 18)
+end
+
+kinds.MammothBones = function(m, g, rng)
+	place("Ice", { "IC_Mammoth" }, CFrame.new(g) * CFrame.Angles(0, -0.6, 0), m)
+	for i, d in { { 30, 0.6 }, { -26, 2.4 } } do
+		local p = g + Vector3.new(math.cos(d[2]) * d[1], 0, math.sin(d[2]) * d[1])
+		place("Ice", { "IC_Tusks" }, CFrame.new(Kit.Ground(p.X, p.Z)) * CFrame.Angles(0, d[2] + i, 0), m)
+	end
+	for i = 1, 5 do
+		local a = i / 5 * math.pi * 2 + 0.3
+		local p = g + Vector3.new(math.cos(a) * 22, 0, math.sin(a) * 22)
+		place("Ice", { "IC_Bones" }, CFrame.new(Kit.Ground(p.X, p.Z)) * CFrame.Angles(0, a * 2, 0), m)
+	end
+	-- the eerie bit: a pale green glow in the skull's eye holes
+	for _, sx in { -1, 1 } do
+		local eye = Part({ Name = "Eye", Size = Vector3.new(0.3, 1.4, 1.6), CFrame = CFrame.new(g) * CFrame.Angles(0, -0.6, 0) * CFrame.new(sx * 3.3, 13.6, -18), Color = Color3.fromRGB(180, 255, 200), Material = Enum.Material.Neon, CanCollide = false, Parent = m })
+		if sx == 1 then
+			light(eye, Color3.fromRGB(180, 255, 200), 18, 1.2)
+		end
+	end
+	glowShards(m, g, rng, 6, 14, 28)
+end
+
 kinds.None = function() end
 
 function LandmarkBuilder.Build(world: Instance)

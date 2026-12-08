@@ -95,6 +95,10 @@ local function capLook(c, x: number, z: number, _i: number, _j: number): (Color3
 			return pal.Path[K.ClusterIndex(#pal.Path, m16x, m16z, 40, 5)], "plastic"
 		end
 	end
+	-- Toy Box: a checkered play mat (big 32-stud tiles)
+	if pal.Checker then
+		return pal.Checker[(math.floor(x / 32) + math.floor(z / 32)) % 2 + 1], "plastic"
+	end
 	-- calm blotches on a 16-stud grid
 	return pal.Top[K.ClusterIndex(#pal.Top, m16x, m16z, 70, 11)], "plastic"
 end
@@ -173,7 +177,7 @@ local function buildChunk(ci: number, cj: number, parent: Instance): number
 		if style == "neon" then
 			opts = { studs = false, mat = Enum.Material.Neon, name = "Lava" }
 		elseif style == "smooth" then
-			opts = { studs = false, mat = Enum.Material.SmoothPlastic, name = if c.Kind == "tar" then "Chocolate" else "Ice" }
+			opts = { studs = false, mat = Enum.Material.SmoothPlastic, name = if c.Kind == "tar" then "Chocolate" else "Ice", refl = if c.Kind == "tar" then 0.03 else 0.12 } -- (a sky reflection turns chocolate grey)
 		else
 			opts = { name = "Ground" }
 		end

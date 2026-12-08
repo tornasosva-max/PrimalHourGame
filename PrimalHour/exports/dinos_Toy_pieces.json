@@ -1,0 +1,1003 @@
+{
+ "Toy_Pteranodon_Body": {
+  "centre": [
+   0.0,
+   0.09,
+   0.0
+  ],
+  "size": [
+   1.5,
+   1.5,
+   3.0
+  ],
+  "tris": 34
+ },
+ "Toy_Pteranodon_Belly": {
+  "centre": [
+   0.0,
+   -0.732,
+   0.0
+  ],
+  "size": [
+   1.008,
+   0.18,
+   2.25
+  ],
+  "tris": 12
+ },
+ "Toy_Pteranodon_Key": {
+  "centre": [
+   0.0,
+   1.41,
+   0.6
+  ],
+  "size": [
+   0.24,
+   1.5,
+   1.5
+  ],
+  "tris": 42
+ },
+ "Toy_Pteranodon_WingL": {
+  "centre": [
+   -3.48,
+   0.256,
+   0.33
+  ],
+  "size": [
+   5.52,
+   0.332,
+   2.28
+  ],
+  "tris": 236
+ },
+ "Toy_Pteranodon_WingR": {
+  "centre": [
+   3.48,
+   0.256,
+   0.33
+  ],
+  "size": [
+   5.52,
+   0.332,
+   2.28
+  ],
+  "tris": 236
+ },
+ "Toy_Pteranodon_NeckPart": {
+  "centre": [
+   0.0,
+   0.42,
+   -1.92
+  ],
+  "size": [
+   0.72,
+   0.96,
+   0.96
+  ],
+  "tris": 12
+ },
+ "Toy_Pteranodon_Skull": {
+  "centre": [
+   0.0,
+   1.374,
+   -2.9568
+  ],
+  "size": [
+   1.0862,
+   1.62,
+   5.4696
+  ],
+  "tris": 164
+ },
+ "Toy_Pteranodon_Jaw": {
+  "centre": [
+   0.0,
+   0.6144,
+   -4.0201
+  ],
+  "size": [
+   0.672,
+   0.216,
+   3.033
+  ],
+  "tris": 24
+ },
+ "Toy_Pteranodon_LegL": {
+  "centre": [
+   -0.432,
+   -1.404,
+   0.675
+  ],
+  "size": [
+   0.48,
+   1.752,
+   0.75
+  ],
+  "tris": 24
+ },
+ "Toy_Pteranodon_LegR": {
+  "centre": [
+   0.432,
+   -1.404,
+   0.675
+  ],
+  "size": [
+   0.48,
+   1.752,
+   0.75
+  ],
+  "tris": 24
+ },
+ "Toy_Pteranodon_Tail1": {
+  "centre": [
+   0.0,
+   0.0,
+   1.86
+  ],
+  "size": [
+   0.36,
+   0.36,
+   0.84
+  ],
+  "tris": 12
+ },
+ "Toy_Pachycephalosaurus_Body": {
+  "centre": [
+   0.0,
+   0.35,
+   0.0
+  ],
+  "size": [
+   2.8,
+   3.3,
+   5.5
+  ],
+  "tris": 100
+ },
+ "Toy_Pachycephalosaurus_Belly": {
+  "centre": [
+   0.0,
+   -0.775,
+   -0.4075
+  ],
+  "size": [
+   1.872,
+   1.55,
+   4.665
+  ],
+  "tris": 24
+ },
+ "Toy_Pachycephalosaurus_Key": {
+  "centre": [
+   0.0,
+   1.925,
+   1.54
+  ],
+  "size": [
+   0.2,
+   1.25,
+   1.25
+  ],
+  "tris": 42
+ },
+ "Toy_Pachycephalosaurus_NeckPart": {
+  "centre": [
+   0.0,
+   1.145,
+   -3.425
+  ],
+  "size": [
+   1.506,
+   2.81,
+   1.95
+  ],
+  "tris": 46
+ },
+ "Toy_Pachycephalosaurus_Skull": {
+  "centre": [
+   0.0,
+   3.5325,
+   -5.0875
+  ],
+  "size": [
+   1.7594,
+   2.7,
+   2.875
+  ],
+  "tris": 206
+ },
+ "Toy_Pachycephalosaurus_Jaw": {
+  "centre": [
+   0.0,
+   2.277,
+   -5.3117
+  ],
+  "size": [
+   1.223,
+   0.405,
+   2.2016
+  ],
+  "tris": 24
+ },
+ "Toy_Pachycephalosaurus_LegL": {
+  "centre": [
+   -1.1328,
+   -2.2875,
+   0.6875
+  ],
+  "size": [
+   1.2605,
+   4.425,
+   2.365
+  ],
+  "tris": 84
+ },
+ "Toy_Pachycephalosaurus_LegR": {
+  "centre": [
+   1.1328,
+   -2.2875,
+   0.6875
+  ],
+  "size": [
+   1.2605,
+   4.425,
+   2.365
+  ],
+  "tris": 84
+ },
+ "Toy_Pachycephalosaurus_ArmL": {
+  "centre": [
+   -1.4125,
+   -0.7113,
+   -1.8713
+  ],
+  "size": [
+   0.45,
+   1.1625,
+   0.93
+  ],
+  "tris": 48
+ },
+ "Toy_Pachycephalosaurus_ArmR": {
+  "centre": [
+   1.4125,
+   -0.7113,
+   -1.8713
+  ],
+  "size": [
+   0.45,
+   1.1625,
+   0.93
+  ],
+  "tris": 48
+ },
+ "Toy_Pachycephalosaurus_Tail1": {
+  "centre": [
+   0.0,
+   0.2184,
+   3.4883
+  ],
+  "size": [
+   1.766,
+   1.872,
+   2.0167
+  ],
+  "tris": 24
+ },
+ "Toy_Pachycephalosaurus_Tail2": {
+  "centre": [
+   0.0,
+   0.0548,
+   5.405
+  ],
+  "size": [
+   1.2512,
+   1.3104,
+   2.0167
+  ],
+  "tris": 24
+ },
+ "Toy_Pachycephalosaurus_Tail3": {
+  "centre": [
+   0.0,
+   -0.1088,
+   7.5217
+  ],
+  "size": [
+   0.7364,
+   0.7488,
+   2.4167
+  ],
+  "tris": 36
+ },
+ "Toy_Velociraptor_Body": {
+  "centre": [
+   0.0,
+   0.204,
+   0.0
+  ],
+  "size": [
+   1.68,
+   1.968,
+   3.0
+  ],
+  "tris": 144
+ },
+ "Toy_Velociraptor_Belly": {
+  "centre": [
+   0.0,
+   -0.465,
+   -0.225
+  ],
+  "size": [
+   1.1232,
+   0.93,
+   2.55
+  ],
+  "tris": 24
+ },
+ "Toy_Velociraptor_Key": {
+  "centre": [
+   0.0,
+   1.155,
+   0.84
+  ],
+  "size": [
+   0.12,
+   0.75,
+   0.75
+  ],
+  "tris": 42
+ },
+ "Toy_Velociraptor_NeckPart": {
+  "centre": [
+   0.0,
+   0.687,
+   -1.905
+  ],
+  "size": [
+   0.9036,
+   1.686,
+   1.17
+  ],
+  "tris": 46
+ },
+ "Toy_Velociraptor_Skull": {
+  "centre": [
+   0.0,
+   1.7512,
+   -2.9025
+  ],
+  "size": [
+   1.0693,
+   0.8835,
+   1.725
+  ],
+  "tris": 208
+ },
+ "Toy_Velociraptor_Jaw": {
+  "centre": [
+   0.0,
+   1.3662,
+   -3.037
+  ],
+  "size": [
+   0.7338,
+   0.243,
+   1.321
+  ],
+  "tris": 24
+ },
+ "Toy_Velociraptor_LegL": {
+  "centre": [
+   -0.6796,
+   -1.2609,
+   0.3585
+  ],
+  "size": [
+   0.7563,
+   2.3982,
+   1.419
+  ],
+  "tris": 94
+ },
+ "Toy_Velociraptor_LegR": {
+  "centre": [
+   0.6796,
+   -1.2609,
+   0.3585
+  ],
+  "size": [
+   0.7563,
+   2.3982,
+   1.419
+  ],
+  "tris": 94
+ },
+ "Toy_Velociraptor_ArmL": {
+  "centre": [
+   -0.8475,
+   -0.4868,
+   -1.0832
+  ],
+  "size": [
+   0.27,
+   0.8175,
+   0.6588
+  ],
+  "tris": 60
+ },
+ "Toy_Velociraptor_ArmR": {
+  "centre": [
+   0.8475,
+   -0.4868,
+   -1.0832
+  ],
+  "size": [
+   0.27,
+   0.8175,
+   0.6588
+  ],
+  "tris": 60
+ },
+ "Toy_Velociraptor_Tail1": {
+  "centre": [
+   0.0,
+   0.131,
+   2.005
+  ],
+  "size": [
+   1.0596,
+   1.1232,
+   1.31
+  ],
+  "tris": 24
+ },
+ "Toy_Velociraptor_Tail2": {
+  "centre": [
+   0.0,
+   0.0229,
+   3.255
+  ],
+  "size": [
+   0.7507,
+   0.7862,
+   1.31
+  ],
+  "tris": 24
+ },
+ "Toy_Velociraptor_Tail3": {
+  "centre": [
+   0.0,
+   -0.0853,
+   4.625
+  ],
+  "size": [
+   0.4418,
+   0.4493,
+   1.55
+  ],
+  "tris": 36
+ },
+ "Toy_Utahraptor_Body": {
+  "centre": [
+   0.0,
+   0.463,
+   0.0
+  ],
+  "size": [
+   3.36,
+   4.046,
+   6.0
+  ],
+  "tris": 352
+ },
+ "Toy_Utahraptor_Belly": {
+  "centre": [
+   0.0,
+   -0.93,
+   -0.45
+  ],
+  "size": [
+   2.2464,
+   1.86,
+   5.1
+  ],
+  "tris": 24
+ },
+ "Toy_Utahraptor_Key": {
+  "centre": [
+   0.0,
+   2.31,
+   1.68
+  ],
+  "size": [
+   0.24,
+   1.5,
+   1.5
+  ],
+  "tris": 42
+ },
+ "Toy_Utahraptor_NeckPart": {
+  "centre": [
+   0.0,
+   1.374,
+   -3.81
+  ],
+  "size": [
+   1.8072,
+   3.372,
+   2.34
+  ],
+  "tris": 46
+ },
+ "Toy_Utahraptor_Skull": {
+  "centre": [
+   0.0,
+   3.5025,
+   -5.805
+  ],
+  "size": [
+   2.0857,
+   1.767,
+   3.45
+  ],
+  "tris": 212
+ },
+ "Toy_Utahraptor_Jaw": {
+  "centre": [
+   0.0,
+   2.7324,
+   -6.074
+  ],
+  "size": [
+   1.4676,
+   0.486,
+   2.642
+  ],
+  "tris": 24
+ },
+ "Toy_Utahraptor_LegL": {
+  "centre": [
+   -1.3593,
+   -2.5218,
+   0.717
+  ],
+  "size": [
+   1.5126,
+   4.7964,
+   2.838
+  ],
+  "tris": 94
+ },
+ "Toy_Utahraptor_LegR": {
+  "centre": [
+   1.3593,
+   -2.5218,
+   0.717
+  ],
+  "size": [
+   1.5126,
+   4.7964,
+   2.838
+  ],
+  "tris": 94
+ },
+ "Toy_Utahraptor_ArmL": {
+  "centre": [
+   -1.695,
+   -0.9735,
+   -2.1663
+  ],
+  "size": [
+   0.54,
+   1.635,
+   1.3176
+  ],
+  "tris": 60
+ },
+ "Toy_Utahraptor_ArmR": {
+  "centre": [
+   1.695,
+   -0.9735,
+   -2.1663
+  ],
+  "size": [
+   0.54,
+   1.635,
+   1.3176
+  ],
+  "tris": 60
+ },
+ "Toy_Utahraptor_Tail1": {
+  "centre": [
+   0.0,
+   0.2621,
+   4.01
+  ],
+  "size": [
+   2.1192,
+   2.2464,
+   2.62
+  ],
+  "tris": 24
+ },
+ "Toy_Utahraptor_Tail2": {
+  "centre": [
+   0.0,
+   0.0458,
+   6.51
+  ],
+  "size": [
+   1.5014,
+   1.5725,
+   2.62
+  ],
+  "tris": 24
+ },
+ "Toy_Utahraptor_Tail3": {
+  "centre": [
+   0.0,
+   -0.1705,
+   9.25
+  ],
+  "size": [
+   0.8837,
+   0.8986,
+   3.1
+  ],
+  "tris": 36
+ },
+ "Toy_ShadowbackAllosaurus_Body": {
+  "centre": [
+   0.0,
+   1.0482,
+   0.0
+  ],
+  "size": [
+   10.08,
+   11.4564,
+   19.8
+  ],
+  "tris": 524
+ },
+ "Toy_ShadowbackAllosaurus_Belly": {
+  "centre": [
+   0.0,
+   -2.79,
+   -1.467
+  ],
+  "size": [
+   6.7392,
+   5.58,
+   16.794
+  ],
+  "tris": 24
+ },
+ "Toy_ShadowbackAllosaurus_Key": {
+  "centre": [
+   0.0,
+   6.93,
+   5.544
+  ],
+  "size": [
+   0.72,
+   4.5,
+   4.5
+  ],
+  "tris": 42
+ },
+ "Toy_ShadowbackAllosaurus_NeckPart": {
+  "centre": [
+   0.0,
+   4.122,
+   -12.33
+  ],
+  "size": [
+   5.4216,
+   10.116,
+   7.02
+  ],
+  "tris": 46
+ },
+ "Toy_ShadowbackAllosaurus_Skull": {
+  "centre": [
+   0.0,
+   10.5786,
+   -18.6975
+  ],
+  "size": [
+   5.5037,
+   5.4432,
+   11.385
+  ],
+  "tris": 172
+ },
+ "Toy_ShadowbackAllosaurus_Glow": {
+  "centre": [
+   0.0,
+   11.016,
+   -16.272
+  ],
+  "size": [
+   6.5837,
+   1.3219,
+   1.6524
+  ],
+  "tris": 24
+ },
+ "Toy_ShadowbackAllosaurus_Jaw": {
+  "centre": [
+   0.0,
+   8.1972,
+   -19.5853
+  ],
+  "size": [
+   4.4029,
+   1.458,
+   8.7184
+  ],
+  "tris": 24
+ },
+ "Toy_ShadowbackAllosaurus_LegL": {
+  "centre": [
+   -4.0779,
+   -8.235,
+   2.475
+  ],
+  "size": [
+   4.5378,
+   15.93,
+   8.514
+  ],
+  "tris": 132
+ },
+ "Toy_ShadowbackAllosaurus_LegR": {
+  "centre": [
+   4.0779,
+   -8.235,
+   2.475
+  ],
+  "size": [
+   4.5378,
+   15.93,
+   8.514
+  ],
+  "tris": 132
+ },
+ "Toy_ShadowbackAllosaurus_ArmL": {
+  "centre": [
+   -5.085,
+   -2.9205,
+   -7.0389
+  ],
+  "size": [
+   1.62,
+   4.905,
+   3.9528
+  ],
+  "tris": 60
+ },
+ "Toy_ShadowbackAllosaurus_ArmR": {
+  "centre": [
+   5.085,
+   -2.9205,
+   -7.0389
+  ],
+  "size": [
+   1.62,
+   4.905,
+   3.9528
+  ],
+  "tris": 60
+ },
+ "Toy_ShadowbackAllosaurus_Tail1": {
+  "centre": [
+   0.0,
+   0.7862,
+   12.558
+  ],
+  "size": [
+   6.3576,
+   6.7392,
+   7.26
+  ],
+  "tris": 24
+ },
+ "Toy_ShadowbackAllosaurus_Tail2": {
+  "centre": [
+   0.0,
+   0.1973,
+   19.458
+  ],
+  "size": [
+   4.5043,
+   4.7174,
+   7.26
+  ],
+  "tris": 24
+ },
+ "Toy_ShadowbackAllosaurus_Tail3": {
+  "centre": [
+   0.0,
+   -0.3916,
+   27.078
+  ],
+  "size": [
+   2.651,
+   2.6957,
+   8.7
+  ],
+  "tris": 34
+ },
+ "Toy_Therizinosaurus_Body": {
+  "centre": [
+   0.0,
+   1.143,
+   0.0
+  ],
+  "size": [
+   8.96,
+   10.606,
+   17.6
+  ],
+  "tris": 624
+ },
+ "Toy_Therizinosaurus_Belly": {
+  "centre": [
+   0.0,
+   -2.48,
+   -1.304
+  ],
+  "size": [
+   5.9904,
+   4.96,
+   14.928
+  ],
+  "tris": 24
+ },
+ "Toy_Therizinosaurus_Key": {
+  "centre": [
+   0.0,
+   6.16,
+   4.928
+  ],
+  "size": [
+   0.64,
+   4.0,
+   4.0
+  ],
+  "tris": 42
+ },
+ "Toy_Therizinosaurus_NeckPart": {
+  "centre": [
+   0.0,
+   4.576,
+   -10.96
+  ],
+  "size": [
+   4.8192,
+   10.816,
+   6.24
+  ],
+  "tris": 46
+ },
+ "Toy_Therizinosaurus_Skull": {
+  "centre": [
+   0.0,
+   10.876,
+   -15.6
+  ],
+  "size": [
+   5.5619,
+   4.712,
+   7.36
+  ],
+  "tris": 112
+ },
+ "Toy_Therizinosaurus_Jaw": {
+  "centre": [
+   0.0,
+   8.8224,
+   -16.1739
+  ],
+  "size": [
+   3.9137,
+   1.296,
+   5.6362
+  ],
+  "tris": 24
+ },
+ "Toy_Therizinosaurus_LegL": {
+  "centre": [
+   -3.6248,
+   -7.32,
+   2.2
+  ],
+  "size": [
+   4.0336,
+   14.16,
+   7.568
+  ],
+  "tris": 132
+ },
+ "Toy_Therizinosaurus_LegR": {
+  "centre": [
+   3.6248,
+   -7.32,
+   2.2
+  ],
+  "size": [
+   4.0336,
+   14.16,
+   7.568
+  ],
+  "tris": 132
+ },
+ "Toy_Therizinosaurus_ArmL": {
+  "centre": [
+   -4.592,
+   -4.136,
+   -6.77
+  ],
+  "size": [
+   1.728,
+   7.44,
+   4.852
+  ],
+  "tris": 54
+ },
+ "Toy_Therizinosaurus_ArmR": {
+  "centre": [
+   4.592,
+   -4.136,
+   -6.77
+  ],
+  "size": [
+   1.728,
+   7.44,
+   4.852
+  ],
+  "tris": 54
+ },
+ "Toy_Therizinosaurus_Tail1": {
+  "centre": [
+   0.0,
+   0.6989,
+   11.1627
+  ],
+  "size": [
+   5.6512,
+   5.9904,
+   6.4533
+  ],
+  "tris": 24
+ },
+ "Toy_Therizinosaurus_Tail2": {
+  "centre": [
+   0.0,
+   0.1754,
+   17.296
+  ],
+  "size": [
+   4.0038,
+   4.1933,
+   6.4533
+  ],
+  "tris": 24
+ },
+ "Toy_Therizinosaurus_Tail3": {
+  "centre": [
+   0.0,
+   -0.3481,
+   24.0693
+  ],
+  "size": [
+   2.3565,
+   2.3962,
+   7.7333
+  ],
+  "tris": 34
+ }
+}

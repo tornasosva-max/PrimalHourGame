@@ -99,6 +99,7 @@ local fx = {} :: {
 	FireflyVolume: Part,
 	Rain: ParticleEmitter,
 	Ash: ParticleEmitter,
+	Snow: ParticleEmitter,
 	Fireflies: ParticleEmitter,
 	BiomeFX: ParticleEmitter,
 	GroundVol: Part,
@@ -111,7 +112,10 @@ local fx = {} :: {
 local ATMOS = {
 	Fernwood = { Fireflies = 2 },
 	Riverbend = { Fireflies = 1.6 },
-	Mirelight = { Density = 0.1, Haze = 1.2, Fog = 1, Fireflies = 2.2 },
+	-- v122: Mirelight is the Ice Age now (no swamp fog); Candy and Toy get no fireflies
+	Mirelight = { Fireflies = 0.6 },
+	TarPits = { Fireflies = 0.5 },
+	Redstone = { Fireflies = 0.3 },
 	Cinder = { Haze = 1, Heat = 1 },
 }
 local atmos = { Density = 0, Haze = 0, Fog = 0, Heat = 0 }
@@ -170,6 +174,10 @@ local BIOME_PARTICLES = {
 	Spores = { Color = Color3.fromRGB(150, 255, 190), Size = 0.14, Speed = { 0.2, 0.8 }, Accel = Vector3.new(0, 0.25, 0), Glow = 1, Life = { 5, 9 }, Rate = 45 },
 	Embers = { Color = Color3.fromRGB(255, 120, 40), Size = 0.13, Speed = { 1, 3 }, Accel = Vector3.new(0.6, 2.2, 0), Glow = 1, Life = { 2, 4 }, Rate = 60 },
 	Motes = { Color = Color3.fromRGB(210, 230, 255), Size = 0.09, Speed = { 0.2, 0.7 }, Accel = Vector3.new(0, 0.1, 0), Glow = 0.6, Life = { 5, 8 }, Rate = 25 },
+	-- v122 fantasy biomes
+	Sugar = { Color = Color3.fromRGB(255, 214, 232), Size = 0.1, Speed = { 0.2, 0.8 }, Accel = Vector3.new(0.2, 0.12, 0), Glow = 0.8, Life = { 5, 8 }, Rate = 30 },
+	Confetti = { Color = Color3.fromRGB(255, 236, 190), Size = 0.08, Speed = { 0.2, 0.6 }, Accel = Vector3.new(0.1, 0.08, 0.1), Glow = 0.5, Life = { 5, 8 }, Rate = 18 },
+	Snowflakes = { Color = Color3.fromRGB(246, 250, 255), Size = 0.13, Speed = { 0.3, 1 }, Accel = Vector3.new(0.4, -1.4, 0.2), Glow = 0.3, Life = { 5, 8 }, Rate = 45 },
 }
 
 local function buildParticles()
@@ -216,6 +224,24 @@ local function buildParticles()
 	ash.Lifetime = NumberRange.new(4, 6)
 	ash.Rate = 0
 	ash.Parent = anchor
+
+	-- v122: Ice Age snowfall (weather "Snow")
+	local snow = Instance.new("ParticleEmitter")
+	snow.Name = "Snow"
+	snow.Texture = GLOW
+	snow.Color = ColorSequence.new(Color3.fromRGB(250, 252, 255))
+	snow.LightEmission = 0.3
+	snow.LightInfluence = 0.6
+	snow.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(0.1, 0.15), NumberSequenceKeypoint.new(0.85, 0.2), NumberSequenceKeypoint.new(1, 1) })
+	snow.Size = NumberSequence.new(0.35)
+	snow.EmissionDirection = Enum.NormalId.Bottom
+	snow.Speed = NumberRange.new(5, 8)
+	snow.SpreadAngle = Vector2.new(25, 25)
+	snow.Acceleration = Vector3.new(1.2, 0, 0.6)
+	snow.Lifetime = NumberRange.new(5, 7)
+	snow.Rate = 0
+	snow.Parent = anchor
+	fx.Snow = snow
 
 	local fireflies = Instance.new("ParticleEmitter")
 	fireflies.Name = "Fireflies"
@@ -461,6 +487,7 @@ local function update(dt: number)
 	local open = caveWeight < 0.5
 	fx.Rain.Rate = if open and def.Particles == "Rain" then 900 else 0
 	fx.Ash.Rate = if open and def.Particles == "Ash" then 120 else 0
+	fx.Snow.Rate = if open and def.Particles == "Snow" then 260 else 0
 	local fly = (ATMOS[State.Biome or ""] or {}).Fireflies or 1
 	fx.Fireflies.Rate = if open and DayNight.Fireflies.Phases[info.Name] then DayNight.Fireflies.Rate * fly else 0
 	fx.Fog.Rate = 3 * atmos.Fog

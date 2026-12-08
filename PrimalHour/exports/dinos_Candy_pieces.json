@@ -1,0 +1,964 @@
+{
+ "Candy_Ankylosaurus_Body": {
+  "centre": [
+   0.0,
+   1.075,
+   0.0
+  ],
+  "size": [
+   9.2928,
+   7.298,
+   13.8
+  ],
+  "tris": 764
+ },
+ "Candy_Ankylosaurus_Belly": {
+  "centre": [
+   0.0,
+   -2.814,
+   0.0
+  ],
+  "size": [
+   6.1663,
+   0.72,
+   9.936
+  ],
+  "tris": 12
+ },
+ "Candy_Ankylosaurus_LegFL": {
+  "centre": [
+   -2.8332,
+   -2.9409,
+   -4.7436
+  ],
+  "size": [
+   3.024,
+   4.8522,
+   3.528
+  ],
+  "tris": 52
+ },
+ "Candy_Ankylosaurus_LegFR": {
+  "centre": [
+   2.8332,
+   -2.9409,
+   -4.7436
+  ],
+  "size": [
+   3.024,
+   4.8522,
+   3.528
+  ],
+  "tris": 52
+ },
+ "Candy_Ankylosaurus_LegBL": {
+  "centre": [
+   -2.8332,
+   -2.9409,
+   4.0884
+  ],
+  "size": [
+   3.024,
+   4.8522,
+   3.528
+  ],
+  "tris": 52
+ },
+ "Candy_Ankylosaurus_LegBR": {
+  "centre": [
+   2.8332,
+   -2.9409,
+   4.0884
+  ],
+  "size": [
+   3.024,
+   4.8522,
+   3.528
+  ],
+  "tris": 52
+ },
+ "Candy_Ankylosaurus_NeckPart": {
+  "centre": [
+   0.0,
+   0.24,
+   -7.62
+  ],
+  "size": [
+   4.6664,
+   3.1918,
+   2.4
+  ],
+  "tris": 12
+ },
+ "Candy_Ankylosaurus_Skull": {
+  "centre": [
+   0.0,
+   1.287,
+   -10.686
+  ],
+  "size": [
+   4.8781,
+   3.894,
+   6.348
+  ],
+  "tris": 112
+ },
+ "Candy_Ankylosaurus_Jaw": {
+  "centre": [
+   0.0,
+   -0.408,
+   -11.181
+  ],
+  "size": [
+   3.456,
+   1.08,
+   4.8612
+  ],
+  "tris": 24
+ },
+ "Candy_Ankylosaurus_Tail1": {
+  "centre": [
+   0.0,
+   0.3738,
+   8.186
+  ],
+  "size": [
+   4.1664,
+   3.7438,
+   3.64
+  ],
+  "tris": 58
+ },
+ "Candy_Ankylosaurus_Tail2": {
+  "centre": [
+   0.0,
+   0.0137,
+   11.586
+  ],
+  "size": [
+   2.9165,
+   2.7862,
+   3.64
+  ],
+  "tris": 58
+ },
+ "Candy_Ankylosaurus_Tail3": {
+  "centre": [
+   0.0,
+   -0.5586,
+   15.856
+  ],
+  "size": [
+   4.0,
+   4.0,
+   5.38
+  ],
+  "tris": 102
+ },
+ "Candy_Triceratops_Body": {
+  "centre": [
+   0.0,
+   0.777,
+   0.0
+  ],
+  "size": [
+   8.848,
+   9.254,
+   16.1
+  ],
+  "tris": 1776
+ },
+ "Candy_Triceratops_Belly": {
+  "centre": [
+   0.0,
+   -4.13,
+   0.0
+  ],
+  "size": [
+   6.4232,
+   0.84,
+   11.592
+  ],
+  "tris": 12
+ },
+ "Candy_Triceratops_LegFL": {
+  "centre": [
+   -2.9512,
+   -4.5675,
+   -5.5342
+  ],
+  "size": [
+   3.528,
+   7.595,
+   4.116
+  ],
+  "tris": 52
+ },
+ "Candy_Triceratops_LegFR": {
+  "centre": [
+   2.9512,
+   -4.5675,
+   -5.5342
+  ],
+  "size": [
+   3.528,
+   7.595,
+   4.116
+  ],
+  "tris": 52
+ },
+ "Candy_Triceratops_LegBL": {
+  "centre": [
+   -2.9512,
+   -4.5675,
+   4.7698
+  ],
+  "size": [
+   3.528,
+   7.595,
+   4.116
+  ],
+  "tris": 52
+ },
+ "Candy_Triceratops_LegBR": {
+  "centre": [
+   2.9512,
+   -4.5675,
+   4.7698
+  ],
+  "size": [
+   3.528,
+   7.595,
+   4.116
+  ],
+  "tris": 52
+ },
+ "Candy_Triceratops_NeckPart": {
+  "centre": [
+   0.0,
+   0.28,
+   -8.89
+  ],
+  "size": [
+   4.8608,
+   4.774,
+   2.8
+  ],
+  "tris": 12
+ },
+ "Candy_Triceratops_Skull": {
+  "centre": [
+   0.0,
+   4.675,
+   -12.411
+  ],
+  "size": [
+   10.08,
+   10.89,
+   8.694
+  ],
+  "tris": 676
+ },
+ "Candy_Triceratops_Jaw": {
+  "centre": [
+   0.0,
+   -0.476,
+   -13.0445
+  ],
+  "size": [
+   4.032,
+   1.26,
+   5.6714
+  ],
+  "tris": 24
+ },
+ "Candy_Triceratops_Tail1": {
+  "centre": [
+   0.0,
+   0.4683,
+   9.5503
+  ],
+  "size": [
+   4.34,
+   5.418,
+   4.2467
+  ],
+  "tris": 58
+ },
+ "Candy_Triceratops_Tail2": {
+  "centre": [
+   0.0,
+   0.0639,
+   13.517
+  ],
+  "size": [
+   3.038,
+   3.9858,
+   4.2467
+  ],
+  "tris": 58
+ },
+ "Candy_Triceratops_Tail3": {
+  "centre": [
+   0.0,
+   -0.6625,
+   18.0437
+  ],
+  "size": [
+   1.736,
+   1.9096,
+   5.3667
+  ],
+  "tris": 22
+ },
+ "Candy_Dilophosaurus_Body": {
+  "centre": [
+   0.0,
+   0.3838,
+   0.0
+  ],
+  "size": [
+   3.192,
+   3.8877,
+   6.6
+  ],
+  "tris": 400
+ },
+ "Candy_Dilophosaurus_Belly": {
+  "centre": [
+   0.0,
+   -0.93,
+   -0.489
+  ],
+  "size": [
+   2.2464,
+   1.86,
+   5.598
+  ],
+  "tris": 24
+ },
+ "Candy_Dilophosaurus_NeckPart": {
+  "centre": [
+   0.0,
+   1.374,
+   -4.11
+  ],
+  "size": [
+   1.7472,
+   3.372,
+   2.34
+  ],
+  "tris": 34
+ },
+ "Candy_Dilophosaurus_Skull": {
+  "centre": [
+   0.0,
+   4.029,
+   -6.065
+  ],
+  "size": [
+   2.0857,
+   2.82,
+   3.53
+  ],
+  "tris": 318
+ },
+ "Candy_Dilophosaurus_Jaw": {
+  "centre": [
+   0.0,
+   2.7324,
+   -6.374
+  ],
+  "size": [
+   1.4676,
+   0.486,
+   2.6419
+  ],
+  "tris": 24
+ },
+ "Candy_Dilophosaurus_LegL": {
+  "centre": [
+   -1.296,
+   -2.745,
+   0.825
+  ],
+  "size": [
+   1.386,
+   5.31,
+   2.838
+  ],
+  "tris": 74
+ },
+ "Candy_Dilophosaurus_LegR": {
+  "centre": [
+   1.296,
+   -2.745,
+   0.825
+  ],
+  "size": [
+   1.386,
+   5.31,
+   2.838
+  ],
+  "tris": 74
+ },
+ "Candy_Dilophosaurus_ArmL": {
+  "centre": [
+   -1.695,
+   -0.9735,
+   -2.3463
+  ],
+  "size": [
+   0.54,
+   1.635,
+   1.3176
+  ],
+  "tris": 60
+ },
+ "Candy_Dilophosaurus_ArmR": {
+  "centre": [
+   1.695,
+   -0.9735,
+   -2.3463
+  ],
+  "size": [
+   0.54,
+   1.635,
+   1.3176
+  ],
+  "tris": 60
+ },
+ "Candy_Dilophosaurus_Tail1": {
+  "centre": [
+   0.0,
+   0.4001,
+   4.186
+  ],
+  "size": [
+   2.0592,
+   2.5224,
+   2.42
+  ],
+  "tris": 56
+ },
+ "Candy_Dilophosaurus_Tail2": {
+  "centre": [
+   0.0,
+   0.2038,
+   6.486
+  ],
+  "size": [
+   1.4414,
+   1.8485,
+   2.42
+  ],
+  "tris": 56
+ },
+ "Candy_Dilophosaurus_Tail3": {
+  "centre": [
+   0.0,
+   -0.1305,
+   9.026
+  ],
+  "size": [
+   0.8237,
+   0.8986,
+   2.9
+  ],
+  "tris": 24
+ },
+ "Candy_ShadowbackAllosaurus_Body": {
+  "centre": [
+   0.0,
+   1.2065,
+   0.0
+  ],
+  "size": [
+   9.576,
+   11.773,
+   19.8
+  ],
+  "tris": 2144
+ },
+ "Candy_ShadowbackAllosaurus_Belly": {
+  "centre": [
+   0.0,
+   -2.79,
+   -1.467
+  ],
+  "size": [
+   6.7392,
+   5.58,
+   16.794
+  ],
+  "tris": 24
+ },
+ "Candy_ShadowbackAllosaurus_NeckPart": {
+  "centre": [
+   0.0,
+   4.122,
+   -12.33
+  ],
+  "size": [
+   5.2416,
+   10.116,
+   7.02
+  ],
+  "tris": 34
+ },
+ "Candy_ShadowbackAllosaurus_Skull": {
+  "centre": [
+   0.0,
+   10.5786,
+   -18.6975
+  ],
+  "size": [
+   5.5037,
+   5.4432,
+   11.385
+  ],
+  "tris": 212
+ },
+ "Candy_ShadowbackAllosaurus_Glow": {
+  "centre": [
+   0.0,
+   11.016,
+   -16.272
+  ],
+  "size": [
+   6.5837,
+   1.3219,
+   1.6524
+  ],
+  "tris": 24
+ },
+ "Candy_ShadowbackAllosaurus_Jaw": {
+  "centre": [
+   0.0,
+   8.1972,
+   -19.5853
+  ],
+  "size": [
+   4.4029,
+   1.458,
+   8.7184
+  ],
+  "tris": 24
+ },
+ "Candy_ShadowbackAllosaurus_LegL": {
+  "centre": [
+   -3.888,
+   -8.235,
+   2.475
+  ],
+  "size": [
+   4.158,
+   15.93,
+   8.514
+  ],
+  "tris": 122
+ },
+ "Candy_ShadowbackAllosaurus_LegR": {
+  "centre": [
+   3.888,
+   -8.235,
+   2.475
+  ],
+  "size": [
+   4.158,
+   15.93,
+   8.514
+  ],
+  "tris": 122
+ },
+ "Candy_ShadowbackAllosaurus_ArmL": {
+  "centre": [
+   -5.085,
+   -2.9205,
+   -7.0389
+  ],
+  "size": [
+   1.62,
+   4.905,
+   3.9528
+  ],
+  "tris": 60
+ },
+ "Candy_ShadowbackAllosaurus_ArmR": {
+  "centre": [
+   5.085,
+   -2.9205,
+   -7.0389
+  ],
+  "size": [
+   1.62,
+   4.905,
+   3.9528
+  ],
+  "tris": 60
+ },
+ "Candy_ShadowbackAllosaurus_Tail1": {
+  "centre": [
+   0.0,
+   1.2002,
+   12.558
+  ],
+  "size": [
+   6.1776,
+   7.5672,
+   7.26
+  ],
+  "tris": 58
+ },
+ "Candy_ShadowbackAllosaurus_Tail2": {
+  "centre": [
+   0.0,
+   0.6113,
+   19.458
+  ],
+  "size": [
+   4.3243,
+   5.5454,
+   7.26
+  ],
+  "tris": 58
+ },
+ "Candy_ShadowbackAllosaurus_Tail3": {
+  "centre": [
+   0.0,
+   -0.3916,
+   27.078
+  ],
+  "size": [
+   2.471,
+   2.6957,
+   8.7
+  ],
+  "tris": 22
+ },
+ "Candy_Utahraptor_Body": {
+  "centre": [
+   0.0,
+   0.48,
+   0.0
+  ],
+  "size": [
+   3.192,
+   4.08,
+   6.0
+  ],
+  "tris": 388
+ },
+ "Candy_Utahraptor_Belly": {
+  "centre": [
+   0.0,
+   -0.93,
+   -0.45
+  ],
+  "size": [
+   2.2464,
+   1.86,
+   5.1
+  ],
+  "tris": 24
+ },
+ "Candy_Utahraptor_NeckPart": {
+  "centre": [
+   0.0,
+   1.374,
+   -3.81
+  ],
+  "size": [
+   1.7472,
+   3.372,
+   2.34
+  ],
+  "tris": 34
+ },
+ "Candy_Utahraptor_Skull": {
+  "centre": [
+   0.0,
+   3.513,
+   -5.805
+  ],
+  "size": [
+   2.0857,
+   1.788,
+   3.45
+  ],
+  "tris": 256
+ },
+ "Candy_Utahraptor_Jaw": {
+  "centre": [
+   0.0,
+   2.7324,
+   -6.074
+  ],
+  "size": [
+   1.4676,
+   0.486,
+   2.642
+  ],
+  "tris": 24
+ },
+ "Candy_Utahraptor_LegL": {
+  "centre": [
+   -1.296,
+   -2.5218,
+   0.717
+  ],
+  "size": [
+   1.386,
+   4.7964,
+   2.838
+  ],
+  "tris": 84
+ },
+ "Candy_Utahraptor_LegR": {
+  "centre": [
+   1.296,
+   -2.5218,
+   0.717
+  ],
+  "size": [
+   1.386,
+   4.7964,
+   2.838
+  ],
+  "tris": 84
+ },
+ "Candy_Utahraptor_ArmL": {
+  "centre": [
+   -1.695,
+   -0.9735,
+   -2.1663
+  ],
+  "size": [
+   0.54,
+   1.635,
+   1.3176
+  ],
+  "tris": 60
+ },
+ "Candy_Utahraptor_ArmR": {
+  "centre": [
+   1.695,
+   -0.9735,
+   -2.1663
+  ],
+  "size": [
+   0.54,
+   1.635,
+   1.3176
+  ],
+  "tris": 60
+ },
+ "Candy_Utahraptor_Tail1": {
+  "centre": [
+   0.0,
+   0.4001,
+   4.01
+  ],
+  "size": [
+   2.0592,
+   2.5224,
+   2.62
+  ],
+  "tris": 52
+ },
+ "Candy_Utahraptor_Tail2": {
+  "centre": [
+   0.0,
+   0.1838,
+   6.51
+  ],
+  "size": [
+   1.4414,
+   1.8485,
+   2.62
+  ],
+  "tris": 58
+ },
+ "Candy_Utahraptor_Tail3": {
+  "centre": [
+   0.0,
+   -0.1705,
+   9.25
+  ],
+  "size": [
+   0.8237,
+   0.8986,
+   3.1
+  ],
+  "tris": 24
+ },
+ "Candy_MireWraith_Body": {
+  "centre": [
+   0.0,
+   0.4,
+   0.0
+  ],
+  "size": [
+   2.088,
+   2.828,
+   5.0
+  ],
+  "tris": 462
+ },
+ "Candy_MireWraith_Belly": {
+  "centre": [
+   0.0,
+   -0.632,
+   -0.375
+  ],
+  "size": [
+   1.4602,
+   1.264,
+   4.25
+  ],
+  "tris": 24
+ },
+ "Candy_MireWraith_NeckPart": {
+  "centre": [
+   0.0,
+   1.1021,
+   -3.175
+  ],
+  "size": [
+   1.1357,
+   2.6098,
+   1.95
+  ],
+  "tris": 34
+ },
+ "Candy_MireWraith_Skull": {
+  "centre": [
+   0.0,
+   2.7845,
+   -4.6781
+  ],
+  "size": [
+   1.5,
+   1.49,
+   2.4438
+  ],
+  "tris": 176
+ },
+ "Candy_MireWraith_Glow": {
+  "centre": [
+   0.0,
+   2.917,
+   -4.1575
+  ],
+  "size": [
+   1.8,
+   0.3672,
+   0.459
+  ],
+  "tris": 24
+ },
+ "Candy_MireWraith_Jaw": {
+  "centre": [
+   0.0,
+   2.134,
+   -4.8687
+  ],
+  "size": [
+   1.2,
+   0.405,
+   1.8714
+  ],
+  "tris": 24
+ },
+ "Candy_MireWraith_LegL": {
+  "centre": [
+   -0.8424,
+   -2.1539,
+   0.6641
+  ],
+  "size": [
+   0.9009,
+   4.3022,
+   1.8447
+  ],
+  "tris": 84
+ },
+ "Candy_MireWraith_LegR": {
+  "centre": [
+   0.8424,
+   -2.1539,
+   0.6641
+  ],
+  "size": [
+   0.9009,
+   4.3022,
+   1.8447
+  ],
+  "tris": 84
+ },
+ "Candy_MireWraith_ArmL": {
+  "centre": [
+   -1.1018,
+   -0.7373,
+   -1.8277
+  ],
+  "size": [
+   0.351,
+   1.2718,
+   1.0356
+  ],
+  "tris": 54
+ },
+ "Candy_MireWraith_ArmR": {
+  "centre": [
+   1.1018,
+   -0.7373,
+   -1.8277
+  ],
+  "size": [
+   0.351,
+   1.2718,
+   1.0356
+  ],
+  "tris": 54
+ },
+ "Candy_MireWraith_Tail1": {
+  "centre": [
+   0.0,
+   0.2854,
+   3.3417
+  ],
+  "size": [
+   1.3385,
+   1.6902,
+   2.1833
+  ],
+  "tris": 52
+ },
+ "Candy_MireWraith_Tail2": {
+  "centre": [
+   0.0,
+   0.0989,
+   5.425
+  ],
+  "size": [
+   0.9369,
+   1.2521,
+   2.1833
+  ],
+  "tris": 54
+ },
+ "Candy_MireWraith_Tail3": {
+  "centre": [
+   0.0,
+   -0.2025,
+   7.7083
+  ],
+  "size": [
+   0.5354,
+   0.5841,
+   2.5833
+  ],
+  "tris": 24
+ }
+}

@@ -20,6 +20,7 @@ local OutpostBuilder = require(script.Parent.OutpostBuilder)
 local CampBuilder = require(script.Parent.CampBuilder)
 local LandmarkBuilder = require(script.Parent.LandmarkBuilder)
 local NodeBuilder = require(script.Parent.NodeBuilder)
+local FantasyObjects = require(script.Parent.Voxel.FantasyObjects)
 local Part = Kit.Part
 
 local WorldBuilder = {}
@@ -79,23 +80,15 @@ local VEGETATION = {
 		{ Flora.Cycad, 35, 4.5 }, { Flora.RiverStones, 35, 2.5 }, { Flora.BigFlower, 25, 3 }, { Flora.Reeds, 220, 2.5 },
 		{ Flora.Fern, 70, 3 }, { Flora.Flowers, 40, 2.5 }, { Flora.GrassTuft, 150, 1.2 },
 	},
-	TarPits = {
-		{ Flora.BoneArch, 10, 12 }, { Flora.Bones, 25, 10 }, { Flora.DeadTree, 80, 4 }, { Flora.Boulder, 45, 5 },
-		{ Flora.TarBubble, 60, 4.5 }, { Flora.Cycad, 25, 4.5 },
-	},
-	Redstone = {
-		{ Flora.MiniArch, 10, 15 }, { Flora.Hoodoo, 40, 8 }, { Flora.Boulder, 80, 5 }, { Flora.DeadTree, 35, 4 }, { Flora.Cycad, 25, 4.5 },
-	},
-	Mirelight = {
-		{ Flora.Cypress, 140, 9 }, { Flora.GlowShroom, 40, 5.5 }, { Flora.GlowFungus, 200, 3 }, { Flora.Fern, 55, 3 }, { Flora.Reeds, 110, 2.5 },
-	},
+	-- v122: TarPits (Candy Land), Redstone (Toy Box) and Mirelight (Ice Age) are dressed by
+	-- Build.Voxel.Scatter with their own Blender kits (no old Flora there any more).
 	Cinder = {
 		{ Flora.BasaltColumns, 45, 6.5 }, { Flora.MagmaRock, 45, 5 }, { Flora.LavaVent, 25, 5 }, { Flora.DeadTree, 25, 4 }, { Flora.Obsidian, 50, 4 },
 	},
 	Fracture = { { Flora.FloatingRock, 12, 6 }, { Flora.Crystal, 45, 3.5 } },
 	Outpost = {},
 }
-local VEG_ORDER = { "Riverbend", "TarPits", "Redstone", "Mirelight", "Cinder", "Fracture" }
+local VEG_ORDER = { "Riverbend", "Cinder", "Fracture" }
 
 -- Lily pads float on open water (river delta + swamp).
 local function lilyPads(rng: Random, parent: Instance, biome: string, count: number)
@@ -131,9 +124,6 @@ local FILLER = { -- { builder, weight, footprint }
 	-- v106: weighted toward light props (rocks, cycads, ferns ~5-12 parts) over heavy trees
 	-- (canopy ~55, cypress ~41, tree fern ~22 parts) to keep the part count down.
 	Riverbend = { { Flora.CanopyTree, 1, 9 }, { Flora.TreeFern, 1, 4.5 }, { Flora.Cycad, 4, 4.5 }, { Flora.Driftwood, 1, 6 }, { Flora.RiverStones, 3, 2.5 }, { Flora.Fern, 2, 3 }, { Flora.BigFlower, 1, 3 } },
-	TarPits = { { Flora.DeadTree, 4, 4 }, { Flora.Boulder, 3, 5 }, { Flora.TarBubble, 2, 4.5 }, { Flora.Cycad, 2, 4.5 } },
-	Redstone = { { Flora.Hoodoo, 2, 7 }, { redBoulder, 4, 5 }, { Flora.DeadTree, 2, 4 }, { Flora.Cycad, 2, 4.5 } },
-	Mirelight = { { Flora.Cypress, 2, 8 }, { Flora.GlowShroom, 2, 5 }, { Flora.GlowFungus, 3, 3 }, { Flora.Fern, 2, 3 }, { Flora.Reeds, 1, 2.5 } },
 	Cinder = { { Flora.BasaltColumns, 1, 6 }, { Flora.MagmaRock, 3, 5 }, { Flora.Obsidian, 3, 4 }, { Flora.DeadTree, 2, 4 }, { Flora.LavaVent, 1, 5 } },
 	Fracture = { { Flora.Crystal, 3, 3.5 }, { Flora.FloatingRock, 1, 6 } },
 }
@@ -191,8 +181,12 @@ local function buildVegetation(world: Instance)
 	local folder = Kit.Folder("Vegetation", world)
 	local rng = Random.new(777)
 	-- v121: blocky biomes first (their Blender kits), then the not-yet-converted ones with Flora
-	local scatter = require(script.Parent.Voxel.Scatter).Fernwood(folder)
+	local Scatter = require(script.Parent.Voxel.Scatter)
+	local scatter = Scatter.Fernwood(folder)
 	folder:SetAttribute("FernwoodProps", scatter.props)
+	folder:SetAttribute("CandyProps", Scatter.Candy(folder).props)
+	folder:SetAttribute("ToyProps", Scatter.Toy(folder).props)
+	folder:SetAttribute("IceProps", Scatter.Ice(folder).props)
 	for _, biome in VEG_ORDER do
 		local list = VEGETATION[biome]
 		local def = Biomes[biome]
@@ -225,7 +219,7 @@ local function buildVegetation(world: Instance)
 		local side = if rng:NextNumber() > 0.5 then 1 else -1
 		local x = WorldShape.RiverX(z) + side * rng:NextNumber(15, 24)
 		local cell = WorldShape.CellAt(x, z)
-		if cell.Kind == "bank" and cell.Biome ~= "Fernwood" and cell.Biome ~= "Mirelight" and Kit.IsFree(x, z, 2.5) then
+		if cell.Kind == "bank" and (cell.Biome == "Riverbend" or cell.Biome == "Cinder" or cell.Biome == "Fracture") and Kit.IsFree(x, z, 2.5) then
 			Kit.Reserve(x, z, 2.5)
 			Flora.Reeds(folder, Kit.Ground(x, z), rng)
 		end
@@ -249,6 +243,16 @@ end
 
 local function fieldLogRecorder(parent: Instance, ground: Vector3, id: string, rng: Random)
 	local m = Kit.Model(id, parent)
+	local theme = FantasyObjects.Theme(WorldShape.BiomeAt(ground.X, ground.Z))
+	if theme then
+		-- v122: a block recorder in the fantasy biome's colours
+		local body = FantasyObjects.Recorder(m, CFrame.new(ground + Vector3.new(0, 0.6, 0)) * CFrame.Angles(0, rng:NextNumber(0, 6.28), 0), theme)
+		m.PrimaryPart = body
+		m:SetAttribute("LogId", id)
+		CollectionService:AddTag(m, "FieldLog")
+		prompt(body, "Listen", "Field Log", 0.5)
+		return
+	end
 	local cf = CFrame.new(ground + Vector3.new(0, 0.9, 0)) * CFrame.Angles(0, rng:NextNumber(0, 6.28), rng:NextNumber(-0.2, 0.2))
 	local body = Part({ Name = "Recorder", Size = Vector3.new(2.2, 1.2, 1.4), CFrame = cf, Color = Color3.fromRGB(52, 58, 44), Material = Enum.Material.Metal, Parent = m })
 	Part({ Name = "Stripe", Size = Vector3.new(2.25, 0.3, 1.45), CFrame = cf * CFrame.new(0, 0.2, 0), Color = ORANGE, Material = Enum.Material.SmoothPlastic, Parent = m })
@@ -267,6 +271,17 @@ end
 
 local function nest(parent: Instance, ground: Vector3, rng: Random, i: number, biome: string)
 	local m = Kit.Model("Nest_" .. i, parent)
+	local theme = FantasyObjects.Theme(biome)
+	if theme then
+		-- v122: a block nest (cookie / toy blocks / snow) with block eggs
+		local base = FantasyObjects.Nest(m, ground, rng, theme, WorldConfig.Nests.EggsPerNest)
+		m.PrimaryPart = base
+		m:SetAttribute("Species", WorldConfig.Nests.Species[biome] or "Gallimimus")
+		m:SetAttribute("Biome", biome)
+		CollectionService:AddTag(m, "Nest")
+		prompt(base, "Steal Egg", "Nest", 1.5, 10)
+		return
+	end
 	for s = 1, 12 do
 		local a = s / 12 * math.pi * 2
 		Kit.Beam(ground + Vector3.new(math.cos(a) * 3.5, 0.4, math.sin(a) * 3.5), ground + Vector3.new(math.cos(a + 0.8) * 3.5, 0.9, math.sin(a + 0.8) * 3.5), 0.6, { Name = "Stick", Color = Color3.fromRGB(110, 84, 56), Material = Enum.Material.Wood, Parent = m })
@@ -284,13 +299,23 @@ local function nest(parent: Instance, ground: Vector3, rng: Random, i: number, b
 	prompt(base, "Steal Egg", "Nest", 1.5, 10)
 end
 
+-- v122: in Candy Land the old methane vents are soda vents: a ring of candy blocks round a fizzy
+-- pink hole. Same hazard (tag MethaneVent); the Soda attribute makes the clients draw a foam burst.
 local function methaneVent(parent: Instance, ground: Vector3, rng: Random)
-	local m = Kit.Model("MethaneVent", parent)
-	for i = 1, 6 do
-		local a = i / 6 * math.pi * 2
-		Flora.Boulder(m, ground + Vector3.new(math.cos(a) * 3, 0, math.sin(a) * 3), rng, Color3.fromRGB(40, 36, 34), Enum.Material.Basalt).Size = Vector3.new(2.5, 2, 2.5)
+	local m = Kit.Model("SodaVent", parent)
+	local ring = { Color3.fromRGB(246, 186, 208), Color3.fromRGB(176, 228, 206), Color3.fromRGB(250, 240, 226) }
+	for i = 1, 8 do
+		local a = i / 8 * math.pi * 2 + rng:NextNumber(-0.1, 0.1)
+		local h = 1 + (i % 2) * 0.6
+		local b = Part({ Name = "CandyBlock", Size = Vector3.new(2, h, 2), CFrame = CFrame.new(ground + Vector3.new(math.cos(a) * 3.2, h / 2, math.sin(a) * 3.2)) * CFrame.Angles(0, -a, 0), Color = ring[i % 3 + 1], Material = Enum.Material.Plastic, Parent = m })
+		b.TopSurface = Enum.SurfaceType.Studs
+	end
+	Part({ Name = "Fizz", Size = Vector3.new(4, 0.3, 4), CFrame = CFrame.new(ground + Vector3.new(0, 0.15, 0)), Color = Color3.fromRGB(214, 96, 140), Material = Enum.Material.SmoothPlastic, CanCollide = false, Parent = m })
+	for k = 1, 4 do
+		Part({ Name = "Bubble", Size = Vector3.new(0.5, 0.5, 0.5), CFrame = CFrame.new(ground + Vector3.new(rng:NextNumber(-1.4, 1.4), 0.5, rng:NextNumber(-1.4, 1.4))), Color = Color3.fromRGB(255, 226, 236), Material = Enum.Material.Neon, CanCollide = false, Parent = m })
 	end
 	local vent = Part({ Name = "Vent", Size = Vector3.new(3, 1, 3), CFrame = CFrame.new(ground + Vector3.new(0, 0.5, 0)), Transparency = 1, CanCollide = false, Parent = m })
+	vent:SetAttribute("Soda", true)
 	CollectionService:AddTag(vent, "MethaneVent")
 end
 

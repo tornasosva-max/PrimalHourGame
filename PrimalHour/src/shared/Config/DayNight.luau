@@ -138,6 +138,13 @@ local DayNight = {
 				Particles = "Ash",
 				VisibilityMultiplier = 0.6,
 			},
+			Snow = { -- v122: Ice Age snowfall
+				AtmosphereDensityAdd = 0.08,
+				HazeAdd = 0.8,
+				SaturationAdd = -0.05,
+				Particles = "Snow",
+				VisibilityMultiplier = 0.75,
+			},
 			Fog = {
 				AtmosphereDensityAdd = 0.22,
 				HazeAdd = 2,

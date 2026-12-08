@@ -1,0 +1,1571 @@
+{
+ "Dilophosaurus": {
+  "Species": "Ice_Dilophosaurus",
+  "BaseSpecies": "Dilophosaurus",
+  "Theme": "Ice",
+  "Form": "Biped",
+  "Size": 6,
+  "HipHeight": 5.4,
+  "Pieces": {
+   "Body": {
+    "Parent": "Pelvis",
+    "Motor": null,
+    "Zone": "Body"
+   },
+   "Belly": {
+    "Parent": "Body",
+    "Motor": null,
+    "Zone": "Belly"
+   },
+   "NeckPart": {
+    "Parent": "Pelvis",
+    "Motor": "Neck",
+    "Zone": "Body",
+    "Pivot": [
+     0,
+     0.5616,
+     -2.904
+    ]
+   },
+   "Skull": {
+    "Parent": "NeckPart",
+    "Motor": "Head",
+    "Zone": "Head",
+    "Pivot": [
+     0,
+     2.7,
+     -4.83
+    ]
+   },
+   "Jaw": {
+    "Parent": "Skull",
+    "Motor": "Jaw",
+    "Zone": "Head",
+    "Pivot": [
+     0,
+     2.8296,
+     -5.13
+    ]
+   },
+   "LegL": {
+    "Parent": "Pelvis",
+    "Motor": "LegL",
+    "Zone": "Body",
+    "Pivot": [
+     -1.1232,
+     -0.312,
+     1.188
+    ]
+   },
+   "LegR": {
+    "Parent": "Pelvis",
+    "Motor": "LegR",
+    "Zone": "Body",
+    "Pivot": [
+     1.1232,
+     -0.312,
+     1.188
+    ]
+   },
+   "ArmL": {
+    "Parent": "Pelvis",
+    "Motor": "ArmL",
+    "Zone": "Body",
+    "Pivot": [
+     -1.3728,
+     -0.156,
+     -1.98
+    ]
+   },
+   "ArmR": {
+    "Parent": "Pelvis",
+    "Motor": "ArmR",
+    "Zone": "Body",
+    "Pivot": [
+     1.3728,
+     -0.156,
+     -1.98
+    ]
+   },
+   "Tail1": {
+    "Parent": "Pelvis",
+    "Motor": "Tail1",
+    "Zone": "Tail",
+    "Pivot": [
+     0,
+     0.3744,
+     3.036
+    ]
+   },
+   "Tail2": {
+    "Parent": "Tail1",
+    "Motor": "Tail2",
+    "Zone": "Tail",
+    "Pivot": [
+     0,
+     0.1444,
+     5.336
+    ]
+   },
+   "Tail3": {
+    "Parent": "Tail2",
+    "Motor": "Tail3",
+    "Zone": "Tail",
+    "Pivot": [
+     0,
+     -0.0856,
+     7.636
+    ]
+   }
+  },
+  "Tris": {
+   "Body": 746,
+   "Belly": 24,
+   "NeckPart": 74,
+   "Skull": 308,
+   "Jaw": 24,
+   "LegL": 116,
+   "LegR": 116,
+   "ArmL": 90,
+   "ArmR": 90,
+   "Tail1": 96,
+   "Tail2": 90,
+   "Tail3": 100
+  },
+  "Centres": {
+   "Body": [
+    0.0,
+    -0.1562,
+    0.0
+   ],
+   "Belly": [
+    0.0,
+    -0.93,
+    -0.489
+   ],
+   "NeckPart": [
+    0.0,
+    0.99,
+    -4.11
+   ],
+   "Skull": [
+    0.0,
+    4.029,
+    -6.0418
+   ],
+   "Jaw": [
+    0.0,
+    2.7324,
+    -6.374
+   ],
+   "LegL": [
+    -1.296,
+    -2.745,
+    0.825
+   ],
+   "LegR": [
+    1.296,
+    -2.745,
+    0.825
+   ],
+   "ArmL": [
+    -1.695,
+    -1.038,
+    -2.3463
+   ],
+   "ArmR": [
+    1.695,
+    -1.038,
+    -2.3463
+   ],
+   "Tail1": [
+    0.0,
+    -0.0718,
+    4.186
+   ],
+   "Tail2": [
+    0.0,
+    -0.2849,
+    6.486
+   ],
+   "Tail3": [
+    0.0,
+    -0.4981,
+    9.026
+   ]
+  },
+  "Sizes": {
+   "Body": [
+    3.96,
+    4.9677,
+    6.6
+   ],
+   "Belly": [
+    2.2464,
+    1.86,
+    5.598
+   ],
+   "NeckPart": [
+    2.2714,
+    4.14,
+    2.34
+   ],
+   "Skull": [
+    2.0857,
+    2.82,
+    3.5763
+   ],
+   "Jaw": [
+    1.4676,
+    0.486,
+    2.6419
+   ],
+   "LegL": [
+    1.452,
+    5.31,
+    2.838
+   ],
+   "LegR": [
+    1.452,
+    5.31,
+    2.838
+   ],
+   "ArmL": [
+    0.63,
+    1.764,
+    1.3176
+   ],
+   "ArmR": [
+    0.63,
+    1.764,
+    1.3176
+   ],
+   "Tail1": [
+    2.0592,
+    3.5141,
+    2.42
+   ],
+   "Tail2": [
+    1.4414,
+    2.8739,
+    2.42
+   ],
+   "Tail3": [
+    0.8237,
+    2.2336,
+    2.9
+   ]
+  }
+ },
+ "Compsognathus": {
+  "Species": "Ice_Compsognathus",
+  "BaseSpecies": "Compsognathus",
+  "Theme": "Ice",
+  "Form": "Biped",
+  "Size": 1.5,
+  "HipHeight": 1.4175,
+  "Pieces": {
+   "Body": {
+    "Parent": "Pelvis",
+    "Motor": null,
+    "Zone": "Body"
+   },
+   "Belly": {
+    "Parent": "Body",
+    "Motor": null,
+    "Zone": "Belly"
+   },
+   "NeckPart": {
+    "Parent": "Pelvis",
+    "Motor": "Neck",
+    "Zone": "Body",
+    "Pivot": [
+     0,
+     0.1095,
+     -0.726
+    ]
+   },
+   "Skull": {
+    "Parent": "NeckPart",
+    "Motor": "Head",
+    "Zone": "Head",
+    "Pivot": [
+     0,
+     0.6321,
+     -1.2075
+    ]
+   },
+   "Jaw": {
+    "Parent": "Skull",
+    "Motor": "Jaw",
+    "Zone": "Head",
+    "Pivot": [
+     0,
+     0.6645,
+     -1.2712
+    ]
+   },
+   "LegL": {
+    "Parent": "Pelvis",
+    "Motor": "LegL",
+    "Zone": "Body",
+    "Pivot": [
+     -0.219,
+     -0.0608,
+     0.297
+    ]
+   },
+   "LegR": {
+    "Parent": "Pelvis",
+    "Motor": "LegR",
+    "Zone": "Body",
+    "Pivot": [
+     0.219,
+     -0.0608,
+     0.297
+    ]
+   },
+   "ArmL": {
+    "Parent": "Pelvis",
+    "Motor": "ArmL",
+    "Zone": "Body",
+    "Pivot": [
+     -0.2677,
+     -0.0304,
+     -0.495
+    ]
+   },
+   "ArmR": {
+    "Parent": "Pelvis",
+    "Motor": "ArmR",
+    "Zone": "Body",
+    "Pivot": [
+     0.2677,
+     -0.0304,
+     -0.495
+    ]
+   },
+   "Tail1": {
+    "Parent": "Pelvis",
+    "Motor": "Tail1",
+    "Zone": "Tail",
+    "Pivot": [
+     0,
+     0.073,
+     0.759
+    ]
+   },
+   "Tail2": {
+    "Parent": "Tail1",
+    "Motor": "Tail2",
+    "Zone": "Tail",
+    "Pivot": [
+     0,
+     0.0155,
+     1.334
+    ]
+   },
+   "Tail3": {
+    "Parent": "Tail2",
+    "Motor": "Tail3",
+    "Zone": "Tail",
+    "Pivot": [
+     0,
+     -0.042,
+     1.909
+    ]
+   }
+  },
+  "Tris": {
+   "Body": 638,
+   "Belly": 24,
+   "NeckPart": 74,
+   "Skull": 226,
+   "Jaw": 24,
+   "LegL": 98,
+   "LegR": 98,
+   "ArmL": 82,
+   "ArmR": 82,
+   "Tail1": 94,
+   "Tail2": 92,
+   "Tail3": 108
+  },
+  "Centres": {
+   "Body": [
+    0.0,
+    -0.039,
+    0.0
+   ],
+   "Belly": [
+    0.0,
+    -0.1896,
+    -0.1222
+   ],
+   "NeckPart": [
+    0.0,
+    0.2261,
+    -1.0275
+   ],
+   "Skull": [
+    0.0,
+    0.8519,
+    -1.4784
+   ],
+   "Jaw": [
+    0.0,
+    0.6402,
+    -1.5356
+   ],
+   "LegL": [
+    -0.2527,
+    -0.7048,
+    0.2262
+   ],
+   "LegR": [
+    0.2527,
+    -0.7048,
+    0.2262
+   ],
+   "ArmL": [
+    -0.3402,
+    -0.2509,
+    -0.5847
+   ],
+   "ArmR": [
+    0.3402,
+    -0.2509,
+    -0.5847
+   ],
+   "Tail1": [
+    0.0,
+    -0.0354,
+    1.0465
+   ],
+   "Tail2": [
+    0.0,
+    -0.0897,
+    1.6215
+   ],
+   "Tail3": [
+    0.0,
+    -0.1439,
+    2.2565
+   ]
+  },
+  "Sizes": {
+   "Body": [
+    0.8184,
+    1.0703,
+    1.65
+   ],
+   "Belly": [
+    0.438,
+    0.3792,
+    1.3995
+   ],
+   "NeckPart": [
+    0.4429,
+    0.9921,
+    0.585
+   ],
+   "Skull": [
+    0.602,
+    0.48,
+    0.7331
+   ],
+   "Jaw": [
+    0.36,
+    0.1215,
+    0.5614
+   ],
+   "LegL": [
+    0.2831,
+    1.4255,
+    0.5534
+   ],
+   "LegR": [
+    0.2831,
+    1.4255,
+    0.5534
+   ],
+   "ArmL": [
+    0.168,
+    0.441,
+    0.3354
+   ],
+   "ArmR": [
+    0.168,
+    0.441,
+    0.3354
+   ],
+   "Tail1": [
+    0.4015,
+    0.7611,
+    0.605
+   ],
+   "Tail2": [
+    0.2811,
+    0.6363,
+    0.605
+   ],
+   "Tail3": [
+    0.1606,
+    0.5115,
+    0.725
+   ]
+  }
+ },
+ "Ankylosaurus": {
+  "Species": "Ice_Ankylosaurus",
+  "BaseSpecies": "Ankylosaurus",
+  "Theme": "Ice",
+  "Form": "Quad",
+  "Size": 12,
+  "HipHeight": 5.367,
+  "Pieces": {
+   "Body": {
+    "Parent": "Pelvis",
+    "Motor": null,
+    "Zone": "Body"
+   },
+   "Belly": {
+    "Parent": "Body",
+    "Motor": null,
+    "Zone": "Belly"
+   },
+   "LegFL": {
+    "Parent": "Pelvis",
+    "Motor": "LegFL",
+    "Zone": "Body",
+    "Pivot": [
+     -2.8332,
+     -1.287,
+     -4.416
+    ]
+   },
+   "LegFR": {
+    "Parent": "Pelvis",
+    "Motor": "LegFR",
+    "Zone": "Body",
+    "Pivot": [
+     2.8332,
+     -1.287,
+     -4.416
+    ]
+   },
+   "LegBL": {
+    "Parent": "Pelvis",
+    "Motor": "LegBL",
+    "Zone": "Body",
+    "Pivot": [
+     -2.8332,
+     -1.287,
+     4.416
+    ]
+   },
+   "LegBR": {
+    "Parent": "Pelvis",
+    "Motor": "LegBR",
+    "Zone": "Body",
+    "Pivot": [
+     2.8332,
+     -1.287,
+     4.416
+    ]
+   },
+   "NeckPart": {
+    "Parent": "Pelvis",
+    "Motor": "Neck",
+    "Zone": "Body",
+    "Pivot": [
+     0,
+     0,
+     -6.348
+    ]
+   },
+   "Skull": {
+    "Parent": "NeckPart",
+    "Motor": "Head",
+    "Zone": "Head",
+    "Pivot": [
+     0,
+     -0.48,
+     -8.34
+    ]
+   },
+   "Jaw": {
+    "Parent": "Skull",
+    "Motor": "Jaw",
+    "Zone": "Head",
+    "Pivot": [
+     0,
+     -0.192,
+     -8.892
+    ]
+   },
+   "Tail1": {
+    "Parent": "Pelvis",
+    "Motor": "Tail1",
+    "Zone": "Tail",
+    "Pivot": [
+     0,
+     0.2574,
+     6.486
+    ]
+   },
+   "Tail2": {
+    "Parent": "Tail1",
+    "Motor": "Tail2",
+    "Zone": "Tail",
+    "Pivot": [
+     0,
+     -0.1506,
+     9.886
+    ]
+   },
+   "Tail3": {
+    "Parent": "Tail2",
+    "Motor": "Tail3",
+    "Zone": "Tail",
+    "Pivot": [
+     0,
+     -0.5586,
+     13.286
+    ]
+   }
+  },
+  "Tris": {
+   "Body": 794,
+   "Belly": 12,
+   "LegFL": 84,
+   "LegFR": 84,
+   "LegBL": 84,
+   "LegBR": 84,
+   "NeckPart": 38,
+   "Skull": 112,
+   "Jaw": 24,
+   "Tail1": 84,
+   "Tail2": 146,
+   "Tail3": 100
+  },
+  "Centres": {
+   "Body": [
+    0.0,
+    0.36,
+    0.0
+   ],
+   "Belly": [
+    0.0,
+    -2.814,
+    0.0
+   ],
+   "LegFL": [
+    -2.8332,
+    -2.9409,
+    -4.6756
+   ],
+   "LegFR": [
+    2.8332,
+    -2.9409,
+    -4.6756
+   ],
+   "LegBL": [
+    -2.8332,
+    -2.9409,
+    4.1564
+   ],
+   "LegBR": [
+    2.8332,
+    -2.9409,
+    4.1564
+   ],
+   "NeckPart": [
+    0.0,
+    -0.8828,
+    -7.62
+   ],
+   "Skull": [
+    0.0,
+    1.287,
+    -10.686
+   ],
+   "Jaw": [
+    0.0,
+    -0.408,
+    -11.181
+   ],
+   "Tail1": [
+    0.0,
+    -0.6024,
+    8.186
+   ],
+   "Tail2": [
+    0.0,
+    -0.9315,
+    11.586
+   ],
+   "Tail3": [
+    0.0,
+    -0.9978,
+    16.306
+   ]
+  },
+  "Sizes": {
+   "Body": [
+    10.0128,
+    10.188,
+    13.8
+   ],
+   "Belly": [
+    6.1663,
+    0.72,
+    9.936
+   ],
+   "LegFL": [
+    3.024,
+    4.8522,
+    3.6641
+   ],
+   "LegFR": [
+    3.024,
+    4.8522,
+    3.6641
+   ],
+   "LegBL": [
+    3.024,
+    4.8522,
+    3.6641
+   ],
+   "LegBR": [
+    3.024,
+    4.8522,
+    3.6641
+   ],
+   "NeckPart": [
+    4.6664,
+    5.4373,
+    2.4
+   ],
+   "Skull": [
+    4.8781,
+    3.894,
+    6.348
+   ],
+   "Jaw": [
+    3.456,
+    1.08,
+    4.8612
+   ],
+   "Tail1": [
+    4.1664,
+    5.7922,
+    3.64
+   ],
+   "Tail2": [
+    2.9165,
+    4.9925,
+    3.64
+   ],
+   "Tail3": [
+    3.6,
+    4.7184,
+    6.28
+   ]
+  }
+ },
+ "GlowjawSpinosaurus": {
+  "Species": "Ice_GlowjawSpinosaurus",
+  "BaseSpecies": "GlowjawSpinosaurus",
+  "Theme": "Ice",
+  "Form": "Biped",
+  "Size": 22,
+  "HipHeight": 19.8,
+  "Pieces": {
+   "Body": {
+    "Parent": "Pelvis",
+    "Motor": null,
+    "Zone": "Body"
+   },
+   "Belly": {
+    "Parent": "Body",
+    "Motor": null,
+    "Zone": "Belly"
+   },
+   "NeckPart": {
+    "Parent": "Pelvis",
+    "Motor": "Neck",
+    "Zone": "Body",
+    "Pivot": [
+     0,
+     2.0592,
+     -10.648
+    ]
+   },
+   "Skull": {
+    "Parent": "NeckPart",
+    "Motor": "Head",
+    "Zone": "Head",
+    "Pivot": [
+     0,
+     9.9,
+     -17.71
+    ]
+   },
+   "Jaw": {
+    "Parent": "Skull",
+    "Motor": "Jaw",
+    "Zone": "Head",
+    "Pivot": [
+     0,
+     10.3039,
+     -18.92
+    ]
+   },
+   "Glow": {
+    "Parent": "Jaw",
+    "Motor": null,
+    "Zone": "Head"
+   },
+   "LegL": {
+    "Parent": "Pelvis",
+    "Motor": "LegL",
+    "Zone": "Body",
+    "Pivot": [
+     -4.1184,
+     -1.144,
+     4.356
+    ]
+   },
+   "LegR": {
+    "Parent": "Pelvis",
+    "Motor": "LegR",
+    "Zone": "Body",
+    "Pivot": [
+     4.1184,
+     -1.144,
+     4.356
+    ]
+   },
+   "ArmL": {
+    "Parent": "Pelvis",
+    "Motor": "ArmL",
+    "Zone": "Body",
+    "Pivot": [
+     -5.0336,
+     -0.572,
+     -7.26
+    ]
+   },
+   "ArmR": {
+    "Parent": "Pelvis",
+    "Motor": "ArmR",
+    "Zone": "Body",
+    "Pivot": [
+     5.0336,
+     -0.572,
+     -7.26
+    ]
+   },
+   "Tail1": {
+    "Parent": "Pelvis",
+    "Motor": "Tail1",
+    "Zone": "Tail",
+    "Pivot": [
+     0,
+     1.3728,
+     11.132
+    ]
+   },
+   "Tail2": {
+    "Parent": "Tail1",
+    "Motor": "Tail2",
+    "Zone": "Tail",
+    "Pivot": [
+     0,
+     0.5295,
+     19.5653
+    ]
+   },
+   "Tail3": {
+    "Parent": "Tail2",
+    "Motor": "Tail3",
+    "Zone": "Tail",
+    "Pivot": [
+     0,
+     -0.3139,
+     27.9987
+    ]
+   }
+  },
+  "Tris": {
+   "Body": 666,
+   "Belly": 24,
+   "NeckPart": 74,
+   "Skull": 688,
+   "Jaw": 24,
+   "Glow": 22,
+   "LegL": 164,
+   "LegR": 164,
+   "ArmL": 90,
+   "ArmR": 90,
+   "Tail1": 428,
+   "Tail2": 508,
+   "Tail3": 226
+  },
+  "GlowColor": [
+   120,
+   240,
+   255
+  ],
+  "Centres": {
+   "Body": [
+    0.0,
+    3.52,
+    0.0
+   ],
+   "Belly": [
+    0.0,
+    -3.41,
+    -1.793
+   ],
+   "NeckPart": [
+    0.0,
+    3.63,
+    -15.07
+   ],
+   "Skull": [
+    0.0,
+    12.7221,
+    -24.849
+   ],
+   "Jaw": [
+    0.0,
+    10.001,
+    -25.7773
+   ],
+   "Glow": [
+    0.0,
+    8.2843,
+    -32.593
+   ],
+   "LegL": [
+    -4.752,
+    -10.065,
+    3.025
+   ],
+   "LegR": [
+    4.752,
+    -10.065,
+    3.025
+   ],
+   "ArmL": [
+    -6.215,
+    -3.806,
+    -8.6031
+   ],
+   "ArmR": [
+    6.215,
+    -3.806,
+    -8.6031
+   ],
+   "Tail1": [
+    0.0,
+    -0.2081,
+    15.3487
+   ],
+   "Tail2": [
+    0.0,
+    -0.9897,
+    23.782
+   ],
+   "Tail3": [
+    0.0,
+    -1.7712,
+    33.0953
+   ]
+  },
+  "Sizes": {
+   "Body": [
+    14.52,
+    26.4,
+    24.2
+   ],
+   "Belly": [
+    8.2368,
+    6.82,
+    20.526
+   ],
+   "NeckPart": [
+    8.3283,
+    15.18,
+    8.58
+   ],
+   "Skull": [
+    7.6296,
+    6.149,
+    17.908
+   ],
+   "Jaw": [
+    5.3814,
+    1.5147,
+    14.563
+   ],
+   "Glow": [
+    1.54,
+    2.2216,
+    1.54
+   ],
+   "LegL": [
+    5.324,
+    19.47,
+    10.406
+   ],
+   "LegR": [
+    5.324,
+    19.47,
+    10.406
+   ],
+   "ArmL": [
+    2.31,
+    6.468,
+    4.8312
+   ],
+   "ArmR": [
+    2.31,
+    6.468,
+    4.8312
+   ],
+   "Tail1": [
+    7.5504,
+    12.995,
+    8.8733
+   ],
+   "Tail2": [
+    5.2853,
+    10.6475,
+    8.8733
+   ],
+   "Tail3": [
+    3.0202,
+    8.3,
+    10.6333
+   ]
+  }
+ },
+ "MireWraith": {
+  "Species": "Ice_MireWraith",
+  "BaseSpecies": "MireWraith",
+  "Theme": "Ice",
+  "Form": "Biped",
+  "Size": 5,
+  "HipHeight": 4.305,
+  "Pieces": {
+   "Body": {
+    "Parent": "Pelvis",
+    "Motor": null,
+    "Zone": "Body"
+   },
+   "Belly": {
+    "Parent": "Body",
+    "Motor": null,
+    "Zone": "Belly"
+   },
+   "NeckPart": {
+    "Parent": "Pelvis",
+    "Motor": "Neck",
+    "Zone": "Body",
+    "Pivot": [
+     0,
+     0.365,
+     -2.2
+    ]
+   },
+   "Skull": {
+    "Parent": "NeckPart",
+    "Motor": "Head",
+    "Zone": "Head",
+    "Pivot": [
+     0,
+     2.107,
+     -3.775
+    ]
+   },
+   "Glow": {
+    "Parent": "Skull",
+    "Motor": null,
+    "Zone": "Head"
+   },
+   "Jaw": {
+    "Parent": "Skull",
+    "Motor": "Jaw",
+    "Zone": "Head",
+    "Pivot": [
+     0,
+     2.215,
+     -3.9875
+    ]
+   },
+   "LegL": {
+    "Parent": "Pelvis",
+    "Motor": "LegL",
+    "Zone": "Body",
+    "Pivot": [
+     -0.7301,
+     -0.2028,
+     0.9
+    ]
+   },
+   "LegR": {
+    "Parent": "Pelvis",
+    "Motor": "LegR",
+    "Zone": "Body",
+    "Pivot": [
+     0.7301,
+     -0.2028,
+     0.9
+    ]
+   },
+   "ArmL": {
+    "Parent": "Pelvis",
+    "Motor": "ArmL",
+    "Zone": "Body",
+    "Pivot": [
+     -0.8923,
+     -0.1014,
+     -1.5
+    ]
+   },
+   "ArmR": {
+    "Parent": "Pelvis",
+    "Motor": "ArmR",
+    "Zone": "Body",
+    "Pivot": [
+     0.8923,
+     -0.1014,
+     -1.5
+    ]
+   },
+   "Tail1": {
+    "Parent": "Pelvis",
+    "Motor": "Tail1",
+    "Zone": "Tail",
+    "Pivot": [
+     0,
+     0.2434,
+     2.3
+    ]
+   },
+   "Tail2": {
+    "Parent": "Tail1",
+    "Motor": "Tail2",
+    "Zone": "Tail",
+    "Pivot": [
+     0,
+     0.035,
+     4.3833
+    ]
+   },
+   "Tail3": {
+    "Parent": "Tail2",
+    "Motor": "Tail3",
+    "Zone": "Tail",
+    "Pivot": [
+     0,
+     -0.1733,
+     6.4667
+    ]
+   }
+  },
+  "Tris": {
+   "Body": 636,
+   "Belly": 24,
+   "NeckPart": 74,
+   "Skull": 164,
+   "Glow": 24,
+   "Jaw": 24,
+   "LegL": 116,
+   "LegR": 116,
+   "ArmL": 84,
+   "ArmR": 84,
+   "Tail1": 86,
+   "Tail2": 86,
+   "Tail3": 104
+  },
+  "GlowColor": [
+   170,
+   255,
+   150
+  ],
+  "Centres": {
+   "Body": [
+    0.0,
+    -0.05,
+    0.0
+   ],
+   "Belly": [
+    0.0,
+    -0.632,
+    -0.375
+   ],
+   "NeckPart": [
+    0.0,
+    0.7535,
+    -3.175
+   ],
+   "Skull": [
+    0.0,
+    2.8395,
+    -4.6781
+   ],
+   "Glow": [
+    0.0,
+    2.917,
+    -4.1575
+   ],
+   "Jaw": [
+    0.0,
+    2.134,
+    -4.8687
+   ],
+   "LegL": [
+    -0.8424,
+    -2.1539,
+    0.6641
+   ],
+   "LegR": [
+    0.8424,
+    -2.1539,
+    0.6641
+   ],
+   "ArmL": [
+    -1.1017,
+    -0.8364,
+    -1.8277
+   ],
+   "ArmR": [
+    1.1017,
+    -0.8364,
+    -1.8277
+   ],
+   "Tail1": [
+    0.0,
+    -0.1181,
+    3.3417
+   ],
+   "Tail2": [
+    0.0,
+    -0.3155,
+    5.425
+   ],
+   "Tail3": [
+    0.0,
+    -0.5129,
+    7.7083
+   ]
+  },
+  "Sizes": {
+   "Body": [
+    2.728,
+    3.728,
+    5.0
+   ],
+   "Belly": [
+    1.4602,
+    1.264,
+    4.25
+   ],
+   "NeckPart": [
+    1.4764,
+    3.307,
+    1.95
+   ],
+   "Skull": [
+    1.5,
+    1.6,
+    2.4438
+   ],
+   "Glow": [
+    1.8,
+    0.3672,
+    0.459
+   ],
+   "Jaw": [
+    1.2,
+    0.405,
+    1.8714
+   ],
+   "LegL": [
+    0.9438,
+    4.3022,
+    1.8447
+   ],
+   "LegR": [
+    0.9438,
+    4.3022,
+    1.8447
+   ],
+   "ArmL": [
+    0.4095,
+    1.47,
+    1.0356
+   ],
+   "ArmR": [
+    0.4095,
+    1.47,
+    1.0356
+   ],
+   "Tail1": [
+    1.3385,
+    2.5372,
+    2.1833
+   ],
+   "Tail2": [
+    0.9369,
+    2.121,
+    2.1833
+   ],
+   "Tail3": [
+    0.5354,
+    1.7049,
+    2.5833
+   ]
+  }
+ },
+ "Deinosuchus": {
+  "Species": "Ice_Deinosuchus",
+  "BaseSpecies": "Deinosuchus",
+  "Theme": "Ice",
+  "Form": "Croc",
+  "Size": 12,
+  "HipHeight": 2.6016,
+  "Pieces": {
+   "Body": {
+    "Parent": "Pelvis",
+    "Motor": null,
+    "Zone": "Body"
+   },
+   "Belly": {
+    "Parent": "Body",
+    "Motor": null,
+    "Zone": "Belly"
+   },
+   "LegFL": {
+    "Parent": "Pelvis",
+    "Motor": "LegFL",
+    "Zone": "Body",
+    "Pivot": [
+     -2.4192,
+     -0.288,
+     -3.6
+    ]
+   },
+   "LegFR": {
+    "Parent": "Pelvis",
+    "Motor": "LegFR",
+    "Zone": "Body",
+    "Pivot": [
+     2.4192,
+     -0.288,
+     -3.6
+    ]
+   },
+   "LegBL": {
+    "Parent": "Pelvis",
+    "Motor": "LegBL",
+    "Zone": "Body",
+    "Pivot": [
+     -2.4192,
+     -0.288,
+     3.6
+    ]
+   },
+   "LegBR": {
+    "Parent": "Pelvis",
+    "Motor": "LegBR",
+    "Zone": "Body",
+    "Pivot": [
+     2.4192,
+     -0.288,
+     3.6
+    ]
+   },
+   "Skull": {
+    "Parent": "Pelvis",
+    "Motor": "Head",
+    "Zone": "Head",
+    "Pivot": [
+     0,
+     0.0,
+     -6.0
+    ]
+   },
+   "Jaw": {
+    "Parent": "Skull",
+    "Motor": "Jaw",
+    "Zone": "Head",
+    "Pivot": [
+     0,
+     0.144,
+     -6.456
+    ]
+   },
+   "Tail1": {
+    "Parent": "Pelvis",
+    "Motor": "Tail1",
+    "Zone": "Tail",
+    "Pivot": [
+     0,
+     0,
+     6.0
+    ]
+   },
+   "Tail2": {
+    "Parent": "Tail1",
+    "Motor": "Tail2",
+    "Zone": "Tail",
+    "Pivot": [
+     0,
+     -0.076,
+     9.8
+    ]
+   },
+   "Tail3": {
+    "Parent": "Tail2",
+    "Motor": "Tail3",
+    "Zone": "Tail",
+    "Pivot": [
+     0,
+     -0.152,
+     13.6
+    ]
+   }
+  },
+  "Tris": {
+   "Body": 746,
+   "Belly": 12,
+   "LegFL": 36,
+   "LegFR": 36,
+   "LegBL": 36,
+   "LegBR": 36,
+   "Skull": 356,
+   "Jaw": 24,
+   "Tail1": 116,
+   "Tail2": 138,
+   "Tail3": 100
+  },
+  "Centres": {
+   "Body": [
+    0.0,
+    0.139,
+    0.0
+   ],
+   "Belly": [
+    0.0,
+    -1.56,
+    0.0
+   ],
+   "LegFL": [
+    -3.576,
+    -1.2198,
+    -3.93
+   ],
+   "LegFR": [
+    3.576,
+    -1.2198,
+    -3.93
+   ],
+   "LegBL": [
+    -3.576,
+    -1.2198,
+    3.27
+   ],
+   "LegBR": [
+    3.576,
+    -1.2198,
+    3.27
+   ],
+   "Skull": [
+    0.0,
+    0.642,
+    -8.6904
+   ],
+   "Jaw": [
+    0.0,
+    0.036,
+    -9.0403
+   ],
+   "Tail1": [
+    0.0,
+    -0.7826,
+    7.9
+   ],
+   "Tail2": [
+    0.0,
+    -0.8413,
+    11.7
+   ],
+   "Tail3": [
+    0.0,
+    -0.955,
+    15.98
+   ]
+  },
+  "Sizes": {
+   "Body": [
+    6.24,
+    4.022,
+    12.0
+   ],
+   "Belly": [
+    4.032,
+    0.36,
+    10.2
+   ],
+   "LegFL": [
+    2.376,
+    2.7636,
+    1.98
+   ],
+   "LegFR": [
+    2.376,
+    2.7636,
+    1.98
+   ],
+   "LegBL": [
+    2.376,
+    2.7636,
+    1.98
+   ],
+   "LegBR": [
+    2.376,
+    2.7636,
+    1.98
+   ],
+   "Skull": [
+    4.3325,
+    2.724,
+    6.7488
+   ],
+   "Jaw": [
+    3.072,
+    0.54,
+    5.4882
+   ],
+   "Tail1": [
+    3.024,
+    5.0588,
+    4.04
+   ],
+   "Tail2": [
+    2.1168,
+    4.4022,
+    4.04
+   ],
+   "Tail3": [
+    1.2096,
+    3.6355,
+    5.0
+   ]
+  }
+ }
+}

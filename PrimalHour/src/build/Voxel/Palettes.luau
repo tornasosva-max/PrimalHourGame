@@ -40,18 +40,19 @@ Palettes.Biomes = {
 		WallTop = { RGB(108, 156, 66), RGB(100, 148, 60) },
 		Bed = { RGB(176, 160, 120), RGB(150, 138, 106) },
 	},
-	TarPits = { -- Candy: strawberry frosting, cream trails, biscuit banks, layer-cake cliffs
-		Top = { RGB(238, 178, 198), RGB(230, 168, 190), RGB(244, 188, 206) },
-		Path = { RGB(248, 230, 206), RGB(240, 220, 194) },
+	TarPits = { -- Candy: strawberry frosting, biscuit trails, biscuit banks, layer-cake cliffs
+		Top = { RGB(240, 172, 198), RGB(234, 162, 190), RGB(246, 184, 208) },
+		Path = { RGB(230, 186, 128), RGB(222, 176, 120) },
 		Bank = { RGB(216, 172, 122), RGB(206, 162, 114) },
 		Under = RGB(250, 240, 228),
 		Rock = { RGB(204, 152, 102), RGB(244, 222, 186), RGB(190, 138, 92), RGB(236, 206, 166) },
 		WallTop = { RGB(250, 236, 226), RGB(244, 226, 216) },
 		Bed = { RGB(206, 162, 114), RGB(190, 146, 100) },
-		Special = { RGB(104, 64, 44), RGB(94, 58, 40) }, -- melted chocolate
+		Special = { RGB(176, 104, 56), RGB(164, 96, 52) }, -- melted milk chocolate (warm, so it never reads as tar)
 	},
-	Redstone = { -- Toy: warm play-mat floor, towers of stacked toy blocks in muted toy colours
+	Redstone = { -- Toy: a checkered play-mat floor, towers of stacked toy blocks in muted toy colours
 		Top = { RGB(226, 206, 160), RGB(218, 198, 152), RGB(232, 212, 168) },
+		Checker = { RGB(186, 208, 230), RGB(238, 230, 210) }, -- 32-stud play-mat tiles (soft blue / cream)
 		Path = { RGB(196, 176, 140), RGB(188, 168, 132) },
 		Bank = { RGB(214, 194, 150), RGB(206, 186, 142) },
 		Under = RGB(226, 206, 160),

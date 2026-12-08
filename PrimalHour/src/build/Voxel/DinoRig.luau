@@ -28,7 +28,15 @@ local function weld(a: BasePart, b: BasePart)
 	w.Parent = b
 end
 
-function DinoRig.Rig(species: string, imported: Instance): { [string]: any }
+-- v122 themed dinos (Rigs/<Theme>_<Species>): glossier materials per theme, a Neon "Glow" piece.
+local THEME_LOOK = {
+	Candy = { Material = Enum.Material.SmoothPlastic, Reflectance = 0.12 },
+	Toy = { Material = Enum.Material.SmoothPlastic, Reflectance = 0.05 },
+	Ice = { Material = Enum.Material.Plastic, Reflectance = 0 },
+}
+
+-- keepImported: leave the imported model alone (one upload can hold several species).
+function DinoRig.Rig(species: string, imported: Instance, keepImported: boolean?): { [string]: any }
 	local spec = require(script.Parent.Rigs:FindFirstChild(species))
 	local folder = ReplicatedStorage:FindFirstChild("DinoModels") or Instance.new("Folder")
 	folder.Name = "DinoModels"
@@ -91,6 +99,16 @@ function DinoRig.Rig(species: string, imported: Instance): { [string]: any }
 		mp.Massless = true
 		mp.Color = Color3.new(1, 1, 1) -- vertex colours are multiplied by this
 		mp.Material = Enum.Material.Plastic
+		local look = spec.Theme and THEME_LOOK[spec.Theme]
+		if look then
+			mp.Material = look.Material
+			mp.Reflectance = look.Reflectance
+		end
+		if key == "Glow" and spec.GlowColor then
+			mp.Material = Enum.Material.Neon
+			mp.Color = spec.GlowColor
+			mp.Reflectance = 0
+		end
 		mp.CFrame = CFrame.new(info.Centre) -- authoring axes, root space
 		mp:SetAttribute("Zone", info.Zone)
 		pcall(function()
@@ -117,12 +135,15 @@ function DinoRig.Rig(species: string, imported: Instance): { [string]: any }
 	model:SetAttribute("Form", spec.Form)
 	model:SetAttribute("HipHeight", spec.HipHeight)
 	model:SetAttribute("Blocky", true)
+	model:SetAttribute("Theme", spec.Theme)
 	local old = folder:FindFirstChild(species)
 	if old then
 		old:Destroy()
 	end
 	model.Parent = folder
-	imported:Destroy()
+	if not keepImported then
+		imported:Destroy()
+	end
 	return report
 end
 

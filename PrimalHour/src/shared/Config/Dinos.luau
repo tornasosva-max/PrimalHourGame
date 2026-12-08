@@ -168,7 +168,7 @@ local Dinos = {
 		Speed = { Walk = 9, Run = 26 }, Damage = 9, AttackRange = 5, AttackCooldown = 1.4, Sight = 70,
 		Spit = { Range = 28, Damage = 8, Blind = 2.5, Cooldown = 7, Color = C(30, 26, 24) },
 		Form = "Biped", Look = { Primary = C(42, 38, 36), Secondary = C(90, 80, 70), Accent = C(255, 170, 60), Claws = true, Feathers = true, GlowEyes = true },
-		Description = "Sticky-feathered raptors from the Bonepit Caverns. They flick blobs of tar to blind you, then rush in.",
+		Description = "Sticky-feathered raptors from the Gumdrop Caverns. They flick blobs of tar to blind you, then rush in.",
 	},
 	Rubyhorn = {
 		Danger = "Territorial", Diet = "Herbivore", Health = 950, Payout = 120, Size = 10, Group = "Solo", GroupSize = { 1, 2 },
@@ -176,7 +176,7 @@ local Dinos = {
 		Speed = { Walk = 5, Run = 20 }, Damage = 36, AttackRange = 9, AttackCooldown = 2.4, Sight = 50, Territory = 35,
 		Roar = { Radius = 24, Stun = 1, Cooldown = 20 },
 		Form = "Quad", Look = { Primary = C(110, 60, 50), Secondary = C(170, 120, 100), Accent = C(255, 40, 70), Frill = true, Horns = 3, Crystals = true },
-		Description = "Its horns are pure ruby. Lives in the Rust Vaults and charges anything that gets near its gems.",
+		Description = "Its horns are pure ruby. Lives in the Toy Chest Vaults and charges anything that gets near its gems.",
 	},
 	Glowmaw = {
 		Danger = "Predator", Diet = "Carnivore", Health = 420, Payout = 105, Size = 7, Group = "Solo", GroupSize = { 1, 1 },
@@ -184,7 +184,7 @@ local Dinos = {
 		Speed = { Walk = 6, Run = 23 }, Damage = 24, AttackRange = 7, AttackCooldown = 1.8, Sight = 60,
 		Roar = { Radius = 20, Stun = 1, Cooldown = 18 },
 		Form = "Biped", Look = { Primary = C(30, 50, 60), Secondary = C(70, 110, 120), Accent = C(120, 255, 170), GlowLure = true, LongSnout = true, GlowEyes = true, Slim = true, Shards = true },
-		Description = "A lantern-jawed hunter of the Glowroot Caverns. The friendly green light in the dark is its lure.",
+		Description = "A lantern-jawed hunter of the Frostbite Caverns. The friendly green light in the dark is its lure.",
 	},
 	Emberfang = {
 		Danger = "Predator", Diet = "Carnivore", Health = 280, Payout = 95, Size = 4.5, Group = "Pack", GroupSize = { 2, 2 },

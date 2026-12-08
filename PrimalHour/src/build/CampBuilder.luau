@@ -52,11 +52,40 @@ function CampBuilder.Campfire(parent: Instance, at: Vector3): Model
 	return m
 end
 
+-- v122: the fantasy biomes get themed camps (blocky, Plastic with studs) instead of the log palisade
+local function RGB(r: number, g: number, b: number): Color3
+	return Color3.fromRGB(r, g, b)
+end
+local THEMES = {
+	TarPits = { -- Candy Land: candy-cane palisade, biscuit floor, gingerbread hut, striped awning, gift boxes
+		Posts = { RGB(226, 74, 88), RGB(250, 246, 240) }, Tips = RGB(250, 246, 240), PostMat = Enum.Material.Plastic,
+		Ground = RGB(232, 190, 134), GroundMat = Enum.Material.Plastic, Path = RGB(244, 220, 190),
+		Wood = RGB(178, 112, 66), WoodDark = RGB(150, 92, 54), Canvas = { RGB(250, 240, 244), RGB(240, 150, 184) },
+		Crates = { RGB(240, 170, 196), RGB(176, 226, 204), RGB(250, 222, 130) }, Ribbon = RGB(250, 246, 240),
+	},
+	Redstone = { -- Toy Box: a wall of stacked toy bricks, play-mat floor, painted wooden hut, ABC crates
+		Posts = { RGB(204, 88, 82), RGB(86, 130, 188), RGB(234, 198, 88), RGB(102, 166, 110) }, Tips = nil, PostMat = Enum.Material.Plastic,
+		Ground = RGB(238, 230, 210), GroundMat = Enum.Material.Plastic, Path = RGB(224, 192, 142),
+		Wood = RGB(224, 192, 142), WoodDark = RGB(196, 160, 112), Canvas = { RGB(204, 88, 82), RGB(234, 198, 88) },
+		Crates = { RGB(204, 88, 82), RGB(86, 130, 188), RGB(234, 198, 88), RGB(102, 166, 110) }, Ribbon = RGB(250, 246, 240),
+	},
+	Mirelight = { -- Ice Age: ice-block palisade with snow caps, packed-snow floor, log hut with a snowy roof
+		Posts = { RGB(166, 210, 236), RGB(204, 232, 247) }, Tips = RGB(244, 247, 251), PostMat = Enum.Material.SmoothPlastic,
+		Ground = RGB(232, 240, 248), GroundMat = Enum.Material.Plastic, Path = RGB(202, 214, 228),
+		Wood = RGB(158, 118, 84), WoodDark = RGB(126, 92, 64), Canvas = { RGB(244, 247, 251), RGB(224, 233, 243) },
+		Crates = { RGB(158, 118, 84), RGB(126, 92, 64) }, Ribbon = RGB(244, 247, 251),
+	},
+}
+
 local function buildCamp(parent: Instance, biome: string, def)
 	local floor = WorldShape.CampFloor(biome)
 	if not floor then
 		return
 	end
+	local theme = THEMES[biome]
+	local WOOD = if theme then theme.Wood else WOOD
+	local WOOD_DARK = if theme then theme.WoodDark else WOOD_DARK
+	local CANVAS = if theme then theme.Canvas[1] else CANVAS
 	local m = Kit.Model(biome .. "Camp", parent)
 	-- real terrain surface (voxels round the pad height up a little); sample a few spots
 	local top = -math.huge
@@ -68,10 +97,16 @@ local function buildCamp(parent: Instance, biome: string, def)
 	local wallR = radius - 3
 	local accent = def.MapColor
 
-	-- ground: packed dirt disc + plank paths
-	local disc = Part({ Name = "Ground", Shape = Enum.PartType.Cylinder, Size = Vector3.new(1, wallR * 2 + 2, wallR * 2 + 2), CFrame = CFrame.new(c + Vector3.new(0, -0.35, 0)) * CFrame.Angles(0, 0, math.rad(90)), Color = Color3.fromRGB(110, 92, 70), Material = Enum.Material.Ground, Parent = m })
+	-- ground: packed dirt disc + plank paths (themed camps: a studded block floor + a block path)
+	local disc
+	if theme then
+		disc = Part({ Name = "Ground", Size = Vector3.new(wallR * 2 + 2, 1, wallR * 2 + 2), CFrame = CFrame.new(c + Vector3.new(0, -0.35, 0)), Color = theme.Ground, Material = theme.GroundMat, TopSurface = Enum.SurfaceType.Studs, Parent = m })
+		Part({ Name = "Path", Size = Vector3.new(wallR * 2 + 10, 0.4, 6), CFrame = CFrame.new(c + Vector3.new(0, 0.25, 0)), Color = theme.Path, Material = Enum.Material.Plastic, TopSurface = Enum.SurfaceType.Studs, Parent = m })
+	else
+		disc = Part({ Name = "Ground", Shape = Enum.PartType.Cylinder, Size = Vector3.new(1, wallR * 2 + 2, wallR * 2 + 2), CFrame = CFrame.new(c + Vector3.new(0, -0.35, 0)) * CFrame.Angles(0, 0, math.rad(90)), Color = Color3.fromRGB(110, 92, 70), Material = Enum.Material.Ground, Parent = m })
+		Part({ Name = "Path", Size = Vector3.new(wallR * 2 + 10, 0.3, 6), CFrame = CFrame.new(c + Vector3.new(0, 0.2, 0)), Color = WOOD, Material = Enum.Material.WoodPlanks, Parent = m })
+	end
 	disc:SetAttribute("CampFloor", true)
-	Part({ Name = "Path", Size = Vector3.new(wallR * 2 + 10, 0.3, 6), CFrame = CFrame.new(c + Vector3.new(0, 0.2, 0)), Color = WOOD, Material = Enum.Material.WoodPlanks, Parent = m })
 
 	-- palisade with east + west entrances
 	local logs = Kit.Model("Palisade", m)
@@ -82,9 +117,28 @@ local function buildCamp(parent: Instance, biome: string, def)
 		if not nearEntrance then
 			local h = 10 + (i % 3) * 0.8
 			local p = c + Vector3.new(math.cos(a) * wallR, h / 2 - 1.5, math.sin(a) * wallR)
-			Part({ Name = "Log", Shape = Enum.PartType.Cylinder, Size = Vector3.new(h, 1.9, 1.9), CFrame = CFrame.new(p) * CFrame.Angles(0, 0, math.rad(90)), Color = if i % 2 == 0 then WOOD else WOOD_DARK, Material = Enum.Material.Wood, Parent = logs })
-			-- sharpened tip
-			Part({ Name = "Tip", ClassName = "WedgePart", Size = Vector3.new(1.7, 1.4, 1.7), CFrame = CFrame.new(p + Vector3.new(0, h / 2 + 0.7, 0)) * CFrame.Angles(0, -a, 0), Color = WOOD_DARK, Material = Enum.Material.Wood, CanCollide = false, Parent = logs })
+			if theme then
+				-- square blocky posts: candy canes (banded), toy bricks (stacked) or ice blocks
+				local cf = CFrame.new(p) * CFrame.Angles(0, -a, 0)
+				local bands = if biome == "TarPits" then 6 elseif biome == "Redstone" then 4 else 2
+				local bh = h / bands
+				for k = 0, bands - 1 do
+					local col = theme.Posts[(i + k) % #theme.Posts + 1]
+					local b = Part({ Name = "Post", Size = Vector3.new(2.1, bh, 2.1), CFrame = cf * CFrame.new(0, -h / 2 + bh * (k + 0.5), 0), Color = col, Material = theme.PostMat, Parent = logs })
+					b.TopSurface = if theme.PostMat == Enum.Material.Plastic then Enum.SurfaceType.Studs else Enum.SurfaceType.Smooth
+					if biome == "Mirelight" then
+						b.Reflectance = 0.08
+					end
+				end
+				if theme.Tips then
+					local tip = Part({ Name = "Tip", Size = Vector3.new(2.3, 0.8, 2.3), CFrame = cf * CFrame.new(0, h / 2 + 0.4, 0), Color = theme.Tips, Material = Enum.Material.Plastic, CanCollide = false, Parent = logs })
+					tip.TopSurface = Enum.SurfaceType.Studs
+				end
+			else
+				Part({ Name = "Log", Shape = Enum.PartType.Cylinder, Size = Vector3.new(h, 1.9, 1.9), CFrame = CFrame.new(p) * CFrame.Angles(0, 0, math.rad(90)), Color = if i % 2 == 0 then WOOD else WOOD_DARK, Material = Enum.Material.Wood, Parent = logs })
+				-- sharpened tip
+				Part({ Name = "Tip", ClassName = "WedgePart", Size = Vector3.new(1.7, 1.4, 1.7), CFrame = CFrame.new(p + Vector3.new(0, h / 2 + 0.7, 0)) * CFrame.Angles(0, -a, 0), Color = WOOD_DARK, Material = Enum.Material.Wood, CanCollide = false, Parent = logs })
+			end
 		end
 	end
 	-- entrance gateposts with torches
@@ -151,6 +205,56 @@ local function buildCamp(parent: Instance, biome: string, def)
 	Part({ Name = "Flag", Size = Vector3.new(0.2, 4, 7), CFrame = CFrame.new(c + Vector3.new(10, 33.5, 10.5)), Color = accent, Material = Enum.Material.Fabric, Parent = m })
 	local beacon = Part({ Name = "Beacon", Shape = Enum.PartType.Ball, Size = Vector3.new(2.2, 2.2, 2.2), CFrame = CFrame.new(c + Vector3.new(10, 37, 7)), Color = ORANGE, Material = Enum.Material.Neon, Parent = m })
 	light(beacon, 30, 1.5, ORANGE)
+
+	if theme then
+		-- blocky pass: wood / planks / fabric / slate become studded Plastic in the theme's colours,
+		-- crates become gift boxes (Candy), ABC blocks (Toy) or snow-capped boxes (Ice)
+		local k = 0
+		for _, p in m:GetDescendants() do
+			if p:IsA("BasePart") then
+				local mat = p.Material
+				if mat == Enum.Material.Wood or mat == Enum.Material.WoodPlanks or mat == Enum.Material.Fabric or mat == Enum.Material.Slate then
+					p.Material = Enum.Material.Plastic
+					p.TopSurface = Enum.SurfaceType.Studs
+				end
+				-- blocks only: round logs, the fire pit and the beacon become blocks
+				if p:IsA("Part") and p.Shape ~= Enum.PartType.Block then
+					p.Shape = Enum.PartType.Block
+				end
+				-- the metal locker and trader terminal become painted blocks; dark bits take the theme's wood
+				if p.Name == "Locker" or (p.Name == "Body" and p.Parent and p.Parent.Name == "TraderTerminal") then
+					p.Material = Enum.Material.Plastic
+					p.TopSurface = Enum.SurfaceType.Studs
+					p.Color = if p.Name == "Locker" then theme.Crates[1] else theme.WoodDark
+				elseif mat == Enum.Material.Metal or mat == Enum.Material.DiamondPlate or mat == Enum.Material.CorrodedMetal then
+					-- no old grey metal in the fantasy camps (flag pole, armory terminal...)
+					p.Material = Enum.Material.Plastic
+					p.TopSurface = Enum.SurfaceType.Studs
+					p.Color = theme.WoodDark
+				elseif p.Name == "FirePit" then
+					p.Color = theme.Path
+				elseif p.Name == "Log" or p.Name == "LanternPole" then
+					p.Color = theme.WoodDark
+				end
+				if p.Name == "Canvas" then
+					k += 1
+					p.Color = theme.Canvas[k % 2 + 1]
+				elseif p.Name == "Crate" then
+					k += 1
+					p.Color = theme.Crates[k % #theme.Crates + 1]
+					p.Material = Enum.Material.Plastic
+					p.TopSurface = Enum.SurfaceType.Studs
+					local s = p.Size
+					Part({ Name = "Ribbon", Size = Vector3.new(s.X + 0.1, s.Y + 0.1, s.Z * 0.18), CFrame = p.CFrame, Color = theme.Ribbon, Material = Enum.Material.Plastic, CanCollide = false, Parent = m })
+					if biome ~= "Redstone" then
+						Part({ Name = "Ribbon", Size = Vector3.new(s.X * 0.18, s.Y + 0.1, s.Z + 0.1), CFrame = p.CFrame, Color = theme.Ribbon, Material = Enum.Material.Plastic, CanCollide = false, Parent = m })
+					end
+				elseif p.Name == "Flag" then
+					p.Color = theme.Canvas[2]
+				end
+			end
+		end
+	end
 
 	m.PrimaryPart = disc
 	m:SetAttribute("Biome", biome)

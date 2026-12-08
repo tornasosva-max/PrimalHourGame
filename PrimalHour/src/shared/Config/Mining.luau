@@ -50,7 +50,7 @@ Mining.Caves = {
 		Dinos = { { Id = "Grottosuchus", Weight = 45 }, { Id = "Gloomstalker", Weight = 55 } },
 	},
 	{
-		Id = "BonepitCaverns", Name = "BONEPIT CAVERNS", Biome = "TarPits", Mouth = Vector2.new(1000, 330), In = "E", Start = 95,
+		Id = "BonepitCaverns", Name = "GUMDROP CAVERNS", Biome = "TarPits", Mouth = Vector2.new(1000, 330), In = "E", Start = 95,
 		Cols = 12, Rows = 8, Seed = 4303, Tier = 3, Chambers = 3,
 		Ambient = Color3.fromRGB(150, 130, 110), Crystal = Color3.fromRGB(255, 200, 120),
 		Bands = {
@@ -61,7 +61,7 @@ Mining.Caves = {
 		Dinos = { { Id = "Tarclaw", Weight = 60 }, { Id = "CrystalbackGeodon", Weight = 40, MinDepth = 0.35 } },
 	},
 	{
-		Id = "RustVaults", Name = "RUST VAULTS", Biome = "Redstone", Mouth = Vector2.new(-1000, -460), In = "W", Start = 95,
+		Id = "RustVaults", Name = "TOY CHEST VAULTS", Biome = "Redstone", Mouth = Vector2.new(-1000, -460), In = "W", Start = 95,
 		Cols = 12, Rows = 8, Seed = 4404, Tier = 3, Chambers = 3,
 		Ambient = Color3.fromRGB(170, 120, 100), Crystal = Color3.fromRGB(255, 120, 90),
 		Bands = {
@@ -72,7 +72,7 @@ Mining.Caves = {
 		Dinos = { { Id = "Rubyhorn", Weight = 40 }, { Id = "Gloomstalker", Weight = 60 } },
 	},
 	{
-		Id = "GlowrootCaverns", Name = "GLOWROOT CAVERNS", Biome = "Mirelight", Mouth = Vector2.new(1000, -330), In = "E", Start = 95,
+		Id = "GlowrootCaverns", Name = "FROSTBITE CAVERNS", Biome = "Mirelight", Mouth = Vector2.new(1000, -330), In = "E", Start = 95,
 		Cols = 12, Rows = 8, Seed = 4505, Tier = 4, Chambers = 3,
 		Ambient = Color3.fromRGB(110, 160, 140), Crystal = Color3.fromRGB(150, 255, 200),
 		Bands = {

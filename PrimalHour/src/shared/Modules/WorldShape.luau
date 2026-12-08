@@ -413,7 +413,7 @@ local function computeCell(x: number, z: number): Cell
 		end
 		return { H = L + mound(x, z, 70, 71, 0.3, 3), Kind = "ground", Biome = biome }
 	elseif biome == "TarPits" then -- Candy: melted chocolate pits (slow you, like the old tar)
-		if noise(mx, mz, 70, 4) > 0.3 then
+		if noise(mx, mz, 70, 4) > 0.36 then -- (v122: fewer, smaller pits: it is a meadow of frosting)
 			return { H = L - 1, Kind = "tar", Biome = biome }
 		end
 		return { H = L + mound(x, z, 55, 72, 0.22, 3), Kind = "ground", Biome = biome }

@@ -112,7 +112,7 @@ end
 local function erupt(vent: BasePart)
 	local pos = vent.Position
 	-- The look (fire column, shockwave, smoke, light) is drawn by every client (CombatFx "Eruption").
-	Net.Get("ItemFx"):FireAllClients("Eruption", pos, { Radius = Cfg.MethaneRadius })
+	Net.Get("ItemFx"):FireAllClients("Eruption", pos, { Radius = Cfg.MethaneRadius, Soda = vent:GetAttribute("Soda") == true })
 	EffectsService.ShakeAt(pos, 0.45, 70)
 	for _, player in Players:GetPlayers() do
 		local character = player.Character
@@ -130,7 +130,7 @@ local function runVent(vent: BasePart)
 		task.wait(Cfg.MethaneInterval + math.random() * 4)
 		if anyPlayerNear(vent.Position, 160) then
 			-- warning hiss: a sickly green gas jet first, then the blast (drawn by CombatFx "VentHiss")
-			Net.Get("ItemFx"):FireAllClients("VentHiss", vent.Position, { Duration = 1.2 })
+			Net.Get("ItemFx"):FireAllClients("VentHiss", vent.Position, { Duration = 1.2, Soda = vent:GetAttribute("Soda") == true })
 			task.wait(1.2)
 			erupt(vent)
 		end

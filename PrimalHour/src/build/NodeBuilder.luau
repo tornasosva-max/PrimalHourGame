@@ -14,6 +14,7 @@ local WorldShape = require(ReplicatedStorage.Shared.Modules.WorldShape)
 local GroundFilter = require(ReplicatedStorage.Shared.Modules.GroundFilter)
 local VfxTextures = require(ReplicatedStorage.Shared.Config.VfxTextures)
 local Kit = require(script.Parent.Kit)
+local FantasyObjects = require(script.Parent.Voxel.FantasyObjects)
 local Part = Kit.Part
 
 local NodeBuilder = {}
@@ -103,9 +104,14 @@ function NodeBuilder.Amber(parent: Instance, ground: Vector3, rng: Random, i: nu
 	m:SetAttribute("Ground", ground)
 	local yaw = rng:NextNumber(0, math.pi * 2)
 	local origin = groundFrame(ground, yaw)
-
+	local rock
+	local theme = FantasyObjects.Theme(WorldShape.BiomeAt(ground.X, ground.Z))
+	if theme then
+		-- v122: the fantasy biomes get a block-built deposit (chocolate / toy blocks / snow)
+		rock = FantasyObjects.Amber(m, origin, rng, theme)
+	else
 	-- rocky outcrop: a split boulder with two smaller stones
-	local rock = Part({ Name = "Outcrop", Shape = Enum.PartType.Ball, Size = Vector3.new(8, 4.6, 7), CFrame = origin * CFrame.new(0, 0.6, 0) * CFrame.Angles(0, 0, 0.12), Color = Color3.fromRGB(96, 90, 84), Material = Enum.Material.Granite, Parent = m })
+	rock = Part({ Name = "Outcrop", Shape = Enum.PartType.Ball, Size = Vector3.new(8, 4.6, 7), CFrame = origin * CFrame.new(0, 0.6, 0) * CFrame.Angles(0, 0, 0.12), Color = Color3.fromRGB(96, 90, 84), Material = Enum.Material.Granite, Parent = m })
 	Part({ Name = "Stone", Shape = Enum.PartType.Ball, Size = Vector3.new(4.5, 3, 4), CFrame = origin * CFrame.new(3.6, 0.2, 2.2) * CFrame.Angles(0.3, 0.8, 0), Color = Color3.fromRGB(82, 78, 74), Material = Enum.Material.Granite, Parent = m })
 	Part({ Name = "Stone", Shape = Enum.PartType.Ball, Size = Vector3.new(3.4, 2.4, 3.2), CFrame = origin * CFrame.new(-3.4, 0.1, -2.4) * CFrame.Angles(0.2, 1.7, 0.1), Color = Color3.fromRGB(104, 98, 90), Material = Enum.Material.Granite, Parent = m })
 	-- dark cleft where the amber bursts out
@@ -142,6 +148,7 @@ function NodeBuilder.Amber(parent: Instance, ground: Vector3, rng: Random, i: nu
 		local s = rng:NextNumber(0.4, 0.8)
 		tag(Part({ Name = "AmberNugget", Shape = Enum.PartType.Ball, Size = Vector3.new(s, s * 0.8, s), CFrame = origin * CFrame.new(math.cos(a) * r, s * 0.3, math.sin(a) * r), Color = if rng:NextNumber() < 0.5 then AMBER else AMBER_DEEP, Material = Enum.Material.Glass, Transparency = 0.2, CanCollide = false, Parent = m }), "AmberCrystal")
 	end
+	end
 
 	-- light + sparkles you can spot from far away
 	local core = m:FindFirstChild("AmberCore") :: BasePart
@@ -168,9 +175,14 @@ function NodeBuilder.Fossil(parent: Instance, ground: Vector3, rng: Random, i: n
 	m:SetAttribute("Ground", ground)
 	local yaw = rng:NextNumber(0, math.pi * 2)
 	local o = groundFrame(ground, yaw)
-
+	local floor
+	local theme = FantasyObjects.Theme(WorldShape.BiomeAt(ground.X, ground.Z))
+	if theme then
+		-- v122: the fantasy biomes get a block-built dig (biscuit pit / sandbox / snow pit)
+		floor = FantasyObjects.Fossil(m, o, rng, theme)
+	else
 	-- the pit floor (primary part; stays when the fossil has been dug out)
-	local floor = Part({ Name = "PitFloor", Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.6, 11, 11), CFrame = o * CFrame.new(0, 0.12, 0) * CFrame.Angles(0, 0, math.rad(90)), Color = DIRT_DARK, Material = Enum.Material.Ground, Parent = m })
+	floor = Part({ Name = "PitFloor", Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.6, 11, 11), CFrame = o * CFrame.new(0, 0.12, 0) * CFrame.Angles(0, 0, math.rad(90)), Color = DIRT_DARK, Material = Enum.Material.Ground, Parent = m })
 	-- spoil heaps around the rim
 	for k = 1, 7 do
 		local a = k / 7 * math.pi * 2 + rng:NextNumber(-0.2, 0.2)
@@ -248,6 +260,7 @@ function NodeBuilder.Fossil(parent: Instance, ground: Vector3, rng: Random, i: n
 	l.Brightness = 0.4
 	l.Shadows = false
 	l.Parent = skull
+	end
 
 	m.PrimaryPart = floor
 	m:SetAttribute("NodeType", "Fossil")

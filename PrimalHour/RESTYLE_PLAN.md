@@ -14,8 +14,12 @@ Where they differ, the newer instruction wins (noted below).
   keeps invisible water + caves. Candy/Toy/Ice Age already have their GROUND (chocolate pits, toy-block
   towers, frozen lakes, palettes) but still the old Flora props, old names and no themed lighting yet.
   Fernwood: complete (Blender kit over the whole biome, ~3.7k props).
-- Next, one at a time: Riverbend -> Candy -> Toy -> Ice Age (renames, themed Look lighting, Blender kits,
-  themed dinos + animations) -> Magma -> Fracture -> Outpost remodel (bigger, keep every stand) ->
+- 2026-12-08 (v122): CANDY LAND / TOY BOX / ICE AGE reworked after owner feedback: renamed everywhere
+  (caves too), Candy really candy, no old parts left (FantasyObjects block nodes / nests / recorders,
+  camps all blocks, landmarks fixed), themed cave entrances lined with biome blocks, cave interiors in
+  themed colours (still smooth terrain), 18 themed dino models + animations (Gummy / Toy / Woolly).
+  Screenshots in `screenshots/v122`. WAITING for the owner's confirmation before moving on.
+- Next, one at a time: Riverbend -> Magma -> Fracture -> Outpost remodel (bigger, keep every stand) ->
   blocky caves (the cave mazes are still smooth terrain inside) -> dinos + goofy night bosses.
 - Part budget learned the hard way: decide shapes and colour patches on 8/16-stud grids (4-stud noise
   gave 142k ground blocks); keep dense detail along trails, open meadows elsewhere. StreamingEnabled is

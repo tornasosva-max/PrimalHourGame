@@ -62,6 +62,12 @@ type Anim = {
 	Dust: ParticleEmitter?,
 	DustAtt: Attachment?,
 	Accum: number,
+	-- v122 fantasy-biome themes: "Candy" (jelly bounce), "Toy" (wind-up waddle), "Ice" (heavy, shivers)
+	Theme: string?,
+	Breath: ParticleEmitter?,
+	NextBreath: number?,
+	ShiverAt: number?,
+	JellyAt: number?,
 }
 
 local anims: { [Model]: Anim } = {}
@@ -206,7 +212,32 @@ local function register(model: Instance)
 		Seed = math.random() * 100, LastLook = nil, YawRate = 0, VSpeed = 0, LookYaw = 0, LookPitch = 0,
 		LastHealth = model:GetAttribute("Health") or 0, HitAt = -10, HitSide = 1, LastStep = 0, Accum = 0,
 		StumbleAt = -10, LimpSide = if math.random() < 0.5 then -1 else 1,
+		Theme = model:GetAttribute("Theme"),
 	}
+	-- Woolly (Ice) dinos puff frosty breath from the snout every few seconds
+	local skull = model:FindFirstChild("Skull") :: BasePart?
+	if a.Theme == "Ice" and skull then
+		local size0 = model:GetAttribute("Size") or 4
+		local att = Instance.new("Attachment")
+		att.Name = "PH_Breath"
+		att.Position = Vector3.new(0, 0, -skull.Size.Z * 0.5)
+		att.Parent = skull
+		local e = Instance.new("ParticleEmitter")
+		e.Texture = T.Dust
+		e.Color = ColorSequence.new(Color3.fromRGB(236, 244, 252))
+		e.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.45), NumberSequenceKeypoint.new(1, 1) })
+		e.Size = NumberSequence.new(size0 * 0.05, size0 * 0.18)
+		e.Lifetime = NumberRange.new(0.8, 1.3)
+		e.Speed = NumberRange.new(size0 * 0.12, size0 * 0.25)
+		e.SpreadAngle = Vector2.new(18, 18)
+		e.EmissionDirection = Enum.NormalId.Front
+		e.Drag = 2.5
+		e.Rate = 0
+		e.LightInfluence = 0.6
+		e.Parent = att
+		a.Breath = e
+		a.NextBreath = os.clock() + math.random() * 3
+	end
 	-- dust puffs under big feet
 	local size = model:GetAttribute("Size") or 4
 	if size >= 10 and model:GetAttribute("Form") ~= "Flyer" then
@@ -438,10 +469,17 @@ local function animate(a: Anim, dt: number)
 	local run = math.clamp(a.Speed / math.max(size * 1.6, 8), 0, 1)
 	local moving = a.Speed > 0.8
 	local stride = math.clamp(a.Speed / math.max(size * 0.35, 1), 0, 3.5)
+	local theme = a.Theme
 	if not stunned then
-		a.Phase += dt * (1.6 + stride * 2.3) * (1 - sedation * 0.5)
+		-- woolly (Ice) dinos plod: a slower, heavier stride
+		a.Phase += dt * (1.6 + stride * 2.3) * (1 - sedation * 0.5) * (if theme == "Ice" then 0.8 else 1)
 	end
 	local s = math.sin(a.Phase)
+	if theme == "Toy" then
+		-- wind-up toys: the legs tick from pose to pose instead of swinging smoothly
+		local q = math.pi / 4
+		s = math.sin(math.floor(a.Phase / q + 0.5) * q)
+	end
 	local swing = math.clamp(a.Speed / (size * 1.1), 0, 1.0)
 	-- feet push back slower than they swing forward: a punchier stride
 	local function leg(sign: number, amp: number): CFrame
@@ -521,6 +559,29 @@ local function animate(a: Anim, dt: number)
 	local sway = math.sin(a.Phase) * swing * (if form == "Biped" then 0.06 else 0.03)
 	local pelvis = CFrame.new(0, bob + breathe * size * 0.5, push + hitK * size * 0.06)
 		* CFrame.Angles(lean + breathe + hitK * 0.1, attackYaw + hitK * 0.08 * a.HitSide, bank + sway + hitK * 0.12 * a.HitSide)
+	if theme and not (dead or asleep) then
+		if theme == "Candy" then
+			-- gummy: a springy hop in every stride, an idle bounce, and a jelly wobble that rings after hits
+			local hop = math.abs(math.sin(a.Phase)) * size * 0.05 * swing
+			local idleBounce = math.sin(clock * 2.6 + a.Seed) * size * 0.012 * (1 - run)
+			local jig = math.sin(clock * 11 + a.Seed) * (0.02 + 0.07 * math.min(hitK, 1.5)) * (0.5 + swing)
+			pelvis = pelvis * CFrame.new(0, hop + idleBounce, 0) * CFrame.Angles(jig * 0.5, 0, jig)
+		elseif theme == "Toy" then
+			-- wind-up waddle: rocks from side to side on each ticked step, leaning stiffly forward
+			local q = math.pi / 4
+			local stepPhase = math.floor(a.Phase / q + 0.5) * q
+			pelvis = pelvis * CFrame.Angles(-0.04 * swing, 0, math.sin(stepPhase) * 0.13 * (0.25 + swing))
+		elseif theme == "Ice" then
+			-- woolly and heavy: a slow lumbering roll, sits low, and shivers off the cold now and then
+			if not moving and (not a.ShiverAt or clock - a.ShiverAt > 9) and math.random() < dt * 0.15 then
+				a.ShiverAt = clock
+			end
+			local shiverK = if a.ShiverAt then math.clamp(1 - (clock - a.ShiverAt) / 0.9, 0, 1) else 0
+			pelvis = pelvis
+				* CFrame.new(0, -size * 0.015 * swing, 0)
+				* CFrame.Angles(0, 0, math.sin(a.Phase) * 0.05 * swing + math.sin(clock * 38) * 0.035 * shiverK)
+		end
+	end
 	if idleKind == "Shake" then
 		-- a wet-dog shake from nose to tail
 		local w = math.sin(idleSince * 24) * idleK
@@ -885,6 +946,18 @@ local function animate(a: Anim, dt: number)
 		local fold = if attacking then keys(attackSince, ATTACK_T, { 0, 0.4, -0.3, -0.2, 0 }) else 0
 		setT(a, "WingL", CFrame.Angles(0, fold, -flap))
 		setT(a, "WingR", CFrame.Angles(0, -fold, flap))
+	end
+
+	-- v122 themes: the Toy dinos' wind-up key turns (faster when they run); Woolly dinos breathe frost
+	if a.Motors.WindKey then
+		setT(a, "WindKey", CFrame.Angles(0, if dead then 0 else clock * (2 + run * 7), 0))
+	end
+	if a.Breath and not dead and clock >= (a.NextBreath or 0) then
+		a.NextBreath = clock + 2.4 + math.random() * 2
+		local cam = workspace.CurrentCamera
+		if cam and (cam.CFrame.Position - pos).Magnitude < 160 then
+			a.Breath:Emit(if roaring then 10 else 4)
+		end
 	end
 
 	-- impact slashes where big / boss / player dinos land a hit

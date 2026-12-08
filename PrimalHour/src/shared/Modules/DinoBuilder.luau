@@ -431,9 +431,15 @@ end
 
 -- Blocky restyle: a rigged Blender model at ReplicatedStorage.DinoModels.<Species> (made at edit
 -- time by Build/Voxel/DinoRig) replaces the procedural build. Same rig names, zones and attributes.
-local function fromTemplate(species: string, def: any, s: number): Model?
+-- v122: a theme ("Candy" / "Toy" / "Ice") picks DinoModels.<Theme>_<Species> first (the fantasy
+-- biomes' Gummy / Toy / Woolly dinos); the model keeps Species = the real species and gets Theme.
+local function fromTemplate(species: string, def: any, s: number, theme: string?): Model?
 	local folder = game:GetService("ReplicatedStorage"):FindFirstChild("DinoModels")
-	local template = folder and folder:FindFirstChild(species)
+	local template = folder and theme and folder:FindFirstChild(theme .. "_" .. species)
+	if not (template and template:IsA("Model")) then
+		theme = nil
+		template = folder and folder:FindFirstChild(species)
+	end
 	if not (template and template:IsA("Model")) then
 		return nil
 	end
@@ -448,15 +454,34 @@ local function fromTemplate(species: string, def: any, s: number): Model?
 	model:SetAttribute("Size", s)
 	model:SetAttribute("Form", def.Form)
 	model:SetAttribute("HipHeight", (template:GetAttribute("HipHeight") or base * 0.6) * f)
+	model:SetAttribute("Theme", theme)
+	-- flyers: thin wings are hard to hit, so they get the same generous hitbox as the procedural build
+	if def.Form == "Flyer" and not model:FindFirstChild("Hitbox") then
+		local pelvis = model:FindFirstChild("Pelvis") :: BasePart?
+		if pelvis then
+			local hb = Instance.new("Part")
+			hb.Name = "Hitbox"
+			hb.Transparency = 1
+			hb.Size = Vector3.new(s * 1.5, s * 0.45, s * 0.9)
+			hb.CFrame = pelvis.CFrame
+			hb.CanCollide = false
+			hb.CanTouch = false
+			hb.CanQuery = true
+			hb.Massless = true
+			hb:SetAttribute("Zone", "Body")
+			hb.Parent = model
+			weld(pelvis, hb)
+		end
+	end
 	return model
 end
 
--- Builds the dino model. Size override (e.g. Beastmaster pets) is optional.
-function DinoBuilder.Build(species: string, sizeOverride: number?): Model
+-- Builds the dino model. Size override (e.g. Beastmaster pets) is optional; theme picks a themed model.
+function DinoBuilder.Build(species: string, sizeOverride: number?, theme: string?): Model
 	local def = Dinos.List[species]
 	assert(def, "Unknown species " .. tostring(species))
 	local s = (sizeOverride or def.Size)
-	local templated = fromTemplate(species, def, s)
+	local templated = fromTemplate(species, def, s, theme)
 	if templated then
 		return templated
 	end
