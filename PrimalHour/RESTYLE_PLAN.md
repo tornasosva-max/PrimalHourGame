@@ -5,7 +5,15 @@ Section A is the owner's decisions from chat; section B is the owner's style-gui
 Where they differ, the newer instruction wins (noted below).
 
 ## Status
-- Waiting for the owner's reference images (stud style, blocky dinos, biome themes) before building.
+- 2026-12-08: TEST AREA BUILT, waiting for the owner's OK before going biome by biome.
+  `workspace.RestyleTest` (160x160 piece of Fernwood at x -1900, away from the live map): stud grass with
+  calm colour patches, dirt path, stream with a stepped waterfall, tiered cliff, stone stairs, arched
+  wooden bridge, 29-prop Blender kit (trees, giant hero tree, ferns, rocks, logs, nest, bones...), and a
+  herd of 3 Blender Parasaurolophus (blocky template, plays in-game with the normal animator).
+  Built by `ServerStorage.Build.Voxel.TestArea`. The live map is not touched yet.
+- Known to fix before/while doing the real biomes: cliff tiers too even; Glass water looks pale white
+  from above; part count (test area ~1,500 blocks + 300 props) is too dense to copy across the whole
+  2400x2400 map -> bigger ground merges, dense detail only near paths/landmarks.
 - Workflow: ONE small test area first (a piece of one biome + one dino), screenshots, owner approves,
   then biome by biome. After the map, the owner reviews flaws; a separate prompt for guns etc. comes later.
 - The owner gave full permission to do the whole restyle without asking at each step.
@@ -43,8 +51,9 @@ Players said the game is too realistic/complex for the Roblox audience. New targ
 - Studs on EVERYTHING: map, dinos, night bosses, weapons, armour (top-facing surfaces).
 - Owner first said built-in Roblox studs, then said make OUR OWN studs matching their reference videos.
   The style prompt says "SurfaceType Studs if it renders properly, otherwise a tiled stud Texture".
-  -> Settle the exact stud look from the references. (Built-in Studs only render on Plastic, not on
-  wedges or MeshParts; a tiled Texture works on anything.)
+  -> SETTLED (test area): ground/cliff blocks are Plastic Parts with built-in SurfaceType.Studs on top;
+  Blender models (props, dinos) get REAL modelled studs (low hexagonal bumps, r 0.27, h 0.11) on every
+  exposed upward face with whole-number size, so both read as the same classic stud.
 
 ### Biomes
 | Old biome | New | Notes |
@@ -79,6 +88,21 @@ Players said the game is too realistic/complex for the Roblox audience. New targ
   Studio -> Assistant Settings -> MCP Permissions). Upload with the Studio MCP `open_cloud_invoke`
   (asset:read + asset:write are granted, no API key needed), insert, then fix scale/rotation/colours/anchoring.
 - Uploads are permanent assets on the owner's account: one upload per finished model, no re-upload spam.
+- Proven details (2026-12-08):
+  - Model in ROBLOX axes in Blender (1 unit = 1 stud; Blender (x, y, z) = Roblox (x, -z, y)), export glTF
+    with +Y up. Scripts: `tools/blender/voxel_kit.py` (boxes, face culling, studs, export),
+    `fernwood_kit.py` (props), `dino_kit.py` (dinos + rig json).
+  - Colours: a FLOAT_COLOR vertex layer holding the sRGB values you want; in Roblox set MeshPart.Color
+    to white (vertex colour x Color). Byte colours come out far too dark.
+  - The importer centres each MeshPart on its bounding box; the exported json manifest holds the
+    centres. `tools/blender/manifest_to_luau.py` / `rig_to_luau.py` turn it into
+    `src/build/Voxel/Kits/<Kit>.luau` / `Voxel/Rigs/<Species>.luau`.
+  - Props: `Voxel/PropKit.Install` -> `ServerStorage.PropKits.<Kit>`, `PropKit.Place` to put one down.
+    Dinos: `Voxel/DinoRig.Rig(species, InsertService:LoadAsset(id))` -> `ReplicatedStorage.DinoModels`,
+    and `DinoBuilder.Build` clones that template (falls back to the old procedural dino when none).
+  - Asset ids: Fernwood kit 137241538780005, Parasaurolophus 88650648979536.
+  - Spawn a dino in a playtest: from the Client, fire the Studio debug remote
+    (`Net.Get("DebugCommand")`) with "SpawnDino" (the command bar can't reach the live DinoService).
 
 ## B. Owner's style-guide prompt (verbatim)
 

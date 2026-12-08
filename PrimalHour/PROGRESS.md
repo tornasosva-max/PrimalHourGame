@@ -1102,3 +1102,28 @@ Measured on a Galaxy A06 (705x338 usable). Everything below only changes on phon
 - Tested at Level21 with frozen-frame screenshots: eruption fire column, supply-drop dust ring, ash
   cloud, fire/toxic boss pools, boss blast, fire breath cone, acid spit, ore + amber shatter, heal
   zone, inferno ring, campfire, torch. No script errors on boot. Not yet checked on a real phone.
+
+## v120 - Blocky restyle: Blender pipeline + first test area (waiting for owner approval)
+- Plan + every owner decision for the restyle: `PrimalHour/RESTYLE_PLAN.md` (read it before restyle work).
+- **Blender -> Roblox pipeline** (no API key; Studio MCP `open_cloud_invoke` uploads .glb from
+  `PrimalHour/exports`): `tools/blender/voxel_kit.py` (box builder with hidden-face culling, real
+  hexagonal studs on exposed top faces, float vertex colours, glTF export + bbox manifest),
+  `fernwood_kit.py`, `dino_kit.py`, `manifest_to_luau.py`, `rig_to_luau.py`. Vertex colours must be a
+  FLOAT_COLOR layer of sRGB values and the MeshPart.Color white, or they come out nearly black.
+- **src/build/Voxel/**: `VoxelKit` (stud blocks, greedy merge, noise helpers), `PropKit` (installs an
+  imported kit into `ServerStorage.PropKits.<Kit>`, places props, adds trunk colliders), `DinoRig`
+  (imported dino -> rigged template in `ReplicatedStorage.DinoModels`), `Kits/Fernwood` and
+  `Rigs/Parasaurolophus` (generated data), `TestArea` (the test piece of Fernwood).
+- **DinoBuilder.Build** now clones `ReplicatedStorage.DinoModels.<Species>` when it exists (scaled to
+  the dino's size, same motor names/Zone attributes so DinoClient animates it as before); otherwise
+  the old procedural build.
+- **Test area** `workspace.RestyleTest` at x -1900 (off the live map): flat stud grass with calm patches,
+  path, stream + stepped waterfall, tiered cliff, stairs, arched bridge, 29 Blender props, glowing
+  mushrooms, a herd of 3 blocky Parasaurolophus. Checked by day and night (lighting untouched) and in a
+  playtest (spawned dino animates and dies correctly, no errors).
+- Assets: Fernwood kit 137241538780005, Parasaurolophus 88650648979536.
+- Heads-up: when this session resumed, every synced script and the dino template were missing from
+  the place (cause unknown). Re-synced from the repo (188 scripts) and re-rigged from the asset.
+  If scripts ever go missing again, just run the sync.
+- To fix next: cliff tiers too even, pale Glass water from above, and the density (~1,500 blocks +
+  300 props for 160x160) must be thinned out for the full map.

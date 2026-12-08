@@ -429,11 +429,37 @@ end
 
 -- Public -------------------------------------------------------------------------------------------
 
+-- Blocky restyle: a rigged Blender model at ReplicatedStorage.DinoModels.<Species> (made at edit
+-- time by Build/Voxel/DinoRig) replaces the procedural build. Same rig names, zones and attributes.
+local function fromTemplate(species: string, def: any, s: number): Model?
+	local folder = game:GetService("ReplicatedStorage"):FindFirstChild("DinoModels")
+	local template = folder and folder:FindFirstChild(species)
+	if not (template and template:IsA("Model")) then
+		return nil
+	end
+	local model = template:Clone()
+	local base = template:GetAttribute("Size") or def.Size
+	local f = s / base
+	if math.abs(f - 1) > 1e-3 then
+		model:ScaleTo(f)
+	end
+	model.Name = species
+	model:SetAttribute("Species", species)
+	model:SetAttribute("Size", s)
+	model:SetAttribute("Form", def.Form)
+	model:SetAttribute("HipHeight", (template:GetAttribute("HipHeight") or base * 0.6) * f)
+	return model
+end
+
 -- Builds the dino model. Size override (e.g. Beastmaster pets) is optional.
 function DinoBuilder.Build(species: string, sizeOverride: number?): Model
 	local def = Dinos.List[species]
 	assert(def, "Unknown species " .. tostring(species))
 	local s = (sizeOverride or def.Size)
+	local templated = fromTemplate(species, def, s)
+	if templated then
+		return templated
+	end
 	local model = Instance.new("Model")
 	model.Name = species
 	local root = Instance.new("Part")

@@ -1,0 +1,272 @@
+{
+ "Species": "Parasaurolophus",
+ "Form": "Biped",
+ "Size": 9,
+ "HipHeight": 8.0,
+ "Pieces": {
+  "Body": {
+   "Parent": "Pelvis",
+   "Motor": null,
+   "Zone": "Body"
+  },
+  "Belly": {
+   "Parent": "Body",
+   "Motor": null,
+   "Zone": "Belly"
+  },
+  "NeckPart": {
+   "Parent": "Pelvis",
+   "Motor": "Neck",
+   "Pivot": [
+    0,
+    1.6,
+    -4.6
+   ],
+   "Zone": "Body"
+  },
+  "Skull": {
+   "Parent": "NeckPart",
+   "Motor": "Head",
+   "Pivot": [
+    0,
+    5.8,
+    -6.6
+   ],
+   "Zone": "Head"
+  },
+  "Crest": {
+   "Parent": "Skull",
+   "Motor": null,
+   "Zone": "Crest"
+  },
+  "Jaw": {
+   "Parent": "Skull",
+   "Motor": "Jaw",
+   "Pivot": [
+    0,
+    5.9,
+    -7.6
+   ],
+   "Zone": "Head"
+  },
+  "Tail1": {
+   "Parent": "Pelvis",
+   "Motor": "Tail1",
+   "Pivot": [
+    0,
+    1.0,
+    4.6
+   ],
+   "Zone": "Tail"
+  },
+  "Tail2": {
+   "Parent": "Tail1",
+   "Motor": "Tail2",
+   "Pivot": [
+    0,
+    0.7,
+    8.6
+   ],
+   "Zone": "Tail"
+  },
+  "Tail3": {
+   "Parent": "Tail2",
+   "Motor": "Tail3",
+   "Pivot": [
+    0,
+    0.4,
+    12.6
+   ],
+   "Zone": "Tail"
+  },
+  "LegL": {
+   "Parent": "Pelvis",
+   "Motor": "LegL",
+   "Pivot": [
+    -2.0,
+    -1.0,
+    1.6
+   ],
+   "Zone": "Body"
+  },
+  "LegR": {
+   "Parent": "Pelvis",
+   "Motor": "LegR",
+   "Pivot": [
+    2.0,
+    -1.0,
+    1.6
+   ],
+   "Zone": "Body"
+  },
+  "ArmL": {
+   "Parent": "Pelvis",
+   "Motor": "ArmL",
+   "Pivot": [
+    -2.3,
+    -0.7,
+    -3.4
+   ],
+   "Zone": "Body"
+  },
+  "ArmR": {
+   "Parent": "Pelvis",
+   "Motor": "ArmR",
+   "Pivot": [
+    2.3,
+    -0.7,
+    -3.4
+   ],
+   "Zone": "Body"
+  }
+ },
+ "Tris": {
+  "Body": 442,
+  "Belly": 22,
+  "NeckPart": 160,
+  "Skull": 216,
+  "Crest": 120,
+  "Jaw": 34,
+  "Tail1": 172,
+  "Tail2": 226,
+  "Tail3": 110,
+  "LegL": 234,
+  "LegR": 234,
+  "ArmL": 104,
+  "ArmR": 104
+ },
+ "Centres": {
+  "Body": [
+   0.0,
+   0.805,
+   0.0
+  ],
+  "Belly": [
+   0.0,
+   -2.5,
+   -0.1
+  ],
+  "NeckPart": [
+   0.0,
+   3.405,
+   -5.575
+  ],
+  "Skull": [
+   0.0,
+   7.355,
+   -9.65
+  ],
+  "Crest": [
+   0.0,
+   9.805,
+   -5.6
+  ],
+  "Jaw": [
+   0.0,
+   5.575,
+   -10.2
+  ],
+  "Tail1": [
+   0.0,
+   0.855,
+   6.5
+  ],
+  "Tail2": [
+   0.0,
+   0.905,
+   10.5
+  ],
+  "Tail3": [
+   0.0,
+   0.655,
+   15.1
+  ],
+  "LegL": [
+   -2.05,
+   -4.045,
+   0.925
+  ],
+  "LegR": [
+   2.05,
+   -4.045,
+   0.925
+  ],
+  "ArmL": [
+   -2.4,
+   -2.245,
+   -4.2
+  ],
+  "ArmR": [
+   2.4,
+   -2.245,
+   -4.2
+  ]
+ },
+ "Sizes": {
+  "Body": [
+   5.2,
+   5.61,
+   10.0
+  ],
+  "Belly": [
+   3.8,
+   1.0,
+   7.0
+  ],
+  "NeckPart": [
+   2.6,
+   5.61,
+   3.55
+  ],
+  "Skull": [
+   3.8,
+   3.51,
+   6.9
+  ],
+  "Crest": [
+   1.44,
+   2.81,
+   6.0
+  ],
+  "Jaw": [
+   2.5,
+   0.95,
+   5.2
+  ],
+  "Tail1": [
+   3.1,
+   3.71,
+   4.2
+  ],
+  "Tail2": [
+   2.4,
+   2.61,
+   4.2
+  ],
+  "Tail3": [
+   1.7,
+   1.71,
+   5.4
+  ],
+  "LegL": [
+   2.3,
+   7.91,
+   4.95
+  ],
+  "LegR": [
+   2.3,
+   7.91,
+   4.95
+  ],
+  "ArmL": [
+   0.9,
+   3.91,
+   2.4
+  ],
+  "ArmR": [
+   0.9,
+   3.91,
+   2.4
+  ]
+ }
+}
