@@ -559,9 +559,11 @@ groundParams.IgnoreWater = false
 -- The terrain / world surface under pos: (position, normal, material) or nil.
 function Vfx.Ground(pos: Vector3, depth: number?): (Vector3?, Vector3?, Enum.Material?)
 	local list: { Instance } = { workspace.Terrain }
-	local world = workspace:FindFirstChild("World")
-	if world then
-		table.insert(list, world)
+	for _, name in { "World", "Landscape" } do
+		local f = workspace:FindFirstChild(name)
+		if f then
+			table.insert(list, f)
+		end
 	end
 	groundParams.FilterDescendantsInstances = list
 	local r = workspace:Raycast(pos + Vector3.new(0, 3, 0), Vector3.new(0, -((depth or 12) + 3), 0), groundParams)

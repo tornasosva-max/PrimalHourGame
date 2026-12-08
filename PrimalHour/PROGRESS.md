@@ -1127,3 +1127,38 @@ Measured on a Galaxy A06 (705x338 usable). Everything below only changes on phon
   If scripts ever go missing again, just run the sync.
 - To fix next: cliff tiers too even, pale Glass water from above, and the density (~1,500 blocks +
   300 props for 160x160) must be thinned out for the full map.
+## v121 - Blocky restyle: the whole valley is stud blocks + Fernwood done
+- **New ground** (`src/build/Voxel/Ground.luau`): the smooth terrain is gone. The valley is Plastic stud
+  blocks in `workspace.Landscape` (100 chunk folders), built from `WorldShape` (now a 4-stud cell grid
+  with whole-stud heights: `WorldShape.CellAt(x, z)` -> {H, Kind, Biome, Water, Edge, Tier}).
+  Caps 2 studs thick, cliff faces ("skirts") in colour bands, greedy-merged. ~46k blocks (first try was
+  142k; walls are now decided on a 16-stud grid and capped at 10 terraces, features on 8/16-stud grids,
+  colour patches on 16-stud grids).
+- Every biome is mostly flat at its own level (`WorldShape.Level`), separated by **water channels** along
+  the biome borders, with a low ledge + 1-stud steps out of the water. Valley walls = 12-stud terraces,
+  cave spurs behind each mine mouth, flat pads under the outpost, camps, landmarks and cave mouths.
+- Terrain now only holds INVISIBLE water (swimming, fishing, airboat) + the cave mazes. The water you
+  see is see-through slabs at SeaLevel 18; waterfalls where a channel meets a wall.
+- Biome features: Magma lava = Neon blocks (lake + rivers), Candy (TarPits) = melted chocolate pits that
+  slow you (WorldShape.IsTar), Toy (Redstone) = towers of 16x16 toy blocks (one muted colour each, two
+  shades), Ice Age (Mirelight) = walkable frozen lakes, Riverbend = reedy ponds.
+- **Bridges** (`Voxel/Network.luau` finds them, `Voxel/Bridges.luau` builds them): 12 bridges (10 over
+  biome borders, 2 over the river), styled like the biome you walk INTO: wood, candy-cane, toy brick,
+  ice (icicles), basalt (lava lanterns). They are in `Landscape.Bridges` so ground raycasts see them.
+  Network also lays the **dirt trails** (per-biome tree over camp, landmarks, cave mouth, bridge ends,
+  outpost gate) that the ground paints and the props keep clear of.
+- **Fernwood is finished**: `Voxel/Scatter.luau` places the Blender kit over the whole biome (~3.7k
+  props: groves + open meadows, 2 giant hero trees, ferns/grass/flowers denser along trails, boulders at
+  cliff feet and banks, glowing mushrooms at the wall foot). Old Fernwood Flora removed (~20k parts ->
+  4.2k). The other biomes still have their old Flora until their own passes.
+- Gameplay hooks: `GroundFilter` (Terrain + Landscape) for dinos, items, supply drops, ultimates, VFX,
+  cargo, sky course; lava hazard = Neon floor + WorldShape.IsLava; chocolate slow = SmoothPlastic +
+  IsTar; footstep sounds pick grass/snow/basalt by cell; resource nodes stand upright on blocks;
+  Kit.Buildable rejects water/lava/chocolate/ice/walls.
+- Build order (Edit mode): `TerrainBuilder.BuildAsync()` -> `Voxel.Ground.BuildAsync()` ->
+  `Voxel.Bridges.Build()` -> `WorldBuilder.BuildAsync()` (~3 min total).
+- Checked: screenshots of Fernwood, every bridge style, a cave mouth, Magma, Toy; playtest: spawn at the
+  outpost, walking on blocks, river swimming, lava damage, chocolate slow (7.7 speed), dinos standing on
+  the ground, no script errors. Not checked yet: vehicles on the new water, every cave from inside.
+- Next passes (one biome at a time): Riverbend, Candy, Toy, Ice Age (themed lighting + kits + dinos),
+  Magma, Fracture, the Outpost remodel, blocky caves.

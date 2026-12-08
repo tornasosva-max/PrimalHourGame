@@ -1,0 +1,343 @@
+-- Ground (edit time): builds the blocky valley floor from Shared.Modules.WorldShape into
+-- workspace.Landscape (Plastic blocks with classic studs on top; see PrimalHour/RESTYLE_PLAN.md).
+--   require(game.ServerStorage.Build.Voxel.Ground).BuildAsync()
+--
+-- Per 64x64-cell chunk (256 studs):
+--   caps    the top 2 studs of every cell, greedy-merged by height + colour
+--   skirts  cliff faces: from the lowest neighbour up to under the cap (no hidden volume is built);
+--           tall faces are split into bands (walls every 12 studs, toy towers every 8) so the walls
+--           read as rock strata and the toy towers as stacked blocks
+--   water   see-through slabs at SeaLevel (no collision / queries: the invisible Terrain water
+--           underneath does swimming, fishing and the airboat), waterfalls where a channel meets a wall
+-- Cave mazes stay Terrain for now (CaveBuilder.Carve); skirts never reach down into a cave
+-- (CaveBuilder.CutAt), so every mine entrance stays open.
+
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local WS = require(ReplicatedStorage.Shared.Modules.WorldShape)
+local VoxelKit = require(script.Parent.VoxelKit)
+local Palettes = require(script.Parent.Palettes)
+local Network = require(script.Parent.Network)
+local CaveBuilder = require(script.Parent.Parent.CaveBuilder)
+local Mining = require(ReplicatedStorage.Shared.Config.Mining)
+
+local K = VoxelKit
+local Ground = {}
+
+local CELL = WS.Cell
+local CHUNK = 64
+local LIMIT = 1264 -- a little past the valley walls
+local I0 = -LIMIT // CELL
+local NCHUNK = math.ceil((2 * LIMIT / CELL) / CHUNK)
+local SEA = WS.SeaLevel
+local CAP = 2
+
+local function bandSize(c): number
+	if c.Biome == "Redstone" then
+		return WS.ToyTier
+	end
+	return WS.WallTier
+end
+
+-- cave prefilter: only columns near a cave ask CaveBuilder.CutAt (it is not cheap)
+local caveZones = {}
+for _, cave in Mining.Caves do
+	table.insert(caveZones, { P = Vector2.new(cave.Mouth.X, cave.Mouth.Y), R = cave.Start + cave.Depth + cave.HalfW + 60 })
+end
+local function nearCave(x: number, z: number): boolean
+	for _, zn in caveZones do
+		if (Vector2.new(x, z) - zn.P).Magnitude < zn.R then
+			return true
+		end
+	end
+	return false
+end
+
+-- Top colour + surface style of a cell
+-- colour patches are decided on coarse grids so the caps merge into big blocks (part count!)
+local function macro(v: number, size: number): number
+	return (math.floor(v / size) + 0.5) * size
+end
+
+-- Toy towers: one muted toy colour per tower (decided in big patches, so a tower is one colour),
+-- its stacked blocks alternating two shades of it.
+local function toyColour(x: number, z: number, block: number): Color3
+	local rock = Palettes.Biomes.Redstone.Rock
+	local base = rock[K.ClusterIndex(#rock, macro(x, 16), macro(z, 16), 80, 21)]
+	return if block % 2 == 0 then base else K.Shade(base, 0.86)
+end
+
+local function capLook(c, x: number, z: number, _i: number, _j: number): (Color3, string)
+	local pal = Palettes.Of(c.Biome)
+	local kind = c.Kind
+	local m16x, m16z = macro(x, 16), macro(z, 16)
+	if kind == "water" then
+		return pal.Bed[K.ClusterIndex(#pal.Bed, m16x, m16z, 40, 3)], "plastic"
+	elseif kind == "lava" then
+		local sp = pal.Special or Palettes.Biomes.Cinder.Special
+		return sp[K.ClusterIndex(#sp, macro(x, 8), macro(z, 8), 24, 4)], "neon"
+	elseif kind == "tar" or kind == "ice" then
+		local sp = pal.Special or pal.Bed
+		return sp[K.ClusterIndex(#sp, m16x, m16z, 48, 5)], "smooth"
+	elseif kind == "wall" then
+		return pal.WallTop[((c.Tier or 1) - 1) % #pal.WallTop + 1], "plastic" -- one shade per terrace
+	elseif kind == "bank" then
+		return pal.Bank[K.ClusterIndex(#pal.Bank, macro(x, 8), macro(z, 8), 40, 6)], "plastic"
+	end
+	-- ground / pad
+	if c.Biome == "Redstone" and c.Tier then
+		return toyColour(x, z, c.Tier - 1), "plastic" -- toy tower top: its top block's colour
+	end
+	if c.Biome == "Cinder" and c.Edge == 0 and pal.Rim then
+		return pal.Rim, "plastic"
+	end
+	if c.Kind ~= "pad" or c.Biome ~= "Outpost" then
+		if Network.PathDist(x, z) < 4 then
+			return pal.Path[K.ClusterIndex(#pal.Path, m16x, m16z, 40, 5)], "plastic"
+		end
+	end
+	-- calm blotches on a 16-stud grid
+	return pal.Top[K.ClusterIndex(#pal.Top, m16x, m16z, 70, 11)], "plastic"
+end
+
+local function rockColour(c, y: number, x: number, z: number): Color3
+	local pal = Palettes.Of(c.Biome)
+	local L = WS.Level[c.Biome] or 22
+	local band = math.floor((y - L) / bandSize(c))
+	if c.Biome == "Redstone" then
+		if c.Kind == "wall" then
+			return pal.WallRock[band % #pal.WallRock + 1]
+		elseif c.Tier then
+			return toyColour(x, z, band)
+		end
+		return pal.Under
+	end
+	return pal.Rock[(band * 3) % #pal.Rock + 1] -- (x3: neighbouring strata never share a shade)
+end
+
+local function buildChunk(ci: number, cj: number, parent: Instance): number
+	local kit = VoxelKit.new(parent, ci * 31 + cj)
+	local i0, j0 = I0 + ci * CHUNK, I0 + cj * CHUNK
+	-- cells with a 1-cell ring around the chunk
+	local cells = table.create(CHUNK + 2)
+	for b = 0, CHUNK + 1 do
+		local row = table.create(CHUNK + 2)
+		for a = 0, CHUNK + 1 do
+			row[a] = WS.CellAt((i0 - 1 + a + 0.5) * CELL, (j0 - 1 + b + 0.5) * CELL)
+		end
+		cells[b] = row
+	end
+	local function at(a: number, b: number)
+		return cells[b][a]
+	end
+	local x0, z0 = (i0) * CELL, (j0) * CELL
+	local function wx(a: number): number
+		return x0 + (a - 1) * CELL
+	end
+	local function wz(b: number): number
+		return z0 + (b - 1) * CELL
+	end
+
+	-- per-cell look, skirt range and cave cut
+	local looks, styles, lows = {}, {}, {}
+	for b = 1, CHUNK do
+		looks[b], styles[b], lows[b] = {}, {}, {}
+		for a = 1, CHUNK do
+			local c = at(a, b)
+			local x, z = wx(a) + CELL / 2, wz(b) + CELL / 2
+			local col, style = capLook(c, x, z, i0 + a - 1, j0 + b - 1)
+			looks[b][a], styles[b][a] = col, style
+			local low = math.min(at(a + 1, b).H, at(a - 1, b).H, at(a, b + 1).H, at(a, b - 1).H)
+			if low < c.H - CAP then
+				local bottom = low - 1
+				if nearCave(x, z) then
+					local cut = CaveBuilder.CutAt(x, z)
+					if cut then
+						bottom = math.max(bottom, cut)
+					end
+				end
+				if bottom < c.H - CAP then
+					lows[b][a] = bottom
+				end
+			end
+		end
+	end
+
+	-- 1. caps
+	for _, r in K.Greedy(CHUNK, CHUNK, function(a, b)
+		return `{at(a, b).H}|{styles[b][a]}|{looks[b][a]:ToHex()}`
+	end) do
+		local a, b, w, d = r[1], r[2], r[3], r[4]
+		local c = at(a, b)
+		local style = styles[b][a]
+		local opts: any = nil
+		if style == "neon" then
+			opts = { studs = false, mat = Enum.Material.Neon, name = "Lava" }
+		elseif style == "smooth" then
+			opts = { studs = false, mat = Enum.Material.SmoothPlastic, name = if c.Kind == "tar" then "Chocolate" else "Ice" }
+		else
+			opts = { name = "Ground" }
+		end
+		local p = kit:Box(wx(a), c.H - CAP, wz(b), wx(a) + w * CELL, c.H, wz(b) + d * CELL, looks[b][a], opts)
+		p.CanTouch = false
+	end
+
+	-- 2. skirts (cliff faces), split into colour bands
+	local pieces = {} -- [b][a] = { {y0, y1, colourHex, colour} }
+	for b = 1, CHUNK do
+		pieces[b] = {}
+		for a = 1, CHUNK do
+			local bottom = lows[b][a]
+			if bottom then
+				local c = at(a, b)
+				local top = c.H - CAP
+				local list = {}
+				local lowCell = math.min(at(a + 1, b).H, at(a - 1, b).H, at(a, b + 1).H, at(a, b - 1).H)
+				local waterBelow = lowCell <= WS.BedLevel + 0.5
+				if waterBelow and c.Kind ~= "wall" then
+					local col = K.Shade(Palettes.Of(c.Biome).Bank[1], 0.82)
+					table.insert(list, { bottom, top, col })
+				elseif c.H - lowCell >= 5 or c.Kind == "wall" then
+					-- dirt / sponge / snow band right under the top, then strata
+					local pal = Palettes.Of(c.Biome)
+					local under = if c.Biome == "Redstone" then nil else pal.Under
+					local y = top
+					if under and top - 1 > bottom then
+						table.insert(list, { top - 1, top, under })
+						y = top - 1
+					end
+					local band = bandSize(c)
+					local L = WS.Level[c.Biome] or 22
+					while y > bottom do
+						local bandFloor = L + math.floor((y - 0.001 - L) / band) * band
+						local y0 = math.max(bottom, bandFloor)
+						table.insert(list, { y0, y, rockColour(c, y0 + 0.01, wx(a) + CELL / 2, wz(b) + CELL / 2) })
+						y = y0
+					end
+				else
+					table.insert(list, { bottom, top, Palettes.Of(c.Biome).Under })
+				end
+				pieces[b][a] = list
+			end
+		end
+	end
+	-- merge pieces with the same (y0, y1, colour) into rectangles: bucket the cells per key in one
+	-- pass, then greedy-merge each key inside its own bounding box
+	local buckets = {}
+	for b = 1, CHUNK do
+		for a = 1, CHUNK do
+			for _, pc in pieces[b][a] or {} do
+				local key = `{pc[1]}|{pc[2]}|{pc[3]:ToHex()}`
+				local bk = buckets[key]
+				if not bk then
+					bk = { Piece = pc, Cells = {}, A0 = a, A1 = a, B0 = b, B1 = b }
+					buckets[key] = bk
+				end
+				bk.Cells[(b - 1) * CHUNK + a] = true
+				bk.A0, bk.A1 = math.min(bk.A0, a), math.max(bk.A1, a)
+				bk.B0, bk.B1 = math.min(bk.B0, b), math.max(bk.B1, b)
+			end
+		end
+	end
+	for _, bk in buckets do
+		local pc = bk.Piece
+		local wa, wb = bk.A1 - bk.A0 + 1, bk.B1 - bk.B0 + 1
+		for _, r in K.Greedy(wa, wb, function(i, j)
+			return if bk.Cells[(bk.B0 + j - 2) * CHUNK + bk.A0 + i - 1] then 1 else nil
+		end) do
+			local a, b, w, d = bk.A0 + r[1] - 1, bk.B0 + r[2] - 1, r[3], r[4]
+			local p = kit:Box(wx(a), pc[1], wz(b), wx(a) + w * CELL, pc[2], wz(b) + d * CELL, pc[3], { studs = false, name = "Cliff" })
+			p.CanTouch = false
+		end
+	end
+
+	-- 3. water surfaces (deep in the middle, lighter at the edges)
+	for _, r in K.Greedy(CHUNK, CHUNK, function(a, b)
+		local c = at(a, b)
+		if c.Kind ~= "water" then
+			return nil
+		end
+		for _, o in { { 1, 0 }, { -1, 0 }, { 0, 1 }, { 0, -1 }, { 1, 1 }, { -1, -1 }, { 1, -1 }, { -1, 1 } } do
+			if at(a + o[1], b + o[2]).Kind ~= "water" then
+				return "s"
+			end
+		end
+		return "d"
+	end) do
+		local a, b, w, d = r[1], r[2], r[3], r[4]
+		local col = if r[5] == "d" then Palettes.Water.Deep else Palettes.Water.Shallow
+		kit:Box(wx(a), SEA - 0.6, wz(b), wx(a) + w * CELL, SEA, wz(b) + d * CELL, col, {
+			studs = false, deco = true, mat = Enum.Material.SmoothPlastic, transp = Palettes.Water.Transparency, name = "Water",
+		})
+	end
+
+	-- 4. waterfalls: where a channel runs into a wall, water pours down the cliff face
+	for b = 1, CHUNK do
+		for a = 1, CHUNK do
+			local c = at(a, b)
+			if c.Kind == "water" then
+				for _, o in { { 1, 0 }, { -1, 0 }, { 0, 1 }, { 0, -1 } } do
+					local n = at(a + o[1], b + o[2])
+					if n.Kind == "wall" then
+						local top = math.min(n.H, SEA + 26)
+						local fx = wx(a) + (if o[1] == 1 then CELL - 0.8 elseif o[1] == -1 then 0 else 0)
+						local fz = wz(b) + (if o[2] == 1 then CELL - 0.8 elseif o[2] == -1 then 0 else 0)
+						local sx = if o[1] ~= 0 then 0.8 else CELL
+						local sz = if o[2] ~= 0 then 0.8 else CELL
+						kit:Box(fx, SEA - 0.4, fz, fx + sx, top, fz + sz, Color3.fromRGB(150, 206, 234), {
+							studs = false, deco = true, mat = Enum.Material.SmoothPlastic, transp = 0.15, name = "Waterfall",
+						})
+						-- foam where it lands
+						kit:Box(wx(a) + 0.4, SEA - 0.3, wz(b) + 0.4, wx(a) + CELL - 0.4, SEA + 0.35, wz(b) + CELL - 0.4, Color3.fromRGB(232, 244, 250), {
+							studs = false, deco = true, name = "Foam",
+						})
+					end
+				end
+			end
+		end
+	end
+	return kit.Count
+end
+
+-- Builds the whole valley floor. Yields between chunks. Returns the block count.
+function Ground.BuildAsync(): number
+	local old = workspace:FindFirstChild("Landscape")
+	if old then
+		old:Destroy()
+	end
+	local folder = Instance.new("Folder")
+	folder.Name = "Landscape"
+	folder.Parent = workspace
+	Network.Get()
+	local total = 0
+	for ci = 0, NCHUNK - 1 do
+		for cj = 0, NCHUNK - 1 do
+			local chunk = Instance.new("Folder")
+			chunk.Name = `Chunk_{ci}_{cj}`
+			total += buildChunk(ci, cj, chunk)
+			chunk.Parent = folder
+			game:GetService("ServerStorage"):SetAttribute("GroundProgress", (ci * NCHUNK + cj + 1) / (NCHUNK * NCHUNK))
+			task.wait()
+		end
+	end
+	folder:SetAttribute("Blocks", total)
+	return total
+end
+
+-- Rebuild one chunk (handy while tuning): chunk containing world (x, z).
+function Ground.RebuildAt(x: number, z: number): number
+	local folder = workspace:FindFirstChild("Landscape")
+	assert(folder, "build the ground first")
+	local ci, cj = (x // CELL - I0) // CHUNK, (z // CELL - I0) // CHUNK
+	local name = `Chunk_{ci}_{cj}`
+	local old = folder:FindFirstChild(name)
+	if old then
+		old:Destroy()
+	end
+	local chunk = Instance.new("Folder")
+	chunk.Name = name
+	local n = buildChunk(ci, cj, chunk)
+	chunk.Parent = folder
+	return n
+end
+
+return Ground

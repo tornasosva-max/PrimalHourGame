@@ -213,6 +213,10 @@ function Fishing.ZoneAt(x: number, z: number): (string?, number?)
 		terrainOnly.FilterDescendantsInstances = { workspace.Terrain }
 		terrainOnly.IgnoreWater = false
 	end
+	-- v121: lava is Neon blocks laid exactly where the maths says (WorldShape.IsLava)
+	if WorldShape.IsLava(x, z) then
+		return "Lava", WorldShape.MagmaLevel
+	end
 	local h = WorldShape.Height(x, z)
 	local hit = workspace:Raycast(Vector3.new(x, h + 60, z), Vector3.new(0, -120, 0), terrainOnly :: RaycastParams)
 	if not hit then
@@ -220,8 +224,6 @@ function Fishing.ZoneAt(x: number, z: number): (string?, number?)
 	end
 	if hit.Material == Enum.Material.Water then
 		return "Water", hit.Position.Y
-	elseif hit.Material == Enum.Material.CrackedLava and WorldShape.MagmaLava(x, z) > 0.5 then
-		return "Lava", WorldShape.MagmaLevel + 2.8
 	end
 	return nil, nil
 end

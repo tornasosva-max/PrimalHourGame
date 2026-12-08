@@ -21,6 +21,7 @@ local AudioController = require(script.Parent.AudioController)
 
 local SfxController = {}
 local isWet: (BasePart, Humanoid) -> boolean
+local floorMaterial: (BasePart, Humanoid) -> Enum.Material
 
 local Sfx = Audio.Sfx
 local rng = Random.new()
@@ -293,6 +294,32 @@ local function pickOf(list: any): string?
 	end
 	return nil
 end
+-- v121 blocky valley: the ground is Plastic blocks, so read what kind of ground the cell is
+-- (grass, sand, snow, rock...) instead of trusting the material.
+local GROUND_MAT = {
+	Fernwood = Enum.Material.Grass, Riverbend = Enum.Material.Grass, TarPits = Enum.Material.Grass,
+	Redstone = Enum.Material.Plastic, Mirelight = Enum.Material.Snow, Cinder = Enum.Material.Basalt,
+	Fracture = Enum.Material.Salt, Outpost = Enum.Material.Ground,
+}
+function floorMaterial(root: BasePart, hum: Humanoid): Enum.Material
+	local mat = hum.FloorMaterial
+	if mat ~= Enum.Material.Plastic then
+		return mat
+	end
+	local p = root.Position
+	local c = WorldShape.CellAt(p.X, p.Z)
+	local feet = p.Y - root.Size.Y / 2 - hum.HipHeight
+	if math.abs(feet - c.H) > 1.5 then
+		return mat -- on a prop or a building, not the ground
+	end
+	if c.Kind == "wall" then
+		return Enum.Material.Rock
+	elseif c.Kind == "bank" then
+		return Enum.Material.Sand
+	end
+	return GROUND_MAT[c.Biome] or mat
+end
+
 local function surfaceStep(mat: Enum.Material): string?
 	if GRASS[mat] then
 		return pickOf(Sfx.GrassSteps) or Sfx.Footstep
@@ -330,9 +357,10 @@ local function stepCharacters(t: number, camPos: Vector3)
 			if t >= w.Next then
 				local own = p == Players.LocalPlayer
 				local wet = isWet(root, hum)
-				local id = if wet then Sfx.WetStep else surfaceStep(hum.FloorMaterial)
+				local mat = floorMaterial(root, hum)
+				local id = if wet then Sfx.WetStep else surfaceStep(mat)
 				SfxController.PlayAt(id, root, if own then 0.35 else 0.5, rng:NextNumber(0.92, 1.08), 70)
-				SfxController.OnStep(root, hum.FloorMaterial, wet, 2, speed)
+				SfxController.OnStep(root, mat, wet, 2, speed)
 				-- walk ~0.42 s between steps, sprint ~0.3 s
 				w.Next = t + math.clamp(7 / speed, 0.26, 0.5)
 			end

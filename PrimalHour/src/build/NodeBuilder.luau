@@ -11,6 +11,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local WorldConfig = require(ReplicatedStorage.Shared.Config.World)
 local WorldShape = require(ReplicatedStorage.Shared.Modules.WorldShape)
+local GroundFilter = require(ReplicatedStorage.Shared.Modules.GroundFilter)
 local VfxTextures = require(ReplicatedStorage.Shared.Config.VfxTextures)
 local Kit = require(script.Parent.Kit)
 local Part = Kit.Part
@@ -61,35 +62,22 @@ local function sparkles(parent: BasePart, color: Color3, rate: number, size: num
 	return e
 end
 
--- Frame at `ground`, turned by `yaw` and tilted to match the terrain slope there, so a whole
--- site sits on hillsides instead of half-sinking into them.
+-- Frame at `ground`, turned by `yaw`. v121: the world is flat stud blocks, so a site stands
+-- upright on the block top under it (the highest of the few cells it covers).
 local function groundFrame(ground: Vector3, yaw: number): CFrame
-	-- sample the real terrain surface (it can differ a little from the height formula)
 	local params = RaycastParams.new()
 	params.FilterType = Enum.RaycastFilterType.Include
-	params.FilterDescendantsInstances = { workspace.Terrain }
-	local function surface(x: number, z: number): (Vector3?, Vector3?)
-		local hit = workspace:Raycast(Vector3.new(x, ground.Y + 40, z), Vector3.new(0, -90, 0), params)
-		if hit then
-			return hit.Position, hit.Normal
-		end
-		return nil, nil
-	end
-	local center, n0 = surface(ground.X, ground.Z)
-	local up = n0 or Vector3.yAxis
-	local sum = up
-	for _, o in { Vector2.new(4, 0), Vector2.new(-4, 0), Vector2.new(0, 4), Vector2.new(0, -4) } do
-		local _, n = surface(ground.X + o.X, ground.Z + o.Y)
-		if n then
-			sum += n
+	params.FilterDescendantsInstances = GroundFilter.List()
+	local top = -math.huge
+	for _, o in { Vector2.zero, Vector2.new(3, 0), Vector2.new(-3, 0), Vector2.new(0, 3), Vector2.new(0, -3) } do
+		local hit = workspace:Raycast(Vector3.new(ground.X + o.X, ground.Y + 40, ground.Z + o.Y), Vector3.new(0, -90, 0), params)
+		if hit and hit.Normal.Y > 0.7 then
+			top = math.max(top, hit.Position.Y)
 		end
 	end
-	-- lean with the slope, but never more than ~25 degrees
-	up = sum.Unit:Lerp(Vector3.yAxis, 0.35).Unit
-	local pos = center or ground
-	local forward = Vector3.new(math.cos(yaw), 0, math.sin(yaw))
-	local right = forward:Cross(up).Unit
-	return CFrame.fromMatrix(pos, right, up)
+	local y = if top > -math.huge then top else ground.Y
+	local pos = Vector3.new(ground.X, y, ground.Z)
+	return CFrame.lookAt(pos, pos + Vector3.new(math.cos(yaw), 0, math.sin(yaw)))
 end
 local function tag(p: Instance, t: string)
 	CollectionService:AddTag(p, t)

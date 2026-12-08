@@ -10,6 +10,7 @@ local RunService = game:GetService("RunService")
 local GameConfig = require(ReplicatedStorage.Shared.Config.Game)
 local WorldConfig = require(ReplicatedStorage.Shared.Config.World)
 local DinoMode = require(ReplicatedStorage.Shared.Config.DinoMode)
+local WorldShape = require(ReplicatedStorage.Shared.Modules.WorldShape)
 local State = require(script.Parent.State)
 local Actions = require(script.Parent.Actions)
 
@@ -112,7 +113,14 @@ local function update(dt: number)
 
 	-- Tar slows you only on real tar (terrain Asphalt), never on the base's asphalt road parts
 	local onTar = false
-	if humanoid.FloorMaterial == Enum.Material.Asphalt then
+	if humanoid.FloorMaterial == Enum.Material.SmoothPlastic then
+		-- v121: the Candy biome's melted chocolate (SmoothPlastic blocks on the old tar cells)
+		local root = character:FindFirstChild("HumanoidRootPart") :: BasePart?
+		if root then
+			local p = root.Position
+			onTar = WorldShape.IsTar(p.X, p.Z) and p.Y < (WorldShape.Level.TarPits or 22) + 7
+		end
+	elseif humanoid.FloorMaterial == Enum.Material.Asphalt then
 		local root = character:FindFirstChild("HumanoidRootPart") :: BasePart?
 		if root then
 			tarParams.FilterDescendantsInstances = { character }

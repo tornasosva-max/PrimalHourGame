@@ -72,12 +72,8 @@ end
 
 -- { builder, count, footprint radius }. Big things first so they get room; every prop keeps
 -- its footprint clear of every other prop (Kit.SpacedSpot), so nothing grows into anything.
+-- v121: Fernwood is dressed by Build.Voxel.Scatter with the Blender kit instead (see buildVegetation).
 local VEGETATION = {
-	Fernwood = {
-		{ Flora.CanopyTree, 130, 10 }, { Flora.Araucaria, 60, 8 }, { Flora.GiantMushroom, 45, 5.5 }, { Flora.TreeFern, 80, 4.5 },
-		{ Flora.Cycad, 110, 4.5 }, { Flora.Boulder, 35, 5 }, { Flora.BigFlower, 60, 3 }, { Flora.Fern, 260, 3 },
-		{ Flora.Flowers, 90, 2.5 }, { Flora.GrassTuft, 340, 1.2 },
-	},
 	Riverbend = {
 		{ Flora.CanopyTree, 35, 10 }, { Flora.Araucaria, 12, 8 }, { Flora.Driftwood, 30, 7 }, { Flora.TreeFern, 25, 4.5 },
 		{ Flora.Cycad, 35, 4.5 }, { Flora.RiverStones, 35, 2.5 }, { Flora.BigFlower, 25, 3 }, { Flora.Reeds, 220, 2.5 },
@@ -99,7 +95,7 @@ local VEGETATION = {
 	Fracture = { { Flora.FloatingRock, 12, 6 }, { Flora.Crystal, 45, 3.5 } },
 	Outpost = {},
 }
-local VEG_ORDER = { "Fernwood", "Riverbend", "TarPits", "Redstone", "Mirelight", "Cinder", "Fracture" }
+local VEG_ORDER = { "Riverbend", "TarPits", "Redstone", "Mirelight", "Cinder", "Fracture" }
 
 -- Lily pads float on open water (river delta + swamp).
 local function lilyPads(rng: Random, parent: Instance, biome: string, count: number)
@@ -134,7 +130,6 @@ end
 local FILLER = { -- { builder, weight, footprint }
 	-- v106: weighted toward light props (rocks, cycads, ferns ~5-12 parts) over heavy trees
 	-- (canopy ~55, cypress ~41, tree fern ~22 parts) to keep the part count down.
-	Fernwood = { { Flora.CanopyTree, 1, 9 }, { Flora.Araucaria, 1, 7 }, { Flora.TreeFern, 1, 4.5 }, { Flora.Cycad, 4, 4.5 }, { Flora.GiantMushroom, 1, 5 }, { Flora.Boulder, 2, 5 }, { Flora.Fern, 3, 3 }, { Flora.BigFlower, 1, 3 } },
 	Riverbend = { { Flora.CanopyTree, 1, 9 }, { Flora.TreeFern, 1, 4.5 }, { Flora.Cycad, 4, 4.5 }, { Flora.Driftwood, 1, 6 }, { Flora.RiverStones, 3, 2.5 }, { Flora.Fern, 2, 3 }, { Flora.BigFlower, 1, 3 } },
 	TarPits = { { Flora.DeadTree, 4, 4 }, { Flora.Boulder, 3, 5 }, { Flora.TarBubble, 2, 4.5 }, { Flora.Cycad, 2, 4.5 } },
 	Redstone = { { Flora.Hoodoo, 2, 7 }, { redBoulder, 4, 5 }, { Flora.DeadTree, 2, 4 }, { Flora.Cycad, 2, 4.5 } },
@@ -195,6 +190,9 @@ end
 local function buildVegetation(world: Instance)
 	local folder = Kit.Folder("Vegetation", world)
 	local rng = Random.new(777)
+	-- v121: blocky biomes first (their Blender kits), then the not-yet-converted ones with Flora
+	local scatter = require(script.Parent.Voxel.Scatter).Fernwood(folder)
+	folder:SetAttribute("FernwoodProps", scatter.props)
 	for _, biome in VEG_ORDER do
 		local list = VEGETATION[biome]
 		local def = Biomes[biome]
@@ -220,13 +218,14 @@ local function buildVegetation(world: Instance)
 	end
 	folder:SetAttribute("GapFill", fillGaps(Kit.Folder("Filler", folder), Random.new(31337)))
 	lilyPads(rng, Kit.Folder("Water", folder), "Riverbend", 90)
-	lilyPads(rng, folder.Water, "Mirelight", 70)
-	-- River reeds along the banks everywhere
+	-- River reeds on the low bank ledges (v121: the river is ~13 studs wide each side; Fernwood
+	-- banks are dressed by its own kit)
 	for _ = 1, 140 do
 		local z = rng:NextNumber(-1000, 1000)
 		local side = if rng:NextNumber() > 0.5 then 1 else -1
-		local x = WorldShape.RiverX(z) + side * rng:NextNumber(38, 52)
-		if Kit.Buildable(x, z, 0.8) and Kit.IsFree(x, z, 2.5) then
+		local x = WorldShape.RiverX(z) + side * rng:NextNumber(15, 24)
+		local cell = WorldShape.CellAt(x, z)
+		if cell.Kind == "bank" and cell.Biome ~= "Fernwood" and cell.Biome ~= "Mirelight" and Kit.IsFree(x, z, 2.5) then
 			Kit.Reserve(x, z, 2.5)
 			Flora.Reeds(folder, Kit.Ground(x, z), rng)
 		end
@@ -391,17 +390,8 @@ local function buildCollectibles(world: Instance)
 	for _, pool in WorldShape.MagmaPools do
 		lavaGlow("PoolGlow", pool[1].X, pool[1].Y, 30, 2.5)
 	end
-	-- Bright, glowing cartoon lava on top of the lava terrain (the terrain still does the damage;
-	-- these are just looks: no collision, no queries). Banks are higher, so they hide the edges.
-	local lavaFolder = Kit.Folder("LavaSurface", hazards)
-	local LAVA = Color3.fromRGB(255, 92, 18)
-	local function surface(name: string, cf: CFrame, size: Vector3, shape: Enum.PartType?)
-		return Part({ Name = name, Shape = shape or Enum.PartType.Block, CFrame = cf, Size = size, Color = LAVA, Material = Enum.Material.Neon, CanCollide = false, CanQuery = false, CanTouch = false, CastShadow = false, Parent = lavaFolder })
-	end
-	local UPRIGHT = CFrame.Angles(0, 0, math.rad(90))
-	-- (smooth terrain voxels top out ~2 studs above the math height, so the lava top is ~level + 2.5)
-	local lakeY = WorldShape.MagmaLevel + 2.8
-	local lake = surface("LavaLake", CFrame.new(c.X, lakeY, c.Y) * UPRIGHT, Vector3.new(0.4, 86, 86), Enum.PartType.Cylinder)
+	-- v121: the lava itself is Neon ground blocks (Build.Voxel.Ground). Embers rise off the lake.
+	local lake = Part({ Name = "LavaLakeEmbers", Size = Vector3.new(70, 0.2, 70), CFrame = CFrame.new(c.X, WorldShape.MagmaLevel + 0.2, c.Y), Transparency = 1, CanCollide = false, CanQuery = false, CanTouch = false, Parent = hazards })
 	local embers = Instance.new("ParticleEmitter")
 	embers.Name = "Embers"
 	embers.Texture = require(Shared.Config.VfxTextures).Glow
@@ -413,35 +403,9 @@ local function buildCollectibles(world: Instance)
 	embers.Lifetime = NumberRange.new(2, 4)
 	embers.Rate = 6
 	embers.Speed = NumberRange.new(3, 8)
-	embers.EmissionDirection = Enum.NormalId.Right
+	embers.EmissionDirection = Enum.NormalId.Top
 	embers.SpreadAngle = Vector2.new(25, 25)
 	embers.Parent = lake
-	for _, pool in WorldShape.MagmaPools do
-		local y = WorldShape.MagmaLevel + 2.8
-		local r = pool[2] - 1
-		surface("LavaPool", CFrame.new(pool[1].X, y, pool[1].Y) * UPRIGHT, Vector3.new(0.4, r * 2, r * 2), Enum.PartType.Cylinder)
-	end
-	-- rivers: short segments along each river's bend, skipping the rock bridges
-	for i, a in WorldShape.MagmaRivers do
-		local prev: Vector3? = nil
-		for d = 40, 272, 6 do
-			local meander = math.sin(d / 46 + i * 2.1) * 16 * WorldShape.Smoothstep(40, 100, d)
-			local ang = a + meander / d
-			local x, z = c.X + math.cos(ang) * d, c.Y + math.sin(ang) * d
-			if WorldShape.MagmaLava(x, z) > 0.6 then
-				local p = Vector3.new(x, WorldShape.MagmaLevel + 2.8, z)
-				if prev and (p - prev).Magnitude < 12 then
-					local taper = 1 - WorldShape.Smoothstep(210, 275, d)
-					local w = math.max(2, 10 * taper)
-					local mid = (p + prev) / 2
-					surface("LavaRiver", CFrame.lookAt(mid, Vector3.new(p.X, mid.Y, p.Z)), Vector3.new(w, 0.4, (p - prev).Magnitude + w * 0.6))
-				end
-				prev = p
-			else
-				prev = nil
-			end
-		end
-	end
 	-- keep lava clear of props
 	Kit.Reserve(c.X, c.Y, 40)
 end

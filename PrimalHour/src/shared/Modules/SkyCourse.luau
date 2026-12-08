@@ -20,9 +20,11 @@ function SkyCourse.GroundY(x: number, z: number): number
 	local params = RaycastParams.new()
 	params.FilterType = Enum.RaycastFilterType.Include
 	local list: { Instance } = { workspace.Terrain }
-	local world = workspace:FindFirstChild("World")
-	if world then
-		table.insert(list, world)
+	for _, name in { "World", "Landscape" } do
+		local f = workspace:FindFirstChild(name)
+		if f then
+			table.insert(list, f)
+		end
 	end
 	params.FilterDescendantsInstances = list
 	params.IgnoreWater = false

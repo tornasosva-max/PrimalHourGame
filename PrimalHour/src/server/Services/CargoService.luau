@@ -243,7 +243,7 @@ local function groundUnder(position: Vector3): (Vector3, Vector3)
 	local params = RaycastParams.new()
 	params.FilterType = Enum.RaycastFilterType.Include
 	local list: { Instance } = { workspace.Terrain }
-	for _, name in { "World", "Map", "Outpost" } do
+	for _, name in { "World", "Map", "Outpost", "Landscape" } do
 		local f = workspace:FindFirstChild(name)
 		if f then
 			table.insert(list, f)

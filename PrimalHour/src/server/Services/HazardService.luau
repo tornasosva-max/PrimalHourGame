@@ -10,6 +10,7 @@ local ServerScriptService = game:GetService("ServerScriptService")
 local Shared = ReplicatedStorage.Shared
 local WorldConfig = require(Shared.Config.World)
 local Net = require(Shared.Modules.Net)
+local WorldShape = require(Shared.Modules.WorldShape)
 
 local Services = ServerScriptService.Server.Services
 local DayNightService = require(Services.DayNightService)
@@ -81,6 +82,11 @@ local function lavaTick(dt: number)
 				continue
 			end
 			local onLava = humanoid.FloorMaterial == Enum.Material.CrackedLava
+			if not onLava and humanoid.FloorMaterial == Enum.Material.Neon then
+				-- v121 blocky lava: Neon blocks laid exactly on the lava cells
+				local p = root.Position
+				onLava = WorldShape.IsLava(p.X, p.Z) and p.Y < WorldShape.MagmaLevel + 7
+			end
 			if not onLava and #overlapParams.FilterDescendantsInstances > 0 then
 				onLava = #workspace:GetPartBoundsInRadius(root.Position, 3.5, overlapParams) > 0
 			end

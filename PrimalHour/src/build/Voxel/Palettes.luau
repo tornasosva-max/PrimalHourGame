@@ -1,0 +1,110 @@
+-- Palettes: the colours of the blocky ground, per biome. The owner wants CALM, tight palettes
+-- (a few close shades per surface, no rainbow noise), so every list holds 2-4 neighbours.
+--   Top     flat ground (picked in clustered patches)
+--   Path    trails between camps, landmarks, bridges and caves
+--   Bank    the low ledge + steps at the water's edge
+--   Under   the thin band right under a cliff top (dirt / sponge / snow)
+--   Rock    cliff and wall faces (one shade per terrace, so tiers read as strata)
+--   WallTop the top of wall terraces
+--   Bed     channel / river / pond floor
+--   Special the biome's own surface (chocolate, lava, ice) or rim colour
+
+local function RGB(r: number, g: number, b: number): Color3
+	return Color3.fromRGB(r, g, b)
+end
+
+local Palettes = {}
+
+Palettes.Water = {
+	Deep = RGB(52, 126, 184),
+	Shallow = RGB(88, 164, 206),
+	Transparency = 0.3,
+}
+
+Palettes.Biomes = {
+	Fernwood = {
+		Top = { RGB(94, 156, 60), RGB(88, 148, 56), RGB(102, 164, 66), RGB(90, 142, 58) },
+		Path = { RGB(136, 102, 68), RGB(126, 94, 62), RGB(146, 110, 74) },
+		Bank = { RGB(150, 128, 90), RGB(140, 120, 84) },
+		Under = RGB(112, 84, 58),
+		Rock = { RGB(124, 122, 116), RGB(110, 108, 104), RGB(134, 130, 122), RGB(122, 112, 98) },
+		WallTop = { RGB(84, 140, 56), RGB(78, 132, 52) },
+		Bed = { RGB(128, 120, 98), RGB(110, 104, 88) },
+	},
+	Riverbend = {
+		Top = { RGB(122, 170, 74), RGB(114, 162, 68), RGB(130, 176, 80) },
+		Path = { RGB(214, 190, 136), RGB(204, 180, 126) },
+		Bank = { RGB(224, 202, 148), RGB(214, 192, 138) },
+		Under = RGB(150, 122, 84),
+		Rock = { RGB(152, 142, 122), RGB(140, 130, 112), RGB(162, 152, 130) },
+		WallTop = { RGB(108, 156, 66), RGB(100, 148, 60) },
+		Bed = { RGB(176, 160, 120), RGB(150, 138, 106) },
+	},
+	TarPits = { -- Candy: strawberry frosting, cream trails, biscuit banks, layer-cake cliffs
+		Top = { RGB(238, 178, 198), RGB(230, 168, 190), RGB(244, 188, 206) },
+		Path = { RGB(248, 230, 206), RGB(240, 220, 194) },
+		Bank = { RGB(216, 172, 122), RGB(206, 162, 114) },
+		Under = RGB(250, 240, 228),
+		Rock = { RGB(204, 152, 102), RGB(244, 222, 186), RGB(190, 138, 92), RGB(236, 206, 166) },
+		WallTop = { RGB(250, 236, 226), RGB(244, 226, 216) },
+		Bed = { RGB(206, 162, 114), RGB(190, 146, 100) },
+		Special = { RGB(104, 64, 44), RGB(94, 58, 40) }, -- melted chocolate
+	},
+	Redstone = { -- Toy: warm play-mat floor, towers of stacked toy blocks in muted toy colours
+		Top = { RGB(226, 206, 160), RGB(218, 198, 152), RGB(232, 212, 168) },
+		Path = { RGB(196, 176, 140), RGB(188, 168, 132) },
+		Bank = { RGB(214, 194, 150), RGB(206, 186, 142) },
+		Under = RGB(226, 206, 160),
+		-- each tower is ONE muted toy colour (its stacked blocks alternate two shades of it)
+		Rock = { RGB(186, 92, 82), RGB(86, 124, 176), RGB(214, 180, 92), RGB(104, 150, 106) },
+		-- the valley walls are giant wooden building blocks (two calm beech shades)
+		WallRock = { RGB(212, 184, 138), RGB(194, 164, 118) },
+		WallTop = { RGB(222, 196, 152), RGB(214, 188, 144) },
+		Bed = { RGB(196, 180, 140), RGB(180, 166, 128) },
+	},
+	Mirelight = { -- Ice Age: soft snow, packed-snow trails, frozen lakes, blue-grey ice cliffs
+		Top = { RGB(236, 242, 248), RGB(226, 234, 244), RGB(244, 248, 252) },
+		Path = { RGB(202, 214, 228), RGB(192, 206, 222) },
+		Bank = { RGB(214, 226, 238), RGB(206, 220, 234) },
+		Under = RGB(246, 250, 252),
+		Rock = { RGB(150, 172, 194), RGB(136, 158, 182), RGB(170, 192, 210) },
+		WallTop = { RGB(240, 246, 250), RGB(232, 240, 248) },
+		Bed = { RGB(150, 172, 190), RGB(136, 158, 178) },
+		Special = { RGB(164, 210, 236), RGB(154, 202, 232) }, -- ice
+	},
+	Cinder = {
+		Top = { RGB(80, 60, 56), RGB(74, 56, 52), RGB(86, 64, 59) },
+		Path = { RGB(120, 100, 90), RGB(112, 94, 84) },
+		Bank = { RGB(92, 72, 64), RGB(86, 66, 60) },
+		Under = RGB(60, 44, 42),
+		Rock = { RGB(68, 52, 50), RGB(58, 44, 42), RGB(78, 60, 56) },
+		WallTop = { RGB(86, 64, 58), RGB(78, 58, 52) },
+		Bed = { RGB(64, 50, 48), RGB(56, 44, 42) },
+		Special = { RGB(255, 112, 30), RGB(255, 132, 40) }, -- lava (Neon)
+		Rim = RGB(50, 36, 34),
+	},
+	Fracture = {
+		Top = { RGB(150, 116, 200), RGB(138, 104, 188), RGB(162, 128, 212) },
+		Path = { RGB(196, 168, 238), RGB(186, 158, 230) },
+		Bank = { RGB(140, 110, 186), RGB(132, 102, 178) },
+		Under = RGB(98, 74, 144),
+		Rock = { RGB(104, 80, 150), RGB(92, 70, 136), RGB(116, 90, 164) },
+		WallTop = { RGB(122, 96, 172), RGB(114, 88, 164) },
+		Bed = { RGB(96, 74, 140), RGB(86, 66, 128) },
+	},
+	Outpost = { -- the base yard (the Outpost pass will remodel it)
+		Top = { RGB(150, 128, 96), RGB(142, 120, 90), RGB(156, 134, 100) },
+		Path = { RGB(126, 112, 96), RGB(118, 104, 90) },
+		Bank = { RGB(150, 128, 90), RGB(140, 120, 84) },
+		Under = RGB(112, 84, 58),
+		Rock = { RGB(124, 122, 116), RGB(110, 108, 104), RGB(134, 130, 122) },
+		WallTop = { RGB(84, 140, 56), RGB(78, 132, 52) },
+		Bed = { RGB(128, 120, 98), RGB(110, 104, 88) },
+	},
+}
+
+function Palettes.Of(biome: string)
+	return Palettes.Biomes[biome] or Palettes.Biomes.Fernwood
+end
+
+return Palettes

@@ -292,6 +292,46 @@ local function mouthT(K: Ctx): number
 	return 0.5
 end
 
+-- v121 blocky ground: the lowest y the ground blocks above (x, z) may reach without sealing a cave
+-- (maze, chambers, ramp and mouth), or nil when no cave is under this column.
+local cuts: { any }? = nil
+function CaveBuilder.CutAt(x: number, z: number): number?
+	if not cuts then
+		local list = {}
+		for _, cave in Mining.Caves do
+			local K = ctxOf(cave)
+			local ramp = {}
+			for s = 0, 60 do
+				table.insert(ramp, rampPoint(K, s / 60))
+			end
+			table.insert(list, { Cave = cave, Chambers = maze(K).Chambers, Ramp = ramp, MouthT = mouthT(K) })
+		end
+		cuts = list
+	end
+	local best: number? = nil
+	local p = Vector3.new(x, 0, z)
+	for _, e in cuts :: any do
+		local c = e.Cave
+		local v = p - Vector3.new(c.Base.X, 0, c.Base.Z)
+		local along, side = v:Dot(c.InDir), math.abs(v:Dot(c.Right))
+		if along > -14 and along < c.Depth + 14 and side < c.HalfW + 14 then
+			best = math.max(best or -math.huge, c.Floor + H + 14) -- lumpy ceilings reach ~Floor + 36
+		end
+		for _, ch in e.Chambers do
+			if (Vector3.new(ch.Center.X, 0, ch.Center.Z) - p).Magnitude < ch.Radius + 6 then
+				best = math.max(best or -math.huge, ch.Center.Y + ch.Radius * 1.6 + 4)
+			end
+		end
+		for k, rp in e.Ramp do
+			if (Vector3.new(rp.X, 0, rp.Z) - p).Magnitude < W / 2 + 9 then
+				local t = (k - 1) / 60
+				best = math.max(best or -math.huge, rp.Y + (if t <= e.MouthT + 0.2 then 32 else H + 5))
+			end
+		end
+	end
+	return best
+end
+
 -- Terrain ---------------------------------------------------------------------------------------------
 
 function CaveBuilder.ApplyColors()
@@ -438,10 +478,7 @@ end
 
 function CaveBuilder.Carve()
 	CaveBuilder.ApplyColors()
-	-- the v113 Deep Mines sat a little lower and further west: fill what's left of it back in
-	local terrain = workspace.Terrain
-	terrain:FillBlock(CFrame.new(0, 18, -1260), Vector3.new(960, 40, 360), Enum.Material.Basalt)
-	task.wait()
+	-- (v121: TerrainBuilder clears all terrain first, so no old mine needs filling back in)
 	for _, cave in Mining.Caves do
 		carveCave(ctxOf(cave))
 	end

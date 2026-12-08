@@ -279,21 +279,25 @@ end
 -- upward, so the uphill side becomes a gentle bowl) and build a sloped mound below it (widening
 -- downward), then top it with pale sinter rock. The pad's top is the geyser's base height, so the
 -- shared SkyCourse.Updrafts() maths still agrees on every client.
-local function flattenPad(u: SkyCourse.Updraft)
-	local terrain = workspace.Terrain
+-- v121 blocky valley: no terrain any more. The ground is level blocks, so each geyser just gets a
+-- stepped pad of pale sinter blocks (studs on top) that hides any 1-3 stud step it stands on.
+local SINTER = { Color3.fromRGB(226, 220, 204), Color3.fromRGB(210, 204, 188), Color3.fromRGB(194, 188, 172) }
+local function flattenPad(u: SkyCourse.Updraft, parent: Instance)
 	local base = u.Base
-	local pad = u.Radius * 2.4
-	-- cut: air above the pad, widening as it climbs
-	for k = 0, 9 do
-		local h = 6
-		local y = base.Y + 0.6 + k * h + h / 2
-		terrain:FillCylinder(CFrame.new(base.X, y, base.Z), h, pad + 2 + k * 5, Enum.Material.Air)
-	end
-	-- fill: a mound under the pad, widening as it drops
-	for k = 0, 7 do
-		local h = 5
-		local y = base.Y - k * h - h / 2
-		terrain:FillCylinder(CFrame.new(base.X, y, base.Z), h, pad + 1 + k * 3.5, if k == 0 then Enum.Material.Limestone else Enum.Material.Rock)
+	local pad = math.ceil(u.Radius * 2.4 / 2) * 2
+	for k = 0, 2 do
+		local half = pad + k * 3
+		local p = Instance.new("Part")
+		p.Name = "GeyserPad"
+		p.Anchored = true
+		p.Material = Enum.Material.Plastic
+		p.TopSurface = Enum.SurfaceType.Studs
+		p.BottomSurface = Enum.SurfaceType.Smooth
+		p.Color = SINTER[k + 1]
+		p.Size = Vector3.new(half * 2, 2, half * 2)
+		p.CFrame = CFrame.new(base.X, base.Y - 1 - k * 2, base.Z)
+		p.CanTouch = false
+		p.Parent = parent
 	end
 end
 
@@ -333,12 +337,8 @@ local function build()
 	folder.ModelStreamingMode = Enum.ModelStreamingMode.Persistent -- every client always has it
 	pcall(clearGlades, SkyCourse.Updrafts())
 	for _, u in SkyCourse.Updrafts() do
-		pcall(flattenPad, u)
+		pcall(flattenPad, u, folder)
 	end
-	-- terrain snaps to a 4-stud grid, so measure the finished terraces again: the geysers (and the
-	-- rings that fly off them) sit on the real surface
-	task.wait(0.3) -- (terrain edits reach raycasts a frame later)
-	SkyCourse.Reset()
 	for _, u in SkyCourse.Updrafts() do
 		buildGeyser(folder, u)
 	end

@@ -26,17 +26,20 @@ SupplyDropService.DropOpened = Signal.new() -- (player, position, isNight)
 local Cfg = WorldConfig.SupplyDrops
 local active = 0
 
+local GroundFilter = require(Shared.Modules.GroundFilter)
 local groundParams = RaycastParams.new()
 groundParams.FilterType = Enum.RaycastFilterType.Include
-groundParams.FilterDescendantsInstances = { workspace.Terrain }
 groundParams.IgnoreWater = false
 
+local DRY = { ground = true, pad = true, bank = true, ice = true }
+
 local function pickSpot(): (Vector3?, string?)
+	groundParams.FilterDescendantsInstances = GroundFilter.List()
 	for _ = 1, 40 do
 		local x = math.random(-950, 950)
 		local z = math.random(-950, 800)
 		local biome = WorldShape.BiomeAt(x, z)
-		if biome ~= "Outpost" and biome ~= "Fracture" then
+		if biome ~= "Outpost" and biome ~= "Fracture" and DRY[WorldShape.CellAt(x, z).Kind] then
 			local hit = workspace:Raycast(Vector3.new(x, 700, z), Vector3.new(0, -900, 0), groundParams)
 			if hit and hit.Material ~= Enum.Material.Water and hit.Material ~= Enum.Material.CrackedLava then
 				return hit.Position, biome

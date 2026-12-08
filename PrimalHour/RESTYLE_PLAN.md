@@ -5,15 +5,23 @@ Section A is the owner's decisions from chat; section B is the owner's style-gui
 Where they differ, the newer instruction wins (noted below).
 
 ## Status
-- 2026-12-08: TEST AREA BUILT, waiting for the owner's OK before going biome by biome.
-  `workspace.RestyleTest` (160x160 piece of Fernwood at x -1900, away from the live map): stud grass with
-  calm colour patches, dirt path, stream with a stepped waterfall, tiered cliff, stone stairs, arched
-  wooden bridge, 29-prop Blender kit (trees, giant hero tree, ferns, rocks, logs, nest, bones...), and a
-  herd of 3 Blender Parasaurolophus (blocky template, plays in-game with the normal animator).
-  Built by `ServerStorage.Build.Voxel.TestArea`. The live map is not touched yet.
-- Known to fix before/while doing the real biomes: cliff tiers too even; Glass water looks pale white
-  from above; part count (test area ~1,500 blocks + 300 props) is too dense to copy across the whole
-  2400x2400 map -> bigger ground merges, dense detail only near paths/landmarks.
+- 2026-12-08: test area approved by the owner ("Looks good, go").
+- 2026-12-08 (v121): THE WHOLE VALLEY IS BLOCKY + FERNWOOD DONE.
+  Framework (all biomes): `WorldShape` = 4-stud cell grid (CellAt -> H/Kind/Biome), `Voxel/Ground`
+  (stud blocks in `workspace.Landscape`, ~46k blocks), `Voxel/Network` (bridges + trails),
+  `Voxel/Bridges` (12 bridges in the style of the biome you enter), `Voxel/Palettes` (calm colours per
+  biome), `Voxel/Scatter` (Blender kit placement). Water channels separate the biomes; Terrain only
+  keeps invisible water + caves. Candy/Toy/Ice Age already have their GROUND (chocolate pits, toy-block
+  towers, frozen lakes, palettes) but still the old Flora props, old names and no themed lighting yet.
+  Fernwood: complete (Blender kit over the whole biome, ~3.7k props).
+- Next, one at a time: Riverbend -> Candy -> Toy -> Ice Age (renames, themed Look lighting, Blender kits,
+  themed dinos + animations) -> Magma -> Fracture -> Outpost remodel (bigger, keep every stand) ->
+  blocky caves (the cave mazes are still smooth terrain inside) -> dinos + goofy night bosses.
+- Part budget learned the hard way: decide shapes and colour patches on 8/16-stud grids (4-stud noise
+  gave 142k ground blocks); keep dense detail along trails, open meadows elsewhere. StreamingEnabled is
+  on (target radius 512).
+- Still open from the test area: Glass water looked pale from above (the live map uses see-through
+  SmoothPlastic slabs instead, looks fine).
 - Workflow: ONE small test area first (a piece of one biome + one dino), screenshots, owner approves,
   then biome by biome. After the map, the owner reviews flaws; a separate prompt for guns etc. comes later.
 - The owner gave full permission to do the whole restyle without asking at each step.

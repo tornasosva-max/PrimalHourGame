@@ -21,6 +21,7 @@ local BiomesConfig = require(Shared.Config.Biomes)
 local DayNightConfig = require(Shared.Config.DayNight)
 local Mining = require(Shared.Config.Mining)
 local WorldShape = require(Shared.Modules.WorldShape)
+local GroundFilter = require(Shared.Modules.GroundFilter)
 local DinoBuilder = require(Shared.Modules.DinoBuilder)
 local Net = require(Shared.Modules.Net)
 local Signal = require(Shared.Modules.Signal)
@@ -97,7 +98,7 @@ groundParams.FilterType = Enum.RaycastFilterType.Include
 groundParams.IgnoreWater = true
 
 local function groundY(x: number, z: number): number
-	groundParams.FilterDescendantsInstances = { workspace.Terrain }
+	groundParams.FilterDescendantsInstances = GroundFilter.List()
 	local hit = workspace:Raycast(Vector3.new(x, 600, z), Vector3.new(0, -800, 0), groundParams)
 	return if hit then hit.Position.Y else WorldShape.Height(x, z)
 end
@@ -128,7 +129,7 @@ end
 local losParams = RaycastParams.new()
 losParams.FilterType = Enum.RaycastFilterType.Include
 local function lineOfSight(from: Vector3, to: Vector3): boolean
-	losParams.FilterDescendantsInstances = { workspace.Terrain }
+	losParams.FilterDescendantsInstances = GroundFilter.List()
 	return workspace:Raycast(from, to - from, losParams) == nil
 end
 

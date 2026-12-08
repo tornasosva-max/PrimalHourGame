@@ -60,11 +60,12 @@ end
 
 local groundParams = RaycastParams.new()
 groundParams.FilterType = Enum.RaycastFilterType.Include
-groundParams.FilterDescendantsInstances = { workspace.Terrain }
 groundParams.IgnoreWater = true
 
--- Terrain surface at x,z (falls back to the math height).
+-- Ground surface at x,z: the blocky Landscape (v121) or terrain, falling back to the math height.
 function Kit.GroundY(x: number, z: number): number
+	local land = workspace:FindFirstChild("Landscape")
+	groundParams.FilterDescendantsInstances = if land then { land } else { workspace.Terrain }
 	local hit = workspace:Raycast(Vector3.new(x, 700, z), Vector3.new(0, -900, 0), groundParams)
 	return hit and hit.Position.Y or WorldShape.Height(x, z)
 end
@@ -75,9 +76,9 @@ end
 
 -- Is (x,z) a good dry, gentle spot for a prop?
 function Kit.Buildable(x: number, z: number, maxSlope: number?): boolean
-	local h = WorldShape.Height(x, z)
-	if WorldShape.WaterLevel(x, z, h) then
-		return false
+	local cell = WorldShape.CellAt(x, z)
+	if cell.Kind ~= "ground" and cell.Kind ~= "pad" and cell.Kind ~= "bank" then
+		return false -- v121: never on water, lava, chocolate, ice or a valley wall
 	end
 	local s = 6
 	local slope = math.max(
