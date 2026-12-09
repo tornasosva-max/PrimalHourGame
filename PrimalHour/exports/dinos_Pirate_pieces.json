@@ -1,0 +1,977 @@
+{
+ "Pirate_Parasaurolophus_Body": {
+  "centre": [
+   0.0,
+   2.07,
+   0.09
+  ],
+  "size": [
+   5.58,
+   8.28,
+   4.86
+  ],
+  "tris": 32
+ },
+ "Pirate_Parasaurolophus_Belly": {
+  "centre": [
+   0.0,
+   1.53,
+   -2.0475
+  ],
+  "size": [
+   4.14,
+   7.2,
+   1.395
+  ],
+  "tris": 96
+ },
+ "Pirate_Parasaurolophus_NeckPart": {
+  "centre": [
+   0.0,
+   6.39,
+   -0.18
+  ],
+  "size": [
+   3.78,
+   0.72,
+   3.42
+  ],
+  "tris": 12
+ },
+ "Pirate_Parasaurolophus_Skull": {
+  "centre": [
+   0.0,
+   8.9663,
+   -1.6875
+  ],
+  "size": [
+   5.2773,
+   4.9725,
+   6.165
+  ],
+  "tris": 216
+ },
+ "Pirate_Parasaurolophus_Jaw": {
+  "centre": [
+   0.0,
+   7.155,
+   -3.24
+  ],
+  "size": [
+   0.99,
+   0.45,
+   1.8
+  ],
+  "tris": 12
+ },
+ "Pirate_Parasaurolophus_ArmL": {
+  "centre": [
+   -3.015,
+   2.6253,
+   0.0
+  ],
+  "size": [
+   1.5893,
+   5.2794,
+   1.98
+  ],
+  "tris": 70
+ },
+ "Pirate_Parasaurolophus_ArmR": {
+  "centre": [
+   3.015,
+   2.6253,
+   0.0
+  ],
+  "size": [
+   1.5893,
+   5.2794,
+   1.98
+  ],
+  "tris": 70
+ },
+ "Pirate_Parasaurolophus_LegL": {
+  "centre": [
+   -1.26,
+   -2.295,
+   -0.63
+  ],
+  "size": [
+   1.62,
+   0.81,
+   2.34
+  ],
+  "tris": 22
+ },
+ "Pirate_Parasaurolophus_LegR": {
+  "centre": [
+   1.26,
+   -2.295,
+   -0.63
+  ],
+  "size": [
+   1.62,
+   0.81,
+   2.34
+  ],
+  "tris": 22
+ },
+ "Pirate_Parasaurolophus_Tail1": {
+  "centre": [
+   0.0,
+   -1.53,
+   2.97
+  ],
+  "size": [
+   1.8,
+   0.45,
+   1.08
+  ],
+  "tris": 12
+ },
+ "Pirate_Gallimimus_Body": {
+  "centre": [
+   0.0,
+   0.325,
+   -0.05
+  ],
+  "size": [
+   2.2,
+   2.35,
+   3.4
+  ],
+  "tris": 32
+ },
+ "Pirate_Gallimimus_Belly": {
+  "centre": [
+   0.0,
+   -0.3,
+   -0.3
+  ],
+  "size": [
+   1.7,
+   1.4,
+   3.1
+  ],
+  "tris": 24
+ },
+ "Pirate_Gallimimus_NeckPart": {
+  "centre": [
+   0.0,
+   1.95,
+   -1.925
+  ],
+  "size": [
+   1.0,
+   2.7,
+   1.25
+  ],
+  "tris": 32
+ },
+ "Pirate_Gallimimus_Skull": {
+  "centre": [
+   0.0,
+   3.93,
+   -2.866
+  ],
+  "size": [
+   1.5508,
+   1.56,
+   4.0679
+  ],
+  "tris": 228
+ },
+ "Pirate_Gallimimus_Jaw": {
+  "centre": [
+   0.0,
+   3.4,
+   -3.75
+  ],
+  "size": [
+   0.7,
+   0.3,
+   1.5
+  ],
+  "tris": 12
+ },
+ "Pirate_Gallimimus_ArmL": {
+  "centre": [
+   -1.2375,
+   0.186,
+   0.0
+  ],
+  "size": [
+   0.275,
+   1.672,
+   1.7854
+  ],
+  "tris": 24
+ },
+ "Pirate_Gallimimus_ArmR": {
+  "centre": [
+   1.2375,
+   0.186,
+   0.0
+  ],
+  "size": [
+   0.275,
+   1.672,
+   1.7854
+  ],
+  "tris": 24
+ },
+ "Pirate_Gallimimus_LegL": {
+  "centre": [
+   -0.7,
+   -2.475,
+   0.1375
+  ],
+  "size": [
+   0.8,
+   4.05,
+   1.525
+  ],
+  "tris": 64
+ },
+ "Pirate_Gallimimus_LegR": {
+  "centre": [
+   0.7,
+   -2.475,
+   0.1375
+  ],
+  "size": [
+   0.8,
+   4.05,
+   1.525
+  ],
+  "tris": 64
+ },
+ "Pirate_Gallimimus_Tail1": {
+  "centre": [
+   0.0,
+   0.7,
+   2.1
+  ],
+  "size": [
+   1.5,
+   0.6,
+   1.0
+  ],
+  "tris": 12
+ },
+ "Pirate_Gallimimus_Tail2": {
+  "centre": [
+   0.0,
+   1.0,
+   3.0
+  ],
+  "size": [
+   1.7,
+   0.6239,
+   1.0423
+  ],
+  "tris": 12
+ },
+ "Pirate_Gallimimus_Tail3": {
+  "centre": [
+   0.0,
+   1.4404,
+   3.8601
+  ],
+  "size": [
+   1.5929,
+   0.8974,
+   1.2144
+  ],
+  "tris": 36
+ },
+ "Pirate_Triceratops_Body": {
+  "centre": [
+   0.0,
+   3.913,
+   0.0
+  ],
+  "size": [
+   11.9,
+   10.934,
+   14.56
+  ],
+  "tris": 710
+ },
+ "Pirate_Triceratops_Belly": {
+  "centre": [
+   0.0,
+   -1.82,
+   0.0
+  ],
+  "size": [
+   9.24,
+   0.56,
+   11.76
+  ],
+  "tris": 12
+ },
+ "Pirate_Triceratops_NeckPart": {
+  "centre": [
+   0.0,
+   -0.28,
+   -7.7
+  ],
+  "size": [
+   2.8,
+   2.24,
+   2.8
+  ],
+  "tris": 12
+ },
+ "Pirate_Triceratops_Skull": {
+  "centre": [
+   0.0,
+   0.469,
+   -10.64
+  ],
+  "size": [
+   4.1507,
+   2.898,
+   4.48
+  ],
+  "tris": 134
+ },
+ "Pirate_Triceratops_Jaw": {
+  "centre": [
+   0.0,
+   -1.12,
+   -10.64
+  ],
+  "size": [
+   3.08,
+   0.56,
+   2.8
+  ],
+  "tris": 12
+ },
+ "Pirate_Triceratops_LegFL": {
+  "centre": [
+   -7.154,
+   -2.618,
+   -3.78
+  ],
+  "size": [
+   5.8132,
+   3.164,
+   4.056
+  ],
+  "tris": 44
+ },
+ "Pirate_Triceratops_LegFR": {
+  "centre": [
+   7.154,
+   -2.618,
+   -3.78
+  ],
+  "size": [
+   5.8132,
+   3.164,
+   4.056
+  ],
+  "tris": 44
+ },
+ "Pirate_Triceratops_LegBL": {
+  "centre": [
+   -5.712,
+   -2.618,
+   4.9849
+  ],
+  "size": [
+   3.7798,
+   3.164,
+   3.2497
+  ],
+  "tris": 46
+ },
+ "Pirate_Triceratops_LegBR": {
+  "centre": [
+   5.712,
+   -2.618,
+   4.9849
+  ],
+  "size": [
+   3.7798,
+   3.164,
+   3.2497
+  ],
+  "tris": 46
+ },
+ "Pirate_Triceratops_Tail1": {
+  "centre": [
+   0.0,
+   -1.12,
+   7.84
+  ],
+  "size": [
+   1.4,
+   0.84,
+   1.68
+  ],
+  "tris": 12
+ },
+ "Pirate_Pteranodon_Body": {
+  "centre": [
+   0.0,
+   0.06,
+   -0.18
+  ],
+  "size": [
+   1.56,
+   1.68,
+   3.24
+  ],
+  "tris": 32
+ },
+ "Pirate_Pteranodon_Belly": {
+  "centre": [
+   0.0,
+   -0.84,
+   0.0
+  ],
+  "size": [
+   1.092,
+   0.12,
+   2.016
+  ],
+  "tris": 12
+ },
+ "Pirate_Pteranodon_WingL": {
+  "centre": [
+   -3.78,
+   0.3,
+   0.234
+  ],
+  "size": [
+   6.0,
+   0.3,
+   2.34
+  ],
+  "tris": 266
+ },
+ "Pirate_Pteranodon_WingR": {
+  "centre": [
+   3.78,
+   0.3,
+   0.234
+  ],
+  "size": [
+   6.0,
+   0.3,
+   2.34
+  ],
+  "tris": 266
+ },
+ "Pirate_Pteranodon_NeckPart": {
+  "centre": [
+   0.0,
+   0.72,
+   -1.8
+  ],
+  "size": [
+   0.9672,
+   1.08,
+   0.84
+  ],
+  "tris": 12
+ },
+ "Pirate_Pteranodon_Skull": {
+  "centre": [
+   0.0,
+   1.455,
+   -2.73
+  ],
+  "size": [
+   1.4858,
+   1.47,
+   1.98
+  ],
+  "tris": 192
+ },
+ "Pirate_Pteranodon_Jaw": {
+  "centre": [
+   0.0,
+   0.9,
+   -3.3
+  ],
+  "size": [
+   0.6,
+   0.3,
+   0.6
+  ],
+  "tris": 12
+ },
+ "Pirate_Pteranodon_LegL": {
+  "centre": [
+   -0.468,
+   -1.422,
+   0.834
+  ],
+  "size": [
+   0.54,
+   1.716,
+   0.9
+  ],
+  "tris": 44
+ },
+ "Pirate_Pteranodon_LegR": {
+  "centre": [
+   0.468,
+   -1.422,
+   0.834
+  ],
+  "size": [
+   0.54,
+   1.716,
+   0.9
+  ],
+  "tris": 44
+ },
+ "Pirate_Pteranodon_Tail1": {
+  "centre": [
+   0.0,
+   -0.0525,
+   2.82
+  ],
+  "size": [
+   1.08,
+   0.195,
+   2.76
+  ],
+  "tris": 44
+ },
+ "Pirate_Deinosuchus_Body": {
+  "centre": [
+   0.0,
+   1.56,
+   0.0
+  ],
+  "size": [
+   4.728,
+   7.2,
+   10.32
+  ],
+  "tris": 150
+ },
+ "Pirate_Deinosuchus_Belly": {
+  "centre": [
+   0.0,
+   -1.56,
+   -0.8772
+  ],
+  "size": [
+   4.68,
+   1.2,
+   8.5656
+  ],
+  "tris": 24
+ },
+ "Pirate_Deinosuchus_Skull": {
+  "centre": [
+   0.0298,
+   0.243,
+   -7.17
+  ],
+  "size": [
+   4.1635,
+   3.306,
+   4.5
+  ],
+  "tris": 268
+ },
+ "Pirate_Deinosuchus_Jaw": {
+  "centre": [
+   0.0,
+   -1.005,
+   -7.2
+  ],
+  "size": [
+   3.12,
+   1.23,
+   3.36
+  ],
+  "tris": 102
+ },
+ "Pirate_Deinosuchus_LegFL": {
+  "centre": [
+   -3.1443,
+   -1.6431,
+   -2.9095
+  ],
+  "size": [
+   3.5287,
+   2.9539,
+   2.653
+  ],
+  "tris": 36
+ },
+ "Pirate_Deinosuchus_LegFR": {
+  "centre": [
+   3.1443,
+   -1.6431,
+   -2.9095
+  ],
+  "size": [
+   3.5287,
+   2.9539,
+   2.653
+  ],
+  "tris": 36
+ },
+ "Pirate_Deinosuchus_LegBL": {
+  "centre": [
+   -2.3736,
+   -1.9652,
+   3.006
+  ],
+  "size": [
+   1.9872,
+   2.3095,
+   2.1
+  ],
+  "tris": 36
+ },
+ "Pirate_Deinosuchus_LegBR": {
+  "centre": [
+   2.3736,
+   -1.9652,
+   3.006
+  ],
+  "size": [
+   1.9872,
+   2.3095,
+   2.1
+  ],
+  "tris": 36
+ },
+ "Pirate_Deinosuchus_Tail1": {
+  "centre": [
+   0.0,
+   0.12,
+   5.88
+  ],
+  "size": [
+   2.4,
+   2.4,
+   2.16
+  ],
+  "tris": 12
+ },
+ "Pirate_Deinosuchus_Tail2": {
+  "centre": [
+   0.0,
+   0.24,
+   7.68
+  ],
+  "size": [
+   1.56,
+   1.68,
+   1.92
+  ],
+  "tris": 12
+ },
+ "Pirate_Deinosuchus_Tail3": {
+  "centre": [
+   0.0,
+   0.869,
+   10.0984
+  ],
+  "size": [
+   0.96,
+   5.0451,
+   3.3968
+  ],
+  "tris": 32
+ },
+ "Pirate_Utahraptor_Body": {
+  "centre": [
+   0.0,
+   0.1806,
+   0.0
+  ],
+  "size": [
+   2.8344,
+   2.8788,
+   4.92
+  ],
+  "tris": 420
+ },
+ "Pirate_Utahraptor_Belly": {
+  "centre": [
+   0.0,
+   -1.1616,
+   -1.2
+  ],
+  "size": [
+   1.32,
+   0.24,
+   1.8
+  ],
+  "tris": 12
+ },
+ "Pirate_Utahraptor_NeckPart": {
+  "centre": [
+   0.0,
+   1.137,
+   -3.405
+  ],
+  "size": [
+   0.72,
+   1.41,
+   1.05
+  ],
+  "tris": 36
+ },
+ "Pirate_Utahraptor_Skull": {
+  "centre": [
+   0.0,
+   2.586,
+   -4.4593
+  ],
+  "size": [
+   1.824,
+   1.692,
+   3.5615
+  ],
+  "tris": 266
+ },
+ "Pirate_Utahraptor_Glow": {
+  "centre": [
+   0.0,
+   2.7,
+   -4.32
+  ],
+  "size": [
+   1.692,
+   0.3,
+   0.3
+  ],
+  "tris": 24
+ },
+ "Pirate_Utahraptor_Jaw": {
+  "centre": [
+   0.0,
+   1.875,
+   -5.4
+  ],
+  "size": [
+   0.96,
+   0.45,
+   1.56
+  ],
+  "tris": 72
+ },
+ "Pirate_Utahraptor_LegL": {
+  "centre": [
+   -1.056,
+   -2.442,
+   0.885
+  ],
+  "size": [
+   0.84,
+   4.956,
+   1.53
+  ],
+  "tris": 90
+ },
+ "Pirate_Utahraptor_LegR": {
+  "centre": [
+   1.056,
+   -2.442,
+   0.885
+  ],
+  "size": [
+   0.84,
+   4.956,
+   1.53
+  ],
+  "tris": 90
+ },
+ "Pirate_Utahraptor_ArmL": {
+  "centre": [
+   -1.44,
+   -0.792,
+   -2.265
+  ],
+  "size": [
+   0.33,
+   1.44,
+   1.23
+  ],
+  "tris": 60
+ },
+ "Pirate_Utahraptor_ArmR": {
+  "centre": [
+   1.44,
+   -0.792,
+   -3.4711
+  ],
+  "size": [
+   0.33,
+   1.44,
+   3.6421
+  ],
+  "tris": 94
+ },
+ "Pirate_Utahraptor_Tail1": {
+  "centre": [
+   0.0,
+   0.4818,
+   3.96
+  ],
+  "size": [
+   0.6,
+   0.87,
+   2.4
+  ],
+  "tris": 56
+ },
+ "Pirate_Utahraptor_Tail2": {
+  "centre": [
+   0.0,
+   0.1956,
+   6.36
+  ],
+  "size": [
+   0.432,
+   0.6264,
+   2.4
+  ],
+  "tris": 56
+ },
+ "Pirate_Utahraptor_Tail3": {
+  "centre": [
+   0.0,
+   -0.0906,
+   8.76
+  ],
+  "size": [
+   0.264,
+   0.3828,
+   2.4
+  ],
+  "tris": 56
+ },
+ "Pirate_Therizinosaurus_Body": {
+  "centre": [
+   0.0,
+   3.28,
+   -0.712
+  ],
+  "size": [
+   10.24,
+   11.04,
+   8.144
+  ],
+  "tris": 286
+ },
+ "Pirate_Therizinosaurus_Belly": {
+  "centre": [
+   0.0,
+   3.52,
+   -4.128
+  ],
+  "size": [
+   5.76,
+   5.76,
+   0.32
+  ],
+  "tris": 12
+ },
+ "Pirate_Therizinosaurus_NeckPart": {
+  "centre": [
+   0.0,
+   8.8,
+   -3.2
+  ],
+  "size": [
+   3.84,
+   1.92,
+   3.2
+  ],
+  "tris": 12
+ },
+ "Pirate_Therizinosaurus_Skull": {
+  "centre": [
+   0.0,
+   12.752,
+   -4.944
+  ],
+  "size": [
+   7.5055,
+   7.584,
+   6.432
+  ],
+  "tris": 294
+ },
+ "Pirate_Therizinosaurus_Jaw": {
+  "centre": [
+   0.0,
+   9.32,
+   -7.2
+  ],
+  "size": [
+   2.88,
+   1.04,
+   1.92
+  ],
+  "tris": 32
+ },
+ "Pirate_Therizinosaurus_ArmL": {
+  "centre": [
+   -6.52,
+   0.32,
+   -1.64
+  ],
+  "size": [
+   3.44,
+   15.36,
+   4.56
+  ],
+  "tris": 120
+ },
+ "Pirate_Therizinosaurus_ArmR": {
+  "centre": [
+   6.52,
+   0.32,
+   -1.64
+  ],
+  "size": [
+   3.44,
+   15.36,
+   4.56
+  ],
+  "tris": 120
+ },
+ "Pirate_Therizinosaurus_LegL": {
+  "centre": [
+   -2.56,
+   -4.4,
+   0.32
+  ],
+  "size": [
+   2.88,
+   5.92,
+   4.8
+  ],
+  "tris": 32
+ },
+ "Pirate_Therizinosaurus_LegR": {
+  "centre": [
+   2.56,
+   -4.4,
+   0.32
+  ],
+  "size": [
+   2.88,
+   5.92,
+   4.8
+  ],
+  "tris": 32
+ }
+}

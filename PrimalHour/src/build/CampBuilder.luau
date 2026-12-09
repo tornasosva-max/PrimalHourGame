@@ -75,6 +75,12 @@ local THEMES = {
 		Wood = RGB(158, 118, 84), WoodDark = RGB(126, 92, 64), Canvas = { RGB(244, 247, 251), RGB(224, 233, 243) },
 		Crates = { RGB(158, 118, 84), RGB(126, 92, 64) }, Ribbon = RGB(244, 247, 251),
 	},
+	Riverbend = { -- v124 Shipwreck Bay: driftwood-plank stockade lashed with rope, sand floor, red-and-white sailcloth
+		Posts = { RGB(150, 104, 66), RGB(132, 92, 58), RGB(168, 120, 78) }, Tips = RGB(214, 186, 126), PostMat = Enum.Material.Plastic,
+		Ground = RGB(234, 214, 162), GroundMat = Enum.Material.Plastic, Path = RGB(176, 132, 88),
+		Wood = RGB(168, 120, 78), WoodDark = RGB(120, 84, 54), Canvas = { RGB(244, 236, 214), RGB(198, 62, 56) },
+		Crates = { RGB(176, 128, 82), RGB(150, 106, 66), RGB(196, 150, 96) }, Ribbon = RGB(70, 70, 76),
+	},
 }
 
 local function buildCamp(parent: Instance, biome: string, def)

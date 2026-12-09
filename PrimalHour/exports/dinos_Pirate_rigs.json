@@ -1,0 +1,1626 @@
+{
+ "Parasaurolophus": {
+  "Species": "Pirate_Parasaurolophus",
+  "BaseSpecies": "Parasaurolophus",
+  "Theme": "Pirate",
+  "Form": "Biped",
+  "Size": 9,
+  "HipHeight": 2.7,
+  "Pieces": {
+   "Body": {
+    "Parent": "Pelvis",
+    "Motor": null,
+    "Zone": "Body"
+   },
+   "Belly": {
+    "Parent": "Body",
+    "Motor": null,
+    "Zone": "Belly"
+   },
+   "NeckPart": {
+    "Parent": "Pelvis",
+    "Motor": "Neck",
+    "Zone": "Body",
+    "Pivot": [
+     0,
+     5.58,
+     0
+    ]
+   },
+   "Skull": {
+    "Parent": "NeckPart",
+    "Motor": "Head",
+    "Zone": "Head",
+    "Pivot": [
+     0,
+     6.3,
+     -0.18
+    ]
+   },
+   "Jaw": {
+    "Parent": "Skull",
+    "Motor": "Jaw",
+    "Zone": "Head",
+    "Pivot": [
+     0,
+     7.2,
+     -2.34
+    ]
+   },
+   "ArmL": {
+    "Parent": "Pelvis",
+    "Motor": "ArmL",
+    "Zone": "Body",
+    "Pivot": [
+     -2.7,
+     4.68,
+     0
+    ]
+   },
+   "ArmR": {
+    "Parent": "Pelvis",
+    "Motor": "ArmR",
+    "Zone": "Body",
+    "Pivot": [
+     2.7,
+     4.68,
+     0
+    ]
+   },
+   "LegL": {
+    "Parent": "Pelvis",
+    "Motor": "LegL",
+    "Zone": "Body",
+    "Pivot": [
+     -1.17,
+     -1.8,
+     0
+    ]
+   },
+   "LegR": {
+    "Parent": "Pelvis",
+    "Motor": "LegR",
+    "Zone": "Body",
+    "Pivot": [
+     1.17,
+     -1.8,
+     0
+    ]
+   },
+   "Tail1": {
+    "Parent": "Pelvis",
+    "Motor": "Tail1",
+    "Zone": "Tail",
+    "Pivot": [
+     0,
+     -1.35,
+     2.43
+    ]
+   }
+  },
+  "Tris": {
+   "Body": 32,
+   "Belly": 96,
+   "NeckPart": 12,
+   "Skull": 216,
+   "Jaw": 12,
+   "ArmL": 70,
+   "ArmR": 70,
+   "LegL": 22,
+   "LegR": 22,
+   "Tail1": 12
+  },
+  "DisplayName": "Colossus Penguin",
+  "Centres": {
+   "Body": [
+    0.0,
+    2.07,
+    0.09
+   ],
+   "Belly": [
+    0.0,
+    1.53,
+    -2.0475
+   ],
+   "NeckPart": [
+    0.0,
+    6.39,
+    -0.18
+   ],
+   "Skull": [
+    0.0,
+    8.9663,
+    -1.6875
+   ],
+   "Jaw": [
+    0.0,
+    7.155,
+    -3.24
+   ],
+   "ArmL": [
+    -3.015,
+    2.6253,
+    0.0
+   ],
+   "ArmR": [
+    3.015,
+    2.6253,
+    0.0
+   ],
+   "LegL": [
+    -1.26,
+    -2.295,
+    -0.63
+   ],
+   "LegR": [
+    1.26,
+    -2.295,
+    -0.63
+   ],
+   "Tail1": [
+    0.0,
+    -1.53,
+    2.97
+   ]
+  },
+  "Sizes": {
+   "Body": [
+    5.58,
+    8.28,
+    4.86
+   ],
+   "Belly": [
+    4.14,
+    7.2,
+    1.395
+   ],
+   "NeckPart": [
+    3.78,
+    0.72,
+    3.42
+   ],
+   "Skull": [
+    5.2773,
+    4.9725,
+    6.165
+   ],
+   "Jaw": [
+    0.99,
+    0.45,
+    1.8
+   ],
+   "ArmL": [
+    1.5893,
+    5.2794,
+    1.98
+   ],
+   "ArmR": [
+    1.5893,
+    5.2794,
+    1.98
+   ],
+   "LegL": [
+    1.62,
+    0.81,
+    2.34
+   ],
+   "LegR": [
+    1.62,
+    0.81,
+    2.34
+   ],
+   "Tail1": [
+    1.8,
+    0.45,
+    1.08
+   ]
+  }
+ },
+ "Gallimimus": {
+  "Species": "Pirate_Gallimimus",
+  "BaseSpecies": "Gallimimus",
+  "Theme": "Pirate",
+  "Form": "Biped",
+  "Size": 5,
+  "HipHeight": 4.5,
+  "Pieces": {
+   "Body": {
+    "Parent": "Pelvis",
+    "Motor": null,
+    "Zone": "Body"
+   },
+   "Belly": {
+    "Parent": "Body",
+    "Motor": null,
+    "Zone": "Belly"
+   },
+   "NeckPart": {
+    "Parent": "Pelvis",
+    "Motor": "Neck",
+    "Zone": "Body",
+    "Pivot": [
+     0,
+     0.6,
+     -1.5
+    ]
+   },
+   "Skull": {
+    "Parent": "NeckPart",
+    "Motor": "Head",
+    "Zone": "Head",
+    "Pivot": [
+     0,
+     3.2,
+     -2.2
+    ]
+   },
+   "Jaw": {
+    "Parent": "Skull",
+    "Motor": "Jaw",
+    "Zone": "Head",
+    "Pivot": [
+     0,
+     3.5,
+     -2.9
+    ]
+   },
+   "ArmL": {
+    "Parent": "Pelvis",
+    "Motor": "ArmL",
+    "Zone": "Body",
+    "Pivot": [
+     -1.1,
+     0.7,
+     -0.6
+    ]
+   },
+   "ArmR": {
+    "Parent": "Pelvis",
+    "Motor": "ArmR",
+    "Zone": "Body",
+    "Pivot": [
+     1.1,
+     0.7,
+     -0.6
+    ]
+   },
+   "LegL": {
+    "Parent": "Pelvis",
+    "Motor": "LegL",
+    "Zone": "Body",
+    "Pivot": [
+     -0.65,
+     -0.5,
+     0.4
+    ]
+   },
+   "LegR": {
+    "Parent": "Pelvis",
+    "Motor": "LegR",
+    "Zone": "Body",
+    "Pivot": [
+     0.65,
+     -0.5,
+     0.4
+    ]
+   },
+   "Tail1": {
+    "Parent": "Pelvis",
+    "Motor": "Tail1",
+    "Zone": "Tail",
+    "Pivot": [
+     0,
+     0.6,
+     1.6
+    ]
+   },
+   "Tail2": {
+    "Parent": "Tail1",
+    "Motor": "Tail2",
+    "Zone": "Tail",
+    "Pivot": [
+     0,
+     0.8,
+     2.6
+    ]
+   },
+   "Tail3": {
+    "Parent": "Tail2",
+    "Motor": "Tail3",
+    "Zone": "Tail",
+    "Pivot": [
+     0,
+     1.1,
+     3.4
+    ]
+   }
+  },
+  "Tris": {
+   "Body": 32,
+   "Belly": 24,
+   "NeckPart": 32,
+   "Skull": 228,
+   "Jaw": 12,
+   "ArmL": 24,
+   "ArmR": 24,
+   "LegL": 64,
+   "LegR": 64,
+   "Tail1": 12,
+   "Tail2": 12,
+   "Tail3": 36
+  },
+  "DisplayName": "Terror Bird",
+  "Centres": {
+   "Body": [
+    0.0,
+    0.325,
+    -0.05
+   ],
+   "Belly": [
+    0.0,
+    -0.3,
+    -0.3
+   ],
+   "NeckPart": [
+    0.0,
+    1.95,
+    -1.925
+   ],
+   "Skull": [
+    0.0,
+    3.93,
+    -2.866
+   ],
+   "Jaw": [
+    0.0,
+    3.4,
+    -3.75
+   ],
+   "ArmL": [
+    -1.2375,
+    0.186,
+    0.0
+   ],
+   "ArmR": [
+    1.2375,
+    0.186,
+    0.0
+   ],
+   "LegL": [
+    -0.7,
+    -2.475,
+    0.1375
+   ],
+   "LegR": [
+    0.7,
+    -2.475,
+    0.1375
+   ],
+   "Tail1": [
+    0.0,
+    0.7,
+    2.1
+   ],
+   "Tail2": [
+    0.0,
+    1.0,
+    3.0
+   ],
+   "Tail3": [
+    0.0,
+    1.4404,
+    3.8601
+   ]
+  },
+  "Sizes": {
+   "Body": [
+    2.2,
+    2.35,
+    3.4
+   ],
+   "Belly": [
+    1.7,
+    1.4,
+    3.1
+   ],
+   "NeckPart": [
+    1.0,
+    2.7,
+    1.25
+   ],
+   "Skull": [
+    1.5508,
+    1.56,
+    4.0679
+   ],
+   "Jaw": [
+    0.7,
+    0.3,
+    1.5
+   ],
+   "ArmL": [
+    0.275,
+    1.672,
+    1.7854
+   ],
+   "ArmR": [
+    0.275,
+    1.672,
+    1.7854
+   ],
+   "LegL": [
+    0.8,
+    4.05,
+    1.525
+   ],
+   "LegR": [
+    0.8,
+    4.05,
+    1.525
+   ],
+   "Tail1": [
+    1.5,
+    0.6,
+    1.0
+   ],
+   "Tail2": [
+    1.7,
+    0.6239,
+    1.0423
+   ],
+   "Tail3": [
+    1.5929,
+    0.8974,
+    1.2144
+   ]
+  }
+ },
+ "Triceratops": {
+  "Species": "Pirate_Triceratops",
+  "BaseSpecies": "Triceratops",
+  "Theme": "Pirate",
+  "Form": "Quad",
+  "Size": 14,
+  "HipHeight": 4.2,
+  "Pieces": {
+   "Body": {
+    "Parent": "Pelvis",
+    "Motor": null,
+    "Zone": "Body"
+   },
+   "Belly": {
+    "Parent": "Body",
+    "Motor": null,
+    "Zone": "Belly"
+   },
+   "NeckPart": {
+    "Parent": "Pelvis",
+    "Motor": "Neck",
+    "Zone": "Body",
+    "Pivot": [
+     0,
+     -0.28,
+     -6.44
+    ]
+   },
+   "Skull": {
+    "Parent": "NeckPart",
+    "Motor": "Head",
+    "Zone": "Head",
+    "Pivot": [
+     0,
+     0.0,
+     -8.68
+    ]
+   },
+   "Jaw": {
+    "Parent": "Skull",
+    "Motor": "Jaw",
+    "Zone": "Head",
+    "Pivot": [
+     0,
+     -0.56,
+     -9.24
+    ]
+   },
+   "LegFL": {
+    "Parent": "Pelvis",
+    "Motor": "LegFL",
+    "Zone": "Body",
+    "Pivot": [
+     -4.76,
+     -0.84,
+     -4.2
+    ]
+   },
+   "LegFR": {
+    "Parent": "Pelvis",
+    "Motor": "LegFR",
+    "Zone": "Body",
+    "Pivot": [
+     4.76,
+     -0.84,
+     -4.2
+    ]
+   },
+   "LegBL": {
+    "Parent": "Pelvis",
+    "Motor": "LegBL",
+    "Zone": "Body",
+    "Pivot": [
+     -4.2,
+     -0.84,
+     4.76
+    ]
+   },
+   "LegBR": {
+    "Parent": "Pelvis",
+    "Motor": "LegBR",
+    "Zone": "Body",
+    "Pivot": [
+     4.2,
+     -0.84,
+     4.76
+    ]
+   },
+   "Tail1": {
+    "Parent": "Pelvis",
+    "Motor": "Tail1",
+    "Zone": "Tail",
+    "Pivot": [
+     0,
+     -0.84,
+     7.0
+    ]
+   }
+  },
+  "Tris": {
+   "Body": 710,
+   "Belly": 12,
+   "NeckPart": 12,
+   "Skull": 134,
+   "Jaw": 12,
+   "LegFL": 44,
+   "LegFR": 44,
+   "LegBL": 46,
+   "LegBR": 46,
+   "Tail1": 12
+  },
+  "DisplayName": "Archelon",
+  "Centres": {
+   "Body": [
+    0.0,
+    3.913,
+    0.0
+   ],
+   "Belly": [
+    0.0,
+    -1.82,
+    0.0
+   ],
+   "NeckPart": [
+    0.0,
+    -0.28,
+    -7.7
+   ],
+   "Skull": [
+    0.0,
+    0.469,
+    -10.64
+   ],
+   "Jaw": [
+    0.0,
+    -1.12,
+    -10.64
+   ],
+   "LegFL": [
+    -7.154,
+    -2.618,
+    -3.78
+   ],
+   "LegFR": [
+    7.154,
+    -2.618,
+    -3.78
+   ],
+   "LegBL": [
+    -5.712,
+    -2.618,
+    4.9849
+   ],
+   "LegBR": [
+    5.712,
+    -2.618,
+    4.9849
+   ],
+   "Tail1": [
+    0.0,
+    -1.12,
+    7.84
+   ]
+  },
+  "Sizes": {
+   "Body": [
+    11.9,
+    10.934,
+    14.56
+   ],
+   "Belly": [
+    9.24,
+    0.56,
+    11.76
+   ],
+   "NeckPart": [
+    2.8,
+    2.24,
+    2.8
+   ],
+   "Skull": [
+    4.1507,
+    2.898,
+    4.48
+   ],
+   "Jaw": [
+    3.08,
+    0.56,
+    2.8
+   ],
+   "LegFL": [
+    5.8132,
+    3.164,
+    4.056
+   ],
+   "LegFR": [
+    5.8132,
+    3.164,
+    4.056
+   ],
+   "LegBL": [
+    3.7798,
+    3.164,
+    3.2497
+   ],
+   "LegBR": [
+    3.7798,
+    3.164,
+    3.2497
+   ],
+   "Tail1": [
+    1.4,
+    0.84,
+    1.68
+   ]
+  }
+ },
+ "Pteranodon": {
+  "Species": "Pirate_Pteranodon",
+  "BaseSpecies": "Pteranodon",
+  "Theme": "Pirate",
+  "Form": "Flyer",
+  "Size": 6,
+  "HipHeight": 2.28,
+  "Pieces": {
+   "Body": {
+    "Parent": "Pelvis",
+    "Motor": null,
+    "Zone": "Body"
+   },
+   "Belly": {
+    "Parent": "Body",
+    "Motor": null,
+    "Zone": "Belly"
+   },
+   "WingL": {
+    "Parent": "Pelvis",
+    "Motor": "WingL",
+    "Zone": "Body",
+    "Pivot": [
+     -0.78,
+     0.24,
+     -0.576
+    ]
+   },
+   "WingR": {
+    "Parent": "Pelvis",
+    "Motor": "WingR",
+    "Zone": "Body",
+    "Pivot": [
+     0.78,
+     0.24,
+     -0.576
+    ]
+   },
+   "NeckPart": {
+    "Parent": "Pelvis",
+    "Motor": "Neck",
+    "Zone": "Body",
+    "Pivot": [
+     0,
+     0.36,
+     -1.44
+    ]
+   },
+   "Skull": {
+    "Parent": "NeckPart",
+    "Motor": "Head",
+    "Zone": "Head",
+    "Pivot": [
+     0,
+     0.84,
+     -2.04
+    ]
+   },
+   "Jaw": {
+    "Parent": "Skull",
+    "Motor": "Jaw",
+    "Zone": "Head",
+    "Pivot": [
+     0,
+     1.02,
+     -2.94
+    ]
+   },
+   "LegL": {
+    "Parent": "Pelvis",
+    "Motor": "LegL",
+    "Zone": "Body",
+    "Pivot": [
+     -0.468,
+     -0.624,
+     0.864
+    ]
+   },
+   "LegR": {
+    "Parent": "Pelvis",
+    "Motor": "LegR",
+    "Zone": "Body",
+    "Pivot": [
+     0.468,
+     -0.624,
+     0.864
+    ]
+   },
+   "Tail1": {
+    "Parent": "Pelvis",
+    "Motor": "Tail1",
+    "Zone": "Tail",
+    "Pivot": [
+     0,
+     0,
+     1.44
+    ]
+   }
+  },
+  "Tris": {
+   "Body": 32,
+   "Belly": 12,
+   "WingL": 266,
+   "WingR": 266,
+   "NeckPart": 12,
+   "Skull": 192,
+   "Jaw": 12,
+   "LegL": 44,
+   "LegR": 44,
+   "Tail1": 44
+  },
+  "DisplayName": "Giant Parrot",
+  "Centres": {
+   "Body": [
+    0.0,
+    0.06,
+    -0.18
+   ],
+   "Belly": [
+    0.0,
+    -0.84,
+    0.0
+   ],
+   "WingL": [
+    -3.78,
+    0.3,
+    0.234
+   ],
+   "WingR": [
+    3.78,
+    0.3,
+    0.234
+   ],
+   "NeckPart": [
+    0.0,
+    0.72,
+    -1.8
+   ],
+   "Skull": [
+    0.0,
+    1.455,
+    -2.73
+   ],
+   "Jaw": [
+    0.0,
+    0.9,
+    -3.3
+   ],
+   "LegL": [
+    -0.468,
+    -1.422,
+    0.834
+   ],
+   "LegR": [
+    0.468,
+    -1.422,
+    0.834
+   ],
+   "Tail1": [
+    0.0,
+    -0.0525,
+    2.82
+   ]
+  },
+  "Sizes": {
+   "Body": [
+    1.56,
+    1.68,
+    3.24
+   ],
+   "Belly": [
+    1.092,
+    0.12,
+    2.016
+   ],
+   "WingL": [
+    6.0,
+    0.3,
+    2.34
+   ],
+   "WingR": [
+    6.0,
+    0.3,
+    2.34
+   ],
+   "NeckPart": [
+    0.9672,
+    1.08,
+    0.84
+   ],
+   "Skull": [
+    1.4858,
+    1.47,
+    1.98
+   ],
+   "Jaw": [
+    0.6,
+    0.3,
+    0.6
+   ],
+   "LegL": [
+    0.54,
+    1.716,
+    0.9
+   ],
+   "LegR": [
+    0.54,
+    1.716,
+    0.9
+   ],
+   "Tail1": [
+    1.08,
+    0.195,
+    2.76
+   ]
+  }
+ },
+ "Deinosuchus": {
+  "Species": "Pirate_Deinosuchus",
+  "BaseSpecies": "Deinosuchus",
+  "Theme": "Pirate",
+  "Form": "Croc",
+  "Size": 12,
+  "HipHeight": 3.12,
+  "Pieces": {
+   "Body": {
+    "Parent": "Pelvis",
+    "Motor": null,
+    "Zone": "Body"
+   },
+   "Belly": {
+    "Parent": "Body",
+    "Motor": null,
+    "Zone": "Belly"
+   },
+   "Skull": {
+    "Parent": "Pelvis",
+    "Motor": "Head",
+    "Zone": "Head",
+    "Pivot": [
+     0,
+     0.0,
+     -4.92
+    ]
+   },
+   "Jaw": {
+    "Parent": "Skull",
+    "Motor": "Jaw",
+    "Zone": "Head",
+    "Pivot": [
+     0,
+     -0.72,
+     -5.4
+    ]
+   },
+   "LegFL": {
+    "Parent": "Pelvis",
+    "Motor": "LegFL",
+    "Zone": "Body",
+    "Pivot": [
+     -2.1888,
+     -0.408,
+     -3.096
+    ]
+   },
+   "LegFR": {
+    "Parent": "Pelvis",
+    "Motor": "LegFR",
+    "Zone": "Body",
+    "Pivot": [
+     2.1888,
+     -0.408,
+     -3.096
+    ]
+   },
+   "LegBL": {
+    "Parent": "Pelvis",
+    "Motor": "LegBL",
+    "Zone": "Body",
+    "Pivot": [
+     -2.1888,
+     -0.408,
+     3.096
+    ]
+   },
+   "LegBR": {
+    "Parent": "Pelvis",
+    "Motor": "LegBR",
+    "Zone": "Body",
+    "Pivot": [
+     2.1888,
+     -0.408,
+     3.096
+    ]
+   },
+   "Tail1": {
+    "Parent": "Pelvis",
+    "Motor": "Tail1",
+    "Zone": "Tail",
+    "Pivot": [
+     0,
+     0.12,
+     4.92
+    ]
+   },
+   "Tail2": {
+    "Parent": "Tail1",
+    "Motor": "Tail2",
+    "Zone": "Tail",
+    "Pivot": [
+     0,
+     0.24,
+     6.84
+    ]
+   },
+   "Tail3": {
+    "Parent": "Tail2",
+    "Motor": "Tail3",
+    "Zone": "Tail",
+    "Pivot": [
+     0,
+     0.36,
+     8.52
+    ]
+   }
+  },
+  "Tris": {
+   "Body": 150,
+   "Belly": 24,
+   "Skull": 268,
+   "Jaw": 102,
+   "LegFL": 36,
+   "LegFR": 36,
+   "LegBL": 36,
+   "LegBR": 36,
+   "Tail1": 12,
+   "Tail2": 12,
+   "Tail3": 32
+  },
+  "DisplayName": "Megalodon",
+  "Centres": {
+   "Body": [
+    0.0,
+    1.56,
+    0.0
+   ],
+   "Belly": [
+    0.0,
+    -1.56,
+    -0.8772
+   ],
+   "Skull": [
+    0.0298,
+    0.243,
+    -7.17
+   ],
+   "Jaw": [
+    0.0,
+    -1.005,
+    -7.2
+   ],
+   "LegFL": [
+    -3.1443,
+    -1.6431,
+    -2.9095
+   ],
+   "LegFR": [
+    3.1443,
+    -1.6431,
+    -2.9095
+   ],
+   "LegBL": [
+    -2.3736,
+    -1.9652,
+    3.006
+   ],
+   "LegBR": [
+    2.3736,
+    -1.9652,
+    3.006
+   ],
+   "Tail1": [
+    0.0,
+    0.12,
+    5.88
+   ],
+   "Tail2": [
+    0.0,
+    0.24,
+    7.68
+   ],
+   "Tail3": [
+    0.0,
+    0.869,
+    10.0984
+   ]
+  },
+  "Sizes": {
+   "Body": [
+    4.728,
+    7.2,
+    10.32
+   ],
+   "Belly": [
+    4.68,
+    1.2,
+    8.5656
+   ],
+   "Skull": [
+    4.1635,
+    3.306,
+    4.5
+   ],
+   "Jaw": [
+    3.12,
+    1.23,
+    3.36
+   ],
+   "LegFL": [
+    3.5287,
+    2.9539,
+    2.653
+   ],
+   "LegFR": [
+    3.5287,
+    2.9539,
+    2.653
+   ],
+   "LegBL": [
+    1.9872,
+    2.3095,
+    2.1
+   ],
+   "LegBR": [
+    1.9872,
+    2.3095,
+    2.1
+   ],
+   "Tail1": [
+    2.4,
+    2.4,
+    2.16
+   ],
+   "Tail2": [
+    1.56,
+    1.68,
+    1.92
+   ],
+   "Tail3": [
+    0.96,
+    5.0451,
+    3.3968
+   ]
+  }
+ },
+ "Utahraptor": {
+  "Species": "Pirate_Utahraptor",
+  "BaseSpecies": "Utahraptor",
+  "Theme": "Pirate",
+  "Form": "Biped",
+  "Size": 6,
+  "HipHeight": 4.92,
+  "Pieces": {
+   "Body": {
+    "Parent": "Pelvis",
+    "Motor": null,
+    "Zone": "Body"
+   },
+   "Belly": {
+    "Parent": "Body",
+    "Motor": null,
+    "Zone": "Belly"
+   },
+   "NeckPart": {
+    "Parent": "Pelvis",
+    "Motor": "Neck",
+    "Zone": "Body",
+    "Pivot": [
+     0,
+     0.4752,
+     -2.64
+    ]
+   },
+   "Skull": {
+    "Parent": "NeckPart",
+    "Motor": "Head",
+    "Zone": "Head",
+    "Pivot": [
+     0,
+     1.86,
+     -3.84
+    ]
+   },
+   "Glow": {
+    "Parent": "Skull",
+    "Motor": null,
+    "Zone": "Head"
+   },
+   "Jaw": {
+    "Parent": "Skull",
+    "Motor": "Jaw",
+    "Zone": "Head",
+    "Pivot": [
+     0,
+     1.98,
+     -4.56
+    ]
+   },
+   "LegL": {
+    "Parent": "Pelvis",
+    "Motor": "LegL",
+    "Zone": "Body",
+    "Pivot": [
+     -0.9504,
+     -0.264,
+     1.08
+    ]
+   },
+   "LegR": {
+    "Parent": "Pelvis",
+    "Motor": "LegR",
+    "Zone": "Body",
+    "Pivot": [
+     0.9504,
+     -0.264,
+     1.08
+    ]
+   },
+   "ArmL": {
+    "Parent": "Pelvis",
+    "Motor": "ArmL",
+    "Zone": "Body",
+    "Pivot": [
+     -1.1616,
+     -0.132,
+     -1.8
+    ]
+   },
+   "ArmR": {
+    "Parent": "Pelvis",
+    "Motor": "ArmR",
+    "Zone": "Body",
+    "Pivot": [
+     1.1616,
+     -0.132,
+     -1.8
+    ]
+   },
+   "Tail1": {
+    "Parent": "Pelvis",
+    "Motor": "Tail1",
+    "Zone": "Tail",
+    "Pivot": [
+     0,
+     0.3168,
+     2.76
+    ]
+   },
+   "Tail2": {
+    "Parent": "Tail1",
+    "Motor": "Tail2",
+    "Zone": "Tail",
+    "Pivot": [
+     0,
+     0.0768,
+     5.16
+    ]
+   },
+   "Tail3": {
+    "Parent": "Tail2",
+    "Motor": "Tail3",
+    "Zone": "Tail",
+    "Pivot": [
+     0,
+     -0.1632,
+     7.56
+    ]
+   }
+  },
+  "Tris": {
+   "Body": 420,
+   "Belly": 12,
+   "NeckPart": 36,
+   "Skull": 266,
+   "Glow": 24,
+   "Jaw": 72,
+   "LegL": 90,
+   "LegR": 90,
+   "ArmL": 60,
+   "ArmR": 94,
+   "Tail1": 56,
+   "Tail2": 56,
+   "Tail3": 56
+  },
+  "DisplayName": "Bone Buccaneer",
+  "GlowColor": [
+   120,
+   255,
+   150
+  ],
+  "Centres": {
+   "Body": [
+    0.0,
+    0.1806,
+    0.0
+   ],
+   "Belly": [
+    0.0,
+    -1.1616,
+    -1.2
+   ],
+   "NeckPart": [
+    0.0,
+    1.137,
+    -3.405
+   ],
+   "Skull": [
+    0.0,
+    2.586,
+    -4.4593
+   ],
+   "Glow": [
+    0.0,
+    2.7,
+    -4.32
+   ],
+   "Jaw": [
+    0.0,
+    1.875,
+    -5.4
+   ],
+   "LegL": [
+    -1.056,
+    -2.442,
+    0.885
+   ],
+   "LegR": [
+    1.056,
+    -2.442,
+    0.885
+   ],
+   "ArmL": [
+    -1.44,
+    -0.792,
+    -2.265
+   ],
+   "ArmR": [
+    1.44,
+    -0.792,
+    -3.4711
+   ],
+   "Tail1": [
+    0.0,
+    0.4818,
+    3.96
+   ],
+   "Tail2": [
+    0.0,
+    0.1956,
+    6.36
+   ],
+   "Tail3": [
+    0.0,
+    -0.0906,
+    8.76
+   ]
+  },
+  "Sizes": {
+   "Body": [
+    2.8344,
+    2.8788,
+    4.92
+   ],
+   "Belly": [
+    1.32,
+    0.24,
+    1.8
+   ],
+   "NeckPart": [
+    0.72,
+    1.41,
+    1.05
+   ],
+   "Skull": [
+    1.824,
+    1.692,
+    3.5615
+   ],
+   "Glow": [
+    1.692,
+    0.3,
+    0.3
+   ],
+   "Jaw": [
+    0.96,
+    0.45,
+    1.56
+   ],
+   "LegL": [
+    0.84,
+    4.956,
+    1.53
+   ],
+   "LegR": [
+    0.84,
+    4.956,
+    1.53
+   ],
+   "ArmL": [
+    0.33,
+    1.44,
+    1.23
+   ],
+   "ArmR": [
+    0.33,
+    1.44,
+    3.6421
+   ],
+   "Tail1": [
+    0.6,
+    0.87,
+    2.4
+   ],
+   "Tail2": [
+    0.432,
+    0.6264,
+    2.4
+   ],
+   "Tail3": [
+    0.264,
+    0.3828,
+    2.4
+   ]
+  }
+ },
+ "Therizinosaurus": {
+  "Species": "Pirate_Therizinosaurus",
+  "BaseSpecies": "Therizinosaurus",
+  "Theme": "Pirate",
+  "Form": "Biped",
+  "Size": 16,
+  "HipHeight": 7.36,
+  "Pieces": {
+   "Body": {
+    "Parent": "Pelvis",
+    "Motor": null,
+    "Zone": "Body"
+   },
+   "Belly": {
+    "Parent": "Body",
+    "Motor": null,
+    "Zone": "Belly"
+   },
+   "NeckPart": {
+    "Parent": "Pelvis",
+    "Motor": "Neck",
+    "Zone": "Body",
+    "Pivot": [
+     0,
+     8.0,
+     -2.24
+    ]
+   },
+   "Skull": {
+    "Parent": "NeckPart",
+    "Motor": "Head",
+    "Zone": "Head",
+    "Pivot": [
+     0,
+     8.96,
+     -3.52
+    ]
+   },
+   "Jaw": {
+    "Parent": "Skull",
+    "Motor": "Jaw",
+    "Zone": "Head",
+    "Pivot": [
+     0,
+     9.6,
+     -6.08
+    ]
+   },
+   "ArmL": {
+    "Parent": "Pelvis",
+    "Motor": "ArmL",
+    "Zone": "Body",
+    "Pivot": [
+     -5.28,
+     7.04,
+     -0.96
+    ]
+   },
+   "ArmR": {
+    "Parent": "Pelvis",
+    "Motor": "ArmR",
+    "Zone": "Body",
+    "Pivot": [
+     5.28,
+     7.04,
+     -0.96
+    ]
+   },
+   "LegL": {
+    "Parent": "Pelvis",
+    "Motor": "LegL",
+    "Zone": "Body",
+    "Pivot": [
+     -2.4,
+     -1.6,
+     0.96
+    ]
+   },
+   "LegR": {
+    "Parent": "Pelvis",
+    "Motor": "LegR",
+    "Zone": "Body",
+    "Pivot": [
+     2.4,
+     -1.6,
+     0.96
+    ]
+   }
+  },
+  "Tris": {
+   "Body": 286,
+   "Belly": 12,
+   "NeckPart": 12,
+   "Skull": 294,
+   "Jaw": 32,
+   "ArmL": 120,
+   "ArmR": 120,
+   "LegL": 32,
+   "LegR": 32
+  },
+  "DisplayName": "Gigantopithecus",
+  "Centres": {
+   "Body": [
+    0.0,
+    3.28,
+    -0.712
+   ],
+   "Belly": [
+    0.0,
+    3.52,
+    -4.128
+   ],
+   "NeckPart": [
+    0.0,
+    8.8,
+    -3.2
+   ],
+   "Skull": [
+    0.0,
+    12.752,
+    -4.944
+   ],
+   "Jaw": [
+    0.0,
+    9.32,
+    -7.2
+   ],
+   "ArmL": [
+    -6.52,
+    0.32,
+    -1.64
+   ],
+   "ArmR": [
+    6.52,
+    0.32,
+    -1.64
+   ],
+   "LegL": [
+    -2.56,
+    -4.4,
+    0.32
+   ],
+   "LegR": [
+    2.56,
+    -4.4,
+    0.32
+   ]
+  },
+  "Sizes": {
+   "Body": [
+    10.24,
+    11.04,
+    8.144
+   ],
+   "Belly": [
+    5.76,
+    5.76,
+    0.32
+   ],
+   "NeckPart": [
+    3.84,
+    1.92,
+    3.2
+   ],
+   "Skull": [
+    7.5055,
+    7.584,
+    6.432
+   ],
+   "Jaw": [
+    2.88,
+    1.04,
+    1.92
+   ],
+   "ArmL": [
+    3.44,
+    15.36,
+    4.56
+   ],
+   "ArmR": [
+    3.44,
+    15.36,
+    4.56
+   ],
+   "LegL": [
+    2.88,
+    5.92,
+    4.8
+   ],
+   "LegR": [
+    2.88,
+    5.92,
+    4.8
+   ]
+  }
+ }
+}

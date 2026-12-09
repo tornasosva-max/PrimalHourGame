@@ -157,56 +157,78 @@ THEMES.Fernwood = function(g: Ctx)
 	signBoard(g, PH - 3.5, 22, RGB(150, 112, 74), RGB(255, 246, 214), RGB(70, 46, 30))
 end
 
+-- v124 Shipwreck Bay: two ship's masts with iron bands and crow's nests, a yard with a furled sail for
+-- the lintel, a giant skull and crossbones on top, skull flags, barrels, cannons and lanterns
 THEMES.Riverbend = function(g: Ctx)
-	local stone = { RGB(160, 152, 136), RGB(144, 136, 122), RGB(172, 164, 146) }
-	local moss = RGB(96, 150, 70)
+	local wood = { RGB(150, 104, 66), RGB(132, 92, 58) }
+	local iron = RGB(66, 68, 74)
+	local bone, boneD, hole = RGB(244, 238, 220), RGB(216, 206, 182), RGB(34, 30, 32)
+	local top = PH + 10
 	for _, s in { -1, 1 } do
 		local x = s * SPAN
-		local y = footY(g, x) - 1
-		local k = 0
-		while y < PH do
-			k += 1
-			local h = 3 + (k % 2)
-			box(g, x + g.rng:NextNumber(-0.4, 0.4), y + h / 2, g.rng:NextNumber(-0.4, 0.4), PW + (k % 2), h, PW + (k % 2), stone[k % #stone + 1], { name = "Stone" })
-			y += h
+		local y0 = footY(g, x) - 1
+		local h = top - y0
+		-- an octagonal mast (two crossed slabs) with iron bands
+		box(g, x, y0 + h / 2, 0, PW, h, PW - 3, wood[1], { name = "Mast" })
+		box(g, x, y0 + h / 2, 0, PW - 3, h, PW, wood[1], { name = "Mast" })
+		local y = y0 + 4
+		while y < top - 2 do
+			box(g, x, y, 0, PW + 0.6, 1.2, PW - 2.4, iron, { name = "Band" })
+			box(g, x, y, 0, PW - 2.4, 1.2, PW + 0.6, iron, { name = "Band" })
+			y += 7
 		end
-		box(g, x, PH + 0.5, 0, PW + 1.5, 1, PW + 1.5, moss, { name = "Moss" })
-		-- reeds at the foot
-		for r = 1, 6 do
-			local h = g.rng:NextNumber(3, 6)
-			box(g, x + g.rng:NextNumber(-5, 5), footY(g, x) + h / 2, g.rng:NextNumber(4.5, 6), 0.5, h, 0.5, (if r % 2 == 0 then RGB(120, 160, 70) else RGB(150, 130, 80)), { name = "Reed", deco = true, studs = false })
+		-- crow's nest: a basket with a rim, a pole and a skull flag
+		box(g, x, top + 1.5, 0, PW + 4, 3, PW + 4, wood[2], { name = "CrowsNest" })
+		box(g, x, top + 3.2, 0, PW + 4.6, 0.6, PW + 4.6, RGB(182, 134, 88), { name = "Rim" })
+		box(g, x, top + 7.5, 0, 0.8, 9, 0.8, wood[2], { name = "FlagPole" })
+		box(g, x + s * 3, top + 10, 0, 5, 3.6, 0.4, RGB(40, 38, 44), { name = "Flag", studs = false })
+		box(g, x + s * 3, top + 10.2, 0, 1.6, 1.4, 0.5, bone, { name = "FlagSkull", deco = true, studs = false })
+		-- barrels at the foot (outer side) and a cannon pointing over the water
+		local fy = footY(g, x + s * 8)
+		for k, o in { { 8, 3 }, { 10.6, 3.4 }, { 9.2, 5.6 } } do
+			local bx = x + s * o[1]
+			local by = fy + (if k == 3 then 4 else 0)
+			box(g, bx, by + 2, o[2], 2.8, 4, 2.2, wood[k % 2 + 1], { name = "Barrel" })
+			box(g, bx, by + 2, o[2], 2.2, 4, 2.8, wood[k % 2 + 1], { name = "Barrel" })
+			for _, hy in { 0.8, 3.2 } do
+				box(g, bx, by + hy, o[2], 3, 0.4, 2.4, iron, { name = "Hoop", deco = true, studs = false })
+			end
+		end
+		box(g, x + s * 8.5, fy + 1, -3, 3, 2, 3.6, wood[2], { name = "Carriage" })
+		box(g, x + s * 8.5, fy + 2.6, -1.0, 1.8, 1.8, 7, iron, { name = "Cannon", studs = false })
+		box(g, x + s * 8.5, fy + 2.6, 2.6, 2.2, 2.2, 0.6, RGB(96, 98, 106), { name = "Muzzle", studs = false })
+		-- a lantern hanging from the yard
+		local lamp = box(g, x - s * 6, PH - 2.5, 0, 1.6, 2, 1.6, RGB(255, 210, 120), { name = "Lantern", deco = true, studs = false, mat = Enum.Material.Neon })
+		light(lamp, RGB(255, 190, 110), 22, 1.4)
+		box(g, x - s * 6, PH - 1.1, 0, 0.3, 1, 0.3, iron, { name = "LanternHook", deco = true, studs = false })
+	end
+	-- the yard (lintel) and the furled sail on it, tied with rope
+	box(g, 0, PH + 1.5, 0, SPAN * 2 + PW + 10, 3, 3, wood[1], { name = "Lintel" })
+	box(g, 0, PH + 4.2, 0.4, SPAN * 2 + 2, 2.6, 3.6, RGB(242, 234, 212), { name = "Sail" })
+	for k = -3, 3 do
+		box(g, k * 5, PH + 4.2, 0.4, 0.6, 2.8, 3.8, RGB(210, 182, 124), { name = "Tie", deco = true, studs = false })
+	end
+	-- the giant skull and crossbones over the middle (faces both ways)
+	local cy = PH + 13
+	for _, a in { 0.65, -0.65 } do
+		boxCF(g, CFrame.new(0, cy - 1, 0) * CFrame.Angles(0, 0, a), Vector3.new(24, 2.6, 2.6), bone, { name = "Bone" })
+		for _, e in { -12, 12 } do
+			boxCF(g, CFrame.new(0, cy - 1, 0) * CFrame.Angles(0, 0, a) * CFrame.new(e, 0, 0), Vector3.new(3, 4, 3.4), boneD, { name = "BoneKnob" })
 		end
 	end
-	box(g, 0, PH + 2, 0, SPAN * 2 + PW + 3, 4, 6, stone[2], { name = "Lintel" })
-	box(g, 0, PH + 4.5, 0, SPAN * 2 + PW + 1, 1, 6.4, moss, { name = "Moss" })
-	-- blue banners hanging off the lintel
-	for _, x in { -9, 9 } do
-		box(g, x, PH - 3, -3.4, 5, 9, 0.4, RGB(60, 126, 190), { name = "Banner", deco = true, studs = false })
-		box(g, x, PH - 7, -3.5, 5, 1, 0.4, RGB(240, 236, 220), { name = "BannerStripe", deco = true, studs = false })
+	box(g, 0, cy + 1, 0, 11, 9, 6, bone, { name = "Skull" })
+	box(g, 0, cy + 6, 0, 9, 1.4, 5, bone, { name = "Skull" })
+	box(g, 0, cy - 4.2, -0.2, 7, 2, 4.4, boneD, { name = "Jaw" })
+	for _, fz in { 3.05, -3.05 } do
+		for _, ex in { -2.6, 2.6 } do
+			box(g, ex, cy + 1.6, fz, 3, 3, 0.2, hole, { name = "EyeHole", deco = true, studs = false })
+		end
+		box(g, 0, cy - 1.0, fz, 1.4, 1.8, 0.2, hole, { name = "NoseHole", deco = true, studs = false })
+		for k = -2, 2 do
+			box(g, k * 1.3, cy - 3.0, fz * 0.75, 0.9, 1.2, 0.2 + math.abs(fz) * 0.5, RGB(255, 252, 244), { name = "Tooth", deco = true, studs = false })
+		end
 	end
-	-- a giant fish leaping over the arch (an arc of body blocks, tail and fins)
-	local body = { RGB(120, 170, 200), RGB(150, 196, 220), RGB(104, 152, 186) }
-	local n = 9
-	for k = 0, n - 1 do
-		local t = k / (n - 1)
-		local ang = math.pi * (0.15 + 0.7 * t)
-		local r = 13
-		local px, py = math.cos(ang) * r, PH + 6 + math.sin(ang) * r * 0.75
-		local thick = 5.5 * math.sin(math.pi * (0.15 + 0.85 * t)) + 2
-		boxCF(g, CFrame.new(px, py, 0) * CFrame.Angles(0, 0, ang - math.pi / 2), Vector3.new(thick, 3.4, thick * 0.7), body[k % 3 + 1], { name = "Fish" })
-	end
-	-- head (right end), eye, tail (left end)
-	box(g, 13 * math.cos(math.pi * 0.15) - 1, PH + 6 + 13 * 0.75 * math.sin(math.pi * 0.15) + 1.2, 2, 1.2, 1.2, 0.6, RGB(30, 30, 36), { name = "Eye", deco = true, studs = false })
-	local tx, ty = 13 * math.cos(math.pi * 0.85), PH + 6 + 13 * 0.75 * math.sin(math.pi * 0.85)
-	boxCF(g, CFrame.new(tx - 2, ty - 2, 0) * CFrame.Angles(0, 0, math.rad(35)), Vector3.new(2, 6, 1), RGB(244, 150, 70), { name = "Tail" })
-	boxCF(g, CFrame.new(tx - 2, ty + 2, 0) * CFrame.Angles(0, 0, math.rad(-35)), Vector3.new(2, 6, 1), RGB(244, 150, 70), { name = "Tail" })
-	box(g, 0, PH + 6 + 13 * 0.75 + 3, 0, 4, 2, 1, RGB(244, 150, 70), { name = "Fin" })
-	-- splashes under the fish
-	for k = 1, 5 do
-		local sz = g.rng:NextNumber(1, 2.2)
-		box(g, g.rng:NextNumber(-12, 12), PH + 6 + g.rng:NextNumber(0, 4), g.rng:NextNumber(-2, 2), sz, sz, sz, RGB(190, 228, 246), { name = "Splash", deco = true, studs = false, transp = 0.2 })
-	end
-	signBoard(g, PH - 3, 20, RGB(124, 98, 70), RGB(236, 248, 255), RGB(30, 70, 110))
+	signBoard(g, PH - 3.5, 20, RGB(120, 84, 54), RGB(255, 236, 170), RGB(60, 34, 20))
 end
 
 THEMES.TarPits = function(g: Ctx)

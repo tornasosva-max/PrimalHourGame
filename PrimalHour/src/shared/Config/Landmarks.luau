@@ -6,9 +6,10 @@ local Landmarks = {
 	{ Id = "Bonefield", Name = "Bonefield", Biome = "Fernwood", Pos = Vector2.new(160, 380), Kind = "Bonefield", Reward = 150, Flavor = "Something big ate well here. Repeatedly." },
 	{ Id = "CanopyRelay", Name = "Canopy Relay Mast", Biome = "Fernwood", Pos = Vector2.new(-60, 240), Kind = "Mast", Reward = 150, Flavor = "Chronos' first radio mast, now a nest for something with claws." },
 	{ Id = "FernCathedral", Name = "Fern Cathedral", Biome = "Fernwood", Pos = Vector2.new(210, 620), Kind = "FernCathedral", Reward = 200, Flavor = "Ferns tall enough to hide a herd." },
-	{ Id = "SunkenRover", Name = "Sunken Chronos Rover", Biome = "Riverbend", Pos = Vector2.new(-574, 150), Kind = "Rover", Reward = 250, Flavor = "Logbook says: 'Do not stop for the crocodiles.'" },
-	{ Id = "SandbarGraveyard", Name = "Sandbar Graveyard", Biome = "Riverbend", Pos = Vector2.new(-470, 450), Kind = "Bonefield", Reward = 250, Flavor = "Every flood washes up a new skeleton." },
-	{ Id = "DeltaWeir", Name = "The Old Weir", Biome = "Riverbend", Pos = Vector2.new(-566, 650), Kind = "Weir", Reward = 250, Flavor = "Too old to be ours. Too square to be natural." },
+	-- v124: Shipwreck Bay (Ids kept for saved discoveries)
+	{ Id = "SunkenRover", Name = "The Wrecked Galleon", Biome = "Riverbend", Pos = Vector2.new(-574, 150), Kind = "Galleon", Reward = 250, Flavor = "Forty cannons, zero pirates. Something with fins lives in the hold." },
+	{ Id = "SandbarGraveyard", Name = "Skull Rock", Biome = "Riverbend", Pos = Vector2.new(-470, 450), Kind = "SkullRock", Reward = 250, Flavor = "Gold in its teeth. Don't wake the ape with the hat." },
+	{ Id = "DeltaWeir", Name = "The Old Lighthouse", Biome = "Riverbend", Pos = Vector2.new(-566, 650), Kind = "Lighthouse", Reward = 250, Flavor = "It lights itself every night. Nobody knows who for." },
 	-- v122: the fantasy biomes' landmarks (Ids kept for saved discoveries; Kind = Blender hero piece)
 	{ Id = "HollowTitanSkeleton", Name = "Rock Candy Titan", Biome = "TarPits", Pos = Vector2.new(650, 300), Kind = "CandyTitan", Reward = 400, Flavor = "Ribs of rock candy, tall as a church. It still hums." },
 	{ Id = "MethaneChimney", Name = "Soda Geyser", Biome = "TarPits", Pos = Vector2.new(790, 460), Kind = "SodaGeyser", Reward = 350, Flavor = "Fizzy. Explosive. Don't bring the flare gun." },

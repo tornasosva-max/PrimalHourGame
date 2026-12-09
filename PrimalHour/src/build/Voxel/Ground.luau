@@ -268,15 +268,20 @@ local function buildChunk(ci: number, cj: number, parent: Instance): number
 		if c.Kind ~= "water" then
 			return nil
 		end
+		-- v124: a biome may tint its own water (Shipwreck Bay: turquoise); the key keeps them apart
+		local tag = if Palettes.Of(c.Biome).Water then c.Biome else ""
 		for _, o in { { 1, 0 }, { -1, 0 }, { 0, 1 }, { 0, -1 }, { 1, 1 }, { -1, -1 }, { 1, -1 }, { -1, 1 } } do
 			if at(a + o[1], b + o[2]).Kind ~= "water" then
-				return "s"
+				return "s" .. tag
 			end
 		end
-		return "d"
+		return "d" .. tag
 	end) do
 		local a, b, w, d = r[1], r[2], r[3], r[4]
-		local col = if r[5] == "d" then Palettes.Water.Deep else Palettes.Water.Shallow
+		local key = r[5]
+		local own = if #key > 1 then Palettes.Biomes[string.sub(key, 2)].Water else nil
+		local water = own or Palettes.Water
+		local col = if string.sub(key, 1, 1) == "d" then water.Deep else water.Shallow
 		kit:Box(wx(a), SEA - 0.6, wz(b), wx(a) + w * CELL, SEA, wz(b) + d * CELL, col, {
 			studs = false, deco = true, mat = Enum.Material.SmoothPlastic, transp = Palettes.Water.Transparency, name = "Water",
 		})

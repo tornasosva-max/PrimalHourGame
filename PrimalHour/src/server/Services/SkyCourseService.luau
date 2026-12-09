@@ -65,7 +65,7 @@ end
 -- v123: every eruption is themed to the biome it stands in (the launch, lift and timing are the same
 -- everywhere). The pool colours ride on the marker (attributes Deep / Hot / Peak) for GeyserController.
 --   Fernwood   SPORE BLOOM    a ring of giant petals; a green spore burst and drifting leaves
---   Riverbend  WATER SPOUT    river stones and reeds; the classic white water jet
+--   Riverbend  BLOWHOLE       (v124 Shipwreck Bay) sandstone and coral; a turquoise sea-spray jet
 --   Candy      SODA FOUNTAIN  pastel candy blocks; fizzy pink foam and bubbles
 --   Toy        TOY LAUNCHER   stacked toy blocks round a spring pad; a confetti blast
 --   Ice Age    FROST GEYSER   ice shards; a column of snow and glittering ice
@@ -85,12 +85,12 @@ local THEMES = {
 		Spray = RGB(200, 240, 120), SprayTex = "Leaf", Bubbles = RGB(220, 255, 160),
 		Jet = RGB(170, 236, 120), Crown = RGB(220, 255, 170), Light = RGB(180, 255, 130),
 	},
-	Riverbend = {
-		Title = "WATER SPOUT", Sub = "Stand in it when it ERUPTS to fly!", TitleColor = RGB(150, 225, 255), Wet = true,
-		Pad = { RGB(176, 166, 146), RGB(160, 152, 136), RGB(144, 136, 122) },
-		Rim = { RGB(150, 142, 126), RGB(126, 120, 108), RGB(96, 150, 70) }, RimH = { 1.6, 3.2 }, RimW = 0.55, Tilt = -0.15,
-		Crust = RGB(214, 198, 150), Ring = RGB(120, 170, 200),
-		Deep = RGB(30, 110, 190), Hot = RGB(120, 230, 255), Peak = RGB(235, 250, 255),
+	Riverbend = { -- v124 Shipwreck Bay: a sea blowhole in sandstone and coral, turquoise water
+		Title = "BLOWHOLE", Sub = "Stand in it when it BLOWS to fly!", TitleColor = RGB(120, 235, 230), Wet = true,
+		Pad = { RGB(214, 180, 128), RGB(204, 168, 116), RGB(190, 152, 104) },
+		Rim = { RGB(204, 168, 116), RGB(190, 152, 104), RGB(244, 130, 120), RGB(250, 180, 120) }, RimH = { 2, 4 }, RimW = 0.5, Tilt = -0.15,
+		Crust = RGB(234, 214, 162), Ring = RGB(70, 204, 204),
+		Deep = RGB(20, 130, 160), Hot = RGB(90, 230, 220), Peak = RGB(235, 255, 252),
 		Steam = RGB(245, 250, 255), Column = { RGB(255, 255, 255), RGB(190, 230, 255) }, ColumnTex = "Smoke",
 		Spray = RGB(210, 240, 255), SprayTex = "Droplet", Bubbles = RGB(200, 245, 255),
 		Jet = RGB(225, 245, 255), Crown = RGB(245, 252, 255), Light = RGB(140, 220, 255),

@@ -79,11 +79,12 @@ local function flash(s: Spot)
 	TweenService:Create(light, TweenInfo.new(0.9, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), { Brightness = 0 }):Play()
 end
 
--- a little blocky fish (client only): body, tail, fin, eye
+-- a little blocky fish (client only): body, tail, fin, eye (v124: tropical colours for Shipwreck Bay)
 local FISH = {
-	{ Color3.fromRGB(255, 150, 60), Color3.fromRGB(255, 230, 200) },
-	{ Color3.fromRGB(150, 180, 210), Color3.fromRGB(235, 240, 245) },
-	{ Color3.fromRGB(110, 170, 90), Color3.fromRGB(240, 220, 140) },
+	{ Color3.fromRGB(255, 140, 40), Color3.fromRGB(255, 255, 255) }, -- clownfish
+	{ Color3.fromRGB(50, 110, 230), Color3.fromRGB(255, 220, 60) }, -- blue tang
+	{ Color3.fromRGB(255, 220, 50), Color3.fromRGB(40, 40, 50) }, -- yellow and black
+	{ Color3.fromRGB(240, 90, 160), Color3.fromRGB(120, 230, 230) }, -- parrotfish
 }
 local function makeFish(seed: number): Model
 	local rng = Random.new(seed)

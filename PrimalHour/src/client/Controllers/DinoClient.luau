@@ -580,6 +580,11 @@ local function animate(a: Anim, dt: number)
 			pelvis = pelvis
 				* CFrame.new(0, -size * 0.015 * swing, 0)
 				* CFrame.Angles(0, 0, math.sin(a.Phase) * 0.05 * swing + math.sin(clock * 38) * 0.035 * shiverK)
+		elseif theme == "Pirate" then
+			-- v124 Shipwreck Bay: sea legs - a slow roll like a ship's deck, and a big waddle in every step
+			local roll = math.sin(clock * 1.3 + a.Seed) * 0.05 * (1 - run * 0.5) + math.sin(a.Phase) * 0.09 * swing
+			local pitch = math.sin(clock * 0.9 + a.Seed * 2) * 0.03
+			pelvis = pelvis * CFrame.Angles(pitch, 0, roll)
 		end
 	end
 	if idleKind == "Shake" then

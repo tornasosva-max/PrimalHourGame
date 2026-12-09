@@ -1482,8 +1482,25 @@ end
 -- Spawning -----------------------------------------------------------------------------------------------
 
 -- v122: the fantasy biomes spawn themed versions of their dinos (ReplicatedStorage.DinoModels.<Theme>_<Species>)
-local BIOME_THEME = { TarPits = "Candy", Redstone = "Toy", Mirelight = "Ice" }
+local BIOME_THEME = { TarPits = "Candy", Redstone = "Toy", Mirelight = "Ice", Riverbend = "Pirate" }
 local THEME_PREFIX = { Candy = "Gummy", Toy = "Toy", Ice = "Woolly" }
+-- v124: Shipwreck Bay's creatures aren't dinosaurs at all any more, so they get their own names
+-- (same species underneath: same stats, AI and drops)
+local THEME_NAMES = {
+	Pirate = {
+		Parasaurolophus = "Colossus Penguin", Gallimimus = "Terror Bird", Triceratops = "Archelon",
+		Pteranodon = "Giant Parrot", Deinosuchus = "Megalodon", Utahraptor = "Bone Buccaneer",
+		Therizinosaurus = "Gigantopithecus",
+	},
+}
+local function themedName(theme: string, species: string, plain: string): string
+	local names = THEME_NAMES[theme]
+	if names and names[species] then
+		return names[species]
+	end
+	local prefix = THEME_PREFIX[theme]
+	return if prefix then `{prefix} {plain}` else plain
+end
 
 local function count(): number
 	local n = 0
@@ -1515,7 +1532,7 @@ function DinoService.Spawn(species: string, position: Vector3, opts: { Group: { 
 	model:SetAttribute("Level", level + math.floor((power - 1) * 10))
 	model:SetAttribute("Power", power)
 	model:SetAttribute("Danger", def.Danger)
-	model:SetAttribute("DisplayName", if themed then `{THEME_PREFIX[theme]} {def.DisplayName}` else def.DisplayName)
+	model:SetAttribute("DisplayName", if themed then themedName(theme :: string, species, def.DisplayName) else def.DisplayName)
 	model:SetAttribute("Flyer", def.Flyer == true)
 	model:SetAttribute("SedationResist", def.SedationResist)
 	model:SetAttribute("Biome", biome)

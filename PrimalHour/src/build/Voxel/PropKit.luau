@@ -7,12 +7,17 @@ local ServerStorage = game:GetService("ServerStorage")
 
 local PropKit = {}
 
+-- v124: the half turn that puts an imported Blender mesh's front back at -Z (see Place; DinoRig too)
+PropKit.MeshTurn = CFrame.Angles(0, math.pi, 0)
+
 -- tiny decorations: no collision/touch/query/shadow (cheap on phones)
 local DECO = {
 	Flowers = true, Grass = true, Fern = true, Mushrooms = true, Vines = true,
 	-- Candy / Toy / Ice ground cover
 	Sprinkles = true, Wrapped = true, Peppermints = true, Marshmallows = true,
 	Bits = true, Puzzle = true, Track = true, Lumps = true, Drift = true,
+	-- Shipwreck Bay
+	Shells = true, Bottle = true, Agave = true,
 }
 -- props you can bump into get a simple box collision
 local SOLID = {
@@ -25,6 +30,9 @@ local SOLID = {
 	Crayon = true, Dice = true, Domino = true, Robot = true, Teddy = true, Ball = true, Horse = true,
 	-- Ice
 	IceRock = true, Snowman = true, Sled = true, Spikes = true,
+	-- Shipwreck Bay
+	Barrels = true, Crates = true, Chest = true, Gold = true, Cannon = true, Balls = true, Anchor = true,
+	Rowboat = true, Mast = true, Skull = true, Torch = true,
 }
 -- big landmark / hero pieces: real (convex-decomposed) collision, so you can walk through an arch,
 -- under ribs and into the gingerbread house's doorway
@@ -32,6 +40,7 @@ local HERO = {
 	GingerHouse = true, Cake = true, Titan = true, Geyser = true, CookieDig = true,
 	Castle = true, Train = true, DominoArch = true, Rocket = true, JackBox = true, GiantBlocks = true,
 	Crystal = true, Outpost = true, Mammoth = true, Tusks = true, Igloo = true,
+	Hut = true, Sloop = true, Galleon = true, SkullRock = true, Lighthouse = true, Wreck = true,
 }
 
 local function category(name: string): string
@@ -137,6 +146,11 @@ PropKit.Trunks = {
 	IC_DeadTree = { 1.8, 11 },
 	IC_Birch_A = { 1.6, 12 },
 	IC_Birch_B = { 1.6, 9 },
+	-- Shipwreck Bay (palm trunks lean: a slim column at the base is enough to bump into)
+	PK_Palm_A = { 1.4, 6 },
+	PK_Palm_B = { 1.4, 7 },
+	PK_Palm_S = { 1.2, 4 },
+	PK_Flag = { 0.8, 12 },
 }
 
 -- Clone a prop with its base origin at `cf`. tint: a number (0..1, darkens evenly) or a Color3 (the
@@ -161,6 +175,10 @@ function PropKit.Place(kitName: string, propName: string, cf: CFrame, parent: In
 		p.PivotOffset = CFrame.new(src.PivotOffset.Position * sv)
 	end
 	p:PivotTo(cf)
+	-- v124: every Blender mesh comes out of the importer turned half round about its own centre (its
+	-- authored -Z front faces +Z), so turn it back in place; the pivot stays where it was
+	p.CFrame = p.CFrame * PropKit.MeshTurn
+	p.PivotOffset = PropKit.MeshTurn:Inverse() * p.PivotOffset
 	if typeof(tint) == "Color3" then
 		p.Color = tint
 	elseif type(tint) == "number" then

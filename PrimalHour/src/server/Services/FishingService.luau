@@ -321,7 +321,7 @@ local function atHut(player: Player): boolean
 	local root = rootOf(player)
 	return root ~= nil and Fishing.NearHut(root.Position) ~= nil
 end
-local HUT_MSG = "Go to a Fishing Hut to do that (by the Riverbend camp, or the lava dock on the lava river in the Magma Fields)."
+local HUT_MSG = "Go to a Fishing Hut to do that (by the Shipwreck Bay camp, or the lava dock on the lava river in the Magma Fields)."
 
 actions.Buy = function(player: Player, data, rodId)
 	local rod = type(rodId) == "string" and Fishing.Rods[rodId]

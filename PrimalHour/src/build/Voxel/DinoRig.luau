@@ -33,6 +33,7 @@ local THEME_LOOK = {
 	Candy = { Material = Enum.Material.SmoothPlastic, Reflectance = 0.12 },
 	Toy = { Material = Enum.Material.SmoothPlastic, Reflectance = 0.05 },
 	Ice = { Material = Enum.Material.Plastic, Reflectance = 0 },
+	Pirate = { Material = Enum.Material.SmoothPlastic, Reflectance = 0.03 }, -- v124 Shipwreck Bay
 }
 
 -- keepImported: leave the imported model alone (one upload can hold several species).
@@ -109,7 +110,9 @@ function DinoRig.Rig(species: string, imported: Instance, keepImported: boolean?
 			mp.Color = spec.GlowColor
 			mp.Reflectance = 0
 		end
-		mp.CFrame = CFrame.new(info.Centre) -- authoring axes, root space
+		-- authoring axes, root space; v124: turned half round in place, because the importer hands every
+		-- Blender mesh over facing backwards (heads looked back over their own necks until then)
+		mp.CFrame = CFrame.new(info.Centre) * CFrame.Angles(0, math.pi, 0)
 		mp:SetAttribute("Zone", info.Zone)
 		pcall(function()
 			mp.CollisionFidelity = Enum.CollisionFidelity.Box -- cheap, predictable hit boxes

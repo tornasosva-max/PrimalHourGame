@@ -33,6 +33,19 @@ function WorldFXController.Init()
 	RunService.Heartbeat:Connect(function(dt)
 		t += dt
 		slow += dt
+		-- v124 Shipwreck Bay: the lighthouse beam sweeps round (smoothly, every frame); it only shows
+		-- from dusk to dawn
+		for _, beam in CollectionService:GetTagged("LighthouseBeam") do
+			if beam:IsA("BasePart") then
+				local base = beam:GetAttribute("BaseCFrame")
+				if not base then
+					beam:SetAttribute("BaseCFrame", beam.CFrame)
+					base = beam.CFrame
+				end
+				beam.CFrame = (base :: CFrame) * CFrame.Angles(0, t * 0.7, 0)
+				beam.Transparency = 1 - 0.32 * glow
+			end
+		end
 		if slow < 0.1 then
 			return
 		end

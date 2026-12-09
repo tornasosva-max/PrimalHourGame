@@ -105,6 +105,8 @@ local fx = {} :: {
 	GroundVol: Part,
 	Fog: ParticleEmitter,
 	Heat: ParticleEmitter,
+	Party: Part,
+	Confetti: { ParticleEmitter },
 	Wind: Part,
 	WindNear: Part,
 	Streaks: ParticleEmitter,
@@ -117,14 +119,14 @@ local fx = {} :: {
 local ATMOS = {
 	-- v123: low mist rolling through the jungle and along the river
 	Fernwood = { Fireflies = 2, Fog = 0.5 },
-	Riverbend = { Fireflies = 1.6, Fog = 0.8 },
+	Riverbend = { Fireflies = 0.8, Fog = 0.45 }, -- v124 Shipwreck Bay: a thin sea mist over the lagoons
 	-- v122: Mirelight is the Ice Age now (no swamp fog); Candy and Toy get no fireflies
 	Mirelight = { Fireflies = 0.6 },
 	TarPits = { Fireflies = 0.5 },
-	Redstone = { Fireflies = 0.3 },
+	Redstone = { Fireflies = 0.3, Confetti = 1 }, -- v124: party confetti always drifting down
 	Cinder = { Haze = 1, Heat = 1 },
 }
-local atmos = { Density = 0, Haze = 0, Fog = 0, Heat = 0 }
+local atmos = { Density = 0, Haze = 0, Fog = 0, Heat = 0, Confetti = 0 }
 local WIND_BASE = math.rad(200) -- the blizzard blows mostly from the north-east (it swings and gusts)
 local windOn = false
 -- Blending helpers -------------------------------------------------------------------
@@ -427,6 +429,47 @@ local function buildParticles()
 	heat.Parent = groundVol
 	fx.GroundVol, fx.Fog, fx.Heat = groundVol, fog, heat
 
+	-- v124: Toy Box party confetti: bright paper bits fluttering down all round you (one emitter per
+	-- colour, so every piece keeps its colour)
+	local party = Instance.new("Part")
+	party.Name = "PH_ConfettiVolume"
+	party.Anchored = true
+	party.CanCollide = false
+	party.CanQuery = false
+	party.CanTouch = false
+	party.Transparency = 1
+	party.Size = Vector3.new(120, 2, 120)
+	party.Parent = workspace.CurrentCamera
+	fx.Party = party
+	fx.Confetti = {}
+	for _, c in { Color3.fromRGB(255, 80, 90), Color3.fromRGB(255, 214, 60), Color3.fromRGB(70, 150, 255), Color3.fromRGB(90, 220, 120), Color3.fromRGB(240, 120, 255), Color3.fromRGB(255, 150, 60) } do
+		local e = Instance.new("ParticleEmitter")
+		e.Name = "Confetti"
+		e.Texture = T.Shards
+		e.FlipbookLayout = Enum.ParticleFlipbookLayout.Grid2x2
+		e.FlipbookMode = Enum.ParticleFlipbookMode.Random
+		e.FlipbookFramerate = NumberRange.new(1, 2)
+		e.Color = ColorSequence.new(c)
+		e.LightEmission = 0.15
+		e.LightInfluence = 0.6
+		e.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(0.08, 0), NumberSequenceKeypoint.new(0.85, 0), NumberSequenceKeypoint.new(1, 1) })
+		e.Size = NumberSequence.new(0.55)
+		e.Squash = NumberSequence.new(0.45) -- little paper strips
+		e.EmissionDirection = Enum.NormalId.Bottom
+		e.Speed = NumberRange.new(2, 5)
+		e.SpreadAngle = Vector2.new(60, 60)
+		e.Acceleration = Vector3.new(0.8, -3.5, 0.4)
+		e.Drag = 0.6
+		e.Rotation = NumberRange.new(0, 360)
+		e.RotSpeed = NumberRange.new(-260, 260) -- tumbling
+		e.Lifetime = NumberRange.new(7, 10)
+		e.Shape = Enum.ParticleEmitterShape.Box
+		e.ShapeStyle = Enum.ParticleEmitterShapeStyle.Volume
+		e.Rate = 0
+		e.Parent = party
+		table.insert(fx.Confetti, e)
+	end
+
 	fx.Anchor = anchor
 	fx.Rain = rain
 	fx.Ash = ash
@@ -499,6 +542,7 @@ local function update(dt: number)
 	local me = Players.LocalPlayer.Character
 	local myRoot = me and me:FindFirstChild("HumanoidRootPart") :: BasePart?
 	fx.GroundVol.CFrame = CFrame.new(if myRoot then myRoot.Position - Vector3.new(0, 2.5, 0) else cameraPos - Vector3.new(0, 8, 0))
+	fx.Party.CFrame = CFrame.new(cameraPos + Vector3.new(0, 24, 0))
 	-- v123 blizzard: the wind swings slowly round and gusts; the wall of snow sits upwind of the
 	-- camera, so it blows past (and into) you
 	do
@@ -597,6 +641,10 @@ local function update(dt: number)
 	fx.Fireflies.Rate = if open and DayNight.Fireflies.Phases[info.Name] then DayNight.Fireflies.Rate * fly else 0
 	fx.Fog.Rate = 3 * atmos.Fog
 	fx.Heat.Rate = 22 * atmos.Heat
+	local confettiRate = if open then 24 * atmos.Confetti else 0
+	for _, e in fx.Confetti do
+		e.Rate = confettiRate
+	end
 
 	-- biome ambient particles (dust, spores, embers...)
 	if State.Biome ~= lookBiome then

@@ -78,12 +78,8 @@ end
 -- its footprint clear of every other prop (Kit.SpacedSpot), so nothing grows into anything.
 -- v121: Fernwood is dressed by Build.Voxel.Scatter with the Blender kit instead (see buildVegetation).
 local VEGETATION = {
-	-- (v123: Riverbend's and Magma's big trees are block trees now - Build.Voxel.BlockTrees)
-	Riverbend = {
-		{ Flora.Driftwood, 30, 7 }, { Flora.TreeFern, 25, 4.5 },
-		{ Flora.Cycad, 35, 4.5 }, { Flora.RiverStones, 35, 2.5 }, { Flora.BigFlower, 25, 3 }, { Flora.Reeds, 220, 2.5 },
-		{ Flora.Fern, 70, 3 }, { Flora.Flowers, 40, 2.5 }, { Flora.GrassTuft, 150, 1.2 },
-	},
+	-- (v123: Magma's big trees are block trees now - Build.Voxel.BlockTrees; v124: Riverbend is
+	-- Shipwreck Bay, dressed by Build.Voxel.Scatter.Pirate with its own Blender kit)
 	-- v122: TarPits (Candy Land), Redstone (Toy Box) and Mirelight (Ice Age) are dressed by
 	-- Build.Voxel.Scatter with their own Blender kits (no old Flora there any more).
 	Cinder = {
@@ -92,7 +88,7 @@ local VEGETATION = {
 	Fracture = { { Flora.FloatingRock, 12, 6 }, { Flora.Crystal, 45, 3.5 } },
 	Outpost = {},
 }
-local VEG_ORDER = { "Riverbend", "Cinder", "Fracture" }
+local VEG_ORDER = { "Cinder", "Fracture" }
 
 -- Lily pads float on open water (river delta + swamp).
 local function lilyPads(rng: Random, parent: Instance, biome: string, count: number)
@@ -127,8 +123,7 @@ end
 local FILLER = { -- { builder, weight, footprint }
 	-- v106: weighted toward light props (rocks, cycads, ferns ~5-12 parts) over heavy trees
 	-- (canopy ~55, cypress ~41, tree fern ~22 parts) to keep the part count down.
-	Riverbend = { { Flora.TreeFern, 1, 4.5 }, { Flora.Cycad, 4, 4.5 }, { Flora.Driftwood, 1, 6 }, { Flora.RiverStones, 3, 2.5 }, { Flora.Fern, 2, 3 }, { Flora.BigFlower, 1, 3 } },
-	Cinder = { { Flora.BasaltColumns, 1, 6 }, { Flora.MagmaRock, 3, 5 }, { Flora.Obsidian, 3, 4 }, { Flora.LavaVent, 1, 5 } },
+	Cinder ={ { Flora.BasaltColumns, 1, 6 }, { Flora.MagmaRock, 3, 5 }, { Flora.Obsidian, 3, 4 }, { Flora.LavaVent, 1, 5 } },
 	Fracture = { { Flora.Crystal, 3, 3.5 }, { Flora.FloatingRock, 1, 6 } },
 }
 local FILL_STEP = 34 -- grid spacing (studs)
@@ -203,6 +198,9 @@ local function buildVegetation(world: Instance)
 	folder:SetAttribute("CandyProps", Scatter.Candy(folder).props)
 	folder:SetAttribute("ToyProps", Scatter.Toy(folder).props)
 	folder:SetAttribute("IceProps", Scatter.Ice(folder).props)
+	local pirate = Scatter.Pirate(folder)
+	folder:SetAttribute("PirateProps", pirate.props)
+	folder:SetAttribute("PirateTorches", pirate.torches)
 	for _, biome in VEG_ORDER do
 		local list = VEGETATION[biome]
 		local def = Biomes[biome]
@@ -227,7 +225,8 @@ local function buildVegetation(world: Instance)
 		end
 	end
 	folder:SetAttribute("GapFill", fillGaps(Kit.Folder("Filler", folder), Random.new(31337)))
-	lilyPads(rng, Kit.Folder("Water", folder), "Riverbend", 90)
+	-- (v124: no lily pads or reeds in Shipwreck Bay any more; the reeds stay on Magma / Fracture banks)
+	_ = lilyPads
 	-- River reeds on the low bank ledges (v121: the river is ~13 studs wide each side; Fernwood
 	-- banks are dressed by its own kit)
 	for _ = 1, 140 do
@@ -235,7 +234,7 @@ local function buildVegetation(world: Instance)
 		local side = if rng:NextNumber() > 0.5 then 1 else -1
 		local x = WorldShape.RiverX(z) + side * rng:NextNumber(15, 24)
 		local cell = WorldShape.CellAt(x, z)
-		if cell.Kind == "bank" and (cell.Biome == "Riverbend" or cell.Biome == "Cinder" or cell.Biome == "Fracture") and Kit.IsFree(x, z, 2.5) then
+		if cell.Kind == "bank" and (cell.Biome == "Cinder" or cell.Biome == "Fracture") and Kit.IsFree(x, z, 2.5) then
 			Kit.Reserve(x, z, 2.5)
 			Flora.Reeds(folder, Kit.Ground(x, z), rng)
 		end

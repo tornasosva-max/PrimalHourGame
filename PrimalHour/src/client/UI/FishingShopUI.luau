@@ -1,5 +1,5 @@
 -- FishingShopUI (v107): the Fishing Hut counter. Opened by the "FishingShop" prompt at the hut
--- by the Riverbend camp or the lava dock in the Magma Fields.
+-- by the Shipwreck Bay camp or the lava dock in the Magma Fields.
 --   SELL FISH  every fish in your bucket, its price, SELL / SELL ALL
 --   RODS       buy the Reed Rod, craft better rods from fishing materials, equip any rod you own,
 --              with each rod's luck and its chance of a rare / legendary / mythic gun

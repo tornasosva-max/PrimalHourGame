@@ -26,7 +26,15 @@ Where they differ, the newer instruction wins (noted below).
   an Ice Age blizzard, themed geysers per biome and 60 effect spots (spore pods, leaping fish, sprinkle
   cupcakes, confetti cannons, frost vents, lava spouts). Owner's NEXT: the Outpost base restyle (it
   "doesn't fit the map at all"), only once the owner calls the map perfect.
-- Next, one at a time: Riverbend -> Magma -> Fracture -> Outpost remodel (bigger, keep every stand) ->
+- 2026-12-08 (v124): RIVERBEND BECAME SHIPWRECK BAY (owner: Riverbend was "SO boring", picked the
+  pirate cove; key stays `Riverbend`): pirate prop kit, palm/mangrove block trees, Wrecked Galleon /
+  Skull Rock / Old Lighthouse landmarks, ship-mast gateway, pirate camp, blowhole geysers, turquoise
+  lagoons, pirate music, and 7 pirate creatures. Toy Box got falling confetti, cheerful music and
+  cannons aimed at open ground. Also found + fixed: every Blender mesh came in turned half round
+  (dino heads looked backwards) - fixed once in PropKit.Place / DinoRig.
+- OWNER DECISION (v124): creatures do NOT have to be dinosaurs any more - any big PREHISTORIC creature
+  fits (giant penguin, terror bird, sea turtle, megalodon, giant ape...). Don't over-think "dino".
+- Next, one at a time: Magma -> Fracture -> Outpost remodel (bigger, keep every stand) ->
   blocky caves (the cave mazes are still smooth terrain inside) -> dinos + goofy night bosses.
 - Part budget learned the hard way: decide shapes and colour patches on 8/16-stud grids (4-stud noise
   gave 142k ground blocks); keep dense detail along trails, open meadows elsewhere. StreamingEnabled is
@@ -79,7 +87,7 @@ Players said the game is too realistic/complex for the Roblox audience. New targ
 |---|---|---|
 | Outpost (base) | Outpost, blocky | Make it a little BIGGER and much cooler/more detailed; current buildings look choppy. Keep every stand/terminal (trader, armory, gear, etc.), remodel them to fit. |
 | Fernwood | blocky jungle | stays, restyled |
-| Riverbend | blocky river | stays, restyled |
+| Riverbend | **Shipwreck Bay** (v124) | pirate cove: palm beaches, lagoons, wrecks, treasure, pirate creatures |
 | Tar Pits | **Candy** | tar becomes melted chocolate/caramel that still slows you |
 | Redstone | **Toy** | mesas/slot canyons become stacked toy blocks |
 | Mirelight | **Ice Age** | owner dislikes the swamp; water freezes, glowing fungi become glowing ice crystals |

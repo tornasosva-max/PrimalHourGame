@@ -30,17 +30,17 @@ local Logs = {
 	{ Id = "FL_011", Biome = "Fernwood", Author = "Ranger Tomas Iwu", Title = "Night Shift",
 		Text = "Something big walked the tree line at 03:00. I felt it in my teeth before I heard it. The ground counted its steps for me." },
 
-	-- Riverbend -------------------------------------------------------------------------
-	{ Id = "FL_012", Biome = "Riverbend", Author = "Ranger Tomas Iwu", Title = "The Rover",
-		Text = "Lost Rover 2 at the ford. Deinosuchus came up under it like a log with teeth. I swam. I don't recommend swimming." },
+	-- Shipwreck Bay (key Riverbend) -------------------------------------------------------
+	{ Id = "FL_012", Biome = "Riverbend", Author = "Ranger Tomas Iwu", Title = "The Galleon",
+		Text = "A whole pirate ship came through the rift and landed on the beach. Three masts, forty cannons, zero pirates. Something with fins lives in the hold now." },
 	{ Id = "FL_Bola", Biome = "Riverbend", Author = "Tech Marisol Rhee", Title = "Leg Tethers (Prototype)", Blueprint = "BolaLauncher",
-		Text = "Weighted cable launcher. Wraps a raptor's legs in half a second; slows the big ones to a crawl. Built it from fence spool and a spring gun." },
-	{ Id = "FL_014", Biome = "Riverbend", Author = "Dr. Saoirse Lin", Title = "Water Samples",
-		Text = "River water downstream of camp carries trace residue. The fish have extra fins. Two of them had eyes on the wrong side." },
-	{ Id = "FL_015", Biome = "Riverbend", Author = "Dr. Imani Okoro", Title = "The Weir",
-		Text = "There's a stone weir across the delta. Perfectly square blocks, no tool marks. Lin thinks it fell through the rift from somewhere else. Somewhen else." },
-	{ Id = "FL_016", Biome = "Riverbend", Author = "Ranger Ama Osei", Title = "Sandbar",
-		Text = "Counted thirty skeletons on one sandbar. Half of them are species Pell can't name. One had a radio collar. Ours." },
+		Text = "Weighted cable launcher. Wraps a terror bird's legs in half a second; slows the big ones to a crawl. Built it from a ship's rope and a spring gun." },
+	{ Id = "FL_014", Biome = "Riverbend", Author = "Dr. Saoirse Lin", Title = "Message in a Bottle",
+		Text = "Found a bottle on the sand. The note inside is a treasure map of THIS bay, drawn 300 years ago. The X is next to our camp." },
+	{ Id = "FL_015", Biome = "Riverbend", Author = "Dr. Imani Okoro", Title = "The Lighthouse",
+		Text = "The old lighthouse still turns on every night. Nobody lights it. The giant parrots sit on the rail and watch the sea like they're waiting for a ship." },
+	{ Id = "FL_016", Biome = "Riverbend", Author = "Ranger Ama Osei", Title = "Skull Rock",
+		Text = "There's a rock shaped like a skull with gold in its mouth. The penguins won't go near it. The ape with the hat sleeps inside. Don't wake the ape with the hat." },
 
 	-- Candy Land (key TarPits) -----------------------------------------------------------
 	{ Id = "FL_017", Biome = "TarPits", Author = "Dr. Pell Varga", Title = "Sugar Titan",

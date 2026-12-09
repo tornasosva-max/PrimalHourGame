@@ -1274,3 +1274,50 @@ blizzard, and a themed effect per biome (geysers didn't fit). The Outpost restyl
   pink candy haze, jungle mist, every geyser themed, soda fountain eruption, confetti cannon, lava spout,
   fish leap (in code); no script errors. Not checked in play: Spore pod / cupcake / frost vent bursts
   (same code path as the others), driving every road end to end.
+
+## v124 - Shipwreck Bay (Riverbend restyle), pirate creatures, Toy Box party, mesh-facing fix
+The owner found Riverbend "SO boring" and picked a pirate cove. It is now SHIPWRECK BAY (the internal
+key stays `Riverbend`). The owner also said creatures no longer have to be dinosaurs: any big
+prehistoric creature fits. The Toy Box feedback: it needed falling confetti and cheerful music, and its
+confetti cannons were firing into walls.
+- **Biome config**: name, palette (sand, turquoise lagoons), Look and weather (`Config/Biomes`,
+  `Voxel/Palettes`, `Voxel/Ground` water colours), pirate music (`Audio` Riverbend), tropical
+  LightingController ATMOS, beach fishing texts (Fishing UI / shop / service), FieldLogs and Landmarks
+  renamed.
+- **Pirate prop kit** (`tools/blender/pirate_kit.py`, 32 props, asset 98995437821947,
+  `Voxel/Kits/Pirate.luau`): barrels, crates, chests, gold, cannons and balls, anchor, rowboat, mast,
+  skull, tiki torch, shells, bottle, agave, palms, flag, plus heroes Hut, Sloop, Galleon, Skull Rock,
+  Lighthouse and Wreck. `Scatter.Pirate` (seed 8484) dresses the whole bay (~880 props) with 3 huts,
+  2 sloops, 3 wrecks and up to 26 burning tiki torches along the trails (Neon flame + light). The old
+  Riverbend VEGETATION / FILLER / lily pads / reeds are gone.
+- **Block trees**: `TropicPalm` (curved banded trunk, 7-9 fronds, coconuts, some twin trunks) and
+  `Mangrove` (stilt roots, blob canopy, aerial roots) replace willow / cypress in the bay.
+- **Landmarks** (`LandmarkBuilder`): Wrecked Galleon (beached on a tilt, sunk 2.6, stern lantern glow,
+  cargo spilled on the sand), Skull Rock (faces the trail, glowing green eyes, gold glowing in its
+  mouth), Old Lighthouse (lamp + a 150-stud beam the client spins, `WorldFXController`
+  "LighthouseBeam", brighter at night; rowboat and barrels).
+- **Themed bits**: ship-mast gateway (two banded masts with crow's nests and skull flags, yard with a
+  furled sail, giant skull and crossbones, barrels, cannons, lanterns), driftwood pirate camp, pirate
+  FantasyObjects (sandstone ore piles, plank-and-rope nests), BLOWHOLE geysers (`SkyCourseService`),
+  leaping tropical fish over floating planks / barrels (`BiomeFx` + `BiomeFxController`).
+- **Pirate creatures** (`tools/blender/pirate_creatures.py`, asset 127105572245150, rigs
+  `Voxel/Rigs/Pirate_*`, `DinoService` BIOME_THEME Riverbend = "Pirate" + THEME_NAMES):
+  Colossus Penguin (Parasaurolophus, tricorn), Terror Bird (Gallimimus, bandana), Archelon
+  (Triceratops, palm island on its shell), Giant Parrot (Pteranodon), Megalodon (Deinosuchus, land
+  shark with an eye patch and gold tooth), Bone Buccaneer (Utahraptor, glowing skeleton with a
+  cutlass), Gigantopithecus (Therizinosaurus, giant ape with tricorn, sash, earring). `DinoClient`
+  gives them a rolling "sea legs" walk. (pirate_creatures.py adds Parasaurolophus and Gallimimus to
+  the Blender species table.)
+- **Toy Box**: party confetti always drifting down round the camera (6 colours, tumbling paper strips,
+  `LightingController` PH_ConfettiVolume), a cheerful music track (`Audio` Redstone "Jack In A Box"),
+  and the confetti cannons now aim at open ground (`BiomeFx` aimYaw: 48-60 studs clear in front).
+- **Mesh facing fix (all Blender models)**: every imported Blender mesh came in turned half round
+  about its own centre, so every Blender dino looked backwards over its neck and kit props faced away.
+  Fixed once: `PropKit.MeshTurn` is applied in `PropKit.Place` (pivot kept) and `DinoRig.Rig` turns
+  each piece (all 26 Blender creature templates re-rigged: plain, Candy, Toy, Ice, Pirate).
+- Checked: world rebuild clean; screenshots in `screenshots/v124` (galleon, Skull Rock, lighthouse,
+  gateway, creatures facing forward with hats, Toy Box confetti + cannon). Playtest: all 7 pirate
+  creatures spawn in the bay with their names, Toy Box music and confetti play, no script errors.
+  Note: spawning dinos from the MCP command line gets a separate DinoService copy and they vanish;
+  use the DebugCommand remote (`SpawnDino`) from the client instead. Not checked in play: the
+  lighthouse beam at night, a blowhole eruption, the gateway board text up close.

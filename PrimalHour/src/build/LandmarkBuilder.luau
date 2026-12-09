@@ -579,6 +579,55 @@ kinds.MammothBones = function(m, g, rng)
 	glowShards(m, g, rng, 6, 14, 28)
 end
 
+-- v124 Shipwreck Bay ------------------------------------------------------------------------------
+local GOLD_GLOW = Color3.fromRGB(255, 206, 90)
+
+-- the galleon lies where the river was, along its course, sunk into the sand and listing to one side
+kinds.Galleon = function(m, g, rng)
+	local slope = 140 / 260 * math.cos(g.Z / 260) -- the river's dX/dZ here (WorldShape.RiverX)
+	local yaw = math.atan2(slope, 1)
+	local cf = CFrame.new(g + Vector3.new(0, -2.6, 0)) * CFrame.Angles(0, yaw, 0) * CFrame.Angles(math.rad(-2), 0, math.rad(9))
+	place("Pirate", { "PK_Galleon_Hull", "PK_Galleon_Rig" }, cf, m)
+	-- the stern windows glow at night, so do two lanterns
+	local stern = block(m, "SternGlow", cf * CFrame.new(0, 8, 27), Vector3.new(1, 1, 1), GOLD_GLOW, nil, { Transparency = 1, CanCollide = false, CanQuery = false })
+	light(stern, GOLD_GLOW, 26, 1.4)
+	-- spilled cargo round the hull
+	-- spilled cargo along both sides of the hull (in the ship's frame: x across, z along)
+	local frame = CFrame.new(g) * CFrame.Angles(0, yaw, 0)
+	for _, e in { { "PK_Barrels", 13, -12 }, { "PK_Balls", -13, -6 }, { "PK_Chest_A", 14, 6 }, { "PK_Crates", -14, 10 }, { "PK_Anchor", 12, -22 }, { "PK_Gold", -12, 19 } } do
+		local wp = frame * Vector3.new(e[2], 0, e[3])
+		place("Pirate", { e[1] }, CFrame.new(Kit.Ground(wp.X, wp.Z)) * CFrame.Angles(0, rng:NextNumber(0, math.pi * 2), 0), m)
+	end
+end
+
+kinds.SkullRock = function(m, g)
+	local cf = faceTrail(g)
+	place("Pirate", { "PK_SkullRock" }, cf, m)
+	-- gold glinting in the mouth, and a ghostly green light in the eye caves
+	local gold = block(m, "GoldGlow", cf * CFrame.new(0, 3, -6), Vector3.new(1, 1, 1), GOLD_GLOW, nil, { Transparency = 1, CanCollide = false, CanQuery = false })
+	light(gold, GOLD_GLOW, 22, 1.6)
+	for _, sx in { -1, 1 } do
+		local eye = block(m, "EyeGlow", cf * CFrame.new(sx * 4.8, 14.9, -10.2), Vector3.new(1.2, 1.2, 0.3), Color3.fromRGB(130, 255, 170), Enum.Material.Neon, { CanCollide = false, CanQuery = false, CastShadow = false })
+		if sx == 1 then
+			light(eye, Color3.fromRGB(130, 255, 170), 20, 1)
+		end
+	end
+end
+
+kinds.Lighthouse = function(m, g)
+	local cf = faceTrail(g)
+	place("Pirate", { "PK_Lighthouse" }, cf, m)
+	local top = 33
+	local lamp = block(m, "Lamp", cf * CFrame.new(0, top + 3, 0), Vector3.new(2.4, 2.4, 2.4), Color3.fromRGB(255, 236, 170), Enum.Material.Neon, { CanCollide = false, CanQuery = false, CastShadow = false })
+	light(lamp, Color3.fromRGB(255, 226, 150), 60, 2.2)
+	-- the turning beam (WorldFXController sweeps it round and shows it from dusk to dawn)
+	local beam = block(m, "Beam", cf * CFrame.new(0, top + 3, 0), Vector3.new(2.2, 2.2, 150), Color3.fromRGB(255, 240, 190), Enum.Material.Neon, { CanCollide = false, CanQuery = false, CanTouch = false, CastShadow = false, Transparency = 1 })
+	CollectionService:AddTag(beam, "LighthouseBeam")
+	-- a rowboat pulled up by the door, a few barrels
+	place("Pirate", { "PK_Rowboat" }, cf * CFrame.new(-13, 0, -12) * CFrame.Angles(0, 0.6, 0), m)
+	place("Pirate", { "PK_Barrels" }, cf * CFrame.new(10, 0, -9) * CFrame.Angles(0, -0.4, 0), m)
+end
+
 kinds.None = function() end
 
 function LandmarkBuilder.Build(world: Instance)

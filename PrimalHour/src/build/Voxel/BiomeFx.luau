@@ -5,7 +5,7 @@
 -- BiomeFxController (client) fires them on the shared server clock, so every player sees the same
 -- bursts, and only near the camera.
 --   Fernwood   SporePod    glowing spores puff out of a giant jungle pod
---   Riverbend  FishLeap    a blocky fish leaps out of the river with a splash (in the water)
+--   Riverbend  FishLeap    (v124 Shipwreck Bay) a tropical fish leaps out of the lagoon by floating wreckage
 --   Candy      Cupcake     a giant cupcake blasts sprinkles and fizz out of its top
 --   Toy        Cannon      a toy cannon fires confetti and stars
 --   Ice Age    FrostVent   a crack in the ice blasts a column of snow and glitter
@@ -151,15 +151,21 @@ function BUILD.SporePod(kit, model, b: Vector3, yaw: CFrame, rng: Random)
 	})
 end
 
--- Riverbend: no building, just lily pads; the client makes a fish leap out of the water
+-- Riverbend (v124 Shipwreck Bay): no building, just floating wreckage (planks, a barrel) round the
+-- spot; the client makes a tropical fish leap out of the water
 function BUILD.FishLeap(kit, model, b: Vector3, yaw: CFrame, rng: Random)
-	for i = 1, rng:NextInteger(2, 4) do
+	local planks = { RGB(150, 104, 66), RGB(132, 92, 58), RGB(168, 120, 78) }
+	for i = 1, rng:NextInteger(2, 3) do
 		local a = rng:NextNumber(0, math.pi * 2)
 		local r = rng:NextNumber(5, 9)
-		local s = rng:NextNumber(1.6, 2.6)
-		kit:Block(Vector3.new(s, 0.2, s), CFrame.new(b + Vector3.new(math.cos(a) * r, 0.12, math.sin(a) * r)) * CFrame.Angles(0, rng:NextNumber(0, 3), 0), RGB(84, 150, 66), { parent = model, deco = true })
-		if rng:NextNumber() < 0.4 then
-			kit:Block(Vector3.new(0.6, 0.5, 0.6), CFrame.new(b + Vector3.new(math.cos(a) * r, 0.45, math.sin(a) * r)), RGB(250, 190, 220), { parent = model, deco = true, studs = false })
+		local at = b + Vector3.new(math.cos(a) * r, 0.15, math.sin(a) * r)
+		local rot = CFrame.Angles(0, rng:NextNumber(0, 3), 0)
+		if i == 1 and rng:NextNumber() < 0.5 then
+			-- a barrel bobbing on its side
+			kit:Block(Vector3.new(2.2, 2, 2.8), CFrame.new(at + Vector3.new(0, 0.3, 0)) * rot, planks[1], { parent = model, deco = true })
+			kit:Block(Vector3.new(2.3, 2.1, 0.4), CFrame.new(at + Vector3.new(0, 0.3, 0)) * rot * CFrame.new(0, 0, 0.8), RGB(66, 68, 74), { parent = model, deco = true, studs = false })
+		else
+			kit:Block(Vector3.new(1.4, 0.4, rng:NextNumber(4, 6)), CFrame.new(at) * rot, planks[i % #planks + 1], { parent = model, deco = true })
 		end
 	end
 	local a = anchor(model, CFrame.new(b) * yaw, "FishLeap", rng:NextNumber(6, 9), rng, RGB(150, 220, 255), { "Splash", 1.5, 0.3 })
@@ -450,7 +456,7 @@ local PLAN = {
 	Fernwood = { Kind = "SporePod", Count = 10, Gap = 110, Seed = 21, Scale = 1.35 },
 	Riverbend = { Kind = "FishLeap", Count = 12, Gap = 70, Seed = 22, Water = true, Scale = 1 },
 	TarPits = { Kind = "Cupcake", Count = 9, Gap = 110, Seed = 23, Scale = 1.6 },
-	Redstone = { Kind = "Cannon", Count = 9, Gap = 110, Seed = 24, Scale = 1.8 },
+	Redstone = { Kind = "Cannon", Count = 9, Gap = 110, Seed = 24, Scale = 1.8, Aim = true },
 	Mirelight = { Kind = "FrostVent", Count = 10, Gap = 105, Seed = 25, Scale = 1.3 },
 	Cinder = { Kind = "LavaSpout", Count = 10, Gap = 100, Seed = 26, Scale = 1.4 },
 }
@@ -506,6 +512,32 @@ local function waterSpot(x: number, z: number, biome: string): number?
 	return WS.SeaLevel
 end
 
+-- v124: the cannons fire their confetti into the open. Score each of 16 directions by how far the
+-- way is clear (no toy towers / walls / high ground / trees or props), pick the best; nil = no
+-- direction is clear for at least 30 studs (the spot is skipped). The barrel points along -Z of
+-- CFrame.Angles(0, yaw, 0), so direction = (-sin yaw, 0, -cos yaw).
+local function aimYaw(x: number, z: number, h: number, rng: Random): number?
+	local best, bestScore = nil, 0
+	for i = 0, 15 do
+		local yaw = i / 16 * math.pi * 2
+		local dx, dz = -math.sin(yaw), -math.cos(yaw)
+		local score = 66
+		for d = 8, 66, 3 do
+			local px, pz = x + dx * d, z + dz * d
+			local c = WS.CellAt(px, pz)
+			if c.Kind == "wall" or c.Tier or c.H > h + 3 or not Kit.IsFree(px, pz, 2) then
+				score = d
+				break
+			end
+		end
+		score += rng:NextNumber(0, 2)
+		if score > bestScore then
+			best, bestScore = yaw, score
+		end
+	end
+	return if bestScore >= 30 then best else nil
+end
+
 function BiomeFx.Build(parent: Instance): string
 	local root = Instance.new("Folder")
 	root.Name = "BiomeFx"
@@ -542,7 +574,13 @@ function BiomeFx.Build(parent: Instance): string
 				end
 			end
 			if ok and (plan.Water or Kit.IsFree(c[1], c[3], 11)) then
-				table.insert(picked, c)
+				if plan.Aim then
+					c[5] = aimYaw(c[1], c[3], c[2], rng)
+					ok = c[5] ~= nil
+				end
+				if ok then
+					table.insert(picked, c)
+				end
 			end
 		end
 		for i, c in picked do
@@ -552,7 +590,13 @@ function BiomeFx.Build(parent: Instance): string
 			local kit = VoxelKit.new(model, seed)
 			local frng = Random.new(seed)
 			local base = Vector3.new(c[1], c[2], c[3])
-			BUILD[plan.Kind](kit, model, base, CFrame.Angles(0, frng:NextNumber(0, math.pi * 2), 0), frng)
+			local yaw = c[5] or frng:NextNumber(0, math.pi * 2)
+			BUILD[plan.Kind](kit, model, base, CFrame.Angles(0, yaw, 0), frng)
+			if c[5] then -- keep the firing lane clear of the props placed after us
+				for d = 12, 44, 8 do
+					Kit.Reserve(c[1] - math.sin(yaw) * d, c[3] - math.cos(yaw) * d, 5)
+				end
+			end
 			if plan.Scale ~= 1 then
 				model.WorldPivot = CFrame.new(base)
 				model:ScaleTo(plan.Scale)

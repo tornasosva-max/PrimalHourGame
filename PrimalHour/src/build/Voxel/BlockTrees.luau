@@ -7,7 +7,8 @@
 -- Styles per biome:
 --   Fernwood   Jungle (buttress roots, branching arms, leafy canopy blobs, vines, sometimes blossom),
 --              Palm (curved banded trunk, drooping fronds, coconuts)
---   Riverbend  Willow (dome + hanging curtain), Cypress (tall column), Palm
+--   Riverbend  (v124 Shipwreck Bay) TropicPalm (curved trunk, big drooping fronds, coconuts, twins),
+--              Mangrove (stilt roots, flat dark canopy, aerial roots); Willow / Cypress kept, unused
 --   Candy      Tiered gumdrop trees, cotton-candy cloud trees, giant swirl lollipops
 --   Toy        Brick trees (stacked plates like a construction-set tree), toy-ball trees
 --   Ice Age    Frost pines (tiers with snow caps and icicles), crystal trees (glowing shards)
@@ -201,6 +202,124 @@ STYLE.Palm = {
 		for k = 1, 3 do
 			local a = a0 + k * 2.1
 			blk(t, Vector3.new(1.3, 1.3, 1.3), CFrame.new(top + Vector3.new(math.cos(a) * 1.4, -1.2, math.sin(a) * 1.4)), RGB(110, 76, 46), "deco")
+		end
+	end,
+}
+
+-- v124 Shipwreck Bay: a tall beach palm. The trunk curves (each banded segment leans a little more),
+-- big fronds of three drooping blades with side leaflets, a bunch of coconuts; sometimes a twin trunk.
+local PALM_LEAVES = {
+	{ RGB(74, 164, 66), RGB(92, 180, 76), RGB(60, 146, 56) },
+	{ RGB(100, 178, 64), RGB(118, 192, 76), RGB(86, 162, 58) },
+	{ RGB(54, 150, 92), RGB(66, 164, 102), RGB(46, 134, 82) },
+}
+local function frondBlade(t: T, p: Vector3, q: Vector3, w: number, col: Color3)
+	local mid = (p + q) / 2
+	local d = q - p
+	-- flat blade: wide across, thin up-down, long along p->q
+	local side = Vector3.new(-d.Z, 0, d.X)
+	if side.Magnitude < 1e-3 then
+		side = Vector3.xAxis
+	end
+	local cf = CFrame.lookAt(mid, q, d:Cross(side).Unit)
+	blk(t, Vector3.new(w, 0.5, d.Magnitude + 0.4), cf, col, "leaf")
+end
+local function tropicPalm(t: T, base: Vector3, H: number, la: number)
+	local rng = t.rng
+	local bark = { RGB(190, 156, 106), RGB(162, 130, 88) }
+	local leaves = pick(rng, PALM_LEAVES)
+	local dir = Vector3.new(math.cos(la), 0, math.sin(la))
+	local bend = rng:NextNumber(0.35, 0.75)
+	local seg = 2.4
+	local n = math.max(4, math.floor(H / seg))
+	local p = base
+	for k = 0, n - 1 do
+		local f = k / n
+		local up = (Vector3.yAxis + dir * bend * f * f * 1.8).Unit
+		local q = p + up * seg
+		local w = 2.6 - 0.9 * f
+		beam(t, p, q, w, bark[k % 2 + 1])
+		p = q
+	end
+	local top = p
+	blk(t, Vector3.new(2.4, 2, 2.4), CFrame.new(top), leaves[3], "leaf")
+	local nf = rng:NextInteger(7, 9)
+	local a0 = rng:NextNumber(0, math.pi * 2)
+	local L = H * rng:NextNumber(0.3, 0.38)
+	for k = 1, nf do
+		local a = a0 + k / nf * math.pi * 2 + rng:NextNumber(-0.15, 0.15)
+		local d = Vector3.new(math.cos(a), 0, math.sin(a))
+		local droop = rng:NextNumber(0.35, 0.55)
+		local p1 = top + d * (L * 0.38) + Vector3.new(0, L * 0.14, 0)
+		local p2 = top + d * (L * 0.72) + Vector3.new(0, L * 0.02, 0)
+		local p3 = top + d * L + Vector3.new(0, -L * droop, 0)
+		frondBlade(t, top, p1, 2.6, leaves[1])
+		frondBlade(t, p1, p2, 2.2, leaves[2])
+		frondBlade(t, p2, p3, 1.6, leaves[k % 3 + 1])
+		-- leaflets off the middle blade
+		local side = Vector3.new(-d.Z, 0, d.X)
+		for _, sgn in { -1, 1 } do
+			frondBlade(t, p1, p1 + side * sgn * 2.4 + d * 1.6 - Vector3.new(0, 1.2, 0), 1, leaves[3])
+		end
+	end
+	for k = 1, rng:NextInteger(3, 5) do
+		local a = a0 + k * 1.9
+		blk(t, Vector3.new(1.4, 1.4, 1.4), CFrame.new(top + Vector3.new(math.cos(a) * 1.4, -1.6, math.sin(a) * 1.4)), RGB(112, 78, 46), "deco")
+	end
+end
+
+STYLE.TropicPalm = {
+	H = { 26, 50 },
+	Crown = 0.36,
+	Trunk = 2.6,
+	Build = function(t: T, base: Vector3, H: number)
+		local rng = t.rng
+		local la = rng:NextNumber(0, math.pi * 2)
+		tropicPalm(t, base, H, la)
+		if rng:NextNumber() < 0.25 then
+			-- a twin trunk from the same foot, leaning the other way
+			tropicPalm(t, base + Vector3.new(math.cos(la + math.pi) * 1.2, 0, math.sin(la + math.pi) * 1.2), H * rng:NextNumber(0.7, 0.85), la + math.pi + rng:NextNumber(-0.6, 0.6))
+		end
+	end,
+}
+
+-- v124 Shipwreck Bay: a mangrove: the trunk stands on arching stilt roots, a wide flat dark canopy
+STYLE.Mangrove = {
+	H = { 18, 32 },
+	Crown = 0.44,
+	Trunk = 4.5,
+	Build = function(t: T, base: Vector3, H: number)
+		local rng = t.rng
+		local bark = { RGB(122, 98, 72), RGB(104, 84, 62) }
+		local leaves = pick(rng, { { RGB(52, 116, 64), RGB(62, 130, 72), RGB(44, 102, 56) }, { RGB(76, 138, 66), RGB(88, 152, 74), RGB(66, 124, 58) } })
+		local knee = base + Vector3.new(0, H * 0.22, 0)
+		local n = rng:NextInteger(5, 7)
+		for k = 1, n do
+			local a = k / n * math.pi * 2 + rng:NextNumber(-0.25, 0.25)
+			local d = Vector3.new(math.cos(a), 0, math.sin(a))
+			local mid = base + d * 2.6 + Vector3.new(0, H * 0.26, 0)
+			local foot = base + d * rng:NextNumber(4.5, 6.5)
+			beam(t, knee, mid, 1, bark[2])
+			beam(t, mid, foot, 1, bark[2])
+		end
+		local top = column(t, knee, H * 0.45, 2.2, 1.8, leanVec(rng, 0.06), bark, 3)
+		local tips = {}
+		for k = 1, rng:NextInteger(3, 4) do
+			local a = rng:NextNumber(0, math.pi * 2)
+			local from = knee:Lerp(top, rng:NextNumber(0.6, 1))
+			local len = H * rng:NextNumber(0.2, 0.3)
+			local to = from + Vector3.new(math.cos(a) * len, len * 0.35, math.sin(a) * len)
+			beam(t, from, to, 1, bark[1])
+			for _, tip in blob(t, to + Vector3.new(0, 1.5, 0), H * 0.16, 4, leaves, 0.45) do
+				table.insert(tips, tip)
+			end
+		end
+		blob(t, top + Vector3.new(0, H * 0.05, 0), H * 0.24, rng:NextInteger(5, 7), leaves, 0.45)
+		-- hanging aerial roots
+		for _ = 1, rng:NextInteger(3, 6) do
+			local tip = pick(rng, tips)
+			local len = rng:NextNumber(2.5, H * 0.3)
+			blk(t, Vector3.new(0.4, len, 0.4), CFrame.new(tip - Vector3.new(0, len / 2, 0)), bark[1], "deco")
 		end
 	end,
 }
@@ -467,7 +586,8 @@ STYLE.Charred = {
 
 local FOREST = {
 	Fernwood = { Styles = { { "Jungle", 4 }, { "Palm", 2, true } }, Step = 30, Grove = 0.62, Open = 0.04, Cut = -0.05, Seed = 11 },
-	Riverbend = { Styles = { { "Willow", 3 }, { "Cypress", 2 }, { "Palm", 2, true } }, Step = 34, Grove = 0.5, Open = 0.05, Cut = 0.0, Seed = 12 },
+	-- v124 Shipwreck Bay: tall curved beach palms everywhere, mangroves near the water
+	Riverbend = { Styles = { { "TropicPalm", 5 }, { "Mangrove", 3, true } }, Step = 32, Grove = 0.5, Open = 0.07, Cut = 0.0, Seed = 12 },
 	TarPits = { Styles = { { "Gumdrop", 3 }, { "CottonCloud", 3 }, { "Swirl", 2 } }, Step = 36, Grove = 0.5, Open = 0.05, Cut = 0.0, Seed = 13 },
 	Redstone = { Styles = { { "BrickTree", 3 }, { "ToyBall", 2 } }, Step = 36, Grove = 0.45, Open = 0.05, Cut = 0.05, Seed = 14 },
 	Mirelight = { Styles = { { "FrostPine", 5 }, { "CrystalTree", 1 } }, Step = 30, Grove = 0.6, Open = 0.05, Cut = -0.05, Seed = 15 },

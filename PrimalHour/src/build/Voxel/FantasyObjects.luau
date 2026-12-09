@@ -69,6 +69,22 @@ local THEMES = {
 		Eggs = { RGB(222, 236, 248), RGB(240, 244, 248), RGB(206, 226, 240) },
 		Recorder = { RGB(255, 122, 26), RGB(240, 244, 248) },
 	},
+	Riverbend = { -- v124 Shipwreck Bay: sandstone piles, a sand pit framed with ship planks, rope tape
+		Name = "Pirate",
+		Pile = { RGB(204, 168, 116), RGB(190, 152, 104), RGB(214, 180, 128) },
+		Top = nil,
+		Amber = RGB(255, 168, 40), AmberDeep = RGB(226, 120, 24),
+		Dirt = RGB(234, 214, 162), Dirt2 = RGB(220, 198, 146), -- beach sand
+		Rim = { RGB(150, 104, 66), RGB(132, 92, 58) }, -- ship planks
+		Stake = { RGB(132, 92, 58), RGB(132, 92, 58) }, -- wooden posts
+		Tape = RGB(214, 186, 126), -- rope
+		Bone = RGB(244, 238, 220), Bone2 = RGB(226, 216, 192),
+		Bucket = RGB(198, 62, 56),
+		Nest = { RGB(204, 176, 116), RGB(180, 150, 96) }, -- straw
+		NestRim = { RGB(98, 168, 82), RGB(84, 150, 70), RGB(204, 176, 116) }, -- palm leaves
+		Eggs = { RGB(244, 238, 220), RGB(232, 224, 196), RGB(214, 236, 232) },
+		Recorder = { RGB(198, 62, 56), RGB(244, 236, 214) },
+	},
 }
 
 -- the colours old wood / stone / cloth turn into when a model is restyled (cave mouths, stands)
@@ -78,6 +94,8 @@ THEMES.Redstone.Wood = { RGB(222, 196, 152), RGB(204, 176, 130) } -- beech toy w
 THEMES.Redstone.Stone = { RGB(86, 130, 188), RGB(204, 88, 82), RGB(234, 198, 88) }
 THEMES.Mirelight.Wood = { RGB(150, 112, 78), RGB(128, 94, 64) }
 THEMES.Mirelight.Stone = { RGB(206, 220, 232), RGB(176, 196, 214) }
+THEMES.Riverbend.Wood = { RGB(168, 120, 78), RGB(132, 92, 58) }
+THEMES.Riverbend.Stone = { RGB(204, 168, 116), RGB(190, 152, 104) }
 
 function FantasyObjects.Theme(biome: string)
 	return THEMES[biome]

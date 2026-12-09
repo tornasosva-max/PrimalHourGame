@@ -644,4 +644,86 @@ function Scatter.Ice(parent: Instance)
 	})
 end
 
+-- v124: Shipwreck Bay (key Riverbend): palm beaches, pirate cargo, treasure, wrecks and beach shacks
+function Scatter.Pirate(parent: Instance)
+	local BEACH = { ground = true, bank = true }
+	local FLAME = Color3.fromRGB(255, 150, 50)
+	return runSpec(parent, "Riverbend", "Pirate", {
+		Seed = 8484,
+		Heroes = {
+			{ Pieces = { "PK_Hut" }, Count = 3, PathGap = 8, PathMax = 36, Gap = 34 },
+			{ Pieces = { "PK_Sloop" }, Count = 2, PathGap = 10, Gap = 40 },
+			{ Pieces = { "PK_Wreck" }, Count = 3, PathGap = 8, Gap = 24 },
+		},
+		Passes = {
+			{ { "PK_Palm_A", "PK_Palm_B" }, 24, Chance = grovePick(0.34, 0.07), Scale = { 1.1, 1.8 } },
+			{ { "PK_Palm_S" }, 22, Chance = grovePick(0.26, 0.08), Scale = { 1, 1.5 } },
+			{ { "PK_Bush_A", "PK_Bush_B" }, 20, Chance = grovePick(0.3, 0.1), Scale = { 1, 1.4 } },
+			{ { "PK_Agave" }, 26, Chance = flat(0.18) },
+			{ { "PK_Rock_A", "PK_Rock_B" }, 34, Kinds = BEACH, Chance = function(ctx, x, z)
+				return if ctx.WallFoot(x, z) then 0.5 elseif ctx.Near(x, z, "water", 10) then 0.3 else 0.06
+			end },
+			{ { "PK_Barrels", "PK_Crates" }, 30, Chance = nearPath(0.35, 0.06) },
+			{ { "PK_Cannon", "PK_Balls" }, 46, Chance = nearPath(0.3, 0.05) },
+			{ { "PK_Chest_A", "PK_Chest_B", "PK_Gold" }, 56, Chance = flat(0.16) },
+			{ { "PK_Anchor" }, 70, Chance = flat(0.22) },
+			{ { "PK_Rowboat" }, 30, Kinds = BEACH, Chance = function(ctx, x, z)
+				return if ctx.Near(x, z, "water", 8) then 0.4 else 0
+			end },
+			{ { "PK_Mast", "PK_Log" }, 44, Chance = flat(0.2) },
+			{ { "PK_Flag" }, 70, Chance = nearPath(0.35, 0.03) },
+			{ { "PK_Fence" }, 44, Chance = nearPath(0.3, 0, 10) },
+			{ { "PK_Skull", "PK_Bottle" }, 26, Small = true, Chance = flat(0.12) },
+			{ { "PK_Shells" }, 12, Small = true, Kinds = BEACH, Chance = function(ctx, x, z)
+				return if ctx.Near(x, z, "water", 10) then 0.45 else 0.08
+			end },
+		},
+		Extra = function(folder, rng, ctx, spacing, report)
+			-- tiki torches along the trails: a Neon flame and a small warm light for the night
+			local def = Biomes.Riverbend
+			local torches = 0
+			for _ = 1, 1500 do
+				if torches >= 26 then
+					break
+				end
+				local a = rng:NextNumber(0, math.pi * 2)
+				local rr = def.Radius * 1.2 * math.sqrt(rng:NextNumber())
+				local x, z = def.Center.X + math.cos(a) * rr, def.Center.Y + math.sin(a) * rr
+				local pd = Network.PathDist(x, z)
+				if pd > 5 and pd < 8 and spacing.Free(x, z, 9) and Kit.IsFree(x, z, 1.5) and not nearLandmark(x, z, 34) then
+					local h = footprint(x, z, 1, "Riverbend", GROUND)
+					if h then
+						local p = PropKit.Place("Pirate", "PK_Torch", CFrame.new(x, h, z), folder, 1)
+						if p then
+							local fl = Instance.new("Part")
+							fl.Name = "TorchFlame"
+							fl.Anchored = true
+							fl.CanCollide = false
+							fl.CanQuery = false
+							fl.CanTouch = false
+							fl.CastShadow = false
+							fl.Material = Enum.Material.Neon
+							fl.Color = FLAME
+							fl.Size = Vector3.new(0.7, 1, 0.7)
+							fl.CFrame = CFrame.new(x, h + 6.6, z) * CFrame.Angles(0, math.rad(45), 0)
+							fl.Parent = p
+							local l = Instance.new("PointLight")
+							l.Color = FLAME
+							l.Range = 16
+							l.Brightness = 1.1
+							l.Shadows = false
+							l.Parent = fl
+							spacing.Add(x, z, 2)
+							Kit.Reserve(x, z, 1.5)
+							torches += 1
+							report.props += 1
+						end
+					end
+				end
+			end
+			report.torches = torches
+		end,
+	})
+end
+
 return Scatter

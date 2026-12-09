@@ -18,9 +18,9 @@ local Audio = {
 		-- Outpost) play the time-of-day tracks above.
 		Biomes = {
 			Fernwood = "139511913811960", -- Jungle's Lost Secrets
-			Riverbend = "139140953638078", -- River Forest Flute
+			Riverbend = "76140446141502", -- v124 Shipwreck Bay: Epic Pirate Adventure
 			TarPits = "1838974004", -- Mysterious (APM)
-			Redstone = "127802153849725", -- Desert Trails and Distant Whispers
+			Redstone = "1842265642", -- v124 Toy Box: Jack In A Box (APM), cheeky and happy
 			Mirelight = "113217829083625", -- Swamp Waters
 			Cinder = "9045937563", -- Volcanoes On Mars (APM)
 			Fracture = "73731220283940", -- Mysterious Magic Underscore (APM)

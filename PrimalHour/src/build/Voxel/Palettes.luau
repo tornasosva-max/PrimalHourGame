@@ -33,15 +33,16 @@ Palettes.Biomes = {
 		WallTop = { RGB(84, 140, 56), RGB(78, 132, 52) },
 		Bed = { RGB(128, 120, 98), RGB(110, 104, 88) },
 	},
-	Riverbend = {
-		Top = { RGB(122, 170, 74), RGB(114, 162, 68), RGB(130, 176, 80) },
-		Path = { RGB(214, 190, 136), RGB(204, 180, 126) },
-		Road = { RGB(194, 168, 120), RGB(186, 160, 114) }, Kerb = RGB(150, 142, 126),
-		Bank = { RGB(224, 202, 148), RGB(214, 192, 138) },
-		Under = RGB(150, 122, 84),
-		Rock = { RGB(152, 142, 122), RGB(140, 130, 112), RGB(162, 152, 130) },
-		WallTop = { RGB(108, 156, 66), RGB(100, 148, 60) },
-		Bed = { RGB(176, 160, 120), RGB(150, 138, 106) },
+	Riverbend = { -- v124 Shipwreck Bay: warm beach sand, plank-brown trails, sandstone cliffs, jungle tops
+		Top = { RGB(234, 214, 162), RGB(228, 206, 152), RGB(240, 222, 172) },
+		Path = { RGB(176, 132, 88), RGB(164, 122, 80) }, -- old deck planks
+		Road = { RGB(208, 182, 132), RGB(200, 174, 124) }, Kerb = RGB(150, 112, 76),
+		Bank = { RGB(214, 190, 136), RGB(206, 182, 128) }, -- wet sand at the water
+		Under = RGB(204, 168, 116),
+		Rock = { RGB(204, 168, 116), RGB(190, 152, 104), RGB(214, 180, 128) },
+		WallTop = { RGB(98, 168, 82), RGB(90, 158, 76) }, -- palm jungle on the cliff tops
+		Bed = { RGB(120, 206, 196), RGB(104, 194, 188) }, -- turquoise shallows
+		Water = { Deep = RGB(30, 150, 172), Shallow = RGB(70, 204, 204) },
 	},
 	TarPits = { -- Candy: strawberry frosting, biscuit trails, biscuit banks, layer-cake cliffs
 		Top = { RGB(240, 172, 198), RGB(234, 162, 190), RGB(246, 184, 208) },

@@ -624,7 +624,7 @@ local function cast()
 	end
 	local rod = rodDef()
 	if not rod then
-		say("You need a fishing rod! Get one at the Fishing Hut by the Riverbend camp.", Color3.fromRGB(255, 210, 120), 4)
+		say("You need a fishing rod! Get one at the Fishing Hut by the Shipwreck Bay camp.", Color3.fromRGB(255, 210, 120), 4)
 		return
 	end
 	if not castTarget then
