@@ -15,8 +15,9 @@ NAME = 'AshbornCarnotaurus'
 STUDS = 15.0
 # ash hide, 4 tones with fixed jobs: A2 tops (light), A1 main, A3 side steps, A4 underside / dark bits.
 # Light on purpose: the stud overlay darkens ~25%.
-PALETTE = dict(A1='b6b0ba', A2='d6d0da', A3='9c96a2', A4='767080',   # game-size studs are denser = darker
-               BE='ffb04a', BL='ffd27e', LV='ffa53a', LY='ffe88a',
+# Tuned for the GAME (Roblox studs + sunlight read much lighter than the Blender preview, which shows it darker).
+PALETTE = dict(A1='857e8e', A2='a29bab', A3='726b7b', A4='575160',
+               BE='ff9a3a', BL='ffbf6a', LV='ff8c2a', LY='ffd45a',
                HO='564d5e', HT='ffc04d', EY='1a1418', IR='ffc22e', WH='ffffff',
                TE='fff4e2', CL='f2e4c6', MO='8a2a24', GL='ff7a1a')
 GLOW = {'GL'}                                   # only the throat glows (shows when the jaw opens)

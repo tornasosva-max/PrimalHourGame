@@ -1366,3 +1366,24 @@ side of the skull (amber iris, pupil in the front half so it looks ahead, 2 shin
 zig-zag legs (thigh, shin set back, ankle forward, 3 clawed toes), long level tail. Clips use the neck too.
 Game-size studs are denser and so darker: hide raised to b6b0ba / d6d0da / 9c96a2 / 767080.
 Sheet + walk GIF: `screenshots/creature_test/AshbornCarnotaurus_v3_*`.
+## v125 - New Ashborn Carnotaurus in the game (first creature from the LihFolk skill)
+Owner approved test 3 ("Yes, put it in"). The cartoony box-rig Ashborn Carnotaurus now replaces the old
+procedural one everywhere (spawns, Journal, Gene Lab, Dino Mode: all go through DinoBuilder.Build).
+- `src/build/Voxel/BoxDino.luau` (edit time): turns a skill box rig (`Voxel/BoxRigs/<Species>.luau`, the
+  generated `<Name>Data.luau`) into a template at `ReplicatedStorage.DinoModels.<Species>` with the
+  DinoRig contract: invisible Root + Pelvis, one invisible carrier per bone on the animator's Motor6Ds
+  (body->Body welded, neck->NeckPart/Neck, head->Skull/Head, jaw->Jaw, tail1..3->Tail1..3, leg.L/R->LegL/R,
+  arm.L/R->ArmL/R), one studded Part per box welded to its carrier (Plastic + Studs on all faces; eyes /
+  teeth / claws / mouth SmoothPlastic; glow keys Neon), Zones (lava belly = Belly, horns = Crest, head,
+  tail, body), attributes Species / Size / Form / HipHeight (13.8) / Blocky / BoxRig.
+  Later boxes grow a hair (0.004 + 0.0016 x index studs) so stripe boxes don't z-fight the body.
+- `src/build/Voxel/BoxRigs/AshbornCarnotaurus.luau`: 133 boxes, 12 bones, 26 x 10 x 48 studs.
+- Palette re-tuned for the game (857e8e / a29bab / 726b7b / 575160 hide, ff8c2a stripes): the first
+  try (b6b0ba) read almost white under the game's sun.
+- Checked in a playtest: spawns, stands on its feet, every Motor6D is driven by DinoClient (walk, attack,
+  tail sway). Screenshots `screenshots/v125`. Place saved (version 245).
+- Rebuild after changing the model: run `run.ps1` on `tools/creatures/ashborn_carnotaurus/ashborn_carnotaurus_box.py`,
+  copy `out/AshbornCarnotaurus/AshbornCarnotaurusData.luau` to `Voxel/BoxRigs/AshbornCarnotaurus.luau`
+  (keep the header), sync, then `require(game.ServerStorage.Build.Voxel.BoxDino).Rig("AshbornCarnotaurus")`.
+- Open points: 146 parts per Ashborn (the Blender dinos are ~12 MeshParts), fine for a solo night mutant
+  but heavy if every dino goes this way; the skill's own clips (Roar, FireCharge) are not wired in yet.

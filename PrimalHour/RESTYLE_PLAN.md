@@ -108,6 +108,19 @@ Players said the game is too realistic/complex for the Roblox audience. New targ
   ice-age dinos woolly/heavy, sliding on ice, shaking off snow. Their attacks/powers fit the theme.
   (The "never stiff or robotic" rule in section B applies to normal dinos; toy stiffness is on purpose.)
 - Night bosses: goofier, but with cool powers.
+- 2026-12-08/09, creature restyle with the owner's `lihfolk-stud-voxel` skill (test = Ashborn Carnotaurus):
+  - Owner picked CARTOONY (the skill's box-rig / duck style) over the realistic brick-pipeline version.
+  - Proportions = the game's own dinos (DinoBuilder `forms.<Form>`, units of Size), NOT the skill's chibi
+    critter shape: owner rejected a stubby, chubby, neckless body ("would look like a big chubby dino").
+    Real neck, long legs, long tail; only the head a bit bigger (x1.2) and big friendly eyes.
+  - Eyes: ONE per side on the side of the head. Corner eyes with an iris on the front AND the side read
+    as "four eyes".
+  - Build at game size: s = 1 m, STUDS = Size (Ashborn 15). Colours are tuned for the game (Roblox studs
+    + sunlight read much lighter than the Blender preview).
+  - Into the game: copy `out/<Name>/<Name>Data.luau` to `src/build/Voxel/BoxRigs/<Species>.luau`, then
+    `require(ServerStorage.Build.Voxel.BoxDino).Rig("<Species>")` -> `ReplicatedStorage.DinoModels`.
+    No asset upload needed (plain studded Parts). The skill's own Roblox clips (Roar, FireCharge...) are
+    not used yet: DinoClient's procedural animator drives the Motor6Ds.
 
 ### Blender -> Roblox pipeline
 - Blender is connected through the Blender MCP connector (see the owner's PC notes).
