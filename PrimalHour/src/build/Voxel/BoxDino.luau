@@ -5,8 +5,9 @@
 -- Voxel/BoxRigs/<Species>.luau (positions in studs, ground at y = 0, front = -Z, left = -X).
 -- Same contract as DinoRig: invisible Root (PrimaryPart) + Pelvis (Motor6D "Pelvis"); an invisible carrier
 -- part per skill bone (Body, NeckPart, Skull, Jaw, Tail1..3, LegL/LegR, ArmL/ArmR) on Motor6Ds named for
--- the procedural animator; one studded Part per box welded to its carrier, with a Zone for weak points;
--- model attributes Species / Size / Form / HipHeight / Blocky.
+-- the procedural animator; one studded Part per box welded to its carrier, with a Zone for weak points,
+-- grouped in one sub-Model per zone (Skin_<Zone>); model attributes Species / Size / Form / HipHeight /
+-- Blocky / BoxRig / Outline (DinoClient draws the black cartoon outline).
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Dinos = require(ReplicatedStorage.Shared.Config.Dinos)
@@ -95,14 +96,34 @@ function BoxDino.Rig(species: string): { [string]: any }
 	pm.Part1 = pelvis
 	pm.Parent = root
 
-	-- carriers first (one per mapped bone, at the bone's pivot, world-aligned), then joints
+	-- carriers first, then joints. v126: each carrier is the (world-aligned) bounding box of its bone's boxes,
+	-- like the old one-part pieces, so code that uses a piece's size works: fire breath starts at the front
+	-- face of "Skull" (the snout), not at the neck pivot
+	local lo: { [string]: Vector3 } = {}
+	local hi: { [string]: Vector3 } = {}
+	for _, bx in data.Boxes do
+		local bone = if MAP[bx[1]] then bx[1] else "body"
+		local cf = CFrame.fromMatrix(bx[4] - origin, bx[5], bx[6], bx[7])
+		local half = bx[3] / 2
+		for _, c in { Vector3.new(1, 1, 1), Vector3.new(1, 1, -1), Vector3.new(1, -1, 1), Vector3.new(1, -1, -1),
+			Vector3.new(-1, 1, 1), Vector3.new(-1, 1, -1), Vector3.new(-1, -1, 1), Vector3.new(-1, -1, -1) } do
+			local w = cf * (half * c)
+			lo[bone] = if lo[bone] then lo[bone]:Min(w) else w
+			hi[bone] = if hi[bone] then hi[bone]:Max(w) else w
+		end
+	end
 	local pieces: { [string]: BasePart } = { Pelvis = pelvis }
 	local pivots: { [string]: Vector3 } = {}
 	for bone, m in MAP do
 		local h = heads[bone]
 		if h then
 			pivots[m.Piece] = h - origin
-			pieces[m.Piece] = invisible(m.Piece, CFrame.new(h - origin), Vector3.one * 0.4, model)
+			local a, b = lo[bone], hi[bone]
+			if a and b then
+				pieces[m.Piece] = invisible(m.Piece, CFrame.new((a + b) / 2), (b - a):Max(Vector3.one * 0.4), model)
+			else
+				pieces[m.Piece] = invisible(m.Piece, CFrame.new(h - origin), Vector3.one * 0.4, model)
+			end
 		end
 	end
 	for bone, m in MAP do
@@ -115,6 +136,22 @@ function BoxDino.Rig(species: string): { [string]: any }
 				weld(p0, p1)
 			end
 		end
+	end
+
+	-- v126: boxes sit in one sub-Model per hit zone ("Skin_Head", "Skin_Belly"...), so one Highlight can mark a
+	-- whole weak point (Eagle Eye) instead of one per box (Roblox draws at most 31 Highlights at once).
+	-- DamageService walks up to the Damageable model, so hits are unaffected.
+	local skins: { [string]: Model } = {}
+	local function skin(zone: string): Model
+		local g = skins[zone]
+		if not g then
+			g = Instance.new("Model")
+			g.Name = "Skin_" .. zone
+			g:SetAttribute("Zone", zone)
+			g.Parent = model
+			skins[zone] = g
+		end
+		return g
 	end
 
 	local report = { boxes = 0, unmapped = {} }
@@ -152,8 +189,9 @@ function BoxDino.Rig(species: string): { [string]: any }
 		p.CanQuery = not glow[k] -- weapons raycast against the boxes (weak-point zones)
 		p.Massless = true
 		p.CastShadow = size.Magnitude > 1
-		p:SetAttribute("Zone", KEY_ZONE[k] or m.Zone)
-		p.Parent = model
+		local zone = KEY_ZONE[k] or m.Zone
+		p:SetAttribute("Zone", zone)
+		p.Parent = skin(zone)
 		weld(carrier, p)
 		report.boxes += 1
 	end
@@ -164,6 +202,7 @@ function BoxDino.Rig(species: string): { [string]: any }
 	model:SetAttribute("HipHeight", hip)
 	model:SetAttribute("Blocky", true)
 	model:SetAttribute("BoxRig", true)
+	model:SetAttribute("Outline", true) -- v126: DinoClient draws a black cartoon outline round it
 	local old = folder:FindFirstChild(species)
 	if old then
 		old:Destroy()

@@ -42,10 +42,19 @@ local function highlightDinos(duration: number, radius: number, weakOnly: boolea
 	for _, dino in CollectionService:GetTagged("Damageable") do
 		if dino:IsA("Model") and dino.PrimaryPart and (dino.PrimaryPart.Position - root.Position).Magnitude < radius then
 			if weakOnly then
+				local done = {}
 				for _, p in dino:GetDescendants() do
 					if p:IsA("BasePart") and (Weapons.WeakPoints[p:GetAttribute("Zone") or "Body"] or 1) > 1 then
+						-- v126: box-rig dinos group their many boxes per zone (Skin_<Zone> models): one Highlight
+						-- per zone group, not one per box (Roblox draws at most 31 Highlights at once)
+						local group = p.Parent
+						local target: Instance = if group and group ~= dino and group:IsA("Model") and group:GetAttribute("Zone") then group else p
+						if done[target] then
+							continue
+						end
+						done[target] = true
 						local h = Instance.new("Highlight")
-						h.Adornee = p
+						h.Adornee = target
 						h.FillColor = Color3.fromRGB(255, 140, 30)
 						h.OutlineColor = Color3.fromRGB(255, 220, 120)
 						h.FillTransparency = 0.3

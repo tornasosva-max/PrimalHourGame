@@ -1387,3 +1387,18 @@ procedural one everywhere (spawns, Journal, Gene Lab, Dino Mode: all go through 
   (keep the header), sync, then `require(game.ServerStorage.Build.Voxel.BoxDino).Rig("AshbornCarnotaurus")`.
 - Open points: 146 parts per Ashborn (the Blender dinos are ~12 MeshParts), fine for a solo night mutant
   but heavy if every dino goes this way; the skill's own clips (Roar, FireCharge) are not wired in yet.
+## v126 - Black cartoon outline on the new dinos
+Owner asked for the cartoony black outline many games have.
+- `DinoClient`: an outline manager (every 0.4 s) gives each dino whose model has the `Outline` attribute
+  a client Highlight named `CartoonOutline` (no fill, black outline, DepthMode Occluded) on the camera.
+  Roblox draws at most 31 Highlights at once and the game uses them elsewhere (abilities, Eagle Eye, boss
+  glow, mining), so only the nearest 12 outlined dinos within 360 studs get one.
+- `Voxel/BoxDino` sets `Outline` on every box-rig template (so far the Ashborn Carnotaurus). Old dinos
+  can get it later by setting the same attribute.
+- `BoxDino` also: boxes now sit in one sub-Model per hit zone (`Skin_Head`, `Skin_Belly`, `Skin_Crest`,
+  `Skin_Body`, `Skin_Tail`); each carrier part is the bounding box of its bone's boxes (like the old one-part
+  pieces), so the fire breath starts at the snout (front face of `Skull`) instead of the neck pivot.
+- `UltimateController` Eagle Eye: one Highlight per weak-point zone group instead of one per box (the
+  Ashborn would have needed ~50, far over the 31 limit).
+- Checked in a playtest: the outline appears on the spawned Ashborn. Screenshots `screenshots/v126`.
+  Place saved (version 246).
