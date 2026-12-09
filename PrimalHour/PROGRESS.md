@@ -1355,3 +1355,14 @@ Clips: Idle, Walk (stomp), Roar, FireCharge (crouch -> lunge, jaw open). Output 
 for ModelBuild / ModelAnimator. Lessons: the stud overlay darkens colours ~25%, so pick the hide much lighter
 than it should look; front-only eyes + a short snout read as a hippo; flat horn steps read as ears.
 Sheet + walk GIF in `screenshots/creature_test`.
+## Creature skill test 3 - Ashborn Carnotaurus with real dino proportions (not in the game yet)
+Owner feedback on test 2: "four eyes" (the corner eyes showed an iris on the front AND the side), stubby
+chubby body, no neck. Want the same proportions as the game's own dinos, just nicer and kid-friendly.
+`ashborn_carnotaurus_box.py` rewritten on the DinoBuilder `forms.Biped` proportions (units of Size s):
+body 1.0 x 0.5 x 0.45, hip ~0.92, legs 0.85, neck 0.4 rising ~35 deg, head ~0.42 + snout, tail 1.15.
+s = 1 m with STUDS 15, so it is exactly game size (Size 15 = body 15 studs, ~24 studs tall).
+New: `neck` bone (3 stair-step boxes, lava throat), head scale 1.2 (was 1.3), ONE eye per side on the
+side of the skull (amber iris, pupil in the front half so it looks ahead, 2 shines, brow ridge), digitigrade
+zig-zag legs (thigh, shin set back, ankle forward, 3 clawed toes), long level tail. Clips use the neck too.
+Game-size studs are denser and so darker: hide raised to b6b0ba / d6d0da / 9c96a2 / 767080.
+Sheet + walk GIF: `screenshots/creature_test/AshbornCarnotaurus_v3_*`.
