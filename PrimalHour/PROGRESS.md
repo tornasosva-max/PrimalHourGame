@@ -1342,3 +1342,16 @@ pieces, max 6k tris each, RIG_OK). 3 rounds: thinner cracks, horns out sideways,
 subtle glow (strong glow tinted the head). Sheet + posed rig in `screenshots/creature_test`.
 Open point: at the skill's native scale (1 brick = 2.5 studs) it is ~200 studs tall / 460 long; the game's
 Ashborn is Size 15, so scaling it down shrinks the studs too. Real creatures should be built at game scale.
+## Creature skill test 2 - cartoony Ashborn Carnotaurus (not in the game yet)
+Owner picked "more cartoony" over the realistic brick version. Rebuilt with the skill's BOX-RIG method (the
+duck / fox critter style) at game size: `tools/creatures/ashborn_carnotaurus/ashborn_carnotaurus_box.py`
+(STUDS 5 -> ~12 studs tall, ~19 long; 134 boxes, 1.6k tris, 11 bones).
+Ash-grey hide in 4 tones, 3+3 orange lava stripes (a `stripe()` helper repaints a slice of every stepped
+layer), lava belly + chest, head scaled 1.3 with a longer blunt snout, big corner eyes (they wrap the skull's
+front-top corners so they read from the front AND the side) under a grumpy brow, tapered horns angled out and
+up with hot tips (K.spike), tiny light-grey stub arms, thick legs, ember tail tip, throat glow inside the mouth.
+Clips: Idle, Walk (stomp), Roar, FireCharge (crouch -> lunge, jaw open). Output (ignored by git, rebuild with
+`run.ps1`): out/AshbornCarnotaurus/ with sheet, loop.gif and the Roblox `...Data.luau` + `...Clips.luau`
+for ModelBuild / ModelAnimator. Lessons: the stud overlay darkens colours ~25%, so pick the hide much lighter
+than it should look; front-only eyes + a short snout read as a hippo; flat horn steps read as ears.
+Sheet + walk GIF in `screenshots/creature_test`.

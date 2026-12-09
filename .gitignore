@@ -18,3 +18,4 @@ desktop.ini
 
 # Creature skill build output (renders, .blend, .glb) - rebuilt from the *_brick.py scripts
 PrimalHour/tools/creatures/**/out_*/
+PrimalHour/tools/creatures/**/out/
