@@ -52,6 +52,10 @@ Where they differ, the newer instruction wins (noted below).
   bores as dark squares, studs on car tops. Every model calls `BlockKit.Ink` -> black outline
   (`Controllers/InkOutlines` in the world, `UI/ViewportInk` in previews). Models baked into the map
   (stands, displays) must be swapped when a builder changes (or rebuild the world).
+- 2026-12-09 (v129): owner asked that none of it lags on phones. Rules since: preview outlines = one black
+  copy in the same ViewportFrame (never extra frames), previews only spin while on screen, world outlines
+  capped by device (phones 10), small parts cast no shadow, fish are blocky too, keep dark colours above
+  ~80 brightness (INK details 46,48,62 so they don't merge with the black outline).
 
 ## Reference videos (owner sent 2026-12-07; frames looked at, videos not in the repo)
 1. "Make Your Roblox Map Look 10x Better" TikTok (source of the style prompt): a plain classic-Roblox

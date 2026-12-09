@@ -16,8 +16,8 @@ local Weapons = require(script.Parent.Parent.Config.Weapons)
 local ItemModels = {}
 
 -- Palette (flat cartoon colours) ----------------------------------------------------------------------
-local INK = Color3.fromRGB(28, 28, 36) -- bores, slots, small dark details
-local DARKG = Color3.fromRGB(58, 62, 76) -- grips, frames
+local INK = Color3.fromRGB(46, 48, 62) -- bores, slots, small dark details (v129: a touch lighter than the black outline)
+local DARKG = Color3.fromRGB(80, 88, 110) -- grips, frames
 local MIDG = Color3.fromRGB(106, 112, 128) -- receivers
 local LIGHTG = Color3.fromRGB(178, 186, 200) -- steel
 local WHITE = Color3.fromRGB(238, 240, 246)
@@ -249,7 +249,7 @@ DEFS.TranqRifle = {
 	Foregrip = Vector3.new(0, 0.05, -0.9),
 	Gem = Vector3.new(0.21, 0.22, 0.06),
 	Build = function()
-		local steel = Color3.fromRGB(74, 94, 116)
+		local steel = Color3.fromRGB(92, 118, 146)
 		local tranq = Color3.fromRGB(90, 206, 255)
 		stock(WOOD, INK, WOODL)
 		grip(WOODD)
@@ -362,8 +362,8 @@ DEFS.VolcanicRepeater = {
 	Foregrip = Vector3.new(0, -0.05, -0.9),
 	Gem = Vector3.new(0.24, 0.12, 0.12),
 	Build = function()
-		local basalt = Color3.fromRGB(104, 80, 74)
-		local basaltD = Color3.fromRGB(72, 58, 56)
+		local basalt = Color3.fromRGB(166, 120, 98)
+		local basaltD = Color3.fromRGB(120, 90, 78)
 		local lava = Color3.fromRGB(255, 116, 30)
 		stock(basalt, INK, BlockKit.Shade(basalt, 1.3))
 		grip(basaltD)
@@ -397,7 +397,7 @@ DEFS.SonicEmitter = {
 	Gem = Vector3.new(0.24, 0.16, -0.2),
 	Build = function()
 		local cyan = Color3.fromRGB(80, 224, 255)
-		local face = Color3.fromRGB(34, 40, 52)
+		local face = Color3.fromRGB(58, 68, 90)
 		stock(WHITE, DARKG, Color3.fromRGB(200, 206, 220))
 		grip(DARKG)
 		box(0.46, 0.5, 1.6, at(0, 0.25, -0.6), WHITE) -- body
@@ -425,7 +425,7 @@ DEFS.ChronoRifle = {
 	Foregrip = Vector3.new(0, 0.05, -0.9),
 	Gem = Vector3.new(0.23, 0.24, 0.1),
 	Build = function()
-		local navy = Color3.fromRGB(56, 66, 118)
+		local navy = Color3.fromRGB(76, 94, 168)
 		local time = Color3.fromRGB(120, 204, 255)
 		stock(WHITE, navy, Color3.fromRGB(206, 212, 228))
 		grip(navy)
@@ -559,7 +559,7 @@ DEFS.ObsidianSpear = {
 	Foregrip = Vector3.new(0, 0, -1.3),
 	Gem = Vector3.new(0.14, 0, -3.6),
 	Build = function()
-		local obs = Color3.fromRGB(46, 34, 66)
+		local obs = Color3.fromRGB(86, 64, 124)
 		rod(5.6, 0.2, at(0, 0, -1.0), WOOD) -- shaft
 		rod(0.6, 0.25, at(0, 0, 0.5), INK) -- grip wrap
 		rod(0.5, 0.26, at(0, 0, -3.6), INK) -- binding
@@ -652,7 +652,7 @@ DEFS.GrappleHook = {
 }
 
 -- Boss drops (v92) ----------------------------------------------------------------------------------------
-local BLOOD = Color3.fromRGB(150, 28, 30)
+local BLOOD = Color3.fromRGB(184, 44, 44)
 local EMBER = Color3.fromRGB(255, 112, 30)
 local SHADOW = Color3.fromRGB(164, 82, 244)
 local TIDE = Color3.fromRGB(60, 232, 222)
@@ -662,13 +662,13 @@ DEFS.TyrantCleaver = {
 	Muzzle = Vector3.new(0, 0.2, -3.2),
 	Gem = Vector3.new(0.15, 0, -0.42),
 	Build = function()
-		local blade = Color3.fromRGB(150, 46, 44)
+		local blade = Color3.fromRGB(190, 64, 56)
 		rod(1.0, 0.32, at(0, 0, 0.15), BLOOD) -- grip
 		for i = 0, 3 do
 			rod(0.05, 0.35, at(0, 0, -0.2 + i * 0.22), INK)
 		end
 		knob(0.42, at(0, 0, 0.72), BONE) -- knuckle pommel
-		box(0.26, 1.3, 0.26, at(0, 0.1, -0.42), Color3.fromRGB(96, 40, 38)) -- crossguard
+		box(0.26, 1.3, 0.26, at(0, 0.1, -0.42), Color3.fromRGB(132, 58, 50)) -- crossguard
 		spike(at(0, 0.75, -0.42), 0.16, 0.26, 0.36, BONE)
 		spike(at(0, -0.55, -0.42) * rz(180), 0.16, 0.26, 0.36, BONE)
 		box(0.14, 0.9, 2.4, at(0, 0.2, -1.7), blade) -- wide jawbone blade
@@ -687,9 +687,9 @@ DEFS.QuakeMaul = {
 	Gem = Vector3.new(0.16, 0, -2.75),
 	Build = function()
 		local stone = Color3.fromRGB(132, 128, 146)
-		local iron = Color3.fromRGB(78, 80, 92)
-		rod(3.6, 0.28, at(0, 0, -1.4), DARKG) -- haft
-		rod(1.0, 0.34, at(0, 0, 0.1), INK) -- grip wrap
+		local iron = Color3.fromRGB(104, 108, 126)
+		rod(3.6, 0.28, at(0, 0, -1.4), WOOD) -- haft
+		rod(1.0, 0.34, at(0, 0, 0.1), LEATHER) -- grip wrap
 		for _, z in { -1.0, -1.6, -2.2 } do
 			rod(0.1, 0.36, at(0, 0, z), GOLD)
 		end
@@ -714,8 +714,8 @@ DEFS.EmberLance = {
 	Foregrip = Vector3.new(0, 0.02, -1.0),
 	Gem = Vector3.new(0.23, 0.36, 0.05),
 	Build = function()
-		local basalt = Color3.fromRGB(100, 72, 62)
-		local basaltD = Color3.fromRGB(70, 52, 46)
+		local basalt = Color3.fromRGB(166, 114, 88)
+		local basaltD = Color3.fromRGB(120, 86, 70)
 		stock(basaltD, INK, basalt)
 		grip(basaltD)
 		box(0.44, 0.5, 1.7, at(0, 0.24, -0.45), basalt) -- receiver
@@ -724,16 +724,16 @@ DEFS.EmberLance = {
 		box(0.38, 0.34, 1.2, at(0, 0.16, -1.85), basalt) -- handguard
 		rod(1.9, 0.2, at(0, 0.32, -2.6), DARKG) -- long barrel
 		for i, z in { -2.6, -2.8, -3.0, -3.2 } do
-			box(0.32, 0.32, 0.06, at(0, 0.32, z), if i % 2 == 0 then EMBER else Color3.fromRGB(120, 54, 38), if i % 2 == 0 then NEON else SMOOTH) -- heat fins
+			box(0.32, 0.32, 0.06, at(0, 0.32, z), if i % 2 == 0 then EMBER else Color3.fromRGB(160, 74, 50), if i % 2 == 0 then NEON else SMOOTH) -- heat fins
 		end
-		box(0.34, 0.34, 0.36, at(0, 0.32, -3.5), INK) -- muzzle brake
+		box(0.34, 0.34, 0.36, at(0, 0.32, -3.5), basaltD) -- muzzle brake
 		glow(0.36, 0.1, 0.12, at(0, 0.32, -3.45), EMBER)
 		bore(0.14, 0.32, -3.69, EMBER)
 		box(0.28, 0.74, 0.4, at(0, -0.25, -0.75) * rx(10), EMBER, NEON) -- ember crystal magazine
 		box(0.32, 0.12, 0.44, at(0, -0.64, -0.82) * rx(10), INK)
-		scope(0.74, -0.45, 1.3, INK, Color3.fromRGB(255, 164, 60), EMBER)
+		scope(0.74, -0.45, 1.3, basaltD, Color3.fromRGB(255, 164, 60), EMBER)
 		for _, x in { -0.1, 0.1 } do
-			box(0.06, 0.06, 0.8, at(x, -0.04, -2.25), INK) -- folded bipod
+			box(0.06, 0.06, 0.8, at(x, -0.04, -2.25), DARKG) -- folded bipod
 		end
 	end,
 }
@@ -744,8 +744,8 @@ DEFS.ShadowfangSMG = {
 	Foregrip = Vector3.new(0, -0.15, -0.95),
 	Gem = Vector3.new(0.21, 0.14, 0.05),
 	Build = function()
-		local void = Color3.fromRGB(78, 62, 116)
-		local voidD = Color3.fromRGB(56, 44, 82)
+		local void = Color3.fromRGB(110, 86, 170)
+		local voidD = Color3.fromRGB(82, 64, 124)
 		box(0.07, 0.07, 0.8, at(0.12, 0.25, 0.55), INK) -- folding wire stock
 		box(0.07, 0.07, 0.8, at(-0.12, 0.25, 0.55), INK)
 		box(0.32, 0.52, 0.12, at(0, 0.15, 0.95), INK)
@@ -773,11 +773,11 @@ DEFS.Tidebreaker = {
 	Foregrip = Vector3.new(0, 0.05, -0.95),
 	Gem = Vector3.new(0.26, 0.2, 0.08),
 	Build = function()
-		local deep = Color3.fromRGB(38, 104, 124)
-		local deepD = Color3.fromRGB(30, 80, 96)
+		local deep = Color3.fromRGB(46, 140, 166)
+		local deepD = Color3.fromRGB(38, 108, 130)
 		stock(deep, INK, BlockKit.Shade(deep, 1.35))
 		grip(deepD)
-		box(0.5, 0.5, 1.0, at(0, 0.22, -0.25), Color3.fromRGB(44, 98, 112)) -- receiver
+		box(0.5, 0.5, 1.0, at(0, 0.22, -0.25), Color3.fromRGB(56, 130, 150)) -- receiver
 		for _, x in { -0.14, 0.14 } do
 			rod(1.9, 0.26, at(x, 0.36, -1.7), Color3.fromRGB(92, 106, 116)) -- double barrel
 		end
@@ -797,7 +797,7 @@ DEFS.Tidebreaker = {
 
 -- Fishing drops (v107) ---------------------------------------------------------------------------------
 local CORAL = Color3.fromRGB(255, 132, 112)
-local SEA = Color3.fromRGB(42, 134, 156)
+local SEA = Color3.fromRGB(52, 160, 186)
 local AQUA = Color3.fromRGB(120, 242, 255)
 
 DEFS.ReefRepeater = {
@@ -806,9 +806,9 @@ DEFS.ReefRepeater = {
 	Foregrip = Vector3.new(0, -0.1, -1.05),
 	Gem = Vector3.new(0.21, 0.2, 0.06),
 	Build = function()
-		local seaD = Color3.fromRGB(34, 96, 112)
+		local seaD = Color3.fromRGB(44, 126, 148)
 		stock(seaD, INK, SEA)
-		grip(Color3.fromRGB(30, 80, 95))
+		grip(Color3.fromRGB(40, 108, 128))
 		box(0.42, 0.46, 1.5, at(0, 0.22, -0.45), SEA) -- receiver
 		glow(0.44, 0.06, 1.3, at(0, 0.45, -0.45), AQUA)
 		box(0.36, 0.32, 1.0, at(0, 0.14, -1.55), seaD) -- handguard
@@ -831,11 +831,11 @@ DEFS.RiptideRifle = {
 	Foregrip = Vector3.new(0, 0.02, -1.05),
 	Gem = Vector3.new(0.22, 0.2, 0.06),
 	Build = function()
-		local navy = Color3.fromRGB(40, 90, 150)
+		local navy = Color3.fromRGB(56, 120, 200)
 		local wave = Color3.fromRGB(90, 222, 255)
 		stock(navy, INK, BlockKit.Shade(navy, 1.4))
-		grip(Color3.fromRGB(24, 54, 90))
-		box(0.42, 0.5, 1.6, at(0, 0.24, -0.45), Color3.fromRGB(28, 74, 124)) -- receiver
+		grip(Color3.fromRGB(36, 80, 132))
+		box(0.42, 0.5, 1.6, at(0, 0.24, -0.45), Color3.fromRGB(44, 104, 170)) -- receiver
 		box(0.44, 0.08, 1.4, at(0, 0.5, -0.45), BRASS) -- brass top
 		box(0.38, 0.34, 1.2, at(0, 0.16, -1.8), navy) -- handguard
 		rod(1.7, 0.22, at(0, 0.32, -2.45), DARKG) -- barrel
@@ -854,10 +854,10 @@ DEFS.LeviathanRailgun = {
 	Foregrip = Vector3.new(0, 0.02, -1.1),
 	Gem = Vector3.new(0.25, 0.36, 0.08),
 	Build = function()
-		local abyss = Color3.fromRGB(32, 66, 100)
-		stock(abyss, INK, Color3.fromRGB(34, 66, 96))
-		grip(Color3.fromRGB(18, 35, 52))
-		box(0.48, 0.54, 1.7, at(0, 0.24, -0.45), Color3.fromRGB(24, 52, 76)) -- receiver
+		local abyss = Color3.fromRGB(46, 98, 150)
+		stock(abyss, INK, Color3.fromRGB(52, 100, 144))
+		grip(Color3.fromRGB(30, 60, 92))
+		box(0.48, 0.54, 1.7, at(0, 0.24, -0.45), Color3.fromRGB(38, 80, 122)) -- receiver
 		glow(0.5, 0.06, 1.5, at(0, 0.24, -0.45), TIDE) -- core line
 		for _, x in { -0.15, 0.15 } do
 			box(0.12, 0.18, 2.0, at(x, 0.32, -2.35), GOLD) -- twin rails
@@ -881,11 +881,11 @@ DEFS.GeodeCarbine = {
 	Foregrip = Vector3.new(0, -0.05, -1.0),
 	Gem = Vector3.new(0.21, 0.22, 0.06),
 	Build = function()
-		local rock = Color3.fromRGB(100, 94, 102)
+		local rock = Color3.fromRGB(132, 124, 138)
 		local blue = Color3.fromRGB(80, 152, 255)
-		stock(Color3.fromRGB(96, 78, 66), INK, Color3.fromRGB(126, 104, 88))
+		stock(Color3.fromRGB(130, 104, 86), INK, Color3.fromRGB(160, 130, 108))
 		grip(WOODD)
-		box(0.42, 0.46, 1.5, at(0, 0.22, -0.45), Color3.fromRGB(68, 72, 84)) -- receiver
+		box(0.42, 0.46, 1.5, at(0, 0.22, -0.45), Color3.fromRGB(96, 102, 120)) -- receiver
 		glow(0.44, 0.05, 1.3, at(0, 0.44, -0.45), blue)
 		box(0.38, 0.34, 1.1, at(0, 0.12, -1.55), rock) -- stone handguard
 		box(0.2, 0.14, 0.3, at(0.14, 0.32, -1.3) * ry(25) * rz(15), rock) -- rocky bumps
@@ -907,9 +907,9 @@ DEFS.PrismScatter = {
 	Gem = Vector3.new(0.25, 0.2, 0.1),
 	Build = function()
 		local purple = Color3.fromRGB(176, 92, 246)
-		local frame = Color3.fromRGB(82, 68, 102)
-		stock(Color3.fromRGB(58, 46, 72), INK, frame)
-		grip(Color3.fromRGB(48, 38, 60))
+		local frame = Color3.fromRGB(112, 92, 146)
+		stock(Color3.fromRGB(86, 68, 110), INK, frame)
+		grip(Color3.fromRGB(72, 56, 96))
 		box(0.48, 0.5, 1.4, at(0, 0.22, -0.4), frame) -- receiver
 		local prism = box(0.52, 0.52, 1.4, at(0, 0.28, -1.7), purple, GLASS) -- crystal prism barrel
 		prism.Transparency = 0.25
@@ -918,7 +918,7 @@ DEFS.PrismScatter = {
 		end
 		box(0.64, 0.64, 0.2, at(0, 0.28, -2.45), frame) -- muzzle frame
 		bore(0.3, 0.28, -2.56)
-		box(0.38, 0.32, 0.8, at(0, -0.08, -1.3), Color3.fromRGB(48, 38, 60)) -- pump
+		box(0.38, 0.32, 0.8, at(0, -0.08, -1.3), Color3.fromRGB(72, 56, 96)) -- pump
 		for i = 0, 3 do
 			shard(at(0, 0.54, -1.2 - i * 0.28) * rz((i % 2 - 0.5) * 28), 0.1, 0.35 + i * 0.05, purple)
 		end
@@ -961,10 +961,10 @@ DEFS.VoidheartRailgun = {
 	Foregrip = Vector3.new(0, 0.02, -1.1),
 	Gem = Vector3.new(0.25, 0.42, 0.08),
 	Build = function()
-		local obsidian = Color3.fromRGB(62, 44, 80)
+		local obsidian = Color3.fromRGB(98, 68, 132)
 		local void = Color3.fromRGB(255, 72, 184)
-		stock(obsidian, INK, Color3.fromRGB(58, 42, 70))
-		grip(Color3.fromRGB(42, 26, 48))
+		stock(obsidian, INK, Color3.fromRGB(90, 64, 118))
+		grip(Color3.fromRGB(70, 44, 90))
 		box(0.48, 0.54, 1.7, at(0, 0.24, -0.45), obsidian) -- receiver
 		glow(0.5, 0.06, 1.5, at(0, 0.24, -0.45), void) -- core line
 		for _, x in { -0.17, 0.17 } do
@@ -981,7 +981,7 @@ DEFS.VoidheartRailgun = {
 		box(0.6, 0.08, 0.6, at(0, 1.04, -0.5), obsidian)
 		sparkleOn(heart, void, 6)
 		for i = 0, 2 do
-			shard(at(0, 0.5, -1.2 - i * 0.4) * rz((i - 1) * 20), 0.12, 0.45, Color3.fromRGB(70, 50, 86))
+			shard(at(0, 0.5, -1.2 - i * 0.4) * rz((i - 1) * 20), 0.12, 0.45, Color3.fromRGB(110, 80, 140))
 		end
 		mag(void, -0.75, 0.65, NEON) -- crystal cell
 		knob(0.32, at(0, 0.32, -3.55), void, NEON) -- muzzle orb
@@ -1072,15 +1072,15 @@ local function crystalPick(haft: Color3, grip: Color3, collar: Color3, metal: Co
 	}
 end
 
-DEFS.SapphirePick = crystalPick(Color3.fromRGB(80, 64, 52), Color3.fromRGB(40, 52, 92), Color3.fromRGB(78, 90, 124), Color3.fromRGB(162, 176, 202), Color3.fromRGB(64, 126, 255), Color3.fromRGB(124, 184, 255))
-DEFS.AmethystPick = crystalPick(Color3.fromRGB(62, 44, 74), Color3.fromRGB(70, 36, 92), Color3.fromRGB(100, 78, 122), Color3.fromRGB(162, 132, 188), Color3.fromRGB(174, 84, 248), Color3.fromRGB(216, 148, 255), 3)
+DEFS.SapphirePick = crystalPick(Color3.fromRGB(104, 82, 64), Color3.fromRGB(58, 78, 136), Color3.fromRGB(98, 112, 154), Color3.fromRGB(162, 176, 202), Color3.fromRGB(64, 126, 255), Color3.fromRGB(124, 184, 255))
+DEFS.AmethystPick = crystalPick(Color3.fromRGB(92, 66, 110), Color3.fromRGB(104, 58, 138), Color3.fromRGB(126, 100, 156), Color3.fromRGB(162, 132, 188), Color3.fromRGB(174, 84, 248), Color3.fromRGB(216, 148, 255), 3)
 DEFS.SunstonePick = crystalPick(Color3.fromRGB(206, 154, 66), Color3.fromRGB(120, 66, 34), Color3.fromRGB(216, 166, 66), Color3.fromRGB(244, 206, 110), Color3.fromRGB(255, 192, 44), Color3.fromRGB(255, 236, 142), 6)
 
 DEFS.VoidPick = {
 	Hold = "Gadget",
 	Muzzle = Vector3.new(0, -1.5, PICK_Z + 0.35), -- the striking tip
 	Build = function()
-		local obsidian = Color3.fromRGB(34, 24, 44)
+		local obsidian = Color3.fromRGB(76, 52, 104)
 		local void = Color3.fromRGB(255, 72, 184)
 		pickHaft(obsidian, Color3.fromRGB(56, 22, 56))
 		glow(0.06, 0.06, 2.4, at(0.14, 0, -1.6), void) -- glowing veins
@@ -1128,9 +1128,9 @@ local function fishingRod(pole: Color3, grip: Color3, reel: Color3, accent: Colo
 end
 DEFS.ReedRod = fishingRod(Color3.fromRGB(176, 196, 96), Color3.fromRGB(170, 124, 78), Color3.fromRGB(160, 160, 150))
 DEFS.BoneRod = fishingRod(Color3.fromRGB(240, 232, 210), Color3.fromRGB(132, 92, 58), Color3.fromRGB(206, 196, 176), BONE, SMOOTH)
-DEFS.ObsidianRod = fishingRod(Color3.fromRGB(54, 46, 66), Color3.fromRGB(100, 66, 48), Color3.fromRGB(118, 108, 138), EMBER)
+DEFS.ObsidianRod = fishingRod(Color3.fromRGB(86, 72, 108), Color3.fromRGB(100, 66, 48), Color3.fromRGB(118, 108, 138), EMBER)
 DEFS.AmberRod = fishingRod(Color3.fromRGB(244, 156, 36), Color3.fromRGB(122, 82, 48), Color3.fromRGB(255, 206, 76), Color3.fromRGB(255, 192, 64))
-DEFS.LeviathanRod = fishingRod(Color3.fromRGB(44, 146, 176), Color3.fromRGB(36, 58, 80), Color3.fromRGB(255, 212, 86), TIDE)
+DEFS.LeviathanRod = fishingRod(Color3.fromRGB(44, 146, 176), Color3.fromRGB(52, 84, 118), Color3.fromRGB(255, 212, 86), TIDE)
 
 -- Throwables / heals / placeables (v92): each has its own look ---------------------------------------
 local UP = rx(90) -- turns a Z-axis rod/drum upright

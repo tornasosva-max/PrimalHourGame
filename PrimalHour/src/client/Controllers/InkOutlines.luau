@@ -6,9 +6,13 @@
 -- What gets one: box-rig dinos (model attribute Outline, tag "Dino") and models tagged "Ink"
 -- (Shared.Modules.BlockKit.Ink: ItemModels, DeployModels, VehicleBuilder, BackpackBuilder, ArmorModels).
 -- (This took over from the dino-only outline code in DinoClient, v126.)
+-- v129 (phones): every Highlight costs the GPU a pass, so phones get at most 10 outlines (and only for
+-- things a bit closer), low graphics settings 16, everything else 30. Dinos win a tie with props.
 
 local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
+
+local Device = require(script.Parent.Device)
 
 local InkOutlines = {}
 
@@ -16,6 +20,21 @@ local MAX_TOTAL = 30 -- Roblox's limit is 31; keep one spare
 local MIN_BUDGET = 4
 local DINO_RANGE = 360
 local NAME = "CartoonOutline"
+
+-- how many outlines this device may draw, and how far out (x the normal range)
+local deviceBudget, rangeScale, every = MAX_TOTAL, 1, 0.3
+local function refreshDevice()
+	local ok, level = pcall(function()
+		return UserSettings():GetService("UserGameSettings").SavedQualityLevel.Value
+	end)
+	if Device.IsMobile() then
+		deviceBudget, rangeScale, every = 10, 0.6, 0.5
+	elseif ok and level > 0 and level <= 4 then
+		deviceBudget, rangeScale, every = 16, 0.8, 0.4
+	else
+		deviceBudget, rangeScale, every = MAX_TOTAL, 1, 0.3
+	end
+end
 
 local player = Players.LocalPlayer
 local outlines: { [Model]: Highlight } = {}
@@ -85,7 +104,7 @@ local function update()
 	end
 	local camPos = cam.CFrame.Position
 	local near = {}
-	local function consider(model: Model, range: number, mine: boolean)
+	local function consider(model: Model, range: number, mine: boolean, weight: number)
 		if not model:IsDescendantOf(workspace) then
 			return -- previews inside ViewportFrames use ViewportInk instead
 		end
@@ -94,24 +113,24 @@ local function update()
 			return
 		end
 		local d = (pivot.Position - camPos).Magnitude
-		if mine or d < range then
-			table.insert(near, { Model = model, Score = if mine then d - 10000 else d })
+		if mine or d < range * rangeScale then
+			table.insert(near, { Model = model, Score = if mine then d - 10000 else d * weight })
 		end
 	end
 	for _, m in CollectionService:GetTagged("Dino") do
 		if m:IsA("Model") and m:GetAttribute("Outline") and not m:GetAttribute("Dead") then
-			consider(m, DINO_RANGE, false)
+			consider(m, DINO_RANGE, false, 0.75)
 		end
 	end
 	for _, m in CollectionService:GetTagged("Ink") do
 		if m:IsA("Model") then
-			consider(m, rangeFor(m), isMine(m))
+			consider(m, rangeFor(m), isMine(m), 1)
 		end
 	end
 	table.sort(near, function(a, b)
 		return a.Score < b.Score
 	end)
-	local budget = math.max(MIN_BUDGET, MAX_TOTAL - foreignCount())
+	local budget = math.max(MIN_BUDGET, math.min(deviceBudget, MAX_TOTAL - foreignCount()))
 	local keep = {}
 	for i = 1, math.min(#near, budget) do
 		keep[near[i].Model] = true
@@ -146,12 +165,18 @@ function InkOutlines.Init()
 		sizes[m :: any] = nil
 	end)
 	task.spawn(function()
+		local sinceDevice = math.huge
 		while true do
+			if sinceDevice > 3 then -- the graphics slider can move mid-game
+				sinceDevice = 0
+				pcall(refreshDevice)
+			end
 			local ok, err = pcall(update)
 			if not ok then
 				warn("[InkOutlines]", err)
 			end
-			task.wait(0.3)
+			task.wait(every)
+			sinceDevice += every
 		end
 	end)
 end

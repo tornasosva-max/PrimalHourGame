@@ -208,11 +208,65 @@ function ShopKit.Grid(parent: Instance, cell: Vector2): ScrollingFrame
 	return grid
 end
 
+-- v129 (phones): is this preview really on screen? Its whole parent chain visible, its ScreenGui
+-- enabled, and inside the visible window of any scrolling list it is in. Hidden previews (closed apps,
+-- other tabs, cards scrolled away) don't spin: each turn makes the ViewportFrame draw again.
+local function onScreen(vp: ViewportFrame): boolean
+	local pos, size = vp.AbsolutePosition, vp.AbsoluteSize
+	if size.X < 1 or size.Y < 1 then
+		return false
+	end
+	local node: Instance? = vp
+	while node do
+		if node:IsA("GuiObject") then
+			if not node.Visible then
+				return false
+			end
+			if node:IsA("ScrollingFrame") or node.ClipsDescendants then
+				local p2, s2 = node.AbsolutePosition, node.AbsoluteSize
+				if pos.X > p2.X + s2.X or pos.Y > p2.Y + s2.Y or pos.X + size.X < p2.X or pos.Y + size.Y < p2.Y then
+					return false
+				end
+			end
+		elseif node:IsA("LayerCollector") then
+			return node.Enabled
+		end
+		node = node.Parent
+	end
+	return false
+end
+
 function ShopKit.Init()
+	local Device = require(UI.Parent.Controllers.Device)
+	local shown: { [ViewportFrame]: boolean } = {}
+	local sinceCheck, sinceStep, step = 1, 0, 0
 	RunService.RenderStepped:Connect(function(dt)
-		for vp, model in spinning do
-			if vp.Visible and vp.Parent then
-				model:PivotTo(model:GetPivot() * CFrame.Angles(0, dt * 0.6, 0))
+		if next(spinning) == nil then
+			return
+		end
+		-- who is on screen: checked 4 times a second, not every frame
+		sinceCheck += dt
+		if sinceCheck >= 0.25 then
+			sinceCheck = 0
+			table.clear(shown)
+			for vp in spinning do
+				if vp.Parent and onScreen(vp) then
+					shown[vp] = true
+				end
+			end
+			-- phones turn the previews 30 times a second instead of every frame (half the redraws)
+			step = if Device.IsMobile() then 1 / 30 else 0
+		end
+		sinceStep += dt
+		if sinceStep < step then
+			return
+		end
+		local turn = sinceStep * 0.6
+		sinceStep = 0
+		for vp in shown do
+			local model = spinning[vp]
+			if model and vp.Parent then
+				model:PivotTo(model:GetPivot() * CFrame.Angles(0, turn, 0))
 				local copies = inkCopies[vp]
 				if copies then
 					ViewportInk.Sync(model, copies)

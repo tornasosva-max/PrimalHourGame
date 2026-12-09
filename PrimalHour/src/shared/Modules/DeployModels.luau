@@ -33,7 +33,7 @@ local function makePart(parent: Instance, name: string, size: Vector3, cf: CFram
 	p.Anchored = false
 	p.CanCollide = false
 	p.CanTouch = false
-	p.CastShadow = true
+	p.CastShadow = size.Magnitude > 1.6 -- v129: small details cast no shadow (cheaper on phones)
 	p.TopSurface = Enum.SurfaceType.Smooth
 	p.BottomSurface = Enum.SurfaceType.Smooth
 	p.Parent = parent

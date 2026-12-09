@@ -1462,3 +1462,32 @@ shops, including the cars ... cartoony black outline ... make the weapons look r
   `screenshots/v128`. Place saved (version 255).
 - Open points: boss / fishing / crystal guns are on the dark side in dim light; ViewportInk costs 4 extra
   renders per preview (watch big shop grids on phones); fish models are unchanged (only outlined).
+
+## v129 - Phone performance pass on the restyle, brighter dark guns, blocky fish
+Owner: "Yeah do the things your telling me are worth a look. Make sure that everything here dosent cause
+mobile to lag." (the v128 open points)
+- `UI/ViewportInk` rebuilt: instead of 4 extra ViewportFrames with 4 copies, ONE all-black copy goes into
+  the same ViewportFrame, k times further from the camera and k times bigger (lines up exactly on screen,
+  sits behind the model), every part grown by ~2 px: its rim is the outline. One render per preview, not five.
+  Same API (`Add` -> copies, `Sync`).
+- `UI/ShopKit` spin loop: only previews really on screen turn (parent chain visible, ScreenGui enabled,
+  inside the visible part of a scrolling list; checked 4x a second). Closed apps and scrolled-away cards cost
+  nothing. Phones turn them 30 times a second instead of every frame.
+- `Controllers/InkOutlines`: outline budget by device. Phones (Device.IsMobile) 10 outlines and 0.6x range,
+  low graphics (quality 1-4) 16 and 0.8x, otherwise 30. Updates every 0.5 s on phones. Dinos win ties
+  with props (distance x 0.75).
+- Small car / turret / shock rod parts no longer cast shadows (VehicleBuilder: parts under 2.5 studs and
+  wheel rims; DeployModels: under 1.6).
+- Dark guns brightened: DARKG (grips/frames) 80,88,110, INK details 46,48,62 (no longer the same black as
+  the outline), plus every boss / fishing / crystal gun body, the dark picks and rods. Quake Maul has a wooden
+  haft; the Ember Lance scope and muzzle are basalt instead of black.
+- `FishModels` rewritten blocky: pixel-round body, wedge snout with a mouth line, big square eyes (one block
+  through the head), shark-fin dorsal, forked tail; specials: gar spots + needle teeth, armour plates, eel
+  wiggle with a glowing ridge, puffer = blocky ball with spikes, Dunkleosteus jaw and fangs, sturgeon scutes,
+  koi flame crest, pike glowing fins. Soggy Boot and Melted Helmet blocky too. 10-22 parts each.
+- Measured: weapons 34 parts on average (max 50, Amber Cannon), fish 10-22, cars 58-192, turret 55, shock
+  rod 37, backpacks 23-34, armour 35. In a Studio playtest on a simulated iPhone 17 Pro: Device.IsMobile
+  true, 10 outlines with 28 outlined models nearby, no errors. A 30-card spinning preview grid: the v128
+  outline dropped the test from 14 to 8 FPS, the new one to 12 (Studio on this laptop runs slowly, so read
+  it as a comparison only). Baked map displays swapped again (74 items + 2 cars). Place saved (version 258).
+  Screenshots `screenshots/v129`.

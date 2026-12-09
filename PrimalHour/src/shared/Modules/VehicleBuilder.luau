@@ -43,6 +43,7 @@ local function make(ctx: Ctx, class: string, name: string, size: Vector3, cf: CF
 	p.CanCollide = false
 	p.CanTouch = false
 	p.Massless = true
+	p.CastShadow = size.Magnitude > 2.5 -- v129: small details cast no shadow (cheaper on phones)
 	p.TopSurface = if material == Enum.Material.DiamondPlate or material == Enum.Material.WoodPlanks then Enum.SurfaceType.Studs else Enum.SurfaceType.Smooth
 	p.BottomSurface = Enum.SurfaceType.Smooth
 	if extra then
@@ -137,6 +138,7 @@ local function wheel(ctx: Ctx, name: string, pos: Vector3, radius: number, width
 		p.Massless = true
 		p.CanCollide = false
 		p.CanTouch = false
+		p.CastShadow = nm == "Tire" -- the tire's shadow covers the rim's
 		p.Parent = ctx.Model
 		local w = Instance.new("WeldConstraint")
 		w.Part0 = hub
