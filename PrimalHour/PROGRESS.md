@@ -1321,3 +1321,14 @@ confetti cannons were firing into walls.
   Note: spawning dinos from the MCP command line gets a separate DinoService copy and they vanish;
   use the DebugCommand remote (`SpawnDino`) from the client instead. Not checked in play: the
   lighthouse beam at night, a blowhole eruption, the gateway board text up close.
+
+## Tooling - LihFolk Stud Voxel skill installed (no game change)
+The owner supplied a creature-making skill for the coming "restyle EVERY dino" job (every creature
+fits its biome and gets cool abilities). Installed for this project at
+`.claude/skills/lihfolk-stud-voxel` (SKILL.md, BRIEF.md, scripts, 25 examples with concept sheets and
+previews; its __pycache__ left out). Two pipelines: box rig (small critters/pets -> Luau Data + Clips
+for ModelBuild / ModelAnimator) and brick pipeline (bosses / big mobs -> skinned GLB, one MeshPart per
+bone, <= 20k tris each). Its rules differ from ours in one place: it uses the default Roblox SQUARE
+stud as a texture (never modelled studs). Needs Blender 4.2+ (5.3 here) and `py` with Pillow +
+numpy (numpy installed on this PC; on another PC run `py -m pip install --user numpy pillow`).
+Tested: the duck example builds, renders and exports cleanly.
