@@ -121,6 +121,8 @@ Players said the game is too realistic/complex for the Roblox audience. New targ
     `require(ServerStorage.Build.Voxel.BoxDino).Rig("<Species>")` -> `ReplicatedStorage.DinoModels`.
     No asset upload needed (plain studded Parts). The skill's own Roblox clips (Roar, FireCharge...) are
     not used yet: DinoClient's procedural animator drives the Motor6Ds.
+  - Owner wants the cartoony BLACK OUTLINE on dinos (v126): model attribute `Outline` -> DinoClient adds a
+    black, fill-less Highlight (nearest 12 only, Roblox draws max 31 Highlights). BoxDino sets it.
 
 ### Blender -> Roblox pipeline
 - Blender is connected through the Blender MCP connector (see the owner's PC notes).
