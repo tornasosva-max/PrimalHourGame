@@ -900,7 +900,7 @@ local function updateCompass()
 		end
 	end
 	-- outpost
-	place("Outpost", Vector3.new(0, 0, 900), Color3.fromRGB(255, 230, 150), "Square")
+	place("Outpost", Vector3.new(0, 0, 930), Color3.fromRGB(255, 230, 150), "Square")
 	-- pins
 	local pins = ReplicatedStorage:FindFirstChild("MapPins")
 	if pins then

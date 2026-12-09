@@ -34,6 +34,7 @@ local ORDER = {
 	Controllers.CombatController,
 	Controllers.PlayerPoseController,
 	Controllers.DinoClient,
+	Controllers.DinoLod,
 	Controllers.InkOutlines,
 	Controllers.ElderFx,
 	Controllers.VehicleController,

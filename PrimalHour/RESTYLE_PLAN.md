@@ -34,7 +34,11 @@ Where they differ, the newer instruction wins (noted below).
   (dino heads looked backwards) - fixed once in PropKit.Place / DinoRig.
 - OWNER DECISION (v124): creatures do NOT have to be dinosaurs any more - any big PREHISTORIC creature
   fits (giant penguin, terror bird, sea turtle, megalodon, giant ape...). Don't over-think "dino".
-- Next, one at a time: Magma -> Fracture -> Outpost remodel (bigger, keep every stand) ->
+- 2026-12-09 (v130): OUTPOST REMODEL DONE (owner has not reviewed it yet): the base is twice as big
+  (walls x -170..170, z 800..1060), all studded blocks in the calm stone / wood / orange palette, every
+  stand kept and restyled (voxel shell), blocky Hall of Elders, 7 free plots for future stands
+  (OutpostBuilder.PLOTS). Screenshots in screenshots/v130.
+- Next, one at a time: Magma -> Fracture -> Outpost remodel (done v130) ->
   blocky caves (the cave mazes are still smooth terrain inside) -> dinos + goofy night bosses.
 - Part budget learned the hard way: decide shapes and colour patches on 8/16-stud grids (4-stud noise
   gave 142k ground blocks); keep dense detail along trails, open meadows elsewhere. StreamingEnabled is

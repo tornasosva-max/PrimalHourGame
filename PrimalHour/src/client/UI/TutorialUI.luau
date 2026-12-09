@@ -14,6 +14,7 @@ local TweenService = game:GetService("TweenService")
 local UserInputService = game:GetService("UserInputService")
 
 local Net = require(ReplicatedStorage.Shared.Modules.Net)
+local WorldConfig = require(ReplicatedStorage.Shared.Config.World)
 
 local UI = script.Parent
 local Controllers = UI.Parent.Controllers
@@ -77,7 +78,7 @@ local function gateTarget(): Vector3?
 	local list = {}
 	for _, panel in CollectionService:GetTagged("GateControl") do
 		local p = pivotOf(panel)
-		if p and p.Z > 800 then
+		if p and p.Z > WorldConfig.Outpost.Min.Y and p.Y < WorldConfig.Base.FloorY + 10 then -- the inner panel, not the one on the wall walk
 			table.insert(list, p)
 		end
 	end
@@ -110,12 +111,18 @@ local function amberTarget(): Vector3?
 	return nearest(list)
 end
 
+-- inside the main base walls (Config.World.Outpost)
+local function inBase(p: Vector3): boolean
+	local o = WorldConfig.Outpost
+	return p.X > o.Min.X and p.X < o.Max.X and p.Z > o.Min.Y and p.Z < o.Max.Y
+end
+
 local function traderTarget(): Vector3?
 	local list = {}
 	for _, m in CollectionService:GetTagged("Trader") do
 		local p = pivotOf(m)
 		-- the one inside the main base
-		if p and math.abs(p.X) < 110 and p.Z > 800 and p.Z < 1000 then
+		if p and inBase(p) then
 			table.insert(list, p)
 		end
 	end
@@ -123,7 +130,7 @@ local function traderTarget(): Vector3?
 end
 
 local function inMainBase(p: Vector3): boolean
-	return math.abs(p.X) < 110 and p.Z > 800 and p.Z < 1000
+	return inBase(p)
 end
 
 -- The Armory counter inside the main base (camps have Armory terminals too: skip those).

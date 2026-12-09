@@ -397,7 +397,8 @@ local function moveTo(d: Dino, goal: Vector3, speed: number): number
 		if insideNow then
 			if not open then
 				-- trapped inside: stay in the yard
-				goal = Vector3.new(math.clamp(goal.X, -95, 95), goal.Y, math.clamp(goal.Z, 815, 985))
+				local inner = require(Shared.Config.World).Base.Inner
+				goal = Vector3.new(math.clamp(goal.X, inner.Min.X + 9, inner.Max.X - 9), goal.Y, math.clamp(goal.Z, inner.Min.Y + 9, inner.Max.Y - 9))
 				target = goal
 			elseif B.InGatePassage(pos) or pos.Z < inPt.Z - 2 then
 				target = outPt
@@ -1276,7 +1277,8 @@ local function think(d: Dino)
 	end
 	if d.State == "Retreat" then
 		local p = d.Root.Position
-		local away = flat(p - Vector3.new(0, 0, 900))
+		local oc = BiomesConfig.List.Outpost.Center
+		local away = flat(p - Vector3.new(oc.X, 0, oc.Y))
 		moveTo(d, p + away.Unit * 60, d.Def.Speed.Run * 0.7)
 		if os.clock() - d.StateSince > 15 then
 			DinoService.Despawn(model)

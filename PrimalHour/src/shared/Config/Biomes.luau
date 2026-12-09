@@ -20,8 +20,8 @@ local Biomes = {
 		Description = "Home base. No dinos allowed: build, trade and rest up.",
 		Tier = 0,
 		SafeZone = true,
-		Center = Vector2.new(0, 900),
-		Radius = 150,
+		Center = Vector2.new(0, 930), -- v130: the bigger base (walls -170..170 x 800..1060)
+		Radius = 205,
 		MapColor = Color3.fromRGB(255, 122, 26),
 		Weather = { Clear = 100 },
 		DinoPower = 1,

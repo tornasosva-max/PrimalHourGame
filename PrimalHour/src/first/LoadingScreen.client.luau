@@ -545,7 +545,7 @@ ContextActionService:BindActionAtPriority("PH_LoadingSink", sink, false, 3000,
 ---------------------------------------------------------------------------------------------
 local SHOTS = {
 	-- { from, to, look-at } (studs). Looks at the target while drifting from -> to.
-	{ Vector3.new(230, 110, 1180), Vector3.new(120, 95, 1140), Vector3.new(0, 30, 900) }, -- the outpost
+	{ Vector3.new(260, 120, 700), Vector3.new(150, 105, 660), Vector3.new(0, 30, 930) }, -- the outpost (v130: from the front)
 	{ Vector3.new(-430, 60, 420), Vector3.new(-520, 52, 330), Vector3.new(-610, 14, 340) }, -- down the river
 	{ Vector3.new(950, 360, 300), Vector3.new(950, 340, -200), Vector3.new(0, 0, -100) }, -- wide over the valley
 	{ Vector3.new(240, 95, -640), Vector3.new(120, 80, -720), Vector3.new(-40, 40, -1060) }, -- lava fields to the cave

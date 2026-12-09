@@ -738,7 +738,7 @@ commands.TeleportTo = function(admin, args)
 		return fail("Pick a place.")
 	end
 	if args.Place == "Outpost" then
-		teleport(admin, CFrame.new(0, 30, 912))
+		teleport(admin, CFrame.new(0, 30, 900)) -- v130: the spawn pad on the plaza
 		return ok("Teleported to the Outpost.")
 	end
 	for _, spot in require(Shared.Config.Fishing).Spots do

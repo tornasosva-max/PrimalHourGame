@@ -1,6 +1,7 @@
 -- Stands: themed shop stands for the outpost terminals. Each stand is a little shopfront:
 -- a deck, a counter you walk up to (E opens the app), a lit header sign and a back wall that
 -- shows what it sells (real item models from ItemModels / BackpackBuilder on racks and shelves).
+-- v130: blocky voxel look (plank deck, wooden sign board, lanterns, studded counter; blockify()).
 --
 --   Stands.Build(parent, app, origin, facing, label) -> Model
 --     origin  floor point at the middle of the stand
@@ -24,13 +25,22 @@ Stands.Depth = 5.1 -- origin to the back of the stand
 local ORANGE = Color3.fromRGB(255, 122, 26)
 local OLIVE = Color3.fromRGB(78, 86, 62)
 local OLIVE_DARK = Color3.fromRGB(46, 52, 40)
-local PANEL = Color3.fromRGB(40, 43, 38)
 local DARK = Color3.fromRGB(26, 28, 25)
 local STEEL = Color3.fromRGB(130, 134, 138)
-local METAL = Color3.fromRGB(86, 90, 96)
 local WOOD = Color3.fromRGB(112, 88, 60)
 local WARM = Color3.fromRGB(255, 214, 160)
 local PAPER = Color3.fromRGB(226, 218, 196)
+-- v130 voxel shell (the base palette)
+local PLASTIC = Enum.Material.Plastic
+local PLANK = Color3.fromRGB(150, 104, 64)
+local PLANK_DARK = Color3.fromRGB(132, 90, 56)
+local PLANK_LIGHT = Color3.fromRGB(176, 128, 80)
+local BEAM = Color3.fromRGB(118, 80, 50)
+local SIGN_WOOD = Color3.fromRGB(96, 64, 40)
+local STONE_DARK = Color3.fromRGB(112, 106, 98)
+local IRON = Color3.fromRGB(70, 76, 88)
+local IRON_LIGHT = Color3.fromRGB(112, 118, 130)
+local CREAM = Color3.fromRGB(242, 232, 210)
 
 local function part(parent: Instance, name: string, cf: CFrame, size: Vector3, color: Color3, material: Enum.Material, extra: { [string]: any }?): BasePart
 	local props = { Name = name, CFrame = cf, Size = size, Color = color, Material = material, Parent = parent, CastShadow = size.Magnitude > 2.5 }
@@ -99,6 +109,7 @@ local function showcase(parent: Instance, model: Model?, cf: CFrame, scale: numb
 		end
 	end
 	model:PivotTo(cf)
+	model:SetAttribute("Showcase", true) -- real item models keep their own look (see blockify)
 	model.Parent = parent
 	return model
 end
@@ -116,41 +127,82 @@ local function textPanel(parent: Instance, cf: CFrame, size: Vector3, text: stri
 	return p
 end
 
--- Common shell: deck, back wall with posts, header sign, counter with prompt, lights.
+-- round cartoon lettering on a board face (the base's sign style)
+local function cartoonText(p: BasePart, text: string, color: Color3, scale: number?)
+	local s = scale or 0.8
+	local sg = Instance.new("SurfaceGui")
+	sg.Face = Enum.NormalId.Front
+	sg.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
+	sg.PixelsPerStud = 30
+	sg.LightInfluence = 0.2
+	sg.MaxDistance = 200
+	sg.Parent = p
+	local t = Instance.new("TextLabel")
+	t.BackgroundTransparency = 1
+	t.Size = UDim2.fromScale(0.94, s)
+	t.Position = UDim2.fromScale(0.03, (1 - s) / 2)
+	t.Font = Enum.Font.FredokaOne
+	t.TextScaled = true
+	t.Text = text
+	t.TextColor3 = color
+	t.TextStrokeColor3 = Color3.fromRGB(30, 24, 20)
+	t.TextStrokeTransparency = 0
+	t.Parent = sg
+	return sg
+end
+
+-- a little lantern (bars round a glowing core, iron cap): cf = its bottom centre
+local function lantern(parent: Instance, cf: CFrame, s: number, glow: Color3)
+	deco(parent, "Lantern", cf * CFrame.new(0, 0.2 * s, 0), Vector3.new(1.5, 0.4, 1.5) * s, IRON, PLASTIC)
+	for _, q in { { 1, 1 }, { 1, -1 }, { -1, 1 }, { -1, -1 } } do
+		deco(parent, "Lantern", cf * CFrame.new(q[1] * 0.6 * s, 1.15 * s, q[2] * 0.6 * s), Vector3.new(0.26, 1.5, 0.26) * s, IRON, PLASTIC)
+	end
+	deco(parent, "LanternGlow", cf * CFrame.new(0, 1.1 * s, 0), Vector3.new(0.95, 1.3, 0.95) * s, glow, Enum.Material.Neon)
+	deco(parent, "Lantern", cf * CFrame.new(0, 2.1 * s, 0), Vector3.new(1.75, 0.4, 1.75) * s, IRON, PLASTIC)
+	deco(parent, "Lantern", cf * CFrame.new(0, 2.5 * s, 0), Vector3.new(0.7, 0.4, 0.7) * s, IRON_LIGHT, PLASTIC)
+end
+
+-- Common shell (v130 voxel look): plank deck, stone plinth + plank back wall, square posts, a wooden
+-- header with the stand's sign, two hanging lanterns, a studded wooden counter with the prompt.
 local function shell(parent: Instance, app: string, F: CFrame, label: string, opts: { [string]: any }?)
 	local o = opts or {}
 	local m = Kit.Model(app .. "Stand", parent)
 	local accent = o.Accent or ORANGE
-	part(m, "Deck", F * CFrame.new(0, 0.15, 0.4), Vector3.new(15, 0.3, 9.4), Color3.fromRGB(58, 60, 58), Enum.Material.DiamondPlate)
-	deco(m, "DeckEdge", F * CFrame.new(0, 0.18, -4.3), Vector3.new(15.05, 0.32, 0.25), accent, Enum.Material.SmoothPlastic)
-	-- back wall + frame
-	part(m, "BackWall", F * CFrame.new(0, 5.4, 4.7), Vector3.new(15, 10.5, 0.8), o.Wall or PANEL, Enum.Material.Metal)
-	for _, s in { -1, 1 } do
-		part(m, "Post", F * CFrame.new(s * 7.4, 5.6, 4.4), Vector3.new(0.9, 11.2, 1.4), OLIVE_DARK, Enum.Material.Metal)
-		deco(m, "PostStripe", F * CFrame.new(s * 7.4, 1.2, 3.68), Vector3.new(0.95, 2, 0.1), accent, Enum.Material.SmoothPlastic)
+	for i = 0, 4 do
+		part(m, "Deck", F * CFrame.new(0, 0.15, -4.3 + (i + 0.5) * 1.88), Vector3.new(15, 0.3, 1.88), if i % 2 == 0 then PLANK else PLANK_DARK, PLASTIC)
 	end
-	-- header: dark box with a lit sign and an accent light strip under it
-	part(m, "Header", F * CFrame.new(0, 11.6, 4.0), Vector3.new(16, 2.2, 2.2), DARK, Enum.Material.Metal)
-	textPanel(m, F * CFrame.new(0, 11.6, 2.86), Vector3.new(13.6, 1.7, 0.1), label, accent, DARK)
-	local strip = deco(m, "HeaderGlow", F * CFrame.new(0, 10.4, 3.0), Vector3.new(14, 0.2, 0.3), accent, Enum.Material.Neon)
-	spot(strip, Enum.NormalId.Bottom, 14, 1.4, WARM, 100)
-	-- two lamps washing the back wall
-	for _, s in { -1, 1 } do
-		local lamp = deco(m, "WallLamp", F * CFrame.new(s * 4.5, 10.2, 2.9) * CFrame.Angles(math.rad(-35), 0, 0), Vector3.new(1.2, 0.6, 0.8), DARK, Enum.Material.Metal)
-		local bulb = deco(m, "LampBulb", lamp.CFrame * CFrame.new(0, -0.32, 0), Vector3.new(0.9, 0.08, 0.6), WARM, Enum.Material.Neon)
-		spot(bulb, Enum.NormalId.Bottom, 13, 1.2, WARM, 80)
+	deco(m, "DeckEdge", F * CFrame.new(0, 0.2, -4.35), Vector3.new(15.2, 0.4, 0.3), accent, PLASTIC)
+	-- back wall: dark stone plinth, then wide plank boards
+	part(m, "BackWall", F * CFrame.new(0, 1.3, 4.7), Vector3.new(15, 2, 0.9), STONE_DARK, PLASTIC)
+	for k = 0, 3 do
+		part(m, "BackWall", F * CFrame.new(0, 2.3 + (k + 0.5) * 2.1, 4.7), Vector3.new(15, 2.1, 0.8), if k % 2 == 0 then o.Wall or PLANK else PLANK_DARK, PLASTIC)
 	end
-	-- counter
-	local counter = part(m, "Counter", F * CFrame.new(0, 1.8, -2.9), Vector3.new(10, 3.6, 2.2), o.Counter or OLIVE_DARK, Enum.Material.Metal)
-	part(m, "CounterTop", F * CFrame.new(0, 3.75, -2.9), Vector3.new(10.6, 0.3, 2.8), o.Top or STEEL, if o.Top then Enum.Material.WoodPlanks else Enum.Material.Metal)
-	deco(m, "CounterGlow", F * CFrame.new(0, 0.5, -4.02), Vector3.new(10, 0.18, 0.08), accent, Enum.Material.Neon)
 	for _, s in { -1, 1 } do
-		deco(m, "CounterPanel", F * CFrame.new(s * 2.5, 2.0, -4.02), Vector3.new(4.4, 2.2, 0.06), OLIVE, Enum.Material.Metal)
+		part(m, "Post", F * CFrame.new(s * 7.4, 5.7, 4.4), Vector3.new(1.4, 11.4, 1.4), BEAM, PLASTIC)
+		part(m, "PostFoot", F * CFrame.new(s * 7.4, 0.8, 4.4), Vector3.new(1.9, 1, 1.9), STONE_DARK, PLASTIC)
 	end
-	-- a small tilted screen on the counter
-	local screen = deco(m, "CounterScreen", F * CFrame.new(-3.4, 4.5, -2.6) * CFrame.Angles(math.rad(22), 0, 0), Vector3.new(2.6, 1.6, 0.15), Color3.fromRGB(20, 30, 26), Enum.Material.Neon)
-	Kit.Sign(screen, Enum.NormalId.Front, "PRESS E", accent, Color3.fromRGB(16, 22, 18))
-	deco(m, "ScreenStand", F * CFrame.new(-3.4, 3.95, -2.4), Vector3.new(0.4, 0.6, 0.4), DARK, Enum.Material.Metal)
+	-- header: a timber beam carrying the sign board (accent frame, cartoon lettering)
+	local header = part(m, "Header", F * CFrame.new(0, 11.6, 4.0), Vector3.new(16.4, 2.2, 2.2), BEAM, PLASTIC)
+	deco(m, "SignFrame", F * CFrame.new(0, 11.6, 2.85), Vector3.new(14.4, 2.4, 0.3), accent, PLASTIC)
+	local board = deco(m, "Label", F * CFrame.new(0, 11.6, 2.62), Vector3.new(13.6, 1.8, 0.2), SIGN_WOOD, Enum.Material.SmoothPlastic)
+	cartoonText(board, label, CREAM)
+	spot(header, Enum.NormalId.Bottom, 14, 1.3, WARM, 100) -- hidden in the beam: lights the counter
+	-- two lanterns hanging under the header
+	for _, s in { -1, 1 } do
+		deco(m, "Chain", F * CFrame.new(s * 5.6, 10.2, 3.4), Vector3.new(0.2, 0.8, 0.2), IRON, PLASTIC)
+		lantern(m, F * CFrame.new(s * 5.6, 8.2, 3.4), 0.65, WARM)
+	end
+	-- counter: plank front with two dark panels and an accent kick strip, studded top
+	local counter = part(m, "Counter", F * CFrame.new(0, 1.8, -2.9), Vector3.new(10, 3.6, 2.2), o.Counter or PLANK_DARK, PLASTIC)
+	part(m, "CounterTop", F * CFrame.new(0, 3.75, -2.9), Vector3.new(10.6, 0.3, 2.8), o.Top or PLANK_LIGHT, PLASTIC)
+	deco(m, "CounterKick", F * CFrame.new(0, 0.55, -4.05), Vector3.new(10.2, 0.5, 0.2), accent, PLASTIC)
+	for _, s in { -1, 1 } do
+		deco(m, "CounterPanel", F * CFrame.new(s * 2.5, 2.1, -4.05), Vector3.new(4.2, 2, 0.12), PLANK, PLASTIC)
+	end
+	-- a little "OPEN" chalkboard on the counter
+	local chalk = deco(m, "OpenBoard", F * CFrame.new(-3.4, 4.75, -2.7) * CFrame.Angles(math.rad(14), 0, 0), Vector3.new(2.6, 1.6, 0.2), Color3.fromRGB(44, 66, 52), Enum.Material.SmoothPlastic)
+	cartoonText(chalk, "OPEN!", Color3.fromRGB(240, 236, 220), 0.7)
+	deco(m, "OpenBoardFrame", chalk.CFrame * CFrame.new(0, 0, 0.12), Vector3.new(2.9, 1.9, 0.12), BEAM, PLASTIC)
 
 	m.PrimaryPart = counter
 	local prompt = Instance.new("ProximityPrompt")
@@ -544,6 +596,46 @@ local ACCENTS = {
 	Trader = Color3.fromRGB(255, 160, 50),
 }
 
+-- v130: turn a finished stand into the blocky voxel look. Round parts become blocks, metal / wood /
+-- fabric / marble become Plastic (studs on top of big level parts), hologram force fields become
+-- see-through Neon, and every label uses the round cartoon font. Showcased item models and the
+-- blinking antenna tips keep their look.
+local function blockify(m: Model)
+	for _, d in m:GetDescendants() do
+		if d:IsA("BasePart") then
+			local a, skip = d.Parent, CollectionService:HasTag(d, "BlinkingBeacon")
+			while a and a ~= m and not skip do
+				skip = a:GetAttribute("Showcase") == true
+				a = a.Parent
+			end
+			if not skip then
+				if d:IsA("Part") and d.Shape ~= Enum.PartType.Block then
+					d.Shape = Enum.PartType.Block
+				end
+				local mat = d.Material
+				if mat == Enum.Material.ForceField then
+					d.Material = Enum.Material.Neon
+					d.Transparency = math.max(d.Transparency, 0.55)
+				elseif mat ~= Enum.Material.Neon and mat ~= Enum.Material.Glass then
+					local s = d.Size
+					local big = math.min(s.X, s.Z) >= 0.9 and s.X * s.Z >= 2 and d.CFrame.UpVector.Y > 0.95
+					d.Material = if big then PLASTIC else Enum.Material.SmoothPlastic
+					d.TopSurface = if big then Enum.SurfaceType.Studs else Enum.SurfaceType.Smooth
+				end
+			end
+		elseif d:IsA("TextLabel") then
+			local a, skip = d.Parent, false
+			while a and a ~= m and not skip do
+				skip = a:GetAttribute("Showcase") == true
+				a = a.Parent
+			end
+			if not skip then
+				d.Font = Enum.Font.FredokaOne
+			end
+		end
+	end
+end
+
 function Stands.Build(parent: Instance, app: string, origin: Vector3, facing: Vector3, label: string): Model
 	local f = Vector3.new(facing.X, 0, facing.Z).Unit
 	local F = CFrame.lookAt(origin, origin + f)
@@ -557,6 +649,7 @@ function Stands.Build(parent: Instance, app: string, origin: Vector3, facing: Ve
 	if theme then
 		theme(m, F)
 	end
+	blockify(m)
 	return m
 end
 

@@ -1133,7 +1133,10 @@ function MiningService.StartBloom(caveId: string)
 	end)
 end
 
--- v116 Hall of Elders at the outpost: one pedestal per cave Elder; your own trophies light up (CaveController)
+-- v116 Hall of Elders at the outpost: one pedestal per cave Elder; your own trophies light up (CaveController).
+-- v130: rebuilt in the base's blocky voxel style on the east street, its open front facing the plaza (-X):
+-- a stepped stone platform, coursed walls, four square columns under a beam with the sign, a stepped purple
+-- roof with a pixel crystal emblem, purple banners with gold stars and two stepped-flame braziers.
 local function buildHall()
 	local outpost = workspace:FindFirstChild("World") and workspace.World:FindFirstChild("Outpost")
 	if not outpost or outpost:FindFirstChild("HallOfElders") then
@@ -1142,126 +1145,202 @@ local function buildHall()
 	local hall = Instance.new("Model")
 	hall.Name = "HallOfElders"
 	local c = Mining.Hall.Center
-	local stone = Color3.fromRGB(120, 112, 104)
-	local function part(name, size, cf, color, mat)
+	local F = CFrame.lookAt(c, c + Vector3.new(-1, 0, 0)) -- local -z = the open front, toward the plaza
+	local function rgb(r, g, b)
+		return Color3.fromRGB(r, g, b)
+	end
+	local STONE = { rgb(176, 168, 150), rgb(162, 154, 138), rgb(188, 180, 162) }
+	local STONE_LIGHT = rgb(206, 198, 180)
+	local STONE_DARK = rgb(112, 106, 98)
+	local PURPLE = { rgb(126, 72, 176), rgb(108, 60, 156) }
+	local GOLD = rgb(240, 190, 60)
+	local IRON = rgb(70, 76, 88)
+	local WOOD = rgb(96, 64, 40)
+	-- a block in the hall's frame between two corners; opts: deco, smooth, mat, transp, name
+	local function box(name, x0, y0, z0, x1, y1, z1, color, o)
+		o = o or {}
 		local p = Instance.new("Part")
 		p.Name = name
 		p.Anchored = true
-		p.Size = size
-		p.CFrame = cf
+		p.Size = Vector3.new(math.abs(x1 - x0), math.abs(y1 - y0), math.abs(z1 - z0))
+		p.CFrame = F * CFrame.new((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2)
 		p.Color = color
-		p.Material = mat
-		p.TopSurface = Enum.SurfaceType.Smooth
+		p.Material = o.mat or Enum.Material.Plastic
+		p.TopSurface = if o.smooth or o.deco then Enum.SurfaceType.Smooth else Enum.SurfaceType.Studs
+		p.BottomSurface = Enum.SurfaceType.Smooth
+		if o.transp then
+			p.Transparency = o.transp
+		end
+		if o.deco then
+			p.CanCollide = false
+			p.CanQuery = false
+			p.CanTouch = false
+			p.CastShadow = false
+		end
 		p.Parent = hall
 		return p
 	end
-	local base = part("Base", Vector3.new(32, 1, 13), CFrame.new(c + Vector3.new(0, 0.5, 0)), Color3.fromRGB(90, 84, 80), Enum.Material.Slate)
-	hall.PrimaryPart = base
-	local back = part("Back", Vector3.new(32, 9, 1.2), CFrame.new(c + Vector3.new(0, 5, 6)), Color3.fromRGB(70, 62, 58), Enum.Material.Cobblestone)
-	local sign = Instance.new("SurfaceGui")
-	sign.Face = Enum.NormalId.Front
-	sign.CanvasSize = Vector2.new(880, 180)
-	sign.LightInfluence = 0
-	sign.Parent = back
-	local t = Instance.new("TextLabel")
-	t.BackgroundTransparency = 1
-	t.Size = UDim2.new(1, 0, 0, 60)
-	t.Font = Enum.Font.FredokaOne
-	t.TextScaled = true
-	t.TextColor3 = Color3.fromRGB(255, 215, 90)
-	t.TextStrokeTransparency = 0.3
-	t.Text = "HALL OF ELDERS"
-	t.Parent = sign
-	local n = #Mining.Caves
-	for i, cave in Mining.Caves do
-		local x = (i - (n + 1) / 2) * 5
-		local ped = part("Pedestal", Vector3.new(3.4, 3.4, 3.4), CFrame.new(c + Vector3.new(x, 2.7, 0)), stone, Enum.Material.Marble)
-		ped:SetAttribute("Cave", cave.Id)
-		local gem = part("Trophy", Vector3.new(1.8, 2.6, 1.8), CFrame.new(c + Vector3.new(x, 6, 0)) * CFrame.Angles(0, math.rad(45), 0), Color3.fromRGB(60, 58, 60), Enum.Material.Glass)
-		gem.CanCollide = false
-		gem.Transparency = 0.5
-		gem:SetAttribute("Cave", cave.Id)
-		CollectionService:AddTag(gem, "EldersTrophy")
-		local plate = Instance.new("SurfaceGui")
-		plate.Face = Enum.NormalId.Front
-		plate.CanvasSize = Vector2.new(200, 200)
-		plate.LightInfluence = 0
-		plate.Parent = ped
+	local function text(p, str, color, ppS)
+		local g = Instance.new("SurfaceGui")
+		g.Face = Enum.NormalId.Front
+		g.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
+		g.PixelsPerStud = ppS or 30
+		g.LightInfluence = 0.2
+		g.MaxDistance = 250
+		g.Parent = p
 		local l = Instance.new("TextLabel")
 		l.BackgroundTransparency = 1
-		l.Size = UDim2.fromScale(1, 1)
+		l.Size = UDim2.fromScale(0.92, 0.84)
+		l.Position = UDim2.fromScale(0.04, 0.08)
 		l.Font = Enum.Font.FredokaOne
 		l.TextScaled = true
 		l.TextWrapped = true
-		l.TextColor3 = cave.Crystal:Lerp(Color3.new(1, 1, 1), 0.3)
-		l.Text = `{string.upper(cave.Guardian.Trophy)}\n{cave.Name}`
-		l.Parent = plate
+		l.TextColor3 = color
+		l.TextStrokeColor3 = rgb(30, 24, 20)
+		l.TextStrokeTransparency = 0
+		l.Text = str
+		l.Parent = g
+		return g
 	end
-	-- v117: a grand front: two carved columns and a lintel with a crystal keystone (an archway over
-	-- the whole hall), banners on the back wall between the trophies, and torches on the columns
-	local dark = Color3.fromRGB(70, 62, 58)
+	local function light(p, color, range, brightness)
+		local l = Instance.new("PointLight")
+		l.Color = color
+		l.Range = range
+		l.Brightness = brightness
+		l.Shadows = false
+		l.Parent = p
+	end
+
+	-- stepped platform (floor at 2.4)
+	box("Step", -22, 0, -11, 22, 0.8, 11, STONE_DARK)
+	box("Step", -21, 0.8, -10, 21, 1.6, 11, STONE[2])
+	local floor = box("Floor", -20, 1.6, -9, 20, 2.4, 11, STONE_LIGHT)
+	hall.PrimaryPart = floor
+	local FY, TOPY = 2.4, 16.8
+	-- coursed walls: back wall + the back half of both sides (dark plinth course, then 3.2-stud courses)
+	local function wall(x0, x1, z0, z1)
+		box("Plinth", x0, FY, z0, x1, FY + 1.2, z1, STONE_DARK)
+		local k, y = 0, FY + 1.2
+		while y < TOPY - 0.01 do
+			local yt = math.min(TOPY, y + 3.2)
+			box("Wall", x0, y, z0, x1, yt, z1, STONE[k % 2 + 1])
+			y, k = yt, k + 1
+		end
+	end
+	wall(-20, 20, 9, 11)
+	wall(-20, -18, -2, 9)
+	wall(18, 20, -2, 9)
+	-- light quoins on the wall ends
 	for _, sx in { -1, 1 } do
-		local x = sx * 15.4
-		part("Column", Vector3.new(2.4, 12, 2.4), CFrame.new(c + Vector3.new(x, 7, -5.6)), stone, Enum.Material.Marble)
-		part("ColumnFoot", Vector3.new(3.2, 1, 3.2), CFrame.new(c + Vector3.new(x, 1.5, -5.6)), dark, Enum.Material.Slate)
-		part("ColumnCap", Vector3.new(3.2, 1, 3.2), CFrame.new(c + Vector3.new(x, 13.4, -5.6)), dark, Enum.Material.Slate)
-		part("BackPillar", Vector3.new(2.4, 12, 2.4), CFrame.new(c + Vector3.new(x, 7, 6)), stone, Enum.Material.Marble)
-		-- torch on the inner face of the column
-		local bracket = part("TorchBracket", Vector3.new(0.4, 0.4, 1.6), CFrame.new(c + Vector3.new(x - sx * 1.5, 8, -5.6)), Color3.fromRGB(60, 60, 64), Enum.Material.Metal)
-		bracket.CanCollide = false
-		local stick = part("Torch", Vector3.new(0.5, 2, 0.5), CFrame.new(c + Vector3.new(x - sx * 2, 8.8, -5.6)), Color3.fromRGB(105, 72, 45), Enum.Material.Wood)
-		stick.CanCollide = false
-		local flame = part("TorchFlame", Vector3.new(0.6, 0.4, 0.6), CFrame.new(c + Vector3.new(x - sx * 2, 9.95, -5.6)), Color3.fromRGB(255, 170, 60), Enum.Material.Neon)
-		flame.CanCollide = false
-		flame.Transparency = 0.3
-		VfxEmitters.Fire(flame, 0.85, nil, { NoSmoke = true, Rate = 0.8 })
-		local light = Instance.new("PointLight")
-		light.Color = Color3.fromRGB(255, 180, 90)
-		light.Range = 22
-		light.Brightness = 1.6
-		light.Shadows = false
-		light.Parent = flame
+		for k = 0, 3 do
+			local y = FY + 1.2 + k * 3.4
+			box("Quoin", sx * 20.4, y, -2.4, sx * 17.6, y + 1.6, -0.6, STONE_LIGHT)
+		end
 	end
-	part("Lintel", Vector3.new(33.6, 1.6, 2.8), CFrame.new(c + Vector3.new(0, 14.7, -5.6)), stone, Enum.Material.Marble)
-	part("LintelTrim", Vector3.new(34, 0.5, 3.2), CFrame.new(c + Vector3.new(0, 15.7, -5.6)), dark, Enum.Material.Slate)
-	for _, sx in { -1, 1 } do -- roof beams back to the wall
-		part("Beam", Vector3.new(1.4, 1.2, 12.4), CFrame.new(c + Vector3.new(sx * 15.4, 14.6, 0.2)), dark, Enum.Material.Wood)
+	-- four square columns on the front edge (base, two-tone courses, cap)
+	for _, x in { -19, -7, 7, 19 } do
+		box("ColumnFoot", x - 1.6, FY, -9, x + 1.6, FY + 1, -5.8, STONE_DARK)
+		local y, k = FY + 1, 0
+		while y < 13 do
+			local yt = math.min(13, y + 2.5)
+			box("Column", x - 1.2, y, -8.6, x + 1.2, yt, -6.2, STONE[k % 2 * 2 + 1])
+			y, k = yt, k + 1
+		end
+		box("ColumnCap", x - 1.6, 13, -9, x + 1.6, 14, -5.8, STONE_LIGHT)
 	end
-	part("BackTop", Vector3.new(33.2, 4, 1.2), CFrame.new(c + Vector3.new(0, 11.5, 6)), Color3.fromRGB(70, 62, 58), Enum.Material.Cobblestone)
-	local key = part("Keystone", Vector3.new(2.2, 3, 1.4), CFrame.new(c + Vector3.new(0, 15.2, -7.2)) * CFrame.Angles(0, 0, math.rad(45)), Color3.fromRGB(255, 215, 90), Enum.Material.Neon)
-	key.CanCollide = false
-	local keyLight = Instance.new("PointLight")
-	keyLight.Color = Color3.fromRGB(255, 215, 90)
-	keyLight.Range = 14
-	keyLight.Brightness = 1
-	keyLight.Parent = key
-	-- banners: deep red with gold trim and a gold star, hanging between the trophies
-	for k = -2, 2 do
-		local x = k * 5
-		local cloth = part("Banner", Vector3.new(2, 5.2, 0.12), CFrame.new(c + Vector3.new(x, 4.6, 5.3)), Color3.fromRGB(140, 30, 40), Enum.Material.Fabric)
-		cloth.CanCollide = false
-		local rod = part("BannerRod", Vector3.new(2.4, 0.25, 0.25), CFrame.new(c + Vector3.new(x, 7.3, 5.25)), Color3.fromRGB(200, 170, 80), Enum.Material.Metal)
-		rod.CanCollide = false
-		local trim = part("BannerTrim", Vector3.new(2, 0.35, 0.14), CFrame.new(c + Vector3.new(x, 2.15, 5.28)), Color3.fromRGB(230, 190, 80), Enum.Material.Fabric)
-		trim.CanCollide = false
-		local star = Instance.new("SurfaceGui")
-		star.Face = Enum.NormalId.Front
-		star.CanvasSize = Vector2.new(100, 200)
-		star.LightInfluence = 0.4
-		star.Parent = cloth
-		local s = Instance.new("TextLabel")
-		s.BackgroundTransparency = 1
-		s.Size = UDim2.fromScale(1, 0.6)
-		s.Position = UDim2.fromScale(0, 0.15)
-		s.Font = Enum.Font.FredokaOne
-		s.TextScaled = true
-		s.TextColor3 = Color3.fromRGB(255, 215, 90)
-		s.Text = "★"
-		s.Parent = star
+	-- beam over the columns with the sign, a light trim band, and the side walls' beams back to the wall
+	box("Beam", -21, 14, -9.2, 21, TOPY - 0.8, -5.6, STONE[2])
+	box("BeamTrim", -21.6, TOPY - 0.8, -9.8, 21.6, TOPY, -5, STONE_LIGHT)
+	for _, sx in { -1, 1 } do
+		box("SideBeam", sx * 20, 14, -5.6, sx * 18, TOPY, -2, STONE[2])
 	end
-	-- v117: built facing -Z, then turned to face the yard (-X): it sits in the 35-stud gap between the
-	-- Garage and the Time Gate, so it's 32 wide
-	hall:PivotTo(CFrame.new(base.Position) * CFrame.Angles(0, math.rad(90), 0))
+	box("SignFrame", -11, 14.1, -9.6, 11, 16.1, -9.2, GOLD, { deco = true })
+	local sign = box("Sign", -10.4, 14.4, -9.8, 10.4, 15.8, -9.4, WOOD, { deco = true, smooth = true })
+	text(sign, "HALL OF ELDERS", GOLD)
+	-- stepped purple roof
+	local i = 0
+	while true do
+		local w, d = 46 - 4 * i, 25 - 4 * i
+		if w < 8 or d < 6 then
+			break
+		end
+		box("Roof", -w / 2, TOPY + i * 1.2, 1 - d / 2, w / 2, TOPY + (i + 1) * 1.2, 1 + d / 2, PURPLE[i % 2 + 1])
+		i += 1
+	end
+	-- the crest: a dormer on the roof front with a pixel crystal on a purple plaque in a gold frame
+	box("Dormer", -3.4, TOPY, -11.9, 3.4, TOPY + 7.4, -3, STONE[1])
+	box("DormerCap", -4, TOPY + 7.4, -12.5, 4, TOPY + 8.2, -2.6, PURPLE[2])
+	box("CrestFrame", -2.7, TOPY + 0.7, -12.3, 2.7, TOPY + 6.9, -11.8, GOLD, { deco = true })
+	box("CrestPlaque", -2.2, TOPY + 1.2, -12.5, 2.2, TOPY + 6.4, -12, PURPLE[2], { deco = true, smooth = true })
+	local mid
+	for r, wdt in { 0.8, 1.6, 2.4, 1.6, 0.8 } do
+		local y = TOPY + 1.8 + (r - 1) * 0.8
+		local g = box("Keystone", -wdt / 2, y, -12.8, wdt / 2, y + 0.8, -12.4, rgb(255, 222, 120), { deco = true, mat = Enum.Material.Neon })
+		if r == 3 then
+			mid = g
+		end
+	end
+	light(mid, rgb(255, 215, 90), 14, 1)
+	-- pedestals: dark foot, stone shaft with the trophy's name, gold top plate; the trophy gem above
+	local n = #Mining.Caves
+	for k, cave in Mining.Caves do
+		local x = (k - (n + 1) / 2) * 6.4
+		box("PedestalFoot", x - 1.9, FY, 1.1, x + 1.9, FY + 0.8, 4.9, STONE_DARK)
+		local ped = box("Pedestal", x - 1.4, FY + 0.8, 1.6, x + 1.4, FY + 3.4, 4.4, STONE[3])
+		ped:SetAttribute("Cave", cave.Id)
+		text(ped, `{string.upper(cave.Guardian.Trophy)}\n{cave.Name}`, cave.Crystal:Lerp(Color3.new(1, 1, 1), 0.35), 60)
+		box("PedestalTop", x - 1.7, FY + 3.4, 1.3, x + 1.7, FY + 4, 4.7, GOLD)
+		local gem = Instance.new("Part")
+		gem.Name = "Trophy"
+		gem.Anchored = true
+		gem.Size = Vector3.new(1.8, 2.6, 1.8)
+		gem.CFrame = F * CFrame.new(x, FY + 5.5, 3) * CFrame.Angles(0, math.rad(45), 0)
+		gem.Color = rgb(60, 58, 60)
+		gem.Material = Enum.Material.Glass
+		gem.Transparency = 0.5
+		gem.CanCollide = false
+		gem.TopSurface = Enum.SurfaceType.Smooth
+		gem.BottomSurface = Enum.SurfaceType.Smooth
+		gem:SetAttribute("Cave", cave.Id)
+		CollectionService:AddTag(gem, "EldersTrophy")
+		gem.Parent = hall
+	end
+	-- purple banners with a gold star between the trophies (on the back wall)
+	for k = 1, n - 1 do
+		local x = (k - n / 2) * 6.4
+		box("BannerRod", x - 1.6, 14, 8.3, x + 1.6, 14.5, 8.8, GOLD, { deco = true })
+		local cloth = box("Banner", x - 1.2, 8.6, 8.7, x + 1.2, 14, 9, PURPLE[1], { deco = true, smooth = true })
+		for _, s in { -1, 1 } do
+			box("BannerTail", x + s * 0.6 - 0.55, 7.4, 8.7, x + s * 0.6 + 0.55, 8.6, 9, PURPLE[1], { deco = true, smooth = true })
+		end
+		box("BannerTrim", x - 1.2, 9, 8.65, x + 1.2, 9.4, 8.7, GOLD, { deco = true, smooth = true })
+		text(cloth, "★", GOLD)
+	end
+	-- two braziers by the front columns: stepped iron bowl + stepped flame (wide base, narrow tip)
+	for _, sx in { -1, 1 } do
+		local x = sx * 13
+		box("BrazierFoot", x - 0.9, FY, -8.4, x + 0.9, FY + 0.8, -6.6, STONE_DARK)
+		box("BrazierStem", x - 0.5, FY + 0.8, -8, x + 0.5, FY + 2.4, -7, IRON, { smooth = true })
+		box("BrazierBowl", x - 1.1, FY + 2.4, -8.6, x + 1.1, FY + 2.9, -6.4, IRON, { smooth = true })
+		box("BrazierBowl", x - 1.5, FY + 2.9, -9, x + 1.5, FY + 3.5, -6, IRON, { smooth = true })
+		box("Flame", x - 1, FY + 3.5, -8.5, x + 1, FY + 4.4, -6.5, rgb(255, 120, 30), { deco = true, mat = Enum.Material.Neon })
+		local core = box("Flame", x - 0.6, FY + 4.4, -8.1, x + 0.6, FY + 5.3, -6.9, rgb(255, 170, 50), { deco = true, mat = Enum.Material.Neon })
+		box("Flame", x - 0.3, FY + 5.3, -7.8, x + 0.3, FY + 5.9, -7.2, rgb(255, 225, 110), { deco = true, mat = Enum.Material.Neon })
+		VfxEmitters.Fire(core, 0.8, nil, { NoSmoke = true, Rate = 0.8 })
+		light(core, rgb(255, 180, 90), 22, 1.5)
+	end
+	-- two lanterns hanging inside (unlit cages: the braziers and the crest light the hall)
+	for _, sx in { -1, 1 } do
+		local x = sx * 9.6
+		box("Chain", x - 0.12, 13.9, 2.88, x + 0.12, TOPY, 3.12, IRON, { deco = true, smooth = true })
+		local y = 11.6
+		box("Lantern", x - 0.75, y, 2.25, x + 0.75, y + 0.4, 3.75, IRON, { deco = true, smooth = true })
+		for _, q in { { 1, 1 }, { 1, -1 }, { -1, 1 }, { -1, -1 } } do
+			box("Lantern", x + q[1] * 0.6 - 0.13, y + 0.4, 3 + q[2] * 0.6 - 0.13, x + q[1] * 0.6 + 0.13, y + 1.9, 3 + q[2] * 0.6 + 0.13, IRON, { deco = true, smooth = true })
+		end
+		box("LanternGlow", x - 0.48, y + 0.45, 2.52, x + 0.48, y + 1.75, 3.48, rgb(255, 214, 140), { deco = true, mat = Enum.Material.Neon })
+		box("Lantern", x - 0.88, y + 1.9, 2.12, x + 0.88, y + 2.3, 3.88, IRON, { deco = true, smooth = true })
+	end
 	hall.Parent = outpost
 end
 

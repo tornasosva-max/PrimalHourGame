@@ -153,13 +153,29 @@ local function jitter(x: number, z: number): Vector2
 	return Vector2.new(x, z) + Vector2.new(noise(x, z, 110, 30), noise(x, z, 110, 31)) * 70
 end
 
+-- v130: the outpost sits on a flat RECTANGULAR pad round its walls (walls -170..170 x 800..1060, see
+-- Config.World.Outpost), 45 studs of meadow either side, 75 in front of the gate, 15 behind (the cliff).
+-- (It covers the whole of the old round pad, so the road out of the gate is unchanged.)
+-- The Outpost BIOME is only the walled yard (+6): the flat meadow round it stays Fernwood, so the
+-- Fernwood roads can still start at the gate and skirt the walls.
+local OUTPOST_PAD = { MinX = -215, MaxX = 215, MinZ = 725, MaxZ = 1075 }
+local OUTPOST_YARD = { MinX = -176, MaxX = 176, MinZ = 794, MaxZ = 1066 }
+WorldShape.OutpostPad = OUTPOST_PAD
+local function inOutpostPad(x: number, z: number): boolean
+	return x > OUTPOST_PAD.MinX and x < OUTPOST_PAD.MaxX and z > OUTPOST_PAD.MinZ and z < OUTPOST_PAD.MaxZ
+end
+local function inOutpostYard(x: number, z: number): boolean
+	return x > OUTPOST_YARD.MinX and x < OUTPOST_YARD.MaxX and z > OUTPOST_YARD.MinZ and z < OUTPOST_YARD.MaxZ
+end
+WorldShape.InOutpostPad = inOutpostPad
+
 -- Biome name at (x, z).
 function WorldShape.BiomeAt(x: number, z: number): string
 	local p = Vector2.new(x, z)
 	if (p - Biomes.Fracture.Center).Magnitude < Biomes.Fracture.Radius then
 		return "Fracture"
 	end
-	if (p - Biomes.Outpost.Center).Magnitude < Biomes.Outpost.Radius then
+	if inOutpostYard(x, z) then
 		return "Outpost"
 	end
 	-- Jitter the lookup point so biome borders wander instead of being straight lines.
@@ -313,7 +329,7 @@ local function getLandmarkPads(): { Vector2 }
 end
 
 local function onPad(p: Vector2): boolean
-	if (p - Biomes.Outpost.Center).Magnitude < 172 then
+	if inOutpostPad(p.X, p.Y) then
 		return true
 	end
 	local campR = (BiomesConfig.CampPadRadius or 44) + 6
@@ -388,7 +404,7 @@ local function computeCell(x: number, z: number): Cell
 		return { H = LEVEL.Fracture + mound(x, z, 40, 70, 0.25, 2), Kind = "ground", Biome = biome }
 	end
 	if padded then
-		return { H = if biome == "Outpost" or (p - Biomes.Outpost.Center).Magnitude < 172 then LEVEL.Outpost else L, Kind = "pad", Biome = biome }
+		return { H = if biome == "Outpost" or inOutpostPad(x, z) then LEVEL.Outpost else L, Kind = "pad", Biome = biome }
 	end
 
 	-- 3. water: border channels between biomes and the river

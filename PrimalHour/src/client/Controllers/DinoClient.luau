@@ -1386,15 +1386,37 @@ function DinoClient.Init()
 	CollectionService:GetInstanceRemovedSignal("Dino"):Connect(unregister)
 
 	-- PreSimulation: after the Animator, so our Transforms stick
+	local DinoLod = require(Controllers.DinoLod)
 	RunService.PreSimulation:Connect(function(dt)
 		local cam = workspace.CurrentCamera
-		local camPos = if cam then cam.CFrame.Position else Vector3.zero
+		local camCf = if cam then cam.CFrame else CFrame.new()
+		local camPos, look = camCf.Position, camCf.LookVector
+		local lod = DinoLod.Tier()
 		for model, a in anims do
 			if model.Parent and a.Root.Parent then
 				-- far-away dinos animate at ~10 fps to save time
 				a.Accum += dt
-				local far = (a.Root.Position - camPos).Magnitude > 350
-				if far and a.Accum < 0.1 then
+				local rel = a.Root.Position - camPos
+				local d = rel.Magnitude
+				local size = (a :: any).Size0
+				if not size then
+					size = model:GetAttribute("Size") or 4;
+					(a :: any).Size0 = size
+				end
+				local wait = if d > 350 then 0.1 else 0
+				-- v130: behind the camera nobody sees the pose, so 10 fps is plenty
+				if d > size * 2 + 25 and rel:Dot(look) < 0 then
+					wait = 0.1
+				elseif lod > 0 then
+					-- phones / low graphics: 30 fps past the full-detail radius, 15 fps past twice that
+					local r = DinoLod.Radius(size)
+					if d > r * 2 then
+						wait = math.max(wait, 1 / 15)
+					elseif d > r then
+						wait = math.max(wait, 1 / 30)
+					end
+				end
+				if a.Accum < wait then
 					continue
 				end
 				local step = a.Accum

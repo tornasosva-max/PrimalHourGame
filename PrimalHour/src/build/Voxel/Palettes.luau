@@ -101,8 +101,8 @@ Palettes.Biomes = {
 		WallTop = { RGB(122, 96, 172), RGB(114, 88, 164) },
 		Bed = { RGB(96, 74, 140), RGB(86, 66, 128) },
 	},
-	Outpost = { -- the base yard (the Outpost pass will remodel it)
-		Top = { RGB(150, 128, 96), RGB(142, 120, 90), RGB(156, 134, 100) },
+	Outpost = { -- v130: the meadow round the walls (the yard itself is paved by OutpostBuilder)
+		Top = { RGB(94, 156, 60), RGB(88, 148, 56), RGB(102, 164, 66), RGB(90, 142, 58) },
 		Path = { RGB(126, 112, 96), RGB(118, 104, 90) },
 		Bank = { RGB(150, 128, 90), RGB(140, 120, 84) },
 		Under = RGB(112, 84, 58),

@@ -19,6 +19,7 @@ local Palettes = require(script.Parent.Palettes)
 local Network = require(script.Parent.Network)
 local CaveBuilder = require(script.Parent.Parent.CaveBuilder)
 local Mining = require(ReplicatedStorage.Shared.Config.Mining)
+local WorldConfig = require(ReplicatedStorage.Shared.Config.World)
 
 local K = VoxelKit
 local Ground = {}
@@ -90,7 +91,10 @@ local function capLook(c, x: number, z: number, _i: number, _j: number): (Color3
 	if c.Biome == "Cinder" and c.Edge == 0 and pal.Rim then
 		return pal.Rim, "plastic"
 	end
-	if c.Kind ~= "pad" or c.Biome ~= "Outpost" then
+	-- v130: inside the base walls the yard is paved by OutpostBuilder; the meadow round the walls
+	-- (still Outpost pad) keeps the roads that skirt the base
+	local om, oM = WorldConfig.Outpost.Min, WorldConfig.Outpost.Max
+	if c.Biome ~= "Outpost" or x < om.X or x > oM.X or z < om.Y or z > oM.Y then
 		-- v123: the car roads (a kerb band along both edges)
 		local rd = Network.RoadDist(x, z)
 		if rd < Network.RoadHalf and pal.Road then
@@ -355,6 +359,63 @@ function Ground.RebuildAt(x: number, z: number): number
 	local n = buildChunk(ci, cj, chunk)
 	chunk.Parent = folder
 	return n
+end
+
+-- v130: rebuild only the chunks whose blocks would come out different (after a WorldShape / road
+-- change): every chunk is built off-screen and compared with the one in the place. Yields.
+-- `area` = optional {MinX, MaxX, MinZ, MaxZ} to only look at chunks touching it. Returns the names.
+local function signature(root: Instance): { number }
+	local s = { 0, 0, 0, 0 }
+	for _, p in root:GetDescendants() do
+		if p:IsA("BasePart") then
+			local pos, size, c = p.Position, p.Size, p.Color
+			s[1] += 1
+			s[2] += math.round(pos.X * 10) + math.round(pos.Y * 10) * 3 + math.round(pos.Z * 10) * 7
+			s[3] += math.round(size.X * 10) * 5 + math.round(size.Y * 10) * 11 + math.round(size.Z * 10) * 13
+			s[4] += math.round(c.R * 255) + math.round(c.G * 255) * 17 + math.round(c.B * 255) * 29
+		end
+	end
+	return s
+end
+
+function Ground.RebuildChangedAsync(area: { number }?, dryRun: boolean?): { string }
+	local folder = workspace:FindFirstChild("Landscape")
+	assert(folder, "build the ground first")
+	Network.Get()
+	local changed = {}
+	for ci = 0, NCHUNK - 1 do
+		for cj = 0, NCHUNK - 1 do
+			if area then
+				local x0, z0 = (ci * CHUNK + I0) * CELL, (cj * CHUNK + I0) * CELL
+				local x1, z1 = x0 + CHUNK * CELL, z0 + CHUNK * CELL
+				if x1 < area[1] or x0 > area[2] or z1 < area[3] or z0 > area[4] then
+					continue
+				end
+			end
+			local name = `Chunk_{ci}_{cj}`
+			local fresh = Instance.new("Folder")
+			fresh.Name = name
+			buildChunk(ci, cj, fresh)
+			local old = folder:FindFirstChild(name)
+			local a, b = signature(fresh), if old then signature(old) else { -1 }
+			if a[1] ~= b[1] or a[2] ~= b[2] or a[3] ~= b[3] or a[4] ~= b[4] then
+				table.insert(changed, `{name} ({b[1]} -> {a[1]})`)
+				if dryRun then
+					fresh:Destroy()
+					task.wait()
+					continue
+				end
+				if old then
+					old:Destroy()
+				end
+				fresh.Parent = folder
+			else
+				fresh:Destroy()
+			end
+			task.wait()
+		end
+	end
+	return changed
 end
 
 return Ground

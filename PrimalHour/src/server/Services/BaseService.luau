@@ -179,7 +179,7 @@ end
 
 -- Turrets -------------------------------------------------------------------------------------------------
 
-type Turret = { Model: Model, Head: Model, Muzzle: Attachment, Next: number, Target: Model? }
+type Turret = { Model: Model, Head: Model, Muzzle: Attachment, Next: number, Target: Model?, Platform: Instance? }
 local turrets: { Turret } = {}
 
 local function sizeOf(target: Model): number
@@ -222,7 +222,9 @@ local function targetPoint(m: Model): Vector3?
 end
 
 local function canSee(t: Turret, m: Model, at: Vector3): boolean
-	losParams.FilterDescendantsInstances = { t.Model, m, workspace:FindFirstChild("Dinos") or m }
+	-- v130: the turret's own platform (the walls + towers it stands on, or the HQ) never blocks its aim:
+	-- its battlements would otherwise hide every target close to the walls
+	losParams.FilterDescendantsInstances = { t.Model, m, workspace:FindFirstChild("Dinos") or m, t.Platform or m }
 	local from = t.Muzzle.WorldPosition
 	local hit = workspace:Raycast(from, at - from, losParams)
 	return hit == nil
@@ -292,7 +294,8 @@ local function registerTurret(m: Instance)
 	local housing = head and head.PrimaryPart
 	local muzzle = housing and housing:FindFirstChild("Muzzle") :: Attachment?
 	if head and muzzle then
-		table.insert(turrets, { Model = m, Head = head, Muzzle = muzzle, Next = 0 })
+		local platform = m:FindFirstChild("Platform") :: ObjectValue? -- set by OutpostBuilder (v130)
+		table.insert(turrets, { Model = m, Head = head, Muzzle = muzzle, Next = 0, Platform = platform and platform.Value })
 	end
 end
 

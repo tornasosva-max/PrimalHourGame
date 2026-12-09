@@ -1491,3 +1491,60 @@ mobile to lag." (the v128 open points)
   outline dropped the test from 14 to 8 FPS, the new one to 12 (Studio on this laptop runs slowly, so read
   it as a comparison only). Baked map displays swapped again (74 items + 2 cars). Place saved (version 258).
   Screenshots `screenshots/v129`.
+
+## v130 - Dino LOD on phones + the main base rebuilt twice as big in the voxel style
+Owner: "remodel the base because its full of different textures that dont belong in the game anymore so
+restyle the base in the voxel style please make it bigger allowing more space for the stand and everythinf
+... Make the base look really cool and bigger with the voxel style".
+- Dino LOD (client): new `Controllers/DinoLod`; `DinoClient` throttles far dinos in PreSimulation (fewer
+  animation / pose updates the further away they are). Started from `Main.client`.
+- Bigger base: `Config.World.Outpost` is now x -170..170, z 800..1060 (was ~210 x 200); `Base.Inner`
+  -164..164 x 806..1054. The gate stays at x 0, z 800 (BaseService, tutorial, roads, vehicle deploy point
+  unchanged). `WorldShape`: a flat pad x -215..215, z 725..1075 (height of Fernwood), the Outpost biome only
+  inside the walls + 6 (so the Fernwood roads still start at the gate). `Biomes.Outpost` centre (0,930)
+  radius 205. Other users of the old size moved: DinoService trapped-inside clamp (Base.Inner) and retreat
+  centre, admin teleport (0,30,900), HUD map marker (0,930), loading-screen shot, Time Gate landmark (0,942),
+  Hall of Elders spot (92,23,925), TutorialUI "inside the base" test (now Config.World.Outpost; the gate
+  target skips the panel on the wall walk), one Outpost field log moved to (-40,818).
+- Ground: `Voxel/Ground` keeps road paint off the base floor and has `Ground.RebuildChangedAsync(area?,
+  dryRun?)`: builds every chunk off-screen, compares a signature and swaps only changed chunks (10 changed
+  for the pad, ~50 s). Meadow-green Outpost palette.
+- `build/OutpostBuilder` rewritten in studded blocks (calm stone / wood / orange palette), ~6.6k parts, 43
+  lights (old base 3.6k parts, but concrete / metal textures). `build/OutpostDetail` deleted (dressing is in
+  the builder). Layout:
+  - Walls: running-bond stone courses on a dark plinth, cornice, merlons every 8, stepped buttresses,
+    lanterns under the walk; 4 corner towers (22 wide, 34 tall) + 2 side towers, slits, orange pennants.
+    Stairs up to the walk on both sides of the gatehouse and in both back corners.
+  - Gatehouse: two towers with a walk-through tunnel, "CHRONOS OUTPOST 7" board, wooden plank leaves with
+    iron bands, red beacons inside lantern cages, 3 lever panels (inside, outside, on the walk).
+  - Avenue (paved road with lawns, lamps, planters) -> round sandstone plaza with the spawn pad and the
+    broken Time Gate (pixel ring, flickering pixel-disc core, two pylons with glowing conduits).
+  - West front: ARMORY (Armory + Gear stands, Amber Cannon under glass, lockers). East front: GARAGE
+    (Garage stand, MudRunner + Ranger Jeep on turntables). West street: the market (Salvage Trader +
+    Crafting stalls with striped stepped awnings, MARKET arch). East street: Hall of Elders.
+  - South: COMMAND HQ, 120 x 56, two floors. Ground: Store, Contracts, Radio/Codes stands, the leaderboard
+    wall, mess tables. Balcony with stairs at both ends, upper floor: Map, Journal, Skills, Gene Lab. Stepped
+    orange roof, clock tower with a pixel clock and a turret on top.
+  - Free plots kept for new stands (`OutpostBuilder.PLOTS`, invisible markers in `Outpost.Plots`):
+    NorthWest (-160,816)-(-96,878), NorthEast (100,816)-(160,878), MarketNorth (-150,890)-(-80,914),
+    MarketSouth (-150,936)-(-80,960), East (110,892)-(160,958), SouthWest (-152,972)-(-92,1046),
+    SouthEast (92,972)-(152,1046).
+  - `OutpostBuilder.Rebuild()` redoes just the base in Edit (plus Polish). `OutpostBuilder.Terminal` kept for
+    the camps.
+- `build/Stands` voxel shell (plank deck, stone + plank back wall, wooden header with a cartoon sign board,
+  two hanging lanterns, studded counter, "OPEN!" chalkboard; one hidden spot light instead of three) and
+  `blockify()`: round parts become blocks, metal / wood / fabric become Plastic (studs on big level tops),
+  holograms see-through Neon, labels in FredokaOne. Showcased item models keep their look.
+- Hall of Elders (`MiningService.buildHall`) rebuilt blocky: stepped platform, coursed walls, four square
+  columns, purple stepped roof with a pixel crystal crest, purple banners with gold stars, stepped-flame
+  braziers. Same pedestal / trophy contract (Cave attribute, EldersTrophy tag).
+- Turret fix: each turret has an ObjectValue "Platform" (the walls / towers, or the HQ) and BaseService's
+  line-of-sight ray ignores it; before, the battlements hid every target near the walls.
+- World clean-up: 66 old trees / plants inside or on the new walls removed, 9 floating plants on the pad
+  lowered.
+- Checked (playtest): all 12 stands + trader present with prompts, gate opens/closes (leaves slide into the
+  towers, beacons blink), turrets kill compys and damage a Parasaurolophus inside the walls, leaderboard
+  wall renders, Hall of Elders builds (6 trophies), spawn on the plaza, no errors. Place saved (version 265).
+  Screenshots `screenshots/v130`.
+- Open points: indoor rooms are lit by lanterns only (fine in game, dim in Edit); the stands' item displays
+  (Armory/Gear) are still the part-heavy item models (~300 parts each).

@@ -144,8 +144,9 @@ Mining.Bloom = { Every = { 900, 1500 }, Duration = 240, Bonus = 1, Regrow = 0.25
 Mining.PetPouch = 15
 Mining.PetSniff = { Every = 25, Range = 140, MinRarity = 3 } -- Rare+ (Mining.Ores Rarity rank)
 
--- v116 Hall of Elders (outpost yard, between the Garage and the Time Gate)
-Mining.Hall = { Center = Vector3.new(78, 23, 893) }
+-- v116 Hall of Elders. v130: its own pavilion on the east side of the plaza, open side facing the
+-- plaza (-X); Center = the middle of its floor at yard level
+Mining.Hall = { Center = Vector3.new(92, 23, 925) }
 
 -- v115 Ore Pouch: mined ore goes in your pouch until you take it back to a Pickaxe Stand (just walk
 -- up to one). Level 1 is free; upgrade at the stand. AutoSell sells Ironstone + Jade when you deposit.

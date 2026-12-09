@@ -68,9 +68,11 @@ return {
 	},
 
 	-- Outpost layout reference: the fortress walls run along this rectangle (X, Z).
+	-- v130: twice as big (was -110..110 x 800..1000); the gate wall (Min.Y) stayed put, so the roads,
+	-- the dino gate routing and the tutorial targets outside the gate are unchanged.
 	Outpost = {
-		Min = Vector2.new(-110, 800),
-		Max = Vector2.new(110, 1000),
+		Min = Vector2.new(-170, 800),
+		Max = Vector2.new(170, 1060),
 	},
 
 	-- Main base (two-story fortress) ---------------------------------------------------------
@@ -79,7 +81,7 @@ return {
 		WallHeight = 24,
 		WallThickness = 6,
 		-- Inside the walls; dinos in here are "inside the base".
-		Inner = { Min = Vector2.new(-104, 806), Max = Vector2.new(104, 994) },
+		Inner = { Min = Vector2.new(-164, 806), Max = Vector2.new(164, 1054) },
 		Gate = {
 			X = 0, -- gate centre on the north wall (z = Outpost.Min.Y)
 			Width = 30,
