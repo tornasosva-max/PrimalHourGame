@@ -431,6 +431,7 @@ local function itemViewport(parent: Instance, id: string): ViewportFrame?
 	cam.CFrame = CFrame.lookAt(cf.Position + Vector3.new(-dist, dist * 0.22, -dist * 0.08), cf.Position)
 	cam.Parent = vp
 	vp.CurrentCamera = cam
+	require(script.Parent.ViewportInk).Add(vp, model) -- v128 cartoon outline
 	return vp
 end
 

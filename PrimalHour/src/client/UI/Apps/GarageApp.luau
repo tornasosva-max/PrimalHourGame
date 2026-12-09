@@ -29,7 +29,7 @@ end
 
 local function previewModel(id: string, paint: string?, stripe: string?): Model?
 	if id == "Wingsuit" then
-		return ShopKit.ItemModel("GrappleHook")
+		return ShopKit.ItemModel("Wingsuit") -- v128: the suit spread out (ItemModels)
 	end
 	return VehicleBuilder.Build(id, paint, stripe)
 end

@@ -1427,3 +1427,38 @@ Owner: "Yes, start the rest". All 26 other normal dinos are now cartoony box rig
   `tools/creatures/roster`, sync, then `require(game.ServerStorage.Build.Voxel.BoxDino).RigAll()`.
 - Open points: 70-130 parts per dino (the old MeshPart dinos had about 12), so watch performance with big
   herds; the Hollow Titan body is still on the slim side; themed variants keep the old look.
+
+## v128 - Every holdable, shop item and car restyled (blocky cartoon + black outlines)
+Owner: "restyle every holdable in the game (guns, utility, turrets, etc.) ... everything you can buy in the
+shops, including the cars ... cartoony black outline ... make the weapons look really nice and cool".
+- New `Shared/Modules/BlockKit`: shared pieces for the look. `Ink(model)` tags a model "Ink" for the black
+  outline; `Round` / `Drum` / `Knob` are "pixel round" bars, drums and balls (2-3 crossed boxes, no
+  cylinders or spheres); `Rarity` colours; `Shade(c, k)`.
+- `ItemModels` rewritten: all 30 weapons, 6 picks, 5 rods, gadgets and consumables are chunky toys made only
+  of boxes and wedges, flat SmoothPlastic colours (no PH_GunMetal), glowing bits in Neon, crystals in Glass.
+  Every weapon has its own idea (lava cracks on the Volcanic Repeater, a clock dial on the Chrono Rifle, a
+  glowing amber cage on the Amber Cannon, bone teeth on the Tyrant Cleaver, a sunstone sword...) and a small
+  glowing rarity gem on both sides (Config.Weapons Rarity). Same ids, Handle, Muzzle / Foregrip points, Hold
+  types and HoldOffsets, so poses and shots are unchanged. New `Wingsuit` model (garage preview, was the
+  grapple hook).
+- `DeployModels` (Auto-Turret, Shock Rod), `BackpackBuilder`, `ArmorModels` (wedge teeth and horns instead
+  of cone meshes) and `VehicleBuilder` restyled the same way, keeping every part / motor / seat name other
+  code uses. Cars: studs on painted tops, square lamps, pixel-round wheels with a gold hub cap (still
+  Motor6D "Wheel.." + Radius, so they spin and steer), brighter `Config.Vehicles.Paints` (same names).
+- Outline in the world: new client `Controllers/InkOutlines` took over DinoClient's dino outline. One
+  budget for outlined dinos and "Ink" models: it counts the game's other Highlights and gives the rest
+  (max 30) to the closest things, your own held item / backpack / vehicle first. Small things only get an
+  outline when close (pistol ~90 studs, truck 360).
+- Outline in 3D previews: new `UI/ViewportInk` puts 4 black copies, nudged 2 px, behind a ViewportFrame
+  (Highlights don't draw there). Used by ShopKit.Preview (shop cards, spins with it), the HUD hotbar and
+  BackpackUI.
+- Wingsuit fabric, the pose tools (shovel / fallback pick) and the grapple claw lost their textures too.
+- Baked map models swapped in place (77): outpost stands (armory, supplies, gear backpacks, crafting
+  dummy armour), the armory Amber Cannon, the garage display bike and jeep, cave pickaxe stands and fishing
+  rod racks. A full WorldBuilder rebuild would make the same models.
+- Checked: every item / deployable / car / backpack / armour builds without errors; playtest: rifles,
+  pistols and the spear sit right in the hands, held item + backpack get outlines, hotbar icons have the
+  outline, a Ranger Jeep deploys, rests on its tires and drives (wheels spin). Screenshots
+  `screenshots/v128`. Place saved (version 255).
+- Open points: boss / fishing / crystal guns are on the dark side in dim light; ViewportInk costs 4 extra
+  renders per preview (watch big shop grids on phones); fish models are unchanged (only outlined).

@@ -420,8 +420,7 @@ local function buildClaw(): Model
 		p.Size = size
 		p.CFrame = cf
 		p.Color = color
-		p.Material = Enum.Material.SmoothPlastic
-		p.MaterialVariant = "PH_GunMetal"
+		p.Material = Enum.Material.SmoothPlastic -- v128: flat cartoon colour (no gun-metal texture)
 		p.Anchored = true
 		p.CanCollide = false
 		p.CanQuery = false

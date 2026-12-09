@@ -1,38 +1,35 @@
--- DeployModels (v92): the deployed Auto-Turret and Shock Rod (FencePost) as real models, using
--- the map's own textures (DiamondPlate, CorrodedMetal, the painted Metal panels, PH_GunMetal).
+-- DeployModels (v92, blocky cartoon restyle v128): the deployed Auto-Turret and Shock Rod (FencePost).
 --
 -- Every model has an anchored "Root" part at ground level; all other parts are welded to it, so
 -- moving Root moves the whole model (used for the rise-out-of-the-ground deploy).
 -- The turret's head is a second anchored assembly ("HeadRoot") that the server turns to aim;
 -- it carries Muzzle attachments "MuzzleL" / "MuzzleR".
 -- The shock rod has an "Orb" part (top) with an "ArcTop" attachment where zaps start.
+-- Look: chunky boxes in flat cartoon colours, studs on the base plates, glowing bits in Neon, and the
+-- model is tagged for the black cartoon outline (BlockKit.Ink).
+
+local BlockKit = require(script.Parent.BlockKit)
 
 local DeployModels = {}
 
-local OLIVE = Color3.fromRGB(78, 86, 60)
-local DARK = Color3.fromRGB(38, 40, 40)
-local STEEL = Color3.fromRGB(150, 154, 160)
-local ORANGE = Color3.fromRGB(255, 122, 26)
-local YELLOW = Color3.fromRGB(240, 190, 40)
-local COPPER = Color3.fromRGB(190, 110, 60)
-local CERAMIC = Color3.fromRGB(235, 228, 210)
+local OLIVE = Color3.fromRGB(108, 138, 84)
+local OLIVED = Color3.fromRGB(78, 100, 62)
+local INK = Color3.fromRGB(28, 28, 36)
+local DARK = Color3.fromRGB(58, 62, 76)
+local STEEL = Color3.fromRGB(178, 186, 200)
+local ORANGE = Color3.fromRGB(255, 138, 36)
+local YELLOW = Color3.fromRGB(255, 204, 54)
+local COPPER = Color3.fromRGB(214, 124, 66)
+local CERAMIC = Color3.fromRGB(240, 234, 218)
+local PLATE = Color3.fromRGB(150, 156, 166)
 
--- material keys: "Gun" -> SmoothPlastic + PH_GunMetal, others are Enum.Material names
-local function makePart(parent: Instance, name: string, size: Vector3, cf: CFrame, color: Color3, mat: string?, shape: Enum.PartType?): BasePart
+local function makePart(parent: Instance, name: string, size: Vector3, cf: CFrame, color: Color3, mat: Enum.Material?): BasePart
 	local p = Instance.new("Part")
 	p.Name = name
 	p.Size = size
 	p.CFrame = cf
 	p.Color = color
-	if mat == "Gun" or mat == nil then
-		p.Material = Enum.Material.SmoothPlastic
-		p.MaterialVariant = "PH_GunMetal"
-	else
-		p.Material = (Enum.Material :: any)[mat]
-	end
-	if shape then
-		p.Shape = shape
-	end
+	p.Material = mat or Enum.Material.SmoothPlastic
 	p.Anchored = false
 	p.CanCollide = false
 	p.CanTouch = false
@@ -43,11 +40,20 @@ local function makePart(parent: Instance, name: string, size: Vector3, cf: CFram
 	return p
 end
 
--- cylinder along an axis from a to b
-local function rod(parent: Instance, name: string, a: Vector3, b: Vector3, diameter: number, color: Color3, mat: string?): BasePart
-	local len = (b - a).Magnitude
-	local p = makePart(parent, name, Vector3.new(len, diameter, diameter), CFrame.lookAt((a + b) / 2, b) * CFrame.Angles(0, math.rad(90), 0), color, mat, Enum.PartType.Cylinder)
-	return p
+-- a square bar from a to b
+local function bar(parent: Instance, name: string, a: Vector3, b: Vector3, w: number, color: Color3, mat: Enum.Material?): BasePart
+	return makePart(parent, name, Vector3.new(w, w, (b - a).Magnitude), CFrame.lookAt((a + b) / 2, b), color, mat)
+end
+
+-- pixel-round bar along the cf's Z axis
+local function round(parent: Instance, name: string, len: number, d: number, cf: CFrame, color: Color3, mat: Enum.Material?): BasePart
+	return BlockKit.Drum(function(size, c2, col, m)
+		return makePart(parent, name, size, c2, col, m)
+	end, len, d, cf, color, mat)
+end
+
+local function studTop(p: BasePart)
+	p.TopSurface = Enum.SurfaceType.Studs
 end
 
 local function weldAll(model: Instance, root: BasePart, except: { [BasePart]: boolean }?)
@@ -67,35 +73,40 @@ end
 function DeployModels.Turret(at: CFrame): Model
 	local model = Instance.new("Model")
 	model.Name = "AutoTurret"
-	local root = makePart(model, "Root", Vector3.new(3.2, 0.25, 3.2), at * CFrame.new(0, 0.125, 0), Color3.fromRGB(120, 124, 120), "DiamondPlate")
+	local root = makePart(model, "Root", Vector3.new(3.2, 0.3, 3.2), at * CFrame.new(0, 0.15, 0), PLATE)
+	studTop(root)
 	root.Anchored = true
 	root.CanCollide = true
 	model.PrimaryPart = root
 	local o = at
-	-- feet pads + tripod legs
+	-- hazard corners on the plate
+	for _, x in { -1, 1 } do
+		for _, z in { -1, 1 } do
+			makePart(model, "Hazard", Vector3.new(0.6, 0.32, 0.6), o * CFrame.new(x * 1.3, 0.16, z * 1.3), YELLOW)
+			makePart(model, "HazardBar", Vector3.new(0.84, 0.33, 0.14), o * CFrame.new(x * 1.3, 0.16, z * 1.3) * CFrame.Angles(0, math.rad(45 * x * z), 0), INK)
+		end
+	end
+	-- three chunky legs + feet
 	for k = 0, 2 do
 		local a = k * math.rad(120)
-		local foot = (o * CFrame.Angles(0, a, 0) * CFrame.new(0, 0.2, -1.9)).Position
-		makePart(model, "Foot", Vector3.new(0.7, 0.18, 0.7), CFrame.new(foot) * CFrame.Angles(0, a, 0), DARK, "Gun")
-		rod(model, "Leg", foot + Vector3.new(0, 0.1, 0), (o * CFrame.new(0, 2.1, 0)).Position, 0.24, OLIVE, "Gun")
-		-- knee brace
-		local mid = foot:Lerp((o * CFrame.new(0, 2.1, 0)).Position, 0.45)
-		rod(model, "Brace", mid, (o * CFrame.new(0, 0.9, 0)).Position, 0.12, DARK, "Gun")
+		local foot = (o * CFrame.Angles(0, a, 0) * CFrame.new(0, 0.42, -1.25)).Position
+		makePart(model, "Foot", Vector3.new(0.6, 0.24, 0.6), CFrame.new(foot) * CFrame.Angles(0, a, 0), DARK)
+		bar(model, "Leg", foot + Vector3.new(0, 0.1, 0), (o * CFrame.new(0, 1.9, 0)).Position, 0.28, OLIVE)
 	end
-	-- centre column + hub
-	makePart(model, "Column", Vector3.new(2.3, 0.5, 0.5), o * CFrame.new(0, 1.3, 0) * CFrame.Angles(0, 0, math.rad(90)), DARK, "Gun", Enum.PartType.Cylinder)
-	makePart(model, "Hub", Vector3.new(0.5, 1.2, 1.2), o * CFrame.new(0, 2.25, 0) * CFrame.Angles(0, 0, math.rad(90)), OLIVE, "Metal", Enum.PartType.Cylinder)
-	makePart(model, "HubRing", Vector3.new(0.12, 1.3, 1.3), o * CFrame.new(0, 2.52, 0) * CFrame.Angles(0, 0, math.rad(90)), ORANGE, "SmoothPlastic", Enum.PartType.Cylinder)
-	-- ammo can on the side with a belt feeding up
-	local can = makePart(model, "AmmoCan", Vector3.new(0.8, 0.75, 1.2), o * CFrame.new(1.05, 0.75, 0.35), OLIVE, "CorrodedMetal")
-	makePart(model, "AmmoLid", Vector3.new(0.84, 0.1, 1.24), can.CFrame * CFrame.new(0, 0.42, 0), DARK, "Gun")
-	makePart(model, "AmmoStripe", Vector3.new(0.82, 0.14, 0.2), can.CFrame * CFrame.new(0, 0.12, -0.55), YELLOW, "SmoothPlastic")
+	-- centre column, hub with an orange ring
+	makePart(model, "Column", Vector3.new(0.56, 2.2, 0.56), o * CFrame.new(0, 1.4, 0), DARK)
+	round(model, "Hub", 0.5, 1.2, o * CFrame.new(0, 2.3, 0) * CFrame.Angles(math.rad(90), 0, 0), OLIVE)
+	round(model, "HubRing", 0.14, 1.3, o * CFrame.new(0, 2.56, 0) * CFrame.Angles(math.rad(90), 0, 0), ORANGE)
+	-- ammo crate with a belt feeding up
+	local can = makePart(model, "AmmoCan", Vector3.new(0.8, 0.75, 1.1), o * CFrame.new(1.0, 0.68, 0.45), OLIVED)
+	makePart(model, "AmmoLid", Vector3.new(0.84, 0.12, 1.14), can.CFrame * CFrame.new(0, 0.42, 0), DARK)
+	makePart(model, "AmmoStripe", Vector3.new(0.82, 0.16, 0.2), can.CFrame * CFrame.new(0, 0.1, -0.5), YELLOW)
 	for i = 0, 4 do
-		makePart(model, "Round", Vector3.new(0.12, 0.34, 0.12), o * CFrame.new(0.75 - i * 0.12, 1.35 + i * 0.16, 0.35) * CFrame.Angles(0, 0, math.rad(40)), Color3.fromRGB(200, 160, 60), "SmoothPlastic")
+		makePart(model, "Round", Vector3.new(0.13, 0.32, 0.13), o * CFrame.new(0.74 - i * 0.12, 1.3 + i * 0.16, 0.45) * CFrame.Angles(0, 0, math.rad(40)), Color3.fromRGB(232, 186, 80))
 	end
-	-- battery pack with a status light
-	makePart(model, "Battery", Vector3.new(0.9, 0.6, 0.7), o * CFrame.new(-1.0, 0.55, 0.5), DARK, "Gun")
-	local status = makePart(model, "Status", Vector3.new(0.16, 0.16, 0.05), o * CFrame.new(-1.0, 0.65, 0.14), Color3.fromRGB(80, 255, 120), "Neon")
+	-- battery with a status light
+	makePart(model, "Battery", Vector3.new(0.9, 0.6, 0.7), o * CFrame.new(-1.0, 0.6, 0.5), DARK)
+	local status = makePart(model, "Status", Vector3.new(0.2, 0.2, 0.06), o * CFrame.new(-1.0, 0.68, 0.13), Color3.fromRGB(80, 255, 120), Enum.Material.Neon)
 	status.CastShadow = false
 	weldAll(model, root)
 
@@ -103,42 +114,44 @@ function DeployModels.Turret(at: CFrame): Model
 	local head = Instance.new("Model")
 	head.Name = "Head"
 	head.Parent = model
-	local hroot = makePart(head, "HeadRoot", Vector3.new(0.9, 0.3, 0.9), o * CFrame.new(0, 2.75, 0), DARK, "Gun")
+	local hroot = makePart(head, "HeadRoot", Vector3.new(0.9, 0.3, 0.9), o * CFrame.new(0, 2.78, 0), DARK)
 	hroot.Anchored = true
 	head.PrimaryPart = hroot
 	local h = hroot.CFrame
-	makePart(head, "Housing", Vector3.new(1.4, 0.95, 1.7), h * CFrame.new(0, 0.55, 0.1), OLIVE, "Metal")
-	makePart(head, "HousingTop", Vector3.new(1.2, 0.18, 1.4), h * CFrame.new(0, 1.1, 0.15), DARK, "Gun")
-	-- armour shield with a slit
-	makePart(head, "ShieldL", Vector3.new(0.75, 1.3, 0.12), h * CFrame.new(-0.55, 0.6, -0.85) * CFrame.Angles(0, math.rad(-12), 0), OLIVE, "DiamondPlate")
-	makePart(head, "ShieldR", Vector3.new(0.75, 1.3, 0.12), h * CFrame.new(0.55, 0.6, -0.85) * CFrame.Angles(0, math.rad(12), 0), OLIVE, "DiamondPlate")
-	makePart(head, "WarnL", Vector3.new(0.7, 0.12, 0.13), h * CFrame.new(-0.55, 1.15, -0.86) * CFrame.Angles(0, math.rad(-12), 0), ORANGE, "SmoothPlastic")
-	makePart(head, "WarnR", Vector3.new(0.7, 0.12, 0.13), h * CFrame.new(0.55, 1.15, -0.86) * CFrame.Angles(0, math.rad(12), 0), ORANGE, "SmoothPlastic")
-	-- twin barrels with cooling jackets
-	for _, x in { -0.22, 0.22 } do
-		makePart(head, "Barrel", Vector3.new(2.2, 0.16, 0.16), h * CFrame.new(x, 0.55, -1.7) * CFrame.Angles(0, math.rad(90), 0), DARK, "Gun", Enum.PartType.Cylinder)
-		makePart(head, "Jacket", Vector3.new(1.1, 0.3, 0.3), h * CFrame.new(x, 0.55, -1.25) * CFrame.Angles(0, math.rad(90), 0), Color3.fromRGB(70, 72, 74), "Gun", Enum.PartType.Cylinder)
-		for i = 0, 3 do
-			makePart(head, "Vent", Vector3.new(0.06, 0.34, 0.34), h * CFrame.new(x, 0.55, -0.85 - i * 0.25) * CFrame.Angles(0, math.rad(90), 0), DARK, "Gun", Enum.PartType.Cylinder)
-		end
-		makePart(head, "Brake", Vector3.new(0.25, 0.24, 0.24), h * CFrame.new(x, 0.55, -2.75) * CFrame.Angles(0, math.rad(90), 0), STEEL, "Gun", Enum.PartType.Cylinder)
-	end
-	-- sensor eye + antenna
-	local eye = makePart(head, "Eye", Vector3.new(0.34, 0.34, 0.34), h * CFrame.new(0, 1.05, -0.7), Color3.fromRGB(255, 50, 40), "Neon", Enum.PartType.Ball)
+	local housing = makePart(head, "Housing", Vector3.new(1.5, 1.0, 1.7), h * CFrame.new(0, 0.6, 0.1), OLIVE)
+	studTop(housing)
+	makePart(head, "HousingStripe", Vector3.new(1.54, 0.2, 1.74), h * CFrame.new(0, 0.34, 0.1), ORANGE)
+	makePart(head, "BackPack", Vector3.new(1.1, 0.7, 0.4), h * CFrame.new(0, 0.6, 1.1), OLIVED)
+	-- armour shield with a visor slot holding the big sensor eye
+	makePart(head, "Shield", Vector3.new(1.7, 1.2, 0.2), h * CFrame.new(0, 0.62, -0.84), OLIVED)
+	makePart(head, "Visor", Vector3.new(1.0, 0.34, 0.08), h * CFrame.new(0, 0.86, -0.96), INK)
+	local eye = makePart(head, "Eye", Vector3.new(0.42, 0.24, 0.1), h * CFrame.new(0, 0.86, -0.99), Color3.fromRGB(255, 50, 40), Enum.Material.Neon)
 	eye.CastShadow = false
 	local light = Instance.new("PointLight")
 	light.Color = Color3.fromRGB(255, 60, 40)
 	light.Range = 8
 	light.Brightness = 1.2
 	light.Parent = eye
-	makePart(head, "EyeHood", Vector3.new(0.5, 0.12, 0.45), h * CFrame.new(0, 1.24, -0.68), DARK, "Gun")
-	rod(head, "Antenna", (h * CFrame.new(0.5, 1.15, 0.6)).Position, (h * CFrame.new(0.55, 2.2, 0.7)).Position, 0.05, DARK, "Gun")
-	local tip = makePart(head, "AntennaTip", Vector3.new(0.14, 0.14, 0.14), h * CFrame.new(0.55, 2.22, 0.7), ORANGE, "Neon", Enum.PartType.Ball)
+	for _, x in { -0.7, 0.7 } do
+		makePart(head, "Warn", Vector3.new(0.24, 0.3, 0.22), h * CFrame.new(x, 1.16, -0.84), YELLOW)
+	end
+	-- twin square barrels with cooling fins and chunky muzzles
+	for _, x in { -0.3, 0.3 } do
+		makePart(head, "Barrel", Vector3.new(0.2, 0.2, 2.0), h * CFrame.new(x, 0.42, -1.8), INK)
+		for i = 0, 2 do
+			makePart(head, "Fin", Vector3.new(0.36, 0.36, 0.08), h * CFrame.new(x, 0.42, -1.2 - i * 0.24), DARK)
+		end
+		makePart(head, "Brake", Vector3.new(0.34, 0.34, 0.3), h * CFrame.new(x, 0.42, -2.75), STEEL)
+		makePart(head, "Bore", Vector3.new(0.14, 0.14, 0.04), h * CFrame.new(x, 0.42, -2.91), INK)
+	end
+	-- antenna with a glowing tip
+	makePart(head, "Antenna", Vector3.new(0.07, 1.0, 0.07), h * CFrame.new(0.55, 1.6, 0.7), INK)
+	local tip = makePart(head, "AntennaTip", Vector3.new(0.18, 0.18, 0.18), h * CFrame.new(0.55, 2.12, 0.7), ORANGE, Enum.Material.Neon)
 	tip.CastShadow = false
-	for _, x in { -0.22, 0.22 } do
+	for _, x in { -0.3, 0.3 } do
 		local m = Instance.new("Attachment")
 		m.Name = if x < 0 then "MuzzleL" else "MuzzleR"
-		m.Position = Vector3.new(x, 0.55, -2.9)
+		m.Position = Vector3.new(x, 0.42, -2.95)
 		m.Parent = hroot
 	end
 	weldAll(head, hroot)
@@ -148,6 +161,7 @@ function DeployModels.Turret(at: CFrame): Model
 		end
 	end
 	root.CanQuery = true -- so it blocks walking / can be seen by raycasts at its base only
+	BlockKit.Ink(model)
 	return model
 end
 
@@ -156,7 +170,8 @@ end
 function DeployModels.ShockRod(at: CFrame): Model
 	local model = Instance.new("Model")
 	model.Name = "ShockRod"
-	local root = makePart(model, "Root", Vector3.new(2.2, 0.25, 2.2), at * CFrame.new(0, 0.125, 0), Color3.fromRGB(120, 124, 120), "DiamondPlate")
+	local root = makePart(model, "Root", Vector3.new(2.2, 0.3, 2.2), at * CFrame.new(0, 0.15, 0), PLATE)
+	studTop(root)
 	root.Anchored = true
 	root.CanCollide = true
 	model.PrimaryPart = root
@@ -164,41 +179,46 @@ function DeployModels.ShockRod(at: CFrame): Model
 	-- bolts in the corners
 	for _, x in { -0.85, 0.85 } do
 		for _, z in { -0.85, 0.85 } do
-			makePart(model, "Bolt", Vector3.new(0.16, 0.2, 0.16), o * CFrame.new(x, 0.3, z), STEEL, "Gun", Enum.PartType.Cylinder).CFrame = o * CFrame.new(x, 0.3, z) * CFrame.Angles(0, 0, math.rad(90))
+			makePart(model, "Bolt", Vector3.new(0.22, 0.2, 0.22), o * CFrame.new(x, 0.38, z), STEEL)
 		end
 	end
 	-- capacitor box with a hazard stripe and a status light
-	local box = makePart(model, "Capacitor", Vector3.new(1.3, 0.9, 1.0), o * CFrame.new(0, 0.7, 0.2), OLIVE, "CorrodedMetal")
-	makePart(model, "Hazard", Vector3.new(1.32, 0.2, 1.02), box.CFrame * CFrame.new(0, 0.2, 0), YELLOW, "SmoothPlastic")
+	local box = makePart(model, "Capacitor", Vector3.new(1.3, 0.9, 1.0), o * CFrame.new(0, 0.75, 0.2), OLIVE)
+	studTop(box)
+	makePart(model, "Hazard", Vector3.new(1.34, 0.22, 1.04), box.CFrame * CFrame.new(0, 0.2, 0), YELLOW)
 	for i = 0, 2 do
-		makePart(model, "HazardBar", Vector3.new(0.12, 0.21, 1.03), box.CFrame * CFrame.new(-0.4 + i * 0.4, 0.2, 0) * CFrame.Angles(0, 0, math.rad(35)), DARK, "SmoothPlastic")
+		makePart(model, "HazardBar", Vector3.new(0.12, 0.23, 1.05), box.CFrame * CFrame.new(-0.4 + i * 0.4, 0.2, 0) * CFrame.Angles(0, 0, math.rad(35)), INK)
 	end
-	local led = makePart(model, "Status", Vector3.new(0.14, 0.14, 0.05), box.CFrame * CFrame.new(0.45, -0.2, -0.52), Color3.fromRGB(80, 220, 255), "Neon")
+	local led = makePart(model, "Status", Vector3.new(0.18, 0.18, 0.06), box.CFrame * CFrame.new(0.45, -0.2, -0.52), Color3.fromRGB(80, 224, 255), Enum.Material.Neon)
 	led.CastShadow = false
-	-- cables from the box up the pole
-	rod(model, "Cable", (box.CFrame * CFrame.new(-0.4, 0.45, -0.3)).Position, (o * CFrame.new(-0.18, 2.4, 0)).Position, 0.08, DARK, "Rubber")
+	-- cable from the box up the pole
+	bar(model, "Cable", (box.CFrame * CFrame.new(-0.4, 0.45, -0.3)).Position, (o * CFrame.new(-0.2, 2.4, 0)).Position, 0.1, INK)
 	-- the pole
-	rod(model, "Pole", (o * CFrame.new(0, 0.25, 0)).Position, (o * CFrame.new(0, 6.0, 0)).Position, 0.3, Color3.fromRGB(70, 72, 76), "Gun")
-	-- ceramic insulator stacks
+	makePart(model, "Pole", Vector3.new(0.32, 5.8, 0.32), o * CFrame.new(0, 3.15, 0), DARK)
+	-- ceramic insulator stacks (stepped)
 	for _, y in { 2.4, 3.6, 4.8 } do
 		for i = 0, 2 do
-			makePart(model, "Insulator", Vector3.new(0.12, 0.75 - i * 0.12, 0.75 - i * 0.12), o * CFrame.new(0, y + i * 0.16, 0) * CFrame.Angles(0, 0, math.rad(90)), CERAMIC, "SmoothPlastic", Enum.PartType.Cylinder)
+			makePart(model, "Insulator", Vector3.new(0.78 - i * 0.14, 0.14, 0.78 - i * 0.14), o * CFrame.new(0, y + i * 0.16, 0), CERAMIC)
 		end
 	end
 	-- copper coil near the top
 	for i = 0, 6 do
-		makePart(model, "Coil", Vector3.new(0.1, 0.62, 0.62), o * CFrame.new(0, 5.4 + i * 0.12, 0) * CFrame.Angles(0, 0, math.rad(90)), COPPER, "Metal", Enum.PartType.Cylinder)
+		makePart(model, "Coil", Vector3.new(0.62, 0.08, 0.62), o * CFrame.new(0, 5.4 + i * 0.12, 0) * CFrame.Angles(0, math.rad(i * 12), 0), COPPER)
 	end
 	-- prongs + the glowing orb
 	for k = 0, 3 do
 		local a = k * math.rad(90)
-		rod(model, "Prong", (o * CFrame.new(0, 6.1, 0)).Position, (o * CFrame.Angles(0, a, 0) * CFrame.new(0, 6.6, -0.55)).Position, 0.08, STEEL, "Gun")
+		bar(model, "Prong", (o * CFrame.new(0, 6.1, 0)).Position, (o * CFrame.Angles(0, a, 0) * CFrame.new(0, 6.6, -0.55)).Position, 0.1, STEEL)
 	end
-	local orb = makePart(model, "Orb", Vector3.new(0.75, 0.75, 0.75), o * CFrame.new(0, 6.45, 0), Color3.fromRGB(110, 220, 255), "Neon", Enum.PartType.Ball)
+	local orb = makePart(model, "Orb", Vector3.new(0.72, 0.72, 0.72), o * CFrame.new(0, 6.45, 0), Color3.fromRGB(110, 224, 255), Enum.Material.Neon)
 	orb.CastShadow = false
-	local glass = makePart(model, "OrbGlass", Vector3.new(1.05, 1.05, 1.05), orb.CFrame, Color3.fromRGB(180, 240, 255), "Glass", Enum.PartType.Ball)
-	glass.Transparency = 0.6
-	glass.CastShadow = false
+	-- blocky glass cage round the orb (pixel ball)
+	BlockKit.Knob(function(size, c2, col, m)
+		local g = makePart(model, "OrbGlass", size, c2, col, m)
+		g.Transparency = 0.65
+		g.CastShadow = false
+		return g
+	end, 1.05, orb.CFrame, Color3.fromRGB(180, 240, 255), Enum.Material.Glass)
 	local light = Instance.new("PointLight")
 	light.Name = "Glow"
 	light.Color = Color3.fromRGB(110, 220, 255)
@@ -229,6 +249,7 @@ function DeployModels.ShockRod(at: CFrame): Model
 			p.CanQuery = false
 		end
 	end
+	BlockKit.Ink(model)
 	return model
 end
 

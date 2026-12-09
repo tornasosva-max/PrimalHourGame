@@ -44,6 +44,14 @@ Where they differ, the newer instruction wins (noted below).
 - Workflow: ONE small test area first (a piece of one biome + one dino), screenshots, owner approves,
   then biome by biome. After the map, the owner reviews flaws; a separate prompt for guns etc. comes later.
 - The owner gave full permission to do the whole restyle without asking at each step.
+- 2026-12-09 (v128): GUNS, GADGETS, TURRETS, BACKPACKS, ARMOUR AND CARS DONE (owner: "restyle every
+  holdable ... everything you can buy in the shops, including the cars ... cartoony black outline ...
+  make the weapons look really nice and cool"). Look rules for items: boxes + wedges only, round things
+  pixel-round (`Shared/Modules/BlockKit` Round/Drum/Knob), flat SmoothPlastic colours, Neon only for glow,
+  Glass only for crystals, chunky toy proportions, one clear idea per weapon, a rarity gem on both sides,
+  bores as dark squares, studs on car tops. Every model calls `BlockKit.Ink` -> black outline
+  (`Controllers/InkOutlines` in the world, `UI/ViewportInk` in previews). Models baked into the map
+  (stands, displays) must be swapped when a builder changes (or rebuild the world).
 
 ## Reference videos (owner sent 2026-12-07; frames looked at, videos not in the repo)
 1. "Make Your Roblox Map Look 10x Better" TikTok (source of the style prompt): a plain classic-Roblox

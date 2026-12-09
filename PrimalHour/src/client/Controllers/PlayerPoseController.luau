@@ -349,16 +349,17 @@ end
 
 -- Props ---------------------------------------------------------------------------------------------
 
-local WOOD = Color3.fromRGB(120, 84, 52)
-local STEEL = Color3.fromRGB(150, 155, 160)
+-- v128 blocky cartoon look: flat colours, no wood/metal textures (the material argument is ignored)
+local WOOD = Color3.fromRGB(196, 124, 66)
+local STEEL = Color3.fromRGB(178, 186, 200)
 
-local function prop(model: Model, name: string, size: Vector3, cf: CFrame, color: Color3, material: Enum.Material): BasePart
+local function prop(model: Model, name: string, size: Vector3, cf: CFrame, color: Color3, _material: Enum.Material): BasePart
 	local p = Instance.new("Part")
 	p.Name = name
 	p.Size = size
 	p.CFrame = cf
 	p.Color = color
-	p.Material = material
+	p.Material = Enum.Material.SmoothPlastic
 	p.CanCollide = false
 	p.CanQuery = false
 	p.CanTouch = false
@@ -419,6 +420,7 @@ local function buildTool(kind: string): Model
 			w.Parent = p
 		end
 	end
+	require(ReplicatedStorage.Shared.Modules.BlockKit).Ink(m) -- v128 black cartoon outline
 	return m
 end
 
@@ -729,7 +731,7 @@ local function triangle(parent: Model, base: BasePart, corner: Vector3, dirA: Ve
 	w.Name = "Wing"
 	w.Size = Vector3.new(0.08, a, b)
 	w.Color = color
-	w.Material = Enum.Material.Fabric
+	w.Material = Enum.Material.SmoothPlastic -- v128 flat cartoon colour
 	w.CanCollide = false
 	w.CanQuery = false
 	w.CanTouch = false
@@ -838,6 +840,7 @@ local function buildWings(character: Model): Model?
 		wind:Destroy()
 	end)
 	m.Parent = character
+	require(ReplicatedStorage.Shared.Modules.BlockKit).Ink(m) -- v128 black cartoon outline
 	return m
 end
 

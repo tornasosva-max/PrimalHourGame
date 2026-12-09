@@ -73,15 +73,16 @@ return {
 			{ Id = "SodaSprings", Pos = Vector2.new(424, 219), Radius = 10, Dir = 300 }, -- Candy Land soda fountain
 		},
 	},
+	-- v128: brighter cartoon tones for the blocky restyle (same names, so saved paints still work)
 	Paints = {
-		Olive = Color3.fromRGB(78, 86, 62),
-		Sand = Color3.fromRGB(196, 170, 120),
-		Rust = Color3.fromRGB(150, 70, 40),
-		Arctic = Color3.fromRGB(220, 225, 228),
-		Midnight = Color3.fromRGB(30, 34, 44),
-		Safety = Color3.fromRGB(255, 122, 26),
-		Jungle = Color3.fromRGB(50, 100, 50),
-		Crimson = Color3.fromRGB(150, 25, 35),
+		Olive = Color3.fromRGB(96, 122, 70),
+		Sand = Color3.fromRGB(228, 196, 132),
+		Rust = Color3.fromRGB(206, 98, 54),
+		Arctic = Color3.fromRGB(236, 240, 246),
+		Midnight = Color3.fromRGB(48, 56, 82),
+		Safety = Color3.fromRGB(255, 140, 36),
+		Jungle = Color3.fromRGB(72, 152, 76),
+		Crimson = Color3.fromRGB(212, 50, 62),
 	},
 	Stripes = { "None", "Racing", "Hazard", "Chronos" },
 	FlipDamageThreshold = 12, -- dinos this size or bigger can flip vehicles

@@ -1347,56 +1347,8 @@ local function updateCapture(dt: number)
 	end
 end
 
--- Cartoon outlines (v126) ---------------------------------------------------------------------------------------
--- Dinos whose model has the Outline attribute (box-rig dinos, Voxel/BoxDino) get a black silhouette outline:
--- a Highlight with no fill. Roblox draws at most 31 Highlights at once and the game also uses them (abilities,
--- Eagle Eye, night-boss glow, mining), so only the nearest OUTLINE_MAX outlined dinos in range get one.
-local OUTLINE_MAX = 12
-local OUTLINE_RANGE = 360
-local outlines: { [Model]: Highlight } = {}
-
-local function updateOutlines()
-	local cam = workspace.CurrentCamera
-	if not cam then
-		return
-	end
-	local camPos = cam.CFrame.Position
-	local near = {}
-	for model, a in anims do
-		if model.Parent and a.Root.Parent and model:GetAttribute("Outline") then
-			local d = (a.Root.Position - camPos).Magnitude
-			if d < OUTLINE_RANGE then
-				table.insert(near, { Model = model, Dist = d })
-			end
-		end
-	end
-	table.sort(near, function(x, y)
-		return x.Dist < y.Dist
-	end)
-	local keep = {}
-	for i = 1, math.min(#near, OUTLINE_MAX) do
-		keep[near[i].Model] = true
-	end
-	for model, h in outlines do
-		if not keep[model] or h.Parent ~= cam then
-			h:Destroy()
-			outlines[model] = nil
-		end
-	end
-	for model in keep do
-		if not outlines[model] then
-			local h = Instance.new("Highlight")
-			h.Name = "CartoonOutline"
-			h.FillTransparency = 1
-			h.OutlineColor = Color3.new(0, 0, 0)
-			h.OutlineTransparency = 0
-			h.DepthMode = Enum.HighlightDepthMode.Occluded
-			h.Adornee = model
-			h.Parent = cam
-			outlines[model] = h
-		end
-	end
-end
+-- Cartoon outlines: dinos with the Outline attribute are outlined by Controllers.InkOutlines (v128), which
+-- shares the Highlight budget with outlined items, turrets and vehicles.
 
 -- Photo ------------------------------------------------------------------------------------------------------
 
@@ -1459,16 +1411,6 @@ function DinoClient.Init()
 	end)
 
 	Net.Get("ItemFx").OnClientEvent:Connect(onItemFx)
-
-	task.spawn(function()
-		while true do
-			local ok, err = pcall(updateOutlines)
-			if not ok then
-				warn("[DinoClient] outlines", err)
-			end
-			task.wait(0.4)
-		end
-	end)
 
 	buildCaptureGui()
 	RunService.RenderStepped:Connect(updateCapture)

@@ -21,7 +21,10 @@ local ShopKit = {}
 -- Set by the Store (Phase 10): fn(missing: { Credits = n }, retry: () -> ())
 ShopKit.OnMissing = nil :: ((any, () -> ()) -> ())?
 
+local ViewportInk = require(UI.ViewportInk)
+
 local spinning: { [ViewportFrame]: Model } = {}
+local inkCopies: { [ViewportFrame]: { Model } } = {} -- v128: black outline copies that spin with the preview
 
 -- 3D preview of any model in a ViewportFrame that slowly rotates.
 function ShopKit.Preview(parent: Instance, model: Model?, zoom: number?): ViewportFrame
@@ -43,8 +46,10 @@ function ShopKit.Preview(parent: Instance, model: Model?, zoom: number?): Viewpo
 		cam.Parent = vp
 		vp.CurrentCamera = cam
 		spinning[vp] = model
+		inkCopies[vp] = ViewportInk.Add(vp, model)
 		vp.Destroying:Connect(function()
 			spinning[vp] = nil
+			inkCopies[vp] = nil
 		end)
 	end
 	return vp
@@ -208,6 +213,10 @@ function ShopKit.Init()
 		for vp, model in spinning do
 			if vp.Visible and vp.Parent then
 				model:PivotTo(model:GetPivot() * CFrame.Angles(0, dt * 0.6, 0))
+				local copies = inkCopies[vp]
+				if copies then
+					ViewportInk.Sync(model, copies)
+				end
 			end
 		end
 	end)

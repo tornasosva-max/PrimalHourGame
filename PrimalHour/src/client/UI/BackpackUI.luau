@@ -187,6 +187,7 @@ local function render(parent: Instance, id: string, size: number, color: Color3)
 	cam.CFrame = CFrame.lookAt(cf.Position + Vector3.new(-dist, dist * 0.22, -dist * 0.08), cf.Position)
 	cam.Parent = vp
 	vp.CurrentCamera = cam
+	require(script.Parent.ViewportInk).Add(vp, model) -- v128 cartoon outline
 end
 
 local function txt(parent: Instance, text: string, size: number, props: { [string]: any }?): TextLabel
