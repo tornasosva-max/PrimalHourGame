@@ -1402,3 +1402,28 @@ Owner asked for the cartoony black outline many games have.
   Ashborn would have needed ~50, far over the 31 limit).
 - Checked in a playtest: the outline appears on the spawned Ashborn. Screenshots `screenshots/v126`.
   Place saved (version 246).
+## v127 - Whole dino roster restyled as box rigs
+Owner: "Yes, start the rest". All 26 other normal dinos are now cartoony box rigs like the Ashborn.
+- `tools/creatures/roster/dino_kit.py`: one shared generator for the skill's studlib. It builds a dino from
+  its DinoBuilder form (Biped / Quad / Croc / Flyer / Sauropod, in units of Size) plus the species' traits
+  (tube crest, dome, double crest, sail, frill, horns, plates + tail club, crystals, shards, feathers, big
+  claws, glow eyes / lure / cracks, stripes, bumps) and a few colours (main, belly, accent, stripes, crest,
+  horns, beak, iris, glow). Same look rules as the Ashborn: real neck, head x1.2, one big eye per side.
+- `tools/creatures/roster/species.py`: the 26 specs (form, size, colours, traits, optional head_scale, hf,
+  teeth, lite). `dino_box.py` is the creature file studlib runs (env `PH_DINO` picks the species).
+- `tools/creatures/roster/build_roster.ps1 [names]`: builds them in headless Blender (4 at a time, about
+  2 minutes for all) and copies each `<Name>Data.luau` to `src/build/Voxel/BoxRigs/<Name>.luau`.
+- `Voxel/BoxDino`: quad legs (LegFL/FR/BL/BR) and wings (WingL/R); bone parents come from the data (a
+  carrier joins its nearest animated ancestor); crest and horn boxes go to the Crest zone; iris and glowing
+  eye boxes are named `Eye` (cave eye glow); one soft PointLight for glow lures and crystals; the anti
+  z-fight growth now scales with model size. `BoxDino.RigAll()` rigs every BoxRigs module.
+- Themed variants (Candy_/Ice_/Pirate_/Toy_ templates) are untouched: fantasy biomes still dress their
+  dinos as before.
+- Checked: 27 box templates in DinoModels (68-131 boxes each). In a playtest Triceratops, Ankylosaurus,
+  Deinosuchus, Pteranodon, Spinosaurus, Parasaurolophus, Hollow Titan, raptors and Compsognathus spawned as
+  box rigs, their motors animate (quad legs, croc, wings) and the outline shows. Screenshots
+  `screenshots/v127` (1-8 all at one size to compare shapes, 9 at real size). Place saved (version 252).
+- Rebuild one dino: edit `species.py` / `dino_kit.py`, run `.\build_roster.ps1 <Name>` in
+  `tools/creatures/roster`, sync, then `require(game.ServerStorage.Build.Voxel.BoxDino).RigAll()`.
+- Open points: 70-130 parts per dino (the old MeshPart dinos had about 12), so watch performance with big
+  herds; the Hollow Titan body is still on the slim side; themed variants keep the old look.

@@ -14,27 +14,42 @@ local Dinos = require(ReplicatedStorage.Shared.Config.Dinos)
 
 local BoxDino = {}
 
--- skill bone -> game piece (carrier part), its parent piece, motor name (nil = welded) and hit zone
+-- skill bone -> game piece (carrier part), motor name (nil = welded) and hit zone. The parent piece is the piece
+-- of the bone's parent in the data (body / root -> Pelvis, like the procedural build), so a croc's head hangs
+-- straight off the Pelvis on a "Head" motor and a dino with a neck gets Pelvis -> NeckPart -> Skull.
+-- v126: quad legs (LegFL/FR/BL/BR) and flyer wings (WingL/WingR) for the whole roster (tools/creatures/roster).
 local MAP = {
-	body = { Piece = "Body", Parent = "Pelvis", Zone = "Body" },
-	neck = { Piece = "NeckPart", Parent = "Pelvis", Motor = "Neck", Zone = "Body" },
-	head = { Piece = "Skull", Parent = "NeckPart", Motor = "Head", Zone = "Head" },
-	jaw = { Piece = "Jaw", Parent = "Skull", Motor = "Jaw", Zone = "Head" },
-	tail1 = { Piece = "Tail1", Parent = "Pelvis", Motor = "Tail1", Zone = "Tail" },
-	tail2 = { Piece = "Tail2", Parent = "Tail1", Motor = "Tail2", Zone = "Tail" },
-	tail3 = { Piece = "Tail3", Parent = "Tail2", Motor = "Tail3", Zone = "Tail" },
-	["leg.L"] = { Piece = "LegL", Parent = "Pelvis", Motor = "LegL", Zone = "Body" },
-	["leg.R"] = { Piece = "LegR", Parent = "Pelvis", Motor = "LegR", Zone = "Body" },
-	["arm.L"] = { Piece = "ArmL", Parent = "Pelvis", Motor = "ArmL", Zone = "Body" },
-	["arm.R"] = { Piece = "ArmR", Parent = "Pelvis", Motor = "ArmR", Zone = "Body" },
+	body = { Piece = "Body", Zone = "Body" },
+	neck = { Piece = "NeckPart", Motor = "Neck", Zone = "Body" },
+	head = { Piece = "Skull", Motor = "Head", Zone = "Head" },
+	jaw = { Piece = "Jaw", Motor = "Jaw", Zone = "Head" },
+	tail1 = { Piece = "Tail1", Motor = "Tail1", Zone = "Tail" },
+	tail2 = { Piece = "Tail2", Motor = "Tail2", Zone = "Tail" },
+	tail3 = { Piece = "Tail3", Motor = "Tail3", Zone = "Tail" },
+	["leg.L"] = { Piece = "LegL", Motor = "LegL", Zone = "Body" },
+	["leg.R"] = { Piece = "LegR", Motor = "LegR", Zone = "Body" },
+	["arm.L"] = { Piece = "ArmL", Motor = "ArmL", Zone = "Body" },
+	["arm.R"] = { Piece = "ArmR", Motor = "ArmR", Zone = "Body" },
+	["leg.FL"] = { Piece = "LegFL", Motor = "LegFL", Zone = "Body" },
+	["leg.FR"] = { Piece = "LegFR", Motor = "LegFR", Zone = "Body" },
+	["leg.BL"] = { Piece = "LegBL", Motor = "LegBL", Zone = "Body" },
+	["leg.BR"] = { Piece = "LegBR", Motor = "LegBR", Zone = "Body" },
+	["wing.L"] = { Piece = "WingLPart", Motor = "WingL", Zone = "Body" },
+	["wing.R"] = { Piece = "WingRPart", Motor = "WingR", Zone = "Body" },
 }
--- colour keys that change the zone: lava belly = Belly weak point, horns = Crest
-local KEY_ZONE = { BE = "Belly", BL = "Belly", HO = "Crest", HT = "Crest" }
+-- colour keys that change the zone: light belly = Belly weak point; horns, crests, frills, domes, sails = Crest
+local KEY_ZONE = { BE = "Belly", BL = "Belly", HO = "Crest", HT = "Crest", CR = "Crest", CS = "Crest" }
 local NO_STUD = { EY = true, IR = true, WH = true, SH = true, PU = true, TE = true, CL = true, MO = true }
+-- part names other code looks for (ElderFx / cave eye glow find "Eye")
+local KEY_NAME = { IR = "Eye", GE = "Eye" }
+-- glow keys that also cast light, once per model: the lure (like the procedural GlowLure) and back crystals
+-- (soft: a strong light tints every dino and the ground round it in daylight)
+local KEY_LIGHT = { GU = { Range = 16, Brightness = 0.9 }, GC = { Range = 12, Brightness = 0.6 } }
 local STUD_FACES = { "TopSurface", "BottomSurface", "FrontSurface", "BackSurface", "LeftSurface", "RightSurface" }
 -- later boxes grow a hair (like the skill's Blender preview) so boxes that repaint a slice of an earlier one
--- (lava stripes, belly plates) win the shared faces instead of z-fighting
-local GROW0, GROW_STEP = 0.004, 0.0016
+-- (lava stripes, belly plates) win the shared faces instead of z-fighting. In metres (x the rig's Scale = studs
+-- per metre), so a 1.5-stud-per-metre Compsognathus doesn't swell like a 60-stud-per-metre Hollow Titan.
+local GROW0, GROW_STEP = 0.0003, 0.00008
 
 local function invisible(name: string, cf: CFrame, size: Vector3, parent: Instance): Part
 	local p = Instance.new("Part")
@@ -77,8 +92,21 @@ function BoxDino.Rig(species: string): { [string]: any }
 	folder.Parent = ReplicatedStorage
 
 	local heads: { [string]: Vector3 } = {}
+	local parentOf: { [string]: string? } = {}
 	for _, b in data.Bones do
 		heads[b[1]] = b[3]
+		parentOf[b[1]] = b[2]
+	end
+	-- the piece a bone hangs from: its nearest mapped ancestor's piece; body (welded) and root count as the Pelvis
+	local function parentPiece(bone: string): string
+		local p = parentOf[bone]
+		while p and not (MAP[p] and MAP[p].Motor) do
+			if p == "body" or p == "root" then
+				return "Pelvis"
+			end
+			p = parentOf[p]
+		end
+		return if p then MAP[p].Piece else "Pelvis"
 	end
 	-- root space: origin at the body bone (body centre), ground at y = -HipHeight
 	local origin = heads.body or Vector3.zero
@@ -128,7 +156,7 @@ function BoxDino.Rig(species: string): { [string]: any }
 	end
 	for bone, m in MAP do
 		local p1 = pieces[m.Piece]
-		local p0 = pieces[m.Parent]
+		local p0 = pieces[if m.Motor then parentPiece(bone) else "Pelvis"]
 		if p1 and p0 and heads[bone] then
 			if m.Motor then
 				motor(m.Motor, p0, p1, CFrame.new(pivots[m.Piece]))
@@ -156,6 +184,8 @@ function BoxDino.Rig(species: string): { [string]: any }
 
 	local report = { boxes = 0, unmapped = {} }
 	local glow = data.Glow or {}
+	local grow = data.Scale or 15
+	local lit: { [string]: boolean } = {}
 	for i, bx in data.Boxes do
 		local bone, k, size, pos, xv, yv, zv = bx[1], bx[2], bx[3], bx[4], bx[5], bx[6], bx[7]
 		local m = MAP[bone] or MAP.body
@@ -168,8 +198,8 @@ function BoxDino.Rig(species: string): { [string]: any }
 		if shape == "Cyl" then
 			(p :: Part).Shape = Enum.PartType.Cylinder
 		end
-		p.Name = k
-		local g = GROW0 + GROW_STEP * i
+		p.Name = KEY_NAME[k] or k
+		local g = (GROW0 + GROW_STEP * i) * grow
 		p.Size = size + Vector3.new(g, g, g)
 		p.CFrame = CFrame.fromMatrix(pos - origin, xv, yv, zv)
 		p.Color = Color3.fromHex(data.Colors[k])
@@ -193,6 +223,16 @@ function BoxDino.Rig(species: string): { [string]: any }
 		p:SetAttribute("Zone", zone)
 		p.Parent = skin(zone)
 		weld(carrier, p)
+		local li = KEY_LIGHT[k]
+		if li and not lit[k] then
+			lit[k] = true
+			local l = Instance.new("PointLight")
+			l.Color = p.Color
+			l.Range = li.Range
+			l.Brightness = li.Brightness
+			l.Shadows = false
+			l.Parent = p
+		end
 		report.boxes += 1
 	end
 
@@ -210,6 +250,17 @@ function BoxDino.Rig(species: string): { [string]: any }
 	model.Parent = folder
 	report.hip = hip
 	return report
+end
+
+-- every species with a box rig in BoxRigs (v126: the whole roster)
+function BoxDino.RigAll(): { [string]: number }
+	local out = {}
+	for _, m in script.Parent.BoxRigs:GetChildren() do
+		if m:IsA("ModuleScript") and Dinos.List[m.Name] then
+			out[m.Name] = BoxDino.Rig(m.Name).boxes
+		end
+	end
+	return out
 end
 
 return BoxDino

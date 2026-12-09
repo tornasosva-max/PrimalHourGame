@@ -123,6 +123,12 @@ Players said the game is too realistic/complex for the Roblox audience. New targ
     not used yet: DinoClient's procedural animator drives the Motor6Ds.
   - Owner wants the cartoony BLACK OUTLINE on dinos (v126): model attribute `Outline` -> DinoClient adds a
     black, fill-less Highlight (nearest 12 only, Roblox draws max 31 Highlights). BoxDino sets it.
+  - Whole roster done the same way (v127, owner: "Yes, start the rest"): `tools/creatures/roster`
+    (`dino_kit.py` generator per DinoBuilder form + traits, `species.py` specs, `build_roster.ps1`).
+    Lessons from the review rounds: glowing eyes = a smaller socket with 2 crossed glow boxes (a wide glow
+    bar reads as a visor); crests and frills must lean back and be thick (thin ones read as sticks / fins);
+    big dark dinos need lighter hides and bright stripes; quad legs stay chunky; glow lights stay soft
+    (Range 16, Brightness 0.9) or a whole herd turns the colour of the glow.
 
 ### Blender -> Roblox pipeline
 - Blender is connected through the Blender MCP connector (see the owner's PC notes).
