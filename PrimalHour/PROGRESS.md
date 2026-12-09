@@ -1332,3 +1332,13 @@ bone, <= 20k tris each). Its rules differ from ours in one place: it uses the de
 stud as a texture (never modelled studs). Needs Blender 4.2+ (5.3 here) and `py` with Pillow +
 numpy (numpy installed on this PC; on another PC run `py -m pip install --user numpy pillow`).
 Tested: the duck example builds, renders and exports cleanly.
+## Creature skill test - Ashborn Carnotaurus (not in the game yet)
+First creature built with the LihFolk skill, as a test for the owner: `tools/creatures/ashborn_carnotaurus`
+(`ashborn_carnotaurus_brick.py` = the skill's tyrant_rex example run through `patch_from_rex.py`).
+Charcoal ash hide with a mirrored Voronoi network of SOLID lava cracks, pale ash belly, short deep skull,
+obsidian bull horns with hot tips, yellow-hot eyes in dark sockets, glowing molten throat (fire charge),
+tiny arms, low obsidian back scutes. Brick pipeline, 112k bricks, 16 colours, rigged (20 bones, 22
+pieces, max 6k tris each, RIG_OK). 3 rounds: thinner cracks, horns out sideways, eyes not lava-coloured,
+subtle glow (strong glow tinted the head). Sheet + posed rig in `screenshots/creature_test`.
+Open point: at the skill's native scale (1 brick = 2.5 studs) it is ~200 studs tall / 460 long; the game's
+Ashborn is Size 15, so scaling it down shrinks the studs too. Real creatures should be built at game scale.

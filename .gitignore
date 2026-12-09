@@ -15,3 +15,6 @@ desktop.ini
 
 # Claude Code local-only settings
 .claude/settings.local.json
+
+# Creature skill build output (renders, .blend, .glb) - rebuilt from the *_brick.py scripts
+PrimalHour/tools/creatures/**/out_*/
