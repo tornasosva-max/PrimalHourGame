@@ -203,9 +203,7 @@ local function borderInfo(x: number, z: number): (number, string, string)
 	return (sb - sa) / g, a, b
 end
 
-local function channelHalfWidth(x: number, z: number): number
-	return 10 + noise(x, z, 60, 40) * 3
-end
+local channelHalfWidth: (number, number) -> number -- (defined below CAVE_MOUTHS)
 
 -- Build-time helper (bridges): distance to the nearest biome border and the two biomes it divides.
 function WorldShape.BorderAt(x: number, z: number): (number, string, string)
@@ -238,6 +236,20 @@ local function getCaveFrames()
 	return caveFrames :: any
 end
 WorldShape.CaveMouths = CAVE_MOUTHS
+
+-- v123: the border channels are WIDE - every biome is an island, with 50-70 studs of open water
+-- to the next one (the bridges over them are big set pieces). They only narrow right by a cave
+-- mouth, so every mine entrance stays on dry land.
+function channelHalfWidth(x: number, z: number): number
+	local w = 30 + noise(x, z, 60, 40) * 6
+	for _, c in CAVE_MOUTHS do
+		local d = (Vector2.new(x, z) - c[1]).Magnitude
+		if d < 170 then
+			w = math.min(w, 10 + (w - 10) * smoothstep(70, 170, d))
+		end
+	end
+	return w
+end
 
 -- How many wall terraces stand on this cell (0 = valley floor).
 -- The terraces are decided on a 16-stud grid (big chunky blocks, far fewer parts); the secret pass,

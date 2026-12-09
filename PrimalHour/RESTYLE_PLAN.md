@@ -19,6 +19,13 @@ Where they differ, the newer instruction wins (noted below).
   camps all blocks, landmarks fixed), themed cave entrances lined with biome blocks, cave interiors in
   themed colours (still smooth terrain), 18 themed dino models + animations (Gummy / Toy / Woolly).
   Screenshots in `screenshots/v122`. WAITING for the owner's confirmation before moving on.
+- 2026-12-08 (v123): MAP FEEDBACK ROUND (owner liked the map, asked for changes): wide water between
+  the biomes, 22-stud bridges with a GIANT themed gateway at each end (biome name boards), a car road
+  network linking every camp to every bridge, procedural block trees (every tree different, varied
+  heights, groves + clearings, road corridors), thick coloured air in every biome (Magma was the model),
+  an Ice Age blizzard, themed geysers per biome and 60 effect spots (spore pods, leaping fish, sprinkle
+  cupcakes, confetti cannons, frost vents, lava spouts). Owner's NEXT: the Outpost base restyle (it
+  "doesn't fit the map at all"), only once the owner calls the map perfect.
 - Next, one at a time: Riverbend -> Magma -> Fracture -> Outpost remodel (bigger, keep every stand) ->
   blocky caves (the cave mazes are still smooth terrain inside) -> dinos + goofy night bosses.
 - Part budget learned the hard way: decide shapes and colour patches on 8/16-stud grids (4-stud noise

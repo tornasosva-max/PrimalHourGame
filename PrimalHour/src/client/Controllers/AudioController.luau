@@ -134,6 +134,11 @@ function AudioController.SetRain(on: boolean)
 	setAmbience("Rain", on)
 end
 
+-- v123: the howling wind of the Ice Age blizzard
+function AudioController.SetWind(on: boolean)
+	setAmbience("Wind", on)
+end
+
 function AudioController.GetMasterGroup(): SoundGroup
 	return masterGroup
 end
@@ -186,7 +191,7 @@ function AudioController.Init()
 	local surfaceGroup = Instance.new("SoundGroup")
 	surfaceGroup.Name = "PH_Surface"
 	surfaceGroup.Parent = ambienceGroup
-	for name, id in { Birdsong = Audio.Ambience.Birdsong, NightInsects = Audio.Ambience.NightInsects, Rain = Audio.Ambience.Rain } do
+	for name, id in { Birdsong = Audio.Ambience.Birdsong, NightInsects = Audio.Ambience.NightInsects, Rain = Audio.Ambience.Rain, Wind = Audio.Ambience.Wind } do
 		local sound = makeSound(id, SoundService, true, 0, surfaceGroup)
 		if sound then
 			sound:Play()

@@ -18,6 +18,7 @@ local Vehicles = require(Shared.Config.Vehicles)
 local SkyCourse = require(Shared.Modules.SkyCourse)
 local Net = require(Shared.Modules.Net)
 local VfxTextures = require(Shared.Config.VfxTextures)
+local WorldShape = require(Shared.Modules.WorldShape)
 
 local Services = ServerScriptService.Server.Services
 local RewardService = require(Services.RewardService)
@@ -61,14 +62,124 @@ local function emitter(parent: Instance, name: string, props: { [string]: any })
 	return e
 end
 
--- A geyser: a ring of dark rocks on a pale mineral crust with an orange rim, and a glowing pool in
--- the middle. The pool, light and particles are animated by every client (GeyserController) from
--- the shared cycle (SkyCourse.GeyserPhase), so it looks the same for everyone without any network.
+-- v123: every eruption is themed to the biome it stands in (the launch, lift and timing are the same
+-- everywhere). The pool colours ride on the marker (attributes Deep / Hot / Peak) for GeyserController.
+--   Fernwood   SPORE BLOOM    a ring of giant petals; a green spore burst and drifting leaves
+--   Riverbend  WATER SPOUT    river stones and reeds; the classic white water jet
+--   Candy      SODA FOUNTAIN  pastel candy blocks; fizzy pink foam and bubbles
+--   Toy        TOY LAUNCHER   stacked toy blocks round a spring pad; a confetti blast
+--   Ice Age    FROST GEYSER   ice shards; a column of snow and glittering ice
+--   Magma      LAVA VENT      basalt with glowing cracks; a fire fountain, embers and black smoke
+local function RGB(r: number, g: number, b: number): Color3
+	return Color3.fromRGB(r, g, b)
+end
+
+local THEMES = {
+	Fernwood = {
+		Title = "SPORE BLOOM", Sub = "Stand in it when it BURSTS to fly!", TitleColor = RGB(180, 255, 140),
+		Pad = { RGB(98, 150, 64), RGB(88, 138, 58), RGB(112, 84, 58) },
+		Rim = { RGB(236, 84, 76), RGB(248, 150, 60), RGB(240, 120, 150) }, RimH = { 5, 7.5 }, RimW = 0.5, Tilt = 0.5,
+		Crust = RGB(112, 84, 58), Ring = RGB(150, 210, 90),
+		Deep = RGB(60, 140, 60), Hot = RGB(190, 255, 120), Peak = RGB(250, 255, 210),
+		Steam = RGB(210, 245, 190), Column = { RGB(230, 255, 170), RGB(140, 214, 100) }, ColumnTex = "Smoke",
+		Spray = RGB(200, 240, 120), SprayTex = "Leaf", Bubbles = RGB(220, 255, 160),
+		Jet = RGB(170, 236, 120), Crown = RGB(220, 255, 170), Light = RGB(180, 255, 130),
+	},
+	Riverbend = {
+		Title = "WATER SPOUT", Sub = "Stand in it when it ERUPTS to fly!", TitleColor = RGB(150, 225, 255), Wet = true,
+		Pad = { RGB(176, 166, 146), RGB(160, 152, 136), RGB(144, 136, 122) },
+		Rim = { RGB(150, 142, 126), RGB(126, 120, 108), RGB(96, 150, 70) }, RimH = { 1.6, 3.2 }, RimW = 0.55, Tilt = -0.15,
+		Crust = RGB(214, 198, 150), Ring = RGB(120, 170, 200),
+		Deep = RGB(30, 110, 190), Hot = RGB(120, 230, 255), Peak = RGB(235, 250, 255),
+		Steam = RGB(245, 250, 255), Column = { RGB(255, 255, 255), RGB(190, 230, 255) }, ColumnTex = "Smoke",
+		Spray = RGB(210, 240, 255), SprayTex = "Droplet", Bubbles = RGB(200, 245, 255),
+		Jet = RGB(225, 245, 255), Crown = RGB(245, 252, 255), Light = RGB(140, 220, 255),
+	},
+	TarPits = {
+		Title = "SODA FOUNTAIN", Sub = "Stand in it when it FIZZES to fly!", TitleColor = RGB(255, 150, 200), Wet = true,
+		Pad = { RGB(250, 236, 226), RGB(246, 184, 208), RGB(212, 160, 104) },
+		Rim = { RGB(246, 160, 196), RGB(176, 226, 206), RGB(250, 226, 150), RGB(200, 176, 236) }, RimH = { 2.5, 5 }, RimW = 0.45, Tilt = 0.1,
+		Crust = RGB(212, 160, 104), Ring = RGB(255, 200, 220),
+		Deep = RGB(196, 60, 116), Hot = RGB(255, 140, 190), Peak = RGB(255, 236, 246),
+		Steam = RGB(255, 230, 240), Column = { RGB(255, 246, 250), RGB(255, 170, 210) }, ColumnTex = "Smoke",
+		Spray = RGB(255, 200, 225), SprayTex = "Bubble", Bubbles = RGB(255, 220, 235),
+		Jet = RGB(255, 200, 225), Crown = RGB(255, 240, 248), Light = RGB(255, 150, 200),
+	},
+	Redstone = {
+		Title = "TOY LAUNCHER", Sub = "Stand on it when it POPS to fly!", TitleColor = RGB(255, 214, 80),
+		Pad = { RGB(64, 120, 206), RGB(244, 196, 60), RGB(214, 70, 64) },
+		Rim = { RGB(214, 70, 64), RGB(64, 120, 206), RGB(244, 196, 60), RGB(76, 168, 92) }, RimH = { 3, 5 }, RimW = 0.4, Tilt = 0,
+		Crust = RGB(242, 238, 228), Ring = RGB(244, 196, 60),
+		Deep = RGB(64, 120, 206), Hot = RGB(255, 214, 80), Peak = RGB(255, 255, 255),
+		Steam = RGB(255, 250, 240), Column = { RGB(255, 90, 80), RGB(255, 214, 80), RGB(80, 150, 255), RGB(90, 210, 110) }, ColumnTex = "Debris",
+		Spray = RGB(255, 230, 120), SprayTex = "Star", Bubbles = RGB(255, 236, 150),
+		Jet = RGB(244, 196, 60), Crown = RGB(214, 70, 64), Light = RGB(255, 214, 120),
+	},
+	Mirelight = {
+		Title = "FROST GEYSER", Sub = "Stand in it when it ERUPTS to fly!", TitleColor = RGB(190, 240, 255),
+		Pad = { RGB(226, 236, 246), RGB(206, 222, 238), RGB(186, 206, 228) },
+		Rim = { RGB(176, 214, 238), RGB(156, 202, 232), RGB(246, 250, 255) }, RimH = { 5, 9 }, RimW = 0.28, Tilt = 0.3, RimSmooth = true,
+		Crust = RGB(246, 250, 255), Ring = RGB(150, 210, 240),
+		Deep = RGB(50, 130, 200), Hot = RGB(160, 235, 255), Peak = RGB(250, 255, 255),
+		Steam = RGB(240, 250, 255), Column = { RGB(255, 255, 255), RGB(200, 235, 255) }, ColumnTex = "Smoke",
+		Spray = RGB(210, 240, 255), SprayTex = "Shards", Bubbles = RGB(220, 245, 255),
+		Jet = RGB(220, 242, 255), Crown = RGB(250, 253, 255), Light = RGB(150, 220, 255),
+	},
+	Cinder = {
+		Title = "LAVA VENT", Sub = "Stand in it when it BLOWS to fly!", TitleColor = RGB(255, 150, 70),
+		Pad = { RGB(70, 62, 60), RGB(58, 52, 52), RGB(46, 42, 42) },
+		Rim = { RGB(58, 54, 56), RGB(48, 45, 48), RGB(66, 61, 62) }, RimH = { 2, 4.5 }, RimW = 0.55, Tilt = -0.1, RimGlow = RGB(255, 112, 30),
+		Crust = RGB(40, 36, 38), Ring = RGB(255, 112, 30), RingNeon = true,
+		Deep = RGB(150, 36, 8), Hot = RGB(255, 120, 30), Peak = RGB(255, 226, 150),
+		Steam = RGB(80, 72, 70), Column = { RGB(255, 200, 100), RGB(255, 90, 30), RGB(60, 52, 50) }, ColumnTex = "Flame", ColumnGlow = true,
+		Spray = RGB(255, 150, 60), SprayTex = "Glow", Bubbles = RGB(255, 160, 60),
+		Jet = RGB(255, 120, 30), JetNeon = true, Crown = RGB(70, 62, 60), Light = RGB(255, 140, 60),
+	},
+}
+THEMES.Outpost = THEMES.Fernwood
+THEMES.Fracture = THEMES.Mirelight
+
+local FLIP = { Smoke = "4x4", Flame = "4x4", Debris = "2x2", Leaf = "2x2", Shards = "2x2" }
+
+local function themeAt(base: Vector3)
+	return THEMES[WorldShape.BiomeAt(base.X, base.Z)] or THEMES.Riverbend
+end
+
+local function colorSeq(list: { Color3 }): ColorSequence
+	if #list == 1 then
+		return ColorSequence.new(list[1])
+	end
+	local kps = {}
+	for i, c in list do
+		table.insert(kps, ColorSequenceKeypoint.new((i - 1) / (#list - 1), c))
+	end
+	return ColorSequence.new(kps)
+end
+
+local function texture(e: ParticleEmitter, name: string)
+	e.Texture = VfxTextures[name] or VfxTextures.Smoke
+	local flip = FLIP[name]
+	if flip == "4x4" then
+		e.FlipbookLayout = Enum.ParticleFlipbookLayout.Grid4x4
+		e.FlipbookMode = Enum.ParticleFlipbookMode.OneShot
+	elseif flip == "2x2" then
+		e.FlipbookLayout = Enum.ParticleFlipbookLayout.Grid2x2
+		e.FlipbookMode = Enum.ParticleFlipbookMode.Random
+		e.FlipbookFramerate = NumberRange.new(1, 2)
+	else
+		e.FlipbookLayout = Enum.ParticleFlipbookLayout.None
+	end
+end
+
+-- A themed eruption: a ring of blocks round a studded pad and a glowing pool. The pool, light and
+-- particles are animated by every client (GeyserController) from the shared cycle
+-- (SkyCourse.GeyserPhase), so it looks the same for everyone without any network.
 -- The invisible "Updraft_<id>" marker keeps the tag/attributes the wingsuit code reads.
 local function buildGeyser(parent: Instance, u: SkyCourse.Updraft)
 	local r = u.Radius
 	local base = u.Base
 	local rng = Random.new(#u.Id * 7919 + math.floor(base.X))
+	local th = themeAt(base)
 
 	local col = Instance.new("Part")
 	col.Name = "Updraft_" .. u.Id
@@ -80,48 +191,64 @@ local function buildGeyser(parent: Instance, u: SkyCourse.Updraft)
 	col:SetAttribute("Radius", r)
 	col:SetAttribute("Top", u.Top)
 	col:SetAttribute("CycleOffset", u.Offset)
+	col:SetAttribute("Deep", th.Deep)
+	col:SetAttribute("Hot", th.Hot)
+	col:SetAttribute("Peak", th.Peak)
+	col:SetAttribute("Wet", th.Wet == true)
 	CollectionService:AddTag(col, "Updraft")
 
-	local function disc(name: string, radius: number, height: number, y: number, color: Color3, material: Enum.Material): Part
+	local function slab(name: string, w: number, h: number, y: number, color: Color3, material: Enum.Material, yaw: number?): Part
 		local p = Instance.new("Part")
 		p.Name = name
-		p.Shape = Enum.PartType.Cylinder
-		p.Size = Vector3.new(height, radius * 2, radius * 2)
-		p.CFrame = CFrame.new(base + Vector3.new(0, y, 0)) * CFrame.Angles(0, 0, math.rad(90))
+		p.Size = Vector3.new(w, h, w)
+		p.CFrame = CFrame.new(base + Vector3.new(0, y, 0)) * CFrame.Angles(0, yaw or 0, 0)
 		p.Color = color
 		p.Material = material
+		p.TopSurface = if material == Enum.Material.Plastic then Enum.SurfaceType.Studs else Enum.SurfaceType.Smooth
+		p.BottomSurface = Enum.SurfaceType.Smooth
 		plain(p)
 		p.Parent = col
 		return p
 	end
-	-- pale sinter crust and a rusty-orange ring of hot-spring "bacteria" around the pool, sitting ON the
-	-- flattened terrace (flattenPad) instead of half sunk into it
-	disc("Crust", r * 1.9, 1.2, -0.2, Color3.fromRGB(226, 214, 186), Enum.Material.Limestone)
-	disc("Mat", r * 1.3, 1.2, -0.05, Color3.fromRGB(214, 120, 50), Enum.Material.Sand)
+	-- crust + coloured ring round the pool, sitting ON the pad
+	slab("Crust", r * 2.9, 1.2, -0.2, th.Crust, Enum.Material.Plastic, math.pi / 4)
+	slab("Mat", r * 2.1, 1.2, -0.05, th.Ring, if th.RingNeon then Enum.Material.Neon else Enum.Material.Plastic)
 
-	-- rocky rim (kept clear of the middle so you can walk in)
+	-- the rim: a ring of themed blocks (petals / stones / candy / toy blocks / ice shards / basalt),
+	-- not solid, so nobody gets stuck on it
 	for i = 1, 12 do
-		local a = (i + rng:NextNumber(-0.25, 0.25)) / 12 * math.pi * 2
+		local a = (i + rng:NextNumber(-0.2, 0.2)) / 12 * math.pi * 2
+		local h = rng:NextNumber(th.RimH[1], th.RimH[2])
+		local w = r * th.RimW * rng:NextNumber(0.85, 1.15)
+		local at = base + Vector3.new(math.cos(a), 0, math.sin(a)) * r * rng:NextNumber(1.1, 1.3)
 		local rock = Instance.new("Part")
 		rock.Name = "Rock"
-		rock.Size = Vector3.new(rng:NextNumber(r * 0.35, r * 0.55), rng:NextNumber(1.5, 3.5), rng:NextNumber(2.2, 3.6))
-		local at = base + Vector3.new(math.cos(a), 0, math.sin(a)) * r * rng:NextNumber(1.05, 1.25)
-		rock.CFrame = CFrame.lookAt(at, Vector3.new(base.X, at.Y, base.Z))
-			* CFrame.Angles(rng:NextNumber(-0.25, -0.05), rng:NextNumber(-0.3, 0.3), rng:NextNumber(-0.2, 0.2))
-			+ Vector3.new(0, rock.Size.Y * 0.25, 0)
-		rock.Material = Enum.Material.Basalt
-		local shade = rng:NextInteger(60, 95)
-		rock.Color = Color3.fromRGB(shade, shade - 6, shade - 12)
-		plain(rock) -- not solid: nobody gets stuck on the rim
+		rock.Size = Vector3.new(w, h, math.max(1.6, w * 0.8))
+		rock.CFrame = CFrame.lookAt(at, Vector3.new(base.X, at.Y, base.Z)) * CFrame.Angles(-(th.Tilt + rng:NextNumber(-0.08, 0.08)), 0, rng:NextNumber(-0.08, 0.08)) + Vector3.new(0, h * 0.42, 0)
+		rock.Color = th.Rim[(i - 1) % #th.Rim + 1]
+		rock.Material = if th.RimSmooth then Enum.Material.SmoothPlastic else Enum.Material.Plastic
+		rock.Reflectance = if th.RimSmooth then 0.1 else 0
+		rock.TopSurface = if th.RimSmooth then Enum.SurfaceType.Smooth else Enum.SurfaceType.Studs
+		plain(rock)
 		rock.Parent = col
+		if th.RimGlow and i % 3 == 0 then
+			local crack = Instance.new("Part")
+			crack.Name = "Crack"
+			crack.Size = Vector3.new(0.5, h * 0.7, 0.3)
+			crack.CFrame = rock.CFrame * CFrame.new(0, 0, -rock.Size.Z / 2 - 0.05)
+			crack.Color = th.RimGlow
+			crack.Material = Enum.Material.Neon
+			plain(crack)
+			crack.Parent = col
+		end
 	end
 
 	-- the pool: glows brighter and brighter as the eruption builds (client-animated)
-	local pool = disc("Pool", r * 0.9, 0.5, 0.65, Color3.fromRGB(30, 110, 190), Enum.Material.Neon)
+	local pool = slab("Pool", r * 1.6, 0.5, 0.65, th.Deep, Enum.Material.Neon)
 	pool.Transparency = 0.4
 	local light = Instance.new("PointLight")
 	light.Name = "Glow"
-	light.Color = Color3.fromRGB(140, 220, 255)
+	light.Color = th.Light
 	light.Range = r * 2
 	light.Brightness = 0
 	light.Shadows = false
@@ -139,7 +266,7 @@ local function buildGeyser(parent: Instance, u: SkyCourse.Updraft)
 	core.Parent = vent
 
 	emitter(vent, "Steam", {
-		Color = ColorSequence.new(Color3.fromRGB(245, 250, 255)),
+		Color = ColorSequence.new(th.Steam),
 		Size = seq({ { 0, r * 0.4 }, { 1, r * 1.2 } }),
 		Transparency = seq({ { 0, 1 }, { 0.2, 0.65 }, { 1, 1 } }),
 		Lifetime = NumberRange.new(3, 5),
@@ -149,10 +276,8 @@ local function buildGeyser(parent: Instance, u: SkyCourse.Updraft)
 		Rotation = NumberRange.new(0, 360),
 		Rate = 3,
 	})
-	emitter(vent, "Bubbles", {
-		Texture = VfxTextures.Bubble,
-		FlipbookLayout = Enum.ParticleFlipbookLayout.None,
-		Color = ColorSequence.new(Color3.fromRGB(200, 245, 255)),
+	local bubbles = emitter(vent, "Bubbles", {
+		Color = ColorSequence.new(th.Bubbles),
 		LightEmission = 0.4,
 		Size = seq({ { 0, 0.3 }, { 1, 0.9 } }),
 		Transparency = seq({ { 0, 0.2 }, { 1, 1 } }),
@@ -160,10 +285,11 @@ local function buildGeyser(parent: Instance, u: SkyCourse.Updraft)
 		Speed = NumberRange.new(2, 6),
 		SpreadAngle = Vector2.new(30, 30),
 	})
-	-- the jet: a tall column of white water and steam (lifetime/acceleration give ~150 studs)
-	emitter(core, "Column", {
-		Color = ColorSequence.new(Color3.fromRGB(255, 255, 255), Color3.fromRGB(190, 230, 255)),
-		LightEmission = 0.25,
+	texture(bubbles, if th.ColumnGlow then "Glow" else "Bubble")
+	-- the column (lifetime/acceleration give ~150 studs)
+	local column = emitter(core, "Column", {
+		Color = colorSeq(th.Column),
+		LightEmission = if th.ColumnGlow then 0.8 else 0.25,
 		Size = seq({ { 0, r * 0.35 }, { 0.5, r * 0.8 }, { 1, r * 1.5 } }),
 		Transparency = seq({ { 0, 0.05 }, { 0.6, 0.35 }, { 1, 1 } }),
 		Lifetime = NumberRange.new(1.8, 2.4),
@@ -173,39 +299,44 @@ local function buildGeyser(parent: Instance, u: SkyCourse.Updraft)
 		RotSpeed = NumberRange.new(-60, 60),
 		Rotation = NumberRange.new(0, 360),
 	})
-	-- spray: droplets thrown out that rain back down around the basin
-	emitter(core, "Spray", {
-		Texture = VfxTextures.Droplet,
-		FlipbookLayout = Enum.ParticleFlipbookLayout.None,
-		Orientation = Enum.ParticleOrientation.VelocityParallel,
-		Color = ColorSequence.new(Color3.fromRGB(210, 240, 255)),
-		LightEmission = 0.3,
-		LightInfluence = 0.6,
+	texture(column, th.ColumnTex)
+	if th.ColumnTex == "Debris" then -- confetti: small bits, not big puffs
+		column.Size = seq({ { 0, 1.2 }, { 1, 1.6 } })
+		column.SpreadAngle = Vector2.new(10, 10)
+	end
+	-- spray: bits thrown out that rain back down around the basin
+	local spray = emitter(core, "Spray", {
+		Color = ColorSequence.new(th.Spray),
+		LightEmission = if th.ColumnGlow then 1 else 0.3,
+		LightInfluence = if th.ColumnGlow then 0 else 0.6,
 		Size = seq({ { 0, 0.8 }, { 1, 0.4 } }),
 		Transparency = seq({ { 0, 0 }, { 1, 0.6 } }),
 		Lifetime = NumberRange.new(1.5, 2.6),
 		Speed = NumberRange.new(55, 95),
 		Acceleration = Vector3.new(0, -110, 0),
 		SpreadAngle = Vector2.new(22, 22),
+		RotSpeed = NumberRange.new(-200, 200),
 	})
+	texture(spray, th.SprayTex)
+	if th.SprayTex == "Droplet" then
+		spray.Orientation = Enum.ParticleOrientation.VelocityParallel
+	end
 
-	-- the jet itself: a solid water column + foamy crown, hidden until the client shoots them up
+	-- the jet itself: a solid square column + crown block, hidden until the client shoots them up
 	local jet = Instance.new("Part")
 	jet.Name = "Jet"
-	jet.Shape = Enum.PartType.Cylinder
 	jet.Size = Vector3.new(1, r * 0.7, r * 0.7)
 	jet.CFrame = CFrame.new(base) * CFrame.Angles(0, 0, math.rad(90))
-	jet.Color = Color3.fromRGB(225, 245, 255)
-	jet.Material = Enum.Material.SmoothPlastic
+	jet.Color = th.Jet
+	jet.Material = if th.JetNeon then Enum.Material.Neon else Enum.Material.SmoothPlastic
 	jet.Transparency = 1
 	plain(jet)
 	jet.Parent = col
 	local crown = Instance.new("Part")
 	crown.Name = "Crown"
-	crown.Shape = Enum.PartType.Ball
 	crown.Size = Vector3.new(r * 1.4, r * 1.4, r * 1.4)
 	crown.CFrame = CFrame.new(base)
-	crown.Color = Color3.fromRGB(245, 252, 255)
+	crown.Color = th.Crown
 	crown.Material = Enum.Material.SmoothPlastic
 	crown.Transparency = 1
 	plain(crown)
@@ -214,8 +345,8 @@ local function buildGeyser(parent: Instance, u: SkyCourse.Updraft)
 	-- sign: kids need to know what it does
 	local board = Instance.new("BillboardGui")
 	board.Name = "Sign"
-	board.Size = UDim2.fromOffset(220, 54)
-	board.StudsOffsetWorldSpace = Vector3.new(0, 10, 0)
+	board.Size = UDim2.fromOffset(240, 54)
+	board.StudsOffsetWorldSpace = Vector3.new(0, 11, 0)
 	board.MaxDistance = 120
 	board.AlwaysOnTop = false
 	board.Parent = vent
@@ -224,9 +355,9 @@ local function buildGeyser(parent: Instance, u: SkyCourse.Updraft)
 	title.Size = UDim2.new(1, 0, 0.6, 0)
 	title.Font = Enum.Font.FredokaOne
 	title.TextScaled = true
-	title.TextColor3 = Color3.fromRGB(150, 225, 255)
+	title.TextColor3 = th.TitleColor
 	title.TextStrokeTransparency = 0.2
-	title.Text = "GEYSER"
+	title.Text = th.Title
 	title.Parent = board
 	local sub = Instance.new("TextLabel")
 	sub.BackgroundTransparency = 1
@@ -236,7 +367,7 @@ local function buildGeyser(parent: Instance, u: SkyCourse.Updraft)
 	sub.TextScaled = true
 	sub.TextColor3 = Color3.new(1, 1, 1)
 	sub.TextStrokeTransparency = 0.3
-	sub.Text = "Stand in it when it ERUPTS to fly!"
+	sub.Text = th.Sub
 	sub.Parent = board
 
 	col.Parent = parent
@@ -280,10 +411,11 @@ end
 -- downward), then top it with pale sinter rock. The pad's top is the geyser's base height, so the
 -- shared SkyCourse.Updrafts() maths still agrees on every client.
 -- v121 blocky valley: no terrain any more. The ground is level blocks, so each geyser just gets a
--- stepped pad of pale sinter blocks (studs on top) that hides any 1-3 stud step it stands on.
-local SINTER = { Color3.fromRGB(226, 220, 204), Color3.fromRGB(210, 204, 188), Color3.fromRGB(194, 188, 172) }
+-- stepped pad of blocks (studs on top) that hides any 1-3 stud step it stands on.
+-- v123: in its own biome's colours (moss, river pebbles, candy, toy blocks, snow, basalt)
 local function flattenPad(u: SkyCourse.Updraft, parent: Instance)
 	local base = u.Base
+	local th = themeAt(base)
 	local pad = math.ceil(u.Radius * 2.4 / 2) * 2
 	for k = 0, 2 do
 		local half = pad + k * 3
@@ -293,7 +425,7 @@ local function flattenPad(u: SkyCourse.Updraft, parent: Instance)
 		p.Material = Enum.Material.Plastic
 		p.TopSurface = Enum.SurfaceType.Studs
 		p.BottomSurface = Enum.SurfaceType.Smooth
-		p.Color = SINTER[k + 1]
+		p.Color = th.Pad[k + 1]
 		p.Size = Vector3.new(half * 2, 2, half * 2)
 		p.CFrame = CFrame.new(base.X, base.Y - 1 - k * 2, base.Z)
 		p.CanTouch = false
@@ -311,10 +443,12 @@ local function clearGlades(ups: { SkyCourse.Updraft })
 	end
 	local doomed = {}
 	for _, d in world:GetDescendants() do
-		if d:IsA("Model") and PLANTS[d.Name] then
+		-- (v123: and the block trees, whose crowns are wide, so they keep a bit further back)
+		local block = d:IsA("Model") and string.sub(d.Name, 1, 10) == "BlockTree_"
+		if d:IsA("Model") and (PLANTS[d.Name] or block) then
 			local p = d:GetPivot().Position
 			for _, u in ups do
-				if Vector3.new(p.X - u.Base.X, 0, p.Z - u.Base.Z).Magnitude < u.Radius * 2.6 + 6 then
+				if Vector3.new(p.X - u.Base.X, 0, p.Z - u.Base.Z).Magnitude < u.Radius * 2.6 + (if block then 14 else 6) then
 					table.insert(doomed, d)
 					break
 				end

@@ -105,13 +105,19 @@ local fx = {} :: {
 	GroundVol: Part,
 	Fog: ParticleEmitter,
 	Heat: ParticleEmitter,
+	Wind: Part,
+	WindNear: Part,
+	Streaks: ParticleEmitter,
+	Gusts: ParticleEmitter,
+	Flakes: ParticleEmitter,
 }
 
 -- v117 biome atmosphere: swamp fog (thicker air + ground fog), Magma heat (haze + shimmer);
 -- fireflies swarm thicker in the green biomes at night. (v118: forest god rays removed)
 local ATMOS = {
-	Fernwood = { Fireflies = 2 },
-	Riverbend = { Fireflies = 1.6 },
+	-- v123: low mist rolling through the jungle and along the river
+	Fernwood = { Fireflies = 2, Fog = 0.5 },
+	Riverbend = { Fireflies = 1.6, Fog = 0.8 },
 	-- v122: Mirelight is the Ice Age now (no swamp fog); Candy and Toy get no fireflies
 	Mirelight = { Fireflies = 0.6 },
 	TarPits = { Fireflies = 0.5 },
@@ -119,6 +125,8 @@ local ATMOS = {
 	Cinder = { Haze = 1, Heat = 1 },
 }
 local atmos = { Density = 0, Haze = 0, Fog = 0, Heat = 0 }
+local WIND_BASE = math.rad(200) -- the blizzard blows mostly from the north-east (it swings and gusts)
+local windOn = false
 -- Blending helpers -------------------------------------------------------------------
 
 local function lerp(a: any, b: any, t: number): any
@@ -242,6 +250,82 @@ local function buildParticles()
 	snow.Rate = 0
 	snow.Parent = anchor
 	fx.Snow = snow
+
+	-- v123: Ice Age blizzard. A wall of wind-driven snow upwind of the camera (streaks + big gusting
+	-- clouds), and fast flakes right round the camera, all blowing along the wind (see update())
+	local wind = Instance.new("Part")
+	wind.Name = "PH_BlizzardVolume"
+	wind.Anchored = true
+	wind.CanCollide = false
+	wind.CanQuery = false
+	wind.CanTouch = false
+	wind.Transparency = 1
+	wind.Size = Vector3.new(110, 46, 8)
+	wind.Parent = workspace.CurrentCamera
+	local streaks = Instance.new("ParticleEmitter")
+	streaks.Name = "BlizzardStreaks"
+	streaks.Texture = GLOW
+	streaks.Color = ColorSequence.new(Color3.fromRGB(248, 251, 255))
+	streaks.LightEmission = 0.35
+	streaks.LightInfluence = 0.5
+	streaks.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(0.12, 0.15), NumberSequenceKeypoint.new(0.85, 0.3), NumberSequenceKeypoint.new(1, 1) })
+	streaks.Size = NumberSequence.new(0.3)
+	streaks.Squash = NumberSequence.new(-1.4) -- stretched into wind streaks
+	streaks.Orientation = Enum.ParticleOrientation.VelocityParallel
+	streaks.EmissionDirection = Enum.NormalId.Front
+	streaks.Speed = NumberRange.new(70, 105)
+	streaks.SpreadAngle = Vector2.new(10, 16)
+	streaks.Acceleration = Vector3.new(0, -8, 0)
+	streaks.Lifetime = NumberRange.new(0.9, 1.4)
+	streaks.Shape = Enum.ParticleEmitterShape.Box
+	streaks.ShapeStyle = Enum.ParticleEmitterShapeStyle.Volume
+	streaks.Rate = 0
+	streaks.Parent = wind
+	local gusts = Instance.new("ParticleEmitter")
+	gusts.Name = "BlizzardGusts"
+	gusts.Texture = SMOKE
+	smokeFlipbook(gusts)
+	gusts.Color = ColorSequence.new(Color3.fromRGB(236, 244, 252))
+	gusts.LightInfluence = 0.9
+	gusts.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(0.3, 0.72), NumberSequenceKeypoint.new(0.7, 0.8), NumberSequenceKeypoint.new(1, 1) })
+	gusts.Size = NumberSequence.new(14, 30)
+	gusts.EmissionDirection = Enum.NormalId.Front
+	gusts.Speed = NumberRange.new(38, 58)
+	gusts.SpreadAngle = Vector2.new(8, 10)
+	gusts.RotSpeed = NumberRange.new(-20, 20)
+	gusts.Rotation = NumberRange.new(0, 360)
+	gusts.Lifetime = NumberRange.new(2.2, 3.2)
+	gusts.Shape = Enum.ParticleEmitterShape.Box
+	gusts.ShapeStyle = Enum.ParticleEmitterShapeStyle.Volume
+	gusts.Rate = 0
+	gusts.Parent = wind
+	local near = Instance.new("Part")
+	near.Name = "PH_BlizzardNear"
+	near.Anchored = true
+	near.CanCollide = false
+	near.CanQuery = false
+	near.CanTouch = false
+	near.Transparency = 1
+	near.Size = Vector3.new(26, 14, 4)
+	near.Parent = workspace.CurrentCamera
+	local flakes = Instance.new("ParticleEmitter")
+	flakes.Name = "BlizzardFlakes"
+	flakes.Texture = GLOW
+	flakes.Color = ColorSequence.new(Color3.fromRGB(252, 253, 255))
+	flakes.LightEmission = 0.3
+	flakes.LightInfluence = 0.5
+	flakes.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(0.15, 0.05), NumberSequenceKeypoint.new(1, 0.6) })
+	flakes.Size = NumberSequence.new(0.5)
+	flakes.EmissionDirection = Enum.NormalId.Front
+	flakes.Speed = NumberRange.new(45, 65)
+	flakes.SpreadAngle = Vector2.new(14, 20)
+	flakes.RotSpeed = NumberRange.new(-180, 180)
+	flakes.Lifetime = NumberRange.new(0.45, 0.7)
+	flakes.Shape = Enum.ParticleEmitterShape.Box
+	flakes.ShapeStyle = Enum.ParticleEmitterShapeStyle.Volume
+	flakes.Rate = 0
+	flakes.Parent = near
+	fx.Wind, fx.WindNear, fx.Streaks, fx.Gusts, fx.Flakes = wind, near, streaks, gusts, flakes
 
 	local fireflies = Instance.new("ParticleEmitter")
 	fireflies.Name = "Fireflies"
@@ -415,6 +499,18 @@ local function update(dt: number)
 	local me = Players.LocalPlayer.Character
 	local myRoot = me and me:FindFirstChild("HumanoidRootPart") :: BasePart?
 	fx.GroundVol.CFrame = CFrame.new(if myRoot then myRoot.Position - Vector3.new(0, 2.5, 0) else cameraPos - Vector3.new(0, 8, 0))
+	-- v123 blizzard: the wind swings slowly round and gusts; the wall of snow sits upwind of the
+	-- camera, so it blows past (and into) you
+	do
+		local t = os.clock()
+		local ang = WIND_BASE + 0.35 * math.sin(t * 0.13) + 0.18 * math.sin(t * 0.41)
+		local dir = Vector3.new(math.cos(ang), -0.1, math.sin(ang)).Unit
+		local up = cameraPos + Vector3.new(0, 3, 0)
+		local p = up - dir * 42
+		fx.Wind.CFrame = CFrame.lookAt(p, p + dir)
+		local q = up - dir * 13
+		fx.WindNear.CFrame = CFrame.lookAt(q, q + dir)
+	end
 
 	accumulator += dt
 	if accumulator < 0.1 then
@@ -487,7 +583,16 @@ local function update(dt: number)
 	local open = caveWeight < 0.5
 	fx.Rain.Rate = if open and def.Particles == "Rain" then 900 else 0
 	fx.Ash.Rate = if open and def.Particles == "Ash" then 120 else 0
-	fx.Snow.Rate = if open and def.Particles == "Snow" then 260 else 0
+	local blizzard = open and def.Particles == "Blizzard"
+	local gust = 0.7 + 0.3 * math.sin(os.clock() * 0.6) * math.sin(os.clock() * 0.23 + 1)
+	fx.Snow.Rate = if open and (def.Particles == "Snow" or blizzard) then 260 else 0
+	fx.Streaks.Rate = if blizzard then 850 * gust else 0
+	fx.Gusts.Rate = if blizzard then 12 * gust else 0
+	fx.Flakes.Rate = if blizzard then 160 * gust else 0
+	if blizzard ~= windOn then
+		windOn = blizzard
+		AudioController.SetWind(blizzard)
+	end
 	local fly = (ATMOS[State.Biome or ""] or {}).Fireflies or 1
 	fx.Fireflies.Rate = if open and DayNight.Fireflies.Phases[info.Name] then DayNight.Fireflies.Rate * fly else 0
 	fx.Fog.Rate = 3 * atmos.Fog

@@ -41,6 +41,10 @@ type Geyser = {
 	Phase: string?,
 	Sputter: number,
 	Asleep: boolean,
+	-- v123: each biome's eruption has its own pool colours (set on the marker by SkyCourseService)
+	Deep: Color3,
+	Hot: Color3,
+	Peak: Color3,
 }
 
 local geysers: { [BasePart]: Geyser } = {}
@@ -70,6 +74,9 @@ local function bind(marker: Instance)
 		Phase = nil,
 		Sputter = 0,
 		Asleep = false,
+		Deep = marker:GetAttribute("Deep") or DEEP,
+		Hot = marker:GetAttribute("Hot") or HOT,
+		Peak = marker:GetAttribute("Peak") or WHITE,
 	}
 end
 
@@ -174,14 +181,15 @@ local function step()
 		end
 
 		-- glow 0..1 and how bright the pool / light is this frame
-		local glow, color, steam, bubbles, column, spray = 0, DEEP, 3, 0, 0, 0
+		local DEEP_, HOT_, PEAK_ = g.Deep, g.Hot, g.Peak
+		local glow, color, steam, bubbles, column, spray = 0, DEEP_, 3, 0, 0, 0
 		local jetHeight = 0
 		if phase == "Charge" then
 			glow = k ^ 1.6
 			-- pulses faster and harder as it gets ready to blow
 			local pulse = (math.sin(clock * (3 + k * 16)) + 1) / 2
 			glow = math.clamp(glow * (0.75 + 0.25 * pulse), 0, 1)
-			color = if k < 0.7 then DEEP:Lerp(HOT, glow) else HOT:Lerp(WHITE, (k - 0.7) / 0.3 * pulse)
+			color = if k < 0.7 then DEEP_:Lerp(HOT_, glow) else HOT_:Lerp(PEAK_, (k - 0.7) / 0.3 * pulse)
 			steam = 3 + k * 28
 			bubbles = k * 90
 			-- little spurts right before the big one
@@ -199,7 +207,7 @@ local function step()
 			end
 		elseif phase == "Erupt" then
 			glow = 1
-			color = WHITE
+			color = PEAK_
 			steam = 40
 			bubbles = 60
 			-- full blast for most of it, tapering off at the end
@@ -214,7 +222,7 @@ local function step()
 			end
 		else -- Rest
 			glow = 0.5 * (1 - k)
-			color = DEEP:Lerp(HOT, glow)
+			color = DEEP_:Lerp(HOT_, glow)
 			steam = 3 + 30 * (1 - k)
 			bubbles = 20 * (1 - k)
 		end

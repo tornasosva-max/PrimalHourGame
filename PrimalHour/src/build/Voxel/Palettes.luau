@@ -2,6 +2,7 @@
 -- (a few close shades per surface, no rainbow noise), so every list holds 2-4 neighbours.
 --   Top     flat ground (picked in clustered patches)
 --   Path    trails between camps, landmarks, bridges and caves
+--   Road    the wide car roads (v123); Kerb = their edge band
 --   Bank    the low ledge + steps at the water's edge
 --   Under   the thin band right under a cliff top (dirt / sponge / snow)
 --   Rock    cliff and wall faces (one shade per terrace, so tiers read as strata)
@@ -25,6 +26,7 @@ Palettes.Biomes = {
 	Fernwood = {
 		Top = { RGB(94, 156, 60), RGB(88, 148, 56), RGB(102, 164, 66), RGB(90, 142, 58) },
 		Path = { RGB(136, 102, 68), RGB(126, 94, 62), RGB(146, 110, 74) },
+		Road = { RGB(122, 92, 64), RGB(114, 86, 60) }, Kerb = RGB(152, 144, 124),
 		Bank = { RGB(150, 128, 90), RGB(140, 120, 84) },
 		Under = RGB(112, 84, 58),
 		Rock = { RGB(124, 122, 116), RGB(110, 108, 104), RGB(134, 130, 122), RGB(122, 112, 98) },
@@ -34,6 +36,7 @@ Palettes.Biomes = {
 	Riverbend = {
 		Top = { RGB(122, 170, 74), RGB(114, 162, 68), RGB(130, 176, 80) },
 		Path = { RGB(214, 190, 136), RGB(204, 180, 126) },
+		Road = { RGB(194, 168, 120), RGB(186, 160, 114) }, Kerb = RGB(150, 142, 126),
 		Bank = { RGB(224, 202, 148), RGB(214, 192, 138) },
 		Under = RGB(150, 122, 84),
 		Rock = { RGB(152, 142, 122), RGB(140, 130, 112), RGB(162, 152, 130) },
@@ -43,6 +46,7 @@ Palettes.Biomes = {
 	TarPits = { -- Candy: strawberry frosting, biscuit trails, biscuit banks, layer-cake cliffs
 		Top = { RGB(240, 172, 198), RGB(234, 162, 190), RGB(246, 184, 208) },
 		Path = { RGB(230, 186, 128), RGB(222, 176, 120) },
+		Road = { RGB(212, 160, 104), RGB(204, 152, 98) }, Kerb = RGB(252, 244, 236), -- biscuit road, icing kerbs
 		Bank = { RGB(216, 172, 122), RGB(206, 162, 114) },
 		Under = RGB(250, 240, 228),
 		Rock = { RGB(204, 152, 102), RGB(244, 222, 186), RGB(190, 138, 92), RGB(236, 206, 166) },
@@ -54,6 +58,7 @@ Palettes.Biomes = {
 		Top = { RGB(226, 206, 160), RGB(218, 198, 152), RGB(232, 212, 168) },
 		Checker = { RGB(186, 208, 230), RGB(238, 230, 210) }, -- 32-stud play-mat tiles (soft blue / cream)
 		Path = { RGB(196, 176, 140), RGB(188, 168, 132) },
+		Road = { RGB(98, 102, 114), RGB(92, 96, 108) }, Kerb = RGB(242, 238, 228), -- a toy road mat
 		Bank = { RGB(214, 194, 150), RGB(206, 186, 142) },
 		Under = RGB(226, 206, 160),
 		-- each tower is ONE muted toy colour (its stacked blocks alternate two shades of it)
@@ -66,6 +71,7 @@ Palettes.Biomes = {
 	Mirelight = { -- Ice Age: soft snow, packed-snow trails, frozen lakes, blue-grey ice cliffs
 		Top = { RGB(236, 242, 248), RGB(226, 234, 244), RGB(244, 248, 252) },
 		Path = { RGB(202, 214, 228), RGB(192, 206, 222) },
+		Road = { RGB(168, 186, 206), RGB(160, 178, 200) }, Kerb = RGB(128, 150, 174), -- packed-snow tracks
 		Bank = { RGB(214, 226, 238), RGB(206, 220, 234) },
 		Under = RGB(246, 250, 252),
 		Rock = { RGB(150, 172, 194), RGB(136, 158, 182), RGB(170, 192, 210) },
@@ -76,6 +82,7 @@ Palettes.Biomes = {
 	Cinder = {
 		Top = { RGB(80, 60, 56), RGB(74, 56, 52), RGB(86, 64, 59) },
 		Path = { RGB(120, 100, 90), RGB(112, 94, 84) },
+		Road = { RGB(134, 114, 102), RGB(126, 108, 96) }, Kerb = RGB(44, 38, 38),
 		Bank = { RGB(92, 72, 64), RGB(86, 66, 60) },
 		Under = RGB(60, 44, 42),
 		Rock = { RGB(68, 52, 50), RGB(58, 44, 42), RGB(78, 60, 56) },

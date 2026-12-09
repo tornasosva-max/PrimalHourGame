@@ -145,6 +145,13 @@ local DayNight = {
 				Particles = "Snow",
 				VisibilityMultiplier = 0.75,
 			},
+			Blizzard = { -- v123: the Ice Age is always in one (wind-blown snow, short visibility)
+				AtmosphereDensityAdd = 0.22,
+				HazeAdd = 3,
+				SaturationAdd = -0.08,
+				Particles = "Blizzard",
+				VisibilityMultiplier = 0.45,
+			},
 			Fog = {
 				AtmosphereDensityAdd = 0.22,
 				HazeAdd = 2,

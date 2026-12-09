@@ -12,15 +12,17 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local WS = require(ReplicatedStorage.Shared.Modules.WorldShape)
 local VoxelKit = require(script.Parent.VoxelKit)
 local Network = require(script.Parent.Network)
+local Gateways = require(script.Parent.Gateways)
 
 local RGB = VoxelKit.RGB
 local Shade = VoxelKit.Shade
 
 local Bridges = {}
 
-local WIDTH = 12
+local WIDTH = Network.BridgeHalf * 2 -- v123: 22-stud decks (two cars side by side, with room to spare)
 local PLANK = 2 -- deck plank length along the bridge
-local BAY = 4 -- planks between posts
+local BAY = 6 -- planks between posts
+local LAMP = RGB(255, 206, 120) -- warm lamp glow (styles may have their own)
 
 type Style = {
 	Deck: { Color3 },
@@ -44,7 +46,7 @@ local STYLES: { [string]: Style } = {
 		Rail = RGB(128, 92, 60),
 		Pier = { RGB(128, 124, 116), RGB(116, 112, 104) },
 		MidRail = true,
-		PierW = 2.6,
+		PierW = 4,
 	},
 	Candy = {
 		Deck = { RGB(226, 186, 128), RGB(212, 170, 112) }, -- wafer
@@ -54,7 +56,8 @@ local STYLES: { [string]: Style } = {
 		Rail = RGB(226, 150, 164),
 		Pier = { RGB(106, 66, 46), RGB(92, 56, 40) }, -- chocolate
 		MidRail = false,
-		PierW = 3,
+		Lantern = RGB(255, 150, 200),
+		PierW = 4,
 	},
 	Toy = {
 		Deck = { RGB(74, 122, 186), RGB(84, 132, 194) },
@@ -64,7 +67,8 @@ local STYLES: { [string]: Style } = {
 		Rail = RGB(198, 82, 70),
 		Pier = { RGB(228, 184, 72), RGB(94, 158, 100) }, -- stacked bricks
 		MidRail = false,
-		PierW = 3,
+		Lantern = RGB(255, 214, 90),
+		PierW = 4,
 	},
 	Ice = {
 		Deck = { RGB(196, 222, 236), RGB(182, 212, 230) },
@@ -75,7 +79,8 @@ local STYLES: { [string]: Style } = {
 		Pier = { RGB(150, 194, 220), RGB(136, 182, 210) },
 		MidRail = true,
 		Icicles = RGB(214, 236, 246),
-		PierW = 3,
+		Lantern = RGB(150, 225, 255),
+		PierW = 4,
 	},
 	Basalt = {
 		Deck = { RGB(72, 68, 70), RGB(62, 59, 62), RGB(80, 74, 74) },
@@ -86,7 +91,7 @@ local STYLES: { [string]: Style } = {
 		Pier = { RGB(50, 48, 52), RGB(42, 40, 44) },
 		MidRail = false,
 		Lantern = RGB(255, 140, 60),
-		PierW = 3,
+		PierW = 4,
 	},
 }
 
@@ -116,7 +121,7 @@ local function buildOne(kit, br, index: number): number
 	b2 += dir * 2
 	local len = (b2 - a2).Magnitude
 	local right = Vector2.new(-dir.Y, dir.X)
-	local arch = math.clamp(len * 0.06, 2, 5)
+	local arch = math.clamp(len * 0.07, 2, 8)
 	local function deckY(t: number): number
 		return a.Y + (b.Y - a.Y) * t + 0.4 + arch * math.sin(math.pi * t)
 	end
@@ -142,11 +147,11 @@ local function buildOne(kit, br, index: number): number
 		local t0, t1 = (k - 1) / n, k / n
 		local cf, l = frame(t0, t1, 0, -0.4)
 		local col = style.Deck[(k - 1) % #style.Deck + 1]
-		put(Vector3.new(WIDTH, 0.8, l - 0.15), cf, col, { name = "Deck" })
+		put(Vector3.new(WIDTH, 1, l - 0.15), cf, col, { name = "Deck" })
 		-- kerbs along both edges
 		for _, s in { -1, 1 } do
-			local kcf = frame(t0, t1, s * (WIDTH / 2 - 0.4), 0.2)
-			put(Vector3.new(0.8, 0.4, l + 0.02), kcf, Shade(col, 0.82), { name = "Kerb", deco = true })
+			local kcf = frame(t0, t1, s * (WIDTH / 2 - 0.6), 0.4)
+			put(Vector3.new(1.2, 0.8, l + 0.02), kcf, Shade(col, 0.82), { name = "Kerb" })
 		end
 	end
 	-- stringers under the deck
@@ -154,8 +159,10 @@ local function buildOne(kit, br, index: number): number
 	for k = 1, bays do
 		local t0, t1 = (k - 1) / bays, k / bays
 		for _, s in { -1, 1 } do
-			local cf, l = frame(t0, t1, s * (WIDTH / 2 - 1.2), -1.4)
-			put(Vector3.new(1.4, 1.2, l + 0.4), cf, style.Beam, { name = "Stringer" })
+			local cf, l = frame(t0, t1, s * (WIDTH / 2 - 1.6), -1.8)
+			put(Vector3.new(2, 1.8, l + 0.4), cf, style.Beam, { name = "Stringer" })
+			local mcf, ml = frame(t0, t1, s * 4, -1.8)
+			put(Vector3.new(2, 1.8, ml + 0.4), mcf, style.Beam, { name = "Stringer" })
 		end
 	end
 	-- posts + rails, piers where there is water under the post
@@ -163,30 +170,39 @@ local function buildOne(kit, br, index: number): number
 	for k = 0, bays do
 		table.insert(postT, k / bays)
 	end
-	local postH = 3.4
+	local postH = 4.6
 	for idx, t in postT do
 		for _, s in { -1, 1 } do
-			local base = at(t, s * (WIDTH / 2 - 0.5), 0)
+			local base = at(t, s * (WIDTH / 2 - 0.9), 0)
 			-- post as stacked bands (candy cane stripes / bricks / plain)
 			local bands = #style.Post
-			local bandH = if bands > 1 then 0.85 else postH
+			local bandH = if bands > 1 then 1.15 else postH
 			local y = base.Y
 			local band = 0
 			while y < base.Y + postH - 0.01 do
 				local h = math.min(bandH, base.Y + postH - y)
 				band += 1
-				put(Vector3.new(1.1, h, 1.1), CFrame.new(base.X, y + h / 2, base.Z), style.Post[(band - 1) % bands + 1], { name = "Post" })
+				put(Vector3.new(1.8, h, 1.8), CFrame.new(base.X, y + h / 2, base.Z), style.Post[(band - 1) % bands + 1], { name = "Post" })
 				y += h
 			end
-			put(Vector3.new(1.4, 0.5, 1.4), CFrame.new(base.X, base.Y + postH + 0.25, base.Z), style.Cap, { name = "PostCap" })
-			if style.Lantern and idx % 2 == 1 then
-				put(Vector3.new(0.8, 0.8, 0.8), CFrame.new(base.X, base.Y + postH + 0.9, base.Z), style.Lantern, { name = "Lantern", deco = true, studs = false, mat = Enum.Material.Neon })
+			put(Vector3.new(2.3, 0.6, 2.3), CFrame.new(base.X, base.Y + postH + 0.3, base.Z), style.Cap, { name = "PostCap" })
+			-- a lamp on every other post (a real light on every fourth: they light the deck at night)
+			if idx % 2 == 1 then
+				local lamp = put(Vector3.new(1.2, 1.2, 1.2), CFrame.new(base.X, base.Y + postH + 1.2, base.Z), style.Lantern or LAMP, { name = "Lantern", deco = true, studs = false, mat = Enum.Material.Neon })
+				if idx % 4 == 1 then
+					local light = Instance.new("PointLight")
+					light.Color = style.Lantern or LAMP
+					light.Range = 22
+					light.Brightness = 1.4
+					light.Shadows = false
+					light.Parent = lamp
+				end
 			end
 			-- pier down to the bed where the post stands over water (keeps the middle of the span free
 			-- for boats)
 			local c = WS.CellAt(base.X, base.Z)
 			local fromMid = math.abs(t - 0.5) * len
-			if c.Kind == "water" and fromMid > 7 then
+			if c.Kind == "water" and fromMid > 12 then
 				local top = base.Y - 2
 				local bottom = WS.BedLevel - 1
 				local pw = style.PierW
@@ -204,11 +220,11 @@ local function buildOne(kit, br, index: number): number
 	-- rails between post tops (and a middle rail for the wooden/ice ones)
 	for k = 1, #postT - 1 do
 		for _, s in { -1, 1 } do
-			local cf, l = frame(postT[k], postT[k + 1], s * (WIDTH / 2 - 0.5), postH - 0.3)
-			put(Vector3.new(0.6, 0.6, l), cf, style.Rail, { name = "Rail" })
+			local cf, l = frame(postT[k], postT[k + 1], s * (WIDTH / 2 - 0.9), postH - 0.4)
+			put(Vector3.new(0.9, 0.9, l), cf, style.Rail, { name = "Rail" })
 			if style.MidRail then
-				local mcf, ml = frame(postT[k], postT[k + 1], s * (WIDTH / 2 - 0.5), 1.5)
-				put(Vector3.new(0.4, 0.4, ml), mcf, Shade(style.Rail, 0.9), { name = "Rail", deco = true })
+				local mcf, ml = frame(postT[k], postT[k + 1], s * (WIDTH / 2 - 0.9), 2)
+				put(Vector3.new(0.6, 0.6, ml), mcf, Shade(style.Rail, 0.9), { name = "Rail", deco = true })
 			end
 		end
 	end
@@ -224,6 +240,11 @@ local function buildOne(kit, br, index: number): number
 				put(Vector3.new(0.4, h, 0.4), CFrame.new(p.X, p.Y - h / 2, p.Z), style.Icicles, { name = "Icicle", deco = true, studs = false })
 			end
 		end
+	end
+	-- v123: a giant gateway over the road at both ends of a border bridge, themed like that side
+	if br.Kind == "Border" then
+		Gateways.Build(kit, model, a, -dir, br.A.Biome, br.B.Biome, index * 7 + 1)
+		Gateways.Build(kit, model, b, dir, br.B.Biome, br.A.Biome, index * 7 + 2)
 	end
 	return kit.Count - before
 end

@@ -139,8 +139,10 @@ PropKit.Trunks = {
 	IC_Birch_B = { 1.6, 9 },
 }
 
--- Clone a prop with its base origin at `cf`. tint (0..1) darkens slightly for variety.
-function PropKit.Place(kitName: string, propName: string, cf: CFrame, parent: Instance, tint: number?): MeshPart?
+-- Clone a prop with its base origin at `cf`. tint: a number (0..1, darkens evenly) or a Color3 (the
+-- vertex colours are multiplied by it: shifts a tree's greens warmer / cooler). scale: a number or a
+-- Vector3 (v123: big trees and the giant bridge gateways; the mesh scales about its base origin).
+function PropKit.Place(kitName: string, propName: string, cf: CFrame, parent: Instance, tint: any?, scale: any?): MeshPart?
 	local folder = PropKit.Folder(kitName)
 	local src = folder:FindFirstChild(propName) :: MeshPart?
 	if not src then
@@ -148,8 +150,20 @@ function PropKit.Place(kitName: string, propName: string, cf: CFrame, parent: In
 		return nil
 	end
 	local p = src:Clone()
+	local sv = Vector3.one
+	if typeof(scale) == "Vector3" then
+		sv = scale
+	elseif type(scale) == "number" and scale ~= 1 then
+		sv = Vector3.one * scale
+	end
+	if sv ~= Vector3.one then
+		p.Size = src.Size * sv
+		p.PivotOffset = CFrame.new(src.PivotOffset.Position * sv)
+	end
 	p:PivotTo(cf)
-	if tint then
+	if typeof(tint) == "Color3" then
+		p.Color = tint
+	elseif type(tint) == "number" then
 		p.Color = Color3.new(tint, tint, tint)
 	end
 	p.Parent = parent
@@ -162,8 +176,8 @@ function PropKit.Place(kitName: string, propName: string, cf: CFrame, parent: In
 		c.CanTouch = false
 		c.CanQuery = false
 		c.CastShadow = false
-		c.Size = Vector3.new(trunk[1], trunk[2], trunk[1])
-		c.CFrame = cf * CFrame.new(0, trunk[2] / 2, 0)
+		c.Size = Vector3.new(trunk[1] * sv.X, trunk[2] * sv.Y, trunk[1] * sv.Z)
+		c.CFrame = cf * CFrame.new(0, c.Size.Y / 2, 0)
 		c.Parent = p
 	end
 	return p

@@ -66,7 +66,11 @@ return {
 			{ Id = "NestingCliffs", Pos = Vector2.new(-760, -520), Radius = 10, Dir = 60 },
 			{ Id = "RedMesa", Pos = Vector2.new(-450, -560), Radius = 10, Dir = 20 },
 			{ Id = "Chimney", Pos = Vector2.new(760, 430), Radius = 10, Dir = 250 }, -- methane chimney
-			{ Id = "Riverbend", Pos = Vector2.new(-500, 330), Radius = 9, Dir = 90 },
+			-- v123: moved off the river-bridge landing, into the open delta west of the river
+			{ Id = "Riverbend", Pos = Vector2.new(-772, 370), Radius = 9, Dir = 90 },
+			-- v123: every biome has its own eruptions (each one themed to its biome)
+			{ Id = "Glacier", Pos = Vector2.new(790, -340), Radius = 10, Dir = 200 }, -- Ice Age frost geyser
+			{ Id = "SodaSprings", Pos = Vector2.new(424, 219), Radius = 10, Dir = 300 }, -- Candy Land soda fountain
 		},
 	},
 	Paints = {

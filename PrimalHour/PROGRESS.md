@@ -1229,3 +1229,48 @@ remodel the dinos to fit their biome. Internal keys stay TarPits / Redstone / Mi
   runs clean. The dino lineup was a photo-only showcase (`workspace.ThemedLineup`, removed before
   saving). Not checked yet: a playtest of themed dino spawns / animations.
 - Studio crashed once mid-session (new studio id); Team Create kept everything.
+
+## v123 - Map feedback: wide water, giant gateways, roads, block forests, biome air, blizzard, biome effects
+The owner liked the map but asked for: a real jungle (can't see over the trees, not copy-pasted), room to
+drive, much more water between the biomes with big bridges and a giant decoration showing the biome
+across, a car trail joining every biome to the bridges, Magma-style lighting in every biome, an Ice Age
+blizzard, and a themed effect per biome (geysers didn't fit). The Outpost restyle comes after the map.
+- **Wider water** (`WorldShape` channelHalfWidth): border channels ~30 studs half-width (narrowing to 10
+  only near cave mouths). Terrain + ground + bridges rebuilt. AshShelter moved to (-230, -800).
+- **Big bridges + gateways** (`Voxel/Bridges`, new `Voxel/Gateways`): decks 22 studs wide
+  (`Network.BridgeHalf` 11) with kerbs, stringers, an arch, piers, rails and lamp posts. Each border
+  bridge end gets a GIANT gateway in the style of the biome you are walking into (Fernwood trunk arch,
+  Riverbend stone + leaping fish, Candy canes + giant lollipops, Toy blocks + rockets + letter blocks, Ice
+  pillars + giant neon snowflake, Magma basalt + braziers + smoking volcano), 28 studs tall, with a board:
+  the biome's name on the inside, "TO <other biome>" on the outside.
+- **Road network** (`Voxel/Network` roads): Dijkstra over a 8-stud grid per biome from every bridge end
+  (and the Outpost gate) to the biome camp, straightened and smoothed, avoiding water / walls / lava /
+  tar / landmarks / camps / geyser pads. 23 roads, 0 unreached. `Network.RoadDist` paints the ground
+  (`Voxel/Ground`, per-biome Road + Kerb colours in `Palettes`), and every prop / tree keeps clear of it.
+- **Block trees** (new `Voxel/BlockTrees`): procedural trees grown from studded blocks, every one
+  different (height, lean, branches, canopy blobs, colours): Jungle + Palm (Fernwood), Willow / Cypress /
+  Palm (Riverbend), Gumdrop / Cotton-cloud / Swirl (Candy), Brick / Toy-ball (Toy), Frost pine / Crystal
+  (Ice), Charred (Magma). Groves (noise patches) with clearings, mostly mid-size with a few giants,
+  trunks solid, leaves walk-through. ~375 trees. Kit trees in `Voxel/Scatter` got random scale / yaw /
+  grove tints and road clearance; old Flora CanopyTree / Araucaria / DeadTree removed.
+- **Biome air** (`Config/Biomes` Look): every biome now has thick coloured air like the Magma Fields
+  (Density ~0.2, Haze ~1.5-2.4, Blend ~0.75-0.88): jungle mist, misty river blue, pink candy floss,
+  lavender toy haze, white-out ice. Fernwood / Riverbend also get low ground mist (LightingController
+  ATMOS Fog). Global Lighting presets untouched.
+- **Ice Age blizzard**: new weather `Blizzard` (`Config/DayNight`, density +0.22, haze +3, dinos see
+  less), Ice Age weather is always Blizzard. LightingController: a wall of wind-driven snow streaks +
+  big gust clouds upwind of the camera and fast flakes round it, swinging and gusting; a howling wind
+  loop (`Audio.Ambience.Wind`, `AudioController.SetWind`). Admin panel has the new weather button.
+- **Themed geysers** (`SkyCourseService` THEMES, `GeyserController` reads Deep / Hot / Peak attributes):
+  Spore Bloom (Fernwood), Water Spout (Riverbend), Soda Fountain (Candy), Toy Launcher (Toy), Frost
+  Geyser (Ice), Lava Vent (Magma): own rim blocks, pad colours, pool colours, particles and sign. New
+  geysers Glacier (Ice Age) and SodaSprings (Candy); Riverbend's moved off the bridge landing.
+- **Biome effect spots** (new `Voxel/BiomeFx` + client `BiomeFxController`): 60 small features that burst
+  on a shared server clock (only near the camera, no network): spore pods puffing glowing spores
+  (Fernwood), fish leaping out of the river (Riverbend, client-built fish), giant cupcakes blasting
+  sprinkles + fizz (Candy), toy cannons firing confetti + stars (Toy), frost vents blasting snow +
+  glitter (Ice), lava spouts spitting lava, fire and black smoke (Magma).
+- Checked: world rebuild clean (Ground + Bridges ~28 s, World ~66 s); playtest: blizzard white-out,
+  pink candy haze, jungle mist, every geyser themed, soda fountain eruption, confetti cannon, lava spout,
+  fish leap (in code); no script errors. Not checked in play: Spore pod / cupcake / frost vent bursts
+  (same code path as the others), driving every road end to end.

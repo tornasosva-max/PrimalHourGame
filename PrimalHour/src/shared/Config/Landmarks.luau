@@ -23,7 +23,7 @@ local Landmarks = {
 	{ Id = "EmberFalls", Name = "Ember Falls", Biome = "Cinder", Pos = Vector2.new(-150, -760), Kind = "LavaFall", Reward = 600, Flavor = "A waterfall of lava, glowing all night." },
 	{ Id = "ObsidianGarden", Name = "Obsidian Garden", Biome = "Cinder", Pos = Vector2.new(190, -700), Kind = "Obsidian", Reward = 600, Flavor = "Glass flowers, sharp as scalpels." },
 	{ Id = "CalderaRim", Name = "Lava Lake Lookout", Biome = "Cinder", Pos = Vector2.new(0, -770), Kind = "Beacon", Reward = 800, Flavor = "The lava lake bubbles below. Something big swims in the heat." },
-	{ Id = "AshShelter", Name = "Ash Shelter 7", Biome = "Cinder", Pos = Vector2.new(-230, -610), Kind = "Shelter", Reward = 600, Flavor = "Six shelters before it. None answered." },
+	{ Id = "AshShelter", Name = "Ash Shelter 7", Biome = "Cinder", Pos = Vector2.new(-230, -800), Kind = "Shelter", Reward = 600, Flavor = "Six shelters before it. None answered." },
 	{ Id = "TimeGate", Name = "The Time Gate", Biome = "Outpost", Pos = Vector2.new(78, 930), Kind = "None", Reward = 100, Flavor = "Broken. Sparking. Our only way home." },
 	{ Id = "WrongStar", Name = "The Wrong Star", Biome = "Fracture", Pos = Vector2.new(990, -990), Kind = "WrongStar", Reward = 1000, Flavor = "A crashed light from a sky that hasn't happened yet." },
 	{ Id = "MirrorBones", Name = "Mirror Bones", Biome = "Fracture", Pos = Vector2.new(1050, -960), Kind = "Bonefield", Reward = 1000, Flavor = "A skeleton of something that will not exist for 60 million years." },

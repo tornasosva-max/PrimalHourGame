@@ -44,6 +44,7 @@ local Audio = {
 		Birdsong = "9114892930", -- Jungle Birds Ambience 3 (Pro Sound Effects)
 		NightInsects = "9117114084", -- Night Jungle 6 (Pro Sound Effects)
 		Rain = "5911952995", -- Rain seamless loop
+		Wind = "88113568272089", -- v123: wind rush loop (the Ice Age blizzard; same sound as the wingsuit's)
 		Volume = 0.4,
 	},
 	-- v115 caves: a looping bed per cave + random short "accents" (a few seconds cut from a longer

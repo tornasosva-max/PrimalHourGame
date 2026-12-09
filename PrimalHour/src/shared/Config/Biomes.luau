@@ -39,7 +39,9 @@ local Biomes = {
 		Camp = Vector2.new(-60, 420),
 		Richness = 1,
 		DinoPower = 1,
-		Look = { Tint = Vector3.new(0.92, 1.04, 0.9), AtmosColor = Color3.fromRGB(170, 215, 165), Blend = 0.55, Density = 0.06, Haze = 0.6, Glare = 0, Saturation = 0.18, Contrast = 0.04, Particles = "Pollen" },
+		-- v123: every biome has its own thick, coloured air (like the Magma Fields), so the next biome
+		-- fades out across the water instead of showing in full
+		Look = { Tint = Vector3.new(0.94, 1.02, 0.92), AtmosColor = Color3.fromRGB(146, 182, 134), Blend = 0.72, Density = 0.2, Haze = 1.8, Glare = 0, Saturation = 0.14, Contrast = 0.08, Particles = "Pollen" },
 	},
 	Riverbend = {
 		DisplayName = "Riverbend Delta",
@@ -49,11 +51,11 @@ local Biomes = {
 		Center = Vector2.new(-650, 300),
 		Radius = 380,
 		MapColor = Color3.fromRGB(70, 140, 170),
-		Weather = { Clear = 70, Rain = 20, Fog = 10 },
+		Weather = { Clear = 60, Rain = 25, Fog = 15 },
 		Camp = Vector2.new(-650, 300),
 		Richness = 1.2,
 		DinoPower = 1.15,
-		Look = { Tint = Vector3.new(0.92, 1, 1.08), AtmosColor = Color3.fromRGB(175, 215, 240), Blend = 0.55, Density = -0.02, Haze = -0.2, Glare = 0.1, Saturation = 0.08, Contrast = 0.02, Particles = "Motes" },
+		Look = { Tint = Vector3.new(0.92, 1, 1.08), AtmosColor = Color3.fromRGB(160, 202, 226), Blend = 0.78, Density = 0.18, Haze = 2, Glare = 0.15, Saturation = 0.06, Contrast = 0.05, Particles = "Motes" },
 	},
 	-- v122: the three fantasy biomes (their keys stay TarPits / Redstone / Mirelight so saves,
 	-- quests and spawn tables keep working; only names, looks and lighting changed)
@@ -70,7 +72,8 @@ local Biomes = {
 		Richness = 2.2, -- the fossil capital of the valley
 		DinoPower = 1.4,
 		-- warm, sugary, bright: a pink sky glow and a little extra colour
-		Look = { Tint = Vector3.new(1.06, 0.98, 1.02), AtmosColor = Color3.fromRGB(255, 196, 222), Blend = 0.6, Density = 0.02, Haze = 0.5, Glare = 0.25, Saturation = 0.16, Contrast = 0.03, Particles = "Sugar" },
+		-- (v123: and a thick pink candy-floss haze)
+		Look = { Tint = Vector3.new(1.06, 0.97, 1.03), AtmosColor = Color3.fromRGB(255, 176, 214), Blend = 0.82, Density = 0.2, Haze = 1.8, Glare = 0.35, Saturation = 0.16, Contrast = 0.05, Particles = "Sugar" },
 	},
 	Redstone = {
 		DisplayName = "Toy Box",
@@ -85,7 +88,8 @@ local Biomes = {
 		Richness = 1.8,
 		DinoPower = 1.3,
 		-- a bright, clean playroom: neutral light, crisp contrast, no haze
-		Look = { Tint = Vector3.new(1.02, 1.01, 1), AtmosColor = Color3.fromRGB(205, 225, 250), Blend = 0.45, Density = -0.03, Haze = -0.4, Glare = 0.1, Saturation = 0.1, Contrast = 0.08, Particles = "Confetti" },
+		-- (v123: under a soft lavender-blue haze)
+		Look = { Tint = Vector3.new(1.03, 1.01, 1), AtmosColor = Color3.fromRGB(186, 196, 255), Blend = 0.78, Density = 0.18, Haze = 1.5, Glare = 0.15, Saturation = 0.1, Contrast = 0.08, Particles = "Confetti" },
 	},
 	Mirelight = {
 		DisplayName = "Ice Age",
@@ -95,12 +99,13 @@ local Biomes = {
 		Center = Vector2.new(600, -450),
 		Radius = 360,
 		MapColor = Color3.fromRGB(170, 210, 236),
-		Weather = { Snow = 60, Clear = 40 },
+		Weather = { Blizzard = 100 }, -- v123: always a blizzard (wind-blown snow, low visibility)
 		Camp = Vector2.new(676, -385),
 		Richness = 1.9,
 		DinoPower = 1.5,
 		-- cold and clear: blue light, a pale icy sky, light haze
-		Look = { Tint = Vector3.new(0.92, 0.98, 1.1), AtmosColor = Color3.fromRGB(196, 222, 248), Blend = 0.7, Density = 0.05, Haze = 0.9, Glare = 0.2, Saturation = -0.04, Contrast = 0.05, Particles = "Snowflakes" },
+		-- (v123: a white-out sky; the blizzard adds its own density on top)
+		Look = { Tint = Vector3.new(0.9, 0.97, 1.12), AtmosColor = Color3.fromRGB(222, 236, 250), Blend = 0.88, Density = 0.22, Haze = 2.4, Glare = 0.3, Saturation = -0.06, Contrast = 0.04, Particles = "Snowflakes" },
 	},
 	Cinder = {
 		DisplayName = "Magma Fields",

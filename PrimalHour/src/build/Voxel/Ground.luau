@@ -91,6 +91,14 @@ local function capLook(c, x: number, z: number, _i: number, _j: number): (Color3
 		return pal.Rim, "plastic"
 	end
 	if c.Kind ~= "pad" or c.Biome ~= "Outpost" then
+		-- v123: the car roads (a kerb band along both edges)
+		local rd = Network.RoadDist(x, z)
+		if rd < Network.RoadHalf and pal.Road then
+			if rd >= Network.RoadHalf - 2 then
+				return pal.Kerb, "plastic"
+			end
+			return pal.Road[K.ClusterIndex(#pal.Road, m16x, m16z, 40, 9)], "plastic"
+		end
 		if Network.PathDist(x, z) < 4 then
 			return pal.Path[K.ClusterIndex(#pal.Path, m16x, m16z, 40, 5)], "plastic"
 		end

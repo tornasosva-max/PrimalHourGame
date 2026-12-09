@@ -37,6 +37,7 @@ local ORDER = {
 	Controllers.ElderFx,
 	Controllers.VehicleController,
 	Controllers.GeyserController,
+	Controllers.BiomeFxController,
 	Controllers.UltimateController,
 	Controllers.DinoModeController,
 	Controllers.BossFx,

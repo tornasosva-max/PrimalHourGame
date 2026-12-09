@@ -82,6 +82,30 @@ local function wallFoot(x: number, z: number): boolean
 	return false
 end
 
+-- v123: tree colour shifts, decided in big patches so a grove shares a hue and the next grove differs
+-- (the vertex colours are multiplied by these)
+local TINTS = {
+	Color3.new(1, 1, 1),
+	Color3.new(0.88, 1, 0.84), -- cooler, lusher
+	Color3.new(1, 0.95, 0.76), -- sun-warmed
+	Color3.new(0.84, 0.95, 1), -- blue-green
+	Color3.new(1, 0.9, 0.86), -- a touch of autumn
+}
+local function groveTint(x: number, z: number, rng: Random): Color3
+	local n = math.noise(x / 160, z / 160, 4.4) + 1
+	local c = TINTS[math.floor(n * 2.5) % #TINTS + 1]
+	local v = 0.92 + rng:NextNumber() * 0.08
+	return Color3.new(c.R * v, c.G * v, c.B * v)
+end
+
+-- size roll: mostly a bit above the low end, now and then a big one
+local function sizeIn(range: { number }?, rng: Random): number
+	if not range then
+		return 1
+	end
+	return range[1] + (range[2] - range[1]) * rng:NextNumber() ^ 1.4
+end
+
 function Scatter.Fernwood(parent: Instance): { [string]: any }
 	local biome = "Fernwood"
 	local def = Biomes[biome]
@@ -103,9 +127,11 @@ function Scatter.Fernwood(parent: Instance): { [string]: any }
 		return math.noise(x / 36, z / 36, 9.1) > 0.12
 	end
 
-	local function put(name: string, x: number, z: number, h: number, r: number, reserve: boolean?)
-		local cf = CFrame.new(x, h, z) * CFrame.Angles(0, math.rad(90 * rng:NextInteger(0, 3)), 0)
-		if PropKit.Place("Fernwood", name, cf, folder, 0.93 + rng:NextNumber() * 0.07) then
+	local function put(name: string, x: number, z: number, h: number, r: number, reserve: boolean?, scale: number?)
+		local s = scale or 1
+		local cf = CFrame.new(x, h, z) * CFrame.Angles(0, if s > 1 then rng:NextNumber(0, math.pi * 2) else math.rad(90 * rng:NextInteger(0, 3)), 0)
+		local tint = if s > 1 then groveTint(x, z, rng) else 0.93 + rng:NextNumber() * 0.07
+		if PropKit.Place("Fernwood", name, cf, folder, tint, s) then
 			report.props += 1
 		end
 		spacing.Add(x, z, r)
@@ -115,7 +141,7 @@ function Scatter.Fernwood(parent: Instance): { [string]: any }
 	end
 
 	-- one pass over a jittered grid: `step` spacing, `chance(x, z, pd)` 0..1, `r` footprint
-	local function pass(names: { string }, step: number, r: number, kinds, chance: (number, number, number) -> number, small: boolean?, reserve: boolean?)
+	local function pass(names: { string }, step: number, r0: number, kinds, chance: (number, number, number) -> number, small: boolean?, reserve: boolean?, scaleRange: { number }?)
 		local row = 0
 		for gx = minX, maxX, step do
 			row += 1
@@ -123,14 +149,17 @@ function Scatter.Fernwood(parent: Instance): { [string]: any }
 				local x = gx + rng:NextNumber(-step * 0.45, step * 0.45)
 				local z = gz + rng:NextNumber(-step * 0.45, step * 0.45)
 				report.tries += 1
+				local s = sizeIn(scaleRange, rng)
+				local r = r0 * s
 				local c = WS.CellAt(x, z)
 				if c.Biome == biome and kinds[c.Kind] then
 					local pd = Network.PathDist(x, z)
 					local clearance = if small then r * 0.5 + 3.4 else r + 4.5
-					if pd > clearance and rng:NextNumber() < chance(x, z, pd) and not Network.OnBridge(x, z, r + 3) and not nearLandmark(x, z, 32 + r) and spacing.Free(x, z, r, small) and Kit.IsFree(x, z, if small then r * 0.5 else r) then
-						local h = footprint(x, z, r * (if small then 0.5 else 0.8), biome, kinds)
+					local roadGap = if small then Network.RoadHalf + 1 else Network.RoadHalf + 3 + r
+					if pd > clearance and Network.RoadDist(x, z) > roadGap and rng:NextNumber() < chance(x, z, pd) and not Network.OnBridge(x, z, r + 3) and not nearLandmark(x, z, 32 + r) and spacing.Free(x, z, r, small) and Kit.IsFree(x, z, if small then r * 0.5 else r) then
+						local h = footprint(x, z, r0 * (if small then 0.5 else 0.8), biome, kinds)
 						if h then
-							put(names[rng:NextInteger(1, #names)], x, z, h, r, reserve)
+							put(names[rng:NextInteger(1, #names)], x, z, h, r, reserve, s)
 						end
 					end
 				end
@@ -141,21 +170,27 @@ function Scatter.Fernwood(parent: Instance): { [string]: any }
 		end
 	end
 
-	-- hero: two giant trees in big flat clearings away from trails and landmarks
+	-- hero: four giant trees (in varied sizes) in big flat clearings away from roads, trails and landmarks
 	local giants = 0
 	for _ = 1, 4000 do
-		if giants >= 2 then
+		if giants >= 4 then
 			break
 		end
 		local a = rng:NextNumber(0, math.pi * 2)
 		local rr = def.Radius * 0.9 * math.sqrt(rng:NextNumber())
 		local x, z = def.Center.X + math.cos(a) * rr, def.Center.Y + math.sin(a) * rr
-		if Network.PathDist(x, z) > 20 and not nearLandmark(x, z, 70) and spacing.Free(x, z, 60) and Kit.IsFree(x, z, 16) then
+		local gs = 0.95 + rng:NextNumber() * 0.4
+		if Network.PathDist(x, z) > 20 and Network.RoadDist(x, z) > 30 * gs and not nearLandmark(x, z, 70) and spacing.Free(x, z, 60) and Kit.IsFree(x, z, 16 * gs) then
 			local h = footprint(x, z, 14, biome, GROUND)
 			if h then
-				put("FW_GiantTree_Trunk", x, z, h, 13, true)
+				local yaw = CFrame.Angles(0, rng:NextNumber(0, math.pi * 2), 0)
+				PropKit.Place("Fernwood", "FW_GiantTree_Trunk", CFrame.new(x, h, z) * yaw, folder, 1, gs)
+				spacing.Add(x, z, 13 * gs)
+				Kit.Reserve(x, z, 13 * gs)
+				report.props += 1
+				local tint = groveTint(x, z, rng)
 				for _, piece in { "FW_GiantTree_Crown", "FW_GiantTree_Crown1", "FW_GiantTree_Crown2", "FW_GiantTree_Crown3", "FW_GiantTree_Crown4", "FW_GiantTree_Vines" } do
-					PropKit.Place("Fernwood", piece, CFrame.new(x, h, z), folder, 1)
+					PropKit.Place("Fernwood", piece, CFrame.new(x, h, z) * yaw, folder, tint, gs)
 					report.props += 1
 				end
 				giants += 1
@@ -165,16 +200,17 @@ function Scatter.Fernwood(parent: Instance): { [string]: any }
 	report.giants = giants
 
 	-- trees: groves (dense) and a few lone trees in the meadows
-	pass({ "FW_Tree_A", "FW_Tree_B", "FW_Tree_Tall" }, 20, 4.8, GROUND, function(x, z)
-		return if grove(x, z) then 0.7 else 0.05
-	end, false, true)
-	pass({ "FW_Tree_C" }, 34, 2.8, GROUND, function(x, z)
-		return if grove(x, z) then 0.35 else 0.1
-	end, false, true)
+	-- (v123: fewer, bigger, in varied sizes - the block trees from Build.Voxel.BlockTrees stand among them)
+	pass({ "FW_Tree_A", "FW_Tree_B", "FW_Tree_Tall" }, 30, 4.8, GROUND, function(x, z)
+		return if grove(x, z) then 0.32 else 0.02
+	end, false, true, { 1.3, 2.4 })
+	pass({ "FW_Tree_C" }, 36, 2.8, GROUND, function(x, z)
+		return if grove(x, z) then 0.22 else 0.06
+	end, false, true, { 1.1, 1.7 })
 	pass({ "FW_TreeFern_A", "FW_TreeFern_B" }, 30, 2.4, OPEN, function(x, z)
 		local c = WS.CellAt(x, z)
-		return if c.Edge and c.Edge < 40 then 0.55 else 0.15 -- tree ferns like the water's edge
-	end, false, true)
+		return if c.Edge and c.Edge < 40 then 0.4 else 0.08 -- tree ferns like the water's edge
+	end, false, true, { 1.1, 1.7 })
 	pass({ "FW_Cycad" }, 30, 2.2, GROUND, function(_, _, pd)
 		return if pd < 14 then 0.45 else 0.2
 	end, false, true)
@@ -284,9 +320,11 @@ local function runSpec(parent: Instance, biome: string, kitName: string, spec): 
 		return r
 	end
 
-	local function put(name: string, x: number, z: number, h: number, r: number, reserve: boolean?, cf: CFrame?)
-		cf = cf or CFrame.new(x, h, z) * CFrame.Angles(0, math.rad(90 * rng:NextInteger(0, 3)), 0)
-		if PropKit.Place(kitName, name, cf :: CFrame, folder, 0.94 + rng:NextNumber() * 0.06) then
+	local function put(name: string, x: number, z: number, h: number, r: number, reserve: boolean?, cf: CFrame?, scale: number?)
+		local s = scale or 1
+		cf = cf or CFrame.new(x, h, z) * CFrame.Angles(0, if s > 1 then rng:NextNumber(0, math.pi * 2) else math.rad(90 * rng:NextInteger(0, 3)), 0)
+		local tint = if s > 1 then groveTint(x, z, rng) else 0.94 + rng:NextNumber() * 0.06
+		if PropKit.Place(kitName, name, cf :: CFrame, folder, tint, s) then
 			report.props += 1
 		end
 		spacing.Add(x, z, r)
@@ -311,11 +349,13 @@ local function runSpec(parent: Instance, biome: string, kitName: string, spec): 
 	-- heroes: big clearings away from the trails and landmarks
 	for _, hero in spec.Heroes or {} do
 		local placed = 0
-		local r = hero.R or radiusOf(hero.Pieces)
+		local r0 = hero.R or radiusOf(hero.Pieces)
 		for _ = 1, 3000 do
 			if placed >= hero.Count then
 				break
 			end
+			local hs = sizeIn(hero.Scale, rng)
+			local r = r0 * hs
 			local a = rng:NextNumber(0, math.pi * 2)
 			local rr = def.Radius * 0.95 * math.sqrt(rng:NextNumber())
 			local x, z = def.Center.X + math.cos(a) * rr, def.Center.Y + math.sin(a) * rr
@@ -329,8 +369,12 @@ local function runSpec(parent: Instance, biome: string, kitName: string, spec): 
 					local gz = Network.PathDist(x, z + 3) - Network.PathDist(x, z - 3)
 					local yaw = math.atan2(gx, gz) -- the -Z face points down the gradient, toward the trail
 					local cf = CFrame.new(x, h, z) * CFrame.Angles(0, math.round(yaw / (math.pi / 2)) * math.pi / 2, 0)
+					if hero.Scale then
+						cf *= CFrame.Angles(0, rng:NextNumber(-0.4, 0.4), 0)
+					end
+					local tint = if hero.Scale then groveTint(x, z, rng) else 1
 					for _, piece in hero.Pieces do
-						if PropKit.Place(kitName, piece, cf, folder, 1) then
+						if PropKit.Place(kitName, piece, cf, folder, tint, hs) then
 							report.props += 1
 						end
 					end
@@ -349,7 +393,7 @@ local function runSpec(parent: Instance, biome: string, kitName: string, spec): 
 	-- passes
 	for pi, p in spec.Passes do
 		local names, step = p[1], p[2]
-		local r = p.R or radiusOf(names)
+		local r0 = p.R or radiusOf(names)
 		local kinds = p.Kinds or { ground = true }
 		local small = p.Small
 		local row = 0
@@ -359,14 +403,17 @@ local function runSpec(parent: Instance, biome: string, kitName: string, spec): 
 				local x = gx + rng:NextNumber(-step * 0.45, step * 0.45)
 				local z = gz + rng:NextNumber(-step * 0.45, step * 0.45)
 				report.tries += 1
+				local s = sizeIn(p.Scale, rng)
+				local r = r0 * s
 				local c = WS.CellAt(x, z)
 				if c.Biome == biome and kinds[c.Kind] and (small or p.OnTowers or not c.Tier) then
 					local pd = Network.PathDist(x, z)
 					local clearance = if small then r * 0.5 + 3.4 else r + 4.5
-					if pd > clearance and rng:NextNumber() < p.Chance(ctx, x, z, pd) and not Network.OnBridge(x, z, r + 3) and not nearLandmark(x, z, 32 + r) and spacing.Free(x, z, r, small) and Kit.IsFree(x, z, if small then r * 0.5 else r) then
-						local h = footprint(x, z, r * (if small then 0.5 else 0.8), biome, kinds)
+					local roadGap = if small then Network.RoadHalf + 1 else Network.RoadHalf + 3 + r
+					if pd > clearance and Network.RoadDist(x, z) > roadGap and rng:NextNumber() < p.Chance(ctx, x, z, pd) and not Network.OnBridge(x, z, r + 3) and not nearLandmark(x, z, 32 + r) and spacing.Free(x, z, r, small) and Kit.IsFree(x, z, if small then r * 0.5 else r) then
+						local h = footprint(x, z, r0 * (if small then 0.5 else 0.8), biome, kinds)
 						if h then
-							put(names[rng:NextInteger(1, #names)], x, z, h, r, not small)
+							put(names[rng:NextInteger(1, #names)], x, z, h, r, not small, nil, s)
 						end
 					end
 				end
@@ -433,9 +480,10 @@ function Scatter.Candy(parent: Instance)
 			{ Pieces = { "CD_Cake_Base", "CD_Cake_Top" }, Count = 1, PathGap = 10 },
 		},
 		Passes = {
-			{ { "CD_Cotton_A", "CD_Cotton_B", "CD_Lollipop_A" }, 20, Chance = grovePick(0.65, 0.05) },
-			{ { "CD_Cotton_C", "CD_Lollipop_B", "CD_Lollipop_C" }, 26, Chance = grovePick(0.4, 0.12) },
-			{ { "CD_Cane_A", "CD_Cane_B" }, 30, Chance = nearPath(0.45, 0.1) },
+			-- (v123: fewer, bigger, varied sizes; the block trees stand among them)
+			{ { "CD_Cotton_A", "CD_Cotton_B", "CD_Lollipop_A" }, 28, Chance = grovePick(0.32, 0.03), Scale = { 1.3, 2.3 } },
+			{ { "CD_Cotton_C", "CD_Lollipop_B", "CD_Lollipop_C" }, 32, Chance = grovePick(0.24, 0.06), Scale = { 1.2, 1.8 } },
+			{ { "CD_Cane_A", "CD_Cane_B" }, 34, Chance = nearPath(0.35, 0.08), Scale = { 1.2, 1.9 } },
 			{ { "CD_IceCream_A", "CD_IceCream_B" }, 46, Chance = flat(0.25) },
 			{ { "CD_Cupcake_A", "CD_Cupcake_B" }, 44, Chance = flat(0.25) },
 			{ { "CD_Donut_A", "CD_Donut_B" }, 54, Chance = flat(0.22) },
@@ -471,8 +519,8 @@ function Scatter.Toy(parent: Instance)
 			{ Pieces = { "TY_JackBox" }, Count = 2, PathGap = 6, PathMax = 40 },
 		},
 		Passes = {
-			{ { "TY_Tree_Ball", "TY_Tree_Cone", "TY_Tree_Topiary" }, 18, Chance = grovePick(0.6, 0.06) },
-			{ { "TY_Tree_BallS", "TY_Tree_ConeS" }, 24, Chance = grovePick(0.4, 0.12) },
+			{ { "TY_Tree_Ball", "TY_Tree_Cone", "TY_Tree_Topiary" }, 26, Chance = grovePick(0.32, 0.03), Scale = { 1.5, 2.6 } },
+			{ { "TY_Tree_BallS", "TY_Tree_ConeS" }, 30, Chance = grovePick(0.24, 0.06), Scale = { 1.4, 2 } },
 			{ { "TY_Blocks_A", "TY_Blocks_B", "TY_Blocks_C" }, 30, Chance = flat(0.3) },
 			{ { "TY_Bricks_A", "TY_Bricks_B" }, 28, Chance = flat(0.25) },
 			{ { "TY_Car_A", "TY_Car_B", "TY_Horse", "TY_Teddy", "TY_Robot" }, 30, Chance = nearPath(0.4, 0.12) },
@@ -546,17 +594,17 @@ function Scatter.Ice(parent: Instance)
 	return runSpec(parent, "Mirelight", "Ice", {
 		Seed = 7373,
 		Heroes = {
-			{ Pieces = { "IC_GiantPine" }, Count = 3, PathGap = 10 },
+			{ Pieces = { "IC_GiantPine" }, Count = 5, PathGap = 10, Scale = { 0.95, 1.35 } },
 			{ Pieces = { "IC_Igloo" }, Count = 4, PathGap = 6, PathMax = 30, Gap = 30 },
 			{ Pieces = { "IC_Tusks" }, Count = 2, PathGap = 4, PathMax = 24 },
 		},
 		Passes = {
-			{ { "IC_Pine_A", "IC_Pine_B" }, 18, Chance = grovePick(0.7, 0.05) },
-			{ { "IC_Pine_C" }, 24, Chance = grovePick(0.45, 0.14) },
-			{ { "IC_Birch_A", "IC_Birch_B" }, 40, Chance = function(ctx, x, z)
-				return if ctx.Grove(x, z) then 0.08 else 0.22
-			end },
-			{ { "IC_DeadTree" }, 50, Chance = flat(0.2) },
+			{ { "IC_Pine_A", "IC_Pine_B" }, 26, Chance = grovePick(0.34, 0.03), Scale = { 1.3, 2.3 } },
+			{ { "IC_Pine_C" }, 30, Chance = grovePick(0.26, 0.08), Scale = { 1.2, 1.8 } },
+			{ { "IC_Birch_A", "IC_Birch_B" }, 44, Chance = function(ctx, x, z)
+				return if ctx.Grove(x, z) then 0.06 else 0.16
+			end, Scale = { 1.3, 2 } },
+			{ { "IC_DeadTree" }, 54, Chance = flat(0.18), Scale = { 1.2, 1.7 } },
 			{ { "IC_Rock_A", "IC_Rock_B" }, 38, Chance = function(ctx, x, z)
 				return if ctx.WallFoot(x, z) then 0.55 else 0.12
 			end },

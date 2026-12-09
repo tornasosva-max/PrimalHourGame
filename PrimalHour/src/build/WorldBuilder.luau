@@ -39,10 +39,13 @@ local function nearLandmark(x: number, z: number, radius: number): boolean
 	return false
 end
 
+local Network = require(script.Parent.Voxel.Network)
+
 local function clear(x: number, z: number): boolean
 	local o = WorldConfig.Outpost
 	local nearOutpost = x > o.Min.X - 45 and x < o.Max.X + 45 and z > o.Min.Y - 45 and z < o.Max.Y + 45
-	return not nearOutpost and not nearLandmark(x, z, 40) and not CampBuilder.Near(x, z, 6)
+	-- (v123: nothing on the car roads either)
+	return not nearOutpost and not nearLandmark(x, z, 40) and not CampBuilder.Near(x, z, 6) and Network.RoadDist(x, z) > Network.RoadHalf + 5
 end
 
 -- Spread `total` nodes over biomes in proportion to their Richness, as a repeating list.
@@ -75,15 +78,16 @@ end
 -- its footprint clear of every other prop (Kit.SpacedSpot), so nothing grows into anything.
 -- v121: Fernwood is dressed by Build.Voxel.Scatter with the Blender kit instead (see buildVegetation).
 local VEGETATION = {
+	-- (v123: Riverbend's and Magma's big trees are block trees now - Build.Voxel.BlockTrees)
 	Riverbend = {
-		{ Flora.CanopyTree, 35, 10 }, { Flora.Araucaria, 12, 8 }, { Flora.Driftwood, 30, 7 }, { Flora.TreeFern, 25, 4.5 },
+		{ Flora.Driftwood, 30, 7 }, { Flora.TreeFern, 25, 4.5 },
 		{ Flora.Cycad, 35, 4.5 }, { Flora.RiverStones, 35, 2.5 }, { Flora.BigFlower, 25, 3 }, { Flora.Reeds, 220, 2.5 },
 		{ Flora.Fern, 70, 3 }, { Flora.Flowers, 40, 2.5 }, { Flora.GrassTuft, 150, 1.2 },
 	},
 	-- v122: TarPits (Candy Land), Redstone (Toy Box) and Mirelight (Ice Age) are dressed by
 	-- Build.Voxel.Scatter with their own Blender kits (no old Flora there any more).
 	Cinder = {
-		{ Flora.BasaltColumns, 45, 6.5 }, { Flora.MagmaRock, 45, 5 }, { Flora.LavaVent, 25, 5 }, { Flora.DeadTree, 25, 4 }, { Flora.Obsidian, 50, 4 },
+		{ Flora.BasaltColumns, 45, 6.5 }, { Flora.MagmaRock, 45, 5 }, { Flora.LavaVent, 25, 5 }, { Flora.Obsidian, 50, 4 },
 	},
 	Fracture = { { Flora.FloatingRock, 12, 6 }, { Flora.Crystal, 45, 3.5 } },
 	Outpost = {},
@@ -123,8 +127,8 @@ end
 local FILLER = { -- { builder, weight, footprint }
 	-- v106: weighted toward light props (rocks, cycads, ferns ~5-12 parts) over heavy trees
 	-- (canopy ~55, cypress ~41, tree fern ~22 parts) to keep the part count down.
-	Riverbend = { { Flora.CanopyTree, 1, 9 }, { Flora.TreeFern, 1, 4.5 }, { Flora.Cycad, 4, 4.5 }, { Flora.Driftwood, 1, 6 }, { Flora.RiverStones, 3, 2.5 }, { Flora.Fern, 2, 3 }, { Flora.BigFlower, 1, 3 } },
-	Cinder = { { Flora.BasaltColumns, 1, 6 }, { Flora.MagmaRock, 3, 5 }, { Flora.Obsidian, 3, 4 }, { Flora.DeadTree, 2, 4 }, { Flora.LavaVent, 1, 5 } },
+	Riverbend = { { Flora.TreeFern, 1, 4.5 }, { Flora.Cycad, 4, 4.5 }, { Flora.Driftwood, 1, 6 }, { Flora.RiverStones, 3, 2.5 }, { Flora.Fern, 2, 3 }, { Flora.BigFlower, 1, 3 } },
+	Cinder = { { Flora.BasaltColumns, 1, 6 }, { Flora.MagmaRock, 3, 5 }, { Flora.Obsidian, 3, 4 }, { Flora.LavaVent, 1, 5 } },
 	Fracture = { { Flora.Crystal, 3, 3.5 }, { Flora.FloatingRock, 1, 6 } },
 }
 local FILL_STEP = 34 -- grid spacing (studs)
@@ -182,6 +186,18 @@ local function buildVegetation(world: Instance)
 	local rng = Random.new(777)
 	-- v121: blocky biomes first (their Blender kits), then the not-yet-converted ones with Flora
 	local Scatter = require(script.Parent.Voxel.Scatter)
+	-- v123: the big trees of every biome first (procedural block trees, each one different), so the
+	-- kit scatter below fills in around them
+	local forest = require(script.Parent.Voxel.BlockTrees).Forest(folder)
+	local counts = {}
+	for b, n in forest do
+		table.insert(counts, `{b}={n}`)
+	end
+	table.sort(counts)
+	folder:SetAttribute("BlockTrees", table.concat(counts, " "))
+	-- v123: each biome's own effect spots (spore pods, leaping fish, cupcakes, cannons, frost vents,
+	-- lava spouts), in the space the trees left
+	folder:SetAttribute("BiomeFx", require(script.Parent.Voxel.BiomeFx).Build(folder))
 	local scatter = Scatter.Fernwood(folder)
 	folder:SetAttribute("FernwoodProps", scatter.props)
 	folder:SetAttribute("CandyProps", Scatter.Candy(folder).props)
@@ -443,6 +459,13 @@ local function reserveFixedSpots()
 	end
 	require(script.Parent.FishingBuilder).Reserve()
 	require(script.Parent.CaveBuilder).Reserve()
+	-- v123: the giant gateways (and their giant props) at both ends of every border bridge
+	for _, br in Network.Get().Bridges do
+		local a, b = Vector2.new(br.A.Pos.X, br.A.Pos.Z), Vector2.new(br.B.Pos.X, br.B.Pos.Z)
+		local d = (b - a).Unit
+		Kit.Reserve(a.X - d.X * 8, a.Y - d.Y * 8, 34)
+		Kit.Reserve(b.X + d.X * 8, b.Y + d.Y * 8, 34)
+	end
 end
 
 function WorldBuilder.BuildAsync()

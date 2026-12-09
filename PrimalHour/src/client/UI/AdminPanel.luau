@@ -334,7 +334,7 @@ local function buildWorldTab(page: Frame)
 	button(dinos, "Remove all wild dinos", function() call("ClearDinos") end, true)
 
 	local weather = section(s, "WEATHER (all biomes)")
-	for _, w in { "Clear", "Rain", "Fog", "AshFall", "Snow" } do
+	for _, w in { "Clear", "Rain", "Fog", "AshFall", "Snow", "Blizzard" } do
 		button(weather, w, function() call("Weather", { Type = w }) end)
 	end
 
