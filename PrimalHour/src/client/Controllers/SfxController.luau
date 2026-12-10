@@ -182,8 +182,24 @@ local function sizeOf(model: Model): number
 	return def and def.Size or 6
 end
 
+-- v132: the creature's own voice (Config.Audio.Voices) when it has one
+local function voiceOf(model: Model?): any
+	if not model or not Audio.Voices or not Audio.VoiceOf then
+		return nil
+	end
+	local species = model:GetAttribute("Species") or ""
+	local theme = model:GetAttribute("Theme")
+	local name = (theme and Audio.VoiceOf[`{theme}_{species}`]) or Audio.VoiceOf[species]
+	return name and Audio.Voices[name]
+end
+
 -- Three roar sounds by body size, each nudged in pitch so dinos of one class still differ.
-local function roarFor(size: number): (string, number)
+-- With a model, the creature's own voice is used instead (a random take, slightly varied in pitch).
+local function roarFor(size: number, model: Model?): (string, number)
+	local voice = voiceOf(model)
+	if voice then
+		return voice.Ids[math.random(1, #voice.Ids)], (voice.Pitch or 1) * (0.94 + math.random() * 0.12)
+	end
 	if size <= 6 then
 		return Sfx.SmallRoar, math.clamp(1.25 - size * 0.04, 0.95, 1.25) -- compy 1.19, raptor 1.13
 	elseif size >= 12 then
@@ -202,7 +218,7 @@ local function roar(model: Model, volume: number)
 		return
 	end
 	local size = sizeOf(model)
-	local id, pitch = roarFor(size)
+	local id, pitch = roarFor(size, model)
 	SfxController.PlayAt(id, root, volume, pitch, 150 + size * 15)
 end
 

@@ -66,6 +66,11 @@ Where they differ, the newer instruction wins (noted below).
   at night and night creatures leave at dawn; dinos must not pile up on a player at night. The Fracture
   has no creatures, so no bosses there. Boss models are Blender box rigs with themed extras (crowns,
   pirate hat, wind-up key, volcano, tree...), see `tools/creatures/roster`.
+- 2026-12-09 (v132): CREATURE MOVES. Owner: fights were repetitive (endless chasing, same roar, same
+  hit) and creatures needed powers players can SEE. Rule from now on: every regular creature has 1-3
+  telegraphed signature moves (warning on the ground first, move name over its head), its own voice and
+  its own hit style; misses leave it DIZZY (the punish window); packs take turns. New creatures need a
+  move set in `CreatureMoves.SETS` and a voice in `Audio.VoiceOf`.
 
 ## Reference videos (owner sent 2026-12-07; frames looked at, videos not in the repo)
 1. "Make Your Roblox Map Look 10x Better" TikTok (source of the style prompt): a plain classic-Roblox

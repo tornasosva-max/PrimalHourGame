@@ -43,6 +43,7 @@ local ORDER = {
 	Controllers.UltimateController,
 	Controllers.DinoModeController,
 	Controllers.BossFx,
+	Controllers.CreatureFx,
 	UI.ShopKit,
 	UI.NotifyUI,
 	UI.PickupFeedUI,

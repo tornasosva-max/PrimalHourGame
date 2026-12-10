@@ -1636,3 +1636,50 @@ find it too hard."
   remotes from the Client instead.
 - Open points: health scaling with 2+ hunters only checked by reading the code (one player in Studio);
   the 4 new boss materials need their own item pictures.
+
+## v132 - Every creature fights differently: signature moves, own voices, own hits
+
+Owner: fighting got repetitive - creatures only chased and bit, all roared the same and hit the same.
+- `CreatureMoves` (server, new): 31 telegraphed signature moves for 17 creature kinds, with themed names
+  for the Pirate / Candy / Toy / Ice look-alikes (e.g. Pirate Triceratops = SHELL RAM). Every move warns
+  first (a ground circle or lane, drawn as a "Quiet" telegraph: softer warning sound, only within 220
+  studs), its NAME pops up over the creature, then the move happens.
+  - Parasaurolophus HONK BLAST (cone knockback) | Gallimimus SAND KICK (blind), DASH KICK (when hurt)
+  - Pachycephalosaurus DOME RAM | Triceratops HORN CHARGE, HORN TOSS | Ankylosaurus CLUB SPIN,
+    TAIL QUAKE, ARMOR UP (when hurt)
+  - Dilophosaurus FRILL FLARE (venom cone + blind), VENOM VOLLEY | Compsognathus SWARM CALL (2 minions,
+    no rewards, gone after 30 s), NIBBLE LATCH (rides your back - jump to shake it off)
+  - Pteranodon DIVE BOMB, WING GUST | Velociraptor PACK HOWL (pack frenzy), POUNCE PIN | Utahraptor
+    CLAW COMBO, FLANK LEAP (lands behind you)
+  - Shadowback SHADOW AMBUSH, JAW LUNGE | Glowjaw LURE FLASH, TAIL SPLASH | Therizinosaurus CLAW WHIRL,
+    SCYTHE SLASH | Gigantopithecus GROUND POUND, CANNONBALL TOSS | Ashborn BLAZING CHARGE (fire trail)
+  - Deinosuchus DEATH ROLL, TAIL SPLASH | Mire Wraith WISP LIGHTS, FADE STRIKE
+- Pacing: first move 1.2-3 s into a fight, then one every 3-5.5 s (+ a bit for big ones), per-move
+  cooldowns, at most 8 moves server-wide per 3 s (phones), one pack member at a time. Pets, cave dinos,
+  bosses and summoned minions have none. Enraged / frenzied creatures move 30% sooner.
+- Misses matter: a charge, ram or lunge that misses leaves the creature DIZZY (big stars + "DIZZY!",
+  stunned, takes +25% damage) - the window to punish it. Ice-themed hits also slow you.
+- Hit and run: after a bite, 45% of mid-size creatures back off and circle for 1.3-2.3 s
+  (`RegroupUntil`) instead of chewing on you. Pack frenzy: +30% speed, bites 30% quicker, red glints.
+- Voices: `Audio.Voices` + `Audio.VoiceOf` give each creature family its own call (raptor, big raptor,
+  compy, bird, ptero, parrot, honker, penguin, ram, horned, turtle, tank, hisser, stalker, spino, claws,
+  ape, ash, croc, shark, wraith), pitched per creature. Used for roars, hurt, death, move calls and 35%
+  of bites (`SfxController.RoarFor(size, model)`).
+- Hits: `AttackStyle` Swipe (claw slash fx + claw sound; big-clawed creatures mostly swipe), Headbutt
+  (bonk + yellow sparkle), TailWhip (whack + air ring), Bite; `CreatureHit` fx shows them to everyone.
+- Client `CreatureFx` (new): name tags, your-screen prompts, dizzy stars, impacts, honk / sand / gust /
+  howl / lure blasts, slashes, splats, frenzy glints; all camera-distance gated.
+- `BossPowers.Lib` exposes the boss helpers (+ `Quiet`) for creature moves; `BossFx` draws quiet
+  telegraphs lighter. `DinoService.ForceCreatureMove` + debug command `CreatureMove <name>` (result in
+  the player attribute `DebugLastCreatureMove`).
+- Fixed during testing: charge lanes stopped at camp edges (now they only stop at the base); SWARM CALL
+  stored its cooldown inside the pack list and broke the pack AI loop (moved to its own table); dizzy
+  stars made bigger.
+- Checked (playtest): all 31 moves forced on their creatures with no server or client errors; a raptor
+  pack left alone: the leader howled, the pack went into frenzy, 5 telegraphed pounces in 12 s taken in
+  turns; Swarm Call spawned 2 minions, no errors after the fix; a missed Dome Ram left the pachy dizzy.
+  Place saved (version 277). Screenshots `screenshots/v132`.
+- Testing note: Studio's `screen_capture` does not draw AlwaysOnTop BillboardGuis (they do show in the
+  game); for screenshots copy them with AlwaysOnTop off.
+- Open points: the voice ids are Roblox library animal sounds - owner should listen and say which to
+  swap; not tested with several players; Gigantopithecus moves were forced on a normal Therizinosaurus.

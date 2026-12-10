@@ -258,6 +258,48 @@ local Audio = {
 		CritPunch = { Id = "9116546593", Pitch = 1.8, Volume = 0.3, MaxSeconds = 0.35 }, -- metallic thunk under it
 		Streak = { Id = "112485797063762", Volume = 0.6 }, -- DOUBLE / TRIPLE KILL (pitched up per step)
 		StreakBig = { Id = "1837950656", Pitch = 1.15, Volume = 0.55, MaxSeconds = 2 }, -- MEGA KILL and up
+
+		-- v132 creature hits: each attack style sounds different (bite crunch / claw slash / horn bonk / tail whack)
+		ClawSlash = { Id = "88967797911082", Volume = 0.75, MaxSeconds = 0.8 }, -- claw rake
+		Bonk = { Id = "3765689841", Volume = 0.7, MaxSeconds = 0.7 }, -- cartoon bonk: dome / horn hits, dizzy crashes
+		TailWhack = { Id = "9114362625", Pitch = 1.5, Volume = 0.7, MaxSeconds = 0.6 }, -- heavy thud of a tail / club
+	},
+
+	-- v132: every creature has its own voice (spotting you, its powers, hurt yelps, death cries) instead of
+	-- three shared roars. Ids are PSE / Creator Store sounds (checked to load); Pitch is the voice's base pitch.
+	Voices = {
+		Raptor = { Ids = { "9125474229", "9125474505", "9125474511" }, Pitch = 1.15 }, -- sharp shrieks
+		BigRaptor = { Ids = { "9125474511", "9125474878" }, Pitch = 0.9 }, -- lower, longer screech
+		Compy = { Ids = { "9125473039", "9113991277" }, Pitch = 1.75 }, -- chirps
+		Bird = { Ids = { "9118066964", "9118066003", "9118066673" }, Pitch = 0.75 }, -- raucous caws
+		Ptero = { Ids = { "9125475148", "9125474878", "9125474235" }, Pitch = 1 },
+		Parrot = { Ids = { "9117238720" }, Pitch = 0.85 },
+		Honker = { Ids = { "9114300941" }, Pitch = 1.2 }, -- crest trumpet
+		Penguin = { Ids = { "9114300941" }, Pitch = 1.75 }, -- squeaky trumpet
+		Ram = { Ids = { "9116302323", "9116302511" }, Pitch = 1.4 }, -- short punchy bellow
+		Horned = { Ids = { "9114300941", "9116304872" }, Pitch = 0.7 }, -- deep trumpet
+		Turtle = { Ids = { "9114628818" }, Pitch = 0.65 },
+		Tank = { Ids = { "9114628620", "9114628818", "9114630281" }, Pitch = 0.8 }, -- low rumbling growls
+		Hisser = { Ids = { "9113989919", "9113991846", "9113991080" }, Pitch = 1 }, -- hiss and rattle
+		Stalker = { Ids = { "9116302511", "9125629454" }, Pitch = 0.8 }, -- big cat roar, pitched down
+		Spino = { Ids = { "9116303194", "9125629454" }, Pitch = 0.62 },
+		Claws = { Ids = { "9125475729", "9125478014" }, Pitch = 0.7 }, -- weird hissing screech
+		Ape = { Ids = { "9125438563", "9113792410" }, Pitch = 0.6 }, -- huge ape hoots
+		Ash = { Ids = { "9125629454", "9116303194" }, Pitch = 0.72 },
+		Croc = { Ids = { "9114808824", "119942673321708", "71315213217187" }, Pitch = 0.8 }, -- gator hiss
+		Shark = { Ids = { "9114808824", "71315213217187" }, Pitch = 0.55 },
+		Wraith = { Ids = { "9125478014", "9113991846" }, Pitch = 1.3 }, -- eerie screech
+		Howl = { Ids = { "9120790529" }, Pitch = 1.25 }, -- raptor pack howl
+	},
+	-- species (or Theme_Species) -> voice; anything not listed keeps the size-based roar
+	VoiceOf = {
+		Velociraptor = "Raptor", Utahraptor = "BigRaptor", Compsognathus = "Compy", Gallimimus = "Bird", Pteranodon = "Ptero",
+		Parasaurolophus = "Honker", Pachycephalosaurus = "Ram", Triceratops = "Horned", Ankylosaurus = "Tank",
+		Dilophosaurus = "Hisser", ShadowbackAllosaurus = "Stalker", GlowjawSpinosaurus = "Spino", Therizinosaurus = "Claws",
+		AshbornCarnotaurus = "Ash", Deinosuchus = "Croc", MireWraith = "Wraith",
+		Gloomstalker = "Raptor", Grottosuchus = "Croc", Tarclaw = "Hisser", Emberfang = "BigRaptor",
+		Pirate_Parasaurolophus = "Penguin", Pirate_Pteranodon = "Parrot", Pirate_Therizinosaurus = "Ape",
+		Pirate_Deinosuchus = "Shark", Pirate_Triceratops = "Turtle", Pirate_Utahraptor = "Raptor",
 	},
 
 	-- Each Ultimate's own sound, keyed by the node's Effect (Config.Classes). Layers play together

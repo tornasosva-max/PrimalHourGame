@@ -87,6 +87,10 @@ function DamageService.Apply(target: Model, amount: number, info: HitInfo): (num
 	if (target:GetAttribute("ResonantUntil") or 0) > now() then
 		mult *= 1.2
 	end
+	-- v132: a creature that crashed out of a missed charge is dizzy - hit it while it's seeing stars
+	if (target:GetAttribute("DizzyUntil") or 0) > now() then
+		mult *= 1.25
+	end
 	local dealt = amount * mult
 	local health = target:GetAttribute("Health") or 0
 	local newHealth = math.max(0, health - dealt)

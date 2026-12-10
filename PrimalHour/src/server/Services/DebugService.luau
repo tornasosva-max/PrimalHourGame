@@ -435,6 +435,24 @@ local commands: { [string]: (Player, any) -> () } = {
 			player:SetAttribute("DebugLastBossPower", tostring(DinoService.ForceBossPower(boss, player, name)))
 		end
 	end,
+	-- v132: the nearest wild creature uses one of its moves (CreatureMoves key or name), e.g. "HornCharge"
+	CreatureMove = function(player, name)
+		local DinoService = require(script.Parent.DinoService)
+		local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart") :: BasePart?
+		if not root or type(name) ~= "string" then
+			return
+		end
+		local best, bd = nil, 200
+		for model, d in DinoService.All() do
+			if not d.Owner and not d.Dead and model.PrimaryPart then
+				local dist = (model.PrimaryPart.Position - root.Position).Magnitude
+				if dist < bd then
+					best, bd = model, dist
+				end
+			end
+		end
+		player:SetAttribute("DebugLastCreatureMove", if best then `{best.Name}:{DinoService.ForceCreatureMove(best, player, name)}` else "none")
+	end,
 	NightBossNearMe = function(player)
 		local DinoService = require(script.Parent.DinoService)
 		local boss = DinoService.GetNightBoss()

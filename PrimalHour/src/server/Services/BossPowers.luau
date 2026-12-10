@@ -65,8 +65,14 @@ local function fx(kind: string, pos: Vector3, data)
 	Net.Get("ItemFx"):FireAllClients(kind, pos, data)
 end
 
+-- v132: regular creatures borrow these helpers (CreatureMoves); their warnings are Quiet (softer warn sound)
+local quiet = 0
+
 local function telegraph(kind: string, data)
 	data.Kind = kind
+	if quiet > 0 then
+		data.Quiet = true
+	end
 	fx("BossTelegraph", data.Position or Vector3.zero, data)
 end
 
@@ -1293,5 +1299,21 @@ function BossPowers.Think(api: Api, d, target: Player, dist: number)
 		end
 	end
 end
+
+-- v132: the building blocks, for regular creatures' moves (CreatureMoves). Lib.Quiet(fn, ...) runs a
+-- helper with soft warnings (the boss warn sound is for bosses).
+BossPowers.Lib = {
+	Telegraph = telegraph, Pose = pose, PlayersNear = playersNear, Ground = ground, Slow = slow, Freeze = freeze,
+	Blind = blind, Circles = circles, Patch = patch, Charge = charge, ShockRings = shockRings, Rollers = rollers,
+	Vortex = vortex, Spin = spin, Shell = shell, Breath = breath, Leap = leap, GhostStep = ghostStep,
+	Quiet = function(fn, ...)
+		quiet += 1
+		local ok, err = pcall(fn, ...)
+		quiet -= 1
+		if not ok then
+			warn("[CreatureMoves]", err)
+		end
+	end,
+}
 
 return BossPowers

@@ -83,9 +83,19 @@ local function watchDino(model: Instance)
 		local head = headOf(m)
 		if head and near(head.Position, 160) then
 			local size = dinoSize(m)
+			local style = m:GetAttribute("AttackStyle") or "Bite"
+			local vol = math.clamp(0.6 + size / 25, 0.6, 1.4)
+			local pitch = math.clamp(1.35 - size * 0.025, 0.6, 1.3)
+			-- v132: the creature snarls in its own voice as it lunges (now and then)...
+			if math.random() < 0.35 then
+				local id, vp = SfxController.RoarFor(size, m)
+				SfxController.PlayAt(id, head, 0.4, vp * 1.1, 90 + size * 4, 0.5)
+			end
+			-- ...and each attack style sounds different: bite crunch, claw rake, horn bonk, tail whack
 			task.delay(0.3, function()
 				if head.Parent then
-					Fx("DinoBite", head, math.clamp(0.6 + size / 25, 0.6, 1.4), math.clamp(1.35 - size * 0.025, 0.6, 1.3), 90 + size * 4)
+					local sound = if style == "Swipe" then "ClawSlash" elseif style == "Headbutt" then "Bonk" elseif style == "TailWhip" then "TailWhack" else "DinoBite"
+					Fx(sound, head, vol, if sound == "Bonk" then pitch * 0.9 + 0.2 else pitch, 90 + size * 4)
 				end
 			end)
 		end
@@ -108,7 +118,7 @@ local function watchDino(model: Instance)
 			return
 		end
 		hurtCooldown[m] = t + 0.9
-		local id, pitch = SfxController.RoarFor(dinoSize(m))
+		local id, pitch = SfxController.RoarFor(dinoSize(m), m)
 		SfxController.PlayAt(id, head, 0.5, pitch * 1.25, 120, 0.45)
 	end)
 
@@ -123,7 +133,7 @@ local function watchDino(model: Instance)
 			return
 		end
 		local size = dinoSize(m)
-		local id, pitch = SfxController.RoarFor(size)
+		local id, pitch = SfxController.RoarFor(size, m)
 		if head then
 			SfxController.PlayAt(id, head, 0.85, pitch * 0.8, 160 + size * 6, 1.6)
 		end

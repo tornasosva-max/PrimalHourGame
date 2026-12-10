@@ -231,6 +231,10 @@ local function speedFactor(d: Dino): number
 	if d.BossPhase >= 2 then
 		f *= 1.15
 	end
+	-- v132: a raptor pack howl (CreatureMoves PackHowl) sends the pack into a frenzy
+	if status(d, "FrenzyUntil") then
+		f *= 1.3
+	end
 	-- badly hurt wild dinos limp (the client animates it): a little slower, never for bosses
 	if not d.Model:GetAttribute("Boss") then
 		local hp, maxHp = d.Model:GetAttribute("Health") or 1, d.Model:GetAttribute("MaxHealth") or 1
@@ -690,7 +694,8 @@ local function tryAttack(d: Dino, player: Player): boolean
 	end
 	local reach = d.Def.AttackRange + (d.Model:GetAttribute("Size") or 4) * 0.35
 	local dist = (root.Position - d.Root.Position).Magnitude
-	if dist > reach or os.clock() - d.LastAttack < d.Def.AttackCooldown or status(d, "StunnedUntil") or status(d, "WakingUntil") then
+	local cooldown = d.Def.AttackCooldown * (if status(d, "FrenzyUntil") then 0.7 else 1)
+	if dist > reach or os.clock() - d.LastAttack < cooldown or status(d, "StunnedUntil") or status(d, "WakingUntil") then
 		return false
 	end
 	-- packs take turns (v102): about one bite per 0.9 s from one group, so a raptor pack circles
@@ -707,12 +712,24 @@ local function tryAttack(d: Dino, player: Player): boolean
 		end
 	end
 	d.LastAttack = os.clock()
+	-- v132 hit and run: mid-size creatures often back off and circle after a bite (regroup) instead of
+	-- standing in your face chewing, then come again
+	local bodySize = d.Model:GetAttribute("Size") or d.Def.Size
+	if not d.Owner and not d.Model:GetAttribute("Boss") and d.Def.Danger ~= "Apex" and not d.Def.Flyer and not d.Def.Aquatic
+		and bodySize > 6.5 and bodySize < 20 and rng:NextNumber() < 0.45
+	then
+		local dd = d :: any
+		dd.RegroupAt = os.clock() + 0.5 -- let the bite land first
+		dd.RegroupUntil = os.clock() + 0.5 + rng:NextNumber(1.3, 2.3)
+	end
 	-- vary the move so fights don't look like the same bite over and over (DinoClient poses)
 	local look = d.Def.Look or {}
 	local style = "Bite"
 	local roll = rng:NextNumber()
 	if look.Club and roll < 0.5 then
 		style = "TailWhip"
+	elseif look.BigClaws and roll < 0.7 then
+		style = "Swipe"
 	elseif (look.Horns or look.Dome) and roll < 0.6 then
 		style = "Headbutt"
 	elseif d.Def.Form == "Biped" and not look.BigHead and roll < 0.4 then
@@ -732,6 +749,8 @@ local function tryAttack(d: Dino, player: Player): boolean
 		local r = charRoot(player)
 		if r and dinos[d.Model] and not d.Dead and (r.Position - d.Root.Position).Magnitude <= reach + 3 then
 			damagePlayer(d, player, d.Def.Damage)
+			-- v132: everyone sees how it hit (claw marks, a bonk with stars, a tail whack, a chomp) - CreatureFx
+			Net.Get("ItemFx"):FireAllClients("CreatureHit", r.Position, { Style = style, Size = d.Def.Size, From = d.Root.Position })
 			if d.Def.Size >= 12 then
 				EffectsService.ShakeAt(r.Position, 0.35, 40)
 			end
@@ -974,6 +993,17 @@ local bossApi: BossPowers.Api = {
 	end,
 }
 
+-- v132: regular creatures' signature moves (CreatureMoves) use the same hooks, but hit like the creature
+-- itself (biome power, enraged) and never charge into the outpost
+local CreatureMoves = require(Services.CreatureMoves)
+local creatureApi = table.clone(bossApi) :: any
+creatureApi.Hit = function(d, p, amount)
+	damagePlayer(d, p, amount)
+end
+creatureApi.Safe = function(pos: Vector3): boolean
+	return HazardService.IsInSafeZone(pos) or nearBase(pos) or WorldShape.BiomeAt(pos.X, pos.Z) == "Outpost"
+end
+
 -- Small-dino skirmishing (v102): raptors, compys, pachys and the like used to walk straight at you and
 -- stand still to be shot. Now they weave in, pounce from a few strides away, dart sideways when hit
 -- and hop back after a bite, so a fight with them is a real (but fair, kid-friendly) scrap.
@@ -1062,6 +1092,20 @@ local function skirmish(d: Dino, player: Player, r: BasePart, dist: number): boo
 		return true
 	end
 	return false
+end
+
+-- v132 hit and run: after a bite (tryAttack sets RegroupUntil) it backs off and circles you for a moment
+local function regroup(d: Dino, r: BasePart): boolean
+	local dd = d :: any
+	if not dd.RegroupUntil or os.clock() > dd.RegroupUntil or os.clock() < (dd.RegroupAt or 0) or immobile(d) then
+		return false
+	end
+	dd.OrbitDir = dd.OrbitDir or (if rng:NextNumber() < 0.5 then -1 else 1)
+	local here = flat(d.Root.Position - r.Position)
+	local ang = math.atan2(here.Z, here.X) + 0.45 * dd.OrbitDir
+	local rad = d.Def.AttackRange + (d.Model:GetAttribute("Size") or d.Def.Size) * 0.35 + 10
+	moveTo(d, r.Position + Vector3.new(math.cos(ang), 0, math.sin(ang)) * rad, d.Def.Speed.Run * 0.75)
+	return true
 end
 
 -- Behaviours -------------------------------------------------------------------------------------------
@@ -1382,6 +1426,10 @@ local function think(d: Dino)
 		end
 		if d.State == "Flee" then
 			local r = d.Target and charRoot(d.Target)
+			-- v132: even the gentle ones fight back - a parasaur honks you away, a gallimimus kicks sand in your eyes
+			if r and validTarget(d.Target :: Player, d) and CreatureMoves.Think(creatureApi, d, d.Target :: Player, (r.Position - d.Root.Position).Magnitude) then
+				return
+			end
 			-- a docile dino that can kick lashes out at anyone who gets right on top of it
 			if r and (d.Def.Damage or 0) > 0 and (r.Position - d.Root.Position).Magnitude < d.Def.AttackRange + 3 and tryAttack(d, d.Target :: Player) then
 				local away = flat(d.Root.Position - r.Position)
@@ -1429,7 +1477,13 @@ local function think(d: Dino)
 				setState(d, "Return")
 			else
 				local dist = (r.Position - d.Root.Position).Magnitude
-				if not skirmish(d, d.Target :: Player, r, dist) then
+				-- v132 signature moves (horn charge, club spin, dome ram...)
+				if CreatureMoves.Think(creatureApi, d, d.Target :: Player, dist) then
+					return
+				end
+				if regroup(d, r) then
+					-- backing off for a moment after a hit
+				elseif not skirmish(d, d.Target :: Player, r, dist) then
 					moveTo(d, r.Position, d.Def.Speed.Run)
 				end
 				tryAttack(d, d.Target :: Player)
@@ -1516,6 +1570,11 @@ local function think(d: Dino)
 		end
 	else
 		setState(d, "Attack")
+		-- v132 signature moves: telegraphed pounces, charges, dives, howls... (also from the waiting ring,
+		-- so creatures waiting for a turn still do something)
+		if CreatureMoves.Think(creatureApi, d, target :: Player, dist) then
+			return
+		end
 		if d.Def.Flyer then
 			-- circle, then dive
 			local t = os.clock() - d.StateSince
@@ -1545,7 +1604,9 @@ local function think(d: Dino)
 				local angle = (d.GroupIndex - 1) * (math.pi * 2 / #d.Group)
 				goal = r.Position + Vector3.new(math.cos(angle), 0, math.sin(angle)) * 6
 			end
-			if skirmish(d, target :: Player, r, dist) then
+			if regroup(d, r) then
+				-- backing off and circling for a moment after a bite
+			elseif skirmish(d, target :: Player, r, dist) then
 				-- weaving / pouncing / dodging
 			elseif dist > 3 then
 				moveTo(d, goal, d.Def.Speed.Run)
@@ -1858,6 +1919,12 @@ end
 function DinoService.ForceBossPower(model: Model, target: Player, name: string): boolean
 	local d = dinos[model]
 	return d ~= nil and BossPowers.Force(bossApi, d, target, name)
+end
+
+-- v132 debug: make a creature use one of its moves now (CreatureMoves key or move name)
+function DinoService.ForceCreatureMove(model: Model, target: Player, name: string): boolean
+	local d = dinos[model]
+	return d ~= nil and CreatureMoves.Force(creatureApi, d, target, name)
 end
 
 local function clearNightBoss()

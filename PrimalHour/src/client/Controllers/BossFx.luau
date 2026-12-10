@@ -51,13 +51,13 @@ end
 
 -- Telegraphs -------------------------------------------------------------------------------------------
 
-local function circleTelegraph(pos: Vector3, radius: number, duration: number, color: Color3)
+local function circleTelegraph(pos: Vector3, radius: number, duration: number, color: Color3, light: boolean?)
 	local outer = disc(pos, radius, color, 0.75, 0.2)
 	-- a glowing rim (sprite ring lying on the ground) instead of a flat neon edge
 	local gp, gn = Vfx.Ground(pos + Vector3.new(0, 3, 0), 8)
 	Vfx.Decal(gp or pos, gn, { Texture = T.Ring, Size = radius * 2.25, Color = color, Glow = true, Brightness = 2.5, Life = duration + 0.05, FadeAt = 0.97 })
-	-- warning motes rising off the danger zone
-	if radius <= 30 then
+	-- warning motes rising off the danger zone (not for creature moves: there are many of those, keep phones fast)
+	if radius <= 30 and not light then
 		local a = Vfx.AttachAt(pos + Vector3.new(0, 0.4, 0))
 		local motes = Vfx.Loop("RisingGlints", a, math.clamp(radius, 4, 18), { Color = color:Lerp(Color3.new(1, 1, 1), 0.3), Scale = 0.6, Spread = 80, Props = { Speed = NumberRange.new(radius * 0.5, radius * 1.1), Drag = 3 } })
 		task.delay(duration, function()
@@ -724,14 +724,21 @@ local function onItemFx(kind: string, pos: any, data: any)
 			return
 		end
 		local duration = tonumber(data.Duration) or 1
+		local quiet = data.Quiet == true -- v132: a regular creature's move (CreatureMoves)
 		if data.Kind == "Circle" then
-			circleTelegraph(pos, tonumber(data.Radius) or 8, duration, color)
+			circleTelegraph(pos, tonumber(data.Radius) or 8, duration, color, quiet)
 		elseif data.Kind == "Line" and typeof(data.Direction) == "Vector3" then
 			lineTelegraph(pos, data.Direction, tonumber(data.Length) or 60, tonumber(data.Width) or 10, duration, color)
 		elseif data.Kind == "Rings" then
 			ringsTelegraph(pos, tonumber(data.Radius) or 60, duration, color)
 		end
-		sfx("BossWarn", pos, 0.8, 1)
+		if quiet then
+			if camNear(pos, 220) then
+				sfx("BossWarn", pos, 0.45, 1.35)
+			end
+		else
+			sfx("BossWarn", pos, 0.8, 1)
+		end
 	elseif kind == "BossBlast" then
 		blast(pos, tonumber(data.Radius) or 10, color)
 	elseif kind == "BossPatch" then
