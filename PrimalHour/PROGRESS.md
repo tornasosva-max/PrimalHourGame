@@ -1733,3 +1733,44 @@ Owner: fighting got repetitive - creatures only chased and bit, all roared the s
   Screenshots `screenshots/v133`.
 - Open points: not run on a real phone (Landscape 89k parts, World 84k, StreamingEnabled 512);
   ash storm thickness judged by eye in Studio; the off-map `workspace.RestyleTest` was left as it is.
+
+## v134 - Biome decorations on the mountains
+
+The wall shapes are unchanged. What changed is that every biome's mountains now carry that biome's own
+things. New `Build.Voxel.Mountains`; `WorldBuilder.buildVegetation` calls it after `Voxel.Ledges`,
+into `World.Vegetation.Mountains` (attributes `MountainProps`, `MountainHangs`).
+- One pass over the wall ring's 4-stud cells (cached) finds the flat terrace spots and the cliff lips
+  that face into the valley. It skips cave mouths (80 studs), landmarks and mine sleeves.
+- Terrace tops (lower terraces favoured, in clumps; each needs a lip within 14 studs so it shows from
+  below), with small props scaled up because they are seen from the valley floor:
+  - Jungle: kit trees, bushes, cycads, boulders.
+  - Shipwreck Bay: palms, agave, pirate flags, cannons, barrels, chests.
+  - Candy Land: lollipops, cotton candy trees, candy canes, giant gumdrops, cupcakes, ice cream, donuts.
+  - Toy Box: toy trees, giant toy blocks, crayons, soldiers, balls, dice, ducks, ring stacks.
+  - Ice Age: snowy pines, ice spikes, ice rocks, dead trees, drifts, a few snowmen.
+  - Magma: block basalt, obsidian, magma rocks, charred trees.
+  - The Blender kit props are one MeshPart each; trunk colliders are dropped up there.
+- Cliff lips, in long curtains (Perlin score along the walls; lower terraces favoured):
+  - Jungle and Shipwreck Bay: leafy vines spilling over the edge, with pink, yellow, white and purple
+    flowers.
+  - Ice Age: a snow cornice with blue icicles.
+  - Candy Land: chocolate, strawberry and mint icing with drips and sprinkles. Each curtain is one
+    flavour.
+  - Toy Box: rainbow party bunting along the lips and big studded toy bricks stuck in the rock.
+  - Magma: 45 lava falls, each welling up on the terrace above and landing in a pool with smoke and
+    embers. Lava falls only drop onto terraces nobody walks on.
+  - All hanging pieces are deco blocks (no collision, query or shadow). They stand proud of the rock,
+    and each is exactly one cell wide so neighbours butt up instead of overlapping.
+- 22 waterfalls down terrace faces: blue water in the jungle and Shipwreck Bay, a chocolate fall with
+  frothy foam in Candy Land.
+- 7 smoking vents on Magma's high terraces.
+- Counts: 1,330 terrace props, 1,175 lip cells, 22 falls. Mountains folder 10,258 parts (7,909 deco,
+  1,200 MeshParts, 105 particle emitters). World 94k, Landscape 89k unchanged. The decoration pass
+  takes ~11 s.
+- Z-fighting: `FixZFighting({ World, Landscape }, { Landscape })` and `TagProps` run again. A scan of
+  the 7,050 axis-aligned new pieces left only 3 basalt column bottoms, which are underground. A magma
+  rock seam and a charred-tree piece were nudged by hand in the saved place
+  (the fixer misses these two, so a full rebuild brings them back).
+- Lighting untouched. Place saved (version 291). Screenshots `screenshots/v134` (one per biome).
+- Open points: not run on a real phone (+10k parts, mostly deco; StreamingEnabled is on). The secret
+  Fracture biome has no wall terraces, so it gets nothing.

@@ -195,6 +195,11 @@ local function buildVegetation(world: Instance)
 	folder:SetAttribute("BlockTrees", table.concat(counts, " "))
 	-- v133: a light scatter of the same trees along the valley walls' lower terraces
 	folder:SetAttribute("LedgeTrees", require(script.Parent.Voxel.Ledges).Build(folder))
+	-- v134: each biome's own things on the mountains: kit props on the terraces, vines / icicles /
+	-- icing drips / bunting / lava falls hanging off the cliff lips, waterfalls, smoking Magma peaks
+	local mountains = require(script.Parent.Voxel.Mountains).Build(folder)
+	folder:SetAttribute("MountainProps", mountains.props)
+	folder:SetAttribute("MountainHangs", mountains.hangs)
 	-- v123: each biome's own effect spots (spore pods, leaping fish, cupcakes, cannons, frost vents,
 	-- lava spouts), in the space the trees left
 	folder:SetAttribute("BiomeFx", require(script.Parent.Voxel.BiomeFx).Build(folder))

@@ -272,3 +272,8 @@ v133 additions:
 - Borders: ridged skyline peaks past the playable square, strata bands + drips on every terrace, a
   light scatter of each biome's cheap block trees on the lower terraces (`Voxel.Ledges`). Keep the
   ground under ~90k blocks: wide bands up high, no extra thin strips.
+
+- v134 mountain decor (`Voxel.Mountains`): each biome's own props on the terraces (Blender kit props,
+  small ones scaled up) and curtains of hanging deco along the cliff lips (vines, icicles, icing drips,
+  bunting + toy bricks, lava falls), waterfalls, Magma peak smoke. Hanging pieces are deco blocks one
+  cell wide, standing proud of the rock. Budget ~10k parts for the whole ring; keep new decor deco-only.
