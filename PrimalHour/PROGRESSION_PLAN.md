@@ -202,8 +202,10 @@ called **REBIRTH**.
 
 ### Keep or lose
 
-Owner's rule: nothing bought with Robux is ever taken away, and neither are the things kids get
-attached to.
+Owner's rules:
+- Nothing bought with Robux is ever taken away, and neither are the things kids get attached to.
+- Everything that makes you stronger goes back to level 1: classes, Dino Mode dinos and pets. Nobody
+  should be Level 1 with an overpowered dino. You keep owning them and level them up again.
 
 | You KEEP | You LOSE (back to a new player's start) |
 |---|---|
@@ -211,11 +213,29 @@ attached to.
 | Credits, Amber and Fossil Shards bought with Robux and not spent yet (see below) | Every biome unlock (they open again by level) |
 | Rebirth Tokens, rebirth items, rebirth count and bonus | Earned Credits, Amber and Fossil Shards |
 | **Classes you own**, but at Class Rank 1 with no skill points or skill nodes | Class Ranks, skill points and skill choices |
-| Pets (Nursery) and cosmetics / outfits | Shop weapons and their upgrades, armour, pickaxes, rods |
+| **Dino Mode species you sequenced**, but at evolution level 1 with no stat points | Dino Mode evolution levels and stat points (Speed, Damage, Durability) |
+| **Nursery pets** (name and species), but back to a Level 1 Hatchling | Pet levels: pets grow up again as you play |
+| Cosmetics / outfits | Shop weapons and their upgrades, armour, pickaxes, rods |
 | Lucky drop weapons: boss, fish and ore drops (the 1-in-thousands finds) | Vehicles, backpacks, mining bags and lamps, gadgets, consumables |
 | Blueprints you found | Crafting materials, ore and fish waiting to be sold |
-| Journal, Dino Mode species, fish log, ore log, stats, leaderboards | Map fog, landmarks and field logs (explore again for XP again) |
+| Journal, DNA counts, fish log, ore log, stats, leaderboards | Map fog, landmarks and field logs (explore again for XP again) |
 | Daily streak, contracts, weekly progress, codes, settings | The Journey restarts (the tutorial does not) |
+
+**Strong dinos wait for your level.** Even at evolution level 1, a Mutant or Apex dino is far stronger
+than a jungle player. So Dino Mode species open up by their danger rating (`Config/Dinos` gives every
+species one):
+
+| Danger | Playable from |
+|---|---|
+| Docile, Territorial | Any level |
+| Predator | Level 6 |
+| Mutant | Level 10 |
+| Apex | Level 15 |
+| Species that only live in Magma (`Config/SpawnTables`), such as Ashborn Carnotaurus and Cinderwing | Level 20, when Magma opens |
+
+After a rebirth your sequenced dinos come back as you level up again. This applies on the first run
+too. Pets don't need it: a pet's bite grows with its level (`Config/Nursery`: 35% of the adult bite
+at Level 1, 160% at Level 20). So a Level 1 Hatchling Rex bites for about 16 instead of about 72.
 
 **Currency bought with Robux** is counted from the update on (`Rebirth.Paid`: Credits, Amber and Fossil
 Shards from dev products). On rebirth you keep `min(what you have, what you bought)`. Bought currency
@@ -321,6 +341,7 @@ Step 6 gives max-level players something to grind for.
     `HuntService` (shared rewards), `MiningService`, `FishingService`, `QuestService`,
     `ExplorationService`, `MonetizationService` (counts bought currency), `LeaderboardService`.
   - `ShopService` / `WeaponService` / `ClassService` / `VehicleService` (server checks).
+  - `DinoModeService` (level check by danger, reset on rebirth) and `NurseryService` (reset on rebirth).
   - `TutorialService` + `TutorialUI` (Journey), `HUD`, `MapApp`, `ArmoryApp`.
   - The pickaxe stand and fishing hut shops.
   - `Voxel/Gateways` (barrier spots on each arch).
@@ -349,9 +370,11 @@ Step 6 gives max-level players something to grind for.
 Decided by the owner:
 - Levels unlock the biomes, with Magma last.
 - **Rebirths** at max level for tokens; rebirth items can **only** come from rebirthing.
-- Keep everything bought with Robux, plus pets, cosmetics, collections and lucky drops (the section 12
+- Keep everything bought with Robux, plus cosmetics, collections and lucky drops (the section 12
   table).
 - **Classes stay owned on rebirth**, but their Class Rank, skill points and skill choices reset.
+- **Dinos reset too:** Dino Mode species stay sequenced and pets stay yours, but both go back to level
+  1 ("imagine having an overpowered dino and being level 1").
 
 Still open (recommended answer first):
 1. One **Explorer Level** for unlocks, with class levels renamed **Class Rank**? (recommended)
@@ -360,5 +383,5 @@ Still open (recommended answer first):
 4. Friends: **friend pass** (recommended) or strict?
 5. Do weapons and classes also get level gates (recommended), or only biomes?
 6. Max level 30?
-7. Dino Mode evolution levels: keep on rebirth (recommended, like pets) or reset?
-8. 2 tokens per rebirth + 1 every 5th, and the 13-item shop at 36 tokens in total?
+7. 2 tokens per rebirth + 1 every 5th, and the 13-item shop at 36 tokens in total?
+8. Dino Mode by danger: Predator at Level 6, Mutant 10, Apex 15, Magma-only dinos 20 (section 12)?
