@@ -21,6 +21,7 @@ local CampBuilder = require(script.Parent.CampBuilder)
 local LandmarkBuilder = require(script.Parent.LandmarkBuilder)
 local NodeBuilder = require(script.Parent.NodeBuilder)
 local FantasyObjects = require(script.Parent.Voxel.FantasyObjects)
+local MagmaProps = require(script.Parent.Voxel.MagmaProps)
 local Part = Kit.Part
 
 local WorldBuilder = {}
@@ -82,8 +83,10 @@ local VEGETATION = {
 	-- Shipwreck Bay, dressed by Build.Voxel.Scatter.Pirate with its own Blender kit)
 	-- v122: TarPits (Candy Land), Redstone (Toy Box) and Mirelight (Ice Age) are dressed by
 	-- Build.Voxel.Scatter with their own Blender kits (no old Flora there any more).
+	-- v133: the Magma Fields are dressed in studded blocks too (Build.Voxel.MagmaProps)
 	Cinder = {
-		{ Flora.BasaltColumns, 45, 6.5 }, { Flora.MagmaRock, 45, 5 }, { Flora.LavaVent, 25, 5 }, { Flora.Obsidian, 50, 4 },
+		{ MagmaProps.Basalt, 42, 6.5 }, { MagmaProps.MagmaRock, 40, 5 }, { MagmaProps.Vent, 22, 5 }, { MagmaProps.Obsidian, 46, 4 },
+		{ MagmaProps.Skull, 12, 4.5 }, { MagmaProps.FireFlowers, 70, 2.6 },
 	},
 	Fracture = { { Flora.FloatingRock, 12, 6 }, { Flora.Crystal, 45, 3.5 } },
 	Outpost = {},
@@ -123,7 +126,7 @@ end
 local FILLER = { -- { builder, weight, footprint }
 	-- v106: weighted toward light props (rocks, cycads, ferns ~5-12 parts) over heavy trees
 	-- (canopy ~55, cypress ~41, tree fern ~22 parts) to keep the part count down.
-	Cinder ={ { Flora.BasaltColumns, 1, 6 }, { Flora.MagmaRock, 3, 5 }, { Flora.Obsidian, 3, 4 }, { Flora.LavaVent, 1, 5 } },
+	Cinder = { { MagmaProps.Basalt, 1, 6 }, { MagmaProps.MagmaRock, 3, 5 }, { MagmaProps.Obsidian, 3, 4 }, { MagmaProps.Vent, 1, 5 }, { MagmaProps.FireFlowers, 3, 2.6 } },
 	Fracture = { { Flora.Crystal, 3, 3.5 }, { Flora.FloatingRock, 1, 6 } },
 }
 local FILL_STEP = 34 -- grid spacing (studs)
@@ -190,6 +193,8 @@ local function buildVegetation(world: Instance)
 	end
 	table.sort(counts)
 	folder:SetAttribute("BlockTrees", table.concat(counts, " "))
+	-- v133: a light scatter of the same trees along the valley walls' lower terraces
+	folder:SetAttribute("LedgeTrees", require(script.Parent.Voxel.Ledges).Build(folder))
 	-- v123: each biome's own effect spots (spore pods, leaping fish, cupcakes, cannons, frost vents,
 	-- lava spouts), in the space the trees left
 	folder:SetAttribute("BiomeFx", require(script.Parent.Voxel.BiomeFx).Build(folder))
@@ -449,6 +454,35 @@ local function buildCollectibles(world: Instance)
 	embers.Parent = lake
 	-- keep lava clear of props
 	Kit.Reserve(c.X, c.Y, 40)
+	-- v133: the volcanoes: a glow over each lava crater, a slow plume of smoke and rising sparks
+	for _, v in WorldShape.Volcanoes do
+		local vc, R, top = v[1], v[2], v[3]
+		local crater = (WorldShape.Level.Cinder or 26) + math.floor(top / WorldShape.VolcanoStep) * WorldShape.VolcanoStep - 4
+		lavaGlow("CraterGlow", vc.X, vc.Y, 46, 3)
+		local vent = Part({ Name = "VolcanoPlume", Size = Vector3.new(R * 0.3, 0.2, R * 0.3), CFrame = CFrame.new(vc.X, crater + 1, vc.Y), Transparency = 1, CanCollide = false, CanQuery = false, CanTouch = false, Parent = hazards })
+		local smoke = Instance.new("ParticleEmitter")
+		smoke.Name = "Smoke"
+		smoke.Texture = require(Shared.Config.VfxTextures).Smoke
+		smoke.FlipbookLayout = Enum.ParticleFlipbookLayout.Grid4x4
+		smoke.FlipbookMode = Enum.ParticleFlipbookMode.OneShot
+		smoke.Color = ColorSequence.new(Color3.fromRGB(96, 84, 92), Color3.fromRGB(52, 46, 54))
+		smoke.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.5), NumberSequenceKeypoint.new(0.7, 0.75), NumberSequenceKeypoint.new(1, 1) })
+		smoke.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 8), NumberSequenceKeypoint.new(1, 30) })
+		smoke.Lifetime = NumberRange.new(8, 12)
+		smoke.Rate = 2.5
+		smoke.Speed = NumberRange.new(6, 10)
+		smoke.SpreadAngle = Vector2.new(10, 10)
+		smoke.Acceleration = Vector3.new(2, 0.5, 0) -- (drifts off with the wind)
+		smoke.EmissionDirection = Enum.NormalId.Top
+		smoke.Rotation = NumberRange.new(0, 360)
+		smoke.RotSpeed = NumberRange.new(-10, 10)
+		smoke.LightInfluence = 0.5
+		smoke.Parent = vent
+		local sparks = embers:Clone()
+		sparks.Rate = 5
+		sparks.Speed = NumberRange.new(6, 14)
+		sparks.Parent = vent
+	end
 end
 
 -- Reserve the spots that are built later or at runtime (geyser pads), so no prop lands there.
@@ -498,7 +532,9 @@ function WorldBuilder.BuildAsync()
 	progress("Polish")
 	local Polish = require(script.Parent.Polish)
 	Polish.RegisterGroups()
-	local fixes = Polish.FixZFighting(world)
+	-- (v133: the ground blocks too - props, paving and bridges sat flush with them - ground kept still)
+	local land = workspace:FindFirstChild("Landscape")
+	local fixes = Polish.FixZFighting(if land then { world, land } else { world }, if land then { land } else nil)
 	local props = Polish.TagProps(world)
 	world:SetAttribute("ZFixes", fixes)
 	world:SetAttribute("Props", props)

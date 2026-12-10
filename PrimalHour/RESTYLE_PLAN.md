@@ -258,3 +258,17 @@ Detail must not destroy frame rate.
 Note on B vs. per-biome lighting: the per-biome Look/ATMOS tints in `Config/Biomes.luau` and
 LightingController count as lighting -> leave them as they are, EXCEPT the three new fantasy biomes
 (Candy, Toy, Ice Age), which the owner wants re-lit to fit their themes.
+
+v133 additions:
+- Magma (Cinder) joins those exceptions: the owner asked for a screen-covering ash storm like the Ice
+  Age blizzard, so its weather (`AshStorm`) and its own Look in `Config/Biomes.luau` changed. Global
+  lighting (Lighting service, presets, sky, bloom, day/night) is still untouched.
+- No z-fighting: every build ends with `Polish.FixZFighting({ World, Landscape }, { Landscape })`, run
+  again after any separate ground or mines rebuild. New pieces should avoid shared face planes anyway
+  (sink a piece half a stud into what it touches, or stand it proud by 0.1+).
+- Mines: each tunnel is a solid block sleeve (`CaveBuilder.SleeveAt`, built by `Voxel.Ground`): walls,
+  floor and roof of blocks from the mouth to the first maze cell, no old terrain inside it. The mouth
+  portal goes where the whole tunnel width has a roof (`CaveBuilder.FaceAlong`).
+- Borders: ridged skyline peaks past the playable square, strata bands + drips on every terrace, a
+  light scatter of each biome's cheap block trees on the lower terraces (`Voxel.Ledges`). Keep the
+  ground under ~90k blocks: wide bands up high, no extra thin strips.

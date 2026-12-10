@@ -53,6 +53,7 @@ function CampBuilder.Campfire(parent: Instance, at: Vector3): Model
 end
 
 -- v122: the fantasy biomes get themed camps (blocky, Plastic with studs) instead of the log palisade
+-- (v133: the Magma Fields too)
 local function RGB(r: number, g: number, b: number): Color3
 	return Color3.fromRGB(r, g, b)
 end
@@ -80,6 +81,12 @@ local THEMES = {
 		Ground = RGB(234, 214, 162), GroundMat = Enum.Material.Plastic, Path = RGB(176, 132, 88),
 		Wood = RGB(168, 120, 78), WoodDark = RGB(120, 84, 54), Canvas = { RGB(244, 236, 214), RGB(198, 62, 56) },
 		Crates = { RGB(176, 128, 82), RGB(150, 106, 66), RGB(196, 150, 96) }, Ribbon = RGB(70, 70, 76),
+	},
+	Cinder = { -- v133 Magma Fields: a wall of basalt and red-rock blocks with obsidian caps, ash floor, charred-wood hut, flame-orange sailcloth
+		Posts = { RGB(58, 50, 62), RGB(104, 48, 44), RGB(70, 60, 74) }, Tips = RGB(40, 32, 46), PostMat = Enum.Material.Plastic,
+		Ground = RGB(108, 96, 104), GroundMat = Enum.Material.Plastic, Path = RGB(128, 116, 122),
+		Wood = RGB(116, 84, 62), WoodDark = RGB(80, 58, 46), Canvas = { RGB(250, 150, 60), RGB(70, 60, 74) },
+		Crates = { RGB(116, 84, 62), RGB(90, 66, 50), RGB(104, 48, 44) }, Ribbon = RGB(255, 170, 60),
 	},
 }
 

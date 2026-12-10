@@ -152,6 +152,13 @@ local DayNight = {
 				Particles = "Blizzard",
 				VisibilityMultiplier = 0.45,
 			},
+			AshStorm = { -- v133: the Magma Fields are always in one (wind-blown ash, embers and smoke)
+				AtmosphereDensityAdd = 0.2,
+				HazeAdd = 2.6,
+				SaturationAdd = -0.06,
+				Particles = "AshStorm",
+				VisibilityMultiplier = 0.5,
+			},
 			Fog = {
 				AtmosphereDensityAdd = 0.22,
 				HazeAdd = 2,

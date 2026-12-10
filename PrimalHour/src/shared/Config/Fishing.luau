@@ -215,7 +215,7 @@ function Fishing.ZoneAt(x: number, z: number): (string?, number?)
 	end
 	-- v121: lava is Neon blocks laid exactly where the maths says (WorldShape.IsLava)
 	if WorldShape.IsLava(x, z) then
-		return "Lava", WorldShape.MagmaLevel
+		return "Lava", WorldShape.Height(x, z) -- (v133: volcano lava sits higher than the lake)
 	end
 	local h = WorldShape.Height(x, z)
 	local hit = workspace:Raycast(Vector3.new(x, h + 60, z), Vector3.new(0, -120, 0), terrainOnly :: RaycastParams)

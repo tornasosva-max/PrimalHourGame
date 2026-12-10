@@ -85,7 +85,8 @@ local function lavaTick(dt: number)
 			if not onLava and humanoid.FloorMaterial == Enum.Material.Neon then
 				-- v121 blocky lava: Neon blocks laid exactly on the lava cells
 				local p = root.Position
-				onLava = WorldShape.IsLava(p.X, p.Z) and p.Y < WorldShape.MagmaLevel + 7
+				-- (v133: volcano streams and craters sit higher up, so test against the cell's own top)
+				onLava = WorldShape.IsLava(p.X, p.Z) and p.Y < WorldShape.Height(p.X, p.Z) + 7
 			end
 			if not onLava and #overlapParams.FilterDescendantsInstances > 0 then
 				onLava = #workspace:GetPartBoundsInRadius(root.Position, 3.5, overlapParams) > 0

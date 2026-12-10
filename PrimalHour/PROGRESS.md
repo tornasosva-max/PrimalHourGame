@@ -1683,3 +1683,53 @@ Owner: fighting got repetitive - creatures only chased and bit, all roared the s
   game); for screenshots copy them with AlwaysOnTop off.
 - Open points: the voice ids are Roblox library animal sounds - owner should listen and say which to
   swap; not tested with several players; Gigantopithecus moves were forced on a normal Therizinosaurus.
+
+## v133 - Map fixes: no z-fighting, sealed mines, mountain borders, Magma restyle + ash storm
+- Z-fighting: `Polish.FixZFighting(roots, fixed)` rewritten. It checks the ground (`workspace.Landscape`)
+  and every World part (block Parts, wedge bottoms and backs), rotated ones with an exact overlap test;
+  same-look pairs are skipped; ground blocks only move for ground-vs-ground pairs. Rounds repeat until
+  nothing moves (two faces pushed off one plane could land together on the next). Fixed at the source
+  too: waterfall sheets vs water, foam, the old cave-entrance kits (deleted). Whole-workspace scan:
+  5,486 overlapping pairs before -> 30 tiny ones left on tilted display items (outpost gear stand).
+- Mines:
+  - The old entrance kits (`lineEntrance`) are gone. Each tunnel is a block "sleeve" built by
+    `Voxel.Ground` from `CaveBuilder.SleeveAt`: walls 14 studs thick, studded floor, 4-stud roof, from
+    the mouth down to the first maze cell; the terrain inside it is cleared, so no old map shows through.
+    Open cutting in front of the cliff, roofed under it.
+  - Portal at the cliff face (`CaveBuilder.FaceAlong` scans across the tunnel, which drifts sideways to
+    the maze, and takes the first row where the whole width has a roof): stone pillars, timber lintel
+    with the cave name, keystone, lanterns, danger sign, ore cart. Cave decor uses the biome theme
+    (Magma too).
+  - Checked: top-down raycasts every 6 studs over the whole map: no holes, no old terrain on top (only
+    the swimmable river water); tunnel walk test (floor / roof / walls every 3 studs) on all 6 caves;
+    playtest drops in every tunnel and at every tunnel-maze junction: the character stands everywhere.
+- Pickaxe stands: 4 of them stood ~33 studs up on wall ledges. `CaveBuilder.StandPos` now finds a flat
+  spot of plain ground beside the mouth (same height across +-14 studs, off paths, bridges, sleeves,
+  cracks and volcanoes). All 6 are on the ground.
+- Borders:
+  - `WorldShape.wallTier`: ridged skyline peaks past the playable square (up to 26 terraces, 32-stud
+    grid past HALF+16), ridges on the inner walls too. Ground now reaches LIMIT 1520.
+  - `Voxel.Ground`: strata colour bands (an accent band every 4th terrace), grass / snow / icing drips
+    over every terrace lip, peak rock and caps per biome (`Palettes` Drip, Accent, Peak, PeakTier,
+    PeakDrip, PeakRock: snow, jungle, whipped cream, toy blocks, ash...).
+  - Part budget: the first build was 136k ground blocks; bands two terraces tall from 48 studs up and on
+    the far peaks, even drips there and no separate dirt strip -> 89k.
+  - `Voxel.Ledges` (new): 314 of each biome's cheap block trees (Cypress, Palm, Swirl, BrickTree,
+    FrostPine, Charred, basalt...) in clumps on terrace lips up to the 13th terrace, ~4k parts, none
+    near mine mouths.
+- Magma Fields (`Cinder`):
+  - New palette: ash-purple ground, red and charcoal strata, glowing Neon cracks in the ground.
+  - `WorldShape.Volcanoes`: 3 stepped volcanoes, each with a lava crater and a lava stream down one
+    flank into a pool (glowing lava falls on the steps); `WorldShape.VolcanoAt`. HazardService and
+    Fishing read lava height from `WorldShape.Height`. Lava rivers a little wider.
+  - `Voxel.MagmaProps` (new, studded blocks, no lights): Basalt columns, MagmaRock with a lava seam,
+    Obsidian spikes, smoking Vent (smoke + sparks), FireFlowers, DinoSkull. They replace the old Flora
+    props. Smoke plumes, sparks and a crater glow over each volcano. Cinder themes for camps and caves.
+  - Ash storm (Magma's version of the Ice Age blizzard): weather `AshStorm` (`Config.DayNight`), Magma
+    is always in it (`Config.Biomes`, thicker redder Look). `LightingController`: dark ash streaks,
+    glowing ember streaks, red-brown smoke gusts, ash flakes and sparks past the camera, falling ash,
+    wind sound. Admin weather buttons include AshStorm. Global lighting untouched.
+- Checked: playtest in Magma: AshStorm on, all emitters running, no errors. Place saved (version 288).
+  Screenshots `screenshots/v133`.
+- Open points: not run on a real phone (Landscape 89k parts, World 84k, StreamingEnabled 512);
+  ash storm thickness judged by eye in Studio; the off-map `workspace.RestyleTest` was left as it is.

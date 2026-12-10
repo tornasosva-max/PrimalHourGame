@@ -23,6 +23,7 @@ local VfxEmitters = require(Shared.Modules.VfxEmitters)
 local VfxTextures = require(Shared.Config.VfxTextures)
 local Kit = require(script.Parent.Kit)
 local FantasyObjects = require(script.Parent.Voxel.FantasyObjects)
+local Network = require(script.Parent.Voxel.Network)
 
 local CaveBuilder = {}
 
@@ -327,14 +328,110 @@ function CaveBuilder.CutAt(x: number, z: number): number?
 				best = math.max(best or -math.huge, ch.Center.Y + ch.Radius * 1.6 + 4)
 			end
 		end
-		for k, rp in e.Ramp do
-			if (Vector3.new(rp.X, 0, rp.Z) - p).Magnitude < W / 2 + 9 then
-				local t = (k - 1) / 60
-				best = math.max(best or -math.huge, rp.Y + (if t <= e.MouthT + 0.2 then 32 else H + 5))
+		-- (v133: the ramp no longer cuts the cliff open - the block sleeve below is the entrance)
+	end
+	return best
+end
+
+-- v133 THE BLOCK SLEEVE: the entrance of every mine is built from ground blocks (Build.Voxel.Ground
+-- asks SleeveAt for every 4x4 column), from the cliff face down the ramp to the first maze cell:
+-- a solid block mountain round a 24-wide, 26-high tunnel that follows the ramp in 1-stud-ish steps.
+-- Its walls are 14 studs thick and reach right up under the ground caps, so the hollow under the
+-- blocks and the cave's smooth rock can never be seen or reached from the tunnel or the valley.
+-- The terrain inside the sleeve is cleared (CaveBuilder.Carve), so no smooth rock pokes through.
+local SLEEVE_WALL = 14
+local SLEEVE_CH = 26 -- tunnel height
+CaveBuilder.SleeveHeight = SLEEVE_CH
+local sleeves: { any }? = nil
+local function getSleeves(): { any }
+	if not sleeves then
+		local list = {}
+		for _, cave in Mining.Caves do
+			local K = ctxOf(cave)
+			local b = cellPos(K, K.EntranceI, 1) - cave.InDir * (CELL * 0.4)
+			local rampLen = (b - cave.Entrance):Dot(cave.InDir)
+			table.insert(list, { Cave = cave, K = K, RampLen = rampLen, Len = cave.Start + 6 })
+		end
+		sleeves = list
+	end
+	return sleeves :: any
+end
+-- For the 4x4 column at (x, z): nil outside every sleeve, else (bottom, floor, top): the column is solid
+-- from `bottom` up to the ground cap, except the tunnel between `floor` and `top` (both nil for the
+-- solid side walls). Also returns the cave id.
+function CaveBuilder.SleeveAt(x: number, z: number): (number?, number?, number?, string?)
+	for _, s in getSleeves() do
+		local c = s.Cave
+		local vx, vz = x - c.Entrance.X, z - c.Entrance.Z
+		local along = vx * c.InDir.X + vz * c.InDir.Z
+		if along >= 4 and along <= s.Len then
+			local side = vx * c.Right.X + vz * c.Right.Z
+			local t = math.clamp(along / s.RampLen, 0, 1)
+			local rp = rampPoint(s.K, t)
+			local centre = (rp.X - c.Entrance.X) * c.Right.X + (rp.Z - c.Entrance.Z) * c.Right.Z
+			local off = math.abs(side - centre)
+			if off < W / 2 + SLEEVE_WALL then
+				local floor = math.floor(rp.Y + 0.5)
+				if off < W / 2 then
+					return floor - 10, floor, floor + SLEEVE_CH, c.Id
+				end
+				return floor - 10, nil, nil, c.Id
 			end
 		end
 	end
-	return best
+	return nil
+end
+-- world x / z bounds of a cave's sleeve
+function CaveBuilder.SleeveBox(cave): (number, number, number, number)
+	local s
+	for _, e in getSleeves() do
+		if e.Cave == cave then
+			s = e
+		end
+	end
+	local lo, hi = math.huge, -math.huge
+	for k = 0, 40 do
+		local rp = rampPoint(s.K, k / 40)
+		local side = (rp.X - cave.Entrance.X) * cave.Right.X + (rp.Z - cave.Entrance.Z) * cave.Right.Z
+		lo, hi = math.min(lo, side), math.max(hi, side)
+	end
+	local reach = W / 2 + SLEEVE_WALL + 4
+	local x0, x1, z0, z1 = math.huge, -math.huge, math.huge, -math.huge
+	for _, along in { 0, s.Len + 4 } do
+		for _, side in { lo - reach, hi + reach } do
+			local p = cave.Entrance + cave.InDir * along + cave.Right * side
+			x0, x1 = math.min(x0, p.X), math.max(x1, p.X)
+			z0, z1 = math.min(z0, p.Z), math.max(z1, p.Z)
+		end
+	end
+	return x0, x1, z0, z1
+end
+
+-- the cliff face over a mine mouth: how far in (along the ramp) the first tunnel roof starts
+function CaveBuilder.FaceAlong(cave): number
+	for along = 4, 80, 4 do
+		-- (scan across: the ramp drifts sideways towards the maze's first cell, so the tunnel is rarely
+		-- straight in front of the entrance. The face is where the whole width has a roof: the edge of
+		-- the entrance pad is round, so the roof starts a little sooner on one side)
+		local row = cave.Entrance + cave.InDir * (along + 2)
+		local tunnel, roofed = 0, 0
+		for k = -48, 48, 4 do
+			local q = row + cave.Right * k
+			local px, pz = math.floor(q.X / 4) * 4 + 2, math.floor(q.Z / 4) * 4 + 2 -- (that cell's centre)
+			local _, floor, top = CaveBuilder.SleeveAt(px, pz)
+			if floor and top then
+				tunnel += 1
+				if WorldShape.Height(px, pz) - 2 >= top then
+					roofed += 1
+				end
+			end
+		end
+		if tunnel > 0 and roofed == tunnel then
+			return along
+		end
+	end
+	warn(`[CaveBuilder] no cliff face found over {cave.Id}'s tunnel`)
+	return 4
 end
 
 -- Terrain ---------------------------------------------------------------------------------------------
@@ -414,24 +511,24 @@ local function carveCave(K: Ctx)
 		terrain:FillCylinder(CFrame.new(ch.Center - Vector3.new(0, 10, 0)), 20, r + 2, WALL)
 		task.wait()
 	end
-	-- 4. the ramp down from the valley
-	local steps = 60
-	for s = 0, steps do
-		local t = s / steps
-		local p = rampPoint(K, t)
-		local q = rampPoint(K, math.min(1, t + 1 / steps))
-		local dir = Vector3.new(q.X - p.X, 0, q.Z - p.Z)
-		local cf = CFrame.lookAt(p, p + (if dir.Magnitude > 0.01 then dir else cave.InDir))
-		terrain:FillBlock(cf * CFrame.new(0, H / 2 + 1, 0), Vector3.new(W + 2, H + 2, 6), Air)
-		terrain:FillBlock(cf * CFrame.new(0, -2, 0), Vector3.new(W + 2, 4, 6), FLOOR)
+	-- 4. v133: the way in is the block sleeve (Build.Voxel.Ground builds it from SleeveAt): every rock
+	-- voxel in its columns goes (tunnel, walls and roof are blocks), then the tunnel is carried a few
+	-- studs on into the first maze cell so the two join without a lip of rock
+	do
+		local x0, x1, z0, z1 = CaveBuilder.SleeveBox(cave)
+		for gx = math.floor(x0 / 4) * 4, x1, 4 do
+			for gz = math.floor(z0 / 4) * 4, z1, 4 do
+				local bottom = CaveBuilder.SleeveAt(gx + 2, gz + 2)
+				if bottom then
+					local y0 = bottom - 8
+					terrain:FillBlock(CFrame.new(gx + 2, (y0 + 260) / 2, gz + 2), Vector3.new(4, 260 - y0, 4), Air)
+				end
+			end
+		end
+		local e = rampPoint(K, 1)
+		local cf = CFrame.lookAt(e, e + cave.InDir)
+		terrain:FillBlock(cf * CFrame.new(0, SLEEVE_CH / 2 + 0.5, -8), Vector3.new(W, SLEEVE_CH - 1, 16), Air)
 	end
-	local mt = mouthT(K)
-	local mp = rampPoint(K, mt)
-	for k = 0, 3 do
-		local p = rampPoint(K, math.min(1, mt + k * 0.035))
-		terrain:FillBall(p + Vector3.new(0, 14 - k * 1.5, 0) - cave.InDir * 2, 15 - k * 1.5, Air)
-	end
-	terrain:FillBlock(CFrame.lookAt(mp, mp + cave.InDir) * CFrame.new(0, -2, 0), Vector3.new(W + 8, 4, 16), FLOOR)
 	task.wait()
 	-- 5. floors, stalactites, crystal veins, theme touches
 	for j = 1, K.Rows do
@@ -1058,22 +1155,69 @@ local function item(parent: Instance, id: string, cf: CFrame, scale: number?)
 	model.Parent = parent
 end
 
+-- v133: the stand goes on the first spot beside the mouth where its whole footprint is ONE flat piece
+-- of open ground (no cliff, water, lava, crack, trail, road or the mine cutting under any corner).
+-- It used to take the highest ground under its corners, and one corner touching the cliff lifted
+-- the whole stand ~33 studs up onto a wall ledge.
+local standCache: { [string]: Vector3 } = {}
+local function flatSpot(p: Vector3): number?
+	local h: number? = nil
+	for ox = -14, 14, 4 do
+		for oz = -14, 14, 4 do
+			local x, z = p.X + ox, p.Z + oz
+			local cell = WorldShape.CellAt(x, z)
+			if (cell.Kind ~= "ground" and cell.Kind ~= "pad") or cell.Crack or cell.Volcano then
+				return nil
+			end
+			if h and cell.H ~= h then
+				return nil
+			end
+			h = cell.H
+			if CaveBuilder.SleeveAt(x, z) or Network.PathDist(x, z) < 5 or Network.OnBridge(x, z, 2) then
+				return nil
+			end
+		end
+	end
+	return h
+end
 local function standPos(K: Ctx): Vector3
 	local c = K.Cave
-	return c.Entrance + c.Right * 34 - c.InDir * 6
+	local hit = standCache[c.Id]
+	if hit then
+		return hit
+	end
+	local best: Vector3? = nil
+	for _, back in { 16, 22, 28, 34, 42, 50 } do
+		for _, side in { 40, -40, 48, -48, 56, -56, 34, -34, 64, -64, 72, -72 } do
+			local p = c.Entrance + c.Right * side - c.InDir * back
+			local h = flatSpot(p)
+			if h then
+				best = Vector3.new(p.X, h, p.Z)
+				break
+			end
+		end
+		if best then
+			break
+		end
+	end
+	if not best then
+		warn(`[CaveBuilder] no flat spot for the {c.Id} pickaxe stand`)
+		local p = c.Entrance + c.Right * 40 - c.InDir * 24
+		best = Vector3.new(p.X, WorldShape.Height(p.X, p.Z), p.Z)
+	end
+	standCache[c.Id] = best :: Vector3
+	return best :: Vector3
+end
+CaveBuilder.StandPos = function(caveId: string): Vector3?
+	local cave = Mining.CaveById[caveId]
+	return if cave then standPos(ctxOf(cave)) else nil
 end
 
 local function buildStand(K: Ctx, parent: Instance)
 	local c = K.Cave
 	local sp = standPos(K)
 	local gx, gz = sp.X, sp.Z
-	local top = -math.huge
-	for x = -10, 10, 2.5 do
-		for z = -8, 8, 2.5 do
-			top = math.max(top, Kit.GroundY(gx + x, gz + z))
-		end
-	end
-	local floorY = top + 0.6
+	local floorY = sp.Y + 0.6 -- (the base block sits 2.6 studs into the flat ground blocks)
 	-- faces out into the valley (and a little toward the ramp)
 	local face = Vector3.new(gx, floorY, gz) - c.InDir * 20 - c.Right * 6
 	local F = CFrame.lookAt(Vector3.new(gx, floorY, gz), face)
@@ -1148,387 +1292,13 @@ local function buildStand(K: Ctx, parent: Instance)
 	local sign = part(m, post * CFrame.new(0, 7.2, 0) * CFrame.Angles(0, math.rad(20), 0), Vector3.new(8, 2.2, 0.4), Color3.fromRGB(40, 30, 26), Enum.Material.Wood)
 	bigSign(sign, Enum.NormalId.Back, c.Name .. " ↓", c.Crystal, Color3.fromRGB(40, 30, 26), Color3.fromRGB(20, 12, 8))
 	bigSign(sign, Enum.NormalId.Front, c.Name .. " ↓", c.Crystal, Color3.fromRGB(40, 30, 26), Color3.fromRGB(20, 12, 8))
-	-- v122: in the fantasy biomes the stand is built from the biome's blocks
-	local th = FantasyObjects.Theme(WorldShape.BiomeAt(gx, gz))
+	-- v122: in the fantasy biomes the stand is built from the biome's blocks (v133: plain wood and stone
+	-- blocks everywhere else, so no stand is old-style any more)
+	local th = FantasyObjects.Theme(WorldShape.BiomeAt(gx, gz)) or FantasyObjects.Plain
 	if th then
 		FantasyObjects.Restyle(m, th)
 	end
 	Kit.Reserve(gx, gz, 18)
-end
-
--- v122: in the fantasy biomes no old rock shows from the surface. The open cut down to the mouth is
--- walled with courses of the biome's blocks up to the ground beside it, a block facade covers the
--- hillside over the opening, and the first ~40 studs of the tunnel get block walls, roof and floor
--- (chocolate / toy bricks / frosted stone, biscuit / beech / log roof, biscuit / sand / snow floor).
-local function lineEntrance(K: Ctx, parent: Instance, th, mt: number): number
-	local cave = K.Cave
-	-- the blocks live under workspace.Landscape (CaveEntrances.<cave id>), so every ground raycast
-	-- (GroundFilter, Kit.GroundY) stands dinos, drops and props on them; the old set is replaced
-	local land0 = workspace:FindFirstChild("Landscape")
-	local holder: Instance = parent
-	if land0 then
-		local f = land0:FindFirstChild("CaveEntrances")
-		if not f then
-			f = Instance.new("Folder")
-			f.Name = "CaveEntrances"
-			f.Parent = land0
-		end
-		local old = f:FindFirstChild(cave.Id)
-		if old then
-			old:Destroy()
-		end
-		holder = f
-	end
-	local m = Kit.Model(if land0 then cave.Id else "EntranceBlocks", holder)
-	m:SetAttribute("Cave", cave.Id)
-	local n = 0
-	local function blk(cf: CFrame, size: Vector3, color: Color3)
-		local p = part(m, cf, size, color, Enum.Material.Plastic)
-		p.TopSurface = Enum.SurfaceType.Studs
-		n += 1
-		return p
-	end
-	local walls, roof, floors = th.Pile, th.Wood, { th.Dirt, th.Dirt2 }
-	local COURSE = 4
-	local OUT = W / 2 + 9.5 -- CutAt keeps ground blocks out this far either side of the ramp line
-	local tEnd = math.min(1, mt + 0.42)
-	-- a column of block courses from y0 to y1, `w` wide (across) and `len` long, centred at F * (x, 0, 0)
-	local function courses(F: CFrame, x: number, w: number, len: number, y0: number, y1: number, k: number, cap: Color3?)
-		local c = 0
-		local y = y0
-		while y < y1 - 0.2 do
-			local h = math.min(COURSE, y1 - y)
-			local last = y + h >= y1 - 0.2
-			local col = if last and cap then cap else walls[(k + c) % #walls + 1]
-			blk(F * CFrame.new(x, y + h / 2, 0), Vector3.new(w, h, len), col)
-			y += h
-			c += 1
-		end
-	end
-	local k = 0
-	local t = 0
-	while t < tEnd - 1e-3 do
-		local tb = math.min(tEnd, t + 0.04)
-		local a, b = rampPoint(K, t), rampPoint(K, tb)
-		local flat = Vector3.new(b.X - a.X, 0, b.Z - a.Z)
-		if flat.Magnitude < 0.01 then
-			flat = cave.InDir
-		end
-		local mid = (a + b) / 2
-		local len = flat.Magnitude + 0.3
-		local base = Vector3.new(mid.X, 0, mid.Z)
-		local F = CFrame.lookAt(base, base + flat) -- yaw only, so walls stand straight
-		local low = math.min(a.Y, b.Y) - 1.2
-		local inside = t >= mt - 1e-3
-		-- clear the rock a full terrain voxel (4 studs) behind the blocks first: smooth terrain rounds
-		-- partly-cut voxels inward by up to ~2 studs, which would poke through the walls and roof
-		local boxW = (if inside then W + 2.4 else W) + 8
-		local boxTop = math.max(a.Y, b.Y) + H + 6.6
-		-- (the rock floor goes too: the block floor below is the ground here, and drawn rock bulges
-		-- a stud or two past where raycasts find it, so rock just under the blocks showed through)
-		local boxLow = low - 5
-		workspace.Terrain:FillBlock(F * CFrame.new(0, (boxLow + boxTop) / 2, 0), Vector3.new(boxW, boxTop - boxLow, len + 0.6), Enum.Material.Air)
-		if inside then
-			-- inside the hill: a block wall each side and a roof of planks
-			local top = math.max(a.Y, b.Y) + H + 1.4
-			for _, s in { -1, 1 } do
-				courses(F, s * (W / 2 + 0.6), 1.2, len, low, top, k + (if s > 0 then 1 else 0))
-			end
-			blk(F * CFrame.new(0, top + 0.6, 0), Vector3.new(W + 2.4, 1.2, len), roof[k % #roof + 1])
-		else
-			-- the open cut: courses from the ramp up to the ground beside it, capped with the biome's top
-			for _, s in { -1, 1 } do
-				local edge = F * Vector3.new(s * (OUT + 1.5), 0, 0)
-				local ground = math.min(Kit.GroundY(edge.X, edge.Z), mid.Y + 33)
-				if ground > low + 1 then
-					local w = OUT - W / 2 + 0.5
-					courses(F, s * (W / 2 + w / 2), w, len, low, ground, k + (if s > 0 then 1 else 0), th.Top)
-				end
-			end
-		end
-		-- the floor follows the slope, flush with the ramp so the rails stay on top
-		local d = b - a
-		local Fs = CFrame.lookAt(mid, mid + (if d.Magnitude > 0.01 then d else cave.InDir))
-		blk(Fs * CFrame.new(0, -0.58, 0), Vector3.new(W + 2.4, 1.2, d.Magnitude + 0.3), floors[k % 2 + 1])
-		t = tb
-		k += 1
-	end
-	-- no rock right under the valley blocks in front of the entrance either (it bulged through them)
-	-- (only the cave's own rock: the invisible swimming water must stay)
-	do
-		local e = cave.Entrance
-		local a1 = e - cave.InDir * 25 - cave.Right * (W / 2 + 12)
-		local a2 = e + cave.InDir * 1 + cave.Right * (W / 2 + 12)
-		local lo = Vector3.new(math.min(a1.X, a2.X), e.Y - 6, math.min(a1.Z, a2.Z))
-		local hi = Vector3.new(math.max(a1.X, a2.X), e.Y + 30, math.max(a1.Z, a2.Z))
-		local region = Region3.new(lo, hi):ExpandToGrid(4)
-		for _, mat in { K.Theme.Wall, K.Theme.Floor } do
-			workspace.Terrain:ReplaceMaterial(region, 4, mat, Enum.Material.Air)
-		end
-	end
-	-- the facade over the opening, from the tunnel roof up to the ground blocks
-	local mp = rampPoint(K, mt)
-	local F = CFrame.lookAt(Vector3.new(mp.X, 0, mp.Z), Vector3.new(mp.X, 0, mp.Z) + cave.InDir)
-	local y0 = mp.Y + H + 1.4
-	local y1 = math.max(y0 + COURSE, math.min(Kit.GroundY(mp.X + cave.InDir.X * 8, mp.Z + cave.InDir.Z * 8), mp.Y + 36))
-	courses(F * CFrame.new(0, 0, 1.5), 0, OUT * 2 + 1, 3.2, y0, y1, 0, th.Top)
-	-- any rock still open to the sky around the cut gets a block column, coloured like the ground
-	-- blocks next to it and reaching down as far as its lowest neighbour (so no rock side shows)
-	local land = workspace:FindFirstChild("Landscape")
-	local params = RaycastParams.new()
-	params.FilterType = Enum.RaycastFilterType.Include
-	params.FilterDescendantsInstances = if land then { workspace.Terrain, land, m } else { workspace.Terrain, m }
-	params.IgnoreWater = true
-	local function surf(x: number, z: number): RaycastResult?
-		return workspace:Raycast(Vector3.new(x, 400, z), Vector3.new(0, -600, 0), params)
-	end
-	local landOnly = RaycastParams.new()
-	landOnly.FilterType = Enum.RaycastFilterType.Include
-	landOnly.FilterDescendantsInstances = if land then { land } else {}
-	local landParams = OverlapParams.new()
-	landParams.FilterType = Enum.RaycastFilterType.Include
-	landParams.FilterDescendantsInstances = if land then { land } else {}
-	local rampPts = {}
-	for s = 0, 60 do
-		table.insert(rampPts, rampPoint(K, s / 60))
-	end
-	-- the top of the rock in the 4x4 voxel column at (x, z) between y0 and y1, or nil if there is none
-	local function rockColumn(x: number, z: number, y0: number, y1: number): number?
-		local reg = Region3.new(Vector3.new(x - 2, y0, z - 2), Vector3.new(x + 2, y1, z + 2)):ExpandToGrid(4)
-		local mats, occ = workspace.Terrain:ReadVoxels(reg, 4)
-		local size = mats.Size
-		local base = reg.CFrame.Position.Y - reg.Size.Y / 2
-		local top: number? = nil
-		for yy = 1, size.Y do
-			for xx = 1, size.X do
-				for zz = 1, size.Z do
-					local mat = mats[xx][yy][zz]
-					if mat ~= Enum.Material.Air and mat ~= Enum.Material.Water and occ[xx][yy][zz] > 0.2 then
-						top = base + yy * 4
-					end
-				end
-			end
-		end
-		return top
-	end
-	local x0, x1, z0, z1 = math.huge, -math.huge, math.huge, -math.huge
-	for s = 0, 20 do
-		local p = rampPoint(K, math.min(1, (mt + 0.2) * s / 20))
-		x0, x1 = math.min(x0, p.X), math.max(x1, p.X)
-		z0, z1 = math.min(z0, p.Z), math.max(z1, p.Z)
-	end
-	local G, R = 4, OUT + 18
-	local fills = {}
-	for x = math.floor((x0 - R) / G) * G, x1 + R, G do
-		for z = math.floor((z0 - R) / G) * G, z1 + R, G do
-			local cx, cz = x + G / 2, z + G / 2
-			local hit = surf(cx, cz)
-			if hit and hit.Instance == workspace.Terrain then
-				local top = hit.Position.Y
-				local bottom = top
-				for _, o in { { G, 0 }, { -G, 0 }, { 0, G }, { 0, -G } } do
-					local nh = surf(cx + o[1], cz + o[2])
-					if nh then
-						bottom = math.min(bottom, nh.Position.Y)
-					end
-				end
-				-- the colour of the nearest ground block (searching outward in rings)
-				local col: Color3? = nil
-				if land then
-					for _, r in { 4, 8, 12, 16, 24, 32, 44 } do
-						for k = 0, 7 do
-							local ang = k * math.pi / 4
-							local nh = surf(cx + math.cos(ang) * r, cz + math.sin(ang) * r)
-							if nh and nh.Instance:IsDescendantOf(land) and not nh.Instance:IsDescendantOf(m) then
-								col = (nh.Instance :: BasePart).Color
-								break
-							end
-						end
-						if col then
-							break
-						end
-					end
-				end
-				bottom = math.max(bottom, top - 48) - 1
-				table.insert(fills, { cx, cz, bottom, top + 0.6, col })
-			elseif hit and land and hit.Instance:IsDescendantOf(land) and not hit.Instance:IsDescendantOf(m) then
-				-- ground blocks cut from below beside the cut (CaveBuilder.CutAt) leave rock walls under
-				-- an overhang: fill them up to the overhang's underside, in the overhang's colour
-				local bestD, bestI = math.huge, 1
-				for i, rp in rampPts do
-					local dd = Vector2.new(rp.X - cx, rp.Z - cz).Magnitude
-					if dd < bestD then
-						bestD, bestI = dd, i
-					end
-				end
-				if bestD > W / 2 + 3.3 and bestD < W / 2 + 13 and (bestI - 1) / 60 <= mt + 0.25 then
-					local floorY = math.min(rampPts[bestI].Y, cave.Entrance.Y)
-					local rockTop = rockColumn(cx, cz, floorY, floorY + 64)
-					if rockTop and rockTop > floorY + 1 then
-						local under = workspace:Raycast(Vector3.new(cx, floorY + 0.5, cz), Vector3.new(0, 80, 0), landOnly)
-						local top = if under then math.min(rockTop + 0.5, under.Position.Y + 0.05) else rockTop + 0.5
-						local col = if under then (under.Instance :: BasePart).Color else (hit.Instance :: BasePart).Color
-						table.insert(fills, { cx, cz, floorY - 2, top, col })
-					end
-				end
-			end
-		end
-		task.wait()
-	end
-	for i, f in fills do
-		local h = f[4] - f[3]
-		blk(CFrame.new(f[1], (f[3] + f[4]) / 2, f[2]), Vector3.new(G, h, G), f[5] or walls[i % #walls + 1])
-	end
-	task.wait()
-
-	-- near a mouth the ground's cliff faces stop short (CutAt keeps the cut open) and the rock behind
-	-- them shows through the gap: carry every hanging ground block beside the cut down to the floor,
-	-- in its own colour (never over the walkway)
-	if land then
-		local opL = OverlapParams.new()
-		opL.FilterType = Enum.RaycastFilterType.Include
-		opL.FilterDescendantsInstances = { land }
-		local cx, cz = (x0 + x1) / 2, (z0 + z1) / 2
-		local near = workspace:GetPartBoundsInBox(CFrame.new(cx, cave.Entrance.Y + 40, cz), Vector3.new(x1 - x0 + 2 * R, 110, z1 - z0 + 2 * R), opL)
-		for _, p in near do
-			if not p:IsA("BasePart") or p.Transparency > 0.5 or p:IsDescendantOf(m) then
-				continue
-			end
-			local pos, size = p.Position, p.Size
-			local bottom = pos.Y - size.Y / 2
-			local bestD, bestI = math.huge, 1
-			for i, rp in rampPts do
-				local dd = Vector2.new(rp.X - pos.X, rp.Z - pos.Z).Magnitude
-				if dd < bestD then
-					bestD, bestI = dd, i
-				end
-			end
-			local half = math.sqrt(size.X * size.X + size.Z * size.Z) / 2
-			local floorY = math.min(rampPts[bestI].Y, cave.Entrance.Y) - 1
-			if bottom > floorY + 1.5 and bestD - half > W / 2 + 1.3 and bestD - half < W / 2 + 14 then
-				local below = workspace:GetPartBoundsInBox(CFrame.new(pos.X, bottom - 0.6, pos.Z), Vector3.new(math.max(size.X - 0.4, 0.2), 0.8, math.max(size.Z - 0.4, 0.2)), opL)
-				if #below == 0 then
-					blk(CFrame.new(pos.X, (floorY + bottom) / 2, pos.Z), Vector3.new(size.X, bottom - floorY, size.Z), p.Color)
-				end
-			end
-		end
-		task.wait()
-	end
-
-	-- last: every rock voxel still at the surface around the mouth (above the valley floor, outside the
-	-- walkway and the cave behind it, and not already inside a block) becomes a stud block, and that
-	-- rock is removed, so no smooth rock shows anywhere around the entrance
-	local VX = 4
-	local bx0, bx1 = math.floor((x0 - 48) / VX) * VX, math.ceil((x1 + 48) / VX) * VX
-	local bz0, bz1 = math.floor((z0 - 48) / VX) * VX, math.ceil((z1 + 48) / VX) * VX
-	local by0 = math.floor((cave.Entrance.Y - 2) / VX) * VX
-	local by1 = math.ceil((cave.Entrance.Y + 72) / VX) * VX
-	local reg = Region3.new(Vector3.new(bx0, by0, bz0), Vector3.new(bx1, by1, bz1))
-	local mats, occ = workspace.Terrain:ReadVoxels(reg, VX)
-	local SX, SY, SZ = mats.Size.X, mats.Size.Y, mats.Size.Z
-	local function centre(x: number, y: number, z: number): Vector3
-		return Vector3.new(bx0 + (x - 0.5) * VX, by0 + (y - 0.5) * VX, bz0 + (z - 0.5) * VX)
-	end
-	local function rock(x: number, y: number, z: number): boolean
-		if x < 1 or y < 1 or z < 1 or x > SX or y > SY or z > SZ then
-			return true -- (outside the box counts as rock, so the box's own faces are not "surface")
-		end
-		local mat = mats[x][y][z]
-		return mat ~= Enum.Material.Air and mat ~= Enum.Material.Water and occ[x][y][z] > 0.05
-	end
-	local inside = OverlapParams.new()
-	inside.FilterType = Enum.RaycastFilterType.Include
-	inside.FilterDescendantsInstances = if land then { land, m } else { m }
-	-- the walkway (and the tunnel past the lining, a little wider) and the cave behind stay rock
-	local function keep(c: Vector3): boolean
-		for i, rp in rampPts do
-			local lim = if (i - 1) / 60 > tEnd then W / 2 + 8 else W / 2 + 2
-			if Vector2.new(rp.X - c.X, rp.Z - c.Z).Magnitude < lim then
-				return true
-			end
-		end
-		local flat = Vector3.new(c.X - cave.Entrance.X, 0, c.Z - cave.Entrance.Z)
-		return flat:Dot(cave.InDir) > cave.Start - 16
-	end
-	local N6 = { { 1, 0, 0 }, { -1, 0, 0 }, { 0, 1, 0 }, { 0, -1, 0 }, { 0, 0, 1 }, { 0, 0, -1 } }
-	-- open cells: no rock and no block through the middle (a rock voxel next to one can show, even
-	-- when the voxel itself sits inside a block: smooth rock bulges out past block faces)
-	local open = {}
-	for x = 1, SX do
-		for y = 1, SY do
-			for z = 1, SZ do
-				if not rock(x, y, z) then
-					open[(x - 1) * SY * SZ + (y - 1) * SZ + z] = #workspace:GetPartBoundsInBox(CFrame.new(centre(x, y, z)), Vector3.new(1.6, 1.6, 1.6), inside) == 0
-				end
-			end
-		end
-		if x % 4 == 0 then
-			task.wait()
-		end
-	end
-	local function isOpen(x: number, y: number, z: number): boolean
-		if x < 1 or y < 1 or z < 1 or x > SX or y > SY or z > SZ then
-			return false
-		end
-		return open[(x - 1) * SY * SZ + (y - 1) * SZ + z] == true
-	end
-	local nSkin = 0
-	for x = 1, SX do
-		for z = 1, SZ do
-			local c0 = centre(x, 1, z)
-			if keep(c0) then
-				continue
-			end
-			-- rock voxels in this column that touch open air
-			local ys = {}
-			for y = 1, SY do
-				if rock(x, y, z) then
-					for _, d in N6 do
-						if isOpen(x + d[1], y + d[2], z + d[3]) then
-							table.insert(ys, y)
-							break
-						end
-					end
-				end
-			end
-			if #ys > 0 then
-				-- the colour of the nearest real ground block
-				local col: Color3? = nil
-				if land then
-					local probe = Vector3.new(c0.X, by0 + (ys[1] - 0.5) * VX, c0.Z)
-					for _, r in { 4, 8, 12, 16, 24, 32 } do
-						for _, f in workspace:GetPartBoundsInRadius(probe, r, landParams) do
-							if not f:IsDescendantOf(m) and f.Transparency < 0.5 then
-								col = (f :: BasePart).Color
-								break
-							end
-						end
-						if col then
-							break
-						end
-					end
-				end
-				local runStart = ys[1]
-				for k2 = 1, #ys do
-					if k2 == #ys or ys[k2 + 1] ~= ys[k2] + 1 then
-						local ya, yb = by0 + (runStart - 1) * VX, by0 + ys[k2] * VX
-						local cf = CFrame.new(c0.X, (ya + yb) / 2, c0.Z)
-						workspace.Terrain:FillBlock(cf, Vector3.new(VX, yb - ya, VX), Enum.Material.Air)
-						blk(cf, Vector3.new(VX + 0.2, yb - ya + 0.2, VX + 0.2), col or walls[(x + z) % #walls + 1])
-						nSkin += 1
-						if k2 < #ys then
-							runStart = ys[k2 + 1]
-						end
-					end
-				end
-			end
-		end
-		if x % 3 == 0 then
-			task.wait()
-		end
-	end
-	m:SetAttribute("SkinBlocks", nSkin)
-	return n
 end
 
 -- Remove plants / props that ended up on a ramp or a stand.
@@ -1606,7 +1376,9 @@ local function buildCave(K: Ctx, folder: Instance, counts)
 	local prev = nil
 	local rayParams = RaycastParams.new()
 	rayParams.FilterType = Enum.RaycastFilterType.Include
-	rayParams.FilterDescendantsInstances = { workspace.Terrain }
+	-- (v133: the ramp floor is ground blocks now - the block sleeve - so the rails ask those too)
+	local land = workspace:FindFirstChild("Landscape")
+	rayParams.FilterDescendantsInstances = if land then { workspace.Terrain, land } else { workspace.Terrain }
 	local function onFloor(p: Vector3): Vector3
 		local hit = workspace:Raycast(p + Vector3.new(0, 8, 0), Vector3.new(0, -16, 0), rayParams)
 		return if hit then hit.Position else p
@@ -1625,33 +1397,71 @@ local function buildCave(K: Ctx, folder: Instance, counts)
 		end
 	end
 	do
-		local p = onFloor(rampPoint(K, mt))
-		local q = rampPoint(K, mt + 0.03)
-		local F = CFrame.lookAt(p, Vector3.new(q.X, p.Y, q.Z))
-		local mouth = support(decor, F, W + 3, H - 3, true)
-		mouth.Name = "Mouth"
-		local sign = part(mouth, F * CFrame.new(0, H - 1.4, -0.8), Vector3.new(16, 3.4, 0.5), Color3.fromRGB(40, 30, 26), Enum.Material.Wood)
+		-- v133 THE PORTAL: a block frame where the tunnel enters the cliff (the block sleeve's face):
+		-- stacked stone pillars either side, a timber lintel with the cave's name and a keystone, two
+		-- lanterns, the danger sign and a cart of ore out front. All of it stands just outside the face
+		-- and is sunk half a stud into the rock, so no face of it lies on a face of the cliff.
+		local th = FantasyObjects.Theme(WorldShape.BiomeAt(cave.Entrance.X, cave.Entrance.Z)) or FantasyObjects.Plain
+		local along = CaveBuilder.FaceAlong(cave)
+		local row = cave.Entrance + cave.InDir * (along + 2)
+		local lo, hi, floorY = math.huge, -math.huge, cave.Entrance.Y
+		for k = -48, 48, 4 do
+			local q = row + cave.Right * k
+			local cx, cz = math.floor(q.X / 4) * 4 + 2, math.floor(q.Z / 4) * 4 + 2
+			local _, f = CaveBuilder.SleeveAt(cx, cz)
+			if f then
+				local s = (Vector3.new(cx, 0, cz) - cave.Entrance):Dot(cave.Right)
+				lo, hi, floorY = math.min(lo, s - 2), math.max(hi, s + 2), f
+			end
+		end
+		if lo > hi then
+			lo, hi = -W / 2, W / 2
+		end
+		local w = hi - lo
+		local top = floorY + SLEEVE_CH
+		local O = cave.Entrance + cave.InDir * along + cave.Right * ((lo + hi) / 2)
+		O = Vector3.new(O.X, floorY, O.Z)
+		local F = CFrame.lookAt(O, O + cave.InDir) -- looks into the mountain: +Z is out to the valley
+		local mouth = Kit.Model("Mouth", decor)
+		local function blk(cf: CFrame, size: Vector3, color: Color3)
+			local b = part(mouth, cf, size, color, Enum.Material.Plastic)
+			b.TopSurface = Enum.SurfaceType.Studs
+			return b
+		end
+		local stone = th.Stone or th.Pile
+		for _, s in { -1, 1 } do
+			-- pillar: 4-stud courses, alternating the theme's stone, a wider cap block on top
+			local x = s * (w / 2 + 1)
+			local y, k = -1, 0
+			while y < top - floorY - 0.5 do
+				local hgt = math.min(4, top - floorY - y)
+				blk(F * CFrame.new(x, y + hgt / 2, 1.5), Vector3.new(3.4, hgt, 3.6), stone[(k + (if s > 0 then 1 else 0)) % #stone + 1])
+				y += hgt
+				k += 1
+			end
+			blk(F * CFrame.new(x, top - floorY + 0.6, 1.6), Vector3.new(4.8, 1.2, 4.6), th.Wood[2])
+		end
+		-- the lintel across the top of the opening, with a keystone
+		local lintel = blk(F * CFrame.new(0, top - floorY - 1.1, 1.75), Vector3.new(w + 6.4, 3.6, 3.9), th.Wood[1])
+		lintel.Name = "Lintel"
+		blk(F * CFrame.new(0, top - floorY + 1.65, 1.95), Vector3.new(5, 2, 4.3), stone[1])
+		local sign = part(mouth, F * CFrame.new(0, top - floorY - 1.1, 3.95), Vector3.new(16, 3, 0.5), Color3.fromRGB(40, 30, 26), Enum.Material.SmoothPlastic)
 		bigSign(sign, Enum.NormalId.Back, cave.Name, cave.Crystal, Color3.fromRGB(40, 30, 26), Color3.fromRGB(15, 8, 20))
-		local warn = part(mouth, F * CFrame.new(-W / 2 + 0.8, 6, -1.4) * CFrame.Angles(0, 0, math.rad(-6)), Vector3.new(4.4, 2.4, 0.3), Color3.fromRGB(240, 200, 40), Enum.Material.Wood)
+		local warn = part(mouth, F * CFrame.new(-(w / 2 + 1), 7, 3.45) * CFrame.Angles(0, 0, math.rad(-6)), Vector3.new(4.4, 2.4, 0.3), Color3.fromRGB(240, 200, 40), Enum.Material.SmoothPlastic)
 		bigSign(warn, Enum.NormalId.Back, "DANGER!\nDINOS IN THE DARK", Color3.fromRGB(30, 20, 10), Color3.fromRGB(240, 200, 40), Color3.fromRGB(30, 20, 10))
 		for _, s in { -1, 1 } do
-			lantern(decor, F * CFrame.new(s * (W / 2 + 2.5), 7, 2), 1.6)
-			part(decor, F * CFrame.new(s * (W / 2 + 2.5), 3.2, 2), Vector3.new(0.6, 6.4, 0.6), WOOD_DARK, Enum.Material.Wood)
+			lantern(decor, F * CFrame.new(s * (w / 2 + 1), 13, 3.9), 1.6)
 		end
-		cart(decor, F * CFrame.new(-W / 2 + 3.5, 0, 6) * CFrame.Angles(0, math.rad(8), 0), cave.Crystal)
-		-- v122: in the fantasy biomes the entrance (mouth, timbers, ramp, cart) above ground is
-		-- restyled into the biome's blocks; the cave itself keeps its own look
-		local th = FantasyObjects.Theme(WorldShape.BiomeAt(p.X, p.Z))
-		if th then
-			for _, d in decor:GetChildren() do
-				local ok, at = pcall(function()
-					return if d:IsA("Model") then d:GetPivot() else (d :: BasePart).CFrame
-				end)
-				if ok and at.Position.Y > p.Y - 8 then
-					FantasyObjects.Restyle(d, th)
-				end
+		cart(decor, F * CFrame.new(-w / 2 + 4, 0, 7) * CFrame.Angles(0, math.rad(8), 0), cave.Crystal)
+		-- the timbers, rails and cart above ground are restyled into the biome's blocks (the cave
+		-- itself keeps its own look)
+		for _, d in decor:GetChildren() do
+			local ok, at = pcall(function()
+				return if d:IsA("Model") then d:GetPivot() else (d :: BasePart).CFrame
+			end)
+			if ok and at.Position.Y > floorY - 14 and d ~= mouth then
+				FantasyObjects.Restyle(d, th)
 			end
-			lineEntrance(K, decor, th, mt)
 		end
 	end
 	task.wait()

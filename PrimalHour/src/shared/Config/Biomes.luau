@@ -116,11 +116,12 @@ local Biomes = {
 		Center = Vector2.new(0, -850),
 		Radius = 340,
 		MapColor = Color3.fromRGB(150, 45, 30),
-		Weather = { AshFall = 60, Clear = 40 },
+		Weather = { AshStorm = 100 }, -- v133: always an ash storm (wind-blown ash, embers and red smoke)
 		Camp = Vector2.new(240, -850),
 		Richness = 2.4, -- most Amber, deadliest dinos
 		DinoPower = 1.75,
-		Look = { Tint = Vector3.new(1.12, 0.86, 0.76), AtmosColor = Color3.fromRGB(190, 84, 52), Blend = 0.75, Density = 0.12, Haze = 1.2, Glare = 0.2, Saturation = -0.05, Contrast = 0.14, Particles = "Embers" },
+		-- (v133: a thicker, redder sky that closes in round you, like the Ice Age's blizzard)
+		Look = { Tint = Vector3.new(1.14, 0.88, 0.8), AtmosColor = Color3.fromRGB(206, 96, 58), Blend = 0.82, Density = 0.18, Haze = 1.9, Glare = 0.25, Saturation = -0.02, Contrast = 0.14, Particles = "Embers" },
 	},
 	Fracture = {
 		DisplayName = "The Fracture",

@@ -101,12 +101,23 @@ end
 -- Magma Fields lava (0..1): a lava lake in the middle (with a rock island), three lava rivers winding
 -- out of it (with rock bridges where you can cross) and a few small lava pools.
 local MAGMA_RIVERS = { 0.35, 2.5, 4.4 } -- directions out of the lake (radians)
+-- v133 Magma restyle: three stepped volcanoes { centre, radius, summit height above the plain,
+-- direction of the lava stream down their flank }. Each stream ends in a lava pool at the foot.
+local VOLCANOES = {
+	{ Vector2.new(-230, -925), 84, 54, 0.31 },
+	{ Vector2.new(205, -985), 66, 42, 2.84 },
+	{ Vector2.new(-95, -575), 52, 30, 0 },
+}
+local VOLCANO_STEP = 6
+WorldShape.Volcanoes = VOLCANOES
+WorldShape.VolcanoStep = VOLCANO_STEP
 local MAGMA_POOLS = {
 	{ Vector2.new(-120, -985), 15 },
-	{ Vector2.new(140, -965), 13 },
-	{ Vector2.new(-255, -870), 12 },
+	{ Vector2.new(140, -965), 13 }, -- (also the foot of the south-east volcano's stream)
 	{ Vector2.new(105, -615), 12 },
 	{ Vector2.new(-60, -1040), 10 },
+	{ Vector2.new(-142, -897), 11 }, -- foot of the big volcano's stream
+	{ Vector2.new(-35, -575), 10 }, -- foot of the north volcano's stream
 }
 function WorldShape.MagmaLava(x: number, z: number): number
 	local c = Biomes.Cinder.Center
@@ -125,7 +136,7 @@ function WorldShape.MagmaLava(x: number, z: number): number
 			local arc = ((angle - a + math.pi) % (2 * math.pi) - math.pi) * d
 			local meander = math.sin(d / 46 + i * 2.1) * 16 * smoothstep(40, 100, d)
 			local off = math.abs(arc - meander)
-			local half = 5 * taper
+			local half = 7 * taper -- (v133: wider rivers)
 			if off < half + 3 then
 				lava = math.max(lava, smoothstep(half + 1.5, half - 1.5, off) * bridge)
 			end
@@ -146,6 +157,39 @@ function WorldShape.MagmaLava(x: number, z: number): number
 end
 WorldShape.MagmaRivers = MAGMA_RIVERS
 WorldShape.MagmaPools = MAGMA_POOLS
+
+-- v133: the volcano under (x, z): height above the plain and what the cell is ("rock", "stream" =
+-- lava running down the flank, "crater" = the lava pool in the summit), or nil off every volcano.
+-- Stepped cones (6-stud terraces) with wobbly edges, decided on the 4-stud cell grid.
+local function volcanoAt(x: number, z: number): (number?, string?)
+	for i, v in VOLCANOES do
+		local c, R, top = v[1], v[2], v[3]
+		local dx, dz = x - c.X, z - c.Y
+		local d = math.sqrt(dx * dx + dz * dz)
+		if d < R + 8 then
+			local r = d + noise(x, z, 26, 90 + i) * 7
+			if r < R then
+				-- a flat rim round the crater (r < 0.28 R), then 6-stud terraces down to the plain
+				local summit = math.floor(top / VOLCANO_STEP) * VOLCANO_STEP
+				local k = math.min(1, (1 - r / R) / 0.72)
+				local h = math.floor(top * k ^ 0.85 / VOLCANO_STEP) * VOLCANO_STEP
+				if h >= VOLCANO_STEP then
+					if d < R * 0.16 then
+						return summit - 4, "crater"
+					end
+					local ang = math.atan2(dz, dx)
+					local arc = math.abs(((ang - v[4] + math.pi) % (2 * math.pi)) - math.pi) * d
+					if arc < 3 + d * 0.035 then
+						return math.min(h, summit - 4), "stream" -- (a notch in the rim, then down the steps)
+					end
+					return h, "rock"
+				end
+			end
+		end
+	end
+	return nil
+end
+WorldShape.VolcanoAt = volcanoAt
 
 -- Biomes --------------------------------------------------------------------------------------------------
 
@@ -270,8 +314,16 @@ end
 -- How many wall terraces stand on this cell (0 = valley floor).
 -- The terraces are decided on a 16-stud grid (big chunky blocks, far fewer parts); the secret pass,
 -- the Fracture basin and the cave spurs keep the fine 4-stud grid so they line up exactly.
+-- v133: past the rim the walls climb into a range of stepped peaks (the skyline), decided on a
+-- 32-stud grid out there (chunkier, and far fewer blocks where nobody walks).
 local WALL_MACRO = 16
-local MAX_WALL_TIER = 10 -- a flat plateau beyond this (nobody sees the back of the walls)
+local MAX_WALL_TIER = 26
+WorldShape.MaxWallTier = MAX_WALL_TIER
+-- 0..1 ridge lines: sharp crests where the noise crosses zero (mountain ridges and peaks)
+local function ridged(x: number, z: number, scale: number, s: number): number
+	local n = 1 - math.abs(noise(x, z, scale, s)) * 2.4
+	return math.max(0, n) ^ 1.6
+end
 local function wallTier(x: number, z: number): number
 	local fractureD = (Vector2.new(x, z) - Biomes.Fracture.Center).Magnitude
 	local passD = passInfo(x, z)
@@ -280,7 +332,8 @@ local function wallTier(x: number, z: number): number
 		return 0
 	end
 	local p = Vector2.new(x, z)
-	local mx, mz = (math.floor(x / WALL_MACRO) + 0.5) * WALL_MACRO, (math.floor(z / WALL_MACRO) + 0.5) * WALL_MACRO
+	local macro = if math.max(math.abs(x), math.abs(z)) > HALF + 16 then 32 else WALL_MACRO
+	local mx, mz = (math.floor(x / macro) + 0.5) * macro, (math.floor(z / macro) + 0.5) * macro
 	local edge = math.max(math.abs(mx), math.abs(mz)) / HALF
 	local start = 0.835 + 0.018 * noise(mx, mz, 180, 43)
 	-- the foot of the wall is pinned right behind every cave mouth
@@ -291,7 +344,19 @@ local function wallTier(x: number, z: number): number
 			start += (0.835 - start) * smoothstep(160, 90, d)
 		end
 	end
-	local wall = smoothstep(start, 1.0, edge) * (170 + fbm(mx, mz, 90, 12) * 40) * (1 - secret)
+	local wall = smoothstep(start, 1.0, edge) * (170 + fbm(mx, mz, 90, 12) * 40)
+	-- v133: rock ridges and buttresses climb the upper wall, and past the rim stepped peaks make the
+	-- skyline. Never at the foot (the first ~40 studs keep their old shape), so the valley floor, the
+	-- roads and everything built along the walls stay exactly where they were.
+	local inner = smoothstep(start + 0.035, start + 0.09, edge)
+	if inner > 0 then
+		wall += inner * ridged(mx, mz, 150, 61) * 46
+		local rim = smoothstep(0.97, 1.12, edge)
+		if rim > 0 then
+			wall += rim * (24 + ridged(mx, mz, 240, 62) * 96 + ridged(mx, mz, 100, 63) * 44)
+		end
+	end
+	wall *= 1 - secret
 	local tier = math.min(MAX_WALL_TIER, math.floor((wall + 6) / WALL_TIER))
 	-- cave spurs: a block of mountain right behind each mouth, so the ramp dives straight under a cliff
 	for _, c in getCaveFrames() do
@@ -381,6 +446,9 @@ export type Cell = {
 	Water: number?, -- water surface (SeaLevel) for water cells
 	Edge: number?, -- studs to the nearest water edge (banks)
 	Tier: number?, -- wall terrace count / toy tower tiers
+	Volcano: boolean?, -- v133: part of a Magma volcano (rock terraces, its lava stream and crater)
+	Flow: boolean?, -- v133: lava running down a volcano (its cliff faces glow too)
+	Crack: boolean?, -- v133: a glowing crack in the Magma ash plain (look only)
 }
 
 local function computeCell(x: number, z: number): Cell
@@ -428,6 +496,14 @@ local function computeCell(x: number, z: number): Cell
 	-- 4. biome features (decided on an 8-stud grid: chunky blocks, fewer parts)
 	local mx, mz = (math.floor(x / 8) + 0.5) * 8, (math.floor(z / 8) + 0.5) * 8
 	if biome == "Cinder" then
+		-- v133: stepped volcanoes (rock terraces, a lava stream down one flank, a lava crater on top)
+		local vh, vk = volcanoAt(x, z)
+		if vh then
+			if vk == "rock" then
+				return { H = L + vh, Kind = "wall", Biome = biome, Tier = vh // VOLCANO_STEP, Volcano = true }
+			end
+			return { H = L + vh, Kind = "lava", Biome = biome, Volcano = true, Flow = true }
+		end
 		local lava = WorldShape.MagmaLava(x, z)
 		if lava > 0.5 then
 			return { H = WorldShape.MagmaLevel, Kind = "lava", Biome = biome }
@@ -439,7 +515,14 @@ local function computeCell(x: number, z: number): Cell
 		if lava > 0.05 then
 			return { H = L, Kind = "ground", Biome = biome, Edge = 0 } -- scorched rim
 		end
-		return { H = L + mound(x, z, 70, 71, 0.3, 3), Kind = "ground", Biome = biome }
+		-- v133: thin glowing cracks across the ash plain (look only: ground you can walk on)
+		-- (a groove one stud deep, so the glow sits in the ground)
+		local crack = math.abs(noise(x, z, 58, 81) + 0.28 * noise(x, z, 19, 82)) < 0.04 and noise(x, z, 170, 83) > 0.05
+		local h = L + mound(x, z, 70, 71, 0.3, 3)
+		if crack then
+			return { H = h - 1, Kind = "ground", Biome = biome, Crack = true }
+		end
+		return { H = h, Kind = "ground", Biome = biome }
 	elseif biome == "TarPits" then -- Candy: melted chocolate pits (slow you, like the old tar)
 		if noise(mx, mz, 70, 4) > 0.36 then -- (v122: fewer, smaller pits: it is a meadow of frosting)
 			return { H = L - 1, Kind = "tar", Biome = biome }

@@ -1,7 +1,10 @@
 -- Polish: final passes over the built world.
 --  * FixZFighting: finds parts whose faces lie in the same plane, face the same way and
---    overlap (they flicker / "glitch" as the camera moves) and lifts the smaller one off
---    the shared plane, so every layer sits at its own level.
+--    overlap (they flicker / "glitch" as the camera moves) and pushes the smaller one's face
+--    off the shared plane, so every layer sits at its own level. (v133: over several roots at
+--    once - the World AND the Landscape blocks - with no size limit, wedges included, and the face
+--    is GROWN out by 0.05 instead of the whole part being moved, so nothing opens a gap on its
+--    other side. Parts under a "fixed" root, the ground, are only grown when both are ground.)
 --  * TagProps: small loose decoration (lanterns, crates, rocks, plants...) goes in the "Props"
 --    collision group, which vehicles drive through instead of bouncing off.
 
@@ -9,8 +12,10 @@ local PhysicsService = game:GetService("PhysicsService")
 
 local Polish = {}
 
-local LIFT = 0.06 -- studs a smaller face is raised off a shared plane
+local EPS = 0.05 -- studs a face is pushed off a shared plane
 local PLANE_Q = 0.02 -- plane distance bucket size
+local SAME = 0.015 -- two faces closer than this are in the same plane
+local TILE = 32 -- in-plane spatial hash cell
 
 function Polish.RegisterGroups()
 	for _, g in { "Vehicles", "Props" } do
@@ -25,132 +30,292 @@ function Polish.RegisterGroups()
 	end)
 end
 
-local FACES = {
-	{ Vector3.xAxis, "X", "Y", "Z" },
-	{ -Vector3.xAxis, "X", "Y", "Z" },
-	{ Vector3.yAxis, "Y", "X", "Z" },
-	{ -Vector3.yAxis, "Y", "X", "Z" },
-	{ Vector3.zAxis, "Z", "X", "Y" },
-	{ -Vector3.zAxis, "Z", "X", "Y" },
-}
-
-local function axisVec(cf: CFrame, a: string): Vector3
-	return if a == "X" then cf.RightVector elseif a == "Y" then cf.UpVector else -cf.LookVector
+local function eligible(p: Instance): boolean
+	if not p:IsA("BasePart") or not p.Anchored or p.Transparency >= 0.98 then
+		return false
+	end
+	if p:IsA("Part") then
+		return p.Shape == Enum.PartType.Block
+	end
+	return p:IsA("WedgePart") -- (MeshParts, unions, balls, cylinders: no flat rectangles to compare)
 end
 
-local function q(n: number, step: number): number
-	return math.floor(n / step + 0.5)
+-- local axis i (1 = X, 2 = Y, 3 = Z) of a CFrame as a world vector, and the size along it
+local function localAxis(cf: CFrame, i: number): Vector3
+	return if i == 1 then cf.RightVector elseif i == 2 then cf.UpVector else -cf.LookVector
+end
+local function sizeOn(s: Vector3, i: number): number
+	return if i == 1 then s.X elseif i == 2 then s.Y else s.Z
+end
+local UNIT = { Vector3.xAxis, Vector3.yAxis, Vector3.zAxis }
+
+-- 1..6 for faces looking along +X, -X, +Y, -Y, +Z, -Z; 7 for every other direction
+local function groupOf(n: Vector3): number
+	if n.X > 0.9999 then
+		return 1
+	elseif n.X < -0.9999 then
+		return 2
+	elseif n.Y > 0.9999 then
+		return 3
+	elseif n.Y < -0.9999 then
+		return 4
+	elseif n.Z > 0.9999 then
+		return 5
+	elseif n.Z < -0.9999 then
+		return 6
+	end
+	return 7
 end
 
-type Face = { Part: BasePart, N: Vector3, D: number, C: Vector3, U: Vector3, V: Vector3, HU: number, HV: number, Area: number }
+local function normalKey(n: Vector3): number
+	return (math.round(n.X * 500) + 500) * 1002001 + (math.round(n.Y * 500) + 500) * 1001 + (math.round(n.Z * 500) + 500)
+end
 
--- 2D separating-axis test for two rectangles lying in the same plane.
-local function overlapArea(a: Face, b: Face): boolean
-	for _, axis in { a.U, a.V, b.U, b.V } do
-		local ca, cb = a.C:Dot(axis), b.C:Dot(axis)
-		local ra = math.abs(a.U:Dot(axis)) * a.HU + math.abs(a.V:Dot(axis)) * a.HV
-		local rb = math.abs(b.U:Dot(axis)) * b.HU + math.abs(b.V:Dot(axis)) * b.HV
-		if math.abs(ca - cb) >= ra + rb - 0.05 then
+-- the in-plane axes used to hash faces with normal key nk
+local bases: { [number]: { Vector3 } } = {}
+local function basisOf(nk: number, n: Vector3): (Vector3, Vector3)
+	local b = bases[nk]
+	if not b then
+		local ref = if math.abs(n.Y) < 0.9 then Vector3.yAxis else Vector3.xAxis
+		local e1 = n:Cross(ref).Unit
+		b = { e1, n:Cross(e1).Unit }
+		bases[nk] = b
+	end
+	return b[1], b[2]
+end
+
+-- the rectangle of face (local axis i, side sgn) of part p: centre, in-plane axes and half sizes
+local function faceRect(p: BasePart, i: number, sgn: number): (Vector3, Vector3, Vector3, number, number)
+	local cf, s = p.CFrame, p.Size
+	local j, k = i % 3 + 1, (i + 1) % 3 + 1
+	local c = cf.Position + localAxis(cf, i) * (sgn * sizeOn(s, i) / 2)
+	return c, localAxis(cf, j), localAxis(cf, k), sizeOn(s, j) / 2, sizeOn(s, k) / 2
+end
+
+-- 2D separating-axis test for two rectangles lying in the same plane (more than 0.05 of overlap).
+local function rectsOverlap(ca: Vector3, ua: Vector3, va: Vector3, hua: number, hva: number, cb: Vector3, ub: Vector3, vb: Vector3, hub: number, hvb: number): boolean
+	for _, axis in { ua, va, ub, vb } do
+		local ra = math.abs(ua:Dot(axis)) * hua + math.abs(va:Dot(axis)) * hva
+		local rb = math.abs(ub:Dot(axis)) * hub + math.abs(vb:Dot(axis)) * hvb
+		if math.abs(ca:Dot(axis) - cb:Dot(axis)) >= ra + rb - 0.05 then
 			return false
 		end
 	end
 	return true
 end
 
-local function eligible(p: Instance): boolean
-	if not p:IsA("BasePart") or not p.Anchored or p.Transparency >= 0.98 then
+-- would these two faces flicker? (two faces that render exactly alike don't show it - unless studded)
+local function looksAlike(a: BasePart, b: BasePart, i: number, sgn: number, j: number, sgnB: number): boolean
+	if a.Color ~= b.Color or a.Material ~= b.Material or a.Transparency ~= b.Transparency or a.Reflectance ~= b.Reflectance then
 		return false
 	end
-	if p:IsA("Part") and p.Shape ~= Enum.PartType.Block then
-		return false
+	local function studded(p: BasePart, ax: number, sg: number): boolean
+		return ax == 2 and ((sg > 0 and p.TopSurface ~= Enum.SurfaceType.Smooth) or (sg < 0 and p.BottomSurface ~= Enum.SurfaceType.Smooth))
 	end
-	if p:IsA("MeshPart") or p:IsA("UnionOperation") then
-		return false
-	end
-	return true
+	return not studded(a, i, sgn) and not studded(b, j, sgnB)
 end
 
-function Polish.FixZFighting(root: Instance): number
-	local buckets: { [string]: { [number]: { Face } } } = {}
-	local n = 0
-	for _, p in root:GetDescendants() do
-		if eligible(p) then
-			local part = p :: BasePart
-			local cf, size = part.CFrame, part.Size
-			for _, f in FACES do
-				local axis, ua, va = f[2], f[3], f[4]
-				local sign = if f[1].X + f[1].Y + f[1].Z > 0 then 1 else -1
-				local nrm = axisVec(cf, axis) * sign
-				local half = (size :: any)[axis] / 2
-				local c = cf.Position + nrm * half
-				local d = nrm:Dot(c)
-				local key = `{q(nrm.X, 0.02)},{q(nrm.Y, 0.02)},{q(nrm.Z, 0.02)}`
-				local dq = q(d, PLANE_Q)
-				local face: Face = {
-					Part = part, N = nrm, D = d, C = c,
-					U = axisVec(cf, ua), V = axisVec(cf, va),
-					HU = (size :: any)[ua] / 2, HV = (size :: any)[va] / 2,
-					Area = (size :: any)[ua] * (size :: any)[va],
-				}
-				local byD = buckets[key]
-				if not byD then
-					byD = {}
-					buckets[key] = byD
-				end
-				local list = byD[dq]
-				if not list then
-					list = {}
-					byD[dq] = list
-				end
-				table.insert(list, face)
+-- `roots`: an Instance or a list of them. `fixed`: roots whose parts are only grown when the other face
+-- is fixed too (the ground). Yields. Returns how many faces were pushed and how many pairs were found.
+function Polish.FixZFighting(roots: any, fixed: { Instance }?): (number, number)
+	if typeof(roots) == "Instance" then
+		roots = { roots }
+	end
+	local parts: { BasePart } = {}
+	local isFixed: { [number]: boolean } = {}
+	for _, root in roots do
+		local fx = false
+		for _, f in fixed or {} do
+			if root == f then
+				fx = true
 			end
+		end
+		local n = 0
+		for _, p in root:GetDescendants() do
 			n += 1
-			if n % 4000 == 0 then
+			if n % 20000 == 0 then
 				task.wait()
+			end
+			if eligible(p) and (p :: BasePart).Position.Y > -5000 then
+				table.insert(parts, p :: BasePart)
+				if fx then
+					isFixed[#parts] = true
+				end
 			end
 		end
 	end
-	local moved: { [BasePart]: boolean } = {}
-	local fixes = 0
-	local checks = 0
-	local function pairsOf(list: { Face }, other: { Face }?)
-		for i = 1, #list do
-			local a = list[i]
-			local from, to = if other then 1 else i + 1, if other then #other else #list
-			local against = other or list
-			for j = from, to do
-				local b = against[j]
-					if a.Part ~= b.Part and math.abs(a.D - b.D) < 0.015 and overlapArea(a, b) then
-						-- lift the smaller face's part (a trim strip, a rug, a sign) off the shared plane
-						local small = if a.Area <= b.Area then a else b
-						if not moved[small.Part] then
-							moved[small.Part] = true
-							small.Part.CFrame = small.Part.CFrame + small.N * LIFT
-							fixes += 1
+	local fixes, found = 0, 0
+	local work = 0
+	local function tick(amount: number)
+		work += amount
+		if work > 60000 then
+			work = 0
+			task.wait()
+		end
+	end
+	-- one pass per face direction (keeps the face lists small). Rounds repeat until nothing moves: two
+	-- faces pushed off the same plane can land together on the next one, so they need another look.
+	for round = 1, 5 do
+		local before = fixes
+		for pass = 1, 7 do
+			-- faces: struct of arrays
+			local FP, FI, FS, FD, FA, FK = {}, {}, {}, {}, {}, {}
+			local U0, U1, V0, V1, EX = {}, {}, {}, {}, {}
+			local buckets: { [number]: { [number]: { number } } } = {}
+			for k, p in parts do
+				local cf = p.CFrame
+				local wedge = p:IsA("WedgePart")
+				for i = 1, 3 do
+					local L = localAxis(cf, i)
+					for _, sgn in { 1, -1 } do
+						if wedge and not ((i == 2 and sgn < 0) or (i == 3 and sgn > 0)) then
+							continue -- (a wedge's only flat rectangles are its bottom and its back)
+						end
+						local n = L * sgn
+						if groupOf(n) ~= pass then
+							continue
+						end
+						local c, u, v, hu, hv = faceRect(p, i, sgn)
+						if hu < 0.03 or hv < 0.03 then
+							continue
+						end
+						local nk = normalKey(n)
+						local e1, e2 = basisOf(nk, n)
+						local cu, cv = c:Dot(e1), c:Dot(e2)
+						local eu = math.abs(u:Dot(e1)) * hu + math.abs(v:Dot(e1)) * hv
+						local ev = math.abs(u:Dot(e2)) * hu + math.abs(v:Dot(e2)) * hv
+						local id = #FP + 1
+						FP[id], FI[id], FS[id], FD[id], FA[id], FK[id] = k, i, sgn, c:Dot(n), hu * hv, nk
+						U0[id], U1[id], V0[id], V1[id] = cu - eu, cu + eu, cv - ev, cv + ev
+						EX[id] = math.abs(u:Dot(e1)) > 0.9999 or math.abs(u:Dot(e2)) > 0.9999 -- (the box is the rectangle)
+						local byD = buckets[nk]
+						if not byD then
+							byD = {}
+							buckets[nk] = byD
+						end
+						local dq = math.round(FD[id] / PLANE_Q)
+						local list = byD[dq]
+						if not list then
+							list = {}
+							byD[dq] = list
+						end
+						table.insert(list, id)
+					end
+				end
+				if k % 8000 == 0 then
+					task.wait()
+				end
+			end
+			local level: { [number]: number } = {}
+			local function resolve(a: number, b: number)
+				local pa, pb = parts[FP[a]], parts[FP[b]]
+				if looksAlike(pa, pb, FI[a], FS[a], FI[b], FS[b]) then
+					return
+				end
+				local la, lb = level[a] or 0, level[b] or 0
+				if math.abs((FD[a] + la * EPS) - (FD[b] + lb * EPS)) >= SAME then
+					return -- (one of them was already pushed off this plane)
+				end
+				found += 1
+				local fa, fb = isFixed[FP[a]] == true, isFixed[FP[b]] == true
+				local mover = if fa ~= fb then (if fa then b else a) elseif FA[a] <= FA[b] then a else b
+				local p = parts[FP[mover]]
+				local i, sgn = FI[mover], FS[mover]
+				local n = localAxis(p.CFrame, i) * sgn
+				p.Size += UNIT[i] * EPS
+				p.CFrame += n * (EPS / 2)
+				level[mover] = (level[mover] or 0) + 1
+				fixes += 1
+			end
+			local function check(listA: { number }, listB: { number }, same: boolean)
+				-- hash listB's faces into in-plane tiles (huge faces go in a list of their own)
+				local grid: { [number]: { number } } = {}
+				local huge: { number } = {}
+				for _, f in listB do
+					local tu0, tu1 = math.floor(U0[f] / TILE), math.floor(U1[f] / TILE)
+					local tv0, tv1 = math.floor(V0[f] / TILE), math.floor(V1[f] / TILE)
+					if (tu1 - tu0 + 1) * (tv1 - tv0 + 1) > 256 then
+						table.insert(huge, f)
+					else
+						for tu = tu0, tu1 do
+							for tv = tv0, tv1 do
+								local key = tu * 131072 + tv
+								local g = grid[key]
+								if not g then
+									g = {}
+									grid[key] = g
+								end
+								table.insert(g, f)
+							end
 						end
 					end
 				end
-			checks += to - from + 1
-			if checks > 200000 then
-				checks = 0
-				task.wait()
+				for _, a in listA do
+					local tested: { [number]: boolean } = {}
+					local function try(b: number)
+						if tested[b] or b == a or (same and b < a) then
+							return
+						end
+						tested[b] = true
+						if FP[a] == FP[b] or math.abs(FD[a] - FD[b]) >= SAME then
+							return
+						end
+						if math.min(U1[a], U1[b]) - math.max(U0[a], U0[b]) <= 0.05 or math.min(V1[a], V1[b]) - math.max(V0[a], V0[b]) <= 0.05 then
+							return
+						end
+						if not (EX[a] and EX[b]) then
+							local ca, ua, va, hua, hva = faceRect(parts[FP[a]], FI[a], FS[a])
+							local cb, ub, vb, hub, hvb = faceRect(parts[FP[b]], FI[b], FS[b])
+							if not rectsOverlap(ca, ua, va, hua, hva, cb, ub, vb, hub, hvb) then
+								return
+							end
+						end
+						resolve(a, b)
+					end
+					local tu0, tu1 = math.floor(U0[a] / TILE), math.floor(U1[a] / TILE)
+					local tv0, tv1 = math.floor(V0[a] / TILE), math.floor(V1[a] / TILE)
+					if (tu1 - tu0 + 1) * (tv1 - tv0 + 1) > 256 then
+						for _, b in listB do -- (a huge face: test everything)
+							try(b)
+						end
+						tick(#listB)
+					else
+						for tu = tu0, tu1 do
+							for tv = tv0, tv1 do
+								local g = grid[tu * 131072 + tv]
+								if g then
+									for _, b in g do
+										try(b)
+									end
+									tick(#g)
+								end
+							end
+						end
+						for _, b in huge do
+							try(b)
+						end
+					end
+				end
 			end
+			for _, byD in buckets do
+				for dq, list in byD do
+					if #list > 1 then
+						check(list, list, true)
+					end
+					local nextList = byD[dq + 1]
+					if nextList then
+						check(list, nextList, false)
+					end
+					tick(#list)
+				end
+			end
+			task.wait()
+		end
+		if fixes == before then
+			break
 		end
 	end
-	for _, byD in buckets do
-		for dq, list in byD do
-			if #list < 800 then
-				if #list > 1 then
-					pairsOf(list, nil)
-				end
-				local nextList = byD[dq + 1]
-				if nextList and #nextList < 800 then
-					pairsOf(list, nextList)
-				end
-			end
-		end
-	end
-	return fixes
+	return fixes, found
 end
 
 -- Small loose decoration: vehicles pass through it (players still bump into it).

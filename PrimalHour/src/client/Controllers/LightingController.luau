@@ -112,6 +112,11 @@ local fx = {} :: {
 	Streaks: ParticleEmitter,
 	Gusts: ParticleEmitter,
 	Flakes: ParticleEmitter,
+	AshStreaks: ParticleEmitter,
+	EmberStreaks: ParticleEmitter,
+	AshGusts: ParticleEmitter,
+	AshFlakes: ParticleEmitter,
+	Sparks: ParticleEmitter,
 }
 
 -- v117 biome atmosphere: swamp fog (thicker air + ground fog), Magma heat (haze + shimmer);
@@ -328,6 +333,38 @@ local function buildParticles()
 	flakes.Rate = 0
 	flakes.Parent = near
 	fx.Wind, fx.WindNear, fx.Streaks, fx.Gusts, fx.Flakes = wind, near, streaks, gusts, flakes
+
+	-- v133: Magma ash storm (weather "AshStorm"): the same wind volumes carry dark ash streaks, glowing
+	-- ember streaks and rolling red-brown smoke, with ash flakes and sparks flying right past the camera
+	local function variant(from: ParticleEmitter, name: string, parent: Instance, props: { [string]: any }): ParticleEmitter
+		local e = from:Clone()
+		e.Name = name
+		for k, v in props do
+			(e :: any)[k] = v
+		end
+		e.Rate = 0
+		e.Parent = parent
+		return e
+	end
+	fx.AshStreaks = variant(streaks, "AshStreaks", wind, {
+		Color = ColorSequence.new(Color3.fromRGB(84, 74, 80)), LightEmission = 0, LightInfluence = 0.8,
+		Size = NumberSequence.new(0.28), Speed = NumberRange.new(55, 85),
+	})
+	fx.EmberStreaks = variant(streaks, "EmberStreaks", wind, {
+		Color = ColorSequence.new(Color3.fromRGB(255, 170, 70), Color3.fromRGB(255, 80, 30)), LightEmission = 1, LightInfluence = 0,
+		Brightness = 2, Size = NumberSequence.new(0.2), Speed = NumberRange.new(45, 70),
+	})
+	fx.AshGusts = variant(gusts, "AshGusts", wind, {
+		Color = ColorSequence.new(Color3.fromRGB(132, 80, 64), Color3.fromRGB(78, 62, 66)), LightInfluence = 0.8,
+		Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(0.3, 0.68), NumberSequenceKeypoint.new(0.7, 0.78), NumberSequenceKeypoint.new(1, 1) }),
+	})
+	fx.AshFlakes = variant(flakes, "AshFlakes", near, {
+		Color = ColorSequence.new(Color3.fromRGB(96, 86, 92)), LightEmission = 0, LightInfluence = 0.7, Size = NumberSequence.new(0.42),
+	})
+	fx.Sparks = variant(flakes, "EmberSparks", near, {
+		Color = ColorSequence.new(Color3.fromRGB(255, 190, 90), Color3.fromRGB(255, 90, 30)), LightEmission = 1, LightInfluence = 0,
+		Brightness = 2.5, Size = NumberSequence.new(0.26),
+	})
 
 	local fireflies = Instance.new("ParticleEmitter")
 	fireflies.Name = "Fireflies"
@@ -626,16 +663,24 @@ local function update(dt: number)
 	-- Particles (no rain or ash falling through the cave roof)
 	local open = caveWeight < 0.5
 	fx.Rain.Rate = if open and def.Particles == "Rain" then 900 else 0
-	fx.Ash.Rate = if open and def.Particles == "Ash" then 120 else 0
+	local ashStorm = open and def.Particles == "AshStorm"
+	fx.Ash.Rate = if ashStorm then 90 elseif open and def.Particles == "Ash" then 120 else 0
 	local blizzard = open and def.Particles == "Blizzard"
 	local gust = 0.7 + 0.3 * math.sin(os.clock() * 0.6) * math.sin(os.clock() * 0.23 + 1)
 	fx.Snow.Rate = if open and (def.Particles == "Snow" or blizzard) then 260 else 0
 	fx.Streaks.Rate = if blizzard then 850 * gust else 0
 	fx.Gusts.Rate = if blizzard then 12 * gust else 0
 	fx.Flakes.Rate = if blizzard then 160 * gust else 0
-	if blizzard ~= windOn then
-		windOn = blizzard
-		AudioController.SetWind(blizzard)
+	-- v133 the Magma ash storm (fewer, darker streaks than the snow, with sparks in them)
+	fx.AshStreaks.Rate = if ashStorm then 520 * gust else 0
+	fx.EmberStreaks.Rate = if ashStorm then 45 * gust else 0
+	fx.AshGusts.Rate = if ashStorm then 11 * gust else 0
+	fx.AshFlakes.Rate = if ashStorm then 110 * gust else 0
+	fx.Sparks.Rate = if ashStorm then 24 * gust else 0
+	local windy = blizzard or ashStorm
+	if windy ~= windOn then
+		windOn = windy
+		AudioController.SetWind(windy)
 	end
 	local fly = (ATMOS[State.Biome or ""] or {}).Fireflies or 1
 	fx.Fireflies.Rate = if open and DayNight.Fireflies.Phases[info.Name] then DayNight.Fireflies.Rate * fly else 0

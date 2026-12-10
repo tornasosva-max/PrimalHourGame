@@ -85,6 +85,22 @@ local THEMES = {
 		Eggs = { RGB(244, 238, 220), RGB(232, 224, 196), RGB(214, 236, 232) },
 		Recorder = { RGB(198, 62, 56), RGB(244, 236, 214) },
 	},
+	Cinder = { -- v133 Magma Fields: basalt and obsidian piles, an ash pit framed with obsidian, glowing tape
+		Name = "Magma",
+		Pile = { RGB(58, 50, 62), RGB(44, 38, 48), RGB(104, 48, 44) }, -- basalt, obsidian, red rock
+		Top = nil,
+		Amber = RGB(255, 150, 30), AmberDeep = RGB(220, 96, 20),
+		Dirt = RGB(116, 104, 112), Dirt2 = RGB(100, 90, 98), -- ash
+		Rim = { RGB(40, 32, 46), RGB(104, 48, 44) },
+		Stake = { RGB(52, 44, 56), RGB(52, 44, 56) }, -- obsidian posts
+		Tape = RGB(255, 140, 40),
+		Bone = RGB(236, 228, 214), Bone2 = RGB(214, 204, 188),
+		Bucket = RGB(255, 140, 40),
+		Nest = { RGB(70, 60, 72), RGB(58, 50, 62) }, -- a basalt nest
+		NestRim = { RGB(255, 122, 38), RGB(104, 48, 44), RGB(44, 38, 48) },
+		Eggs = { RGB(255, 196, 120), RGB(236, 120, 70), RGB(250, 226, 190) }, -- warm fire eggs
+		Recorder = { RGB(255, 140, 40), RGB(60, 52, 64) },
+	},
 }
 
 -- the colours old wood / stone / cloth turn into when a model is restyled (cave mouths, stands)
@@ -96,6 +112,17 @@ THEMES.Mirelight.Wood = { RGB(150, 112, 78), RGB(128, 94, 64) }
 THEMES.Mirelight.Stone = { RGB(206, 220, 232), RGB(176, 196, 214) }
 THEMES.Riverbend.Wood = { RGB(168, 120, 78), RGB(132, 92, 58) }
 THEMES.Riverbend.Stone = { RGB(204, 168, 116), RGB(190, 152, 104) }
+THEMES.Cinder.Wood = { RGB(116, 84, 62), RGB(80, 58, 46) } -- charred wood
+THEMES.Cinder.Stone = { RGB(58, 50, 62), RGB(104, 48, 44) } -- basalt, red rock
+-- v133: the plain wood / stone the pickaxe stands and mine mouths of the other biomes are rebuilt in
+FantasyObjects.Plain = {
+	Name = "Plain",
+	Pile = { RGB(124, 122, 116), RGB(110, 108, 104), RGB(134, 130, 122) },
+	Wood = { RGB(150, 108, 70), RGB(110, 78, 52) },
+	Stone = { RGB(124, 122, 116), RGB(104, 102, 98) },
+	Rim = { RGB(204, 72, 60), RGB(244, 236, 214) }, -- a red and cream shop awning
+	Dirt = RGB(136, 102, 68), Dirt2 = RGB(126, 94, 62),
+}
 
 function FantasyObjects.Theme(biome: string)
 	return THEMES[biome]
