@@ -375,6 +375,8 @@ Decided by the owner:
 - **Classes stay owned on rebirth**, but their Class Rank, skill points and skill choices reset.
 - **Dinos reset too:** Dino Mode species stay sequenced and pets stay yours, but both go back to level
   1 ("imagine having an overpowered dino and being level 1").
+- **Dino Mode by danger:** Docile and Territorial at any level, Predator at Level 6, Mutant 10, Apex
+  15, Magma-only dinos 20 (section 12), on every run.
 
 Still open (recommended answer first):
 1. One **Explorer Level** for unlocks, with class levels renamed **Class Rank**? (recommended)
@@ -384,4 +386,3 @@ Still open (recommended answer first):
 5. Do weapons and classes also get level gates (recommended), or only biomes?
 6. Max level 30?
 7. 2 tokens per rebirth + 1 every 5th, and the 13-item shop at 36 tokens in total?
-8. Dino Mode by danger: Predator at Level 6, Mutant 10, Apex 15, Magma-only dinos 20 (section 12)?
