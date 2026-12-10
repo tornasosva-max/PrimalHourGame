@@ -217,7 +217,7 @@ local commands: { [string]: (Player, any) -> () } = {
 	end,
 	BossLoot = function(player, bossId)
 		-- roll a night boss' rewards without killing it (v92)
-		require(ServerScriptService.Server.Services.LootService).BossReward(player, if type(bossId) == "string" then bossId else "RedKing", "Test Boss")
+		require(ServerScriptService.Server.Services.LootService).BossReward(player, if type(bossId) == "string" then bossId else "ThornjawRex", "Test Boss")
 	end,
 	Loadout = function(player, name)
 		local loadouts = {
@@ -426,6 +426,14 @@ local commands: { [string]: (Player, any) -> () } = {
 			task.wait(0.6)
 		end
 		DinoService.SpawnNightBoss(if type(id) == "string" then id else nil, false)
+	end,
+	-- make tonight's boss use one of its powers on you right now (BossPowers.Sets power name)
+	BossPower = function(player, name)
+		local DinoService = require(script.Parent.DinoService)
+		local boss = DinoService.GetNightBoss()
+		if boss and boss.Parent and type(name) == "string" then
+			player:SetAttribute("DebugLastBossPower", tostring(DinoService.ForceBossPower(boss, player, name)))
+		end
 	end,
 	NightBossNearMe = function(player)
 		local DinoService = require(script.Parent.DinoService)

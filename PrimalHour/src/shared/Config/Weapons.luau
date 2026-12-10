@@ -120,7 +120,7 @@ local Weapons = {
 	-- the best Legendary, plus BossBonus (extra damage vs bosses) and LifeSteal (heal % of damage
 	-- dealt). Tier V raises BossBonus by another +25% (WeaponService.damageMult).
 	TyrantCleaver = {
-		Name = "Tyrant Cleaver", Category = "Melee", Mode = "Melee", Rarity = "Mythic", Cost = 0, BossDrop = "The Red King", Short = "TYR",
+		Name = "Tyrant Cleaver", Category = "Melee", Mode = "Melee", Rarity = "Mythic", Cost = 0, BossDrop = "Thornjaw Rex / Wind-Up Tyrant", Short = "TYR",
 		Role = "A blade carved from the Red King's jaw. Fast, brutal swings that bleed hard and heal you 10% of the damage dealt. +35% damage to bosses.",
 		Stats = { Damage = 105, SwingTime = 0.5, Range = 12, Stagger = 1.4, BleedDps = 30, BleedTime = 6, LifeSteal = 0.10 },
 		Effects = { "Bleed", "Stagger" },
@@ -128,7 +128,7 @@ local Weapons = {
 		TierV = "Regicide: boss bonus rises to +60%.",
 	},
 	QuakeMaul = {
-		Name = "Quake Maul", Category = "Melee", Mode = "Melee", Rarity = "Mythic", Cost = 0, BossDrop = "Hollow Colossus / Iron Matriarch", Short = "QKM",
+		Name = "Quake Maul", Category = "Melee", Mode = "Melee", Rarity = "Mythic", Cost = 0, BossDrop = "Mossback Matriarch / Sir Jawbreaker / Boingo / Big Frostbite", Short = "QKM",
 		Role = "A slab of armour on a pole. Huge, wide smashes that knock dinos back, stun them and heal you 8% of the damage dealt. +35% damage to bosses.",
 		Stats = { Damage = 175, SwingTime = 0.8, Range = 13, Stagger = 2, Knockback = 75, StunTime = 0.8, LifeSteal = 0.08 },
 		Effects = { "Stagger", "Knockback", "Stun" },
@@ -136,7 +136,7 @@ local Weapons = {
 		TierV = "Aftershock: boss bonus rises to +60%.",
 	},
 	EmberLance = {
-		Name = "Ember Lance", Category = "Ranged", Mode = "Hitscan", Rarity = "Mythic", Cost = 0, BossDrop = "Ash Tyrant / Ashborn Warlord", Short = "EMB",
+		Name = "Ember Lance", Category = "Ranged", Mode = "Hitscan", Rarity = "Mythic", Cost = 0, BossDrop = "Volcano Rex / Obsidian Trike", Short = "EMB",
 		Role = "Marksman rifle firing molten rounds. Heavy hits that burn hard and leave fire on the ground. +35% damage to bosses.",
 		Stats = { Damage = 135, FireRate = 1.8, Magazine = 8, Reload = 1.8, Range = 380, BurnDps = 25, BurnTime = 6, PatchDps = 20, PatchTime = 4, Spread = 0.05, Recoil = 3, WeakPointMultiplier = 2.5, LifeSteal = 0.04 },
 		Effects = { "Burn", "Patch" },
@@ -144,7 +144,7 @@ local Weapons = {
 		TierV = "Wildfire: boss bonus rises to +60%.",
 	},
 	ShadowfangSMG = {
-		Name = "Shadowfang SMG", Category = "Ranged", Mode = "Hitscan", Rarity = "Mythic", Cost = 0, BossDrop = "Shadowback Alpha / Wraith Queen", Short = "SHF", Automatic = true,
+		Name = "Shadowfang SMG", Category = "Ranged", Mode = "Hitscan", Rarity = "Mythic", Cost = 0, BossDrop = "The Gummy King / Frostwing", Short = "SHF", Automatic = true,
 		Role = "Very fast, very accurate automatic fire. Every hit bleeds and heals you a little. +35% damage to bosses.",
 		Stats = { Damage = 19, FireRate = 14, Magazine = 55, Reload = 1.4, Range = 220, BleedDps = 8, BleedTime = 4, Spread = 0.9, Recoil = 0.4, LifeSteal = 0.04 },
 		Effects = { "Bleed" },
@@ -152,7 +152,7 @@ local Weapons = {
 		TierV = "Night Stalker: boss bonus rises to +60%.",
 	},
 	Tidebreaker = {
-		Name = "Tidebreaker", Category = "Ranged", Mode = "Hitscan", Rarity = "Mythic", Cost = 0, BossDrop = "Glowjaw Leviathan", Short = "TDB",
+		Name = "Tidebreaker", Category = "Ranged", Mode = "Hitscan", Rarity = "Mythic", Cost = 0, BossDrop = "Captain Snapjaw / The Ghostsail", Short = "TDB",
 		Role = "Crystal-charged shotgun. A devastating close-range blast that knocks dinos back and heals you. +35% damage to bosses.",
 		Stats = { Damage = 28, Pellets = 12, Spread = 5, FireRate = 1.4, Magazine = 8, Reload = 2.0, Range = 70, Knockback = 75, Stagger = 1.2, Recoil = 6, LifeSteal = 0.04 },
 		Effects = { "Knockback", "Stagger" },

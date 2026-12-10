@@ -21,42 +21,42 @@ local Dinos = {
 	-- Day roster ------------------------------------------------------------------------------------
 	Parasaurolophus = {
 		Danger = "Docile", Diet = "Herbivore", Health = 160, Payout = 12, Size = 9, Group = "Herd", GroupSize = { 3, 5 },
-		Times = { "Dawn", "Day" }, Biomes = { "Fernwood", "Riverbend" },
+		Times = { "Dawn", "Day", "Dusk" }, Biomes = { "Fernwood", "Riverbend" },
 		Speed = { Walk = 8, Run = 24 }, Damage = 0, Sight = 70,
 		Form = "Biped", Look = { Primary = C(120, 140, 90), Secondary = C(210, 200, 160), Accent = C(200, 90, 50), Crest = "Tube", Neck = 0.9 },
 		Description = "Herds that hum to each other through hollow crests.",
 	},
 	Gallimimus = {
 		Danger = "Docile", Diet = "Omnivore", Health = 70, Payout = 9, Size = 5, Group = "Flock", GroupSize = { 4, 6 },
-		Times = { "Dawn", "Day" }, Biomes = { "Fernwood" },
+		Times = { "Dawn", "Day", "Dusk" }, Biomes = { "Fernwood" },
 		Speed = { Walk = 10, Run = 34 }, Damage = 6, AttackRange = 5, AttackCooldown = 1.6, Sight = 80, -- kicks if you corner it
 		Form = "Biped", Look = { Primary = C(170, 150, 110), Secondary = C(230, 220, 190), Accent = C(120, 90, 60), Neck = 1.4, Slim = true, Beak = true },
 		Description = "Fast, skittish ostrich-dinos. Hard to catch, easy to spook.",
 	},
 	Pachycephalosaurus = {
 		Danger = "Territorial", Diet = "Herbivore", Health = 140, Payout = 18, Size = 5, Group = "Solo", GroupSize = { 1, 2 },
-		Times = { "Day" }, Biomes = { "Fernwood", "Redstone" },
+		Times = { "Dawn", "Day", "Dusk" }, Biomes = { "Fernwood", "Redstone" },
 		Speed = { Walk = 7, Run = 26 }, Damage = 12, PlayerBite = 22, AttackRange = 6, AttackCooldown = 2.2, Sight = 60, Territory = 40, -- (v102: wild ones really fight now; PlayerBite keeps Dino Mode's headbutt)
 		Form = "Biped", Look = { Primary = C(150, 110, 80), Secondary = C(220, 190, 150), Accent = C(240, 230, 210), Dome = true },
 		Description = "Charges with a bone-dome skull if you get too close.",
 	},
 	Triceratops = {
 		Danger = "Territorial", Diet = "Herbivore", Health = 600, Payout = 45, Size = 14, Group = "Herd", GroupSize = { 2, 3 },
-		Times = { "Day", "Dusk" }, Biomes = { "Riverbend", "TarPits" },
+		Times = { "Dawn", "Day", "Dusk" }, Biomes = { "Riverbend", "TarPits" },
 		Speed = { Walk = 6, Run = 20 }, Damage = 35, AttackRange = 10, AttackCooldown = 2.5, Sight = 60, Territory = 40,
 		Form = "Quad", Look = { Primary = C(110, 100, 80), Secondary = C(170, 160, 130), Accent = C(170, 60, 40), Frill = true, Horns = 3 },
 		Description = "Three horns, one temper. Will charge anything inside its personal space.",
 	},
 	Ankylosaurus = {
 		Danger = "Territorial", Diet = "Herbivore", Health = 750, Payout = 45, Size = 12, Group = "Solo", GroupSize = { 1, 1 },
-		Times = { "Day" }, Biomes = { "TarPits", "Mirelight", "Cinder" },
+		Times = { "Dawn", "Day", "Dusk" }, Biomes = { "TarPits", "Mirelight", "Cinder" },
 		Speed = { Walk = 5, Run = 14 }, Damage = 40, AttackRange = 12, AttackCooldown = 3, Sight = 40, Territory = 30, SedationResist = 2,
 		Form = "Quad", Look = { Primary = C(100, 90, 70), Secondary = C(150, 140, 110), Accent = C(70, 60, 50), Plates = true, Club = true, LowBody = true },
 		Description = "A walking tank. Belly shots only; the tail club breaks bones.",
 	},
 	Dilophosaurus = {
 		Danger = "Predator", Diet = "Carnivore", Health = 180, Payout = 45, Size = 6, Group = "Solo", GroupSize = { 1, 2 },
-		Times = { "Day", "Dusk" }, Biomes = { "TarPits", "Mirelight", "Cinder" },
+		Times = { "Dawn", "Day", "Dusk" }, Biomes = { "TarPits", "Mirelight", "Cinder" },
 		Speed = { Walk = 8, Run = 24 }, Damage = 16, AttackRange = 6, AttackCooldown = 1.6, Sight = 60,
 		Spit = { Range = 30, Damage = 10, Blind = 3, Cooldown = 6 },
 		Form = "Biped", Look = { Primary = C(110, 120, 70), Secondary = C(200, 190, 120), Accent = C(230, 70, 40), DoubleCrest = true },
@@ -64,21 +64,21 @@ local Dinos = {
 	},
 	Compsognathus = {
 		Danger = "Territorial", Diet = "Carnivore", Health = 15, Payout = 8, Size = 1.5, Group = "Swarm", GroupSize = { 5, 8 },
-		Times = { "Day", "Dusk" }, Biomes = { "Fernwood", "Mirelight" },
+		Times = { "Dawn", "Day", "Dusk" }, Biomes = { "Fernwood", "Mirelight" },
 		Speed = { Walk = 10, Run = 26 }, Damage = 3, AttackRange = 3, AttackCooldown = 1.1, Sight = 55, Territory = 35,
 		Form = "Biped", Look = { Primary = C(100, 130, 70), Secondary = C(200, 200, 150), Accent = C(60, 80, 40), Slim = true },
 		Description = "One is cute. Eight is a problem.",
 	},
 	Pteranodon = {
 		Danger = "Predator", Diet = "Piscivore", Health = 120, Payout = 40, Size = 6, Group = "Flock", GroupSize = { 2, 4 },
-		Times = { "Dawn", "Day" }, Biomes = { "Redstone", "Riverbend" }, Flyer = true,
+		Times = { "Dawn", "Day", "Dusk" }, Biomes = { "Redstone", "Riverbend" }, Flyer = true,
 		Speed = { Walk = 26, Run = 50 }, Damage = 14, AttackRange = 7, AttackCooldown = 3, Sight = 110,
 		Form = "Flyer", Look = { Primary = C(150, 120, 100), Secondary = C(220, 200, 170), Accent = C(200, 80, 40), Crest = "Back" },
 		Description = "Circles the canyons and dives on anything that looks like lunch.",
 	},
 	Velociraptor = {
 		Danger = "Predator", Diet = "Carnivore", Health = 110, Payout = 55, Size = 3, Group = "Pack", GroupSize = { 3, 4 },
-		Times = { "Day", "Dusk", "Night" }, Biomes = { "Fernwood", "Redstone", "Cinder" },
+		Times = { "Dawn", "Day", "Dusk" }, Biomes = { "Fernwood", "Redstone", "Cinder" },
 		Speed = { Walk = 10, Run = 28 }, Damage = 7, AttackRange = 5, AttackCooldown = 1.6, Sight = 90,
 		Form = "Biped", Look = { Primary = C(130, 100, 70), Secondary = C(210, 190, 150), Accent = C(60, 40, 30), Stripes = true, Feathers = true, Claws = true },
 		Description = "Coordinated pack hunters. If you see one, the other two see you.",
@@ -108,7 +108,7 @@ local Dinos = {
 	},
 	Therizinosaurus = {
 		Danger = "Predator", Diet = "Herbivore", Health = 900, Payout = 110, Size = 16, Group = "Solo", GroupSize = { 1, 1 },
-		Times = { "Dusk", "Night" }, Biomes = { "Fernwood", "Mirelight" },
+		Times = { "Night" }, Biomes = { "Fernwood", "Mirelight" },
 		Speed = { Walk = 6, Run = 18 }, Damage = 45, AttackRange = 12, AttackCooldown = 2, Sight = 60, Territory = 45,
 		Form = "Biped", Look = { Primary = C(120, 110, 90), Secondary = C(190, 180, 150), Accent = C(240, 230, 210), Feathers = true, BigClaws = true, Neck = 1.3, Beak = true },
 		Description = "A herbivore with meter-long claws and no patience.",
@@ -123,7 +123,7 @@ local Dinos = {
 	},
 	Deinosuchus = {
 		Danger = "Predator", Diet = "Carnivore", Health = 800, Payout = 110, Size = 12, Group = "Solo", GroupSize = { 1, 1 },
-		Times = { "Dusk", "Night" }, Biomes = { "Riverbend", "Mirelight" }, Aquatic = true,
+		Times = { "Night" }, Biomes = { "Riverbend", "Mirelight" }, Aquatic = true,
 		Speed = { Walk = 5, Run = 22 }, Damage = 45, AttackRange = 9, AttackCooldown = 2.2, Sight = 50,
 		Form = "Croc", Look = { Primary = C(60, 70, 50), Secondary = C(150, 150, 110), Accent = C(40, 45, 35) },
 		Description = "A crocodile the size of a bus. Watch the riverbanks.",
@@ -229,6 +229,95 @@ local Dinos = {
 		Breath = { Range = 40, Angle = 30, Dps = 35, Duration = 2, Cooldown = 12 },
 		Form = "Flyer", Look = { Primary = C(50, 30, 28), Secondary = C(110, 50, 30), Accent = C(255, 120, 30), Crest = "Back", GlowCracks = true },
 		Description = "A volcanic Quetzalcoatlus with wings like embers. It hunts the amber you carry.",
+	},
+
+	-- Night bosses (v131) ---------------------------------------------------------------------------------
+	-- Only ever spawned by DinoService.SpawnNightBoss (Config.NightBosses: biome, health, payout). Their own box-rig
+	-- models (tools/creatures/roster species.py -> Voxel/BoxRigs). Base = the species their kills count for in the
+	-- Journal / DNA. Health / Payout here are placeholders (the night boss config sets the real ones).
+	ThornjawRex = {
+		DisplayName = "Thornjaw Rex", Danger = "Apex", Diet = "Carnivore", Health = 7000, Payout = 2600, Size = 26, Group = "Boss", GroupSize = { 1, 1 },
+		Times = { "Night" }, Biomes = {}, NightBoss = true, Base = "TyrannusRex",
+		Speed = { Walk = 9, Run = 22 }, Damage = 22, AttackRange = 9, AttackCooldown = 2.2, Sight = 170, SedationResist = 30,
+		Form = "Biped", Look = { Primary = C(78, 138, 62), Secondary = C(223, 230, 168), Accent = C(224, 90, 58), BrowRidges = true, BigHead = true },
+		Description = "Fernwood's king wears a crown of flowers and a mane of leaves. The thorns are real.",
+	},
+	MossbackMatriarch = {
+		DisplayName = "Mossback Matriarch", Danger = "Apex", Diet = "Herbivore", Health = 7000, Payout = 2600, Size = 20, Group = "Boss", GroupSize = { 1, 1 },
+		Times = { "Night" }, Biomes = {}, NightBoss = true, Base = "Ankylosaurus",
+		Speed = { Walk = 6, Run = 17 }, Damage = 22, AttackRange = 10, AttackCooldown = 2.6, Sight = 150, SedationResist = 30,
+		Form = "Quad", Look = { Primary = C(125, 143, 88), Secondary = C(220, 211, 170), Accent = C(95, 122, 60), Plates = true, Club = true, LowBody = true },
+		Description = "So old a whole tree grows on her back. Spores, falling logs and roots that shake the ground.",
+	},
+	CaptainSnapjaw = {
+		DisplayName = "Captain Snapjaw", Danger = "Apex", Diet = "Carnivore", Health = 8500, Payout = 3000, Size = 18, Group = "Boss", GroupSize = { 1, 1 },
+		Times = { "Night" }, Biomes = {}, NightBoss = true, Base = "Deinosuchus",
+		Speed = { Walk = 7, Run = 20 }, Damage = 24, AttackRange = 9, AttackCooldown = 2.2, Sight = 160, SedationResist = 30,
+		Form = "Croc", Look = { Primary = C(79, 125, 74), Secondary = C(220, 212, 156), Accent = C(58, 78, 48) },
+		Description = "A pirate croc with a hat, an eye patch and a crew. Fires cannons and calls up the tide.",
+	},
+	GhostsailSpino = {
+		DisplayName = "The Ghostsail", Danger = "Apex", Diet = "Piscivore", Health = 8500, Payout = 3000, Size = 24, Group = "Boss", GroupSize = { 1, 1 },
+		Times = { "Night" }, Biomes = {}, NightBoss = true, Base = "GlowjawSpinosaurus",
+		Speed = { Walk = 8, Run = 21 }, Damage = 24, AttackRange = 10, AttackCooldown = 2.4, Sight = 160, SedationResist = 30,
+		Form = "Biped", Look = { Primary = C(74, 112, 114), Secondary = C(170, 202, 190), Accent = C(138, 255, 200), Sail = true, LongSnout = true, GlowEyes = true },
+		Description = "A Spinosaurus wearing a shipwreck. Whirlpools, geysers and a ghostly step.",
+	},
+	GummyKing = {
+		DisplayName = "The Gummy King", Danger = "Apex", Diet = "Carnivore", Health = 10000, Payout = 3500, Size = 24, Group = "Boss", GroupSize = { 1, 1 },
+		Times = { "Night" }, Biomes = {}, NightBoss = true, Base = "TyrannusRex",
+		Speed = { Walk = 9, Run = 22 }, Damage = 26, AttackRange = 9, AttackCooldown = 2.2, Sight = 170, SedationResist = 30,
+		Form = "Biped", Look = { Primary = C(232, 72, 78), Secondary = C(255, 196, 204), Accent = C(255, 210, 58), BigHead = true },
+		Description = "Ruler of Candy Land. Gumdrop bombs, caramel floods and a sugar rush you can't outrun.",
+	},
+	SirJawbreaker = {
+		DisplayName = "Sir Jawbreaker", Danger = "Apex", Diet = "Herbivore", Health = 10000, Payout = 3500, Size = 18, Group = "Boss", GroupSize = { 1, 1 },
+		Times = { "Night" }, Biomes = {}, NightBoss = true, Base = "Ankylosaurus",
+		Speed = { Walk = 6, Run = 18 }, Damage = 26, AttackRange = 10, AttackCooldown = 2.6, Sight = 150, SedationResist = 30,
+		Form = "Quad", Look = { Primary = C(255, 156, 200), Secondary = C(255, 240, 246), Accent = C(138, 224, 255), Plates = true, Club = true, LowBody = true },
+		Description = "Armoured in hard candy, candy canes down its back and a jawbreaker for a tail.",
+	},
+	WindupTyrant = {
+		DisplayName = "Wind-Up Tyrant", Danger = "Apex", Diet = "Carnivore", Health = 10000, Payout = 3500, Size = 24, Group = "Boss", GroupSize = { 1, 1 },
+		Times = { "Night" }, Biomes = {}, NightBoss = true, Base = "TyrannusRex",
+		Speed = { Walk = 9, Run = 22 }, Damage = 26, AttackRange = 9, AttackCooldown = 2.2, Sight = 170, SedationResist = 30,
+		Form = "Biped", Look = { Primary = C(58, 122, 224), Secondary = C(255, 216, 74), Accent = C(232, 64, 42), BigHead = true },
+		Description = "Batteries not included. Toy rockets, falling building blocks and a wind-up rush.",
+	},
+	BoingoBronto = {
+		DisplayName = "Boingo the Bouncy", Danger = "Apex", Diet = "Herbivore", Health = 10000, Payout = 3500, Size = 34, Group = "Boss", GroupSize = { 1, 1 },
+		Times = { "Night" }, Biomes = {}, NightBoss = true, Base = "HollowTitan",
+		Speed = { Walk = 6, Run = 14 }, Damage = 26, AttackRange = 12, AttackCooldown = 3, Sight = 180, SedationResist = 30,
+		Form = "Sauropod", Look = { Primary = C(255, 138, 58), Secondary = C(255, 240, 192), Accent = C(58, 122, 224) },
+		Description = "A toy Brontosaurus in a propeller hat. It never stops bouncing, and it lands HARD.",
+	},
+	FrostbiteMammoth = {
+		DisplayName = "Big Frostbite", Danger = "Apex", Diet = "Herbivore", Health = 12000, Payout = 4000, Size = 22, Group = "Boss", GroupSize = { 1, 1 },
+		Times = { "Night" }, Biomes = {}, NightBoss = true, Base = "Triceratops",
+		Speed = { Walk = 6, Run = 18 }, Damage = 28, AttackRange = 10, AttackCooldown = 2.6, Sight = 160, SedationResist = 30,
+		Form = "Quad", Look = { Primary = C(154, 106, 72), Secondary = C(200, 160, 122), Accent = C(122, 224, 255), GlowEyes = true },
+		Description = "A woolly mammoth with a frozen heart. Avalanches, ice spikes and a breath that freezes you solid.",
+	},
+	Frostwing = {
+		DisplayName = "Frostwing", Danger = "Apex", Diet = "Carnivore", Health = 12000, Payout = 4000, Size = 30, Group = "Boss", GroupSize = { 1, 1 },
+		Times = { "Night" }, Biomes = {}, NightBoss = true, Base = "Cinderwing", Flyer = true,
+		Speed = { Walk = 26, Run = 46 }, Damage = 28, AttackRange = 14, AttackCooldown = 3, Sight = 200, SedationResist = 30,
+		Form = "Flyer", Look = { Primary = C(184, 220, 242), Secondary = C(242, 251, 255), Accent = C(106, 224, 255), Crest = "Back" },
+		Description = "Its wings shed icicles. When the snow turns white, it's already diving.",
+	},
+	VolcanoRex = {
+		DisplayName = "Volcano Rex", Danger = "Apex", Diet = "Carnivore", Health = 14000, Payout = 4500, Size = 28, Group = "Boss", GroupSize = { 1, 1 },
+		Times = { "Night" }, Biomes = {}, NightBoss = true, Base = "AshbornCarnotaurus", LavaImmune = true,
+		Speed = { Walk = 9, Run = 22 }, Damage = 30, AttackRange = 10, AttackCooldown = 2.2, Sight = 170, SedationResist = 30,
+		Form = "Biped", Look = { Primary = C(74, 58, 54), Secondary = C(138, 90, 64), Accent = C(255, 122, 30), BigHead = true, Horns = 2, GlowCracks = true },
+		Description = "It carries an erupting volcano on its back. Meteors, lava and fire rings.",
+	},
+	ObsidianTrike = {
+		DisplayName = "Obsidian Trike", Danger = "Apex", Diet = "Herbivore", Health = 14000, Payout = 4500, Size = 20, Group = "Boss", GroupSize = { 1, 1 },
+		Times = { "Night" }, Biomes = {}, NightBoss = true, Base = "Triceratops", LavaImmune = true,
+		Speed = { Walk = 7, Run = 21 }, Damage = 30, AttackRange = 10, AttackCooldown = 2.4, Sight = 160, SedationResist = 30,
+		Form = "Quad", Look = { Primary = C(54, 48, 58), Secondary = C(94, 80, 88), Accent = C(255, 122, 30), Frill = true, Horns = 3, GlowCracks = true },
+		Description = "Horns hot enough to melt rock. It splits the ground into rivers of lava.",
 	},
 }
 

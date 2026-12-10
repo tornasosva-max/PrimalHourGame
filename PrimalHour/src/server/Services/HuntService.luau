@@ -148,6 +148,9 @@ local function onKilled(target: Model, killer: Player?, info)
 		end
 		local name = target:GetAttribute("DisplayName") or def.DisplayName
 		local payout = target:GetAttribute("BossPayout") or def.Payout
+		-- v131 night bosses are their own species; their kills, DNA and Journal credit go to the dino they're
+		-- based on (Config.Dinos Base), so the Journal and Gene Lab pages still fill up
+		local credit = if def.Base and Dinos[def.Base] then def.Base else species
 		for player, dmg in shares do
 			if player.Parent == Players and total > 0 then
 				local frac = dmg / total
@@ -166,12 +169,12 @@ local function onKilled(target: Model, killer: Player?, info)
 				end
 				ProgressionService.AddXP(player, credits * DinosConfig.XPPerCredit, "Apex")
 				dropLoot(player, def, tier, isNight)
-				journal(player, species, function(e)
+				journal(player, credit, function(e)
 					e.Kills += 1
 				end)
 				-- apex / boss DNA: everyone who helped gets a sample (night bosses give a big one)
-				HuntService.AddDNA(player, species, if bossId then 5 else 3)
-				HuntService.Killed:Fire(player, species, isNight, true)
+				HuntService.AddDNA(player, credit, if bossId then 5 else 3)
+				HuntService.Killed:Fire(player, credit, isNight, true)
 			end
 		end
 		Net.Get("Feed"):FireAllClients({ Text = `{string.upper(name)} HAS FALLEN`, Color = Color3.fromRGB(255, 80, 80) })

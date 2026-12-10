@@ -1,5 +1,6 @@
 -- Spawn tables per biome and time-of-day bucket. Weights are relative.
--- "DayTable" is used for Dawn/Day, "NightTable" for Night; Dusk mixes both 50/50.
+-- "DayTable" is used for Dawn/Day/Dusk, "NightTable" for Night only (v131: day creatures and night creatures;
+-- day ones head home when night falls and night ones at dawn, DinoService).
 -- Used by the spawner in Phase 5.
 
 return {
@@ -8,7 +9,7 @@ return {
 	Biomes = {
 		Fernwood = {
 			DayTable = { Gallimimus = 30, Parasaurolophus = 25, Compsognathus = 20, Pachycephalosaurus = 15, Velociraptor = 10 },
-			NightTable = { Velociraptor = 40, Utahraptor = 30, Therizinosaurus = 20, ShadowbackAllosaurus = 10 },
+			NightTable = { Utahraptor = 40, Therizinosaurus = 30, ShadowbackAllosaurus = 30 },
 		},
 		Riverbend = {
 			DayTable = { Parasaurolophus = 35, Triceratops = 25, Gallimimus = 20, Pteranodon = 20 },

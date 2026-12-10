@@ -248,7 +248,57 @@ end
 
 -- Movement ----------------------------------------------------------------------------------------------
 
+-- v131 anti-stacking: only a few dinos fight one player up close at a time (weight 3; a big dino counts
+-- double). The rest prowl in a ring round the fight and take a turn when a slot frees up, so a night pack
+-- doesn't pile into one heap on top of you. Bosses, Apex and enraged parents ignore the limit.
+local SLOT_MAX = 3
+local slots: { [Player]: { [any]: number } } = {}
+
+local function releaseSlot(d: any)
+	local p = d.SlotOf
+	if p then
+		local s = slots[p]
+		if s then
+			s[d] = nil
+		end
+		d.SlotOf = nil
+	end
+end
+
+local function takeSlot(d: any, player: Player): boolean
+	if d.SlotOf == player then
+		return true
+	end
+	releaseSlot(d)
+	local s = slots[player]
+	if not s then
+		s = {}
+		slots[player] = s
+	end
+	local used = 0
+	for o, w in s do
+		if o.Dead or o.State ~= "Attack" or o.Target ~= player or not o.Model.Parent or (o.Model:GetAttribute("Health") or 0) <= 0 then
+			s[o] = nil
+			if o.SlotOf == player then
+				o.SlotOf = nil
+			end
+		else
+			used += w
+		end
+	end
+	local w = if (d.Def.Size or 0) >= 12 then 2 else 1
+	if used > 0 and used + w > SLOT_MAX then
+		return false
+	end
+	s[d] = w
+	d.SlotOf = player
+	return true
+end
+
 local function setState(d: Dino, state: string)
+	if d.State ~= state and state ~= "Attack" then
+		releaseSlot(d)
+	end
 	if d.State ~= state then
 		d.State = state
 		d.StateSince = os.clock()
@@ -891,9 +941,10 @@ end
 local BossPowers = require(Services.BossPowers)
 local bossApi: BossPowers.Api = {
 	Hit = function(d, p, amount)
-		-- powers are tuned as final damage: undo the Power multiplier damagePlayer adds
+		-- powers are tuned as final damage: undo the Power multiplier damagePlayer adds; deeper-biome
+		-- night bosses hit harder with their powers (BossDamage, Config.NightBosses.PowerDamage)
 		local power = 1 + ((d.Model:GetAttribute("Power") or 1) - 1) * 0.6
-		damagePlayer(d, p, amount / power)
+		damagePlayer(d, p, amount * (d.Model:GetAttribute("BossDamage") or 1) / power)
 	end,
 	Root = charRoot,
 	Valid = validTarget,
@@ -1271,16 +1322,34 @@ local function think(d: Dino)
 		end
 	end
 
-	-- Night dinos retreat at dawn
-	if d.State ~= "Retreat" and not table.find(d.Def.Times, DayNightService.GetPhase()) and d.Def.Danger ~= "Apex" and DayNightService.GetPhase() == "Dawn" then
+	-- v131 day creatures and night creatures: day dinos head home when night falls, night dinos at dawn
+	-- (bosses, cave dinos, summoned minions and enraged egg parents stay; bosses leave at dawn on their own)
+	local phase = DayNightService.GetPhase()
+	if d.State ~= "Retreat" and (phase == "Night" or phase == "Dawn") and not table.find(d.Def.Times, phase)
+		and d.Def.Danger ~= "Apex" and not d.Def.Cave and not d.Enraged and not model:GetAttribute("Boss") and not model:GetAttribute("Minion")
+	then
+		d.Target = nil
 		setState(d, "Retreat")
 	end
 	if d.State == "Retreat" then
+		-- run away from the nearest player (bosses: away from the outpost), then vanish
 		local p = d.Root.Position
-		local oc = BiomesConfig.List.Outpost.Center
-		local away = flat(p - Vector3.new(oc.X, 0, oc.Y))
-		moveTo(d, p + away.Unit * 60, d.Def.Speed.Run * 0.7)
-		if os.clock() - d.StateSince > 15 then
+		local nearest, nd = nil, 170
+		for _, pl in Players:GetPlayers() do
+			local r = charRoot(pl)
+			if r and (r.Position - p).Magnitude < nd then
+				nearest, nd = r, (r.Position - p).Magnitude
+			end
+		end
+		local from = if nearest and not model:GetAttribute("Boss") then nearest.Position
+			else Vector3.new(BiomesConfig.List.Outpost.Center.X, p.Y, BiomesConfig.List.Outpost.Center.Y)
+		local away = flat(p - from)
+		if away.Magnitude < 0.1 then
+			away = flat(d.Root.CFrame.LookVector)
+		end
+		moveTo(d, p + away.Unit * 60, d.Def.Speed.Run * 0.8)
+		local t = os.clock() - d.StateSince
+		if t > 14 or (not nearest and t > 2) then
 			DinoService.Despawn(model)
 		end
 		return
@@ -1460,6 +1529,17 @@ local function think(d: Dino)
 				tryAttack(d, target :: Player)
 			end
 		else
+			local free = danger == "Apex" or d.Enraged or model:GetAttribute("Boss") ~= nil
+			if not free and not takeSlot(d, target :: Player) then
+				-- no room in the fight yet: prowl round it facing in, ready to step in when a slot frees up
+				local dd = d :: any
+				dd.OrbitDir = dd.OrbitDir or (if rng:NextNumber() < 0.5 then -1 else 1)
+				local here = flat(d.Root.Position - r.Position)
+				local ang = math.atan2(here.Z, here.X) + 0.28 * dd.OrbitDir
+				local rad = 20 + (d.GroupIndex % 3) * 4 + math.min(d.Def.Size, 12) * 0.4
+				moveTo(d, r.Position + Vector3.new(math.cos(ang), 0, math.sin(ang)) * rad, d.Def.Speed.Walk * 1.3)
+				return
+			end
 			local goal = r.Position
 			if d.Group and #d.Group > 1 and d.GroupIndex > 1 and dist > 10 then
 				local angle = (d.GroupIndex - 1) * (math.pi * 2 / #d.Group)
@@ -1520,7 +1600,7 @@ function DinoService.Spawn(species: string, position: Vector3, opts: { Group: { 
 	end
 	local biome = WorldShape.BiomeAt(position.X, position.Z)
 	-- fantasy biomes dress their wild dinos (Gummy / Toy / Woolly models); pets and cave dinos stay normal
-	local theme = if opts.Owner or def.Cave then nil else BIOME_THEME[biome]
+	local theme = if opts.Owner or def.Cave or def.NightBoss then nil else BIOME_THEME[biome]
 	local model = DinoBuilder.Build(species, opts.Size, theme)
 	local themed = model:GetAttribute("Theme") ~= nil
 	local tier = (BiomesConfig.List[biome] and BiomesConfig.List[biome].Tier) or 1
@@ -1615,6 +1695,7 @@ function DinoService.Despawn(model: Model)
 	end
 	if d then
 		d.Dead = true
+		releaseSlot(d)
 	end
 	DinoService.Despawned:Fire(model)
 	model:Destroy()
@@ -1655,9 +1736,9 @@ local function pickSpecies(biome: string): string?
 	if not tables then
 		return nil
 	end
+	-- v131: day creatures by day (dawn to dusk), night creatures only at night - no more mixing at dusk
 	local phase = DayNightService.GetPhase()
-	local useNight = phase == "Night" or (phase == "Dusk" and rng:NextNumber() < 0.5)
-	local list = if useNight then tables.NightTable else tables.DayTable
+	local list = if phase == "Night" then tables.NightTable else tables.DayTable
 	return weightedPick(list, function(id)
 		local def = Dinos[id]
 		return def ~= nil and table.find(def.Times, phase) ~= nil
@@ -1682,7 +1763,7 @@ local function spawnPoint(around: Vector3, aquatic: boolean?): Vector3?
 	return nil
 end
 
-local function spawnGroupNear(player: Player)
+local function spawnGroupNear(player: Player, room: number)
 	local root = charRoot(player)
 	if not root then
 		return
@@ -1703,10 +1784,11 @@ local function spawnGroupNear(player: Player)
 			return
 		end
 	end
-	if def.Danger == "Apex" then
+	if def.Danger == "Apex" or def.NightBoss then
 		return
 	end
-	local n = rng:NextInteger(def.GroupSize[1], def.GroupSize[2])
+	-- v131: a whole pack used to land on top of the cap (6 nearby + a pack of 4 = 10 on one player)
+	local n = math.min(rng:NextInteger(def.GroupSize[1], def.GroupSize[2]), math.max(room, 1))
 	local group = {}
 	-- spread the group in a loose ring so nobody spawns inside a packmate
 	local spacing = math.max(3, def.Size * 1.0)
@@ -1732,7 +1814,7 @@ end
 function DinoService.SpawnApex(species: string?)
 	local candidates = {}
 	for id, def in Dinos do
-		if def.Danger == "Apex" and (species == nil or id == species) then
+		if def.Danger == "Apex" and not def.NightBoss and #def.Biomes > 0 and (species == nil or id == species) then
 			table.insert(candidates, id)
 		end
 	end
@@ -1758,14 +1840,24 @@ function DinoService.SpawnApex(species: string?)
 end
 
 -- Night bosses ---------------------------------------------------------------------------------------------
+-- v131: two bosses per biome, each spawning in its own biome (Config.NightBosses). Health is set for ONE
+-- hunter and grows as more players join the fight (every player who hit it in the last HunterWindow s).
 
 local NightBosses = require(Shared.Config.NightBosses)
 local nightBoss: Model? = nil
 local nightBossPin: string? = nil
 local lastBossId: string? = nil
+local lastInBiome: { [string]: string } = {}
+local hunters: { [number]: number } = {} -- UserId -> os.clock() of their last hit on the boss
 
 function DinoService.GetNightBoss(): Model?
 	return nightBoss
+end
+
+-- Debug / admin: make a boss use one of its powers on `target` right now (BossPowers.Sets names).
+function DinoService.ForceBossPower(model: Model, target: Player, name: string): boolean
+	local d = dinos[model]
+	return d ~= nil and BossPowers.Force(bossApi, d, target, name)
 end
 
 local function clearNightBoss()
@@ -1774,104 +1866,188 @@ local function clearNightBoss()
 		nightBossPin = nil
 	end
 	nightBoss = nil
+	table.clear(hunters)
 	ReplicatedStorage:SetAttribute("NightBossAlive", false)
 	ReplicatedStorage:SetAttribute("NightBossPos", nil)
 end
 
--- A random spot anywhere in the valley: dry, not too steep, away from the outpost and camps.
-local function bossSpot(): Vector3?
+local function spotOk(x: number, z: number, biome: string?): boolean
+	local b = WorldShape.BiomeAt(x, z)
+	if b == "Outpost" or b == "Fracture" or (biome and b ~= biome) then
+		return false
+	end
 	local outpost = BiomesConfig.List.Outpost.Center
-	for _ = 1, 120 do
-		local x, z = rng:NextNumber(-950, 950), rng:NextNumber(-950, 950)
-		local biome = WorldShape.BiomeAt(x, z)
-		local p = Vector3.new(x, 0, z)
-		if biome ~= "Outpost" and biome ~= "Fracture"
-			and (Vector2.new(x, z) - outpost).Magnitude > NightBosses.MinDistanceFromOutpost
-			and not HazardService.InCamp(p, NightBosses.MinDistanceFromCamps)
-			and not isWater(x, z)
-		then
-			local h = WorldShape.Height(x, z)
-			local steep = math.abs(WorldShape.Height(x + 10, z) - h) > 8 or math.abs(WorldShape.Height(x, z + 10) - h) > 8
-			if not steep then
-				return p
-			end
+	if (Vector2.new(x, z) - outpost).Magnitude <= NightBosses.MinDistanceFromOutpost
+		or HazardService.InCamp(Vector3.new(x, 0, z), NightBosses.MinDistanceFromCamps) or isWater(x, z) or math.abs(x) > 1000 or math.abs(z) > 1000
+	then
+		return false
+	end
+	local h = WorldShape.Height(x, z)
+	return math.abs(WorldShape.Height(x + 10, z) - h) <= 8 and math.abs(WorldShape.Height(x, z + 10) - h) <= 8
+end
+
+-- A dry, fairly flat spot inside the boss's own biome, away from the outpost and the camps.
+local function bossSpot(biome: string?): Vector3?
+	local b = biome and BiomesConfig.List[biome]
+	for i = 1, 200 do
+		local x, z
+		if b then
+			local a, r = rng:NextNumber(0, math.pi * 2), math.sqrt(rng:NextNumber()) * b.Radius * (if i < 120 then 0.8 else 1.1)
+			x, z = b.Center.X + math.cos(a) * r, b.Center.Y + math.sin(a) * r
+		else
+			x, z = rng:NextNumber(-950, 950), rng:NextNumber(-950, 950)
+		end
+		if spotOk(x, z, biome) then
+			return Vector3.new(x, 0, z)
 		end
 	end
+	-- nothing passed: any dry spot in the biome, then anywhere
+	if b then
+		for _ = 1, 80 do
+			local a, r = rng:NextNumber(0, math.pi * 2), math.sqrt(rng:NextNumber()) * b.Radius
+			local x, z = b.Center.X + math.cos(a) * r, b.Center.Y + math.sin(a) * r
+			if WorldShape.BiomeAt(x, z) == biome and not isWater(x, z) then
+				return Vector3.new(x, 0, z)
+			end
+		end
+		return bossSpot(nil)
+	end
 	return nil
+end
+
+-- Tonight's boss: the Calendar's featured boss if it didn't come last night; otherwise a biome (where
+-- players are counts 3x more) and then whichever of its two didn't come last time there.
+local function pickBoss(): string?
+	local featured = require(Shared.Modules.Calendar).BossToday()
+	if NightBosses.List[featured] and featured ~= lastBossId then
+		return featured
+	end
+	local weights = {}
+	for _, b in NightBosses.BiomeOrder do
+		weights[b] = 1
+	end
+	for _, p in Players:GetPlayers() do
+		local r = charRoot(p)
+		local b = r and WorldShape.BiomeAt(r.Position.X, r.Position.Z)
+		if b and weights[b] then
+			weights[b] += 3
+		end
+	end
+	local biome = weightedPick(weights, function()
+		return true
+	end)
+	local ids = {}
+	for id, cfg in NightBosses.List do
+		if cfg.Biome == biome and id ~= lastBossId then
+			table.insert(ids, id)
+		end
+	end
+	table.sort(ids)
+	for _, id in ids do
+		if id ~= lastInBiome[biome :: string] then
+			return id
+		end
+	end
+	return ids[1]
+end
+
+-- (Re)size the boss for how many players are fighting it; the health bar keeps its fraction.
+local function rescaleBoss(model: Model, announce: boolean)
+	local id = model:GetAttribute("Boss")
+	local cfg = id and NightBosses.List[id]
+	local base = model:GetAttribute("BossBaseHealth")
+	if not cfg or not base then
+		return
+	end
+	local t = os.clock()
+	local n = 0
+	for userId, at in hunters do
+		if t - at > NightBosses.HunterWindow or not Players:GetPlayerByUserId(userId) then
+			hunters[userId] = nil
+		else
+			n += 1
+		end
+	end
+	n = math.max(1, n)
+	if n == model:GetAttribute("BossHunters") then
+		return
+	end
+	local grew = n > (model:GetAttribute("BossHunters") or 1)
+	local hp, max = model:GetAttribute("Health") or 0, model:GetAttribute("MaxHealth") or 1
+	if hp <= 0 then
+		return
+	end
+	local newMax = math.floor(base * (1 + (cfg.PerHunter or 0.8) * (n - 1)))
+	model:SetAttribute("MaxHealth", newMax)
+	model:SetAttribute("Health", math.max(1, hp / max * newMax))
+	model:SetAttribute("BossHunters", n)
+	if announce and grew then
+		Net.Get("Feed"):FireAllClients({ Text = `{cfg.DisplayName} grows stronger: {n} hunters!`, Color = cfg.Color })
+	end
 end
 
 function DinoService.SpawnNightBoss(id: string?, bloodMoon: boolean?): Model?
 	if nightBoss and nightBoss.Parent and (nightBoss:GetAttribute("Health") or 0) > 0 then
 		return nil -- only one boss at a time
 	end
-	-- v99 Boss Calendar: today's featured boss comes whenever it didn't come last night (so at
-	-- least every other night); the other nights are a weighted pick, never a repeat
-	if not id then
-		local featured = require(Shared.Modules.Calendar).BossToday()
-		if NightBosses.List[featured] and featured ~= lastBossId then
-			id = featured
-		end
-	end
-	if not id then
-		local total = 0
-		for bid, b in NightBosses.List do
-			if bid ~= lastBossId then
-				total += b.Weight
-			end
-		end
-		local roll = rng:NextNumber() * total
-		for bid, b in NightBosses.List do
-			if bid ~= lastBossId then
-				roll -= b.Weight
-				if roll <= 0 then
-					id = bid
-					break
-				end
-			end
-		end
-	end
+	id = id or pickBoss()
 	local cfg = id and NightBosses.List[id]
 	local def = cfg and Dinos[cfg.Species]
 	if not cfg or not def then
 		return nil
 	end
-	local pos = bossSpot()
+	local pos = bossSpot(cfg.Biome)
 	if not pos then
 		warn("[DinoService] no spot for the night boss")
 		return nil
 	end
-	local model = DinoService.Spawn(cfg.Species, pos, { Size = def.Size * cfg.Scale })
+	local model = DinoService.Spawn(cfg.Species, pos, { Size = def.Size })
 	if not model then
 		return nil
 	end
 	lastBossId = id
+	lastInBiome[cfg.Biome] = id
 	nightBoss = model
-	local players = math.max(1, #Players:GetPlayers())
-	local hp = (cfg.Health + cfg.HealthPerPlayer * players) * (if bloodMoon then NightBosses.BloodMoonHealth else 1)
+	table.clear(hunters)
+	local hp = math.floor(cfg.Health * (if bloodMoon then NightBosses.BloodMoonHealth else 1))
 	model:SetAttribute("Boss", id)
 	model:SetAttribute("DisplayName", cfg.DisplayName)
 	model:SetAttribute("Danger", "Apex")
+	model:SetAttribute("BossBaseHealth", hp)
+	model:SetAttribute("BossHunters", 1)
 	model:SetAttribute("Health", hp)
 	model:SetAttribute("MaxHealth", hp)
 	model:SetAttribute("Level", 60)
 	model:SetAttribute("Power", cfg.Damage)
+	model:SetAttribute("BossDamage", cfg.PowerDamage or 1)
 	model:SetAttribute("SpeedMult", cfg.Speed)
-	model:SetAttribute("Size", def.Size * cfg.Scale)
+	model:SetAttribute("Size", def.Size)
 	model:SetAttribute("BossPayout", math.floor(cfg.Payout * (if bloodMoon then NightBosses.BloodMoonPayout else 1)))
 	model:SetAttribute("BossShards", cfg.Shards)
 	model:SetAttribute("SedationResist", 1) -- can't be tranquilized
 	CollectionService:AddTag(model, "NightBoss")
-	if def.Size * cfg.Scale >= 12 then
-		model:SetAttribute("ShakeSize", def.Size * cfg.Scale)
+	if def.Size >= 12 then
+		model:SetAttribute("ShakeSize", def.Size)
 		CollectionService:AddTag(model, "BigFootsteps")
 	end
+	-- every player who lands a hit joins the hunt (and the boss gets tougher for the squad)
+	model:GetAttributeChangedSignal("HurtAt"):Connect(function()
+		local uid = model:GetAttribute("LastAttacker")
+		if type(uid) == "number" then
+			local fresh = hunters[uid] == nil
+			hunters[uid] = os.clock()
+			if fresh then
+				rescaleBoss(model, true)
+			end
+		end
+	end)
 
-	-- glowing red when it first appears (seen through walls), then it fades
+	-- glowing when it first appears (seen through walls), then it fades
 	local glow = Instance.new("Highlight")
 	glow.Name = "BossGlow"
 	glow.FillColor = cfg.Color
-	glow.OutlineColor = Color3.fromRGB(255, 220, 220)
-	glow.FillTransparency = 0.35
+	glow.OutlineColor = Color3.fromRGB(255, 240, 230)
+	glow.FillTransparency = 0.45
 	glow.OutlineTransparency = 0
 	glow.DepthMode = Enum.HighlightDepthMode.AlwaysOnTop
 	glow.Parent = model
@@ -1885,8 +2061,7 @@ function DinoService.SpawnNightBoss(id: string?, bloodMoon: boolean?): Model?
 		end
 	end)
 
-	local biome = WorldShape.BiomeAt(pos.X, pos.Z)
-	local biomeName = BiomesConfig.List[biome] and BiomesConfig.List[biome].DisplayName or biome
+	local biomeName = BiomesConfig.List[cfg.Biome] and BiomesConfig.List[cfg.Biome].DisplayName or cfg.Biome
 	nightBossPin = MapPinService.Add("Boss", pos, { Label = cfg.DisplayName, Color = cfg.Color })
 	ReplicatedStorage:SetAttribute("NightBossAlive", true)
 	ReplicatedStorage:SetAttribute("NightBossName", cfg.DisplayName)
@@ -1895,7 +2070,7 @@ function DinoService.SpawnNightBoss(id: string?, bloodMoon: boolean?): Model?
 	Net.Get("Announce"):FireAllClients({
 		Icon = "BloodMoon",
 		Text = string.upper(cfg.DisplayName) .. " HAS RISEN",
-		Subtext = `{cfg.Title}. Spotted in {biomeName}. Bring your whole squad.`,
+		Subtext = `{cfg.Title}. It's in {biomeName}. Its health grows with every hunter.`,
 		Color = cfg.Color,
 	})
 	Net.Get("Feed"):FireAllClients({ Text = `NIGHT BOSS: {cfg.DisplayName} has risen in {biomeName}!`, Color = cfg.Color })
@@ -1909,7 +2084,7 @@ function DinoService.SpawnNightBoss(id: string?, bloodMoon: boolean?): Model?
 	return model
 end
 
--- keep the map pin + music position on the boss, clear it when it dies / leaves
+-- keep the map pin + music position on the boss, its size in step with the hunters; clear it when it dies / leaves
 local function trackNightBoss()
 	if not nightBoss then
 		return
@@ -1918,6 +2093,7 @@ local function trackNightBoss()
 		clearNightBoss()
 		return
 	end
+	rescaleBoss(nightBoss, false)
 	local root = nightBoss.PrimaryPart
 	if root then
 		ReplicatedStorage:SetAttribute("NightBossPos", root.Position)
@@ -2021,12 +2197,13 @@ local function spawnLoop()
 			elseif root and total < SpawnTables.MaxDinosServer then
 				local near = 0
 				for _, d in dinos do
-					if (d.Root.Position - root.Position).Magnitude < 320 then
+					-- (pets, bosses and retreating dinos don't count against the wild ones near you)
+					if not d.Owner and d.State ~= "Retreat" and not d.Model:GetAttribute("Boss") and (d.Root.Position - root.Position).Magnitude < 320 then
 						near += 1
 					end
 				end
 				if near < SpawnTables.MaxDinosPerPlayer then
-					spawnGroupNear(player)
+					spawnGroupNear(player, SpawnTables.MaxDinosPerPlayer - near)
 					total = count()
 				end
 			end
@@ -2111,11 +2288,15 @@ function DinoService.Init()
 		end
 	end)
 
-	-- One night boss every nightfall (a random one from Config.NightBosses, anywhere in the valley)
+	Players.PlayerRemoving:Connect(function(player)
+		slots[player] = nil
+	end)
+
+	-- One night boss every nightfall (Config.NightBosses: one of the two from a biome, in that biome)
 	DayNightService.PhaseChanged:Connect(function(phase, _, bloodMoon)
 		if phase == "Night" and #Players:GetPlayers() > 0 then
 			DinoService.SpawnNightBoss(nil, bloodMoon)
-		elseif phase == "Dawn" then
+		elseif phase == "Dawn" or phase == "Day" then -- (Day too: an admin can skip straight to it)
 			for model, d in dinos do
 				if d.Def.Danger == "Apex" or d.Model:GetAttribute("Boss") then
 					setState(d, "Retreat")

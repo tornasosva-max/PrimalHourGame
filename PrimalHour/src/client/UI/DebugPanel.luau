@@ -35,7 +35,7 @@ local BUTTONS = {
 	{ "Reset contracts / weekly", "ResetQuests" },
 	{ "Refresh leaderboards", "RefreshBoards" },
 	{ "Night boss: random", "NightBoss" },
-	{ "Night boss: Iron Matriarch", "NightBoss", "IronMatriarch" },
+	{ "Night boss: Gummy King", "NightBoss", "GummyKing" },
 	{ "Bring night boss to me", "NightBossNearMe" },
 	{ "Open / close main gate", "ToggleGate" },
 	{ "Intruders in base (turret test)", "IntruderTest" },

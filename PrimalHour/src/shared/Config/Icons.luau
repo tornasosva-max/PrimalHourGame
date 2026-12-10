@@ -61,7 +61,9 @@ for i, id in ITEM_ORDER do
 	itemIndex[id] = i - 1
 end
 -- other names for the same thing (currency keys, cargo keys, phases)
-local ITEM_ALIAS = { FossilShards = "Shard", Shards = "Shard", Fossils = "Fossil", Day = "Sun", Night = "Moon" }
+local ITEM_ALIAS = { FossilShards = "Shard", Shards = "Shard", Fossils = "Fossil", Day = "Sun", Night = "Moon",
+	-- v131 night-boss materials without their own picture yet (the chip is tinted by the material colour)
+	WindupKey = "Scrap", SpringCoil = "Scrap", MammothTusk = "ApexTooth", FrostFeather = "WraithVeil" }
 for alias, id in ITEM_ALIAS do
 	itemIndex[alias] = itemIndex[id]
 end

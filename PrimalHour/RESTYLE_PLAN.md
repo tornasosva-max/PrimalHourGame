@@ -60,6 +60,12 @@ Where they differ, the newer instruction wins (noted below).
   copy in the same ViewportFrame (never extra frames), previews only spin while on screen, world outlines
   capped by device (phones 10), small parts cast no shadow, fish are blocky too, keep dark colours above
   ~80 brightness (INK details 46,48,62 so they don't merge with the black outline).
+- 2026-12-09 (v131): NIGHT BOSSES DONE. Owner decisions: all old night bosses removed; TWO bosses per
+  biome that only rise in their own biome, with powers that fit the biome (goofy look, cool powers); lots
+  of health that grows with every player hitting it, so a solo player can still win; day creatures leave
+  at night and night creatures leave at dawn; dinos must not pile up on a player at night. The Fracture
+  has no creatures, so no bosses there. Boss models are Blender box rigs with themed extras (crowns,
+  pirate hat, wind-up key, volcano, tree...), see `tools/creatures/roster`.
 
 ## Reference videos (owner sent 2026-12-07; frames looked at, videos not in the repo)
 1. "Make Your Roblox Map Look 10x Better" TikTok (source of the style prompt): a plain classic-Roblox

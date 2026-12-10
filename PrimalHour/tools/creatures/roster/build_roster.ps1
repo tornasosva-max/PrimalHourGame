@@ -2,8 +2,10 @@
 # src/build/Voxel/BoxRigs/<Name>.luau, where Voxel/BoxDino.Rig(<Name>) turns it into the game template.
 # Usage: .\build_roster.ps1                 (every species in species.py)
 #        .\build_roster.ps1 Triceratops Gallimimus
+#        $env:PH_MODE = 'all'; .\build_roster.ps1 GummyKing    (also renders the preview sheet into out\<Name>\render)
 param([Parameter(ValueFromRemainingArguments = $true)][string[]]$Names)
 $here = $PSScriptRoot
+$mode = if ($env:PH_MODE) { $env:PH_MODE } else { 'export' }
 $root = (Resolve-Path "$here\..\..\..").Path                      # PrimalHour/
 $studlib = (Resolve-Path "$here\..\..\..\..\.claude\skills\lihfolk-stud-voxel\scripts\studlib.py").Path
 $blender = $env:BLENDER_EXE
@@ -21,7 +23,7 @@ foreach ($n in $Names) {
     $logs[$n] = $log
     $env:PH_DINO = $n                                                 # the child copies the environment at start
     $running += Start-Process -FilePath $blender -PassThru -WindowStyle Hidden -RedirectStandardOutput $log -RedirectStandardError "$log.err" `
-        -ArgumentList @('-b', '--factory-startup', '--python', "`"$studlib`"", '--', "`"$here\dino_box.py`"", 'export', "`"$out`"")
+        -ArgumentList @('-b', '--factory-startup', '--python', "`"$studlib`"", '--', "`"$here\dino_box.py`"", $mode, "`"$out`"")
 }
 $running | Wait-Process -Timeout 600 -ErrorAction SilentlyContinue
 foreach ($n in $Names) {

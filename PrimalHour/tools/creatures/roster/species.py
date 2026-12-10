@@ -66,6 +66,49 @@ add('HollowTitan', 'Sauropod', 60, dict(M='7a756c', B='b8ae98', A='6effdc', S='5
 add('Cinderwing', 'Flyer', 34, dict(M='5a3630', B='b06038', A='ff7a1e', S='ff8a2a', C='ff7a1e', K='3a2826', W='8a3424', WE='ff7a1e', E='ffb03a'),
     dict(Crest='Back', GlowCracks=True, GlowEyes=True, Neck=2.2), head_scale=1.15)
 
+# ---------------------------------------------------------------- v131 night bosses: two per biome, goofy but cool
+# (accessory traits + X1..X6 / GX colours: dino_kit "NIGHT-BOSS EXTRAS")
+# Fernwood Jungle
+add('ThornjawRex', 'Biped', 26, dict(M='4e8a3e', B='dfe6a8', A='e05a3a', S='2f5e2c', I='ffd23a', H='c9a25a', HT='f2e6b0',
+                                     X1='3f9a3a', X2='ff7ab8', X3='fff0a0', X4='ffb03a', X5='c9a25a', X6='f2e6b0'),
+    dict(BigHead=True, BrowRidges=True, Stripes=True, Bulk=1.1, Crown='flower', LeafMane=True, BackSpikes=('X5', 'X6', 0.15, 5)),
+    head_scale=1.15, ef=1.15)
+add('MossbackMatriarch', 'Quad', 20, dict(M='7d8f58', B='dcd3aa', A='5a6a3a', C='5f7a3c', H='e8dcc0', I='e8a838',
+                                          X1='7a5236', X2='4f9a3e', X3='86c95a', X4='e8483a', X5='3a6e2e', X6='fff4e2'),
+    dict(LowBody=True, Plates=True, Club=True, TreeBack=True), hf=1.05, head_scale=1.05)
+# Shipwreck Bay
+add('CaptainSnapjaw', 'Croc', 18, dict(M='62a055', B='e6dca6', A='44603a', I='ffd23a', X1='2a2430', X2='f0ece0', X3='e8b830', X4='15121a'),
+    dict(PirateHat=True, EyePatch=True), head_scale=1.0)
+add('GhostsailSpino', 'Biped', 24, dict(M='4a7072', B='aacabe', A='8affc8', S='34585a', C='e6dcc0', E='8affc8',
+                                        X1='6a4a30', X2='f4f0e4', X4='1c1a20'),
+    dict(Sail=True, LongSnout=True, GlowEyes=True, TailLen=1.15, Mast=True), head_scale=1.15)
+# Candy Land
+add('GummyKing', 'Biped', 24, dict(M='e8484e', B='ffc4cc', A='ffd23a', S='ff7f8e', I='ffd23a',
+                                   X1='ffcf3a', X2='3ad8ff', X3='7ae07a', X4='6aa8ff', X5='d9a020', X6='ffffff'),
+    dict(BigHead=True, Stripes=True, Bulk=1.12, Crown='gold', Sprinkles=True), head_scale=1.2, ef=1.2)
+add('SirJawbreaker', 'Quad', 18, dict(M='ff9cc8', B='fff0f6', A='e05a9a', C='8ae0ff', H='ffffff', HT='ff4a6a', I='ffd23a',
+                                      X1='ff3a4a', X2='ffffff', X3='ffd23a', X4='6ae06a', X5='8a6aff'),
+    dict(Plates=True, Club=True, LowBody=True, CandyCanes=True, Jawbreaker=True), hf=1.0, head_scale=1.05)
+# Toy Box
+add('WindupTyrant', 'Biped', 24, dict(M='3a7ae0', B='ffd84a', A='e8402a', S='ffd84a', I='ffd23a', X1='f0c030', X3='e8402a', X5='9a9aa6'),
+    dict(BigHead=True, Stripes=True, Bulk=1.08, WindKey=True), head_scale=1.2, ef=1.2)
+add('BoingoBronto', 'Sauropod', 34, dict(M='ff8a3a', B='fff0c0', A='3a7ae0', S='3a7ae0', I='ffd23a', X1='e8402a', X2='3a7ae0', X3='ffd84a'),
+    dict(Stripes=True, Beanie=True), head_scale=1.7)
+# Ice Age
+add('FrostbiteMammoth', 'Quad', 22, dict(M='9a6a48', B='c8a07a', A='5a3a28', I='7ae0ff', E='7ae0ff',
+                                         X1='7a5236', X2='f2f8ff', X3='f4ecd8', X5='cfeeff', X6='ffffff'),
+    dict(Mammoth=True, GlowEyes=True, BackSpikes=('X5', 'X6', 0.13, 3)), hf=1.15, head_scale=1.1)
+add('Frostwing', 'Flyer', 30, dict(M='b8dcf2', B='f2fbff', A='6ae0ff', C='e8f8ff', K='d0ecff', W='8fd0f0', WE='5aa8e0', E='6ae8ff',
+                                   X5='e6f8ff', X6='ffffff'),
+    dict(Crest='Back', GlowEyes=True, Neck=1.8, WingIcicles=True, BackSpikes=('X5', 'X6', 0.10, 3)), head_scale=1.15)
+# Magma Fields
+add('VolcanoRex', 'Biped', 28, dict(M='6a4a42', B='a8704c', A='ff7a1e', S='ff8a2a', H='3a2a28', HT='ffb040', E='ffb03a',
+                                    X1='8a7468', X2='aa968a', GX='ff8a20'),
+    dict(BigHead=True, BrowRidges=True, Horns=2, GlowCracks=True, GlowEyes=True, Volcano=True, Bulk=1.1), head_scale=1.1)
+add('ObsidianTrike', 'Quad', 20, dict(M='36303a', B='5e5058', A='ff7a1e', S='ff7a1e', C='3e3646', H='ff9a3a', HT='ffd080', E='ffb03a',
+                                      X5='2a2430', X6='ff9a3a'),
+    dict(Frill=True, Horns=3, GlowCracks=True, GlowEyes=True, BackSpikes=('X5', 'X6', 0.12, 4)))
+
 # ---------------------------------------------------------------- quad day roster
 add('Triceratops', 'Quad', 14, dict(M='a39470', B='ddd1ae', A='d0583c', C='d0583c', K='5a4a3a', I='e8a838'),
     dict(Frill=True, Horns=3, Stripes=True))

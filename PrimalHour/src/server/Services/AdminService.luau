@@ -614,7 +614,7 @@ commands.BossLoot = function(_, args)
 		return fail("Player not found.")
 	end
 	local Loot = require(Shared.Config.Loot)
-	local id = if type(args.Id) == "string" and Loot.BossMaterial[args.Id] then args.Id else "RedKing"
+	local id = if type(args.Id) == "string" and Loot.BossMaterial[args.Id] then args.Id else "ThornjawRex"
 	local def = require(Shared.Config.NightBosses).List[id]
 	require(Services.LootService).BossReward(t, id, def and def.DisplayName or id)
 	return ok(`Rolled {def and def.DisplayName or id}'s rewards for {t.DisplayName}.`)

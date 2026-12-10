@@ -239,7 +239,9 @@ function BossBarUI.Init()
 		if boss then
 			local hp, max = boss:GetAttribute("Health") or 0, boss:GetAttribute("MaxHealth") or 1
 			fill.Size = UDim2.fromScale(math.clamp(hp / max, 0, 1), 1)
-			hpText.Text = string.format("%d / %d", math.ceil(hp), math.floor(max))
+			-- v131: its health grows with every player fighting it; show how many hunters it's sized for
+			local hunters = boss:GetAttribute("BossHunters") or 1
+			hpText.Text = string.format("%d / %d   %s", math.ceil(hp), math.floor(max), if hunters > 1 then `{hunters} hunters` else "solo")
 		else
 			fill.Size = UDim2.fromScale(1, 1)
 			hpText.Text = "too far to scan"

@@ -36,6 +36,7 @@ local MAP = {
 	["leg.BR"] = { Piece = "LegBR", Motor = "LegBR", Zone = "Body" },
 	["wing.L"] = { Piece = "WingLPart", Motor = "WingL", Zone = "Body" },
 	["wing.R"] = { Piece = "WingRPart", Motor = "WingR", Zone = "Body" },
+	key = { Piece = "WindKey", Motor = "WindKey", Zone = "Body" }, -- v131 Wind-Up Tyrant's key (BossFx spins it)
 }
 -- colour keys that change the zone: light belly = Belly weak point; horns, crests, frills, domes, sails = Crest
 local KEY_ZONE = { BE = "Belly", BL = "Belly", HO = "Crest", HT = "Crest", CR = "Crest", CS = "Crest" }
@@ -44,7 +45,7 @@ local NO_STUD = { EY = true, IR = true, WH = true, SH = true, PU = true, TE = tr
 local KEY_NAME = { IR = "Eye", GE = "Eye" }
 -- glow keys that also cast light, once per model: the lure (like the procedural GlowLure) and back crystals
 -- (soft: a strong light tints every dino and the ground round it in daylight)
-local KEY_LIGHT = { GU = { Range = 16, Brightness = 0.9 }, GC = { Range = 12, Brightness = 0.6 } }
+local KEY_LIGHT = { GU = { Range = 16, Brightness = 0.9 }, GC = { Range = 12, Brightness = 0.6 }, GX = { Range = 18, Brightness = 1.2 } }
 local STUD_FACES = { "TopSurface", "BottomSurface", "FrontSurface", "BackSurface", "LeftSurface", "RightSurface" }
 -- later boxes grow a hair (like the skill's Blender preview) so boxes that repaint a slice of an earlier one
 -- (lava stripes, belly plates) win the shared faces instead of z-fighting. In metres (x the rig's Scale = studs

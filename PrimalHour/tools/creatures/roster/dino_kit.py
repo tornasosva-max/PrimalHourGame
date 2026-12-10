@@ -27,7 +27,7 @@ def tone(h, v=1.0, s=1.0):
     return _hex(colorsys.hsv_to_rgb(H, min(1.0, Sa * s), min(1.0, V * v)))
 
 
-GLOW_KEYS = ('GL', 'GE', 'GC', 'GD', 'GP', 'GU')
+GLOW_KEYS = ('GL', 'GE', 'GC', 'GD', 'GP', 'GU', 'GX')
 
 
 def palette(c):
@@ -41,7 +41,10 @@ def palette(c):
                 CR=Cr, CS=tone(Cr, 0.74, 1.05), HO=Ho, HT=c.get('HT', tone(Ho, 1.08, 0.55)),
                 BK=c.get('K', 'f0d79a'), WM=W, WE=c.get('WE', tone(W, 0.7, 1.05)),
                 EY='1a1418', IR=c.get('I', 'ffc22e'), WH='ffffff', TE='fff4e2', CL=c.get('CL', 'f2e4c6'), MO='8a2a24',
-                GL=c.get('GT', 'ff7a1a'), GE=c.get('E', A), GC=G, GD=c.get('D', G), GP=c.get('P', G), GU=G)
+                GL=c.get('GT', 'ff7a1a'), GE=c.get('E', A), GC=G, GD=c.get('D', G), GP=c.get('P', G), GU=G,
+                # v131 night-boss accessories (crowns, hats, keys, trees ...): X1..X6 solid, GX glowing
+                X1=c.get('X1', 'f2c230'), X2=c.get('X2', 'e8403a'), X3=c.get('X3', 'ffffff'), X4=c.get('X4', '1a1418'),
+                X5=c.get('X5', 'efe3c4'), X6=c.get('X6', 'fff4e2'), GX=c.get('GX', c.get('E', A)))
 
 
 # ---------------------------------------------------------------- the kit
@@ -269,6 +272,9 @@ class Dino:
         for s, sx in (('L', 1), ('R', -1)):
             B += [(f'leg.{s}', (0.21 * sl * sx, 0.14, hz - 0.06), (0.21 * sl * sx, 0.14, 0.0), 'root'),
                   (f'arm.{s}', ((self.hw - 0.01) * sx, -0.40, zc - 0.03 * sl), ((self.hw - 0.01) * sx, -0.50, zc - 0.15), 'body')]
+        if T.get('WindKey'):       # v131 Wind-Up Tyrant: the key on its back is its own bone (the game spins it)
+            kz = zc + self.hh + 0.07 * sl
+            B.append(('key', (0, 0.06, kz), (0, 0.06, kz + 0.3), 'body'))
         self.bones = B
         self.pivot = (0, py, pz)
 
@@ -394,6 +400,7 @@ class Dino:
                 L(ty(1.74), ty(1.86), 0.06 * sl, zc - 0.05 * sl, zc + 0.01 * sl, 'CS', 'tail3')
         if T.get('Sail'):          # the sail runs on as a low ridge onto the tail
             L(ty(0.50), ty(0.88), 0.03 * sl, zc + 0.23 * sl, zc + 0.31 * sl, 'CR', 'tail1')
+        self.extras(H, ztop, (-0.46, 0.46), sl)
 
     # ================================================================== QUAD
     def geo_quad(self):
@@ -513,6 +520,7 @@ class Dino:
             L(1.34, 1.56, 0.12, zm - 0.10, zm + 0.08, 'A4', 'tail3')
             L(1.37, 1.53, 0.17, zm - 0.07, zm + 0.05, 'CS', 'tail3')
             L(1.37, 1.53, 0.09, zm + 0.08, zm + 0.11, 'A3', 'tail3')
+        self.extras(H, ztop, (-0.44, 0.46), 1.0)
 
     # ================================================================== CROC
     def geo_croc(self):
@@ -603,6 +611,8 @@ class Dino:
                     L(y - 0.04, y + 0.04, 0.02, zm + za, zm + za + 0.05, 'A4', name)
                 else:
                     self.side(y - 0.04, y + 0.04, 0.02, 0.06, zm + za, zm + za + 0.04, 'A4', name)
+        self.extras(dict(f=1.0, yf=py - 0.24, yb=py + 0.05, z0=pz - 0.07, z1=pz + 0.09, skW=0.15, ysn=py - 0.66, croc=True),
+                    ztop, (-0.46, 0.46), 1.0)
 
     # ================================================================== FLYER
     def geo_flyer(self):
@@ -674,6 +684,11 @@ class Dino:
             sp(0.06, 0.14, 0.03, 0.08, zc - 0.18, zc - 0.04, 'A3')
             sp(0.03, 0.14, 0.025, 0.085, zc - 0.21, zc - 0.18, 'A4')
             sp(0.0, 0.03, 0.035, 0.075, zc - 0.21, zc - 0.19, 'CL')
+        if T.get('WingIcicles'):   # v131 Frostwing: icicles hanging off the wings' trailing edge
+            for sx, s in ((1, 'L'), (-1, 'R')):
+                for x, ch, ln in ((0.10, 0.27, 0.07), (0.22, 0.27, 0.05), (0.34, 0.21, 0.06), (0.46, 0.21, 0.045), (0.58, 0.13, 0.05)):
+                    K.span(ch - 0.04, ch - 0.01, (hw + x - 0.012) * sx, (hw + x + 0.012) * sx, zc + 0.035 - ln, zc + 0.036, 'X5', 'wing.' + s)
+        self.extras(H, zc + hh + 0.025, (-0.16, 0.16), 0.45)
 
     # ================================================================== SAUROPOD
     def geo_sauropod(self):
@@ -746,6 +761,271 @@ class Dino:
         if T.get('GlowCracks'):
             for name, y0, y1, zm in (('tail1', 0.42, 0.47, zc), ('tail2', 0.76, 0.80, zc - 0.03)):
                 self.stripe(name, y0, y1, zm, name)
+        if T.get('Stripes'):
+            for name, y0, y1, zm in (('tail1', 0.40, 0.46, zc), ('tail2', 0.74, 0.80, zc - 0.03), ('tail3', 1.08, 1.14, zc - 0.07)):
+                self.stripe(name, y0, y1, zm, name)
+        self.extras(H, ztop, (-0.26, 0.26), 0.7)
+
+
+    # ================================================================== NIGHT-BOSS EXTRAS (v131)
+    # Goofy accessories that make each night boss its own creature: crowns, a pirate hat + eye patch, a propeller
+    # beanie, a wind-up key, a volcano or a whole tree on the back, candy canes, sprinkles, a leaf mane, spikes,
+    # a mammoth's trunk + tusks + fur, a ship's mast with a skull on the sail. Colours X1..X6 (solid), GX (glow).
+    EXTRA_KEYS = ('Crown', 'PirateHat', 'EyePatch', 'Beanie', 'WindKey', 'Volcano', 'TreeBack', 'CandyCanes',
+                  'Sprinkles', 'LeafMane', 'BackSpikes', 'Mammoth', 'Mast', 'Jawbreaker')
+
+    def extras(self, H, ztop, body, sl):
+        T = self.T
+        if not any(T.get(k) for k in self.EXTRA_KEYS):
+            return
+        f, yf, yb, z1, skW = H['f'], H['yf'], H['yb'], H['z1'], H['skW']
+        yc = (yf + yb) / 2 + 0.02 * f
+        croc = H.get('croc')
+        if T.get('Crown'):
+            self.crown(yc, z1 + 0.03 * f, skW * 0.8, f, T['Crown'])
+        if T.get('PirateHat'):
+            if croc:   # a croc head is long and flat: a big hat so it reads from far away
+                self.pirate_hat(yb - 0.04, z1 + 0.02, 0.2, 1.7)
+            else:
+                self.pirate_hat(yc + 0.03 * f, z1 + 0.03 * f, skW * 0.85, f)
+        if T.get('EyePatch') and croc:
+            py, pz = yf + 0.24, z1 - 0.09
+            self.K.span(py - 0.195, py - 0.045, 0.163, 0.182, pz + 0.062, pz + 0.178, 'X4', 'head')
+            self.K.span(py - 0.13, py - 0.105, -0.17, 0.182, pz + 0.205, pz + 0.218, 'X4', 'head')       # strap
+            self.K.span(py - 0.13, py - 0.105, 0.163, 0.182, pz + 0.178, pz + 0.218, 'X4', 'head')
+        if T.get('Beanie'):
+            self.beanie(yc, z1 + 0.03 * f, skW * 0.85, f)
+        if T.get('Mast'):
+            self.mast(ztop, sl)
+        if T.get('WindKey'):
+            self.wind_key(ztop, sl)
+        if T.get('Volcano'):
+            self.volcano(ztop, sl)
+        if T.get('TreeBack'):
+            self.tree_back(ztop)
+        if T.get('CandyCanes'):
+            self.candy_canes(ztop)
+        if T.get('Jawbreaker'):
+            self.jawbreaker()
+        if T.get('Sprinkles'):
+            self.sprinkles(ztop, sl)
+        if T.get('LeafMane'):
+            self.leaf_mane(sl)
+        if T.get('BackSpikes'):
+            k, tip, h, n = T['BackSpikes']
+            y0, y1 = body
+            for i in range(n):
+                y = y0 + 0.08 + (y1 - y0 - 0.16) * (i / max(1, n - 1))
+                hh = h * (1.0 if 0 < i < n - 1 else 0.75)
+                self.spike((0, y, ztop - 0.015), (0, 0.45, 1), hh * sl if sl < 1 else hh, 0.075 * min(sl, 1.0), k, tip, 'body')
+        if T.get('Mammoth'):
+            self.mammoth(H, ztop)
+
+    def crown(self, yc, zb, w, f, style):
+        K, L = self.K, self.L
+        d = 0.10 * f
+        if style == 'flower':      # leafy band with big flowers (Thornjaw Rex)
+            L(yc - d, yc + d, w, zb, zb + 0.035 * f, 'X1', 'head')
+            spots = ((-1, -1), (1, -1), (0, -1), (-1, 1), (1, 1), (-1, 0), (1, 0), (0, 1))
+            for i, (px, py_) in enumerate(spots):
+                x, y = px * (w - 0.03 * f), yc + py_ * (d - 0.03 * f)
+                pk = 'X2' if i % 2 == 0 else 'X3'
+                K.span(y - 0.04 * f, y + 0.04 * f, x - 0.014 * f, x + 0.014 * f, zb + 0.035 * f, zb + 0.062 * f, pk, 'head')
+                K.span(y - 0.014 * f, y + 0.014 * f, x - 0.04 * f, x + 0.04 * f, zb + 0.035 * f, zb + 0.062 * f, pk, 'head')
+                K.span(y - 0.016 * f, y + 0.016 * f, x - 0.016 * f, x + 0.016 * f, zb + 0.062 * f, zb + 0.075 * f, 'X4', 'head')
+            return
+        L(yc - d, yc + d, w, zb, zb + 0.055 * f, 'X1', 'head')                                     # gold band
+        L(yc - d - 0.008 * f, yc + d + 0.008 * f, w + 0.008 * f, zb, zb + 0.016 * f, 'X5', 'head')   # darker rim
+        for px in (-1, 0, 1):      # points front + back, the middle ones tallest, a jewel on each tip
+            for py_ in (-1, 1):
+                x, y = px * (w - 0.026 * f), yc + py_ * (d - 0.026 * f)
+                h = 0.11 if px == 0 else 0.075
+                K.span(y - 0.026 * f, y + 0.026 * f, x - 0.026 * f, x + 0.026 * f, zb + 0.055 * f, zb + (0.055 + h) * f, 'X1', 'head')
+                K.span(y - 0.017 * f, y + 0.017 * f, x - 0.017 * f, x + 0.017 * f, zb + (0.055 + h) * f, zb + (0.075 + h) * f,
+                       'X2' if px == 0 else 'X6', 'head')
+        for px in (-1, 1):         # side points
+            x = px * (w - 0.026 * f)
+            K.span(yc - 0.026 * f, yc + 0.026 * f, x - 0.026 * f, x + 0.026 * f, zb + 0.055 * f, zb + 0.13 * f, 'X1', 'head')
+        K.span(yc - d - 0.014 * f, yc - d + 0.004 * f, -0.032 * f, 0.032 * f, zb + 0.012 * f, zb + 0.047 * f, 'X2', 'head')  # big jewel
+        for px in (-1, 1):
+            x = px * 0.075 * f
+            K.span(yc - d - 0.01 * f, yc - d + 0.004 * f, x - 0.016 * f, x + 0.016 * f, zb + 0.018 * f, zb + 0.04 * f, 'X3', 'head')
+
+    def pirate_hat(self, yc, zb, w, f):
+        K, L = self.K, self.L
+        L(yc - 0.15 * f, yc + 0.13 * f, w + 0.07 * f, zb, zb + 0.03 * f, 'X1', 'head')                # brim
+        L(yc - 0.10 * f, yc + 0.08 * f, w * 0.82, zb + 0.03 * f, zb + 0.15 * f, 'X1', 'head')          # crown
+        L(yc - 0.104 * f, yc + 0.084 * f, w * 0.83, zb + 0.03 * f, zb + 0.055 * f, 'X3', 'head')       # gold band
+        L(yc - 0.08 * f, yc + 0.06 * f, w * 0.6, zb + 0.15 * f, zb + 0.175 * f, 'X1', 'head')          # top
+        L(yc - 0.15 * f, yc - 0.12 * f, w + 0.05 * f, zb + 0.03 * f, zb + 0.115 * f, 'X1', 'head')     # front fold (tricorn)
+        self.side(yc - 0.10 * f, yc + 0.11 * f, w + 0.03 * f, w + 0.07 * f, zb + 0.03 * f, zb + 0.10 * f, 'X1', 'head')
+        L(yc - 0.153 * f, yc - 0.145 * f, w + 0.05 * f, zb + 0.105 * f, zb + 0.118 * f, 'X3', 'head')  # gold trim
+        sy = yc - 0.15 * f
+        K.span(sy - 0.008 * f, sy, -0.034 * f, 0.034 * f, zb + 0.05 * f, zb + 0.098 * f, 'X2', 'head')   # skull
+        K.span(sy - 0.008 * f, sy, -0.02 * f, 0.02 * f, zb + 0.036 * f, zb + 0.05 * f, 'X2', 'head')     # its jaw
+        for x in (-0.016, 0.016):
+            K.span(sy - 0.012 * f, sy - 0.008 * f, (x - 0.01) * f, (x + 0.01) * f, zb + 0.068 * f, zb + 0.086 * f, 'X4', 'head')
+        K.span(sy - 0.006 * f, sy, -0.062 * f, 0.062 * f, zb + 0.039 * f, zb + 0.047 * f, 'X2', 'head')   # crossbones
+
+    def beanie(self, yc, zb, w, f):
+        K, L = self.K, self.L
+        L(yc - 0.10 * f, yc + 0.10 * f, w, zb, zb + 0.05 * f, 'X1', 'head')
+        K.span(yc - 0.10 * f, yc, 0, w, zb, zb + 0.05 * f, 'X2', 'head')                 # two-tone quarters
+        K.span(yc, yc + 0.10 * f, -w, 0, zb, zb + 0.05 * f, 'X2', 'head')
+        L(yc - 0.07 * f, yc + 0.07 * f, w * 0.7, zb + 0.05 * f, zb + 0.08 * f, 'X1', 'head')
+        K.span(yc - 0.07 * f, yc, 0, w * 0.7, zb + 0.05 * f, zb + 0.08 * f, 'X2', 'head')
+        K.span(yc, yc + 0.07 * f, -w * 0.7, 0, zb + 0.05 * f, zb + 0.08 * f, 'X2', 'head')
+        L(yc - 0.17 * f, yc - 0.10 * f, w * 0.8, zb, zb + 0.016 * f, 'X2', 'head')         # visor
+        L(yc - 0.014 * f, yc + 0.014 * f, 0.014 * f, zb + 0.08 * f, zb + 0.11 * f, 'X3', 'head')  # button + stalk
+        K.span(yc - 0.016 * f, yc + 0.016 * f, -0.17 * f, 0.17 * f, zb + 0.11 * f, zb + 0.124 * f, 'X3', 'head')  # propeller
+        for sx in (1, -1):
+            K.span(yc - 0.034 * f, yc + 0.034 * f, 0.10 * f * sx, 0.17 * f * sx, zb + 0.11 * f, zb + 0.124 * f, 'X3', 'head')
+
+    def mast(self, ztop, sl):
+        K, L, side = self.K, self.L, self.side
+        b = 'body'
+        L(-0.475, -0.435, 0.03 * sl, ztop - 0.02, ztop + 0.64 * sl, 'X1', b)                    # mast in front of the sail
+        L(-0.47, -0.44, 0.20 * sl, ztop + 0.53 * sl, ztop + 0.555 * sl, 'X1', b)                 # yard
+        L(-0.49, -0.42, 0.055 * sl, ztop + 0.57 * sl, ztop + 0.61 * sl, 'X1', b)                 # crow's nest
+        K.span(-0.455, -0.31, -0.006 * sl, 0.006 * sl, ztop + 0.60 * sl, ztop + 0.64 * sl, 'X4', b)  # black pennant
+        # skull + crossbones painted on both sides of the sail, a few dark holes where it's torn
+        w0, w1 = 0.03 * sl, 0.036 * sl
+        side(-0.08, 0.08, w0, w1, ztop + 0.20 * sl, ztop + 0.34 * sl, 'X2', b)
+        side(-0.05, 0.05, w0, w1, ztop + 0.16 * sl, ztop + 0.20 * sl, 'X2', b)
+        for y in ((-0.06, -0.015), (0.015, 0.06)):
+            side(y[0], y[1], w1, w1 + 0.004 * sl, ztop + 0.25 * sl, ztop + 0.30 * sl, 'X4', b)
+        side(-0.15, 0.15, w0, w1, ztop + 0.115 * sl, ztop + 0.14 * sl, 'X2', b)
+        for y0, z0 in ((0.24, 0.10), (-0.30, 0.08), (0.12, 0.36)):
+            side(y0, y0 + 0.05, w0, w1, ztop + z0 * sl, ztop + (z0 + 0.05) * sl, 'A4', b)
+
+    def wind_key(self, ztop, sl):
+        K = self.K
+        y, t = 0.06, 0.035 * sl
+        K.span(y - t, y + t, -t, t, ztop - 0.03, ztop + 0.14 * sl, 'X5', 'key')                 # shaft
+        zc2 = ztop + 0.27 * sl
+        r, bw = 0.14 * sl, 0.045 * sl
+        for sx in (1, -1):         # the two loops of the bow (it turns round the shaft in game)
+            cx = sx * (r + 0.02 * sl)
+            K.span(y - t, y + t, cx - r, cx + r, zc2 + r - bw, zc2 + r, 'X1', 'key')
+            K.span(y - t, y + t, cx - r, cx + r, zc2 - r, zc2 - r + bw, 'X1', 'key')
+            K.span(y - t, y + t, cx + sx * (r - bw), cx + sx * r, zc2 - r, zc2 + r, 'X1', 'key')
+        K.span(y - t, y + t, -0.06 * sl, 0.06 * sl, zc2 - r, zc2 + r, 'X1', 'key')
+        K.span(y - t * 1.4, y + t * 1.4, -0.05 * sl, 0.05 * sl, ztop + 0.12 * sl, ztop + 0.17 * sl, 'X3', 'key')   # collar
+
+    def volcano(self, ztop, sl):
+        K, L, side = self.K, self.L, self.side
+        b = 'body'
+        y0, y1 = -0.18, 0.34
+        L(y0, y1, 0.22 * sl, ztop - 0.03, ztop + 0.08 * sl, 'X1', b)
+        L(y0 + 0.06, y1 - 0.06, 0.165 * sl, ztop + 0.08 * sl, ztop + 0.17 * sl, 'X1', b)
+        L(y0 + 0.11, y1 - 0.11, 0.12 * sl, ztop + 0.17 * sl, ztop + 0.26 * sl, 'X2', b)
+        cy, rz, rd, rw = (y0 + y1) / 2, ztop + 0.26 * sl, 0.12, 0.105 * sl
+        L(cy - rd, cy - rd + 0.045, rw, rz, rz + 0.05 * sl, 'X2', b)                            # crater rim
+        L(cy + rd - 0.045, cy + rd, rw, rz, rz + 0.05 * sl, 'X2', b)
+        side(cy - rd, cy + rd, rw - 0.04 * sl, rw, rz, rz + 0.05 * sl, 'X2', b)
+        L(cy - rd + 0.045, cy + rd - 0.045, rw - 0.04 * sl, rz - 0.02, rz + 0.03 * sl, 'GX', b)  # lava pool
+        for yy in (cy - 0.05, cy + 0.06):                                                        # lava running down
+            side(yy - 0.02, yy + 0.02, 0.12 * sl, 0.125 * sl, ztop + 0.17 * sl, rz + 0.01, 'LV', b)
+            side(yy - 0.02 + 0.03, yy + 0.02 + 0.03, 0.165 * sl, 0.17 * sl, ztop + 0.08 * sl, ztop + 0.17 * sl, 'LV', b)
+            side(yy - 0.02 + 0.05, yy + 0.02 + 0.05, 0.22 * sl, 0.225 * sl, ztop, ztop + 0.08 * sl, 'LV', b)
+        L(y0 + 0.11 - 0.005, y0 + 0.11, 0.02 * sl, ztop + 0.17 * sl, rz, 'LV', b)                # front drip
+        for yy, sx in ((y0 + 0.02, 1), (y1 - 0.06, -1), (y0 + 0.08, -1)):                       # boulders at the foot
+            K.span(yy, yy + 0.06, sx * 0.20 * sl, sx * 0.27 * sl, ztop - 0.03, ztop + 0.05 * sl, 'X2', b)
+
+    def tree_back(self, ztop):
+        K, L = self.K, self.L
+        b = 'body'
+        for y, x, w, d, h in ((-0.36, 0.10, 0.10, 0.08, 0.04), (0.30, -0.12, 0.12, 0.09, 0.05),
+                              (0.12, 0.17, 0.08, 0.07, 0.035), (-0.14, -0.18, 0.08, 0.06, 0.03)):
+            K.span(y - d, y + d, x - w, x + w, ztop - 0.03, ztop + h, 'X3', b)                  # moss mounds
+        L(-0.11, 0.11, 0.11, ztop - 0.03, ztop + 0.05, 'X1', b)                                  # root flare
+        L(-0.065, 0.065, 0.065, ztop + 0.05, ztop + 0.38, 'X1', b)                               # trunk
+        K.span(-0.04, 0.04, 0.06, 0.15, ztop + 0.20, ztop + 0.245, 'X1', b)                      # branch
+        L(-0.27, 0.29, 0.25, ztop + 0.31, ztop + 0.41, 'X5', b)                                  # leaves, dark underside
+        L(-0.21, 0.23, 0.31, ztop + 0.34, ztop + 0.43, 'X2', b)
+        K.span(-0.32, 0.12, -0.20, 0.16, ztop + 0.41, ztop + 0.51, 'X2', b)
+        K.span(-0.12, 0.27, -0.14, 0.24, ztop + 0.43, ztop + 0.53, 'X2', b)
+        L(-0.17, 0.15, 0.15, ztop + 0.53, ztop + 0.61, 'X3', b)                                  # light top
+        L(-0.07, 0.07, 0.075, ztop + 0.61, ztop + 0.66, 'X3', b)
+        for y, x, s in ((-0.40, -0.15, 1.0), (0.37, 0.15, 0.85), (-0.22, 0.23, 0.7)):           # red mushrooms
+            K.span(y - 0.022 * s, y + 0.022 * s, x - 0.022 * s, x + 0.022 * s, ztop - 0.02, ztop + 0.07 * s, 'X6', b)
+            K.span(y - 0.065 * s, y + 0.065 * s, x - 0.065 * s, x + 0.065 * s, ztop + 0.07 * s, ztop + 0.10 * s, 'X4', b)
+            K.span(y - 0.038 * s, y + 0.038 * s, x - 0.038 * s, x + 0.038 * s, ztop + 0.10 * s, ztop + 0.125 * s, 'X4', b)
+            K.span(y - 0.02 * s, y + 0.01 * s, x + 0.02 * s, x + 0.05 * s, ztop + 0.10 * s, ztop + 0.106 * s, 'X6', b)
+            K.span(y + 0.015 * s, y + 0.04 * s, x - 0.045 * s, x - 0.02 * s, ztop + 0.10 * s, ztop + 0.106 * s, 'X6', b)
+
+    def candy_canes(self, ztop):
+        K = self.K
+        b = 'body'
+        for y, x in ((-0.30, 0.17), (-0.30, -0.17), (0.02, 0.20), (0.02, -0.20), (0.32, 0.16), (0.32, -0.16)):
+            sx = 1 if x > 0 else -1
+            for i in range(5):                                                                  # red / white stripes
+                K.span(y - 0.03, y + 0.03, x - 0.03, x + 0.03, ztop - 0.02 + i * 0.05, ztop + 0.03 + i * 0.05, 'X1' if i % 2 == 0 else 'X2', b)
+            zt = ztop + 0.23
+            K.span(y - 0.03, y + 0.03, x - 0.03, x + sx * 0.11, zt, zt + 0.055, 'X2', b)          # hook over the top
+            K.span(y - 0.03, y + 0.03, x + sx * 0.05, x + sx * 0.11, zt - 0.07, zt, 'X1', b)
+
+    def jawbreaker(self):
+        L = self.L
+        b, zm, yc = 'tail3', self.zc - 0.09, 1.47
+        L(yc - 0.13, yc + 0.13, 0.13, zm - 0.13, zm + 0.13, 'X1', b)                             # stepped ball
+        L(yc - 0.10, yc + 0.10, 0.175, zm - 0.10, zm + 0.10, 'X1', b)
+        L(yc - 0.17, yc + 0.17, 0.10, zm - 0.10, zm + 0.10, 'X1', b)
+        L(yc - 0.10, yc + 0.10, 0.10, zm - 0.17, zm + 0.17, 'X1', b)
+        L(yc - 0.135, yc + 0.135, 0.18, zm - 0.025, zm + 0.025, 'X3', b)                         # rainbow bands
+        L(yc - 0.175, yc + 0.175, 0.105, zm + 0.04, zm + 0.075, 'X4', b)
+        L(yc - 0.175, yc + 0.175, 0.105, zm - 0.075, zm - 0.04, 'X5', b)
+        L(yc - 0.03, yc + 0.03, 0.135, zm + 0.10, zm + 0.175, 'X2', b)
+
+    def sprinkles(self, ztop, sl):
+        K, hw = self.K, self.hw
+        cols = ('X3', 'X4', 'X6', 'X2')
+        spots = ((-0.38, 0.55, 0), (-0.30, -0.62, 1), (-0.18, 0.66, 1), (-0.08, -0.50, 0), (0.04, 0.58, 0),
+                 (0.12, -0.66, 1), (0.22, 0.48, 1), (0.30, -0.56, 0), (0.38, 0.62, 0), (-0.24, -0.44, 0), (0.30, 0.66, 1))
+        z = ztop - 0.02 * sl
+        for i, (y, xf, rot) in enumerate(spots):
+            x = xf * hw
+            ly, lx = (0.05, 0.016) if rot == 0 else (0.016, 0.05)
+            K.span(y - ly, y + ly, x - lx * sl, x + lx * sl, z - 0.004, z + 0.016 * sl, cols[i % 4], 'body')
+
+    def leaf_mane(self, sl):
+        hw, zc, hh = self.hw, self.zc, self.hh
+        b = 'body'
+        for sx in (1, -1):
+            for y, z, dz in ((-0.58, zc + hh * 0.9, 0.5), (-0.50, zc + hh * 0.35, 0.1), (-0.56, zc - hh * 0.2, -0.4)):
+                self.spike((hw * 0.72 * sx, y, z), (sx, 0.45, dz), 0.22 * sl, 0.10 * sl, 'X1', 'A4', b)
+        self.spike((0, -0.50, zc + hh * 1.15), (0, 0.5, 1), 0.20 * sl, 0.10 * sl, 'X1', 'A4', b)
+        self.spike((0, -0.61, zc - hh * 0.4), (0, -0.35, -1), 0.16 * sl, 0.09 * sl, 'X1', 'A4', b)
+
+    def mammoth(self, H, ztop):
+        K, L, side = self.K, self.L, self.side
+        zc, hh, hw = self.zc, self.hh, self.hw
+        b = 'body'
+        L(-0.42, -0.04, hw * 0.76, zc + hh, ztop + 0.09, 'A1', b)                                # shoulder hump
+        L(-0.37, -0.09, hw * 0.52, ztop + 0.09, ztop + 0.14, 'A2', b)
+        L(-0.40, 0.42, hw * 0.62, ztop - 0.005, ztop + 0.03, 'X2', b)                            # snow on the back
+        L(-0.34, -0.12, hw * 0.45, ztop + 0.14, ztop + 0.165, 'X2', b)
+        side(-0.48, 0.48, hw - 0.02, hw + 0.045, zc - hh - 0.13, zc - hh * 0.15, 'X1', b)         # shaggy fur skirt
+        for y in (-0.36, -0.12, 0.12, 0.36):                                                       # fur tufts
+            side(y - 0.06, y + 0.06, hw + 0.02, hw + 0.05, zc - hh - 0.17, zc - hh - 0.10, 'X1', b)
+        L(-0.62, -0.50, hw * 0.7, zc - hh - 0.15, zc + hh * 0.35, 'X1', b)                        # chest beard
+        f, ysn, z0, z1, skW, yb = H['f'], H['ysn'], H['z0'], H['z1'], H['skW'], H['yb']
+        hb = 'head'
+        L(ysn - 0.06 * f, ysn + 0.05 * f, 0.06 * f, z0 - 0.10 * f, z0 + 0.13 * f, 'A1', hb)        # trunk
+        L(ysn - 0.08 * f, ysn + 0.01 * f, 0.052 * f, z0 - 0.24 * f, z0 - 0.10 * f, 'A3', hb)
+        L(ysn - 0.10 * f, ysn - 0.02 * f, 0.045 * f, z0 - 0.35 * f, z0 - 0.24 * f, 'A1', hb)
+        L(ysn - 0.16 * f, ysn - 0.04 * f, 0.042 * f, z0 - 0.41 * f, z0 - 0.35 * f, 'A4', hb)       # curled tip
+        for sx in (1, -1):                                                                        # tusks: down, forward, up
+            x0, x1 = 0.10 * f, 0.155 * f
+            K.span(ysn + 0.02 * f, ysn + 0.10 * f, x0 * sx, (x0 + 0.06 * f) * sx, z0 - 0.13 * f, z0 + 0.02 * f, 'X3', hb)
+            K.span(ysn - 0.10 * f, ysn + 0.05 * f, (x0 + 0.005 * f) * sx, (x0 + 0.06 * f) * sx, z0 - 0.21 * f, z0 - 0.11 * f, 'X3', hb)
+            K.span(ysn - 0.24 * f, ysn - 0.08 * f, x0 * sx, x1 * sx, z0 - 0.21 * f, z0 - 0.14 * f, 'X3', hb)
+            K.span(ysn - 0.33 * f, ysn - 0.21 * f, (x0 + 0.005 * f) * sx, (x1 - 0.005 * f) * sx, z0 - 0.17 * f, z0 - 0.03 * f, 'X3', hb)
+            K.span(ysn - 0.33 * f, ysn - 0.27 * f, (x0 + 0.01 * f) * sx, (x1 - 0.01 * f) * sx, z0 - 0.03 * f, z0 + 0.06 * f, 'X3', hb)
+        side(yb - 0.15 * f, yb - 0.03 * f, skW, skW + 0.035 * f, z0 + 0.03 * f, z1 - 0.02 * f, 'A3', hb)   # big flat ears
+        side(yb - 0.13 * f, yb - 0.05 * f, skW + 0.035 * f, skW + 0.04 * f, z0 + 0.06 * f, z1 - 0.05 * f, 'A4', hb)
+        L(yb - 0.14 * f, yb + 0.02 * f, skW * 0.6, z1, z1 + 0.07 * f, 'X1', hb)                   # hair tuft
+        L(yb - 0.10 * f, yb - 0.02 * f, skW * 0.4, z1 + 0.07 * f, z1 + 0.10 * f, 'X2', hb)        # snow on it
 
 
 # ---------------------------------------------------------------- clips (preview only; in game DinoClient animates)

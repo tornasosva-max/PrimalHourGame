@@ -1548,3 +1548,91 @@ restyle the base in the voxel style please make it bigger allowing more space fo
   Screenshots `screenshots/v130`.
 - Open points: indoor rooms are lit by lanterns only (fine in game, dim in Edit); the stands' item displays
   (Armory/Gear) are still the part-heavy item models (~300 parts each).
+
+## v131 - Day and night creatures, no more pile-ups at night, 12 new biome night bosses
+Owner: day creatures leave at night and night creatures at dawn; fix dinos stacking on players at night;
+remove all the old night bosses and add "new night bosses that spawn in their specific biome ... Each biome
+should have two different bosses ... the more players that attack it the more hp it has so solo players dont
+find it too hard."
+- Day / night creatures: every species in `Config.Dinos` has clean `Times`: day species
+  `{ "Dawn", "Day", "Dusk" }`, night species `{ "Night" }` (Therizinosaurus and Deinosuchus are night-only
+  now). `Config.SpawnTables`: DayTable = Dawn/Day/Dusk, NightTable = Night only (Fernwood night: Utahraptor
+  40, Therizinosaurus 30, Shadowback Allosaurus 30). `DinoService.pickSpecies` follows that.
+  When night falls (and at dawn) a wild dino whose `Times` doesn't include the phase drops its target and
+  goes to the new `Retreat` state: runs away from the nearest player (within 170) at 80% run speed and
+  vanishes after 14 s (2 s if no player is near). Apex dinos, cave dinos, enraged egg parents, bosses and
+  boss minions stay. Bosses and Apex still leave at dawn (bosses run away from the outpost); also when an
+  admin skips straight to Day.
+- No more pile-ups: attack slots per player (`SLOT_MAX = 3`; dinos Size >= 12 take 2 slots). A dino with
+  no free slot circles the player at 20-32 studs (spread by its group index) and waits its turn; stale
+  slots are pruned (dead, retargeted, not attacking). Apex, enraged and boss dinos ignore slots. Group
+  spawns are trimmed to the room left under `MaxDinosPerPlayer` (owned pets, retreating dinos and bosses
+  don't count).
+- Old night bosses removed (Red King, Hollow Colossus, Ash Tyrant, Shadowback Alpha, Glowjaw Leviathan,
+  Iron Matriarch, Ashborn Warlord, Mire Wraith Queen). 12 new ones, two per biome (`Config.NightBosses`,
+  own species in `Config.Dinos` with `NightBoss = true` and `Base` = the dino they are built on):
+
+  | Biome | Boss | Solo HP | Powers (last = rage power, below 50% HP) |
+  |---|---|---|---|
+  | Fernwood Jungle | Thornjaw Rex (flower crown, leaf mane) | 7000 | Vine Snare, Thorn Volley, Raptor Call, Jungle Stampede |
+  | Fernwood Jungle | Mossback Matriarch (tree on her back) | 7500 | Spore Bloom, Timber!, Root Quake, Forest's Wrath |
+  | Shipwreck Bay | Captain Snapjaw (pirate croc, hat + eye patch) | 8500 | Cannon Barrage, Tidal Wave, Crew To Me!, Death Roll |
+  | Shipwreck Bay | The Ghostsail (Spinosaurus with a ship's mast) | 8500 | Whirlpool, Geyser Burst, Ghost Step, Anchor Storm |
+  | Candy Land | The Gummy King (gold crown, sprinkles) | 10000 | Gumdrop Bombs, Caramel Flood, Royal Stomp, Sugar Rush |
+  | Candy Land | Sir Jawbreaker (candy canes, jawbreaker tail) | 10500 | Candy Cane Spikes, Sprinkle Storm, Hard Candy Shell, Jawbreaker Roll |
+  | Toy Box | Wind-Up Tyrant (spinning wind-up key) | 10000 | Toy Rockets, Block Drop, March Of The Toys, Wind-Up Rush |
+  | Toy Box | Boingo the Bouncy (sauropod in a beanie) | 10500 | Marble Avalanche, Jack-In-The-Box, Tail Spin, Mega Bounce |
+  | Ice Age | Big Frostbite (woolly mammoth) | 12000 | Avalanche, Ice Spikes, Blizzard Breath, Deep Freeze |
+  | Ice Age | Frostwing (icy flyer) | 11000 | Icicle Rain, Frost Dive, Whiteout, Ice Prison |
+  | Magma Fields | Volcano Rex (a volcano on its back) | 14000 | Meteor Shower, Lava Charge, Magma Roar, Eruption |
+  | Magma Fields | Obsidian Trike | 14500 | Molten Charge, Lava Geysers, Obsidian Shell, Fissure |
+
+  The Fracture has no creatures, so it has no bosses.
+- Models: Blender box rigs like the rest of the roster (`tools/creatures/roster/species.py` 12 specs,
+  `dino_kit.py` new `extras()` traits: Crown gold/flower, PirateHat, EyePatch, Beanie, Mast, WindKey,
+  Volcano, TreeBack, CandyCanes, Jawbreaker, Sprinkles, LeafMane, BackSpikes, Mammoth).
+  `build_roster.ps1` takes `$env:PH_MODE` (export / render / all; render one model at a time, 4 at once
+  crashes Blender). `Voxel/BoxDino` maps the `key` bone to a `WindKey` Motor6D (spun by BossFx, fast
+  during Wind-Up Rush) and gives GX lava a point light. Rigged in Studio with `BoxDino.Rig(name)` (87-181
+  boxes each).
+- Spawning (`DinoService`): tonight's boss = the Calendar's featured boss if it didn't come last night,
+  otherwise a biome (weight 1 + 3 per player standing in it) and then whichever of its two bosses didn't
+  come last time there. It rises on a dry, fairly flat spot inside its own biome, 320+ from the outpost and
+  140+ from camps. The announcement and feed name the biome.
+- Health by hunters: `Health` is the solo value. Anyone who hits the boss joins the hunt for 40 s
+  (`HunterWindow`); each extra hunter adds 80% (`PerHunter`), e.g. 3 hunters = 2.6x. Rescaling keeps the
+  health bar's fraction, the feed says "X grows stronger: 3 hunters!", the boss bar shows "solo" / "N
+  hunters". Blood Moon x1.5 health and payout as before. Bite damage 22-30, power damage x1.0-1.4 by
+  biome tier (`PowerDamage` -> `BossDamage` attribute).
+- `BossPowers` rewritten for the new set (helpers: telegraphed circles + projectiles, lingering patches,
+  charges, summons, shock rings, rollers, spike lines, vortex, spin, shell, coloured breath, leap, ghost
+  step, toy blocks, dive). Rage: below 50% HP the boss is ENRAGED (feed, +15% speed), its rage power goes
+  first and cooldowns drop to 65%. Apex sets (Tyrannus, Hollow Titan, Cinderwing) kept.
+  `DinoService.ForceBossPower(model, player, name)` + debug command `BossPower` run one on demand.
+- `BossFx` (client): projectile styles (cannonball, gumdrop, rocket, icicle, meteor, anchor, thorn,
+  sprinkle), rollers (log, wave, snowball, jawbreaker, marble), spike lines/bursts (ice, candy, obsidian,
+  thorn; one Heartbeat loop), vortex, water/lava geysers, jack-in-the-box, freeze, slow, ice patches, the
+  wind-up key spin.
+- Loot: the old boss material / armour ids are kept (saved inventories keep them) but renamed and pointed at
+  the new bosses (Thorn Pelt, Mossback Bark, Captain's Doubloon, Ghost Sailcloth, King's Fang, Jawbreaker
+  Shell, Magma Horn, Obsidian Scale + armour Thornguard, Mossback Bulwark, Captain's Coat, Ghostsail
+  Shroud, Gummy Mantle, Hard Candy Aegis, Volcano Plate, Obsidian Mail). New: Wind-Up Key, Bouncy Spring,
+  Frost Tusk, Frost Feather + Clockwork Plate, Bounce Padding, Woolly Coat, Frostfeather Mail. Boss weapons
+  remapped (Tyrant Cleaver: Thornjaw / Wind-Up; Quake Maul: Mossback / Jawbreaker / Boingo / Frostbite;
+  Tidebreaker: Snapjaw / Ghostsail; Shadowfang SMG: Gummy King / Frostwing; Ember Lance: Volcano Rex /
+  Obsidian Trike). The 4 new materials borrow item pictures for now (`Icons` aliases, tinted chip).
+- `HuntService`: a boss kill's Journal kill, DNA and kill quests count for its `Base` species.
+- Debug / admin defaults: Debug panel "Night boss: Gummy King", Admin / Debug boss reward default
+  Thornjaw Rex.
+- Checked (playtest): all 12 bosses rise in their own biome with their solo health, all 48 powers forced
+  through the `BossPower` debug command with no server or client errors, Gummy King's rage power fires
+  once below 50%, the boss bar shows "solo", the rise banner names the biome. Fernwood day -> night:
+  Gallimimus left within 4 s, Utahraptors came, 3 raptors attacked at 11-15 studs while the 4th circled
+  at 30. Bite damage was lowered after the first test (a solo player went down in seconds). Place saved (version 272).
+  Screenshots `screenshots/v131` (daylight lineups placed in Edit and removed again; night shots; Blender
+  model sheets).
+- Testing note: `execute_luau` on the Server runs in its own script VM, so `require(DinoService)` there is
+  a separate, un-started copy (its dinos never get parented). Drive tests through the debug / admin
+  remotes from the Client instead.
+- Open points: health scaling with 2+ hunters only checked by reading the code (one player in Studio);
+  the 4 new boss materials need their own item pictures.

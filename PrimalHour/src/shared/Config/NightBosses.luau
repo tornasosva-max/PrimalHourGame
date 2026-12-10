@@ -1,69 +1,95 @@
--- Night bosses: every nightfall exactly ONE boss spawns somewhere random in the valley (any
--- biome, away from the outpost and camps). It glows red for a while so everyone can find
--- it, shows on the map, has a health bar, and is far too strong to solo.
+-- Night bosses (v131): every nightfall ONE boss rises, always in its own biome. Each biome has two, built
+-- from their own goofy models (Config.Dinos: ThornjawRex ...) with powers that fit the place
+-- (Server/Services/BossPowers). It glows for a while so everyone can find it, shows on the map and has
+-- a health bar. Which biome: today's Calendar boss if it didn't come last night, otherwise a biome where
+-- players are (busier biomes more likely), then whichever of that biome's two didn't come last time.
 --
--- Species       which dino model / moveset it uses
--- Scale         body size multiplier (bigger model, bigger reach)
--- Health        base HP + HealthPerPlayer for every player in the server
--- Damage        bite damage multiplier
+-- Species       the Config.Dinos entry (model + moveset); same as the id
+-- Biome         where it spawns
+-- Health        HP against ONE hunter. Every extra player who hits it adds PerHunter x that much more
+--               (the bar grows as people join the fight), so solo is doable and a squad still has a fight
+-- Damage        bite multiplier
+-- PowerDamage   multiplier on its special powers (deeper biomes hit harder)
 -- Speed         movement speed multiplier
--- Weight        how likely it is to be picked (it won't repeat the previous night's boss)
 -- Payout        Credits split between everyone who damaged it (by damage share, min 10%)
 -- Shards        Fossil Shards for every player who helped
--- Color         tint for the highlight + map pin
+-- Color         highlight, map pin, banners
+
+local C = Color3.fromRGB
 
 return {
 	List = {
-		RedKing = {
-			DisplayName = "The Red King", Title = "A Tyrannus Rex older than the valley",
-			Species = "TyrannusRex", Scale = 1.25, Health = 9000, HealthPerPlayer = 4500,
-			Damage = 1.4, Speed = 1.05, Weight = 14, Payout = 4000, Shards = 12,
-			Color = Color3.fromRGB(255, 30, 30),
+		-- Fernwood Jungle
+		ThornjawRex = {
+			DisplayName = "Thornjaw Rex", Title = "The jungle king, crowned in flowers", Biome = "Fernwood",
+			Species = "ThornjawRex", Health = 7000, PerHunter = 0.8, Damage = 1.0, PowerDamage = 1.0, Speed = 1.05,
+			Payout = 2600, Shards = 8, Color = C(90, 220, 80),
 		},
-		HollowColossus = {
-			DisplayName = "Hollow Colossus", Title = "Its footsteps split the ground",
-			Species = "HollowTitan", Scale = 1.2, Health = 14000, HealthPerPlayer = 6000,
-			Damage = 1.3, Speed = 0.9, Weight = 10, Payout = 4500, Shards = 14,
-			Color = Color3.fromRGB(255, 60, 40),
+		MossbackMatriarch = {
+			DisplayName = "Mossback Matriarch", Title = "So old a tree grows on her back", Biome = "Fernwood",
+			Species = "MossbackMatriarch", Health = 7500, PerHunter = 0.8, Damage = 1.0, PowerDamage = 1.0, Speed = 1.0,
+			Payout = 2600, Shards = 8, Color = C(150, 200, 70),
 		},
-		AshTyrant = {
-			DisplayName = "Cinderwing, Ash Tyrant", Title = "Fire from the night sky",
-			Species = "Cinderwing", Scale = 1.4, Health = 7000, HealthPerPlayer = 3500,
-			Damage = 1.5, Speed = 1.1, Weight = 10, Payout = 4000, Shards = 12,
-			Color = Color3.fromRGB(255, 90, 20),
+		-- Shipwreck Bay
+		CaptainSnapjaw = {
+			DisplayName = "Captain Snapjaw", Title = "Pirate croc of Shipwreck Bay", Biome = "Riverbend",
+			Species = "CaptainSnapjaw", Health = 8500, PerHunter = 0.8, Damage = 1.0, PowerDamage = 1.1, Speed = 1.05,
+			Payout = 3000, Shards = 9, Color = C(255, 200, 60),
 		},
-		ShadowAlpha = {
-			DisplayName = "Shadowback Alpha", Title = "You won't see it until it's too late",
-			Species = "ShadowbackAllosaurus", Scale = 1.7, Health = 8000, HealthPerPlayer = 3800,
-			Damage = 1.6, Speed = 1.15, Weight = 12, Payout = 3600, Shards = 10,
-			Color = Color3.fromRGB(220, 20, 60),
+		GhostsailSpino = {
+			DisplayName = "The Ghostsail", Title = "A Spinosaurus wearing a shipwreck", Biome = "Riverbend",
+			Species = "GhostsailSpino", Health = 8500, PerHunter = 0.8, Damage = 1.0, PowerDamage = 1.1, Speed = 1.05,
+			Payout = 3000, Shards = 9, Color = C(120, 255, 200),
 		},
-		AbyssJaw = {
-			DisplayName = "Glowjaw Leviathan", Title = "Its lure has drowned whole expeditions",
-			Species = "GlowjawSpinosaurus", Scale = 1.6, Health = 9500, HealthPerPlayer = 4200,
-			Damage = 1.45, Speed = 1.05, Weight = 10, Payout = 3800, Shards = 11,
-			Color = Color3.fromRGB(255, 40, 90),
+		-- Candy Land
+		GummyKing = {
+			DisplayName = "The Gummy King", Title = "Ruler of Candy Land", Biome = "TarPits",
+			Species = "GummyKing", Health = 10000, PerHunter = 0.8, Damage = 1.05, PowerDamage = 1.2, Speed = 1.05,
+			Payout = 3500, Shards = 10, Color = C(255, 80, 120),
 		},
-		IronMatriarch = {
-			DisplayName = "The Iron Matriarch", Title = "An Ankylosaurus the size of a bunker",
-			Species = "Ankylosaurus", Scale = 3.2, Health = 12000, HealthPerPlayer = 5500,
-			Damage = 3.2, Speed = 1.2, Weight = 9, Payout = 3600, Shards = 10,
-			Color = Color3.fromRGB(255, 70, 50),
+		SirJawbreaker = {
+			DisplayName = "Sir Jawbreaker", Title = "Armoured in hard candy", Biome = "TarPits",
+			Species = "SirJawbreaker", Health = 10500, PerHunter = 0.8, Damage = 1.05, PowerDamage = 1.2, Speed = 1.05,
+			Payout = 3500, Shards = 10, Color = C(255, 140, 210),
 		},
-		Warlord = {
-			DisplayName = "Ashborn Warlord", Title = "A burning Carnotaurus that never stops charging",
-			Species = "AshbornCarnotaurus", Scale = 2.2, Health = 8500, HealthPerPlayer = 4000,
-			Damage = 1.8, Speed = 1.15, Weight = 12, Payout = 3600, Shards = 10,
-			Color = Color3.fromRGB(255, 50, 10),
+		-- Toy Box
+		WindupTyrant = {
+			DisplayName = "Wind-Up Tyrant", Title = "Batteries not included", Biome = "Redstone",
+			Species = "WindupTyrant", Health = 10000, PerHunter = 0.8, Damage = 1.05, PowerDamage = 1.2, Speed = 1.05,
+			Payout = 3500, Shards = 10, Color = C(80, 150, 255),
 		},
-		WraithQueen = {
-			DisplayName = "Mire Wraith Queen", Title = "She speaks with your friends' voices",
-			Species = "MireWraith", Scale = 3, Health = 7500, HealthPerPlayer = 3600,
-			Damage = 2.2, Speed = 1.2, Weight = 9, Payout = 3600, Shards = 10,
-			Color = Color3.fromRGB(200, 30, 120),
+		BoingoBronto = {
+			DisplayName = "Boingo the Bouncy", Title = "It never stops bouncing", Biome = "Redstone",
+			Species = "BoingoBronto", Health = 10500, PerHunter = 0.8, Damage = 1.05, PowerDamage = 1.2, Speed = 1.0,
+			Payout = 3500, Shards = 10, Color = C(255, 150, 60),
+		},
+		-- Ice Age
+		FrostbiteMammoth = {
+			DisplayName = "Big Frostbite", Title = "A mammoth with a frozen heart", Biome = "Mirelight",
+			Species = "FrostbiteMammoth", Health = 12000, PerHunter = 0.8, Damage = 1.05, PowerDamage = 1.3, Speed = 1.0,
+			Payout = 4000, Shards = 11, Color = C(130, 220, 255),
+		},
+		Frostwing = {
+			DisplayName = "Frostwing", Title = "Icicles fall where it flies", Biome = "Mirelight",
+			Species = "Frostwing", Health = 11000, PerHunter = 0.8, Damage = 1.05, PowerDamage = 1.3, Speed = 1.0,
+			Payout = 4000, Shards = 11, Color = C(170, 240, 255),
+		},
+		-- Magma Fields
+		VolcanoRex = {
+			DisplayName = "Volcano Rex", Title = "It carries an eruption on its back", Biome = "Cinder",
+			Species = "VolcanoRex", Health = 14000, PerHunter = 0.8, Damage = 1.1, PowerDamage = 1.4, Speed = 1.05,
+			Payout = 4500, Shards = 12, Color = C(255, 110, 30),
+		},
+		ObsidianTrike = {
+			DisplayName = "Obsidian Trike", Title = "Horns hot enough to melt rock", Biome = "Cinder",
+			Species = "ObsidianTrike", Health = 14500, PerHunter = 0.8, Damage = 1.1, PowerDamage = 1.4, Speed = 1.05,
+			Payout = 4500, Shards = 12, Color = C(255, 70, 40),
 		},
 	},
-	HighlightSeconds = 30, -- red glow (visible through walls) right after it spawns
+	-- biomes in the order the boss bar / admin tools list them (The Fracture has no creatures, so no bosses)
+	BiomeOrder = { "Fernwood", "Riverbend", "TarPits", "Redstone", "Mirelight", "Cinder" },
+	HunterWindow = 40, -- a player counts as a hunter while they've hit the boss in the last 40 s
+	HighlightSeconds = 30, -- glow (visible through walls) right after it spawns
 	BloodMoonHealth = 1.5, -- on a Blood Moon the boss is tougher
 	BloodMoonPayout = 1.5,
 	MinDistanceFromOutpost = 320,
