@@ -18,7 +18,8 @@ Playtesters say they don't know what to do. Here is why, from the code:
 
 **Explorer Level** (one number for the whole account) -> every few levels a **new biome opens**, with
 **new gear and features** -> an always-on **Journey tracker** says exactly what to do next -> **Magma
-last** (best loot), **The Fracture** as the secret finale.
+last** (best loot), **The Fracture** as the secret finale -> at max level, **rebirth** for tokens that
+buy the best gear in the game.
 
 ## 3. What we already have and will reuse
 
@@ -176,23 +177,122 @@ Nobody who already played may lose what they had. On their first load after the 
 - Every biome they have already been to (map reveal, landmarks, field logs, cave finds) stays unlocked,
   whatever their level.
 - Gear they own stays usable. Level gates only affect buying new things.
+- This happens once, at the update. After a rebirth (section 12), unlocks follow the level again.
 
 ## 11. After Magma
 
 - **The Fracture** as the secret finale.
 - Levels 21-30: elite classes and the best gear.
-- A **Field Guide %** built from the Journal, fish log and ore log ("Field Guide: 64%"), with rewards
-  at 25 / 50 / 75 / 100%.
-- The daily contracts, weekly expedition and leaderboards already exist and keep players coming back.
+- **Rebirths** (section 12) are the main goal once you are max level.
+- For players who never want to rebirth:
+  - An extra-hard, repeatable Fracture boss.
+  - A **Field Guide %** built from the Journal, fish log and ore log ("Field Guide: 64%"), with
+    rewards at 25 / 50 / 75 / 100%.
+  - The daily contracts, weekly expedition and leaderboards, which already exist.
 
-## 12. Phones
+## 12. Rebirths (the max-level grind)
+
+At **Level 30** you can **rebirth**: you go back to Level 1 and most of your progress resets. In
+return you get **Rebirth Tokens**, which buy the best items in the game. **Rebirth items can only be
+had by rebirthing**: they are never sold for Robux or Credits and never drop.
+
+Story: the base is the **Chronos** Outpost, and The Fracture is a crack in time. A rebirth is the Chronos
+time machine rewinding you to your first day, with the tokens still in your pocket. The tab is just
+called **REBIRTH**.
+
+### Keep or lose
+
+Owner's rule: nothing bought with Robux is ever taken away, and neither are the things kids get
+attached to.
+
+| You KEEP | You LOSE (back to a new player's start) |
+|---|---|
+| Everything bought with Robux: game passes (VIP, Double Hunt, Amber Magnet, ...) | Explorer Level and XP |
+| Credits, Amber and Fossil Shards bought with Robux and not spent yet (see below) | Every biome unlock (they open again by level) |
+| Rebirth Tokens, rebirth items, rebirth count and bonus | Earned Credits, Amber and Fossil Shards |
+| **Classes you own**, but at Class Rank 1 with no skill points or skill nodes | Class Ranks, skill points and skill choices |
+| Pets (Nursery) and cosmetics / outfits | Shop weapons and their upgrades, armour, pickaxes, rods |
+| Lucky drop weapons: boss, fish and ore drops (the 1-in-thousands finds) | Vehicles, backpacks, mining bags and lamps, gadgets, consumables |
+| Blueprints you found | Crafting materials, ore and fish waiting to be sold |
+| Journal, Dino Mode species, fish log, ore log, stats, leaderboards | Map fog, landmarks and field logs (explore again for XP again) |
+| Daily streak, contracts, weekly progress, codes, settings | The Journey restarts (the tutorial does not) |
+
+**Currency bought with Robux** is counted from the update on (`Rebirth.Paid`: Credits, Amber and Fossil
+Shards from dev products). On rebirth you keep `min(what you have, what you bought)`. Bought currency
+is counted as spent last, which is the player-friendly way round.
+
+### What a rebirth gives
+
+- **Tokens:** 2 per rebirth, plus 1 bonus token every 5th rebirth.
+- **A permanent bonus:** +25% XP and Credits per rebirth, up to +250% at Rebirth 10. Later rebirths
+  still give tokens and show-off rewards. Each run is faster than the one before:
+
+  | Run | XP and Credits | About to Level 30 |
+  |---|---|---|
+  | First | x1 | ~10 h |
+  | After Rebirth 1 | x1.25 + rebirth gear | ~7 h |
+  | After Rebirth 5 | x2.25 | ~4 h |
+  | After Rebirth 10 | x3.5 | ~2.5 h |
+
+- **Show-off:**
+  - The rebirth count next to your name (name tag and player list).
+  - A name colour at Rebirth 1 (bronze), 5 (silver), 10 (gold) and 25 (time-cyan).
+  - A **MOST REBIRTHS** leaderboard.
+
+### The REBIRTH tab
+
+- It appears in the shop at Level 30 (so you can see what tokens buy before you decide) and stays
+  forever after your first rebirth.
+- The **REBIRTH** button opens a confirm screen that lists exactly what you keep, what you lose and what
+  you get. You have to **hold** the button for 3 seconds, so nobody rebirths by mis-tap.
+- Then the screen spins back like a clock, and you wake up at the Outpost at Level 1 with your rebirth
+  items. The profile saves straight away.
+
+### The rebirth shop
+
+A new top rarity, **Rebirth**, above Mythic, with its own colour. All 13 items cost 36 tokens in
+total, so everything is owned after about 16 rebirths. The first rebirth already buys something.
+
+| Item | What it is | Tokens |
+|---|---|---|
+| Rift Pick | Pickaxe | 1 |
+| Rift Rod | Fishing rod | 1 |
+| Chrono Vest | Armour | 1 |
+| Paradox Pistol | Gun (sidearm) | 2 |
+| Echo Blade | Melee | 2 |
+| Chrono Plate | Armour (better) | 3 |
+| Timewarp Scatter | Gun (shotgun) | 3 |
+| Eternity Pick | Pickaxe (the best) | 3 |
+| Eternity Rod | Fishing rod (the best) | 3 |
+| Epoch Rifle | Gun (rifle) | 4 |
+| Dawnbreaker Hammer | Melee (the best) | 4 |
+| Infinity Armour | Armour (the best) | 4 |
+| Fracture Cannon | Gun (the best) | 5 |
+
+Names and prices are proposals. A rebirth pet or vehicle can come later.
+
+### Keeping the jungle fair for new players
+
+A player on their second run with the best rebirth gun would one-shot everything in the start biome,
+and new players would never get a kill. Two rules prevent that:
+- **Shared kill rewards for every dino.** Bosses and Apex dinos already pay everyone by damage share
+  (`DamageService.GetShares`, at least 10% each). The same goes for every dino: anyone who did 10%+ of
+  the damage gets their share of Credits and XP. A newcomer who helped always gets paid.
+- **Rebirth gear grows with your level.** It is always about 20% stronger than the best normal gear
+  for your current level, and reaches full power at Level 20 (Magma). It stays the best you can have
+  at every level, but run 2 doesn't turn into a boring one-shot fest.
+  - The Rift and Eternity picks mine up to your level's best ore, with extra luck.
+  - The rods fish with extra luck.
+
+## 13. Phones
 
 - The tracker and XP bar are small, top-left / under the health bar, the same size as the tutorial
   tracker now.
 - Unlock cards can be tapped away.
 - About 20 barrier models in total (a few parts each). No new lights.
+- The rebirth rewind effect is a short screen effect, no new parts in the world.
 
-## 13. Build order
+## 14. Build order
 
 1. **Explorer Level:** `Config.Levels`, data fields, XP from every source, HUD bar, level-up pop-up.
 2. **Biome locks:** `BiomeLockService`, gateway barriers, map locks, the unlock card, keeping old
@@ -202,21 +302,31 @@ Nobody who already played may lose what they had. On their first load after the 
 4. **The Journey:** chapter goals in the tracker after the tutorial.
 5. **Polish and tune:** barrier break effect, Field Guide %, an analytics funnel step for every
    Journey step and level, then a playtest to tune the XP table.
+6. **Rebirths:**
+   - Shared kill rewards first (good for group play anyway).
+   - Then `RebirthService` (the reset with the keep list), the REBIRTH tab and shop, rebirth gear that
+     grows with your level, the name tag and colours, and the MOST REBIRTHS board.
+   - The bought-currency counter goes in with step 1, so it starts counting as early as possible.
 
 Steps 1, 2 and 4 together are the fix for "I don't know what to do". Step 3 makes the unlocks exciting.
+Step 6 gives max-level players something to grind for.
 
 ### Files it touches
 
-- New: `Config/Levels.luau`, `Services/BiomeLockService.luau`, a Journey list in `Config/Quests.luau`.
+- New:
+  - `Config/Levels.luau`, `Services/BiomeLockService.luau`, a Journey list in `Config/Quests.luau`.
+  - `Config/Rebirth.luau` (shop items, prices, bonus, keep list), `Services/RebirthService.luau`.
 - Changed:
-  - `Data/Template`, `ProgressionService`, `HuntService`, `MiningService`, `FishingService`,
-    `QuestService`, `ExplorationService`.
+  - `Data/Template` (new `Rebirth = { Count, Tokens, Items, Paid }`), `ProgressionService`,
+    `HuntService` (shared rewards), `MiningService`, `FishingService`, `QuestService`,
+    `ExplorationService`, `MonetizationService` (counts bought currency), `LeaderboardService`.
   - `ShopService` / `WeaponService` / `ClassService` / `VehicleService` (server checks).
   - `TutorialService` + `TutorialUI` (Journey), `HUD`, `MapApp`, `ArmoryApp`.
   - The pickaxe stand and fishing hut shops.
   - `Voxel/Gateways` (barrier spots on each arch).
+  - The shop UI (REBIRTH tab) and the name tag.
 
-## 14. Things to check while building
+## 15. Things to check while building
 
 - Fernwood has Velociraptors by day and Utahraptors / Shadowback Allosaurus at night, which may be too
   hard for Level 1-2. Either the Journey sends new players back to base for their first night, or the
@@ -225,12 +335,30 @@ Steps 1, 2 and 4 together are the fix for "I don't know what to do". Step 3 make
   hunting trip level about equally fast.
 - The weekly expedition asks for Mutant kills and 2 survived nights. That has to be doable with only the
   jungle open (Shadowback Allosaurus is a jungle Mutant at night, so it is).
+- Robux currency bought **before** the update can't be counted afterwards: purchase logs only keep the
+  receipt ids, and the list is capped. So it isn't in `Rebirth.Paid`. Nobody can rebirth before
+  reaching Level 30 under the new system, which takes hours, so that money will almost always be spent
+  by then.
+- The rebirth bonus stacks with the night x1.75 / Blood Moon x2 and the Double Hunt pass. Check that a
+  Rebirth 10 player at night doesn't level too fast.
+- Rebirth gear "20% above the best normal gear for your level" needs a small table of what "best normal"
+  means at each level (from the unlock list in section 5).
 
-## 15. Decisions for the owner
+## 16. Decisions
 
+Decided by the owner:
+- Levels unlock the biomes, with Magma last.
+- **Rebirths** at max level for tokens; rebirth items can **only** come from rebirthing.
+- Keep everything bought with Robux, plus pets, cosmetics, collections and lucky drops (the section 12
+  table).
+- **Classes stay owned on rebirth**, but their Class Rank, skill points and skill choices reset.
+
+Still open (recommended answer first):
 1. One **Explorer Level** for unlocks, with class levels renamed **Class Rank**? (recommended)
 2. Order: Jungle -> Shipwreck Bay -> Candy Land -> Toy Box -> Ice Age -> Magma, Fracture secret?
 3. Unlock by **level only** (recommended), or level + beating the previous biome's boss?
 4. Friends: **friend pass** (recommended) or strict?
 5. Do weapons and classes also get level gates (recommended), or only biomes?
 6. Max level 30?
+7. Dino Mode evolution levels: keep on rebirth (recommended, like pets) or reset?
+8. 2 tokens per rebirth + 1 every 5th, and the 13-item shop at 36 tokens in total?
