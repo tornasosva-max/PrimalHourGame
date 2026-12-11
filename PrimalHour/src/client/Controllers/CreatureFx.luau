@@ -396,6 +396,17 @@ local function onItemFx(kind: string, pos: any, data: any)
 			local id, pitch = Sfx().RoarFor(sizeOf(model), model)
 			Sfx().PlayAt(id, head, 0.95, pitch, 150 + sizeOf(model) * 12, 1.6)
 		end
+		-- v136: the move's own sound effect on top of the voice
+		if type(data.Sound) == "string" then
+			Sfx().Fx(data.Sound, head or pos, 1, 0.95 + math.random() * 0.1, 180)
+		end
+	elseif kind == "CreatureSound" then
+		-- v136: a creature move's sound at a set moment (a roll setting off, a freeze landing, a gummy popping off)
+		if type(data.Sound) == "string" and camNear(pos, 220) then
+			local model = data.Model
+			local at = if typeof(model) == "Instance" and model:IsA("Model") and model.Parent then headOf(model) or pos else pos
+			Sfx().Fx(data.Sound, at, 1, 0.95 + math.random() * 0.1, 180)
+		end
 	elseif kind == "CreatureImpact" then
 		if not camNear(pos, 300) then
 			return
@@ -408,6 +419,9 @@ local function onItemFx(kind: string, pos: any, data: any)
 			Vfx.Emit("Leaves", pos + Vector3.new(0, 2, 0), 10, { Scale = 1.2, Spread = 80 })
 		end
 		Sfx().Fx("Stomp", pos, math.clamp(r / 8, 0.4, 1), math.clamp(1.6 - r * 0.06, 0.8, 1.5), 160)
+		if type(data.Sound) == "string" then
+			Sfx().Fx(data.Sound, pos, 1, 0.95 + math.random() * 0.1, 180) -- v136: e.g. the Gummy Bear's squishy landing
+		end
 	elseif kind == "CreatureBlast" then
 		if camNear(pos, 300) then
 			blast(tostring(data.Kind), pos, data)

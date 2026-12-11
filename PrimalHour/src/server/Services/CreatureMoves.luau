@@ -57,6 +57,20 @@ local function telegraph(kind: string, data)
 	fx("BossTelegraph", data.Position or Vector3.zero, data)
 end
 
+-- v136: one creature sound (a Config.Audio.Fx key) at the creature, now or after `delay` seconds
+local function sound(api, d, key: string, delay: number?)
+	local function go()
+		if api.Alive(d) then
+			fx("CreatureSound", d.Root.Position, { Model = d.Model, Sound = key })
+		end
+	end
+	if delay and delay > 0 then
+		task.delay(delay, go)
+	else
+		go()
+	end
+end
+
 local function size(d): number
 	return d.Model:GetAttribute("Size") or d.Def.Size or 6
 end
@@ -252,6 +266,7 @@ end
 type HopOpts = {
 	Radius: number, Windup: number, Air: number, Height: number, Damage: number, Color: Color3,
 	Knock: number?, Up: number?, Style: string?, OnHit: ((Player) -> ())?, After: (() -> ())?,
+	Sound: string?, -- v136: Audio.Fx key played on landing
 }
 
 -- Crouch, then leap onto a spot (warning circle first); whoever is under it when it lands gets hit.
@@ -277,7 +292,7 @@ local function hop(api, d, at: Vector3, o: HopOpts)
 		if api.Alive(d) then
 			d.Align.Position = to
 			attack(d, o.Style or "Bite")
-			fx("CreatureImpact", at, { Radius = o.Radius, Color = o.Color })
+			fx("CreatureImpact", at, { Radius = o.Radius, Color = o.Color, Sound = o.Sound })
 			for _, p in Lib.PlayersNear(api, d, at, o.Radius) do
 				hit(api, d, p, o.Damage)
 				if (o.Knock or 0) > 0 or (o.Up or 0) > 0 then
@@ -335,6 +350,7 @@ type Move = {
 	Max: number?,
 	When: ((api: any, d: any, target: Player, dist: number) -> boolean)?,
 	Run: (api: any, d: any, target: Player, dist: number, color: Color3) -> boolean?,
+	Sound: string?, -- v136: Audio.Fx key played as the move starts (on top of the creature's voice)
 }
 
 local M: { [string]: Move } = {}
@@ -1082,6 +1098,7 @@ M.RollOut = {
 			task.delay(1.0, function()
 				if api.Alive(d) then
 					Lib.Pose(d, "Roll", 1.0)
+					sound(api, d, "RockRoll")
 				end
 			end)
 		end
@@ -1091,7 +1108,7 @@ M.RollOut = {
 
 -- Glyptodon: hurt, it pulls everything into its shell (shots barely scratch it for a few seconds)
 M.ShellHide = {
-	Name = "SHELL HIDE!", Color = C(240, 220, 170), Cooldown = 20,
+	Name = "SHELL HIDE!", Color = C(240, 220, 170), Cooldown = 20, Sound = "ShellClack",
 	When = function(api, d)
 		return (d.Model:GetAttribute("HurtAt") or 0) > now() - 1.5 and hurtBelow(d, 0.7)
 	end,
@@ -1116,7 +1133,7 @@ M.ClubThump = {
 
 -- Smilodon: melts into the ferns and comes out right behind you
 M.Prowl = {
-	Name = "PROWL", Color = FERN, Cooldown = 14, Min = 12, Max = 70,
+	Name = "PROWL", Color = FERN, Cooldown = 14, Min = 12, Max = 70, Sound = "TigerPurr",
 	Run = function(api, d, target, dist, color)
 		fx("CreatureImpact", Lib.Ground(api, d.Root.Position), { Radius = 5, Color = color, Leaves = true })
 		Lib.Quiet(Lib.GhostStep, api, d, target, 20, color)
@@ -1156,7 +1173,7 @@ M.BellyFlop = {
 		end
 		local at = Lib.Ground(api, r.Position)
 		hop(api, d, at, {
-			Radius = 10, Windup = 0.7, Air = 0.75, Height = 16, Damage = 20, Color = color, Knock = 45, Up = 35, Style = "Headbutt",
+			Radius = 10, Windup = 0.7, Air = 0.75, Height = 16, Damage = 20, Color = color, Knock = 45, Up = 35, Style = "Headbutt", Sound = "GummySquish",
 			After = function()
 				api.Shake(at, 0.5, 90)
 				Lib.Patch(api, d, at, 9, 4, 0, color, "Goo", 0.5)
@@ -1168,7 +1185,7 @@ M.BellyFlop = {
 
 -- Gummy Bear: lobs gumdrops that splat into sticky puddles
 M.GumdropToss = {
-	Name = "GUMDROP TOSS", Color = PINK, Cooldown = 12, Min = 12, Max = 50,
+	Name = "GUMDROP TOSS", Color = PINK, Cooldown = 12, Min = 12, Max = 50, Sound = "Throw",
 	Run = function(api, d, target, dist, color)
 		local spots = spotsAround(api, target, 2, 12)
 		if #spots == 0 then
@@ -1211,6 +1228,7 @@ M.GummySplit = {
 					m:SetAttribute("MaxHealth", 110)
 					m:SetAttribute("DisplayName", "Mini Gummy Bear")
 					fx("CreatureSplat", Lib.Ground(api, pos), { Radius = 5, Color = color })
+					fx("CreatureSound", pos, { Sound = "GummyPop" })
 					task.delay(30, function()
 						if m.Parent then
 							api.Despawn(m)
@@ -1312,6 +1330,7 @@ M.BoingHop = {
 		hop(api, d, Lib.Ground(api, r.Position + flat(r.AssemblyLinearVelocity) * 0.3), {
 			Radius = 8, Windup = 0.55, Air = 0.8, Height = 20, Damage = 14, Color = color, Up = 55, Knock = 20, Style = "Headbutt",
 		})
+		sound(api, d, "Boing", 0.5) -- the spring goes as it leaves the ground
 		return true
 	end,
 }
@@ -1352,7 +1371,7 @@ M.TongueYank = {
 
 -- Tin Robot: a rack of toy rockets on warning circles
 M.RocketVolley = {
-	Name = "ROCKET VOLLEY", Color = TOYRED, Cooldown = 12, Min = 10, Max = 70,
+	Name = "ROCKET VOLLEY", Color = TOYRED, Cooldown = 12, Min = 10, Max = 70, Sound = "RocketLaunch",
 	Run = function(api, d, target, dist, color)
 		local spots = spotsAround(api, target, 3, 14)
 		if #spots == 0 then
@@ -1367,7 +1386,7 @@ M.RocketVolley = {
 
 -- Tin Robot: its eyes glow, then fire a laser beam down a lane
 M.LaserEyes = {
-	Name = "LASER EYES", Color = C(255, 50, 50), Cooldown = 11, Min = 8, Max = 60,
+	Name = "LASER EYES", Color = C(255, 50, 50), Cooldown = 11, Min = 8, Max = 60, Sound = "RobotBeep",
 	Run = function(api, d, target, dist, color)
 		local dir = dirTo(api, d, target)
 		if not dir then
@@ -1396,17 +1415,18 @@ M.LaserEyes = {
 
 -- Tin Robot: winds itself up and whirls with its clamp hands out
 M.WindupWhirl = {
-	Name = "WIND-UP WHIRL", Color = C(70, 140, 255), Cooldown = 12, Max = 18,
+	Name = "WIND-UP WHIRL", Color = C(70, 140, 255), Cooldown = 12, Max = 18, Sound = "WindUp",
 	Run = function(api, d, target, dist, color)
 		hold(d, nil, 2.8)
 		Lib.Quiet(Lib.Spin, api, d, 1.8, 14, 11, color, 0.4)
+		sound(api, d, "RobotServo", 0.4)
 		return true
 	end,
 }
 
 -- Woolly Rhino: a charge that ploughs a trail of slippery ice behind it
 M.SnowPlow = {
-	Name = "SNOW PLOW", Color = ICE, Cooldown = 11, Min = 12, Max = 70,
+	Name = "SNOW PLOW", Color = ICE, Cooldown = 11, Min = 12, Max = 70, Sound = "SnowThump",
 	Run = function(api, d, target, dist, color)
 		return rush(api, d, target, {
 			Windup = 1.0, Speed = 66, Width = 12, Damage = 26, Knock = 80, Up = 40, Over = 18, Max = 70, Dizzy = 3, Color = color,
@@ -1422,7 +1442,7 @@ M.SnowPlow = {
 
 -- Woolly Rhino: scoops up snow on its horn and flings three snowballs rolling at you
 M.HornFling = {
-	Name = "HORN FLING", Color = SNOW, Cooldown = 12, Max = 45,
+	Name = "HORN FLING", Color = SNOW, Cooldown = 12, Max = 45, Sound = "SnowThump",
 	Run = function(api, d, target, dist, color)
 		local dir = dirTo(api, d, target)
 		if not dir then
@@ -1442,7 +1462,7 @@ M.HornFling = {
 
 -- Yeti: hurls a barrage of snowballs at you and round you
 M.SnowballBarrage = {
-	Name = "SNOWBALL BARRAGE", Color = SNOW, Cooldown = 11, Min = 10, Max = 60,
+	Name = "SNOWBALL BARRAGE", Color = SNOW, Cooldown = 11, Min = 10, Max = 60, Sound = "Throw",
 	Run = function(api, d, target, dist, color)
 		local spots = spotsAround(api, target, 3, 13)
 		if #spots == 0 then
@@ -1482,6 +1502,7 @@ M.FrostRoar = {
 				hit(api, d, p, 10)
 				Lib.Freeze(api, p, 1.3)
 			end)
+			sound(api, d, "IceCrack")
 		end)
 		return true
 	end,
@@ -1489,7 +1510,7 @@ M.FrostRoar = {
 
 -- Yeti: slams the snow - lines of ice spikes burst out towards you
 M.IceSpikes = {
-	Name = "ICE SPIKES", Color = ICE, Cooldown = 13, Max = 45,
+	Name = "ICE SPIKES", Color = ICE, Cooldown = 13, Max = 45, Sound = "IceCrack",
 	Run = function(api, d, target, dist, color)
 		local dir = dirTo(api, d, target)
 		if not dir then
@@ -1504,7 +1525,7 @@ M.IceSpikes = {
 
 -- Ember Hog: a tusk-first charge that leaves fire behind it
 M.TuskCharge = {
-	Name = "MOLTEN TUSK CHARGE", Color = FIRE, Cooldown = 11, Min = 12, Max = 65,
+	Name = "MOLTEN TUSK CHARGE", Color = FIRE, Cooldown = 11, Min = 12, Max = 65, Sound = "PigSqueal",
 	Run = function(api, d, target, dist, color)
 		return rush(api, d, target, {
 			Windup = 0.9, Speed = 76, Width = 9, Damage = 22, Knock = 70, Up = 35, Over = 16, Max = 65, Dizzy = 2.5, Color = color,
@@ -1517,7 +1538,7 @@ M.TuskCharge = {
 
 -- Ember Hog: snorts a cloud of hot ash (blinds)
 M.AshSnort = {
-	Name = "ASH SNORT", Color = ASH, Cooldown = 10, Max = 18,
+	Name = "ASH SNORT", Color = ASH, Cooldown = 10, Max = 18, Sound = "Snort",
 	Run = function(api, d, target, dist, color)
 		local blinded = {}
 		Lib.Quiet(Lib.Breath, api, d, target, 18, 35, 1.0, 12, color, function(p)
@@ -1542,6 +1563,7 @@ M.LavaFist = {
 				local look = flat(d.Root.CFrame.LookVector)
 				local at = d.Root.Position + (if look.Magnitude > 0.1 then look.Unit else Vector3.zAxis) * (size(d) * 0.45)
 				Lib.Patch(api, d, Lib.Ground(api, at), 7, 5, 10, color, "Lava")
+				sound(api, d, "LavaBloop")
 			end
 		end)
 		return true
@@ -1550,7 +1572,7 @@ M.LavaFist = {
 
 -- Magma Golem: lobs glowing magma bombs that leave burning pools
 M.MagmaBombs = {
-	Name = "MAGMA BOMBS", Color = LAVA, Cooldown = 13, Min = 12, Max = 65,
+	Name = "MAGMA BOMBS", Color = LAVA, Cooldown = 13, Min = 12, Max = 65, Sound = "LavaBloop",
 	Run = function(api, d, target, dist, color)
 		local spots = spotsAround(api, target, 2, 13)
 		if #spots == 0 then
@@ -1571,7 +1593,7 @@ M.MagmaBombs = {
 
 -- Magma Golem: hurt, its rock hardens - shots barely chip it for a few seconds
 M.RockArmor = {
-	Name = "ROCK ARMOR!", Color = C(255, 160, 80), Cooldown = 22,
+	Name = "ROCK ARMOR!", Color = C(255, 160, 80), Cooldown = 22, Sound = "Rubble",
 	When = function(api, d)
 		return (d.Model:GetAttribute("HurtAt") or 0) > now() - 1.5 and hurtBelow(d, 0.7)
 	end,
@@ -1656,8 +1678,8 @@ local function start(api, d, target: Player, dist: number, move: Move): boolean
 	if started == false then
 		return false
 	end
-	fx("CreatureMove", d.Root.Position, { Model = d.Model, Name = CreatureMoves.NameOf(d, move), Color = color })
-	local cd = if d.Enraged or (d.Model:GetAttribute("FrenzyUntil") or 0) > now() then 0.7 else 1
+	fx("CreatureMove", d.Root.Position, { Model = d.Model, Name = CreatureMoves.NameOf(d, move), Color = color, Sound = move.Sound })
+	local cd =if d.Enraged or (d.Model:GetAttribute("FrenzyUntil") or 0) > now() then 0.7 else 1
 	d.MoveCooldowns[move.Name] = os.clock() + move.Cooldown * cd * rng:NextNumber(0.85, 1.15)
 	d.NextMoveAt = os.clock() + (rng:NextNumber(3, 5.5) + size(d) * 0.08) * cd
 	d.MoveBusyUntil = os.clock() + 2.5

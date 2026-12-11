@@ -263,6 +263,24 @@ local Audio = {
 		ClawSlash = { Id = "88967797911082", Volume = 0.75, MaxSeconds = 0.8 }, -- claw rake
 		Bonk = { Id = "3765689841", Volume = 0.7, MaxSeconds = 0.7 }, -- cartoon bonk: dome / horn hits, dizzy crashes
 		TailWhack = { Id = "9114362625", Pitch = 1.5, Volume = 0.7, MaxSeconds = 0.6 }, -- heavy thud of a tail / club
+
+		-- v136 biome creature moves (CreatureMoves `Sound` on a move = plays as it starts; on a hop = plays on landing)
+		RockRoll = { Id = "9113924520", Pitch = 0.75, Volume = 0.9, MaxSeconds = 2 }, -- Glyptodon rolling over the ground
+		ShellClack = { Id = "9118689425", Pitch = 1.3, Volume = 0.8, MaxSeconds = 0.7 }, -- plates clacking shut
+		TigerPurr = { Id = "9120038042", Pitch = 0.9, Volume = 0.6, MaxSeconds = 2 }, -- low breathy purr as it goes see-through
+		GummySquish = { Id = "128864526583649", Pitch = 1.2, Volume = 0.9, MaxSeconds = 1.2 }, -- wet sticky splat
+		GummyPop = { Id = "9120313398", Pitch = 1.7, Volume = 0.8, MaxSeconds = 0.8 }, -- bloop! as it splits
+		Boing = { Id = "111237552536869", Pitch = 1, Volume = 0.9, MaxSeconds = 1.3 }, -- squeaky spring
+		RocketLaunch = { Id = "9120009360", Pitch = 1.7, Volume = 0.6, MaxSeconds = 0.8 }, -- fizzy toy rockets
+		RobotBeep = { Id = "9119100184", Pitch = 0.75, Volume = 0.6, MaxSeconds = 0.8 }, -- laser charge-up bleep
+		WindUp = { Id = "9118203389", Pitch = 1, Volume = 0.9, MaxSeconds = 0.4 }, -- key winding click
+		RobotServo = { Id = "9118340555", Pitch = 1.2, Volume = 0.7, MaxSeconds = 2 }, -- whirring spin
+		SnowThump = { Id = "9119315072", Pitch = 1, Volume = 0.85, MaxSeconds = 1.6 }, -- snow piling up / dumping
+		IceCrack = { Id = "9114863539", Pitch = 0.8, Volume = 0.8, MaxSeconds = 1.6 }, -- ice shards rattling
+		PigSqueal = { Id = "9117370251", Pitch = 1, Volume = 0.85, MaxSeconds = 1.4 },
+		Snort = { Id = "9113634896", Pitch = 1.3, Volume = 0.9, MaxSeconds = 0.4 }, -- ash blown out of the snout
+		LavaBloop = { Id = "9120313398", Pitch = 0.45, Volume = 0.9, MaxSeconds = 1.4 }, -- thick lava bubbling
+		Rubble = { Id = "9118692384", Pitch = 0.8, Volume = 0.9, MaxSeconds = 2 }, -- rocks grinding into armour
 	},
 
 	-- v132: every creature has its own voice (spotting you, its powers, hurt yelps, death cries) instead of
@@ -290,6 +308,17 @@ local Audio = {
 		Shark = { Ids = { "9114808824", "71315213217187" }, Pitch = 0.55 },
 		Wraith = { Ids = { "9125478014", "9113991846" }, Pitch = 1.3 }, -- eerie screech
 		Howl = { Ids = { "9120790529" }, Pitch = 1.25 }, -- raptor pack howl
+		-- v136: the v135 biome creatures each get a voice of their own
+		Glypto = { Ids = { "9117352464", "9117352636" }, Pitch = 0.55 }, -- deep snuffly pig grunts
+		SabreCat = { Ids = { "9120051242", "9120050240", "9120050566" }, Pitch = 0.9 }, -- tiger snarls
+		Gummy = { Ids = { "9114628321", "9114628113" }, Pitch = 1.6 }, -- silly squeaky mumble-growl
+		JellyBat = { Ids = { "117491181431951", "9113988764" }, Pitch = 1.4 }, -- bat squeaks
+		Toad = { Ids = { "9113859538", "9113858648", "9113857965" }, Pitch = 0.95 }, -- comic ribbits
+		Robot = { Ids = { "9118272977", "9118272119", "9119100090" }, Pitch = 1 }, -- beeps and borps
+		Rhino = { Ids = { "9113634952", "9113635074", "9113636194" }, Pitch = 0.8 }, -- bull snorts and grunts
+		Yeti = { Ids = { "9125470784", "9125438563" }, Pitch = 0.72 }, -- big beast growl and hoot
+		Hog = { Ids = { "9117369876", "9117344600", "9117370218" }, Pitch = 0.9 }, -- pig squeals
+		Golem = { Ids = { "9125842137", "9118692384" }, Pitch = 0.55 }, -- grinding rumbly growl
 	},
 	-- species (or Theme_Species) -> voice; anything not listed keeps the size-based roar
 	VoiceOf = {
@@ -301,8 +330,8 @@ local Audio = {
 		Pirate_Parasaurolophus = "Penguin", Pirate_Pteranodon = "Parrot", Pirate_Therizinosaurus = "Ape",
 		Pirate_Deinosuchus = "Shark", Pirate_Triceratops = "Turtle", Pirate_Utahraptor = "Raptor",
 		-- v135 biome creatures
-		Glyptodon = "Tank", Smilodon = "Stalker", GummyBear = "Ape", JellyBat = "Wraith", SqueakyToad = "Honker",
-		TinRobot = "Tank", WoollyRhino = "Horned", Yeti = "Ape", EmberHog = "Ram", MagmaGolem = "Ash",
+		Glyptodon = "Glypto", Smilodon = "SabreCat", GummyBear = "Gummy", JellyBat = "JellyBat", SqueakyToad = "Toad",
+		TinRobot = "Robot", WoollyRhino = "Rhino", Yeti = "Yeti", EmberHog = "Hog", MagmaGolem = "Golem",
 	},
 
 	-- Each Ultimate's own sound, keyed by the node's Effect (Config.Classes). Layers play together

@@ -1840,3 +1840,64 @@ Five biomes now have two creatures of their own as well as dinos: one roams in d
   - Not tried on a real phone.
   - Cinder's haze makes the dark Magma Golem hard to see from a distance.
   - The new creatures have no themed (`<Theme>_<Species>`) templates and no rebirth or progression hooks yet.
+
+## v136 - Own sounds for the biome creatures
+
+In v135 the new creatures borrowed dino voices, and two pairs even shared one: Tin Robot and Glyptodon both used the Ankylosaurus growl, and Gummy Bear and Yeti both used the ape hoot. Now each one has its own voice, and the signature moves have their own sound effects too. All sounds are free Creator Store audio, mostly Pro Sound Effects, and each was checked to load in Studio.
+
+- **Voices** (`Config/Audio.luau` `Voices` + `VoiceOf`). They are used for spotting you, using a power, getting hurt and dying (the v132 voice system).
+
+  | Creature | Voice key | Sound |
+  |---|---|---|
+  | Glyptodon | `Glypto` | deep snuffly grunts (pig grunts pitched down) |
+  | Sabre-Tooth | `SabreCat` | tiger snarls |
+  | Gummy Bear | `Gummy` | silly squeaky mumble-growl |
+  | Jelly Bat | `JellyBat` | bat squeaks |
+  | Squeaky Toad | `Toad` | comic ribbits |
+  | Tin Robot | `Robot` | beeps and borps |
+  | Woolly Rhino | `Rhino` | bull snorts |
+  | Yeti | `Yeti` | big beast growl and hoot |
+  | Ember Hog | `Hog` | pig squeals |
+  | Magma Golem | `Golem` | grinding rumbly growl |
+
+- **Move sounds.** 16 new `Audio.Fx` entries: `RockRoll`, `ShellClack`, `TigerPurr`, `GummySquish`, `GummyPop`, `Boing`, `RocketLaunch`, `RobotBeep`, `WindUp`, `RobotServo`, `SnowThump`, `IceCrack`, `PigSqueal`, `Snort`, `LavaBloop`, `Rubble`. There are three ways to hook them up in `CreatureMoves.luau`:
+  - `Sound` on a move plays as it starts, on top of the voice. It rides in the `CreatureMove` event.
+  - `Sound` in a hop's options plays on landing. It rides in `CreatureImpact`.
+  - A new `sound(api, d, key, delay?)` helper fires a new `CreatureSound` event for exact timing:
+    - the roll setting off (1.0 s);
+    - the toad's spring as it leaves the ground;
+    - the robot's whirr as the spin starts;
+    - the ice crack as Frost Roar freezes you;
+    - the lava bloop when Lava Fist's pool appears;
+    - a pop for each Mini Gummy Bear.
+- **Which move gets which sound:**
+
+  | Move | Sound |
+  |---|---|
+  | Roll Out | rolling |
+  | Shell Hide | clack |
+  | Prowl | purr |
+  | Belly Flop | squish on landing |
+  | Gumdrop Toss | throw |
+  | Gummy Split | pops |
+  | Boing! | spring |
+  | Rocket Volley | fizzy launch |
+  | Laser Eyes | charge-up bleep, then the zap |
+  | Wind-Up Whirl | key click, then servo whirr |
+  | Snow Plow | snow thump |
+  | Horn Fling | snow thump |
+  | Snowball Barrage | throw |
+  | Frost Roar | ice crack |
+  | Ice Spikes | ice crack |
+  | Tusk Charge | squeal |
+  | Ash Snort | snort |
+  | Lava Fist | lava bloop |
+  | Magma Bombs | lava bloop |
+  | Rock Armor | rubble |
+
+- **Client.** `CreatureFx` plays `data.Sound` on `CreatureMove` and `CreatureImpact`, and handles the new `CreatureSound` kind (within 220 studs, at the creature's head).
+- **Tested** in a playtest: a sound logger on the client recorded each creature's own voice plus its move sound for 15 forced moves. No console errors.
+- Lighting untouched. Place saved (version 294).
+- **Open points:**
+  - Picked from sound names and descriptions; nobody has listened to them in game yet. Swap any Id or Pitch in `Audio.luau`.
+  - Dino Mode (playing as a creature) still uses the shared ability sounds.
