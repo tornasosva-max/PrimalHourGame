@@ -109,6 +109,31 @@ add('ObsidianTrike', 'Quad', 20, dict(M='36303a', B='5e5058', A='ff7a1e', S='ff7
                                       X5='2a2430', X6='ff9a3a'),
     dict(Frill=True, Horns=3, GlowCracks=True, GlowEyes=True, BackSpikes=('X5', 'X6', 0.12, 4)))
 
+# ---------------------------------------------------------------- v135 biome creatures (not dinosaurs): creature_kit.py
+# form = the creature_kit builder (the game form in Config/Dinos is Quad / Flyer / Biped)
+def creature(name, form, size, col, traits=None, **kw):
+    add(name, form, size, col, traits, creature=True, **kw)
+
+
+# Fernwood Jungle
+creature('Glyptodon', 'Glyptodon', 10, dict(M='b08a5e', B='e6d2a8', A='6a4a30', C='e6c890', H='efe3c4', I='ffc22e'))
+creature('Smilodon', 'Sabre', 8, dict(M='e3aa5c', B='f7e8c8', A='8a5a30', S='8a5428', I='c8ff3a'))
+# Candy Land
+creature('GummyBear', 'Gummy', 9, dict(M='ff5a6a', B='ffb8c0', A='c8303c', I='5ad0ff', X3='ffeef0'))
+creature('JellyBat', 'Bat', 6, dict(M='a85ee2', B='dcb6ff', A='5a2a90', W='ff8ad8', WE='d04aa8', I='ff5ad0'))
+# Toy Box
+creature('SqueakyToad', 'Toad', 7, dict(M='5ad04a', B='ffe45a', A='2e7a2a', S='2e8a2a', I='ffd23a',
+                                        X1='ffd23a', X2='ff7a9a', X3='ffffff', X5='9a9aa6'))
+creature('TinRobot', 'Robot', 10, dict(M='b8c6d4', B='eef2f6', A='e8402a', C='3a7ae0', E='ff4a3a', GX='ffd84a',
+                                       X1='ffd23a', X2='e8402a', X3='ffffff', X5='8a8a96'))
+# Ice Age
+creature('WoollyRhino', 'Rhino', 12, dict(M='b8835a', B='e2c49a', A='5a3a28', H='f4ecd8', HT='ffffff', I='e8a838',
+                                          X1='dcae7a', X2='f2f8ff'))
+creature('Yeti', 'Yeti', 12, dict(M='d8e4f2', B='a8dcff', A='5a8ab0', H='c8d0dc', HT='ffffff', I='5ad0ff', CL='3a4a5a'))
+# Magma Fields
+creature('EmberHog', 'Hog', 9, dict(M='86685c', B='e0a070', A='ff7a1e', S='ff8a2a', H='f2e6c8', HT='ffffff', E='ffd04a'))
+creature('MagmaGolem', 'Golem', 13, dict(M='72666e', B='a8704c', A='ff7a1e', S='ff8a2a', E='ffd060', GX='ffb03a', GT='ff8a20'))
+
 # ---------------------------------------------------------------- quad day roster
 add('Triceratops', 'Quad', 14, dict(M='a39470', B='ddd1ae', A='d0583c', C='d0583c', K='5a4a3a', I='e8a838'),
     dict(Frill=True, Horns=3, Stripes=True))

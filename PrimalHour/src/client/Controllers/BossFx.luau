@@ -278,6 +278,12 @@ local function projectileParts(style: string, color: Color3): ({ { any } }, bool
 		}, true, nil
 	elseif style == "Sprinkle" then
 		return { { solid({ Size = Vector3.new(0.7, 0.7, 2.6), Color = candyColor() }), CFrame.identity } }, false, nil
+	elseif style == "Snowball" then
+		-- v135 the Yeti's snowballs: a chunky white ball with a lumpy cap
+		return {
+			{ solid({ Shape = Enum.PartType.Ball, Size = Vector3.one * 3, Color = C(240, 248, 255), Material = Enum.Material.Snow }), CFrame.identity },
+			{ solid({ Size = Vector3.new(1.8, 1.2, 1.8), Color = C(225, 238, 250), Material = Enum.Material.Snow }), CFrame.new(0.5, 1.1, 0.3) },
+		}, false, "Glints"
 	end
 	return { { fx({ Shape = Enum.PartType.Ball, Size = Vector3.one * 2.5, Color = color }), CFrame.identity } }, false, nil
 end

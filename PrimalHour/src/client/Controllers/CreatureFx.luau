@@ -174,6 +174,28 @@ end
 
 -- Effects ---------------------------------------------------------------------------------------------------
 
+-- a plain glowing part for beams and tongues (camera-parented, like BossFx)
+local function beamPart(color: Color3, material: Enum.Material?): BasePart
+	local p = Instance.new("Part")
+	p.Anchored = true
+	p.CanCollide = false
+	p.CanQuery = false
+	p.CanTouch = false
+	p.CastShadow = false
+	p.Material = material or Enum.Material.Neon
+	p.Color = color
+	p.Size = Vector3.one * 0.2
+	p.Parent = workspace.CurrentCamera
+	return p
+end
+
+-- stretch a part between two points (its long side along Z)
+local function between(p: BasePart, a: Vector3, b: Vector3, thick: number)
+	local len = math.max((b - a).Magnitude, 0.05)
+	p.Size = Vector3.new(thick, thick, len)
+	p.CFrame = CFrame.lookAt((a + b) / 2, b)
+end
+
 local function groundRing(pos: Vector3, radius: number, color: Color3, life: number?)
 	local gp, gn = Vfx.Ground(pos + Vector3.new(0, 3, 0), 10)
 	Vfx.Shockwave((gp or pos) + Vector3.new(0, 0.3, 0), gn, radius, color, life or 0.45)
@@ -231,6 +253,67 @@ local function blast(kind: string, pos: Vector3, data)
 			Vfx.Emit("ImplodeRing", head.Position, 2, { Color = color, Scale = 3 })
 		end
 		Sfx().Fx("Crit", head or pos, 0.8, 0.6, 200)
+	elseif kind == "Screech" then
+		-- v135 Jelly Bat: squeaky sound rings pulsing out of its mouth down the lane
+		local from = if head then head.Position else pos
+		for i = 1, 5 do
+			task.delay(i * 0.06, function()
+				Vfx.Emit("AirRing", from + dir * (i * range / 6) - Vector3.new(0, i * 1.2, 0), 1, { Color = color, Scale = 0.8 + i * 0.5 })
+			end)
+		end
+		Vfx.Sparkle(from, color, 1.2, 8)
+		if model then
+			local id, pitch = Sfx().RoarFor(sizeOf(model), model)
+			Sfx().PlayAt(id, head or pos, 1, pitch * 1.7, 220, 1.4)
+		end
+		Sfx().Fx("UltRush", pos, 0.5, 1.6, 160)
+	elseif kind == "Tongue" then
+		-- v135 Squeaky Toad: a sticky pink tongue shoots out along the lane and snaps back
+		if not head then
+			return
+		end
+		local mouth = head.Position + dir * (head.Size.Z * 0.5) - Vector3.new(0, head.Size.Y * 0.2, 0)
+		local tip = Vector3.new(pos.X, mouth.Y, pos.Z) + dir * range
+		local gp = Vfx.Ground(tip + Vector3.new(0, 6, 0), 14)
+		if gp then
+			tip = Vector3.new(tip.X, math.max(gp.Y + 2, mouth.Y - 6), tip.Z)
+		end
+		local thick = math.clamp(sizeOf(model :: Model) * 0.12, 0.6, 1.4)
+		local t = beamPart(color, Enum.Material.SmoothPlastic)
+		local blob = beamPart(color:Lerp(Color3.new(1, 1, 1), 0.15), Enum.Material.SmoothPlastic)
+		blob.Shape = Enum.PartType.Ball
+		Vfx.Animate(0.5, function(k)
+			local out = if k < 0.3 then k / 0.3 else 1 - (k - 0.3) / 0.7
+			local at = mouth:Lerp(tip, math.clamp(out, 0, 1))
+			between(t, mouth, at, thick)
+			blob.Size = Vector3.one * thick * 1.9
+			blob.CFrame = CFrame.new(at)
+		end, function()
+			t:Destroy()
+			blob:Destroy()
+		end)
+		Sfx().Fx("Spit", head, 0.8, 1.5, 140)
+	elseif kind == "Laser" then
+		-- v135 Tin Robot: a laser beam from its eyes down the lane, with a scorch flash where it ends
+		local from = if head then head.Position + dir * (head.Size.Z * 0.5) else pos + Vector3.new(0, 6, 0)
+		local to = pos + dir * range
+		local gp = Vfx.Ground(to + Vector3.new(0, 10, 0), 30)
+		to = if gp then gp + Vector3.new(0, 1, 0) else Vector3.new(to.X, pos.Y - 3, to.Z)
+		local core = beamPart(Color3.new(1, 1, 1))
+		local glow = beamPart(color)
+		glow.Transparency = 0.35
+		Vfx.Animate(0.55, function(k)
+			local w = (1 - k) ^ 0.5
+			between(core, from, to, 0.35 * w + 0.05)
+			between(glow, from, to, 1.2 * w + 0.1)
+		end, function()
+			core:Destroy()
+			glow:Destroy()
+		end)
+		Vfx.Light(from, color, 1.2, 10, 0.35) -- (soft: a bright light turned the pale tin robot white)
+		Vfx.Sparkle(to, color, 1.5, 10)
+		groundRing(to, 5, color, 0.4)
+		Sfx().Fx("ElectricZap", from, 1, 0.8, 200)
 	end
 end
 

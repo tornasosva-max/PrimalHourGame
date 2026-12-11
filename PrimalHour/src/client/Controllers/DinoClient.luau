@@ -212,7 +212,8 @@ local function register(model: Instance)
 		Seed = math.random() * 100, LastLook = nil, YawRate = 0, VSpeed = 0, LookYaw = 0, LookPitch = 0,
 		LastHealth = model:GetAttribute("Health") or 0, HitAt = -10, HitSide = 1, LastStep = 0, Accum = 0,
 		StumbleAt = -10, LimpSide = if math.random() < 0.5 then -1 else 1,
-		Theme = model:GetAttribute("Theme"),
+		-- v135: biome creatures borrow a theme's walk (AnimStyle) without being a themed dino
+		Theme = model:GetAttribute("Theme") or model:GetAttribute("AnimStyle"),
 	}
 	-- Woolly (Ice) dinos puff frosty breath from the snout every few seconds
 	local skull = model:FindFirstChild("Skull") :: BasePart?
@@ -692,6 +693,9 @@ local function animate(a: Anim, dt: number)
 			pelvis = pelvis * CFrame.Angles(-0.1, 0, 0)
 		elseif abilityKind == "BiteShake" then
 			pelvis = pelvis * CFrame.Angles(0, 0, math.sin(abilitySince * 30) * 0.12 * (1 - math.clamp(abilitySince, 0, 1)))
+		elseif abilityKind == "Roll" then
+			-- v135 Glyptodon: tumbles forward like a boulder (legs tucked below)
+			pelvis = pelvis * CFrame.new(0, size * 0.06, 0) * CFrame.Angles(-abilitySince * 13, 0, 0)
 		end
 	end
 	setT(a, "Pelvis", pelvis)

@@ -1774,3 +1774,69 @@ into `World.Vegetation.Mountains` (attributes `MountainProps`, `MountainHangs`).
 - Lighting untouched. Place saved (version 291). Screenshots `screenshots/v134` (one per biome).
 - Open points: not run on a real phone (+10k parts, mostly deco; StreamingEnabled is on). The secret
   Fracture biome has no wall terraces, so it gets nothing.
+
+## v135 - Day and night creatures in every biome
+
+Five biomes now have two creatures of their own as well as dinos: one roams in daytime (Dawn, Day, Dusk), one comes out at night. Shipwreck Bay is left out because it already has its pirate creatures. Each creature makes up about a quarter of its biome's spawns; the rest are still dinos.
+
+| Biome | Day | Night |
+|---|---|---|
+| Jungle (Fernwood) | Glyptodon | Sabre-Tooth (`Smilodon`) |
+| Candy Land (TarPits) | Gummy Bear | Jelly Bat (flies, flocks of 2-3) |
+| Toy Box (Redstone) | Squeaky Toad (herds of 2-3) | Tin Robot (biped) |
+| Ice Age (Mirelight) | Woolly Rhino | Yeti (biped) |
+| Magma (Cinder) | Ember Hog | Magma Golem (biped) |
+
+- **Models.** Built as box rigs in headless Blender.
+  - New `tools/creatures/roster/creature_kit.py`: `class Creature(dino_kit.Dino)` with one geo/build pair per creature, plus shared front-facing eyes, mammal head, paw legs, upright legs and a wind-up key.
+  - `species.py` gets a `creature(...)` helper, and `dino_box.py` switches to creature_kit when a spec has `creature=True`.
+  - Output goes to `src/build/Voxel/BoxRigs/<Name>.luau`. Rig them in Edit with `Voxel.BoxDino.Rig(name)`.
+  - Size: 146-258 parts each.
+  - The Yeti's fur is tinted pale blue-grey so it shows up against Ice Age snow.
+- **Stats** (`Config/Dinos.luau`, each def has `Creature = true`):
+
+  | Creature | HP | Payout | Danger |
+  |---|---|---|---|
+  | Glyptodon | 520 | 38 | Territorial |
+  | Sabre-Tooth | 380 | 100 | Predator (runs 32) |
+  | Gummy Bear | 650 | 50 | Territorial |
+  | Jelly Bat | 140 | 60 | Predator |
+  | Squeaky Toad | 300 | 40 | Territorial |
+  | Tin Robot | 900 | 120 | Predator |
+  | Woolly Rhino | 800 | 55 | Territorial |
+  | Yeti | 1300 | 180 | Mutant |
+  | Ember Hog | 450 | 45 | Territorial |
+  | Magma Golem | 1600 | 230 | Mutant |
+
+  Ember Hog and Magma Golem are LavaImmune.
+- **Spawns.** `Config/SpawnTables.luau`: each of the five biomes adds its day creature to the day table and its night creature to the night table. Riverbend and Apex are unchanged.
+- **Moves.** 24 new moves in `CreatureMoves.luau`, 2-3 per creature in `SETS`:
+  - Glyptodon: Roll Out (rolls at you, then is dizzy), Shell Hide (shell up when hurt), Club Thump (shock rings).
+  - Sabre-Tooth: Prowl (goes see-through), Sabre Pounce (stun), plus Claw Combo.
+  - Gummy Bear: Belly Flop (sticky goo pool), Gumdrop Toss, Gummy Split.
+    - Gummy Split: below half health, once, it splits off 2 Mini Gummy Bears (110 HP, no payout). They despawn after 30 s.
+  - Jelly Bat: Sonic Screech (stun + blind), Sugar Swoop (dive that heals it).
+  - Squeaky Toad: Boing Hop, Tongue Yank (pulls you in).
+  - Tin Robot: Rocket Volley, Laser Eyes, Wind-Up Whirl.
+  - Woolly Rhino: Snow Plow (ice trail), Horn Fling (rolling snowballs).
+  - Yeti: Snowball Barrage (slows), Frost Roar (freeze), Ice Spikes.
+  - Ember Hog: Tusk Charge (fire trail), Ash Snort (blinds).
+  - Magma Golem: Lava Fist (lava pool), Magma Bombs, Rock Armor.
+- **Engine additions.**
+  - `BossPowers.Lib.SpikeLines` is now exposed.
+  - New `Snowball` projectile in `BossFx`.
+  - New CreatureFx blast kinds: `Screech`, `Tongue` and `Laser`. The laser light is kept soft so it doesn't white out the robot.
+  - New `Roll` ability pose in `DinoClient`.
+- **Animation.** New def field `AnimStyle` lets a creature borrow a theme's walk (Candy, Toy or Ice) without the theme's name prefix, colours or Ice slow. `DinoBuilder` sets it as an attribute; `DinoClient` reads `Theme` or else `AnimStyle`.
+- **Dino Mode and voices.** 3 abilities each in `DinoMode.luau`, and a voice for each in `Audio.VoiceOf`.
+- **Tested** in a playtest:
+  - All 24 moves fire (checked with the `CreatureMove` debug command and the client move events).
+  - Gummy Split makes 2 minis.
+  - The Sabre-Tooth also picks Prowl by itself between forced moves.
+  - Wild Glyptodons and Gummy Bears spawn on their own.
+  - No console errors.
+- Lighting untouched. Place saved (version 293). Screenshots in `screenshots/v135`: `creatures_overview.png`, two lineups and in-game shots.
+- **Open points:**
+  - Not tried on a real phone.
+  - Cinder's haze makes the dark Magma Golem hard to see from a distance.
+  - The new creatures have no themed (`<Theme>_<Species>`) templates and no rebirth or progression hooks yet.

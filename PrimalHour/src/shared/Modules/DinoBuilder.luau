@@ -455,6 +455,7 @@ local function fromTemplate(species: string, def: any, s: number, theme: string?
 	model:SetAttribute("Form", def.Form)
 	model:SetAttribute("HipHeight", (template:GetAttribute("HipHeight") or base * 0.6) * f)
 	model:SetAttribute("Theme", theme)
+	model:SetAttribute("AnimStyle", def.AnimStyle) -- v135 biome creatures: a themed walk (DinoClient)
 	-- flyers: thin wings are hard to hit, so they get the same generous hitbox as the procedural build
 	if def.Form == "Flyer" and not model:FindFirstChild("Hitbox") then
 		local pelvis = model:FindFirstChild("Pelvis") :: BasePart?

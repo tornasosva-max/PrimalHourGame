@@ -1306,6 +1306,7 @@ BossPowers.Lib = {
 	Telegraph = telegraph, Pose = pose, PlayersNear = playersNear, Ground = ground, Slow = slow, Freeze = freeze,
 	Blind = blind, Circles = circles, Patch = patch, Charge = charge, ShockRings = shockRings, Rollers = rollers,
 	Vortex = vortex, Spin = spin, Shell = shell, Breath = breath, Leap = leap, GhostStep = ghostStep,
+	SpikeLines = spikeLines, -- v135 (the Yeti's ice spikes)
 	Quiet = function(fn, ...)
 		quiet += 1
 		local ok, err = pcall(fn, ...)

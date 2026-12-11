@@ -1,6 +1,8 @@
 -- Spawn tables per biome and time-of-day bucket. Weights are relative.
 -- "DayTable" is used for Dawn/Day/Dusk, "NightTable" for Night only (v131: day creatures and night creatures;
 -- day ones head home when night falls and night ones at dawn, DinoService).
+-- v135: each biome also has its own non-dino creature for the day and one for the night (about a quarter of
+-- the spawns, so dinosaurs stay the majority). Shipwreck Bay already has its pirate creatures (v124).
 -- Used by the spawner in Phase 5.
 
 return {
@@ -8,28 +10,28 @@ return {
 	MaxDinosServer = 60,
 	Biomes = {
 		Fernwood = {
-			DayTable = { Gallimimus = 30, Parasaurolophus = 25, Compsognathus = 20, Pachycephalosaurus = 15, Velociraptor = 10 },
-			NightTable = { Utahraptor = 40, Therizinosaurus = 30, ShadowbackAllosaurus = 30 },
+			DayTable = { Gallimimus = 25, Parasaurolophus = 20, Compsognathus = 16, Pachycephalosaurus = 12, Velociraptor = 9, Glyptodon = 18 },
+			NightTable = { Utahraptor = 30, Therizinosaurus = 24, ShadowbackAllosaurus = 22, Smilodon = 24 },
 		},
 		Riverbend = {
 			DayTable = { Parasaurolophus = 35, Triceratops = 25, Gallimimus = 20, Pteranodon = 20 },
 			NightTable = { Deinosuchus = 45, Utahraptor = 30, Therizinosaurus = 25 },
 		},
 		TarPits = {
-			DayTable = { Ankylosaurus = 35, Triceratops = 30, Dilophosaurus = 35 },
-			NightTable = { ShadowbackAllosaurus = 40, Utahraptor = 40, MireWraith = 20 },
+			DayTable = { Ankylosaurus = 26, Triceratops = 23, Dilophosaurus = 26, GummyBear = 25 },
+			NightTable = { ShadowbackAllosaurus = 30, Utahraptor = 30, MireWraith = 15, JellyBat = 25 },
 		},
 		Redstone = {
-			DayTable = { Pteranodon = 45, Pachycephalosaurus = 30, Velociraptor = 25 },
-			NightTable = { Utahraptor = 50, ShadowbackAllosaurus = 30, Therizinosaurus = 20 },
+			DayTable = { Pteranodon = 34, Pachycephalosaurus = 22, Velociraptor = 19, SqueakyToad = 25 },
+			NightTable = { Utahraptor = 38, ShadowbackAllosaurus = 22, Therizinosaurus = 15, TinRobot = 25 },
 		},
 		Mirelight = {
-			DayTable = { Dilophosaurus = 40, Compsognathus = 30, Ankylosaurus = 30 },
-			NightTable = { GlowjawSpinosaurus = 30, MireWraith = 40, Deinosuchus = 30 },
+			DayTable = { Dilophosaurus = 30, Compsognathus = 22, Ankylosaurus = 23, WoollyRhino = 25 },
+			NightTable = { GlowjawSpinosaurus = 23, MireWraith = 30, Deinosuchus = 22, Yeti = 25 },
 		},
 		Cinder = {
-			DayTable = { Ankylosaurus = 40, Dilophosaurus = 30, Velociraptor = 30 },
-			NightTable = { AshbornCarnotaurus = 50, ShadowbackAllosaurus = 30, Utahraptor = 20 },
+			DayTable = { Ankylosaurus = 30, Dilophosaurus = 22, Velociraptor = 23, EmberHog = 25 },
+			NightTable = { AshbornCarnotaurus = 38, ShadowbackAllosaurus = 22, Utahraptor = 15, MagmaGolem = 25 },
 		},
 	},
 	Apex = {

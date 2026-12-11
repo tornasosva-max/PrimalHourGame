@@ -1033,6 +1033,556 @@ M.FadeStrike = {
 	end,
 }
 
+-- v135 biome creatures ------------------------------------------------------------------------------------
+-- (not dinosaurs: Config.Dinos Creature = true; they never get a biome theme, so their own colours always show)
+
+local PINK = C(255, 110, 170)
+local GRAPE = C(200, 120, 255)
+local TOYRED = C(255, 70, 60)
+local ICE = C(150, 225, 255)
+local SNOW = C(235, 245, 255)
+local ASH = C(120, 110, 110)
+local LAVA = C(255, 120, 30)
+local FERN = C(110, 200, 80)
+
+local function hurtBelow(d, frac: number): boolean
+	local hp, max = d.Model:GetAttribute("Health") or 1, d.Model:GetAttribute("MaxHealth") or 1
+	return hp / math.max(max, 1) < frac
+end
+
+local function heal(d, amount: number)
+	local hp, max = d.Model:GetAttribute("Health") or 0, d.Model:GetAttribute("MaxHealth") or 0
+	if hp > 0 then
+		d.Model:SetAttribute("Health", math.min(max, hp + amount))
+	end
+end
+
+-- first player standing in a lane (from `from` along `dir`), and how far along it they are
+local function firstInLane(api, d, from: Vector3, dir: Vector3, length: number, width: number): (Player?, number)
+	local best, bestAlong = nil, length
+	for _, p in Lib.PlayersNear(api, d, from, length + 2) do
+		local pr = api.Root(p)
+		if pr and laneDist(pr.Position, from, dir, length) < width then
+			local along = flat(pr.Position - from):Dot(dir)
+			if along < bestAlong then
+				best, bestAlong = p, math.max(along, 1)
+			end
+		end
+	end
+	return best, bestAlong
+end
+
+-- Glyptodon: tucks into its shell and bowls along a lane like a boulder. Sidestep it and it rolls into a daze.
+M.RollOut = {
+	Name = "ROLL OUT", Color = C(230, 190, 120), Cooldown = 10, Min = 10, Max = 55,
+	Run = function(api, d, target, dist, color)
+		local ok = rush(api, d, target, { Windup = 1.0, Speed = 72, Width = 11, Damage = 24, Knock = 80, Up = 40, Over = 16, Max = 60, Dizzy = 2.5, Color = color })
+		if ok then
+			-- the roll pose replaces the charge pose once it sets off
+			task.delay(1.0, function()
+				if api.Alive(d) then
+					Lib.Pose(d, "Roll", 1.0)
+				end
+			end)
+		end
+		return ok
+	end,
+}
+
+-- Glyptodon: hurt, it pulls everything into its shell (shots barely scratch it for a few seconds)
+M.ShellHide = {
+	Name = "SHELL HIDE!", Color = C(240, 220, 170), Cooldown = 20,
+	When = function(api, d)
+		return (d.Model:GetAttribute("HurtAt") or 0) > now() - 1.5 and hurtBelow(d, 0.7)
+	end,
+	Run = function(api, d, target, dist, color)
+		hold(d, nil, 4)
+		Lib.Pose(d, "Windup", 3.8)
+		Lib.Shell(d, 4, 0.75, color)
+		return true
+	end,
+}
+
+-- Glyptodon: thumps its spiked tail club - shockwaves to jump
+M.ClubThump = {
+	Name = "CLUB THUMP", Color = C(220, 160, 90), Cooldown = 13, Max = 30,
+	Run = function(api, d, target, dist, color)
+		hold(d, dirTo(api, d, target), 2.2)
+		d.Model:SetAttribute("SweepAt", now())
+		Lib.Quiet(Lib.ShockRings, api, d, 1, 28, 14, color)
+		return true
+	end,
+}
+
+-- Smilodon: melts into the ferns and comes out right behind you
+M.Prowl = {
+	Name = "PROWL", Color = FERN, Cooldown = 14, Min = 12, Max = 70,
+	Run = function(api, d, target, dist, color)
+		fx("CreatureImpact", Lib.Ground(api, d.Root.Position), { Radius = 5, Color = color, Leaves = true })
+		Lib.Quiet(Lib.GhostStep, api, d, target, 20, color)
+		return true
+	end,
+}
+
+-- Smilodon: a huge marked pounce; whoever it lands on is pinned under its paws
+M.SabrePounce = {
+	Name = "SABRE POUNCE", Color = RED, Cooldown = 9, Min = 8, Max = 30,
+	Run = function(api, d, target, dist, color)
+		local r = api.Root(target)
+		if not r then
+			return false
+		end
+		hop(api, d, Lib.Ground(api, r.Position + flat(r.AssemblyLinearVelocity) * 0.25), {
+			Radius = 6, Windup = 0.6, Air = 0.5, Height = 10, Damage = 16, Color = color, Style = "Swipe",
+			OnHit = function(p)
+				api.Stun(p, 1.0)
+				local pr = api.Root(p)
+				if pr then
+					fx("CreatureSlash", pr.Position, { Direction = flat(d.Root.CFrame.LookVector), Radius = 5, Color = color })
+				end
+			end,
+		})
+		return true
+	end,
+}
+
+-- Gummy Bear: jumps high and lands belly first - a big wobbly splat that leaves sticky jelly behind
+M.BellyFlop = {
+	Name = "BELLY FLOP", Color = PINK, Cooldown = 10, Max = 34,
+	Run = function(api, d, target, dist, color)
+		local r = api.Root(target)
+		if not r then
+			return false
+		end
+		local at = Lib.Ground(api, r.Position)
+		hop(api, d, at, {
+			Radius = 10, Windup = 0.7, Air = 0.75, Height = 16, Damage = 20, Color = color, Knock = 45, Up = 35, Style = "Headbutt",
+			After = function()
+				api.Shake(at, 0.5, 90)
+				Lib.Patch(api, d, at, 9, 4, 0, color, "Goo", 0.5)
+			end,
+		})
+		return true
+	end,
+}
+
+-- Gummy Bear: lobs gumdrops that splat into sticky puddles
+M.GumdropToss = {
+	Name = "GUMDROP TOSS", Color = PINK, Cooldown = 12, Min = 12, Max = 50,
+	Run = function(api, d, target, dist, color)
+		local spots = spotsAround(api, target, 2, 12)
+		if #spots == 0 then
+			return false
+		end
+		hold(d, dirTo(api, d, target), 0.9)
+		attack(d, "Swipe")
+		Lib.Quiet(Lib.Circles, api, d, {
+			Spots = spots, Radius = 5.5, Delay = 1.3, Damage = 12, Color = color, Projectile = "Gumdrop", Blast = "CreatureSplat",
+			From = d.Root.Position + Vector3.new(0, size(d) * 0.6, 0),
+			OnBlast = function(s)
+				Lib.Patch(api, d, s, 5, 3, 0, color, "Goo", 0.55)
+			end,
+		})
+		return true
+	end,
+}
+
+-- Gummy Bear: badly hurt, it wobbles and splits - two little gummy bears pop off and join the fight
+M.GummySplit = {
+	Name = "GUMMY SPLIT!", Color = PINK, Cooldown = 999,
+	When = function(api, d)
+		return not d.Split and hurtBelow(d, 0.5)
+	end,
+	Run = function(api, d, target, dist, color)
+		d.Split = true
+		hold(d, nil, 1.0)
+		Lib.Pose(d, "Power", 0.8)
+		for i = 1, 2 do
+			task.delay(0.5 + i * 0.15, function()
+				if not api.Alive(d) then
+					return
+				end
+				local side = flat(d.Root.CFrame.RightVector)
+				local pos = d.Root.Position + (if side.Magnitude > 0.1 then side.Unit else Vector3.xAxis) * (if i == 1 then 9 else -9)
+				local m = api.Spawn("GummyBear", pos, { Size = 4.5, TargetPlayer = target, Enraged = true })
+				if m then
+					m:SetAttribute("Minion", true) -- no reward for split-offs (no farming)
+					m:SetAttribute("Health", 110)
+					m:SetAttribute("MaxHealth", 110)
+					m:SetAttribute("DisplayName", "Mini Gummy Bear")
+					fx("CreatureSplat", Lib.Ground(api, pos), { Radius = 5, Color = color })
+					task.delay(30, function()
+						if m.Parent then
+							api.Despawn(m)
+						end
+					end)
+				end
+			end)
+		end
+		return true
+	end,
+}
+
+-- Jelly Bat: a screech you can see - rings that leave you dizzy and seeing purple
+M.SonicScreech = {
+	Name = "SONIC SCREECH", Color = GRAPE, Cooldown = 12, Max = 45,
+	Run = function(api, d, target, dist, color)
+		local dir = dirTo(api, d, target)
+		if not dir then
+			return false
+		end
+		local from = Lib.Ground(api, d.Root.Position)
+		hold(d, dir, 1.1)
+		Lib.Pose(d, "Power", 0.9)
+		telegraph("Line", { Position = from, Direction = dir, Length = 34, Width = 18, Duration = 0.75, Color = color })
+		task.delay(0.75, function()
+			if not api.Alive(d) then
+				return
+			end
+			fx("CreatureBlast", d.Root.Position, { Kind = "Screech", Model = d.Model, Direction = dir, Range = 34, Color = color })
+			for _, p in Lib.PlayersNear(api, d, from, 35) do
+				local pr = api.Root(p)
+				if pr and laneDist(pr.Position, from, dir, 34) < 9 then
+					hit(api, d, p, 5)
+					api.Stun(p, 0.6)
+					Lib.Blind(api, p, 1.3, color)
+				end
+			end
+		end)
+		return true
+	end,
+}
+
+-- Jelly Bat: a swooping bite that drinks a bit of your health back into the bat
+M.SugarSwoop = {
+	Name = "SUGAR SWOOP", Color = C(255, 90, 160), Cooldown = 9, Max = 95,
+	Run = function(api, d, target, dist, color)
+		local r = api.Root(target)
+		if not r then
+			return false
+		end
+		local spot = Lib.Ground(api, r.Position)
+		telegraph("Circle", { Position = spot, Radius = 6, Duration = 1.1, Color = color })
+		hold(d, spot - d.Root.Position, 3)
+		task.delay(0.5, function()
+			if not api.Alive(d) then
+				return
+			end
+			Lib.Pose(d, "Dive", 0.8)
+			local from = d.Root.Position
+			local to = spot + Vector3.new(0, 2.5, 0)
+			local t0 = os.clock()
+			while os.clock() - t0 < 0.6 and api.Alive(d) do
+				d.Align.Position = from:Lerp(to, ((os.clock() - t0) / 0.6) ^ 1.6)
+				d.Align.MaxVelocity = 260
+				RunService.Heartbeat:Wait()
+			end
+			if not api.Alive(d) then
+				return
+			end
+			attack(d, "Bite")
+			fx("CreatureImpact", spot, { Radius = 6, Color = color })
+			for _, p in Lib.PlayersNear(api, d, spot, 6) do
+				hit(api, d, p, 10)
+				heal(d, 20)
+				local pr = api.Root(p)
+				if pr then
+					fx("CreatureSplat", pr.Position, { Radius = 3, Color = color })
+				end
+			end
+			local up = flat(to - from)
+			d.Align.Position = to + Vector3.new(0, 26, 0) + (if up.Magnitude > 0.1 then up.Unit * 22 else Vector3.zero)
+			d.Align.MaxVelocity = 60
+			task.wait(0.5)
+			d.HoldToken = nil
+			d.Scripted = false
+		end)
+		return true
+	end,
+}
+
+-- Squeaky Toad: BOING - a huge bounce from far away onto a marked spot
+M.BoingHop = {
+	Name = "BOING!", Color = C(255, 210, 60), Cooldown = 8, Min = 10, Max = 45,
+	Run = function(api, d, target, dist, color)
+		local r = api.Root(target)
+		if not r then
+			return false
+		end
+		hop(api, d, Lib.Ground(api, r.Position + flat(r.AssemblyLinearVelocity) * 0.3), {
+			Radius = 8, Windup = 0.55, Air = 0.8, Height = 20, Damage = 14, Color = color, Up = 55, Knock = 20, Style = "Headbutt",
+		})
+		return true
+	end,
+}
+
+-- Squeaky Toad: a long sticky tongue shoots down a lane and yanks the first person it touches right in
+M.TongueYank = {
+	Name = "TONGUE YANK", Color = PINK, Cooldown = 10, Min = 8, Max = 30,
+	Run = function(api, d, target, dist, color)
+		local dir = dirTo(api, d, target)
+		if not dir then
+			return false
+		end
+		local from = Lib.Ground(api, d.Root.Position)
+		local len = math.clamp(dist + 4, 12, 32)
+		hold(d, dir, 1.3)
+		Lib.Pose(d, "Windup", 0.6)
+		telegraph("Line", { Position = from, Direction = dir, Length = len, Width = 5, Duration = 0.6, Color = color })
+		task.delay(0.6, function()
+			if not api.Alive(d) then
+				return
+			end
+			attack(d, "Bite")
+			local p, along = firstInLane(api, d, from, dir, len, 3)
+			fx("CreatureBlast", d.Root.Position, { Kind = "Tongue", Model = d.Model, Direction = dir, Range = if p then along else len, Color = color })
+			if p then
+				hit(api, d, p, 8)
+				api.Stun(p, 0.6)
+				local pr = api.Root(p)
+				local pull = pr and flat(d.Root.Position - pr.Position)
+				if pull and pull.Magnitude > 4 then
+					api.Knock(p, pull.Unit * math.clamp(pull.Magnitude * 2.4, 30, 85) + Vector3.new(0, 24, 0))
+				end
+			end
+		end)
+		return true
+	end,
+}
+
+-- Tin Robot: a rack of toy rockets on warning circles
+M.RocketVolley = {
+	Name = "ROCKET VOLLEY", Color = TOYRED, Cooldown = 12, Min = 10, Max = 70,
+	Run = function(api, d, target, dist, color)
+		local spots = spotsAround(api, target, 3, 14)
+		if #spots == 0 then
+			return false
+		end
+		hold(d, dirTo(api, d, target), 1.2)
+		Lib.Pose(d, "Power", 1.0)
+		Lib.Quiet(Lib.Circles, api, d, { Spots = spots, Radius = 6, Delay = 1.4, Damage = 14, Color = color, Projectile = "Rocket", From = d.Root.Position + Vector3.new(0, size(d) * 0.7, 0) })
+		return true
+	end,
+}
+
+-- Tin Robot: its eyes glow, then fire a laser beam down a lane
+M.LaserEyes = {
+	Name = "LASER EYES", Color = C(255, 50, 50), Cooldown = 11, Min = 8, Max = 60,
+	Run = function(api, d, target, dist, color)
+		local dir = dirTo(api, d, target)
+		if not dir then
+			return false
+		end
+		local from = Lib.Ground(api, d.Root.Position)
+		hold(d, dir, 1.7)
+		Lib.Pose(d, "Power", 0.9)
+		telegraph("Line", { Position = from, Direction = dir, Length = 55, Width = 5, Duration = 0.9, Color = color })
+		task.delay(0.9, function()
+			if not api.Alive(d) then
+				return
+			end
+			fx("CreatureBlast", d.Root.Position, { Kind = "Laser", Model = d.Model, Direction = dir, Range = 55, Color = color })
+			for _, p in Lib.PlayersNear(api, d, from, 57) do
+				local pr = api.Root(p)
+				if pr and laneDist(pr.Position, from, dir, 55) < 3.5 then
+					hit(api, d, p, 20)
+					api.Knock(p, dir * 30 + Vector3.new(0, 18, 0))
+				end
+			end
+		end)
+		return true
+	end,
+}
+
+-- Tin Robot: winds itself up and whirls with its clamp hands out
+M.WindupWhirl = {
+	Name = "WIND-UP WHIRL", Color = C(70, 140, 255), Cooldown = 12, Max = 18,
+	Run = function(api, d, target, dist, color)
+		hold(d, nil, 2.8)
+		Lib.Quiet(Lib.Spin, api, d, 1.8, 14, 11, color, 0.4)
+		return true
+	end,
+}
+
+-- Woolly Rhino: a charge that ploughs a trail of slippery ice behind it
+M.SnowPlow = {
+	Name = "SNOW PLOW", Color = ICE, Cooldown = 11, Min = 12, Max = 70,
+	Run = function(api, d, target, dist, color)
+		return rush(api, d, target, {
+			Windup = 1.0, Speed = 66, Width = 12, Damage = 26, Knock = 80, Up = 40, Over = 18, Max = 70, Dizzy = 3, Color = color,
+			Trail = function(pos)
+				Lib.Patch(api, d, pos, 6, 4, 0, color, "Ice", 0.55)
+			end,
+			OnHit = function(p)
+				Lib.Slow(api, p, 2, 0.6, color)
+			end,
+		})
+	end,
+}
+
+-- Woolly Rhino: scoops up snow on its horn and flings three snowballs rolling at you
+M.HornFling = {
+	Name = "HORN FLING", Color = SNOW, Cooldown = 12, Max = 45,
+	Run = function(api, d, target, dist, color)
+		local dir = dirTo(api, d, target)
+		if not dir then
+			return false
+		end
+		hold(d, dir, 1.4)
+		attack(d, "Headbutt")
+		Lib.Quiet(Lib.Rollers, api, d, {
+			Dirs = fanDirs(dir, 3, 20), Length = 45, Width = 7, Speed = 40, Damage = 14, Style = "Snowball", Color = color,
+			OnHit = function(p)
+				Lib.Slow(api, p, 2, 0.6, ICE)
+			end,
+		})
+		return true
+	end,
+}
+
+-- Yeti: hurls a barrage of snowballs at you and round you
+M.SnowballBarrage = {
+	Name = "SNOWBALL BARRAGE", Color = SNOW, Cooldown = 11, Min = 10, Max = 60,
+	Run = function(api, d, target, dist, color)
+		local spots = spotsAround(api, target, 3, 13)
+		if #spots == 0 then
+			return false
+		end
+		hold(d, dirTo(api, d, target), 1.2)
+		attack(d, "Swipe")
+		Lib.Quiet(Lib.Circles, api, d, {
+			Spots = spots, Radius = 6, Delay = 1.3, Damage = 13, Color = color, Projectile = "Snowball", Blast = "CreatureSplat",
+			From = d.Root.Position + Vector3.new(0, size(d) * 0.7, 0),
+			OnHit = function(p)
+				Lib.Slow(api, p, 1.5, 0.6, ICE)
+			end,
+		})
+		return true
+	end,
+}
+
+-- Yeti: a roar so cold it freezes you solid (break out by waiting)
+M.FrostRoar = {
+	Name = "FROST ROAR", Color = ICE, Cooldown = 15, Max = 26,
+	Run = function(api, d, target, dist, color)
+		local dir = dirTo(api, d, target)
+		if not dir then
+			return false
+		end
+		hold(d, dir, 1.3)
+		Lib.Pose(d, "Power", 1.1)
+		d.Model:SetAttribute("RoarAt", now() + 0.6)
+		telegraph("Line", { Position = Lib.Ground(api, d.Root.Position), Direction = dir, Length = 26, Width = 20, Duration = 0.9, Color = color })
+		task.delay(0.9, function()
+			if not api.Alive(d) then
+				return
+			end
+			fx("CreatureBlast", d.Root.Position, { Kind = "Honk", Model = d.Model, Direction = dir, Range = 26, Color = color })
+			cone(api, d, 26, 70, dir, function(p)
+				hit(api, d, p, 10)
+				Lib.Freeze(api, p, 1.3)
+			end)
+		end)
+		return true
+	end,
+}
+
+-- Yeti: slams the snow - lines of ice spikes burst out towards you
+M.IceSpikes = {
+	Name = "ICE SPIKES", Color = ICE, Cooldown = 13, Max = 45,
+	Run = function(api, d, target, dist, color)
+		local dir = dirTo(api, d, target)
+		if not dir then
+			return false
+		end
+		hold(d, dir, 2)
+		d.Model:SetAttribute("StompAt", now())
+		Lib.Quiet(Lib.SpikeLines, api, d, { Dirs = fanDirs(dir, 3, 25), Length = 40, Damage = 18, Style = "Ice", Color = color })
+		return true
+	end,
+}
+
+-- Ember Hog: a tusk-first charge that leaves fire behind it
+M.TuskCharge = {
+	Name = "MOLTEN TUSK CHARGE", Color = FIRE, Cooldown = 11, Min = 12, Max = 65,
+	Run = function(api, d, target, dist, color)
+		return rush(api, d, target, {
+			Windup = 0.9, Speed = 76, Width = 9, Damage = 22, Knock = 70, Up = 35, Over = 16, Max = 65, Dizzy = 2.5, Color = color,
+			Trail = function(pos)
+				Lib.Patch(api, d, pos, 5, 3, 8, FIRE)
+			end,
+		})
+	end,
+}
+
+-- Ember Hog: snorts a cloud of hot ash (blinds)
+M.AshSnort = {
+	Name = "ASH SNORT", Color = ASH, Cooldown = 10, Max = 18,
+	Run = function(api, d, target, dist, color)
+		local blinded = {}
+		Lib.Quiet(Lib.Breath, api, d, target, 18, 35, 1.0, 12, color, function(p)
+			if not blinded[p] then
+				blinded[p] = true
+				Lib.Blind(api, p, 1.6, C(70, 64, 64))
+			end
+		end)
+		return true
+	end,
+}
+
+-- Magma Golem: punches the ground - lava shockwaves roll out and a lava pool is left where it hit
+M.LavaFist = {
+	Name = "LAVA FIST", Color = LAVA, Cooldown = 12, Max = 32,
+	Run = function(api, d, target, dist, color)
+		local dir = dirTo(api, d, target)
+		hold(d, dir, 2.6)
+		Lib.Quiet(Lib.ShockRings, api, d, 2, 32, 16, color)
+		task.delay(1.2, function()
+			if api.Alive(d) then
+				local look = flat(d.Root.CFrame.LookVector)
+				local at = d.Root.Position + (if look.Magnitude > 0.1 then look.Unit else Vector3.zAxis) * (size(d) * 0.45)
+				Lib.Patch(api, d, Lib.Ground(api, at), 7, 5, 10, color, "Lava")
+			end
+		end)
+		return true
+	end,
+}
+
+-- Magma Golem: lobs glowing magma bombs that leave burning pools
+M.MagmaBombs = {
+	Name = "MAGMA BOMBS", Color = LAVA, Cooldown = 13, Min = 12, Max = 65,
+	Run = function(api, d, target, dist, color)
+		local spots = spotsAround(api, target, 2, 13)
+		if #spots == 0 then
+			return false
+		end
+		hold(d, dirTo(api, d, target), 1.2)
+		Lib.Pose(d, "Power", 1.0)
+		Lib.Quiet(Lib.Circles, api, d, {
+			Spots = spots, Radius = 7, Delay = 1.4, Damage = 18, Color = color, Projectile = "Meteor",
+			From = d.Root.Position + Vector3.new(0, size(d) * 0.7, 0),
+			OnBlast = function(s)
+				Lib.Patch(api, d, s, 6, 4, 10, color, "Lava")
+			end,
+		})
+		return true
+	end,
+}
+
+-- Magma Golem: hurt, its rock hardens - shots barely chip it for a few seconds
+M.RockArmor = {
+	Name = "ROCK ARMOR!", Color = C(255, 160, 80), Cooldown = 22,
+	When = function(api, d)
+		return (d.Model:GetAttribute("HurtAt") or 0) > now() - 1.5 and hurtBelow(d, 0.7)
+	end,
+	Run = function(api, d, target, dist, color)
+		hold(d, nil, 1.4)
+		Lib.Pose(d, "Power", 0.9)
+		Lib.Shell(d, 5, 0.7, color)
+		return true
+	end,
+}
+
 -- Who has which moves (themed variants keep their species' moves unless listed as Theme_Species)
 local SETS: { [string]: { Move } } = {
 	Parasaurolophus = { M.HonkBlast },
@@ -1052,6 +1602,17 @@ local SETS: { [string]: { Move } } = {
 	AshbornCarnotaurus = { M.BlazingCharge },
 	Deinosuchus = { M.DeathRoll, M.TailSplash },
 	MireWraith = { M.WispLights, M.FadeStrike },
+	-- v135 biome creatures
+	Glyptodon = { M.RollOut, M.ShellHide, M.ClubThump },
+	Smilodon = { M.Prowl, M.SabrePounce, M.ClawCombo },
+	GummyBear = { M.BellyFlop, M.GumdropToss, M.GummySplit },
+	JellyBat = { M.SonicScreech, M.SugarSwoop },
+	SqueakyToad = { M.BoingHop, M.TongueYank },
+	TinRobot = { M.RocketVolley, M.LaserEyes, M.WindupWhirl },
+	WoollyRhino = { M.SnowPlow, M.HornFling },
+	Yeti = { M.SnowballBarrage, M.FrostRoar, M.IceSpikes },
+	EmberHog = { M.TuskCharge, M.AshSnort },
+	MagmaGolem = { M.LavaFist, M.MagmaBombs, M.RockArmor },
 }
 
 local function setFor(d): { Move }?

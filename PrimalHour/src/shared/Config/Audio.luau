@@ -300,6 +300,9 @@ local Audio = {
 		Gloomstalker = "Raptor", Grottosuchus = "Croc", Tarclaw = "Hisser", Emberfang = "BigRaptor",
 		Pirate_Parasaurolophus = "Penguin", Pirate_Pteranodon = "Parrot", Pirate_Therizinosaurus = "Ape",
 		Pirate_Deinosuchus = "Shark", Pirate_Triceratops = "Turtle", Pirate_Utahraptor = "Raptor",
+		-- v135 biome creatures
+		Glyptodon = "Tank", Smilodon = "Stalker", GummyBear = "Ape", JellyBat = "Wraith", SqueakyToad = "Honker",
+		TinRobot = "Tank", WoollyRhino = "Horned", Yeti = "Ape", EmberHog = "Ram", MagmaGolem = "Ash",
 	},
 
 	-- Each Ultimate's own sound, keyed by the node's Effect (Config.Classes). Layers play together

@@ -136,6 +136,86 @@ local Dinos = {
 		Description = "A mutant raptor that mimics Ranger voices. If someone calls for help in the swamp, it isn't someone.",
 	},
 
+	-- Biome creatures (v135): every biome has one creature of its own for the day and one for the night that
+	-- isn't a dinosaur, with moves no dino has (CreatureMoves). Own box-rig models (tools/creatures/roster
+	-- creature_kit.py). Creature = true: not a dinosaur (Journal / Dino Mode text). AnimStyle borrows a themed
+	-- biome's walk (Candy hop, Toy tick, Ice plod + frosty breath) without the themed recolour.
+	-- Fernwood Jungle
+	Glyptodon = {
+		Danger = "Territorial", Diet = "Herbivore", Health = 520, Payout = 38, Size = 10, Group = "Solo", GroupSize = { 1, 2 },
+		Times = { "Dawn", "Day", "Dusk" }, Biomes = { "Fernwood" }, Creature = true,
+		Speed = { Walk = 5, Run = 17 }, Damage = 26, AttackRange = 9, AttackCooldown = 2.4, Sight = 45, Territory = 30, SedationResist = 2,
+		Form = "Quad", Look = { Primary = C(176, 138, 94), Secondary = C(230, 210, 168), Accent = C(230, 200, 144) },
+		Description = "A giant armoured armadillo. It curls into a ball and bowls you over, then hides in its shell.",
+	},
+	Smilodon = {
+		DisplayName = "Sabre-Tooth", Danger = "Predator", Diet = "Carnivore", Health = 380, Payout = 100, Size = 8, Group = "Solo", GroupSize = { 1, 2 },
+		Times = { "Night" }, Biomes = { "Fernwood" }, Creature = true,
+		Speed = { Walk = 9, Run = 32 }, Damage = 22, AttackRange = 7, AttackCooldown = 1.6, Sight = 100,
+		Form = "Quad", Look = { Primary = C(227, 170, 92), Secondary = C(247, 232, 200), Accent = C(138, 84, 40) },
+		Description = "A sabre-toothed cat. It slips into the ferns, prowls round behind you and pounces.",
+	},
+	-- Candy Land
+	GummyBear = {
+		DisplayName = "Gummy Bear", Danger = "Territorial", Diet = "Omnivore", Health = 650, Payout = 50, Size = 9, Group = "Solo", GroupSize = { 1, 1 },
+		Times = { "Dawn", "Day", "Dusk" }, Biomes = { "TarPits" }, Creature = true, AnimStyle = "Candy",
+		Speed = { Walk = 6, Run = 20 }, Damage = 28, AttackRange = 8, AttackCooldown = 2.2, Sight = 55, Territory = 35,
+		Form = "Quad", Look = { Primary = C(255, 90, 106), Secondary = C(255, 184, 192), Accent = C(200, 48, 60) },
+		Description = "A huge jelly bear. It belly-flops onto you, throws gumdrops, and hurt it enough and it splits into little bears.",
+	},
+	JellyBat = {
+		DisplayName = "Jelly Bat", Danger = "Predator", Diet = "Carnivore", Health = 140, Payout = 60, Size = 6, Group = "Flock", GroupSize = { 2, 3 },
+		Times = { "Night" }, Biomes = { "TarPits" }, Flyer = true, Creature = true, AnimStyle = "Candy",
+		Speed = { Walk = 24, Run = 44 }, Damage = 10, AttackRange = 7, AttackCooldown = 2.6, Sight = 110,
+		Form = "Flyer", Look = { Primary = C(168, 94, 226), Secondary = C(220, 182, 255), Accent = C(255, 138, 216) },
+		Description = "Grape-gummy vampire bats. A screech that leaves you seeing stars, then a swoop that steals your health.",
+	},
+	-- Toy Box
+	SqueakyToad = {
+		DisplayName = "Squeaky Toad", Danger = "Territorial", Diet = "Carnivore", Health = 300, Payout = 40, Size = 7, Group = "Herd", GroupSize = { 2, 3 },
+		Times = { "Dawn", "Day", "Dusk" }, Biomes = { "Redstone" }, Creature = true, AnimStyle = "Toy",
+		Speed = { Walk = 7, Run = 22 }, Damage = 16, AttackRange = 7, AttackCooldown = 2, Sight = 60, Territory = 35,
+		Form = "Quad", Look = { Primary = C(90, 208, 74), Secondary = C(255, 228, 90), Accent = C(255, 210, 58) },
+		Description = "A rubber wind-up toad. BOING! It bounces in from far away and yanks you close with its tongue.",
+	},
+	TinRobot = {
+		DisplayName = "Tin Robot", Danger = "Predator", Diet = "Carnivore", Health = 900, Payout = 120, Size = 10, Group = "Solo", GroupSize = { 1, 1 },
+		Times = { "Night" }, Biomes = { "Redstone" }, Creature = true, AnimStyle = "Toy",
+		Speed = { Walk = 7, Run = 20 }, Damage = 30, AttackRange = 9, AttackCooldown = 2.2, Sight = 110, SedationResist = 3,
+		Form = "Biped", Look = { Primary = C(184, 198, 212), Secondary = C(238, 242, 246), Accent = C(232, 64, 42) },
+		Description = "A wind-up tin robot that comes alive at night. Toy rockets, laser eyes and a whirling spin.",
+	},
+	-- Ice Age
+	WoollyRhino = {
+		DisplayName = "Woolly Rhino", Danger = "Territorial", Diet = "Herbivore", Health = 800, Payout = 55, Size = 12, Group = "Solo", GroupSize = { 1, 2 },
+		Times = { "Dawn", "Day", "Dusk" }, Biomes = { "Mirelight" }, Creature = true, AnimStyle = "Ice",
+		Speed = { Walk = 5, Run = 22 }, Damage = 38, AttackRange = 10, AttackCooldown = 2.6, Sight = 50, Territory = 40, SedationResist = 2,
+		Form = "Quad", Look = { Primary = C(184, 131, 90), Secondary = C(226, 196, 154), Accent = C(244, 236, 216) },
+		Description = "A shaggy Ice Age rhino. It ploughs through the snow leaving icy ground behind and flings snowballs with its horn.",
+	},
+	Yeti = {
+		Danger = "Mutant", Diet = "Omnivore", Health = 1300, Payout = 180, Size = 12, Group = "Solo", GroupSize = { 1, 1 },
+		Times = { "Night" }, Biomes = { "Mirelight" }, Creature = true, AnimStyle = "Ice",
+		Speed = { Walk = 8, Run = 24 }, Damage = 42, AttackRange = 10, AttackCooldown = 2.2, Sight = 100, SedationResist = 4,
+		Form = "Biped", Look = { Primary = C(242, 248, 255), Secondary = C(168, 220, 255), Accent = C(90, 208, 255) },
+		Description = "The snow ape of the Ice Age. Snowball barrages, ice spikes and a roar that freezes you solid.",
+	},
+	-- Magma Fields
+	EmberHog = {
+		DisplayName = "Ember Hog", Danger = "Territorial", Diet = "Omnivore", Health = 450, Payout = 45, Size = 9, Group = "Solo", GroupSize = { 1, 2 },
+		Times = { "Dawn", "Day", "Dusk" }, Biomes = { "Cinder" }, Creature = true, LavaImmune = true,
+		Speed = { Walk = 7, Run = 26 }, Damage = 26, AttackRange = 8, AttackCooldown = 2, Sight = 60, Territory = 40,
+		Form = "Quad", Look = { Primary = C(134, 104, 92), Secondary = C(224, 160, 112), Accent = C(255, 122, 30) },
+		Description = "A volcano pig with a mane of hot bristles. Its tusk charge leaves fire behind, and it snorts blinding ash.",
+	},
+	MagmaGolem = {
+		DisplayName = "Magma Golem", Danger = "Mutant", Diet = "Omnivore", Health = 1600, Payout = 230, Size = 13, Group = "Solo", GroupSize = { 1, 1 },
+		Times = { "Night" }, Biomes = { "Cinder" }, Creature = true, LavaImmune = true,
+		Speed = { Walk = 6, Run = 17 }, Damage = 52, AttackRange = 11, AttackCooldown = 2.6, Sight = 90, SedationResist = 5,
+		Form = "Biped", Look = { Primary = C(114, 102, 110), Secondary = C(168, 112, 76), Accent = C(255, 122, 30) },
+		Description = "A walking heap of hot rock with a lava heart. Fist slams, magma bombs, and rock armour when it's hurt.",
+	},
+
 	-- Deep Mines (v113): only spawn inside the cave maze (DinoService spawnCaveNear), any time of day.
 	Gloomstalker = {
 		Danger = "Predator", Diet = "Carnivore", Health = 220, Payout = 70, Size = 4, Group = "Pack", GroupSize = { 2, 3 },
