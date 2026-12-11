@@ -222,14 +222,14 @@ local STEPS: { Step } = {
 	{
 		Title = "SPEND YOUR CREDITS", Label = "ARMORY",
 		Hint = function()
-			return `Walk to the Armory in the base, or {key("press [T]", "tap MENU (top right)")} anywhere and pick ARMORY or GEAR to buy better weapons.`
+			return `Walk to the ARMORY in the base and {key("press [E]", "tap the button")} at the counter to buy better weapons.`
 		end,
 		Target = armoryTarget,
 	},
 	{
 		Title = "BECOME A DINOSAUR", Label = "GENE LAB",
 		Hint = function()
-			return `Open the Gene Lab ({key("[T]", "MENU")} then GENE LAB): hunt a species for DNA, then play as it!`
+			return `Go upstairs in the Command HQ to the GENE LAB and {key("press [E]", "tap the button")}: hunt a species for DNA, then play as it!`
 		end,
 		Target = geneLabTarget,
 	},

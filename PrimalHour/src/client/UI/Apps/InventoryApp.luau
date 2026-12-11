@@ -215,8 +215,8 @@ local function renderArmor()
 				if here then
 					ShopKit.Invoke("Craft", "Craft", id)
 				else
-					-- v94: crafting moved to the Crafting Station stall; open its screen
-					require(UI.Tablet).Open("Crafting")
+					-- v140: crafting only happens at the Crafting Station stand
+					require(UI.NotifyUI).Toast("Walk to the CRAFTING stand at the Outpost and press E to craft it!", "Info")
 				end
 			end
 		end

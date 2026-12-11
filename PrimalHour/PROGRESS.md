@@ -2144,3 +2144,46 @@ by rebirthing.
   - DataStores are off in Studio, so the MOST REBIRTHS board's live data and saving right after a
     rebirth are untested.
   - Not checked on a phone screen yet.
+
+## v140 - A simple tablet: shops live at their stands
+
+The owner found the 14 tablet tabs too much for kids. Now the tablet only carries your own things, and
+every shop opens only at its own stand.
+
+- **Tablet** (`UI/Tablet.luau`):
+  - Six big picture tiles (icon on top, name underneath, like the HUD's launch column): MAP, ITEMS,
+    SKILLS, QUESTS, PETS, SETTINGS (`Tablet.Pocket`).
+  - "Inventory" shows as ITEMS and "Nursery" as PETS, on the tile and in the header.
+- **Stand mode**: pressing E at a stand opens just that one screen with no tab list (the window is
+  136 narrower, so app screens keep their size), and walking 20+ studs away closes it.
+  - Shops that now open only at their stands:
+    - Armory and Gear: the Outpost and every biome camp.
+    - Crafting, Motor Pool (Garage) and the Supply Store.
+    - Gene Lab and Dino Journal: upstairs in the Command HQ.
+    - The new **Time Machine** (Rebirth).
+  - The Map, Skills and Contracts stands open the tablet on that tab.
+- **HUD**: the GEAR button is gone (Gear is a shop). STORE still opens the Store anywhere, on its
+  own (stand mode).
+- **Time Machine stand** (`Build/Stands.luau` `themes.Rebirth`, placed by `OutpostBuilder` upstairs in
+  the Command HQ next to Training · Skills):
+  - Chrono-blue boards, a blocky clock with a gold rim and a glowing minute hand, two glowing time
+    coils and an hourglass on a gold counter.
+  - No spot light and no lanterns (`NoLight`, `NoLanterns`): Neon only, 0 lights, 95 parts. Built
+    into the live place with `Stands.Build`, so the world did not need a rebuild.
+- Texts follow the change:
+  - The tutorial now says to walk to the ARMORY and to go upstairs to the GENE LAB.
+  - The Inventory's "CRAFT AT STATION" gives a "walk to the CRAFTING stand" tip.
+  - The max-level card and the rebirth toast point to the TIME MACHINE.
+  - The controls card reads "Tablet (map, items, pets...)".
+- **Tested** in a playtest:
+  - The tablet shows the 6 tiles and the HUD has no GEAR.
+  - Pressing E at the Armory counter opened the Armory alone, and walking 26 studs away closed it.
+  - The Time Machine opened the Rebirth screen.
+  - T then T reopened the full tablet on PETS.
+  - The HUD STORE button opened the Store alone.
+  - No script errors.
+- Lighting untouched. Place saved (version 302).
+- **Open points:**
+  - The tiles have not been checked on a phone screen.
+  - Contracts and Map still have stands that open tablet tabs; they could get their own stand-only
+    screens later.

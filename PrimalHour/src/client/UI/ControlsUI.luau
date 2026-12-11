@@ -31,7 +31,7 @@ local ON_FOOT = {
 	{ "F", "Class ultimate" },
 	{ "V", "Swap camera shoulder" },
 	{ "P", "Photo a dino" },
-	{ "T / TAB", "Wrist tablet (shop, skills...)" },
+	{ "T / TAB", "Wrist tablet (map, items, pets, skills...)" },
 	{ "M", "Map" },
 	{ "ALT", "Free / lock the mouse" },
 	{ "C", "Show / hide this card" },
@@ -45,7 +45,7 @@ local ESSENTIAL = {
 	{ "LMB / RMB", "Shoot / aim" },
 	{ "E", "Interact · swap guns / utility" },
 	{ "F", "Ultimate" },
-	{ "T", "Tablet (shop, skills...)" },
+	{ "T", "Tablet (map, items, pets...)" },
 	{ "C", "Hide this card" },
 }
 

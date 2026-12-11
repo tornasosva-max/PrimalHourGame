@@ -1,6 +1,11 @@
 -- Tablet: the Chronos wrist-tablet shell. Every menu is an "app" on it.
 -- Apps register with Tablet.RegisterApp({ Id, Title, Order, Build(container), OnOpen?(), OnClose?() }).
 -- Keys: Tab or T = toggle tablet, M = Map app. Gamepad: D-pad up. B closes.
+--
+-- v140 (kids found 14 tabs too much): the tablet only carries YOUR things (POCKET: map, items, pets,
+-- quests, skills, settings) as big picture tiles. Every shop lives at its own stand in the world:
+-- pressing E at a stand opens just that one screen (stand mode: no tab list), and walking away
+-- closes it. The HUD STORE button may open the Store anywhere.
 
 local ContextActionService = game:GetService("ContextActionService")
 local Players = game:GetService("Players")
@@ -29,6 +34,12 @@ local appOrder: { App } = {}
 local built: { [string]: Frame } = {}
 local buttons: { [string]: TextButton } = {}
 
+-- v140: the apps you carry on the tablet; every other app opens only at its stand.
+local POCKET = { Map = true, Inventory = true, Nursery = true, Quests = true, Skills = true, Settings = true }
+-- short, kid-friendly names on the tiles
+local TILE_NAMES = { Inventory = "ITEMS", Nursery = "PETS" }
+Tablet.Pocket = POCKET
+
 local gui: ScreenGui
 local device: Frame
 local content: Frame
@@ -36,6 +47,10 @@ local appBar: Frame
 local titleLabel: TextLabel
 local currentApp: string? = nil
 local isOpen = false
+local standMode = false -- one app opened at its stand: no tab list
+local standFrom: Instance? = nil -- the stand it was opened at (walking away closes it)
+local lastPocket: string? = nil
+local setStandMode: (boolean) -> () = function() end
 
 -- centred on screen; slides up into place
 local CLOSED_POS = UDim2.new(0.5, 0, 1.5, 0)
@@ -89,6 +104,9 @@ local function showApp(id: string)
 		end
 	end
 	currentApp = id
+	if POCKET[id] then
+		lastPocket = id
+	end
 	if not built[id] then
 		local frame = Instance.new("Frame")
 		frame.Name = id
@@ -104,18 +122,57 @@ local function showApp(id: string)
 	if (Players.LocalPlayer:GetAttribute("TutorialStep") or 99) <= 7 then
 		require(game:GetService("ReplicatedStorage").Shared.Modules.Net).Get("Tutorial"):FireServer("Opened", id)
 	end
-	titleLabel.Text = string.upper(app.Title)
+	titleLabel.Text = TILE_NAMES[id] or string.upper(app.Title)
 	refreshButtons()
 	if app.OnOpen then
 		task.spawn(app.OnOpen)
 	end
 end
 
-function Tablet.Open(appId: string?)
-	local id = appId or currentApp or (appOrder[1] and appOrder[1].Id)
+-- v140: a shop opened at its stand closes when you walk away from the stand
+local watchToken = 0
+local function watchStand(from: Instance)
+	watchToken += 1
+	local mine = watchToken
+	task.spawn(function()
+		while isOpen and standMode and standFrom == from and watchToken == mine do
+			task.wait(0.4)
+			local char = Players.LocalPlayer.Character
+			local hrp = char and char:FindFirstChild("HumanoidRootPart") :: BasePart?
+			local at: Vector3? = nil
+			if from:IsA("Model") then
+				at = from:GetPivot().Position
+			elseif from:IsA("BasePart") then
+				at = from.Position
+			end
+			if hrp and at and (hrp.Position - at).Magnitude > 20 and isOpen and standMode and standFrom == from and watchToken == mine then
+				Tablet.Close()
+				return
+			end
+		end
+	end)
+end
+
+-- appId nil = the tablet (your last pocket app). An app that isn't in your pocket opens alone (stand
+-- mode, no tab list); `from` is the stand it was opened at.
+function Tablet.Open(appId: string?, from: Instance?)
+	local id = appId or lastPocket
 	if not id then
+		for _, app in appOrder do
+			if POCKET[app.Id] then
+				id = app.Id
+				break
+			end
+		end
+	end
+	if not id or not apps[id] then
 		return
 	end
+	local stand = not POCKET[id]
+	if stand ~= standMode then
+		setStandMode(stand)
+	end
+	standFrom = if stand then from else nil
 	if not isOpen then
 		isOpen = true
 		gui.Enabled = true
@@ -127,6 +184,9 @@ function Tablet.Open(appId: string?)
 		TweenService:Create(backdrop, TweenInfo.new(0.3), { BackgroundTransparency = 0.45 }):Play()
 	end
 	showApp(id)
+	if stand and from then
+		watchStand(from)
+	end
 end
 
 function Tablet.Close()
@@ -134,6 +194,7 @@ function Tablet.Close()
 		return
 	end
 	isOpen = false
+	standFrom = nil
 	State.Set("TabletOpen", false)
 	State.SetMouseFree("Tablet", false)
 	if currentApp and apps[currentApp] and apps[currentApp].OnClose then
@@ -204,39 +265,40 @@ function Tablet._rebuildBar()
 	for _, app in appOrder do
 		local show = isShown(app)
 		table.insert(key, if show then "1" else "0")
-		if show then
+		if show and POCKET[app.Id] then
 			table.insert(list, app)
 		end
 	end
 	shownKey = table.concat(key)
-	-- v94: chunky cartoon buttons, a painted icon + the name, one colour per app
-	-- v95: smaller rows so the whole list fits with room for the ferns underneath
-	local rowH = math.clamp(math.floor(470 / math.max(#list, 1)) - 5, 28, 34)
+	-- v140: only your own apps, as big picture tiles (icon on top, name underneath) like the HUD's
+	-- launch column; the list ends above the fern in the bottom corner.
+	local n = math.max(#list, 1)
+	local tileH = math.clamp(math.floor((460 - 8 * (n - 1)) / n), 40, 78)
 	for i, app in list do
 		local b, set = Cartoon.Button({
 			Parent = appBar,
 			Name = app.Id,
-			Text = string.upper(app.Title),
+			Text = TILE_NAMES[app.Id] or string.upper(app.Title),
 			Icon = if Icons.HasUI(app.Id) then app.Id else nil,
 			Color = Cartoon.Colors[app.Id],
 			LayoutOrder = i,
-			Size = UDim2.new(1, -10, 0, rowH),
-			IconSize = rowH + 6,
-			TextSize = 12,
+			Size = UDim2.new(1, -10, 0, tileH),
+			Vertical = true,
+			IconSize = math.floor(tileH * 0.6),
+			TextSize = 15,
+			Corner = 12,
 		})
-		if not Icons.HasUI(app.Id) then
+		local medal = b:FindFirstChild("Medallion")
+		if not Icons.HasUI(app.Id) and medal then
 			-- apps without a cartoon icon fall back to the skill sheet
 			local icon = Instance.new("ImageLabel")
 			icon.BackgroundTransparency = 1
-			icon.AnchorPoint = Vector2.new(0, 0.5)
-			icon.Position = UDim2.new(0, 8, 0.5, 0)
-			icon.Size = UDim2.fromOffset(rowH - 12, rowH - 12)
-			icon.Parent = b
+			icon.AnchorPoint = Vector2.new(0.5, 0.5)
+			icon.Position = UDim2.fromScale(0.5, 0.48)
+			icon.Size = UDim2.fromScale(0.7, 0.7)
+			icon.ZIndex = 3
+			icon.Parent = medal
 			Icons.SkillImage(icon, APP_ICONS[app.Id] or "Ultimate")
-			local l = b:FindFirstChild("Label") :: TextLabel
-			l.AnchorPoint = Vector2.zero -- (Cartoon.Button centres it vertically; this puts it back in the row)
-			l.Position = UDim2.fromOffset(rowH + 2, 0)
-			l.Size = UDim2.new(1, -rowH - 8, 1, 0)
 		end
 		b.Activated:Connect(function()
 			showApp(app.Id)
@@ -279,11 +341,15 @@ function Tablet.Init()
 	constraint.Parent = device
 	local aspect = Instance.new("UIScale")
 	aspect.Parent = device
+	-- v140: stand mode drops the tab column, so the device is 136 narrower (the app screen keeps
+	-- exactly the same size, so no app has to lay itself out twice)
+	local FULL_W, STAND_W = 980, 844
+	local width = FULL_W
 	-- Fill most of the screen: scales UP on big monitors (bigger, readable text) and down on
 	-- phones, always centred.
 	local function rescale()
 		local vp = workspace.CurrentCamera.ViewportSize
-		aspect.Scale = math.clamp(math.min((vp.X - 40) / 980, (vp.Y - 70) / 600), 0.45, 1.55)
+		aspect.Scale = math.clamp(math.min((vp.X - 40) / width, (vp.Y - 70) / 600), 0.45, 1.55)
 	end
 	rescale()
 	workspace.CurrentCamera:GetPropertyChangedSignal("ViewportSize"):Connect(rescale)
@@ -368,7 +434,7 @@ function Tablet.Init()
 	appBar.ZIndex = 3
 	appBar.Parent = device
 	local layout = Instance.new("UIListLayout")
-	layout.Padding = UDim.new(0, 5)
+	layout.Padding = UDim.new(0, 8)
 	layout.SortOrder = Enum.SortOrder.LayoutOrder
 	layout.Parent = appBar
 	local barPad = Instance.new("UIPadding")
@@ -383,19 +449,46 @@ function Tablet.Init()
 		{ UDim2.new(1, -16, 1, -16), 180 },
 		{ UDim2.new(0, 150, 1, -16), 270 },
 	}
+	local leftCorners = {}
 	for i, c in corners do
 		local anchor = ({ Vector2.new(0, 0), Vector2.new(1, 0), Vector2.new(1, 1), Vector2.new(0, 1) })[i]
-		img("BoneCorner", Pre.BoneCorner, { AnchorPoint = anchor, Position = c[1], Size = UDim2.fromOffset(52, 52), Rotation = c[2], ZIndex = 8 })
+		local bone = img("BoneCorner", Pre.BoneCorner, { AnchorPoint = anchor, Position = c[1], Size = UDim2.fromOffset(52, 52), Rotation = c[2], ZIndex = 8 })
+		if i == 1 or i == 4 then
+			table.insert(leftCorners, bone)
+		end
 	end
 	img("FernLeft", Pre.FernBig, { AnchorPoint = Vector2.new(0, 1), Position = UDim2.new(0, -26, 1, 22), Size = UDim2.fromOffset(150, 150), ZIndex = 9 })
 	img("FernRight", Pre.FernBig, { AnchorPoint = Vector2.new(1, 1), Position = UDim2.new(1, 30, 1, 26), Size = UDim2.fromOffset(130, 130), Rotation = 8, ZIndex = 9 })
 	-- a few small fossils and leaves around the outside edges
-	Cartoon.Decorate(device, {
+	local decor = Cartoon.Decorate(device, {
 		{ "Leaf", 1, 1, -150, 14, 44, -30 },
 		{ "Ammonite", 0, 0, 14, 118, 40, 0 },
 		{ "Footprint", 1, 0, -14, 160, 34, 20 },
 		{ "Bone", 0, 1, 190, 14, 50, 12 },
 	}, 9)
+	local ammonite: GuiObject? = nil
+	for _, d in decor:GetChildren() do
+		if d:IsA("GuiObject") and d.Position.X.Scale == 0 and d.Position.Y.Offset == 118 then
+			ammonite = d
+		end
+	end
+
+	setStandMode = function(on: boolean)
+		standMode = on
+		width = if on then STAND_W else FULL_W
+		device.Size = UDim2.fromOffset(width, 600)
+		constraint.MaxSize = Vector2.new(width, 600)
+		content.Position = UDim2.fromOffset(if on then 24 else 160, 62)
+		content.Size = UDim2.new(1, if on then -48 else -184, 1, -86)
+		appBar.Visible = not on
+		for _, bone in leftCorners do
+			bone.Position = UDim2.new(0, if on then 14 else 150, bone.Position.Y.Scale, bone.Position.Y.Offset)
+		end
+		if ammonite then
+			ammonite.Visible = not on -- it sits where the screen's edge is in stand mode
+		end
+		rescale()
+	end
 	Tablet._rebuildBar()
 
 	require(script.Parent.Parent.Controllers.Actions).Bind("PH_Tablet", function(_, inputState)
@@ -406,7 +499,8 @@ function Tablet.Init()
 	end, true, Enum.KeyCode.Tab, Enum.KeyCode.T, Enum.KeyCode.DPadUp)
 	ContextActionService:SetTitle("PH_Tablet", "Tablet")
 	ContextActionService:SetPosition("PH_Tablet", UDim2.new(1, -95, 0, 70))
-	-- Outpost terminals open their app (Armory, Gear, Garage, Skills, Gene Lab, Store, Codes).
+	-- Outpost stands and camp terminals open their app (Armory, Gear, Garage, Skills, Gene Lab, Store,
+	-- Codes, Time Machine...). v140: shops open alone (stand mode) and close when you walk away.
 	game:GetService("ProximityPromptService").PromptTriggered:Connect(function(prompt)
 		local node = prompt.Parent
 		while node and node ~= workspace do
@@ -416,7 +510,7 @@ function Tablet.Init()
 					app = "Store" -- codes live at the bottom of the Store app
 				end
 				if apps[app] then
-					Tablet.Open(app)
+					Tablet.Open(app, node)
 				else
 					require(script.Parent.NotifyUI).Toast("This terminal comes online soon.", "Info")
 				end

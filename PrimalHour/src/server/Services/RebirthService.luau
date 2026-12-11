@@ -515,7 +515,7 @@ function RebirthService.Rebirth(player: Player): (boolean, string)
 			player:LoadCharacter()
 			task.delay(4, function()
 				if player.Parent == Players then
-					RewardService.Toast(player, `REBIRTH {r.Count}! +{tokens} Rebirth Tokens. Spend them in the REBIRTH app on your tablet.`, "Reward")
+					RewardService.Toast(player, `REBIRTH {r.Count}! +{tokens} Rebirth Tokens. Spend them at the TIME MACHINE in the Command HQ.`, "Reward")
 				end
 			end)
 		end

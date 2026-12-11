@@ -512,7 +512,7 @@ local function onMyLevelUp(data)
 	local maxed = level >= Levels.Max
 	local footer
 	if maxed then
-		footer = "You can REBIRTH now: open the REBIRTH app on your Tablet for Rebirth Tokens and +25% XP and Credits for good."
+		footer = "You can REBIRTH now: visit the TIME MACHINE upstairs in the Command HQ for Rebirth Tokens and +25% XP and Credits for good."
 	elseif #items == 0 and not biome then
 		local at, what = LevelUI.NextUnlock(level)
 		footer = if at then `NEXT UNLOCK: LEVEL {at}  ·  {what}` else nil

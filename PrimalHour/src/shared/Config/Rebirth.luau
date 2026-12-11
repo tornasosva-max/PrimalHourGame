@@ -3,7 +3,8 @@
 -- you can ONLY get by rebirthing (never sold for Credits or Robux, never dropped).
 -- PROGRESSION_PLAN.md section 12 has the whole design.
 --
--- Server: RebirthService. Client: the REBIRTH tablet app (UI.Apps.RebirthApp).
+-- Server: RebirthService. Client: the REBIRTH app (UI.Apps.RebirthApp), opened at the TIME MACHINE stand
+-- upstairs in the Command HQ (v140).
 -- The items themselves live with their kind (Config.Weapons, Config.Mining pickaxes, Config.Fishing
 -- rods, Config.Loot armour) with Rebirth = true; this file has the shop list and the rules.
 -- (Config.Levels requires Mining and Fishing, so this file only requires them inside functions.)
@@ -11,7 +12,7 @@
 local Rebirth = {}
 
 Rebirth.MinLevel = 40 -- the Explorer Level you can rebirth at
-Rebirth.ShowLevel = 30 -- the REBIRTH app shows on the tablet from this level (and always after a rebirth)
+Rebirth.ShowLevel = 30 -- (v139 tablet tab; since v140 the app lives at the TIME MACHINE stand for everyone)
 Rebirth.HoldSeconds = 3 -- hold the button this long, so nobody rebirths by mis-tap
 
 -- the colours of everything Rebirth (the "time-cyan" rarity, above Mythic)

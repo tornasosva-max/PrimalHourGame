@@ -1115,6 +1115,7 @@ local function commandHQ(parent: Instance, terminals: Instance): Vector3
 	standAt(terminals, F, "Journal", "DINO JOURNAL", -18, y2f, hd - T, Vector3.new(0, 0, -1))
 	standAt(terminals, F, "Skills", "TRAINING · SKILLS", 18, y2f, hd - T, Vector3.new(0, 0, -1))
 	standAt(terminals, F, "GeneLab", "GENE LAB", hw - T, y2f, 0, Vector3.new(-1, 0, 0))
+	standAt(terminals, F, "Rebirth", "TIME MACHINE", 40, y2f, hd - T, Vector3.new(0, 0, -1)) -- v140: rebirths
 	for _, bx in { -30, 30 } do
 		local c = F * CFrame.new(bx, y2f, -12)
 		blk(m, Vector3.new(10, 0.5, 3), c * CFrame.new(0, 2.2, 0), CREAM, { name = "LabBench" })

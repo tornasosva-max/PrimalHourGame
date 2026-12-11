@@ -3,7 +3,8 @@
 --    It opens the confirm screen: exactly what you KEEP, LOSE and GET, then hold 3 seconds.
 --  * Right: the Rebirth shop. 13 items you can only get by rebirthing, bought with Rebirth Tokens.
 --    They grow stronger as you level up (Config.Rebirth.PowerAt / Pick / Rod / Armor).
--- On the tablet from Level 30 (Rebirth.ShowLevel), and always after your first rebirth.
+-- v140: opens only at the TIME MACHINE stand upstairs in the Command HQ (Build/Stands themes.Rebirth),
+-- not from the tablet.
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")

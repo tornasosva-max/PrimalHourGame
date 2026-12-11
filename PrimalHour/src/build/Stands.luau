@@ -175,7 +175,7 @@ local function shell(parent: Instance, app: string, F: CFrame, label: string, op
 	-- back wall: dark stone plinth, then wide plank boards
 	part(m, "BackWall", F * CFrame.new(0, 1.3, 4.7), Vector3.new(15, 2, 0.9), STONE_DARK, PLASTIC)
 	for k = 0, 3 do
-		part(m, "BackWall", F * CFrame.new(0, 2.3 + (k + 0.5) * 2.1, 4.7), Vector3.new(15, 2.1, 0.8), if k % 2 == 0 then o.Wall or PLANK else PLANK_DARK, PLASTIC)
+		part(m, "BackWall", F * CFrame.new(0, 2.3 + (k + 0.5) * 2.1, 4.7), Vector3.new(15, 2.1, 0.8), if k % 2 == 0 then o.Wall or PLANK else o.Wall2 or PLANK_DARK, PLASTIC)
 	end
 	for _, s in { -1, 1 } do
 		part(m, "Post", F * CFrame.new(s * 7.4, 5.7, 4.4), Vector3.new(1.4, 11.4, 1.4), BEAM, PLASTIC)
@@ -186,11 +186,15 @@ local function shell(parent: Instance, app: string, F: CFrame, label: string, op
 	deco(m, "SignFrame", F * CFrame.new(0, 11.6, 2.85), Vector3.new(14.4, 2.4, 0.3), accent, PLASTIC)
 	local board = deco(m, "Label", F * CFrame.new(0, 11.6, 2.62), Vector3.new(13.6, 1.8, 0.2), SIGN_WOOD, Enum.Material.SmoothPlastic)
 	cartoonText(board, label, CREAM)
-	spot(header, Enum.NormalId.Bottom, 14, 1.3, WARM, 100) -- hidden in the beam: lights the counter
-	-- two lanterns hanging under the header
-	for _, s in { -1, 1 } do
-		deco(m, "Chain", F * CFrame.new(s * 5.6, 10.2, 3.4), Vector3.new(0.2, 0.8, 0.2), IRON, PLASTIC)
-		lantern(m, F * CFrame.new(s * 5.6, 8.2, 3.4), 0.65, WARM)
+	if not o.NoLight then
+		spot(header, Enum.NormalId.Bottom, 14, 1.3, WARM, 100) -- hidden in the beam: lights the counter
+	end
+	-- two lanterns hanging under the header (the Time Machine's coils take their place)
+	if not o.NoLanterns then
+		for _, s in { -1, 1 } do
+			deco(m, "Chain", F * CFrame.new(s * 5.6, 10.2, 3.4), Vector3.new(0.2, 0.8, 0.2), IRON, PLASTIC)
+			lantern(m, F * CFrame.new(s * 5.6, 8.2, 3.4), 0.65, WARM)
+		end
 	end
 	-- counter: plank front with two dark panels and an accent kick strip, studded top
 	local counter = part(m, "Counter", F * CFrame.new(0, 1.8, -2.9), Vector3.new(10, 3.6, 2.2), o.Counter or PLANK_DARK, PLASTIC)
@@ -216,7 +220,7 @@ local function shell(parent: Instance, app: string, F: CFrame, label: string, op
 		prompt.ObjectText = label
 		CollectionService:AddTag(m, "Trader")
 	else
-		prompt.ActionText = if app == "Crafting" then "Craft" else "Browse"
+		prompt.ActionText = if app == "Crafting" then "Craft" elseif app == "Rebirth" then "Open" else "Browse"
 		prompt.ObjectText = label
 		m:SetAttribute("App", app)
 		CollectionService:AddTag(m, "Terminal")
@@ -588,7 +592,70 @@ themes.Crafting = function(m: Model, F: CFrame)
 	deco(m, "FossilKnob", F * CFrame.new(-6.4, 3.8, -4.0), Vector3.new(0.9, 0.7, 0.7), BONE, Enum.Material.Limestone, { Shape = Enum.PartType.Ball })
 end
 
+-- v140 Time Machine (the Rebirth app): a big blocky clock on a chrono-blue wall between two glowing
+-- time coils, an hourglass on the counter. Neon only, no lights (the stand skips its spot light too).
+themes.Rebirth = function(m: Model, F: CFrame)
+	local CYAN = Color3.fromRGB(70, 235, 255)
+	local GOLD = Color3.fromRGB(255, 205, 80)
+	local NAVY = Color3.fromRGB(28, 36, 70)
+	local FACE = Color3.fromRGB(242, 236, 220)
+	-- the clock: rows of blocks make a round gold rim and a cream face
+	local C = F * CFrame.new(0, 6.5, 4.15)
+	local R, r, cell = 3.3, 2.75, 0.55
+	local rows = math.floor(R / cell)
+	for i = -rows, rows do
+		local y = i * cell
+		local outer = math.sqrt(math.max(R * R - y * y, 0))
+		local inner = math.sqrt(math.max(r * r - y * y, 0))
+		outer = math.floor(outer / cell + 0.5) * cell
+		inner = math.floor(inner / cell + 0.5) * cell
+		if outer > 0 then
+			if inner > 0 then
+				deco(m, "ClockFace", C * CFrame.new(0, y, -0.05), Vector3.new(inner * 2, cell, 0.3), FACE, PLASTIC)
+				for _, s in { -1, 1 } do
+					deco(m, "ClockRim", C * CFrame.new(s * (inner + outer) / 2, y, -0.1), Vector3.new(outer - inner, cell, 0.5), GOLD, PLASTIC)
+				end
+			else
+				deco(m, "ClockRim", C * CFrame.new(0, y, -0.1), Vector3.new(outer * 2, cell, 0.5), GOLD, PLASTIC)
+			end
+		end
+	end
+	-- hour marks, hands (the minute hand glows) and the pin
+	for k = 0, 11 do
+		local big = k % 3 == 0
+		deco(m, "ClockTick", C * CFrame.Angles(0, 0, -k * math.pi / 6) * CFrame.new(0, 2.25, -0.25), Vector3.new(if big then 0.4 else 0.25, if big then 0.7 else 0.4, 0.1), if big then NAVY else Color3.fromRGB(120, 120, 140), Enum.Material.SmoothPlastic)
+	end
+	deco(m, "HourHand", C * CFrame.Angles(0, 0, math.rad(60)) * CFrame.new(0, 0.75, -0.32), Vector3.new(0.4, 1.5, 0.1), NAVY, Enum.Material.SmoothPlastic)
+	deco(m, "MinuteHand", C * CFrame.Angles(0, 0, math.rad(-10)) * CFrame.new(0, 1.05, -0.36), Vector3.new(0.3, 2.1, 0.1), CYAN, Enum.Material.Neon)
+	deco(m, "ClockPin", C * CFrame.new(0, 0, -0.4), Vector3.new(0.55, 0.55, 0.15), GOLD, Enum.Material.SmoothPlastic)
+	-- two time coils: dark base, see-through tube with a glowing core, gold bands, cap
+	for _, s in { -1, 1 } do
+		local B = F * CFrame.new(s * 5.4, 0, 2.9)
+		part(m, "CoilBase", B * CFrame.new(0, 0.8, 0), Vector3.new(2.6, 1.6, 2.6), NAVY, PLASTIC)
+		deco(m, "CoilGlass", B * CFrame.new(0, 4.6, 0), Vector3.new(2, 6, 2), Color3.fromRGB(170, 225, 240), Enum.Material.Glass, { Transparency = 0.8 })
+		deco(m, "CoilCore", B * CFrame.new(0, 4.6, 0), Vector3.new(0.9, 5.8, 0.9), CYAN, Enum.Material.Neon)
+		for _, y in { 2.4, 4.6, 6.8 } do
+			deco(m, "CoilBand", B * CFrame.new(0, y, 0), Vector3.new(2.3, 0.35, 2.3), GOLD, PLASTIC)
+		end
+		part(m, "CoilCap", B * CFrame.new(0, 7.9, 0), Vector3.new(2.6, 0.8, 2.6), NAVY, PLASTIC)
+		deco(m, "CoilTip", B * CFrame.new(0, 8.6, 0), Vector3.new(0.8, 0.6, 0.8), CYAN, Enum.Material.Neon)
+	end
+	-- an hourglass on the counter
+	local H = F * CFrame.new(2.8, 3.9, -2.9)
+	for _, y in { 0.1, 1.9 } do
+		deco(m, "HourglassPlate", H * CFrame.new(0, y, 0), Vector3.new(1.3, 0.2, 1.3), GOLD, Enum.Material.SmoothPlastic)
+	end
+	for _, q in { { 1, 1 }, { 1, -1 }, { -1, 1 }, { -1, -1 } } do
+		deco(m, "HourglassPost", H * CFrame.new(q[1] * 0.5, 1, q[2] * 0.5), Vector3.new(0.14, 1.7, 0.14), GOLD, Enum.Material.SmoothPlastic)
+	end
+	deco(m, "HourglassGlass", H * CFrame.new(0, 0.6, 0), Vector3.new(0.8, 0.8, 0.8), Color3.fromRGB(200, 235, 245), Enum.Material.Glass, { Transparency = 0.5 })
+	deco(m, "HourglassGlass", H * CFrame.new(0, 1.4, 0), Vector3.new(0.8, 0.8, 0.8), Color3.fromRGB(200, 235, 245), Enum.Material.Glass, { Transparency = 0.5 })
+	deco(m, "HourglassSand", H * CFrame.new(0, 0.45, 0), Vector3.new(0.6, 0.4, 0.6), Color3.fromRGB(240, 200, 110), Enum.Material.SmoothPlastic)
+	deco(m, "HourglassSand", H * CFrame.new(0, 1.25, 0), Vector3.new(0.4, 0.25, 0.4), Color3.fromRGB(240, 200, 110), Enum.Material.SmoothPlastic)
+end
+
 local ACCENTS = {
+	Rebirth = Color3.fromRGB(70, 235, 255),
 	Crafting = Color3.fromRGB(130, 140, 255),
 	GeneLab = Color3.fromRGB(90, 255, 160),
 	Map = Color3.fromRGB(90, 200, 255),
@@ -643,6 +710,14 @@ function Stands.Build(parent: Instance, app: string, origin: Vector3, facing: Ve
 	if app == "Trader" or app == "Journal" or app == "Crafting" then
 		opts.Top = WOOD
 		opts.Counter = Color3.fromRGB(86, 66, 46)
+	elseif app == "Rebirth" then
+		-- chrono-blue boards and counter, no spot light, no lanterns (mobile: no new lights)
+		opts.Wall = Color3.fromRGB(58, 76, 150)
+		opts.Wall2 = Color3.fromRGB(44, 56, 112)
+		opts.Counter = Color3.fromRGB(40, 50, 96)
+		opts.Top = Color3.fromRGB(255, 205, 80)
+		opts.NoLight = true
+		opts.NoLanterns = true
 	end
 	local m = shell(parent, app, F, label, opts)
 	local theme = themes[app]

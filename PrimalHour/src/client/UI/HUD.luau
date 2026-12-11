@@ -1125,7 +1125,7 @@ end
 local LAUNCH = {
 	{ App = "Map", Label = "MAP", Key = "M", Icon = "ScanRadius" },
 	{ App = "Skills", Label = "SKILLS", Key = "T", Icon = "XPGain" },
-	{ App = "Gear", Label = "GEAR", Key = "T", Icon = "GadgetCooldown" },
+	-- (v140: GEAR is a shop now, so it only opens at the Gear stands)
 	{ App = "Inventory", Label = "ITEMS", Key = "I", Icon = "DamageReduction" },
 	{ App = "Quests", Label = "QUESTS", Key = "T", Icon = "CaptureCredits", Dot = "StreakClaimable" },
 	{ App = "Nursery", Label = "PETS", Key = "T", Icon = "PetDamage", Dot = "NurseryDot" },
