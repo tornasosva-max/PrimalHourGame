@@ -17,6 +17,7 @@ local RewardService = require(Services.RewardService)
 local DayNightService = require(Services.DayNightService)
 
 local QuestService = {}
+QuestService.NightSurvived = require(Shared.Modules.Signal).new() -- (player) v138 (Journey)
 
 local DAY = 86400
 
@@ -88,9 +89,11 @@ function QuestService.Record(player: Player, kind: string, info: { [string]: any
 	ensureFresh(data)
 	local amount = info.Amount or 1
 	local changed = false
+	-- v138: Daily Contracts open at Explorer Level 2 (Config.Levels.Features)
+	local contractsOpen = (data.Explorer and data.Explorer.Level or 1) >= (require(Shared.Config.Levels).Features.Contracts or 1)
 	for _, c in data.Contracts.List do
 		local def = Quests.DailyPool[c.Pool]
-		if def and not c.Done and matches(def, kind, info) then
+		if contractsOpen and def and not c.Done and matches(def, kind, info) then
 			-- "3 different dinos" photo contracts count each species once
 			if def.Type == "Photo" and not def.Species and info.Species then
 				c.Seen = c.Seen or {}
@@ -247,6 +250,7 @@ local function claim(player: Player, index: any)
 		end
 		w.Claimed = true
 		RewardService.Grant(player, Quests.Weekly.Reward, "Weekly", { TimeOfDay = false, Text = "EXPEDITION COMPLETE" })
+		require(Services.LevelService).AddXP(player, require(Shared.Config.Levels).XP.Weekly, "Weekly", { Raw = true })
 		DataService.Replicate(player, "Weekly")
 		return result(true, "Expedition reward claimed!")
 	end
@@ -263,6 +267,7 @@ local function claim(player: Player, index: any)
 	c.Claimed = true
 	local def = Quests.DailyPool[c.Pool]
 	RewardService.Grant(player, def.Reward, "Contract", { TimeOfDay = false, Text = "CONTRACT PAID" })
+	require(Services.LevelService).AddXP(player, require(Shared.Config.Levels).XP.Contract, "Contract", { Raw = true })
 	DataService.Replicate(player, "Contracts")
 	return result(true, "Contract paid.")
 end
@@ -362,6 +367,9 @@ function QuestService.Init()
 					data.Stats.NightsSurvived += 1
 					QuestService.Record(p, "SurviveNight")
 					RewardService.Toast(p, `NIGHT SURVIVED ({data.Stats.NightsSurvived} total)`, "Reward")
+					-- v138: Explorer XP, and the Journey's "survive a night" steps
+					require(Services.LevelService).AddXP(p, require(Shared.Config.Levels).XP.NightSurvived, "Night", { Raw = true })
+					QuestService.NightSurvived:Fire(p)
 				end
 			end
 			table.clear(nightRoster)

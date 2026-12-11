@@ -69,6 +69,8 @@ local function advance(player: Player, finished: string)
 	local step = data.Tutorial
 	-- (no banner text: TutorialUI shows its own "STEP COMPLETE")
 	RewardService.Grant(player, { Credits = REWARDS[step] }, "Tutorial", { TimeOfDay = false })
+	-- v138: every step is worth Explorer XP too (the whole tutorial lands you on Level 2)
+	require(Services.LevelService).AddXP(player, if step + 1 == DONE then 400 else 120, "Tutorial", { Raw = true })
 	setStep(player, step + 1)
 	Net.Get("Tutorial"):FireClient(player, "StepDone", step)
 	local nextStep = STEPS[step + 1]

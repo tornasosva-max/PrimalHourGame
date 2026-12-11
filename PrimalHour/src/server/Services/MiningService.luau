@@ -501,6 +501,10 @@ actions.Buy = function(player: Player, data, pickId)
 		DataService.Replicate(player, "Mining")
 		return result(true, `{pick.Name} equipped.`)
 	end
+	local open, why = require(Services.LevelService).Check(player, pickId) -- v138 level gates
+	if not open then
+		return result(false, why or "Locked.")
+	end
 	if pick.Buy > 0 and not DataService.SpendCurrency(player, "Credits", pick.Buy, "Pickaxe:" .. pickId) then
 		return result(false, "Not enough Credits.")
 	end
@@ -522,6 +526,10 @@ actions.Craft = function(player: Player, data, pickId)
 	local m = miningData(data)
 	if m.Pickaxes[pickId] then
 		return result(false, "You already have it.")
+	end
+	local open, why = require(Services.LevelService).Check(player, pickId) -- v138 level gates
+	if not open then
+		return result(false, why or "Locked.")
 	end
 	local ok, msg = pay(player, data, pick.Cost, "Pickaxe:" .. pickId)
 	if not ok then
@@ -554,6 +562,10 @@ actions.Forge = function(player: Player, data, wid)
 	end
 	if data.Weapons[wid] then
 		return result(false, "You already own it.")
+	end
+	local open, why = require(Services.LevelService).Check(player, wid) -- v138 level gates
+	if not open then
+		return result(false, why or "Locked.")
 	end
 	local ok, msg = pay(player, data, cost, "Forge:" .. wid)
 	if not ok then

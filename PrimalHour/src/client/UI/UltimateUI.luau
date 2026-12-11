@@ -322,11 +322,22 @@ end
 local function onLevelUp(position: Vector3, data)
 	local mine = data.Player == player
 	if mine then
-		playLayers({ fxLayer("LevelUp"), fxLayer("LevelUpFanfare") }, nil)
+		-- v138: class levels are CLASS RANKS now (the big LEVEL UP belongs to the Explorer Level, LevelUI);
+		-- if an Explorer card is up, this waits for it
 		local level = tonumber(data.Level) or 0
-		slamTitle("LEVEL UP!", `LEVEL {level}`, `{string.upper(tostring(data.Class or "Ranger"))}: +1 SKILL POINT! SPEND IT IN THE SKILLS APP`, GOLD, 2.6)
-		flash(GOLD, 0.35)
-		fovPunch(8)
+		local className = string.upper(tostring(data.Class or "Ranger"))
+		local function show()
+			playLayers({ fxLayer("LevelUp") }, nil)
+			slamTitle("CLASS RANK UP!", `{className} RANK {level}`, "+1 SKILL POINT! SPEND IT IN THE SKILLS APP", Color3.fromRGB(120, 200, 255), 2.2)
+			flash(Color3.fromRGB(120, 200, 255), 0.22)
+			fovPunch(5)
+		end
+		local ok = pcall(function()
+			require(UI.LevelUI).After(show)
+		end)
+		if not ok then
+			show()
+		end
 	else
 		playLayers({ fxLayer("LevelUp") }, position)
 	end

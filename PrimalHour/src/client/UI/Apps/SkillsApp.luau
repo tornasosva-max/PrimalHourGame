@@ -144,17 +144,24 @@ local function showClassDetail(classId: string)
 	end
 	detailText("BRANCHES: " .. table.concat(branches, " · "), 230, 11, Theme.TextDim, nil, 32)
 	if owned then
-		detailText(`LEVEL {owned.Level}  ·  {owned.Points} POINT(S)`, 270, 12, Color3.fromRGB(110, 220, 140))
+		detailText(`CLASS RANK {owned.Level}  ·  {owned.Points} POINT(S)`, 270, 12, Color3.fromRGB(110, 220, 140))
 		local active = data.Active == classId
 		actionButton(if active then "ACTIVE CLASS" else "SWITCH TO THIS CLASS", not active, function()
 			ShopKit.Invoke("ClassAction" :: any, "SetActive", classId)
 		end)
 	else
 		local price = `{fmt(def.Cost)} CR` .. (if def.FossilCost then ` + {def.FossilCost} SHARDS` else "")
-		detailText("Not owned yet.", 270, 12, Theme.TextDim)
-		actionButton("UNLOCK  " .. price, true, function()
-			ShopKit.Invoke("ClassAction" :: any, "BuyClass", classId)
-		end)
+		local lockedAt = ShopKit.LockedUntil(classId) -- v138 Explorer Level gates
+		if lockedAt then
+			ShopKit.LockVeil(emblem, lockedAt, 3)
+			detailText(`Opens at Explorer Level {lockedAt}. Then: {price}.`, 270, 12, Color3.fromRGB(255, 205, 70), nil, 34)
+			actionButton(`UNLOCKS AT LEVEL {lockedAt}`, false, function() end)
+		else
+			detailText("Not owned yet.", 270, 12, Theme.TextDim)
+			actionButton("UNLOCK  " .. price, true, function()
+				ShopKit.Invoke("ClassAction" :: any, "BuyClass", classId)
+			end)
+		end
 	end
 end
 

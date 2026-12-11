@@ -158,6 +158,11 @@ local function onKilled(target: Model, killer: Player?, info)
 				RewardService.Grant(player, { Credits = credits }, "Apex", { Text = if bossId then `NIGHT BOSS SLAIN: {name}` else `APEX SLAIN: {def.DisplayName}` })
 				if bossId then
 					RewardService.Grant(player, { FossilShards = target:GetAttribute("BossShards") or 10 }, "Boss", { TimeOfDay = false, Exact = true, Text = "BOSS TROPHY" })
+					-- v138: bonus Explorer XP for helping, and a Magma boss opens The Fracture
+					pcall(function()
+						local nb = require(Shared.Config.NightBosses).List[bossId]
+						require(Services.LevelService).BossBeaten(player, bossId, if nb then nb.Biome else d.Biome)
+					end)
 					task.delay(1.5, function()
 						pcall(function()
 							require(Services.LootService).BossReward(player, bossId, name)

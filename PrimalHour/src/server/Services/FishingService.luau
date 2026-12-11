@@ -335,6 +335,10 @@ actions.Buy = function(player: Player, data, rodId)
 	if f.Rods[rodId] then
 		return result(false, "You already have it.")
 	end
+	local open, why = require(Services.LevelService).Check(player, rodId) -- v138 level gates
+	if not open then
+		return result(false, why or "Locked.")
+	end
 	if not DataService.SpendCurrency(player, "Credits", rod.Buy, "Rod:" .. rodId) then
 		return result(false, "Not enough Credits.")
 	end
@@ -356,6 +360,10 @@ actions.Craft = function(player: Player, data, rodId)
 	local f = fishingData(data)
 	if f.Rods[rodId] then
 		return result(false, "You already have it.")
+	end
+	local open, why = require(Services.LevelService).Check(player, rodId) -- v138 level gates
+	if not open then
+		return result(false, why or "Locked.")
 	end
 	data.Materials = data.Materials or {}
 	local lacking = {}

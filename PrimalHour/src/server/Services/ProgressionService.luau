@@ -32,6 +32,15 @@ function ProgressionService.AddXP(player: Player, amount: number, reason: string
 		end
 	end
 	amount = math.floor(amount * mult + 0.5)
+	-- v138: the same XP also goes to your Explorer Level (LevelService; already multiplied here)
+	if amount > 0 then
+		local ok, err = pcall(function()
+			require(Services.LevelService).AddXP(player, amount, reason, { Already = true })
+		end)
+		if not ok then
+			warn("[ProgressionService] Explorer XP:", err)
+		end
+	end
 	local classId = data.Classes.Active
 	local entry = data.Classes.Owned[classId]
 	if not entry then

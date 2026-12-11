@@ -236,6 +236,11 @@ local function buyEgg(player: Player, species: any)
 	if not data or not egg then
 		return result(false, "Unknown egg.")
 	end
+	-- v138: the Dino Nursery opens at Explorer Level 5 (Config.Levels.Features)
+	local open, why = require(Services.LevelService).CheckFeature(player, "Nursery", "The Dino Nursery")
+	if not open then
+		return result(false, why or "Locked.")
+	end
 	if not freeNest(data.Nursery) then
 		return result(false, "Both nests are busy. Hatch an egg first!")
 	end

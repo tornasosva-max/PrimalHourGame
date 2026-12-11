@@ -206,7 +206,11 @@ local function drawPicks()
 				line, can = "Craft: " .. l, c
 			end
 			small(r, line, 12, { Position = UDim2.fromOffset(88, 84), Size = UDim2.new(1, -270, 0, 36), ZIndex = 3, TextColor3 = if can then Color3.fromRGB(170, 240, 160) else Color3.fromRGB(255, 170, 150) })
-			if pick.Buy then
+			local lockedAt = ShopKit.LockedUntil(id) -- v138 Explorer Level gates
+			if lockedAt then
+				ShopKit.LockVeil(medal, lockedAt, 4)
+				actionButton(r, `LEVEL {lockedAt}`, GREY, false)
+			elseif pick.Buy then
 				actionButton(r, `BUY  {pick.Buy} CR`, GOLD, can, function()
 					call("Buy", id)
 				end)
@@ -262,9 +266,15 @@ local function drawForge()
 			actionButton(r, "OWNED", GREEN, false)
 		else
 			small(r, "Forge: " .. line, 12, { Position = UDim2.fromOffset(92, 70), Size = UDim2.new(1, -280, 0, 52), ZIndex = 3, TextColor3 = if can then Color3.fromRGB(170, 240, 160) else Color3.fromRGB(255, 170, 150) })
-			actionButton(r, "FORGE", PURPLE, can, function()
-				call("Forge", wid)
-			end)
+			local lockedAt = ShopKit.LockedUntil(wid) -- v138 Explorer Level gates
+			if lockedAt then
+				ShopKit.LockVeil(medal, lockedAt, 4)
+				actionButton(r, `LEVEL {lockedAt}`, GREY, false)
+			else
+				actionButton(r, "FORGE", PURPLE, can, function()
+					call("Forge", wid)
+				end)
+			end
 		end
 	end
 end

@@ -36,7 +36,27 @@ local pinIcons: { [Instance]: Frame } = {}
 local teammateIcons: { [Player]: Frame } = {}
 local landmarkIcons: { [string]: { Frame: Frame, Def: any } } = {}
 local caveIcons: { [string]: any } = {}
+local lockIcons: { [string]: Frame } = {} -- v138: [biome] = lock badge on biomes you haven't opened
 local heartbeat: RBXScriptConnection?
+
+local Levels = require(Shared.Config.Levels)
+
+-- v138: is this biome open for me (Explorer Level / kept from before / The Fracture)?
+local function biomeOpen(biome: string): boolean
+	if biome == "Outpost" or biome == "Fernwood" then
+		return true
+	end
+	for b in string.gmatch(Players.LocalPlayer:GetAttribute("OpenBiomes") or "", "[^,]+") do
+		if b == biome then
+			return true
+		end
+	end
+	return Players.LocalPlayer:GetAttribute("OpenBiomes") == nil -- (not loaded yet: no locks)
+end
+
+local function lockText(biome: string): string
+	return if biome == "Fracture" then "MAGMA BOSS" else `LV {Levels.Biomes[biome] or "?"}`
+end
 
 local function worldToMap(x: number, z: number): UDim2
 	return UDim2.fromScale((x + HALF) / (2 * HALF), (z + HALF) / (2 * HALF))
@@ -219,6 +239,36 @@ local function buildIcons(canvas: Frame)
 		landmarkIcons[def.Id] = { Frame = f, Def = def }
 	end
 
+	-- v138 a lock badge in the middle of every biome you haven't opened yet
+	for biome in Levels.Biomes do
+		local b = BiomesConfig.List[biome]
+		if b and biome ~= "Outpost" and biome ~= "Fernwood" then
+			local color = Levels.BiomeColors[biome] or Theme.Accent
+			local badge = Instance.new("Frame")
+			badge.Name = "Lock_" .. biome
+			badge.AnchorPoint = Vector2.new(0.5, 0.5)
+			badge.Position = worldToMap(b.Center.X, b.Center.Y)
+			badge.Size = UDim2.fromOffset(34, 34)
+			badge.BackgroundColor3 = Color3.fromRGB(24, 20, 16)
+			badge.BackgroundTransparency = 0.15
+			badge.ZIndex = 16
+			badge.Parent = iconLayer
+			UIKit.Corner(badge, 17)
+			UIKit.Stroke(badge, color, 2, 0)
+			local lock = Instance.new("ImageLabel")
+			lock.BackgroundTransparency = 1
+			lock.AnchorPoint = Vector2.new(0.5, 0.5)
+			lock.Position = UDim2.fromScale(0.5, 0.5)
+			lock.Size = UDim2.fromOffset(24, 24)
+			lock.ZIndex = 17
+			require(Shared.Config.Icons).UIImage(lock, "Lock")
+			lock.Parent = badge
+			local tag = UIKit.Label({ Text = lockText(biome), FontFace = Theme.Display, TextSize = 12, TextColor3 = color, TextXAlignment = Enum.TextXAlignment.Center, AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 1, 2), Size = UDim2.fromOffset(90, 14), ZIndex = 17, Parent = badge })
+			tag.TextStrokeTransparency = 0.2
+			lockIcons[biome] = badge
+		end
+	end
+
 	-- You: arrow made of a rotated square + nose
 	playerArrow = Instance.new("Frame")
 	playerArrow.AnchorPoint = Vector2.new(0.5, 0.5)
@@ -255,7 +305,16 @@ local function updateCaveIcons()
 	end
 end
 
+local function updateLockIcons()
+	for biome, badge in lockIcons do
+		local b = BiomesConfig.List[biome]
+		-- (The Fracture stays a secret until you've seen it or opened it)
+		badge.Visible = not biomeOpen(biome) and not (b.Secret and not isRevealed(b.Center.X, b.Center.Y))
+	end
+end
+
 local function updateLegend()
+	updateLockIcons()
 	for _, child in legend:GetChildren() do
 		if child:IsA("Frame") then
 			child:Destroy()
@@ -279,7 +338,13 @@ local function updateLegend()
 		swatch.Position = UDim2.fromOffset(0, 4)
 		swatch.Parent = row
 		UIKit.Corner(swatch, 3)
-		UIKit.Label({ Text = if known then `{b.DisplayName}  T{b.Tier}` else "UNKNOWN REGION", TextSize = 13, TextColor3 = if known then Theme.Text else Theme.TextDim, Position = UDim2.fromOffset(22, 0), Size = UDim2.new(1, -22, 1, 0), Parent = row })
+		-- v138: locked biomes say what opens them
+		local open = biomeOpen(name)
+		local text = if known then b.DisplayName else "UNKNOWN REGION"
+		if not open then
+			text ..= `  ·  LOCKED ({lockText(name)})`
+		end
+		UIKit.Label({ Text = text, TextSize = 13, TextColor3 = if not open then Color3.fromRGB(255, 190, 90) elseif known then Theme.Text else Theme.TextDim, Position = UDim2.fromOffset(22, 0), Size = UDim2.new(1, -22, 1, 0), Parent = row })
 	end
 	local lm, logs = 0, 0
 	for _ in ClientData.Get("Landmarks") or {} do
@@ -429,6 +494,11 @@ function MapApp.Build(container: Frame)
 			updateCaveIcons()
 		elseif (key == "Landmarks" or key == "FieldLogs") and fog then
 			updateLandmarkIcons()
+			updateLegend()
+		end
+	end)
+	Players.LocalPlayer:GetAttributeChangedSignal("OpenBiomes"):Connect(function()
+		if fog then
 			updateLegend()
 		end
 	end)

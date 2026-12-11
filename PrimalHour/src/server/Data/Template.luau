@@ -91,6 +91,24 @@ return {
 
 	Tutorial = 0, -- first-session guide step (0 = not started, 6 = done; TutorialService)
 
+	-- v138 Explorer Level (Config.Levels, LevelService): one level for the whole account
+	Explorer = {
+		Level = 1,
+		XP = 0, -- towards the next level
+		Total = 0, -- all Explorer XP earned on this run
+		Unlocked = {}, -- [biome] = true: open whatever your level (visited before v138, The Fracture)
+		Migrated = false, -- the one-time v138 catch-up for players who already played
+	},
+	-- v138 Journey (Config.Journey, JourneyService): what to do next, after the tutorial
+	Journey = { Chapter = 1, Step = 1, Progress = 0 },
+	-- v138 Rebirths (Config.Rebirth, RebirthService)
+	Rebirth = {
+		Count = 0,
+		Tokens = 0,
+		Items = {}, -- [rebirthItemId] = true
+		Paid = { Credits = 0, Amber = 0, FossilShards = 0 }, -- bought with Robux and not spent yet (kept on rebirth)
+	},
+
 	-- Purchase ids already granted (idempotent ProcessReceipt, Phase 10). Capped list.
 	GrantedReceipts = {},
 

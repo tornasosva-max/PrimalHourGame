@@ -104,6 +104,30 @@ local BY_BIOME = {
 	Cinder = "Basalt",
 }
 
+-- v138: an invisible marker at every gateway arch (ReplicatedStorage.GateSpots). Each player's client puts
+-- a glowing barrier on the arches into biomes they haven't opened yet (BiomeLockController).
+-- CFrame: road level under the arch, LookVector = into the biome. Attributes Biome (this side), Other.
+local spotFolder: Folder? = nil
+local function addSpot(pos: Vector3, inward: Vector2, biome: string, other: string)
+	if not spotFolder then
+		return
+	end
+	local o = pos + Vector3.new(inward.X, 0, inward.Y) * 6
+	local p = Instance.new("Part")
+	p.Name = "GateSpot"
+	p.Anchored = true
+	p.CanCollide = false
+	p.CanQuery = false
+	p.CanTouch = false
+	p.Transparency = 1
+	p.Size = Vector3.new(WIDTH + 10, 1, 1)
+	p.CFrame = CFrame.lookAt(o, o + Vector3.new(inward.X, 0, inward.Y))
+	p:SetAttribute("Biome", biome)
+	p:SetAttribute("Other", other)
+	p.Parent = spotFolder
+end
+Bridges.AddSpot = addSpot
+
 local function buildOne(kit, br, index: number): number
 	local style = STYLES[BY_BIOME[br.Style] or "Wood"]
 	local model = Instance.new("Model")
@@ -245,6 +269,8 @@ local function buildOne(kit, br, index: number): number
 	if br.Kind == "Border" then
 		Gateways.Build(kit, model, a, -dir, br.A.Biome, br.B.Biome, index * 7 + 1)
 		Gateways.Build(kit, model, b, dir, br.B.Biome, br.A.Biome, index * 7 + 2)
+		addSpot(a, -dir, br.A.Biome, br.B.Biome)
+		addSpot(b, dir, br.B.Biome, br.A.Biome)
 	end
 	return kit.Count - before
 end
@@ -259,6 +285,13 @@ function Bridges.Build(): { [string]: any }
 	end
 	local folder = Instance.new("Folder")
 	folder.Name = "Bridges"
+	local oldSpots = ReplicatedStorage:FindFirstChild("GateSpots")
+	if oldSpots then
+		oldSpots:Destroy()
+	end
+	spotFolder = Instance.new("Folder")
+	spotFolder.Name = "GateSpots"
+	spotFolder.Parent = ReplicatedStorage
 	local kit = VoxelKit.new(folder, 7)
 	local net = Network.Get()
 	local report = { bridges = 0, parts = 0 }
@@ -268,6 +301,29 @@ function Bridges.Build(): { [string]: any }
 	end
 	folder.Parent = land
 	return report
+end
+
+-- v138: (re)make only ReplicatedStorage.GateSpots, without rebuilding the bridges.
+--   require(game.ServerStorage.Build.Voxel.Bridges).BuildSpots()
+function Bridges.BuildSpots(): number
+	local oldSpots = ReplicatedStorage:FindFirstChild("GateSpots")
+	if oldSpots then
+		oldSpots:Destroy()
+	end
+	spotFolder = Instance.new("Folder")
+	spotFolder.Name = "GateSpots"
+	spotFolder.Parent = ReplicatedStorage
+	local n = 0
+	for _, br in Network.Get().Bridges do
+		if br.Kind == "Border" then
+			local a, b = br.A.Pos, br.B.Pos
+			local dir = (Vector2.new(b.X, b.Z) - Vector2.new(a.X, a.Z)).Unit
+			addSpot(a, -dir, br.A.Biome, br.B.Biome)
+			addSpot(b, dir, br.B.Biome, br.A.Biome)
+			n += 2
+		end
+	end
+	return n
 end
 
 return Bridges

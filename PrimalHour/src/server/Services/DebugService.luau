@@ -211,6 +211,15 @@ local commands: { [string]: (Player, any) -> () } = {
 		end
 		require(ServerScriptService.Server.Services.LootService).AddMaterials(player, gains, "Debug")
 	end,
+	GiveRod = function(player, rodId)
+		-- v138: own a fishing rod (no id = the Reed Rod)
+		local data = DataService.GetData(player)
+		local id = if type(rodId) == "string" then rodId else "ReedRod"
+		if data and require(Shared.Config.Fishing).Rods[id] then
+			data.Fishing.Rods[id] = true
+			DataService.Replicate(player, "Fishing")
+		end
+	end,
 	GivePickaxe = function(player, pickId)
 		-- v113: own + equip a pickaxe (no id = the best one)
 		require(ServerScriptService.Server.Services.MiningService).GivePickaxe(player, if type(pickId) == "string" then pickId else "VoidPick")
@@ -510,6 +519,60 @@ local commands: { [string]: (Player, any) -> () } = {
 		local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
 		if root then
 			EffectsService.ShakeAt((root :: BasePart).Position + Vector3.new(20, 0, 0), 0.9, 80)
+		end
+	end,
+	-- v138 Explorer Level
+	ExplorerXP = function(player, amount)
+		require(script.Parent.LevelService).AddXP(player, tonumber(amount) or 1000, "Debug", { Raw = true })
+	end,
+	ExplorerLevel = function(player, level)
+		require(script.Parent.LevelService).SetLevel(player, tonumber(level) or 1, true)
+	end,
+	-- back to a brand-new Level 1 account (no kept biomes, no catch-up)
+	ExplorerReset = function(player)
+		local data = DataService.GetData(player)
+		if data then
+			data.Explorer = { Level = 1, XP = 0, Total = 0, Unlocked = {}, Migrated = true }
+			local LevelService = require(script.Parent.LevelService)
+			LevelService.Mirror(player, data)
+			DataService.Replicate(player, "Explorer")
+		end
+	end,
+	-- redo the one-time catch-up for this save (what an existing player gets on their first v138 join)
+	ExplorerMigrate = function(player)
+		local data = DataService.GetData(player)
+		if data then
+			data.Explorer = { Level = 1, XP = 0, Total = 0, Unlocked = {}, Migrated = false }
+			local LevelService = require(script.Parent.LevelService)
+			LevelService.Migrate(player, data)
+			LevelService.Mirror(player, data)
+			DataService.Replicate(player, "Explorer")
+		end
+	end,
+	ExplorerInfo = function(player)
+		local data = DataService.GetData(player)
+		if data then
+			player:SetAttribute("DebugExplorer", game:GetService("HttpService"):JSONEncode(data.Explorer))
+		end
+	end,
+	-- v138 Journey: "JourneySet 2:3" jumps to chapter 2 step 3 ("JourneySet 1" = the start)
+	JourneySet = function(player, arg)
+		local data = DataService.GetData(player)
+		if data then
+			local c, s = string.match(tostring(arg or "1"), "^(%d+):?(%d*)$")
+			data.Journey = { Chapter = tonumber(c) or 1, Step = tonumber(s) or 1, Progress = 0 }
+			require(script.Parent.JourneyService).Check(player)
+			player:SetAttribute("Journey", `{data.Journey.Chapter}:{data.Journey.Step}:0`)
+		end
+	end,
+	-- count one of the current goal's kind (Kill, Mine, Fish, ...) as if it happened
+	JourneyTick = function(player, arg)
+		local data = DataService.GetData(player)
+		local def = data and require(game.ReplicatedStorage.Shared.Config.Journey).Step(data.Journey.Chapter, data.Journey.Step)
+		if def then
+			require(script.Parent.JourneyService).Progress(player, def.Kind, tonumber(arg) or 1, {
+				Biome = def.Biome, Species = def.Species, Night = def.Night, Cave = def.Cave, Zone = def.Zone,
+			})
 		end
 	end,
 }

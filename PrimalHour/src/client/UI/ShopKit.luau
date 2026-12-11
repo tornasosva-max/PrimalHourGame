@@ -3,10 +3,13 @@
 --  * Invoke(): calls the Shop/Vehicle remote function, shows the result, and hands
 --    "not enough currency" results to ShopKit.OnMissing (the smart top-up, Phase 10)
 
+local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
 local Shared = ReplicatedStorage.Shared
+local Levels = require(Shared.Config.Levels)
+local Icons = require(Shared.Config.Icons)
 local Items = require(Shared.Modules.Items)
 local ItemModels = require(Shared.Modules.ItemModels)
 local Net = require(Shared.Modules.Net)
@@ -86,7 +89,61 @@ local function hoverLift(card: GuiObject, stroke: UIStroke, baseAlpha: number)
 end
 ShopKit.HoverLift = hoverLift
 
+-- v138: the Explorer Level an id opens at, if the local player isn't there yet (else nil).
+function ShopKit.LockedUntil(id: string?): number?
+	local gate = Levels.GateFor(id)
+	local mine = Players.LocalPlayer:GetAttribute("ExplorerLevel") or 1
+	return if gate > mine then gate else nil
+end
+
+-- A dark veil with a lock and "LEVEL n" over a picture (shop cards, rods, pickaxes, classes).
+function ShopKit.LockVeil(parent: GuiObject, level: number, zIndex: number?): Frame
+	local z = zIndex or 4
+	local veil = Instance.new("Frame")
+	veil.Name = "LevelLock"
+	veil.BackgroundColor3 = Color3.fromRGB(10, 10, 14)
+	veil.BackgroundTransparency = 0.3
+	veil.BorderSizePixel = 0
+	veil.Size = UDim2.fromScale(1, 1)
+	veil.ZIndex = z
+	veil.Parent = parent
+	UIKit.Corner(veil, 8)
+	local lock = Instance.new("ImageLabel")
+	lock.BackgroundTransparency = 1
+	lock.AnchorPoint = Vector2.new(0.5, 0.5)
+	lock.Position = UDim2.fromScale(0.5, 0.4)
+	lock.Size = UDim2.fromScale(0.34, 0.34)
+	lock.ScaleType = Enum.ScaleType.Fit
+	lock.ZIndex = z + 1
+	Icons.UIImage(lock, "Lock")
+	lock.Parent = veil
+	local ratio = Instance.new("UIAspectRatioConstraint")
+	ratio.Parent = lock
+	local label = UIKit.Label({
+		Text = `LEVEL {level}`,
+		FontFace = Theme.Display,
+		TextSize = 18,
+		TextColor3 = Color3.fromRGB(255, 205, 70),
+		TextXAlignment = Enum.TextXAlignment.Center,
+		AnchorPoint = Vector2.new(0.5, 0),
+		Position = UDim2.new(0.5, 0, 0.6, 0),
+		Size = UDim2.new(1, -8, 0, 22),
+		ZIndex = z + 1,
+		Parent = veil,
+	})
+	label.TextStrokeTransparency = 0.2
+	return veil
+end
+
 function ShopKit.Card(parent: Instance, o: CardOptions): Frame
+	-- v138: gear above your Explorer Level shows the level it opens at (Config.Levels.Gates)
+	local lockedAt = if o.Owned then nil else ShopKit.LockedUntil(o.Id)
+	if lockedAt then
+		o = table.clone(o)
+		o.ButtonEnabled = false
+		o.ButtonText = `UNLOCKS AT LEVEL {lockedAt}`
+		o.OnClick = nil
+	end
 	local rarityColor = Items.RarityColors[o.Rarity or "Common"] or Theme.TextDim
 	local card = Instance.new("TextButton")
 	card.Name = o.Id
@@ -127,6 +184,9 @@ function ShopKit.Card(parent: Instance, o: CardOptions): Frame
 	if o.Owned then
 		local owned = UIKit.Label({ Text = "✓ OWNED", FontFace = Theme.Mono, TextSize = 10, TextColor3 = Color3.fromRGB(150, 255, 170), TextXAlignment = Enum.TextXAlignment.Right, AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -8, 0, 6), Size = UDim2.fromOffset(80, 16), ZIndex = 3, Parent = art })
 		owned.TextStrokeTransparency = 0.4
+	end
+	if lockedAt then
+		ShopKit.LockVeil(art, lockedAt, 4)
 	end
 
 	UIKit.Label({ Text = o.Title, TextSize = 16, FontFace = Theme.Display, TextColor3 = rarityColor:Lerp(Color3.new(1, 1, 1), 0.25), TextTruncate = Enum.TextTruncate.AtEnd, Position = UDim2.new(0, 10, 1, -88), Size = UDim2.new(1, -20, 0, 20), Parent = card })

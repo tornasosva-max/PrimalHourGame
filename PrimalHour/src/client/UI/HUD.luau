@@ -1,5 +1,6 @@
 -- HUD: the "Chronos wrist-tablet" field HUD.
---  bottom-left  vitals: heart-rate ring (health), stamina arc, armor pips, class + level ring
+--  bottom-left  vitals: heart-rate ring (health), stamina arc, armor pips, class + rank ring,
+--               Explorer Level chip with its XP bar (v138)
 --  bottom-right weapon card: name, ammo, tier stars, ultimate charge (F)
 --  bottom-center 5-slot hex quick bar (expands on scroll / number keys, then fades)
 --  top-center  compass strip (under the phase dial): N/E/S/W, landmarks, drops, teammates, pinged dinos
@@ -19,6 +20,7 @@ local Shared = ReplicatedStorage.Shared
 local GameConfig = require(Shared.Config.Game)
 local Landmarks = require(Shared.Config.Landmarks)
 local Classes = require(Shared.Config.Classes)
+local Levels = require(Shared.Config.Levels)
 local Net = require(Shared.Modules.Net)
 
 local UI = script.Parent
@@ -181,8 +183,109 @@ local function buildVitals()
 	vitals.levelRing = segmentRing(ringHolder, 18, 20, -90, 360, Vector2.new(3, 5))
 	vitals.level = UIKit.Label({ Text = "1", FontFace = Theme.Mono, TextSize = 15, TextXAlignment = Enum.TextXAlignment.Center, Size = UDim2.fromScale(1, 1), Parent = ringHolder })
 	vitals.className = UIKit.Label({ Text = "RANGER", FontFace = Theme.Mono, TextSize = 12, Position = UDim2.fromOffset(54, 9), Size = UDim2.fromOffset(56, 16), TextScaled = true, Parent = badge })
-	vitals.xp = UIKit.Label({ Text = "0 XP", FontFace = Theme.MonoRegular, TextSize = 10, TextColor3 = Theme.TextDim, Position = UDim2.fromOffset(54, 28), Size = UDim2.fromOffset(56, 14), Parent = badge })
+	vitals.xp = UIKit.Label({ Text = "CLASS RANK", FontFace = Theme.MonoRegular, TextSize = 10, TextColor3 = Theme.TextDim, Position = UDim2.fromOffset(54, 28), Size = UDim2.fromOffset(56, 14), Parent = badge })
+
+	-- v138 Explorer Level chip (LevelService): the account's level, above the class badge
+	local gold = Color3.fromRGB(255, 205, 70)
+	local chip = UIKit.Panel({ Name = "Explorer", Position = UDim2.fromOffset(130, 6), Size = UDim2.fromOffset(112, 54), Parent = frame })
+	UIKit.Stroke(chip, gold, 1.5, 0.2)
+	vitals.explorerCaption = UIKit.Label({ Text = "EXPLORER", FontFace = Theme.Mono, TextSize = 10, TextColor3 = gold, Position = UDim2.fromOffset(8, 5), Size = UDim2.fromOffset(96, 12), Parent = chip })
+	vitals.explorerLevel = UIKit.Label({ Text = "LV 1", FontFace = Theme.Mono, TextSize = 20, Position = UDim2.fromOffset(8, 17), Size = UDim2.fromOffset(96, 22), Parent = chip })
+	local track = Instance.new("Frame")
+	track.BackgroundColor3 = Color3.fromRGB(40, 34, 22)
+	track.BorderSizePixel = 0
+	track.Position = UDim2.fromOffset(8, 42)
+	track.Size = UDim2.fromOffset(96, 6)
+	track.Parent = chip
+	UIKit.Corner(track, 3)
+	local fill = Instance.new("Frame")
+	fill.BackgroundColor3 = gold
+	fill.BorderSizePixel = 0
+	fill.Size = UDim2.fromScale(0, 1)
+	fill.Parent = track
+	UIKit.Corner(fill, 3)
+	vitals.explorerFill = fill
+	vitals.explorerChip = chip
 	vitals.frame = frame
+end
+
+-- "+120 XP" floating up beside the Explorer chip (gains close together add up in one pop)
+local xpPop = { label = nil :: TextLabel?, amount = 0, until_ = 0 }
+local function popXP(amount: number)
+	if amount <= 0 or not vitals.explorerChip then
+		return
+	end
+	local now = os.clock()
+	local l = xpPop.label
+	if l and l.Parent and now < xpPop.until_ then
+		xpPop.amount += amount
+	else
+		if l then
+			l:Destroy()
+		end
+		xpPop.amount = amount
+		l = UIKit.Label({
+			Text = "",
+			FontFace = Theme.Display,
+			TextSize = 18,
+			TextColor3 = Color3.fromRGB(255, 220, 110),
+			TextStrokeTransparency = 0.2,
+			Position = UDim2.fromOffset(118, 4),
+			Size = UDim2.fromOffset(120, 22),
+			Parent = vitals.explorerChip,
+		})
+		xpPop.label = l
+	end
+	local label = l :: TextLabel
+	label.Text = `+{xpPop.amount} XP`
+	label.Position = UDim2.fromOffset(118, 14)
+	label.TextTransparency = 0
+	label.TextStrokeTransparency = 0.2
+	xpPop.until_ = now + 1.6
+	TweenService:Create(label, TweenInfo.new(0.25, Enum.EasingStyle.Back), { Position = UDim2.fromOffset(118, 4) }):Play()
+	task.delay(1.6, function()
+		if xpPop.label == label and os.clock() >= xpPop.until_ - 0.05 then
+			TweenService:Create(label, TweenInfo.new(0.4), { TextTransparency = 1, TextStrokeTransparency = 1, Position = UDim2.fromOffset(118, -8) }):Play()
+			task.delay(0.45, function()
+				if xpPop.label == label then
+					label:Destroy()
+					xpPop.label = nil
+				end
+			end)
+		end
+	end)
+end
+
+local lastExplorerTotal: number? = nil
+local explorerDirty = false
+local function updateExplorer()
+	explorerDirty = false
+	local level = player:GetAttribute("ExplorerLevel")
+	if type(level) ~= "number" then
+		return
+	end
+	local xp = player:GetAttribute("ExplorerXP") or 0
+	local need = player:GetAttribute("ExplorerNeed") or 0
+	vitals.explorerLevel.Text = `LV {level}`
+	if need > 0 then
+		vitals.explorerFill.Size = UDim2.fromScale(math.clamp(xp / need, 0, 1), 1)
+		vitals.explorerCaption.Text = "EXPLORER"
+	else
+		vitals.explorerFill.Size = UDim2.fromScale(1, 1)
+		vitals.explorerCaption.Text = "MAX LEVEL"
+	end
+	local total = Levels.TotalTo(level) + xp
+	if lastExplorerTotal and total > lastExplorerTotal and level < Levels.Max then
+		popXP(total - lastExplorerTotal)
+	end
+	lastExplorerTotal = total
+end
+-- the level and XP attributes change together: update once, after both
+local function explorerChanged()
+	if not explorerDirty then
+		explorerDirty = true
+		task.defer(updateExplorer)
+	end
 end
 
 local beatTime = 0
@@ -222,7 +325,7 @@ local function updateClass()
 	local need = Classes.Progression.XPForLevel(entry.Level)
 	vitals.className.Text = string.upper(def.Name)
 	vitals.level.Text = tostring(entry.Level)
-	vitals.xp.Text = `{entry.XP}/{need} XP`
+	vitals.xp.Text = `RANK {entry.Level}` -- v138: class levels are Class Ranks (the account has the Explorer Level)
 	vitals.levelRing(math.clamp(entry.XP / need, 0, 1), Theme.Accent)
 end
 
@@ -1405,6 +1508,10 @@ function HUD.Init()
 		end
 	end)
 	updateClass()
+	for _, attr in { "ExplorerLevel", "ExplorerXP", "ExplorerNeed" } do
+		player:GetAttributeChangedSignal(attr):Connect(explorerChanged)
+	end
+	updateExplorer()
 
 	State.Changed:Connect(function(key)
 		if key == "Hotbar" or key == "ActiveSlot" or key == "BarPage" then

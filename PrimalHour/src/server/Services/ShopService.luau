@@ -59,6 +59,12 @@ local function hasBlueprint(player: Player, data, weaponId: string): boolean
 	return false
 end
 
+-- v138: gear opens with your Explorer Level (Config.Levels.Gates); prices stay the same
+local function levelOpen(player: Player, id: string): (boolean, string)
+	local ok, why = require(Services.LevelService).Check(player, id)
+	return ok, why or ""
+end
+
 local function pay(player: Player, data, costs: { [string]: number }, reason: string)
 	local missing = missingFor(data, costs)
 	if missing then
@@ -76,6 +82,10 @@ actions.BuyWeapon = function(player, data, id)
 	end
 	if data.Weapons[id] then
 		return result(false, "Already owned.")
+	end
+	local open, why = levelOpen(player, id)
+	if not open then
+		return result(false, why)
 	end
 	if def.Blueprint and not hasBlueprint(player, data, id) then
 		return result(false, "Requires a blueprint from a Field Log.")
@@ -119,6 +129,10 @@ actions.BuyGadget = function(player, data, id)
 	end
 	if data.Gadgets[id] then
 		return result(false, "Already owned.")
+	end
+	local open, why = levelOpen(player, id)
+	if not open then
+		return result(false, why)
 	end
 	local costs = { Credits = def.Cost }
 	local ok, missing = pay(player, data, costs, "Gadget:" .. id)

@@ -1989,3 +1989,81 @@ Owner feedback:
 - **Open points:**
   - Move timings and damage were checked by script; nobody has played them by hand yet.
   - Footstep volumes may need tuning by ear.
+
+## v138 - Explorer Level 1-40, biome locks, level gates and the Journey
+
+Fixes "I don't know what to do": one level for the whole account opens the biomes one by one, and a
+Journey tracker always shows the next goal. Design: `PROGRESSION_PLAN.md` (owner picked max level 40
+and every recommended answer). Rebirths come next (v139).
+
+- **Explorer Level** (`Config/Levels.luau`, `Services/LevelService.luau`):
+  - One level for the account, 1 to 40. `Levels.XPToNext` is a table (not a formula) so each unlock can
+    be tuned: Shipwreck Bay ~10 min, Candy Land ~30 min, Toy Box ~1 h, Ice Age ~2 h, Magma ~3.5 h,
+    Level 40 ~18 h (692,100 XP in total).
+  - XP from everything (`Levels.XP`): kills and captures (the same XP they give the class), ore x4,
+    fish by rarity, fossils / amber / eggs, landmarks / field logs / caves, cave Elders, supply drops,
+    survived nights, night bosses (1,500-3,000 by biome tier), contracts, the weekly, revives, Journey
+    steps and the tutorial (120 per step, 400 for the last: the tutorial ends at Level 2). Night x1.75 /
+    Blood Moon x2 apply; `LevelService.Modifiers` is the hook for more (rebirth bonus, v139).
+  - Class levels are called **Class Rank** now (HUD, Skills app, Ultimate UI), so kids see one level.
+  - HUD: an `EXPLORER LV n` chip with a thin XP bar. `LevelUI`: the LEVEL UP card; on biome levels a
+    big "NEW BIOME UNLOCKED!" card in the biome's colour with icons of the new gear and an ALSO NEW line.
+  - Old saves: a one-time catch-up (`Explorer.Migrated`) turns past class XP, fish, ore and exploration
+    into Explorer XP, and every biome already visited stays open whatever the level
+    (`Explorer.Unlocked`).
+- **Biome locks** (`Services/BiomeLockService.luau`, `Controllers/BiomeLockController.luau`):
+  - Riverbend (Shipwreck Bay) 3, TarPits (Candy Land) 6, Redstone (Toy Box) 10, Mirelight (Ice Age)
+    15, Cinder (Magma) 20. The Fracture opens the first time you help beat Volcano Rex or Obsidian
+    Trike. The open list is the player attribute `OpenBiomes`.
+  - The server checks every player twice a second (`WorldShape.BiomeAt`); anyone inside a locked biome
+    goes back to their last safe spot with a friendly message. **Friend pass:** you may stay in a
+    locked biome within 110 studs of a friend or party member who has it open.
+  - Client barriers on the 20 gateway arches: a glowing wall, a tinted pane in the biome colour and an
+    "OPENS AT LEVEL n" sign. They shatter when the level is reached. Spots come from
+    `ReplicatedStorage.GateSpots` (20 parts made in Edit by `Voxel/Bridges.BuildSpots()`, saved with
+    the place). Plain parts, client only, no lights.
+- **Level gates on gear** (`Levels.Unlocks` is the full list): weapons, gadgets, vehicles, classes,
+  pickaxes, rods and forge recipes open by level (prices unchanged). Shop cards show "Unlocks at LV n"
+  (`ShopKit`, pickaxe stand, fishing hut) and the server checks every purchase (Shop, Vehicle, Class,
+  Mining, Fishing services). Daily Contracts open at 2, the Nursery at 5. Dino Mode species open by
+  danger: Predator 6, Mutant 10, Apex 15, Magma-only dinos 20.
+- **Map** (`MapApp`): a lock badge with the level on every locked biome, "LOCKED (LV n)" in the
+  legend; the Fracture stays hidden until it opens.
+- **The Journey** (`Config/Journey.luau`, `Services/JourneyService.luau`, `UI/TutorialUI.luau`):
+  - 8 chapters after the tutorial: Jungle, Shipwreck Bay, Candy Land, Toy Box, Ice Age, Magma, Legend
+    (The Fracture) and Summit, 5-6 goals each (hunt, explore a landmark or cave, mine in a cave, fish,
+    dig a fossil, capture, survive a night, cross into a biome, get a rod, reach a level). Every goal
+    pays XP and Credits, every chapter a bonus.
+  - Bosses and cave Elders are **optional** goals with a SKIP GOAL button, so nobody gets stuck alone.
+  - The tracker keeps the tutorial's place and takes the chapter's biome colour. The arrow and marker
+    point at the goal: a wild dino of the right biome, the cave entrance or (inside) an ore your pick
+    can break, a fossil, a fishing spot, the landmark, or the bridge into the next biome. Level goals
+    show the XP bar and a tip ("Hunt at night: XP x1.75!").
+  - HIDE folds it into a "+ JOURNEY" pill. "GOAL COMPLETE!" / "CHAPTER COMPLETE!" bursts wait for any
+    level-up card. After the tutorial a "YOU'RE READY" card explains the Journey and levels. The
+    tracker hides while the daily supply window is open.
+  - Old saves skip chapters they have outgrown. The state is `data.Journey` and the player attribute
+    `Journey` ("chapter:step:progress").
+- **Analytics** funnels: `Journey` (one step per goal) and `ExplorerLevel` (one step per level), with
+  session id `{userId}:run{rebirths}` so every run is its own funnel.
+- **Bought currency is counted** from now on (`MonetizationService` -> `data.Rebirth.Paid`), so a
+  rebirth can give back Credits / Amber / Shards bought with Robux and not spent.
+- Data: `Explorer`, `Journey` and `Rebirth` in `Data/Template`. Net: `Journey`, `Rebirth`.
+- Debug commands (Studio): `ExplorerXP n`, `ExplorerLevel n`, `ExplorerReset`, `ExplorerMigrate`,
+  `ExplorerInfo`, `JourneySet c:s`, `JourneyTick n`, `GiveRod id`.
+- **Tested** in playtests through the client `DebugCommand`:
+  - The Toy Box arch shows its barrier and "OPENS AT LEVEL 10"; at Level 10 the Redstone walls break
+    while Mirelight and Cinder stay shut.
+  - Server gates refuse Chrono Rifle (18), Grapple Hook (12), Tracker class (12) and Hauler Truck (15)
+    below their level.
+  - A fresh profile gets the Journey after the tutorial skip (1:1). A walked-in landmark, crossing
+    into Shipwreck Bay, getting a rod and reaching a level completed their goals through the real
+    hooks; count goals (kills, fish, capture, night) through debug ticks. A chapter end pays the bonus
+    and turns the tracker blue for chapter 2. Skip works only on optional goals.
+  - HIDE -> pill -> tracker back works by mouse. No script errors.
+- Lighting untouched. Place saved (version 299).
+- **Open points:**
+  - The XP table needs real players to tune it.
+  - Kill, mining, fishing, fossil, capture and night goals were completed by debug ticks; their hooks
+    have not been played by hand.
+  - Not checked on a phone screen yet.

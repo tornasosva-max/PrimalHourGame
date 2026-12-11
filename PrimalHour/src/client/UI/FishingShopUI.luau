@@ -259,12 +259,18 @@ local function drawRods()
 				{ Position = UDim2.fromOffset(88, 84), Size = UDim2.new(1, -260, 0, 36), ZIndex = 3, TextColor3 = if can then Color3.fromRGB(170, 240, 160) else Color3.fromRGB(255, 170, 150) })
 		end
 
+		local lockedAt = if owned[id] then nil else ShopKit.LockedUntil(id) -- v138 Explorer Level gates
+		if lockedAt then
+			ShopKit.LockVeil(medal, lockedAt, 4)
+		end
 		if f.Rod == id then
 			actionButton(r, "EQUIPPED", GREEN, false)
 		elseif owned[id] then
 			actionButton(r, "EQUIP", SEA, true, function()
 				call("Equip", id)
 			end)
+		elseif lockedAt then
+			actionButton(r, `LEVEL {lockedAt}`, GREY, false)
 		elseif rod.Buy then
 			actionButton(r, `BUY  {rod.Buy} CR`, Color3.fromRGB(230, 170, 40), can, function()
 				call("Buy", id)

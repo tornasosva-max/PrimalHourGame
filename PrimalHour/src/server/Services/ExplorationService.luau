@@ -107,6 +107,15 @@ local function tickPlayer(player: Player)
 		DataService.Replicate(player, "MapRevealed")
 	end
 
+	-- v138: nothing to discover in a biome you haven't opened (BiomeLockService puts you back out)
+	local allowed = true
+	pcall(function()
+		allowed = require(Services.BiomeLockService).Allowed(player, pos)
+	end)
+	if not allowed then
+		return
+	end
+
 	for _, def in Landmarks do
 		if not data.Landmarks[def.Id] then
 			local flat = Vector2.new(pos.X, pos.Z)

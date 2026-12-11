@@ -458,6 +458,11 @@ local function inject(player: Player, data, species: string)
 	if not data.DinoSpecies[species] then
 		return result(false, "Unlock this species first.")
 	end
+	-- v138: strong dinos wait for your Explorer Level (Config.Levels.DinoLevel: by danger; Magma dinos 20)
+	local needLevel = require(Shared.Config.Levels).DinoLevel(species)
+	if require(Services.LevelService).Level(player) < needLevel then
+		return result(false, `You can play as the {def.DisplayName} from Explorer Level {needLevel}. Keep exploring!`)
+	end
 	if sessions[player] then
 		return result(false, "You are already a dino.")
 	end

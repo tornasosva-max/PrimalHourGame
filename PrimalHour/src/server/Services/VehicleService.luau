@@ -106,6 +106,11 @@ function VehicleService.Buy(player: Player, id: string): any
 	if data.Vehicles[id] then
 		return result(false, "Already owned.")
 	end
+	-- v138: vehicles open with your Explorer Level (Config.Levels)
+	local open, why = require(Services.LevelService).Check(player, id)
+	if not open then
+		return result(false, why or "Locked.")
+	end
 	if player:GetAttribute("InMainBase") ~= true then
 		return result(false, "Visit the Garage terminal at the outpost.")
 	end

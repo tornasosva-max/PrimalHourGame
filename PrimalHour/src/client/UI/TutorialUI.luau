@@ -4,7 +4,10 @@
 --   * Waypoint: a glowing marker over the goal (distance shown), a guide line from you to it,
 --     and an arrow on the screen edge when it's behind you.
 --   * Step complete burst + sound; a "you're ready" card at the end.
--- Server side: TutorialService (player attribute "TutorialStep").
+--   * v138: after the last step the tracker carries on as the JOURNEY (Config.Journey): one goal per
+--     biome chapter, coloured like that biome, with the marker and a level bar on "Reach Level N" steps.
+--     HIDE tucks it into a small pill; optional goals (bosses, Elders) can be skipped.
+-- Server side: TutorialService (player attribute "TutorialStep"), JourneyService (attribute "Journey").
 
 local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
@@ -15,10 +18,18 @@ local UserInputService = game:GetService("UserInputService")
 
 local Net = require(ReplicatedStorage.Shared.Modules.Net)
 local WorldConfig = require(ReplicatedStorage.Shared.Config.World)
+local JourneyConfig = require(ReplicatedStorage.Shared.Config.Journey)
+local Levels = require(ReplicatedStorage.Shared.Config.Levels)
+local Landmarks = require(ReplicatedStorage.Shared.Config.Landmarks)
+local MiningConfig = require(ReplicatedStorage.Shared.Config.Mining)
+local FishingConfig = require(ReplicatedStorage.Shared.Config.Fishing)
+local BiomesConfig = require(ReplicatedStorage.Shared.Config.Biomes)
+local WorldShape = require(ReplicatedStorage.Shared.Modules.WorldShape)
 
 local UI = script.Parent
 local Controllers = UI.Parent.Controllers
 local State = require(Controllers.State)
+local ClientData = require(Controllers.ClientData)
 local UIKit = require(UI.UIKit)
 local Theme = UIKit.Theme
 
@@ -224,6 +235,307 @@ local STEPS: { Step } = {
 	},
 }
 
+-- Journey (v138) ------------------------------------------------------------------------------------------------
+-- After the tutorial the tracker shows the current Journey goal (Config.Journey, JourneyService).
+
+-- "chapter:step:progress" (nil while the tutorial runs, "done" at the end)
+local function journeyState(): (number?, number?, number?)
+	local v = player:GetAttribute("Journey")
+	if type(v) ~= "string" then
+		return nil, nil, nil
+	end
+	local c, s, p = string.match(v, "^(%d+):(%d+):(%d+)$")
+	if not c then
+		return nil, nil, nil
+	end
+	return tonumber(c), tonumber(s), tonumber(p)
+end
+
+local function openBiome(b: string?): boolean
+	if not b or b == "Outpost" or b == "Fernwood" then
+		return true
+	end
+	for x in string.gmatch(player:GetAttribute("OpenBiomes") or "", "[^,]+") do
+		if x == b then
+			return true
+		end
+	end
+	return false
+end
+
+local function ground(x: number, z: number): Vector3
+	local ok, h = pcall(WorldShape.Height, x, z)
+	return Vector3.new(x, (if ok and type(h) == "number" then h else 26) + 2, z)
+end
+
+local function nearestOf(list: { Instance }): Instance?
+	local r = root()
+	local best, bestD = nil, math.huge
+	for _, inst in list do
+		local p = pivotOf(inst)
+		if p then
+			local d = if r then (p - r.Position).Magnitude else 0
+			if d < bestD then
+				best, bestD = inst, d
+			end
+		end
+	end
+	return best
+end
+
+-- the gateway arch at the far end of a bridge into this biome, from a side you can already reach
+local function gateInto(biome: string): Vector3?
+	local folder = ReplicatedStorage:FindFirstChild("GateSpots")
+	local open, any = {}, {}
+	for _, spot in (folder and folder:GetChildren()) or {} do
+		if spot:IsA("BasePart") and spot:GetAttribute("Biome") == biome then
+			local p = spot.Position + Vector3.new(0, 2, 0)
+			table.insert(any, p)
+			if openBiome(spot:GetAttribute("Other")) then
+				table.insert(open, p)
+			end
+		end
+	end
+	local p = nearest(if #open > 0 then open else any)
+	if p then
+		return p
+	end
+	local b = BiomesConfig.List[biome]
+	return if b then ground(b.Center.X, b.Center.Y) else nil
+end
+
+local function biomeTarget(biome: string?): Vector3?
+	if not biome or player:GetAttribute("Biome") == biome then
+		return nil
+	end
+	return gateInto(biome)
+end
+
+-- the nearest wild dino (in that biome), never a night boss
+local function wildDino(biome: string?): Instance?
+	local r = root()
+	local best, bestD = nil, math.huge
+	for _, m in CollectionService:GetTagged("Dino") do
+		if m:IsA("Model") and m.PrimaryPart and not m:GetAttribute("PlayerDino") and not m:GetAttribute("Ally") and not m:GetAttribute("Dead")
+			and m:GetAttribute("BossPayout") == nil and (m:GetAttribute("Health") or 0) > 0 then
+			local p = m.PrimaryPart.Position
+			if not biome or WorldShape.BiomeAt(p.X, p.Z) == biome then
+				local d = if r then (p - r.Position).Magnitude else 0
+				if d < bestD then
+					best, bestD = m, d
+				end
+			end
+		end
+	end
+	return best
+end
+
+local function caveEntrance(caveId: string?): Vector3?
+	if caveId then
+		local c = MiningConfig.CaveById[caveId]
+		return if c then c.Entrance + Vector3.new(0, 2, 0) else nil
+	end
+	local list = {}
+	for _, c in MiningConfig.Caves do
+		if openBiome(c.Biome) then
+			table.insert(list, c.Entrance + Vector3.new(0, 2, 0))
+		end
+	end
+	return nearest(list)
+end
+
+-- outside: the cave; inside: the nearest vein your pickaxe can break
+local function oreTarget(caveId: string?): any
+	local r = root()
+	local inCave = r and MiningConfig.CaveAt(r.Position)
+	if not inCave or (caveId and inCave.Id ~= caveId) then
+		return caveEntrance(caveId)
+	end
+	local mining = ClientData.Get("Mining") or {}
+	local pick = MiningConfig.Pickaxes[mining.Pickaxe ~= "" and mining.Pickaxe or "StonePick"] or MiningConfig.Pickaxes.StonePick
+	local list = {}
+	for _, m in CollectionService:GetTagged("OreNode") do
+		local ore = MiningConfig.Ores[m:GetAttribute("OreId") or ""]
+		if not m:GetAttribute("Depleted") and m:GetAttribute("Cave") == inCave.Id and (not ore or ore.Power <= pick.Power) then
+			table.insert(list, m)
+		end
+	end
+	return nearestOf(list)
+end
+
+local function fossilTarget(): Instance?
+	local list = {}
+	local nodes = workspace:FindFirstChild("World") and workspace.World:FindFirstChild("Nodes")
+	for _, m in (nodes and nodes:GetChildren()) or {} do
+		if m:IsA("Model") and m:GetAttribute("NodeType") == "Fossil" and not m:GetAttribute("Depleted") then
+			table.insert(list, m)
+		end
+	end
+	return nearestOf(list)
+end
+
+local function fishSpot(zone: string?): Vector3?
+	local want = if zone == "Lava" then "Lava" else "River"
+	for _, spot in FishingConfig.Spots do
+		if spot.Id == want then
+			return ground(spot.Pos.X, spot.Pos.Y)
+		end
+	end
+	return nil
+end
+
+local function landmarkDef(id: string): any
+	for _, def in Landmarks do
+		if def.Id == id then
+			return def
+		end
+	end
+	return nil
+end
+
+local BASE_CENTER = Vector3.new(
+	(WorldConfig.Outpost.Min.X + WorldConfig.Outpost.Max.X) / 2,
+	WorldConfig.Base.FloorY + 3,
+	(WorldConfig.Outpost.Min.Y + WorldConfig.Outpost.Max.Y) / 2
+)
+
+local function isNight(): boolean
+	local phase = ReplicatedStorage:GetAttribute("DN_Phase")
+	return phase == "Night" or phase == "Dusk"
+end
+
+-- What the marker points at: a position, a model (followed every frame) or nil (nothing to walk to).
+local function journeyTarget(def): any
+	local k = def.Kind
+	if k == "Kill" or k == "Capture" then
+		if def.Biome and player:GetAttribute("Biome") ~= def.Biome then
+			return biomeTarget(def.Biome)
+		end
+		return wildDino(def.Biome)
+	elseif k == "Mine" then
+		return oreTarget(def.Cave)
+	elseif k == "Fish" then
+		return fishSpot(def.Zone)
+	elseif k == "Fossil" then
+		return fossilTarget()
+	elseif k == "Landmark" then
+		local l = landmarkDef(def.Id)
+		return if l then ground(l.Pos.X, l.Pos.Y) else nil
+	elseif k == "Cave" then
+		return caveEntrance(def.Id)
+	elseif k == "Biome" then
+		return biomeTarget(def.Biome)
+	elseif k == "Night" then
+		local r = root()
+		if isNight() and not (r and inBase(r.Position)) then
+			return BASE_CENTER
+		end
+		return nil
+	elseif k == "Guardian" then
+		local r = root()
+		if r and MiningConfig.CaveAt(r.Position) then
+			return nil -- (the Elder waits in the deepest chamber)
+		end
+		return caveEntrance(def.Cave)
+	elseif k == "Own" then
+		if def.Rod then
+			return nearestOf(CollectionService:GetTagged("FishingHut")) or fishSpot(nil)
+		elseif def.Pick then
+			return nearestOf(CollectionService:GetTagged("PickaxeStand"))
+		end
+		return armoryTarget()
+	end
+	return nil -- Level, Boss: nothing to walk to
+end
+
+local function journeyLabel(def): string
+	local k = def.Kind
+	if k == "Landmark" then
+		local l = landmarkDef(def.Id)
+		return if l then string.upper(l.Name) else "LANDMARK"
+	elseif k == "Cave" or (k == "Mine" and def.Cave) or (k == "Guardian" and def.Cave) then
+		local r = root()
+		local inside = r and MiningConfig.CaveAt(r.Position)
+		if k == "Mine" and inside then
+			return "ORE"
+		end
+		local c = MiningConfig.CaveById[def.Id or def.Cave]
+		return if c then c.Name else "CAVE"
+	elseif k == "Biome" or ((k == "Kill" or k == "Capture") and def.Biome and player:GetAttribute("Biome") ~= def.Biome) then
+		return string.upper(Levels.BiomeName(def.Biome))
+	elseif k == "Kill" then
+		return "HUNT"
+	elseif k == "Capture" then
+		return "CAPTURE"
+	elseif k == "Mine" then
+		return "ORE"
+	elseif k == "Fish" then
+		return if def.Zone == "Lava" then "LAVA DOCK" else "FISHING HUT"
+	elseif k == "Fossil" then
+		return "FOSSIL"
+	elseif k == "Night" then
+		return "BASE"
+	elseif k == "Guardian" then
+		return "CAVE"
+	elseif k == "Own" then
+		return if def.Rod then "FISHING HUT" elseif def.Pick then "PICKAXE STAND" else "ARMORY"
+	end
+	return ""
+end
+
+-- hints are written for PC
+local function adapt(text: string): string
+	if touch() then
+		text = (string.gsub(text, "press %[E%]", "tap the button"))
+		text = (string.gsub(text, "Press %[E%]", "Tap the button"))
+	end
+	return text
+end
+
+-- the target is looked up a few times a second (models are then followed every frame)
+local function throttled(fn: () -> any): () -> Vector3?
+	local last, cached = -1, nil
+	return function()
+		if os.clock() - last > 0.3 then
+			last = os.clock()
+			cached = fn()
+		end
+		if typeof(cached) == "Instance" then
+			if not cached.Parent then
+				last = -1
+				return nil
+			end
+			return pivotOf(cached)
+		end
+		return cached
+	end
+end
+
+local journeyCache = { Key = "", Def = nil :: any }
+local function journeyDef(): any
+	local c, s = journeyState()
+	local def = c and JourneyConfig.Step(c, s)
+	if not def then
+		return nil
+	end
+	local key = `{c}:{s}`
+	if journeyCache.Key ~= key then
+		journeyCache.Key = key
+		journeyCache.Def = {
+			Title = def.Title,
+			Label = "",
+			Hint = function()
+				return adapt(def.Hint)
+			end,
+			Target = throttled(function()
+				return journeyTarget(def)
+			end),
+			Raw = def,
+		}
+	end
+	return journeyCache.Def
+end
+
 -- UI ---------------------------------------------------------------------------------------------------------
 
 local gui: ScreenGui
@@ -268,9 +580,14 @@ local function chevron(parent: Instance, color: Color3, size: number): Frame
 	return holder
 end
 
+local mode: string? = nil -- "Tutorial" | "Journey" (v138)
+local accent = ORANGE
+local journeyHidden = false -- HIDE pressed (this session)
+local journeyBlocked = false -- the "you're ready" card is still up
+
 local function buildTracker()
 	tracker = UIKit.Panel({ Position = UDim2.fromOffset(18, 70), Size = UDim2.fromOffset(360, 118), Parent = gui })
-	UIKit.Stroke(tracker, ORANGE, 2, 0.1)
+	refs.trackerStroke = UIKit.Stroke(tracker, ORANGE, 2, 0.1)
 	local scale = Instance.new("UIScale")
 	scale.Parent = tracker
 	local function rescale()
@@ -292,7 +609,29 @@ local function buildTracker()
 	workspace.CurrentCamera:GetPropertyChangedSignal("ViewportSize"):Connect(rescale)
 	refs.stepLabel = UIKit.Label({ Text = "", FontFace = Theme.Mono, TextSize = 12, TextColor3 = ORANGE, Position = UDim2.fromOffset(14, 8), Size = UDim2.new(1, -100, 0, 14), Parent = tracker })
 	refs.title = UIKit.Label({ Text = "", FontFace = Theme.Display, TextSize = 21, TextColor3 = Theme.Text, Position = UDim2.fromOffset(14, 24), Size = UDim2.new(1, -28, 0, 26), Parent = tracker })
+	-- (long Journey titles shrink instead of running off the panel)
+	refs.title.TextScaled = true
+	local titleFit = Instance.new("UITextSizeConstraint")
+	titleFit.MaxTextSize = 21
+	titleFit.MinTextSize = 12
+	titleFit.Parent = refs.title
 	refs.hint = UIKit.Label({ Text = "", FontFace = Theme.MonoRegular, TextSize = 14, TextColor3 = Color3.fromRGB(220, 224, 210), TextWrapped = true, TextYAlignment = Enum.TextYAlignment.Top, Position = UDim2.fromOffset(14, 52), Size = UDim2.new(1, -28, 0, 40), Parent = tracker })
+	-- v138 the level bar on "Reach Level N" Journey goals (where the step pips are)
+	local xpBack = Instance.new("Frame")
+	xpBack.BackgroundColor3 = Theme.PanelLight
+	xpBack.BorderSizePixel = 0
+	xpBack.Position = UDim2.new(0, 14, 1, -17)
+	xpBack.Size = UDim2.new(1, -150, 0, 8)
+	xpBack.Visible = false
+	xpBack.Parent = tracker
+	UIKit.Corner(xpBack, 4)
+	local xpFill = Instance.new("Frame")
+	xpFill.BackgroundColor3 = ORANGE
+	xpFill.BorderSizePixel = 0
+	xpFill.Size = UDim2.fromScale(0, 1)
+	xpFill.Parent = xpBack
+	UIKit.Corner(xpFill, 4)
+	refs.xpBack, refs.xpFill = xpBack, xpFill
 	refs.pips = {}
 	for i = 1, #STEPS do
 		local pip = Instance.new("Frame")
@@ -315,10 +654,43 @@ local function buildTracker()
 	skip.Size = UDim2.fromOffset(52, 18)
 	skip.Parent = tracker
 	UIKit.Corner(skip, 4)
-	skip.Activated:Connect(function()
-		Net.Get("Tutorial"):FireServer("Skip")
+	refs.skip = skip
+	-- v138 optional Journey goals (bosses, Elders) can be skipped
+	local skipStep = Instance.new("TextButton")
+	skipStep.Text = "SKIP GOAL"
+	skipStep.FontFace = Theme.Mono
+	skipStep.TextSize = 11
+	skipStep.TextColor3 = Theme.Text
+	skipStep.BackgroundColor3 = Color3.fromRGB(90, 70, 40)
+	skipStep.AnchorPoint = Vector2.new(1, 0)
+	skipStep.Position = UDim2.new(1, -68, 0, 8)
+	skipStep.Size = UDim2.fromOffset(74, 18)
+	skipStep.Visible = false
+	skipStep.Parent = tracker
+	UIKit.Corner(skipStep, 4)
+	skipStep.Activated:Connect(function()
+		Net.Get("Journey"):FireServer("Skip")
 	end)
+	refs.skipStep = skipStep
 	tracker.Visible = false
+end
+
+-- v138 the Journey tucked away: a small pill that brings it back
+local function buildPill(onOpen: () -> ())
+	local pill = Instance.new("TextButton")
+	pill.Name = "JourneyPill"
+	pill.Text = "+ JOURNEY"
+	pill.FontFace = Theme.Display
+	pill.TextSize = 15
+	pill.TextColor3 = Color3.fromRGB(30, 24, 12)
+	pill.BackgroundColor3 = ORANGE
+	pill.Size = UDim2.fromOffset(120, 28)
+	pill.Visible = false
+	pill.Parent = gui
+	UIKit.Corner(pill, 14)
+	UIKit.Stroke(pill, Color3.new(0, 0, 0), 1.5, 0.3)
+	pill.Activated:Connect(onOpen)
+	refs.pill = pill
 end
 
 local function buildWaypoint()
@@ -381,7 +753,7 @@ local function buildWaypoint()
 	bg.BackgroundTransparency = 0.25
 	bg.Parent = edgeArrow
 	UIKit.Corner(bg, 26)
-	UIKit.Stroke(bg, ORANGE, 2.5, 0)
+	refs.edgeStroke = UIKit.Stroke(bg, ORANGE, 2.5, 0)
 	local arrow = chevron(edgeArrow, ORANGE, 34)
 	arrow.Position = UDim2.fromScale(0.5, 0.5)
 	refs.edgeInner = arrow
@@ -519,10 +891,7 @@ local function card(title: string, subtitle: string, tiles: { { string } }, butt
 end
 
 local trackerOn = false
-local function showTracker(on: boolean)
-	if on and step() >= DONE then
-		on = false -- (skipped while the welcome card was still up)
-	end
+local function applyVisible(on: boolean)
 	trackerOn = on
 	tracker.Visible = on
 	marker.Enabled = on
@@ -530,6 +899,82 @@ local function showTracker(on: boolean)
 	if not on then
 		edgeArrow.Visible = false
 	end
+end
+
+-- v138: the tutorial is orange; each Journey chapter takes its biome's colour
+local function setLook(kind: string?)
+	local journey = kind == "Journey"
+	local c = journeyState()
+	local chapter = c and JourneyConfig.Chapters[c]
+	accent = if journey and chapter then (Levels.BiomeColors[chapter.Biome] or ORANGE) else ORANGE
+	refs.trackerStroke.Color = accent
+	refs.stepLabel.TextColor3 = accent
+	refs.distance.TextColor3 = accent
+	refs.markerRing.BackgroundColor3 = accent
+	refs.markerDist.TextColor3 = accent
+	refs.edgeStroke.Color = accent
+	for _, bar in refs.edgeInner:GetChildren() do
+		if bar:IsA("Frame") then
+			bar.BackgroundColor3 = accent
+		end
+	end
+	refs.xpFill.BackgroundColor3 = accent
+	refs.pill.BackgroundColor3 = accent
+	beam.Color = ColorSequence.new(accent)
+	refs.skip.Text = if journey then "HIDE" else "SKIP"
+	tracker.Size = UDim2.fromOffset(360, if journey then 134 else 118)
+	refs.hint.Size = UDim2.new(1, -28, 0, if journey then 56 else 40)
+	if not journey then
+		refs.skipStep.Visible = false
+		refs.xpBack.Visible = false
+		for _, pip in refs.pips do
+			pip.Visible = true
+		end
+	end
+end
+
+local function showTracker(on: boolean)
+	if on and step() >= DONE then
+		on = false -- (skipped while the welcome card was still up)
+	end
+	if on then
+		mode = "Tutorial"
+		setLook(mode)
+	elseif mode == "Tutorial" then
+		mode = nil
+	end
+	applyVisible(on)
+end
+
+local render -- (forward)
+
+-- v138: once the tutorial is done the tracker shows the Journey (unless HIDE was pressed)
+local function showJourney()
+	if step() < DONE then
+		return
+	end
+	local c = journeyState()
+	if not c or journeyBlocked then
+		if mode == "Journey" then
+			mode = nil
+		end
+		applyVisible(false)
+		return
+	end
+	mode = "Journey"
+	setLook(mode)
+	applyVisible(not journeyHidden)
+	render()
+end
+
+local function hideJourney(hidden: boolean)
+	journeyHidden = hidden
+	if hidden then
+		applyVisible(false)
+	else
+		showJourney()
+	end
+	sfx("TabletOpen", if hidden then 0.85 else 1.1)
 end
 
 local function welcome()
@@ -546,6 +991,7 @@ end
 
 local function finished()
 	showTracker(false)
+	journeyBlocked = true -- (the Journey starts after the "you're ready" card)
 	burst("TRAINING COMPLETE", "+500 Credits")
 	sfx("LevelUp")
 	task.delay(2.2, function()
@@ -554,17 +1000,73 @@ local function finished()
 			task.wait(0.3)
 		end
 		task.wait(0.4)
-		card("YOU'RE READY", "That's the loop. Keep it going and get stronger:", {
-			{ "CRAFT BETTER GEAR", "Tougher dinos further out drop more Scrap and rare materials. Craft armour and kits with them!" },
-			{ "NIGHT FALLS", "At night a boss rises. Team up, follow the red marker, take it down." },
-			{ "PLAY AS A DINO", "Collect DNA, sequence a serum in the Gene Lab, and play as it. Rarer dinos = way stronger." },
-		}, "GOT IT", function() end)
+		card("YOU'RE READY", "That's the loop. Now follow your Journey and level up:", {
+			{ "FOLLOW THE JOURNEY", "Your next goal is always in the corner, with a marker. Every goal pays XP and Credits!" },
+			{ "LEVEL UP", "Everything gives Explorer XP. New levels open new biomes and new gear in the shops." },
+			{ "NIGHT FALLS", "Night brings bigger dinos and x1.75 XP. A boss rises: team up and take it down!" },
+		}, "LET'S GO", function()
+			journeyBlocked = false
+			showJourney()
+		end)
 	end)
 end
 
 -- Loop ------------------------------------------------------------------------------------------------------------
 
-local function render()
+-- v138: where a "Reach Level N" goal started (the level before it), for the bar
+local function levelStart(c: number, s: number): number
+	local chapter = JourneyConfig.Chapters[c]
+	for i = s - 1, 1, -1 do
+		local d = chapter.Steps[i]
+		if d.Kind == "Level" then
+			return d.Level
+		end
+	end
+	local prev = JourneyConfig.Chapters[c - 1]
+	return if prev then prev.EndLevel else 1
+end
+
+local function renderJourney()
+	local c, s, p = journeyState()
+	local chapter = c and JourneyConfig.Chapters[c]
+	local def = chapter and s and chapter.Steps[s]
+	if not def then
+		return
+	end
+	local need = JourneyConfig.Need(def)
+	refs.stepLabel.Text = `JOURNEY {c}/{#JourneyConfig.Chapters}  ·  {chapter.Name}`
+	refs.title.Text = if need > 1 then `{def.Title}   {math.min(p or 0, need)}/{need}` else def.Title
+	local hint = adapt(def.Hint)
+	local isLevel = def.Kind == "Level"
+	if isLevel then
+		-- the bar fills from the level this goal started at to the one it asks for
+		local lv = player:GetAttribute("ExplorerLevel") or 1
+		local xp = player:GetAttribute("ExplorerXP") or 0
+		local from = levelStart(c, s)
+		local have = Levels.TotalTo(lv) + xp - Levels.TotalTo(from)
+		local want = math.max(1, Levels.TotalTo(def.Level) - Levels.TotalTo(from))
+		refs.xpFill.Size = UDim2.fromScale(math.clamp(have / want, 0, 1), 1)
+		refs.distance.Text = `LV {lv}  ·  GOAL {def.Level}`
+		local tip = Levels.Tips[1 + math.floor(os.clock() / 7) % #Levels.Tips]
+		hint ..= ` Tip: {tip}`
+	elseif def.Kind == "Night" and isNight() then
+		hint = "It's night! Survive until dawn: stay inside the base walls, or hunt for x1.75 XP."
+	end
+	refs.hint.Text = hint
+	refs.xpBack.Visible = isLevel
+	refs.markerText.Text = journeyLabel(def)
+	for i, pip in refs.pips do
+		pip.Visible = i <= #chapter.Steps and not isLevel
+		pip.BackgroundColor3 = if i < s then Color3.fromRGB(120, 220, 120) elseif i == s then accent else Theme.PanelLight
+	end
+	refs.skipStep.Visible = def.Optional == true
+end
+
+function render()
+	if mode == "Journey" then
+		renderJourney()
+		return
+	end
 	local s = step()
 	local def = STEPS[s]
 	if not def then
@@ -579,15 +1081,29 @@ local function render()
 	end
 end
 
+local function currentDef(): any
+	if mode == "Journey" then
+		return journeyDef()
+	end
+	return STEPS[step()]
+end
+
 local lastHint = 0
 local MODAL_IGNORE = { Downed = true, AltHeld = true, AdminPanel = true, DebugPanel = true, TutorialCard = true }
 local function update()
-	if not trackerOn then
-		return
-	end
 	-- a menu / minigame owns the screen: tuck the tracker away so it never covers its buttons
 	local modal = State.TabletOpen or State.Downed or State.MouseFreeExcept(MODAL_IGNORE)
-	tracker.Visible = not modal
+	local daily = player.PlayerGui:FindFirstChild("PH_DailySupply")
+	if daily and daily:IsA("ScreenGui") and daily.Enabled then
+		modal = true -- (the Daily Supply window doesn't take the mouse, but it is a full-screen window)
+	end
+	-- v138 the tucked-away Journey pill sits where the tracker would
+	local pillOn = mode == "Journey" and journeyHidden and not modal
+	refs.pill.Visible = pillOn
+	if not trackerOn and not pillOn then
+		return
+	end
+	tracker.Visible = trackerOn and not modal
 	-- v111 phones: sit right under the compass, measured live (the old fixed guess covered the
 	-- compass and the day dial on short screens)
 	if touch() then
@@ -609,12 +1125,13 @@ local function update()
 		end
 		tracker.Position = UDim2.fromOffset(x, 70)
 	end
-	if modal then
+	refs.pill.AnchorPoint = tracker.AnchorPoint
+	refs.pill.Position = tracker.Position
+	if modal or not trackerOn then
 		edgeArrow.Visible = false
 		return
 	end
-	local s = step()
-	local def = STEPS[s]
+	local def = currentDef()
 	local r = root()
 	if not def or not r then
 		return
@@ -628,7 +1145,11 @@ local function update()
 		marker.Enabled = false
 		beam.Enabled = false
 		edgeArrow.Visible = false
-		refs.distance.Text = "searching..."
+		if mode ~= "Journey" then
+			refs.distance.Text = "searching..."
+		elseif def.Raw and def.Raw.Kind ~= "Level" then
+			refs.distance.Text = "" -- (nothing to walk to: the Journey hint says what to do)
+		end
 		return
 	end
 	marker.Enabled = true
@@ -681,6 +1202,17 @@ function TutorialUI.Init()
 	gui.Parent = player:WaitForChild("PlayerGui")
 	buildTracker()
 	buildWaypoint()
+	buildPill(function()
+		hideJourney(false)
+	end)
+	-- SKIP during the tutorial, HIDE on the Journey
+	refs.skip.Activated:Connect(function()
+		if mode == "Journey" then
+			hideJourney(true)
+		else
+			Net.Get("Tutorial"):FireServer("Skip")
+		end
+	end)
 
 	Net.Get("Tutorial").OnClientEvent:Connect(function(kind, s)
 		if kind == "StepDone" and type(s) == "number" then
@@ -691,15 +1223,70 @@ function TutorialUI.Init()
 			end
 		end
 	end)
+
+	-- v138 Journey goals done: a burst (after any level-up card, one at a time)
+	local burstFreeAt = 0
+	local function queueBurst(fn: () -> ())
+		local function go()
+			local wait = burstFreeAt - os.clock()
+			if wait > 0 then
+				task.delay(wait, go)
+				return
+			end
+			burstFreeAt = os.clock() + 2.4
+			fn()
+		end
+		local ok = pcall(function()
+			require(UI.LevelUI).After(go)
+		end)
+		if not ok then
+			go()
+		end
+	end
+	Net.Get("Journey").OnClientEvent:Connect(function(kind, c, s, reward)
+		if kind == "StepDone" and type(c) == "number" and type(s) == "number" then
+			local def = JourneyConfig.Step(c, s)
+			local r = if type(reward) == "table" then reward else {}
+			queueBurst(function()
+				sfx("Reward", 1.1)
+				burst("GOAL COMPLETE!", `{def and def.Title or ""}   +{r.XP or 0} XP   +{r.Credits or 0} CR`)
+			end)
+		elseif kind == "ChapterDone" and type(c) == "number" then
+			local chapter = JourneyConfig.Chapters[c]
+			local b = if type(s) == "table" then s else {}
+			local last = c >= #JourneyConfig.Chapters
+			queueBurst(function()
+				sfx("LevelUp")
+				burst(if last then "JOURNEY COMPLETE!" else "CHAPTER COMPLETE!", `{chapter and chapter.Name or ""}   +{b.Credits or 0} CREDITS`)
+			end)
+		end
+	end)
+	player:GetAttributeChangedSignal("Journey"):Connect(function()
+		if step() >= DONE then
+			showJourney()
+		end
+	end)
+	for _, a in { "ExplorerLevel", "ExplorerXP", "OpenBiomes" } do
+		player:GetAttributeChangedSignal(a):Connect(function()
+			if mode == "Journey" and trackerOn then
+				render()
+			end
+		end)
+	end
+
 	player:GetAttributeChangedSignal("TutorialStep"):Connect(function()
 		local s = step()
 		if s >= DONE then
-			if trackerOn then
+			if trackerOn and mode == "Tutorial" then
 				finished()
-			else
+			elseif mode ~= "Journey" then
 				showTracker(false)
+				showJourney()
 			end
 		else
+			if mode == "Journey" then
+				showTracker(true) -- (the tutorial was restarted)
+			end
 			render()
 		end
 	end)
@@ -721,6 +1308,10 @@ function TutorialUI.Init()
 			-- returning mid-tutorial: just bring the tracker back
 			showTracker(true)
 			render()
+		else
+			-- v138 tutorial done: the Journey
+			task.wait(1)
+			showJourney()
 		end
 	end)
 	RunService.RenderStepped:Connect(update)

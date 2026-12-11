@@ -114,6 +114,11 @@ actions.BuyClass = function(player, data, id)
 	if data.Classes.Owned[id] then
 		return result(false, "Already owned.")
 	end
+	-- v138: classes open with your Explorer Level (Config.Levels)
+	local open, why = require(script.Parent.LevelService).Check(player, id)
+	if not open then
+		return result(false, why or "Locked.")
+	end
 	local costs = { Credits = def.Cost, FossilShards = def.FossilCost or 0 }
 	local missing = nil
 	for kind, amount in costs do

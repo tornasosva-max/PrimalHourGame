@@ -74,6 +74,16 @@ local function grantProduct(player: Player, key: string): boolean
 	end
 	if def.Grant then
 		RewardService.Grant(player, def.Grant, "Purchase", { TimeOfDay = false, Exact = true, Text = "PURCHASE COMPLETE" })
+		-- v138: count currency bought with Robux (a rebirth keeps what's left of it: PROGRESSION_PLAN 12)
+		local data = DataService.GetData(player)
+		if data and type(data.Rebirth) == "table" then
+			data.Rebirth.Paid = data.Rebirth.Paid or {}
+			for kind, n in def.Grant do
+				if (kind == "Credits" or kind == "Amber" or kind == "FossilShards") and type(n) == "number" then
+					data.Rebirth.Paid[kind] = (data.Rebirth.Paid[kind] or 0) + n
+				end
+			end
+		end
 		return true
 	end
 	if def.Action == "Revive" then

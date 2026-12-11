@@ -1,6 +1,9 @@
 # PRIMAL HOUR - Progression plan: levels that unlock the biomes
 
-Status: **design only, nothing built yet.** Numbers are starting points to tune with playtesters.
+Status: **steps 1-5 built in v138** (Explorer Level 1-40, biome locks, gear gates, the Journey,
+analytics funnels). Rebirths (step 6) come in v139. The real numbers live in `Config/Levels.luau`,
+`Config/Journey.luau` and `Config/Rebirth.luau`; the numbers here are starting points to tune with
+playtesters.
 
 ## 1. The problem
 
@@ -38,7 +41,7 @@ buy the best gear in the game.
 
 ## 4. Explorer Level
 
-- One account-wide level, **1 to 30**, shown on the HUD as `LV 7` with a thin XP bar.
+- One account-wide level, **1 to 40**, shown on the HUD as `LV 7` with a thin XP bar.
 - Class levels stay (they give skill points), but the UI calls them **Class Rank** so kids never see
   two different "levels".
 - Every XP source feeds the Explorer Level. Kills and captures still also feed the active class, as now.
@@ -76,7 +79,8 @@ Assumes about 250 XP a minute early on, 400 in the middle biomes and 600 late.
 | 7 - 10 | 2,600 / 2,900 / 3,100 / 3,400 | 19,500 | 1 h | **Toy Box** at 10 |
 | 11 - 15 | 4,200 / 4,500 / 4,800 / 5,100 / 5,400 | 43,500 | 2 h | **Ice Age** at 15 |
 | 16 - 20 | 9,600 / 10,300 / 10,800 / 11,400 / 11,900 | 97,500 | 3.5 h | **Magma Fields** at 20 |
-| 21 - 30 | 18,000 rising to 28,500 | ~330,000 | ~10 h | Elite classes, best gear, titles |
+| 21 - 30 | 18,000 rising to 28,500 | ~330,000 | ~10 h | Elite classes, best gear |
+| 31 - 40 | 30,000 rising to 42,000 | ~692,000 | ~18 h | Titles, then **Rebirth** at 40 |
 
 The first unlock comes in about 10 minutes, on purpose. On Roblox, players decide in the first few
 minutes whether to stay.
@@ -101,22 +105,25 @@ What each level gives. Prices stay as they are: the level only opens the shop sl
 | Level | Biome | New gear and features |
 |---|---|---|
 | 1 | **Fernwood Jungle** + Outpost | Survey Pistol, Machete, Stone Pick, Mossy Hollow cave |
-| 2 | | Flare Revolver, Bone Club, Daily Contracts |
+| 2 | | Flare Revolver, Bone Club, Fossil Brush, Daily Contracts |
 | 3 | **Shipwreck Bay** | Fishing (Reed Rod at the Fishing Hut), Drowned Grotto, Tranq Rifle + capturing, Swamp Airboat |
-| 4 | | Iron Pickaxe, Mud Runner |
-| 5 | | Harpoon Gun, Bone Rod, Field Medic class, Dino Nursery |
-| 6 | **Candy Land** | Gumdrop Caverns, Scatter Blaster, Sapphire Pickaxe, Wrangler class |
-| 8 | | Obsidian Spear, Ranger Jeep, Glider Wingsuit |
-| 10 | **Toy Box** | Toy Chest Vaults, Bola Launcher, Amethyst Pickaxe, Geode Carbine recipe, Paleo-Engineer class |
-| 12 | | Sonic Emitter, Obsidian Rod, Tracker class |
-| 15 | **Ice Age** | Frostbite Caverns (first Voidcrystal), Raptor Claws, Sunstone Pickaxe, Prism Scatter recipe, Hauler Truck |
+| 4 | | Iron Pickaxe, Mud Runner, Motion Scanner |
+| 5 | | Harpoon Gun, Bone Rod, Field Medic class, Scent Mask, Dino Nursery |
+| 6 | **Candy Land** | Gumdrop Caverns, Scatter Blaster, Sapphire Pickaxe, Wrangler class, Predator dinos in Dino Mode |
+| 8 | | Obsidian Spear, Ranger Jeep, Glider Wingsuit, Dino Call |
+| 10 | **Toy Box** | Toy Chest Vaults, Bola Launcher, Amethyst Pickaxe, Geode Carbine recipe, Paleo-Engineer class, Night Vision, Mutant dinos |
+| 12 | | Sonic Emitter, Obsidian Rod, Tracker class, Grapple Hook |
+| 15 | **Ice Age** | Frostbite Caverns (first Voidcrystal), Raptor Claws, Sunstone Pickaxe, Prism Scatter recipe, Hauler Truck, Apex dinos |
 | 18 | | Chrono Rifle, Amber Rod |
-| 20 | **Magma Fields** | Magma Depths (the best ore), Lava Dock (lava fishing), Volcanic Repeater, Big Game Express, Voidbreaker, Sunstone Saber recipe, Pyro-Vulcanist class (lava immune) |
-| 22 | | Apex Hunter class, Amber Cannon, Leviathan Rod |
-| 25 | | Chronoshifter class, Voidheart Railgun recipe |
-| 28 | | Beastmaster class |
-| 30 | | Max level: gold title and outfit |
+| 20 | **Magma Fields** | Magma Depths (the best ore), Lava Dock (lava fishing), Volcanic Repeater, Big Game Express, Voidbreaker, Sunstone Saber recipe, Pyro-Vulcanist class (lava immune), Magma dinos |
+| 24 | | Apex Hunter class, Amber Cannon, Leviathan Rod |
+| 28 | | Chronoshifter class, Voidheart Railgun recipe |
+| 32 | | Beastmaster class |
+| 36 | | Veteran Explorer title |
+| 40 | | Max level: gold Legend title, **REBIRTH** unlocked |
 | - | **The Fracture** | Opens the first time you help beat a Magma boss (Volcano Rex or Obsidian Trike) |
+
+`Config/Levels.luau` (`Levels.Unlocks`) is the list the game really uses.
 
 Boss drops, fish drops and ore drops need no level: they already only come from their own biome.
 
@@ -182,7 +189,7 @@ Nobody who already played may lose what they had. On their first load after the 
 ## 11. After Magma
 
 - **The Fracture** as the secret finale.
-- Levels 21-30: elite classes and the best gear.
+- Levels 21-40: elite classes, the best gear and titles.
 - **Rebirths** (section 12) are the main goal once you are max level.
 - For players who never want to rebirth:
   - An extra-hard, repeatable Fracture boss.
@@ -192,7 +199,7 @@ Nobody who already played may lose what they had. On their first load after the 
 
 ## 12. Rebirths (the max-level grind)
 
-At **Level 30** you can **rebirth**: you go back to Level 1 and most of your progress resets. In
+At **Level 40** you can **rebirth**: you go back to Level 1 and most of your progress resets. In
 return you get **Rebirth Tokens**, which buy the best items in the game. **Rebirth items can only be
 had by rebirthing**: they are never sold for Robux or Credits and never drop.
 
@@ -247,12 +254,12 @@ is counted as spent last, which is the player-friendly way round.
 - **A permanent bonus:** +25% XP and Credits per rebirth, up to +250% at Rebirth 10. Later rebirths
   still give tokens and show-off rewards. Each run is faster than the one before:
 
-  | Run | XP and Credits | About to Level 30 |
+  | Run | XP and Credits | About to Level 40 |
   |---|---|---|
-  | First | x1 | ~10 h |
-  | After Rebirth 1 | x1.25 + rebirth gear | ~7 h |
-  | After Rebirth 5 | x2.25 | ~4 h |
-  | After Rebirth 10 | x3.5 | ~2.5 h |
+  | First | x1 | ~18 h |
+  | After Rebirth 1 | x1.25 + rebirth gear | ~13 h |
+  | After Rebirth 5 | x2.25 | ~8 h |
+  | After Rebirth 10 | x3.5 | ~5 h |
 
 - **Show-off:**
   - The rebirth count next to your name (name tag and player list).
@@ -261,8 +268,8 @@ is counted as spent last, which is the player-friendly way round.
 
 ### The REBIRTH tab
 
-- It appears in the shop at Level 30 (so you can see what tokens buy before you decide) and stays
-  forever after your first rebirth.
+- It appears on the tablet at Level 30 (so you can see what tokens buy before you get there) and
+  stays forever after your first rebirth. The REBIRTH button works at Level 40.
 - The **REBIRTH** button opens a confirm screen that lists exactly what you keep, what you lose and what
   you get. You have to **hold** the button for 3 seconds, so nobody rebirths by mis-tap.
 - Then the screen spins back like a clock, and you wake up at the Outpost at Level 1 with your rebirth
@@ -358,7 +365,7 @@ Step 6 gives max-level players something to grind for.
   jungle open (Shadowback Allosaurus is a jungle Mutant at night, so it is).
 - Robux currency bought **before** the update can't be counted afterwards: purchase logs only keep the
   receipt ids, and the list is capped. So it isn't in `Rebirth.Paid`. Nobody can rebirth before
-  reaching Level 30 under the new system, which takes hours, so that money will almost always be spent
+  reaching Level 40 under the new system, which takes hours, so that money will almost always be spent
   by then.
 - The rebirth bonus stacks with the night x1.75 / Blood Moon x2 and the Double Hunt pass. Check that a
   Rebirth 10 player at night doesn't level too fast.
@@ -378,11 +385,11 @@ Decided by the owner:
 - **Dino Mode by danger:** Docile and Territorial at any level, Predator at Level 6, Mutant 10, Apex
   15, Magma-only dinos 20 (section 12), on every run.
 
-Still open (recommended answer first):
-1. One **Explorer Level** for unlocks, with class levels renamed **Class Rank**? (recommended)
-2. Order: Jungle -> Shipwreck Bay -> Candy Land -> Toy Box -> Ice Age -> Magma, Fracture secret?
-3. Unlock by **level only** (recommended), or level + beating the previous biome's boss?
-4. Friends: **friend pass** (recommended) or strict?
-5. Do weapons and classes also get level gates (recommended), or only biomes?
-6. Max level 30?
-7. 2 tokens per rebirth + 1 every 5th, and the 13-item shop at 36 tokens in total?
+- **Max level 40** (rebirth at 40), and the recommended answers to everything else:
+  - One **Explorer Level** for unlocks; class levels are called **Class Rank**.
+  - Order: Jungle -> Shipwreck Bay (3) -> Candy Land (6) -> Toy Box (10) -> Ice Age (15) -> Magma (20),
+    The Fracture secret (opened by a Magma boss).
+  - Biomes unlock by **level only**.
+  - Friends: the **friend pass**.
+  - Weapons, gear and classes get level gates too.
+  - 2 tokens per rebirth + 1 every 5th; the 13-item shop costs 36 tokens in total.
