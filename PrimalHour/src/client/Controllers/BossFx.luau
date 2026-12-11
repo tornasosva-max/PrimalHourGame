@@ -89,6 +89,143 @@ local function lineTelegraph(pos: Vector3, dir: Vector3, length: number, width: 
 	Debris:AddItem(fill, duration + 0.05)
 end
 
+-- v137 tracked warnings: they slide after a player (Follow = their character, capped at Speed studs/s)
+-- until the server says they locked (BossTelegraphLock, with the exact spot), then stop, flash and ping:
+-- that's the "get out NOW" moment.
+local tracked: { [number]: (pos: Vector3, data: any) -> () } = {}
+
+local function followGround(char: any, offset: Vector3): Vector3?
+	local hrp = typeof(char) == "Instance" and char:FindFirstChild("HumanoidRootPart") :: BasePart?
+	if not hrp then
+		return nil
+	end
+	local p = hrp.Position + offset
+	local gp = Vfx.Ground(p + Vector3.new(0, 2, 0), 16)
+	return gp or (p - Vector3.new(0, 3, 0))
+end
+
+local function lockFlash(pos: Vector3, radius: number, color: Color3, left: number, quiet: boolean)
+	local gp, gn = Vfx.Ground(pos + Vector3.new(0, 3, 0), 8)
+	Vfx.Decal(gp or pos, gn, { Texture = T.Ring, Size = radius * 2.3, Color = color:Lerp(Color3.new(1, 1, 1), 0.35), Glow = true, Brightness = 3, Life = math.max(left, 0.1) + 0.05, FadeAt = 0.97 })
+	if camNear(pos, if quiet then 200 else 400) then
+		sfx("TrackLock", pos, if quiet then 0.55 else 0.8, 1)
+	end
+end
+
+local function trackedCircle(pos: Vector3, radius: number, duration: number, color: Color3, data: any)
+	local id = tonumber(data.Track) or 0
+	local offset = if typeof(data.Offset) == "Vector3" then data.Offset else Vector3.zero
+	local speed = tonumber(data.Speed) or 40
+	local quiet = data.Quiet == true
+	local outer = disc(pos, radius, color, 0.72, 0.2)
+	local fill = disc(pos, 0.5, color, 0.45, 0.3)
+	local cur = pos
+	local locked = false
+	local t0 = os.clock()
+	local last = t0
+	local rot = CFrame.Angles(0, 0, math.rad(90))
+	local function place(p: Vector3)
+		outer.CFrame = CFrame.new(p + Vector3.new(0, 0.2, 0)) * rot
+		fill.CFrame = CFrame.new(p + Vector3.new(0, 0.3, 0)) * rot
+	end
+	tracked[id] = function(p: Vector3)
+		if locked then
+			return
+		end
+		locked = true
+		cur = p
+		place(p)
+		outer.Transparency = 0.55
+		lockFlash(p, radius, color, duration - (os.clock() - t0), quiet)
+	end
+	Vfx.Animate(duration, function(k)
+		local t = os.clock()
+		local dt = t - last
+		last = t
+		local w = math.max(radius * 2 * k, 0.5)
+		fill.Size = Vector3.new(0.2, w, w)
+		if not locked then
+			-- (holds still once the lock time is up, until the server's exact spot arrives)
+			if workspace:GetServerTimeNow() < (tonumber(data.LockAt) or 0) then
+				local want = followGround(data.Follow, offset)
+				if want then
+					local v = want - cur
+					local step = speed * dt
+					cur = if v.Magnitude <= step then want else cur + v.Unit * step
+				end
+			end
+			outer.Transparency = 0.72 - math.abs(math.sin(t * 7)) * 0.12
+			place(cur)
+		else
+			outer.Transparency = 0.5 - math.abs(math.sin(t * (12 + k * 16))) * 0.2
+		end
+	end, function()
+		tracked[id] = nil
+		outer:Destroy()
+		fill:Destroy()
+	end)
+end
+
+local function trackedLine(pos: Vector3, data: any, duration: number, color: Color3)
+	local id = tonumber(data.Track) or 0
+	local width = tonumber(data.Width) or 10
+	local speed = tonumber(data.Speed) or 40
+	local over, minL, maxL = tonumber(data.Over) or 12, tonumber(data.MinLength) or 16, tonumber(data.MaxLength) or 80
+	local dir = if typeof(data.Direction) == "Vector3" and data.Direction.Magnitude > 0.1 then data.Direction.Unit else Vector3.zAxis
+	local len = tonumber(data.Length) or 40
+	local aim = pos + dir * math.max(len - over, 1)
+	local base = fx({ Size = Vector3.new(width, 0.2, len), Color = color, Transparency = 0.7 })
+	local fill = fx({ Size = Vector3.new(width, 0.25, 0.5), Color = color, Transparency = 0.4 })
+	local locked = false
+	local t0 = os.clock()
+	local last = t0
+	tracked[id] = function(_p: Vector3, d: any)
+		if locked then
+			return
+		end
+		locked = true
+		if typeof(d.Direction) == "Vector3" and d.Direction.Magnitude > 0.1 then
+			dir = d.Direction.Unit
+		end
+		len = tonumber(d.Length) or len
+		base.Transparency = 0.55
+		if camNear(pos, if data.Quiet then 200 else 400) then
+			sfx("TrackLock", pos, if data.Quiet then 0.55 else 0.8, 1)
+		end
+	end
+	Vfx.Animate(duration, function(k)
+		local t = os.clock()
+		local dt = t - last
+		last = t
+		if not locked and workspace:GetServerTimeNow() < (tonumber(data.LockAt) or 0) then
+			local want = followGround(data.Follow, Vector3.zero)
+			if want then
+				local v = Vector3.new(want.X - aim.X, 0, want.Z - aim.Z)
+				local step = speed * dt
+				aim = if v.Magnitude <= step then want else aim + v.Unit * step
+				local f = Vector3.new(aim.X - pos.X, 0, aim.Z - pos.Z)
+				if f.Magnitude > 0.5 then
+					dir = f.Unit
+				end
+				len = math.clamp(f.Magnitude + over, minL, maxL)
+			end
+		end
+		local cf = CFrame.lookAt(pos, pos + dir)
+		base.Size = Vector3.new(width, 0.2, len)
+		base.CFrame = cf * CFrame.new(0, 0.25, -len / 2)
+		local fl = math.max(len * k, 0.5)
+		fill.Size = Vector3.new(width, 0.25, fl)
+		fill.CFrame = cf * CFrame.new(0, 0.3, -fl / 2)
+		if locked then
+			base.Transparency = 0.5 - math.abs(math.sin(t * 16)) * 0.2
+		end
+	end, function()
+		tracked[id] = nil
+		base:Destroy()
+		fill:Destroy()
+	end)
+end
+
 local function ringsTelegraph(pos: Vector3, radius: number, duration: number, color: Color3)
 	for i = 1, 3 do
 		local r = radius * i / 3
@@ -284,6 +421,12 @@ local function projectileParts(style: string, color: Color3): ({ { any } }, bool
 			{ solid({ Shape = Enum.PartType.Ball, Size = Vector3.one * 3, Color = C(240, 248, 255), Material = Enum.Material.Snow }), CFrame.identity },
 			{ solid({ Size = Vector3.new(1.8, 1.2, 1.8), Color = C(225, 238, 250), Material = Enum.Material.Snow }), CFrame.new(0.5, 1.1, 0.3) },
 		}, false, "Glints"
+	elseif style == "Ember" then
+		-- v137 the Ember Hog's sneeze: a small glowing coal with a fire trail
+		return {
+			{ fx({ Size = Vector3.one * 1.6, Color = C(255, 140, 40) }), CFrame.identity },
+			{ solid({ Size = Vector3.one * 1.1, Color = C(60, 40, 36), Material = Enum.Material.Slate }), CFrame.new(0.5, 0.4, 0.3) },
+		}, false, "Fire"
 	end
 	return { { fx({ Shape = Enum.PartType.Ball, Size = Vector3.one * 2.5, Color = color }), CFrame.identity } }, false, nil
 end
@@ -362,6 +505,20 @@ local function rollers(from: Vector3, dirs: { any }, length: number, speed: numb
 				local c = candyColor()
 				table.insert(parts, { solid({ Shape = Enum.PartType.Ball, Size = Vector3.one * r * 2, Color = c }), CFrame.identity })
 				table.insert(parts, { solid({ Shape = Enum.PartType.Cylinder, Size = Vector3.new(r * 0.5, r * 2.06, r * 2.06), Color = Color3.new(1, 1, 1) }), CFrame.identity })
+			elseif style == "Boulder" then
+				-- v137 the Ankylosaurus bats a chunky blocky boulder
+				r = width * 0.42
+				local rock = C(120, 112, 104)
+				table.insert(parts, { solid({ Size = Vector3.one * r * 1.8, Color = rock, Material = Enum.Material.Slate }), CFrame.identity })
+				table.insert(parts, { solid({ Size = Vector3.one * r * 1.3, Color = rock:Lerp(Color3.new(1, 1, 1), 0.15), Material = Enum.Material.Slate }), CFrame.new(r * 0.45, r * 0.4, 0) * CFrame.Angles(0.4, 0.6, 0) })
+				table.insert(parts, { solid({ Size = Vector3.one * r * 1.1, Color = rock:Lerp(Color3.new(0, 0, 0), 0.2), Material = Enum.Material.Slate }), CFrame.new(-r * 0.4, -r * 0.3, r * 0.3) * CFrame.Angles(0.7, 0.2, 0.5) })
+			elseif style == "Keg" then
+				-- v137 the Bone Buccaneer's rolling powder keg (blows up at the end: CreatureMoves)
+				r = 1.9
+				table.insert(parts, { solid({ Shape = Enum.PartType.Cylinder, Size = Vector3.new(3.6, r * 2, r * 2), Color = C(140, 90, 50), Material = Enum.Material.Wood }), CFrame.identity })
+				table.insert(parts, { solid({ Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.4, r * 2.1, r * 2.1), Color = C(70, 70, 76), Material = Enum.Material.Metal }), CFrame.new(1.2, 0, 0) })
+				table.insert(parts, { solid({ Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.4, r * 2.1, r * 2.1), Color = C(70, 70, 76), Material = Enum.Material.Metal }), CFrame.new(-1.2, 0, 0) })
+				table.insert(parts, { fx({ Size = Vector3.new(0.4, 0.4, 0.4), Color = C(255, 180, 60) }), CFrame.new(1.9, 0.3, 0) })
 			else -- Marble
 				r = width * 0.4
 				local c = candyColor()
@@ -731,7 +888,11 @@ local function onItemFx(kind: string, pos: any, data: any)
 		end
 		local duration = tonumber(data.Duration) or 1
 		local quiet = data.Quiet == true -- v132: a regular creature's move (CreatureMoves)
-		if data.Kind == "Circle" then
+		if data.Kind == "Circle" and tonumber(data.Track) then
+			trackedCircle(pos, tonumber(data.Radius) or 8, duration, color, data) -- v137
+		elseif data.Kind == "Line" and tonumber(data.Track) then
+			trackedLine(pos, data, duration, color)
+		elseif data.Kind == "Circle" then
 			circleTelegraph(pos, tonumber(data.Radius) or 8, duration, color, quiet)
 		elseif data.Kind == "Line" and typeof(data.Direction) == "Vector3" then
 			lineTelegraph(pos, data.Direction, tonumber(data.Length) or 60, tonumber(data.Width) or 10, duration, color)
@@ -744,6 +905,11 @@ local function onItemFx(kind: string, pos: any, data: any)
 			end
 		else
 			sfx("BossWarn", pos, 0.8, 1)
+		end
+	elseif kind == "BossTelegraphLock" then
+		local lock = tracked[tonumber(data.Track) or -1]
+		if lock then
+			lock(pos, data)
 		end
 	elseif kind == "BossBlast" then
 		blast(pos, tonumber(data.Radius) or 10, color)

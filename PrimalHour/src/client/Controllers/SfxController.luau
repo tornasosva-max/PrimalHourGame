@@ -386,6 +386,50 @@ local function stepCharacters(t: number, camPos: Vector3)
 	end
 end
 
+-- v137: creatures that don't walk like a dinosaur get their own steps (Config.Audio Fx key, pitch)
+local CREATURE_STEP: { [string]: { any } } = {
+	TinRobot = { "ToyClack", 1.5 }, GummyBear = { "GummySquish", 1.25 }, MagmaGolem = { "BigThud", 0.75 },
+	Yeti = { "SnowThump", 1.1 }, WoollyRhino = { "SnowThump", 0.95 },
+}
+local packSteps: { number } = {} -- when the last pack footsteps played (a few at a time, however big the pack)
+
+-- how far away a creature's steps can be heard
+local function stepRange(size: number): number
+	return if size < 6 then 55 elseif size < 10 then 90 else 150 + size * 6
+end
+
+-- One footstep for a creature. v137: every creature has steps now (only the big ones did, so a chasing
+-- raptor or gummy bear was dead silent); they get louder the faster it runs, and pack / herd members are
+-- much quieter, with only a few of them heard at once.
+local function dinoStep(model: Model, root: BasePart, size: number, speed: number, t: number)
+	local vol = math.clamp(speed / 14, 0.8, 1.3)
+	if model:GetAttribute("Pack") then
+		for i = #packSteps, 1, -1 do
+			if t - packSteps[i] > 0.35 then
+				table.remove(packSteps, i)
+			end
+		end
+		if #packSteps >= 2 then
+			return
+		end
+		table.insert(packSteps, t)
+		vol *= 0.22
+	end
+	local range = stepRange(size)
+	local own = CREATURE_STEP[model:GetAttribute("Species") or ""]
+	if own then
+		SfxController.Fx(own[1], root, math.clamp(size / 12, 0.35, 0.9) * vol, own[2] * rng:NextNumber(0.93, 1.07), range)
+	elseif size >= 14 then
+		-- real heavy dinosaur footfall for the big ones
+		SfxController.Fx("DinoBigStep", root, math.clamp(size / 24, 0.6, 1.4) * vol, math.clamp(1.25 - size * 0.015, 0.6, 1.05), range)
+	elseif size >= 6 then
+		SfxController.PlayAt(Sfx.Footstep, root, math.clamp(size / 14, 0.45, 1.5) * vol, math.clamp(0.75 - size * 0.012, 0.35, 0.7) * rng:NextNumber(0.94, 1.06), range)
+	else
+		-- little ones: a soft, quick patter
+		SfxController.PlayAt(Sfx.Footstep, root, 0.3 * vol, rng:NextNumber(1.25, 1.45), range)
+	end
+end
+
 local function stepDinos(t: number, camPos: Vector3)
 	for _, model in CollectionService:GetTagged("Dino") do
 		local size = sizeOf(model)
@@ -393,7 +437,7 @@ local function stepDinos(t: number, camPos: Vector3)
 			continue
 		end
 		local root = model.PrimaryPart
-		if not root or (root.Position - camPos).Magnitude > (if size < 10 then 90 else 220) then
+		if not root or (root.Position - camPos).Magnitude > stepRange(size) then
 			continue
 		end
 		local w = walkers[model]
@@ -408,17 +452,11 @@ local function stepDinos(t: number, camPos: Vector3)
 		local pos = root.Position
 		local speed = if w.Last then (Vector3.new(pos.X - w.Last.X, 0, pos.Z - w.Last.Z)).Magnitude / 0.1 else 0
 		w.Last = pos
-		if speed > 3 and t >= w.Next then
+		-- (not while it's underground / camouflaged: a burrowing croc or prowling smilodon is silent)
+		if speed > 3 and t >= w.Next and (model:GetAttribute("VanishUntil") or 0) < workspace:GetServerTimeNow() then
 			SfxController.OnStep(root, Enum.Material.Air, false, size, speed) -- (v117 GroundFx works out the ground itself)
-			if size < 10 then
-				-- small dinos: no step sound, just the ground effects
-			elseif size >= 14 then
-				-- real heavy dinosaur footfall for the big ones
-				SfxController.Fx("DinoBigStep", root, math.clamp(size / 24, 0.6, 1.4), math.clamp(1.25 - size * 0.015, 0.6, 1.05), 150 + size * 6)
-			else
-				SfxController.PlayAt(Sfx.Footstep, root, math.clamp(size / 14, 0.6, 1.5), math.clamp(0.75 - size * 0.012, 0.35, 0.7), 120 + size * 6)
-			end
-			w.Next = t + math.clamp(0.2 + size * 0.03, 0.4, 1.1) * math.clamp(14 / speed, 0.6, 1.4)
+			dinoStep(model, root, size, speed, t)
+			w.Next = t + math.clamp(0.2 + size * 0.03, 0.28, 1.1) * math.clamp(14 / speed, 0.6, 1.4)
 		end
 	end
 end

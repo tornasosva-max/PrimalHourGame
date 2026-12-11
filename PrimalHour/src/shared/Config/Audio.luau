@@ -281,6 +281,26 @@ local Audio = {
 		Snort = { Id = "9113634896", Pitch = 1.3, Volume = 0.9, MaxSeconds = 0.4 }, -- ash blown out of the snout
 		LavaBloop = { Id = "9120313398", Pitch = 0.45, Volume = 0.9, MaxSeconds = 1.4 }, -- thick lava bubbling
 		Rubble = { Id = "9118692384", Pitch = 0.8, Volume = 0.9, MaxSeconds = 2 }, -- rocks grinding into armour
+
+		-- v137 creature move sounds (every move starts with one and lands with one; ids already used above, re-pitched)
+		TrackLock = { Id = "9114659833", Pitch = 1.5, Volume = 0.6, MaxSeconds = 0.4 }, -- ping! a following warning just locked
+		LeapWhoosh = { Id = "5789211405", Pitch = 0.55, Volume = 0.85, MaxSeconds = 0.7 }, -- big body leaving the ground
+		DashWhoosh = { Id = "119573908217733", Pitch = 1.3, Volume = 0.6, MaxSeconds = 0.8 }, -- a burst of speed
+		Burrow = { Id = "9116799448", Pitch = 0.6, Volume = 0.8, MaxSeconds = 1.4 }, -- deep rumble under the ground
+		DirtBurst = { Id = "9114083746", Pitch = 0.6, Volume = 1, MaxSeconds = 0.8 }, -- earth thrown up
+		BeamHum = { Id = "9112823813", Pitch = 1.5, Volume = 0.7, MaxSeconds = 2.2 }, -- a beam firing
+		Whirr = { Id = "9118340555", Pitch = 1.9, Volume = 0.65, MaxSeconds = 1.6 }, -- spinning blades / boomerangs
+		BigThud = { Id = "9125404769", Pitch = 0.9, Volume = 1, MaxSeconds = 1.6 }, -- something huge landing
+		CannonBoom = { Id = "138533090376585", Pitch = 0.85, Volume = 0.8, MaxSeconds = 1.2 },
+		Sparkle = { Id = "79130903404606", Pitch = 1.1, Volume = 0.6, MaxSeconds = 1 },
+		ToyClack = { Id = "9116537007", Pitch = 1.4, Volume = 0.7, MaxSeconds = 0.5 }, -- plastic / tin clatter
+		Freeze = { Id = "86693923170549", Pitch = 1.2, Volume = 0.8, MaxSeconds = 0.8 }, -- ice forming
+		Shatter = { Id = "103542464561281", Pitch = 1.3, Volume = 0.8, MaxSeconds = 1.2 }, -- ice / crystal breaking
+		Hiss = { Id = "9116496074", Pitch = 1.2, Volume = 0.6, MaxSeconds = 0.8 },
+		Sizzle = { Id = "9116496074", Pitch = 0.75, Volume = 0.7, MaxSeconds = 1.2 }, -- lava / fire hiss
+		Boom = { Id = "9114362625", Pitch = 0.7, Volume = 1, MaxSeconds = 1.2 }, -- deep sonic boom
+		Fizz = { Id = "9120009360", Pitch = 2.2, Volume = 0.5, MaxSeconds = 0.6 }, -- soda / sugar fizz
+		WindRush = { Id = "88113568272089", Volume = 0.6, MaxSeconds = 1.5 },
 	},
 
 	-- v132: every creature has its own voice (spotting you, its powers, hurt yelps, death cries) instead of

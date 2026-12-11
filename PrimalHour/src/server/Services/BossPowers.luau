@@ -187,30 +187,163 @@ local function dirsToPlayers(api: Api, d, range: number, extra: number?): { Vect
 	return out
 end
 
+-- v137 Tracking warnings -------------------------------------------------------------------------------------
+-- Leaps, dives, throws and charges aim at where you ARE now, not where you stood when they started: the
+-- warning slides after you (at most `Speed` studs a second) and then LOCKS - it stops dead and flashes -
+-- `Lock` seconds before the hit, so there is still a moment to dodge. The server keeps the real spot
+-- (t.Pos) and tells every client where it locked (BossTelegraphLock), so what you see is where it lands.
+export type Track = { Pos: Vector3, Dir: Vector3, Length: number, Locked: boolean }
+type TrackOpts = {
+	Kind: string?, -- "Circle" (default) or "Line" (a lane from `From` towards the player)
+	Radius: number?, Duration: number, Lock: number, Color: Color3, Speed: number?,
+	Offset: Vector3?, -- a circle that keeps this far from the player (the outer spots of a volley)
+	From: Vector3?, Width: number?, Over: number?, MinLength: number?, MaxLength: number?,
+	Quiet: boolean?,
+}
+local trackSeq = 0
+local function track(api: Api, target: Player, o: TrackOpts): Track?
+	local r = api.Root(target)
+	if not r then
+		return nil
+	end
+	trackSeq += 1
+	local id = trackSeq
+	local offset = o.Offset or Vector3.zero
+	local speed = o.Speed or 40
+	local line = o.Kind == "Line"
+	local from = ground(api, o.From or r.Position)
+	local over, minL, maxL = o.Over or 12, o.MinLength or 16, o.MaxLength or 80
+	local t: Track = { Pos = ground(api, r.Position + offset), Dir = Vector3.zAxis, Length = 0, Locked = false }
+	local function shape()
+		if line then
+			local v = flat(t.Pos - from)
+			if v.Magnitude > 0.5 then
+				t.Dir = v.Unit
+			end
+			t.Length = math.clamp(v.Magnitude + over, minL, maxL)
+		end
+	end
+	shape()
+	local lockIn = math.max(o.Duration - o.Lock, 0)
+	local data = {
+		Position = if line then from else t.Pos, Radius = o.Radius, Duration = o.Duration, Color = o.Color,
+		Direction = t.Dir, Length = t.Length, Width = o.Width, Over = over, MinLength = minL, MaxLength = maxL,
+		Track = id, Follow = target.Character, Offset = offset, Speed = speed, LockAt = now() + lockIn,
+		Quiet = if o.Quiet then true else nil,
+	}
+	telegraph(if line then "Line" else "Circle", data)
+	task.spawn(function()
+		local stopAt = os.clock() + lockIn
+		local last = os.clock()
+		while os.clock() < stopAt do
+			task.wait(0.05)
+			local dt = os.clock() - last
+			last = os.clock()
+			local rr = api.Root(target)
+			if rr then
+				local want = ground(api, rr.Position + offset)
+				local v = flat(want - t.Pos)
+				local step = speed * dt
+				t.Pos = if v.Magnitude <= step then want else ground(api, t.Pos + v.Unit * step)
+				shape()
+			end
+		end
+		t.Locked = true
+		fx("BossTelegraphLock", t.Pos, { Track = id, Direction = t.Dir, Length = t.Length })
+	end)
+	return t
+end
+
+-- spots on every player in range (+ `extra` round each), remembering whose they are (so they can follow them)
+local function anchorsOnPlayers(api: Api, d, extra: number, range: number): { { Pos: Vector3, Player: Player } }
+	local out = {}
+	for _, p in playersNear(api, d, d.Root.Position, range) do
+		local r = api.Root(p)
+		if r then
+			table.insert(out, { Pos = ground(api, r.Position), Player = p })
+			for _ = 1, extra do
+				local a = math.random() * math.pi * 2
+				table.insert(out, { Pos = ground(api, r.Position + Vector3.new(math.cos(a), 0, math.sin(a)) * math.random(8, 18)), Player = p })
+			end
+		end
+	end
+	return out
+end
+
 -- Generic helpers ------------------------------------------------------------------------------------------
 
 type CircleOpts = {
 	Radius: number, Delay: number?, Damage: number, Color: Color3, Extra: number?, Range: number?,
 	Spots: { Vector3 }?, From: Vector3?, Projectile: string?, Blast: string?, BlastStyle: string?,
 	OnBlast: ((Vector3) -> ())?, OnHit: ((Player, Vector3) -> ())?,
+	Track: (Player | boolean)?, -- v137: the circles follow a player (Spots given) / their players (no Spots) until the throw
+	Fly: number?, -- v137: how long the lobbed things are in the air (the circles lock as they're thrown)
+	Lock: number?, -- v137: (no projectile) how long before landing the circles lock
 }
 
 -- Warning circles (on players, or given spots); optionally something is lobbed at each (BossVolley:
 -- cannonballs, gumdrops, rockets, icicles, meteors, anchors...); after the delay each one lands.
+-- v137: circles on players follow them until the throw (Track), then lock where they are.
 local function circles(api: Api, d, o: CircleOpts)
-	local spots = o.Spots or spotsOnPlayers(api, d, o.Extra or 0, o.Range or 120)
+	local delay = o.Delay or 1.3
+	local fly = if o.Projectile then (o.Fly or math.min(0.95, delay * 0.7)) else 0
+	local lock = if o.Projectile then fly else (o.Lock or 0.55)
+	local soft = quiet > 0
+	local spots: { Vector3 }
+	local tracks: { Track }? = nil
+	if o.Spots and typeof(o.Track) == "Instance" then
+		local r = api.Root(o.Track :: Player)
+		spots = o.Spots
+		if r then
+			local center = ground(api, r.Position)
+			tracks = {}
+			for _, s in spots do
+				local tr = track(api, o.Track :: Player, { Radius = o.Radius, Duration = delay, Lock = lock, Color = o.Color, Offset = flat(s - center), Quiet = soft })
+				if tr then
+					table.insert(tracks, tr)
+				end
+			end
+		end
+	elseif not o.Spots and o.Track ~= false then
+		-- (bosses) every player's circles follow that player
+		local anchors = anchorsOnPlayers(api, d, o.Extra or 0, o.Range or 120)
+		spots = {}
+		tracks = {}
+		for _, a in anchors do
+			table.insert(spots, a.Pos)
+			local r = api.Root(a.Player)
+			local tr = r and track(api, a.Player, { Radius = o.Radius, Duration = delay, Lock = lock, Color = o.Color, Offset = flat(a.Pos - ground(api, r.Position)), Quiet = soft })
+			if tr then
+				table.insert(tracks :: { Track }, tr)
+			end
+		end
+	else
+		spots = o.Spots or spotsOnPlayers(api, d, o.Extra or 0, o.Range or 120)
+	end
 	if #spots == 0 then
 		return
 	end
-	local delay = o.Delay or 1.3
-	for _, s in spots do
-		telegraph("Circle", { Position = s, Radius = o.Radius, Duration = delay, Color = o.Color })
+	if not tracks or #tracks == 0 then
+		tracks = nil
+		for _, s in spots do
+			telegraph("Circle", { Position = s, Radius = o.Radius, Duration = delay, Color = o.Color })
+		end
+	end
+	local function current(): { Vector3 }
+		if tracks then
+			local out = {}
+			for i, tr in tracks do
+				out[i] = tr.Pos
+			end
+			return out
+		end
+		return spots
 	end
 	if o.Projectile then
-		local fly = math.min(0.95, delay * 0.7)
-		task.delay(delay - fly, function()
+		-- (thrown just after the circles lock, so the throw goes where the lock is)
+		task.delay(delay - fly + 0.06, function()
 			if api.Alive(d) then
-				fx("BossVolley", o.From or top(d), { Spots = spots, Time = fly, Style = o.Projectile, Color = o.Color })
+				fx("BossVolley", o.From or top(d), { Spots = current(), Time = math.max(fly - 0.06, 0.2), Style = o.Projectile, Color = o.Color })
 			end
 		end)
 	end
@@ -218,7 +351,7 @@ local function circles(api: Api, d, o: CircleOpts)
 		if not api.Alive(d) then
 			return
 		end
-		for _, s in spots do
+		for _, s in current() do
 			if o.Blast then
 				fx(o.Blast, s, { Radius = o.Radius, Color = o.Color, Style = o.BlastStyle })
 			else
@@ -592,8 +725,12 @@ local function breath(api: Api, d, target: Player, range: number, angle: number,
 end
 
 -- The boss jumps (or dives) onto a spot and lands with a blast.
-local function leap(api: Api, d, at: Vector3, radius: number, damage: number, color: Color3, height: number?, onLand: (() -> ())?)
-	telegraph("Circle", { Position = at, Radius = radius, Duration = 1.2, Color = color })
+-- v137: given `follow`, the landing spot follows that player and locks 0.5 s before it lands.
+local function leap(api: Api, d, at: Vector3, radius: number, damage: number, color: Color3, height: number?, onLand: (() -> ())?, follow: Player?)
+	local tr = follow and track(api, follow, { Radius = radius, Duration = 1.2, Lock = 0.5, Color = color, Speed = 34, Quiet = quiet > 0 })
+	if not tr then
+		telegraph("Circle", { Position = at, Radius = radius, Duration = 1.2, Color = color })
+	end
 	pose(d, "Windup", 0.6)
 	d.Scripted = true
 	task.delay(0.5, function()
@@ -603,6 +740,9 @@ local function leap(api: Api, d, at: Vector3, radius: number, damage: number, co
 		end
 		pose(d, "Pounce", 0.9)
 		local from = d.Root.Position
+		if tr then
+			at = tr.Pos
+		end
 		local to = at + Vector3.new(0, hip(d), 0)
 		local h = height or math.max(25, size(d) * 1.2)
 		local dir = flat(to - from)
@@ -613,8 +753,16 @@ local function leap(api: Api, d, at: Vector3, radius: number, damage: number, co
 		local t0, dur = os.clock(), 0.7
 		while os.clock() - t0 < dur and api.Alive(d) do
 			local k = (os.clock() - t0) / dur
+			if tr then
+				at = tr.Pos -- (still following for the first moment of the jump, then locked)
+				to = at + Vector3.new(0, hip(d), 0)
+			end
 			d.Align.Position = from:Lerp(to, k) + Vector3.new(0, h * 4 * k * (1 - k), 0)
 			RunService.Heartbeat:Wait()
+		end
+		if tr then
+			at = tr.Pos
+			to = at + Vector3.new(0, hip(d), 0)
 		end
 		d.Align.Position = to
 		task.wait(0.05)
@@ -672,17 +820,38 @@ end
 -- Toy Box: giant building blocks drop out of the sky on warning circles and stay a while as walls.
 local BLOCK_COLORS = { TOYRED, TOY, TOYYELLOW, C(80, 200, 90), C(170, 90, 230) }
 local LETTERS = { "A", "B", "C", "D", "P", "H" }
-local function toyBlocks(api: Api, d, extra: number)
-	local spots = spotsOnPlayers(api, d, extra, 120)
-	if #spots == 0 then
+local function toyBlocks(api: Api, d, extra: number, follow: Player?)
+	-- v137: every player's blocks follow them, then lock half a second before they drop (`follow` = only that
+	-- player: the Toy Shadowback's BLOCK DROP)
+	local anchors = if follow then {} else anchorsOnPlayers(api, d, extra, 120)
+	if follow then
+		local r = api.Root(follow)
+		if r then
+			table.insert(anchors, { Pos = ground(api, r.Position), Player = follow })
+			for _ = 1, extra do
+				local a = math.random() * math.pi * 2
+				table.insert(anchors, { Pos = ground(api, r.Position + Vector3.new(math.cos(a), 0, math.sin(a)) * math.random(9, 15)), Player = follow })
+			end
+		end
+	end
+	if #anchors == 0 then
 		return
 	end
-	for _, s in spots do
-		telegraph("Circle", { Position = s, Radius = 6.5, Duration = 1.4, Color = TOYYELLOW })
+	local tracks = {}
+	for _, a in anchors do
+		local r = api.Root(a.Player)
+		local tr = r and track(api, a.Player, { Radius = 6.5, Duration = 1.4, Lock = 0.5, Color = TOYYELLOW, Offset = flat(a.Pos - ground(api, r.Position)), Speed = 30, Quiet = quiet > 0 })
+		if tr then
+			table.insert(tracks, tr)
+		end
 	end
 	task.delay(1.4, function()
 		if not api.Alive(d) then
 			return
+		end
+		local spots = {}
+		for _, tr in tracks do
+			table.insert(spots, tr.Pos)
 		end
 		local parts = {}
 		for i, s in spots do
@@ -980,7 +1149,7 @@ P.RoyalStomp = { Name = "ROYAL STOMP", Cooldown = 15, Color = GOLD, Run = functi
 	if r then
 		leap(api, d, ground(api, r.Position), 16, 34, GOLD, nil, function()
 			shockRings(api, d, 1, 50, 20, GOLD)
-		end)
+		end, target)
 	end
 end }
 
@@ -1069,7 +1238,7 @@ P.MegaBounce = { Name = "MEGA BOUNCE", Cooldown = 24, Color = TOYYELLOW, Rage = 
 			end
 			leap(api, d, ground(api, r.Position), 20, 30, TOYYELLOW, 55, function()
 				shockRings(api, d, 1, 45, 18, TOYYELLOW)
-			end)
+			end, t)
 			task.wait(0.2)
 			while d.Scripted and api.Alive(d) do
 				task.wait(0.1)
@@ -1307,6 +1476,11 @@ BossPowers.Lib = {
 	Blind = blind, Circles = circles, Patch = patch, Charge = charge, ShockRings = shockRings, Rollers = rollers,
 	Vortex = vortex, Spin = spin, Shell = shell, Breath = breath, Leap = leap, GhostStep = ghostStep,
 	SpikeLines = spikeLines, -- v135 (the Yeti's ice spikes)
+	Track = track, -- v137 warnings that follow a player, then lock
+	ToyBlocks = toyBlocks, -- v137 (the Toy Shadowback's BLOCK DROP)
+	SpikeBurst = function(pos: Vector3, radius: number, style: string)
+		fx("BossSpikeBurst", pos, { Radius = radius, Style = style })
+	end,
 	Quiet = function(fn, ...)
 		quiet += 1
 		local ok, err = pcall(fn, ...)

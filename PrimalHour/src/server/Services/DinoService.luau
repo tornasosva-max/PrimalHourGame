@@ -687,6 +687,33 @@ local function damagePlayer(d: Dino, player: Player, amount: number)
 	end
 end
 
+-- v137: how fast a player is getting away from the dino (studs a second, flat; 0 when coming closer)
+local function retreatSpeed(d: Dino, r: BasePart): number
+	local away = flat(r.Position - d.Root.Position)
+	if away.Magnitude < 0.1 then
+		return 0
+	end
+	return math.max(0, flat(r.AssemblyLinearVelocity):Dot(away.Unit))
+end
+
+-- v137: walking away used to be a free escape (a lot of dinos run slower than you walk, and every bite
+-- missed). A hunter now picks up just enough speed to beat a walking player; sprinting still gets away
+-- from most of them.
+local function chaseSpeed(d: Dino, r: BasePart): number
+	local run = d.Def.Speed.Run
+	local leaving = retreatSpeed(d, r)
+	if leaving > 4 and not d.Owner then
+		return math.max(run, math.min(leaving + 6, 23))
+	end
+	return run
+end
+
+-- v137: how close a dino walks up to you before it stops (big ones stop short instead of standing right
+-- over you with their legs round your head)
+local function standOff(d: Dino): number
+	return math.max(3, (d.Model:GetAttribute("Size") or d.Def.Size) * 0.45)
+end
+
 local function tryAttack(d: Dino, player: Player): boolean
 	local root = charRoot(player)
 	if not root then
@@ -695,7 +722,12 @@ local function tryAttack(d: Dino, player: Player): boolean
 	local reach = d.Def.AttackRange + (d.Model:GetAttribute("Size") or 4) * 0.35
 	local dist = (root.Position - d.Root.Position).Magnitude
 	local cooldown = d.Def.AttackCooldown * (if status(d, "FrenzyUntil") then 0.7 else 1)
-	if dist > reach or os.clock() - d.LastAttack < cooldown or status(d, "StunnedUntil") or status(d, "WakingUntil") then
+	local slow = (d.Model:GetAttribute("Size") or d.Def.Size) >= 10 and not d.Owner
+	local windup = if slow then 0.45 else 0.3
+	-- v137: someone walking away gets bitten a stride sooner (the bite lunges after them, below)
+	local leaving = if d.Owner then 0 else retreatSpeed(d, root)
+	local extra = math.min(leaving * windup, 7)
+	if dist > reach + extra or os.clock() - d.LastAttack < cooldown or status(d, "StunnedUntil") or status(d, "WakingUntil") then
 		return false
 	end
 	-- packs take turns (v102): about one bite per 0.9 s from one group, so a raptor pack circles
@@ -740,14 +772,29 @@ local function tryAttack(d: Dino, player: Player): boolean
 	d.Model:SetAttribute("AttackStyle", style)
 	-- v117: big dinos wind up longer (a readable tell, so you can dodge); DinoClient stretches the pose
 	-- to match when AttackSlowAt == AttackAt
-	local slow = (d.Model:GetAttribute("Size") or d.Def.Size) >= 10 and not d.Owner
 	local at = now()
 	d.Model:SetAttribute("AttackSlowAt", if slow then at else nil)
 	d.Model:SetAttribute("AttackAt", at)
 	face(d, root.Position)
-	task.delay(if slow then 0.45 else 0.3, function()
+	-- v137 lunge: the bite carries it forward to where you'll be at the end of the wind-up, instead of
+	-- standing still while you walk out of reach (it still stops short of you)
+	if not d.Owner and not d.Def.Flyer and not immobile(d) then
+		local ahead = root.Position + flat(root.AssemblyLinearVelocity) * windup
+		local v = flat(ahead - d.Root.Position)
+		local travel = math.clamp(v.Magnitude - math.max(reach * 0.55, standOff(d)), 0, 6 + bodySize * 0.4)
+		if travel > 1 then
+			local to = d.Root.Position + v.Unit * travel
+			if base().CanCross(d.Root.Position, to) and not isWater(to.X, to.Z) then
+				d.Align.Position = Vector3.new(to.X, hoverY(d, to.X, to.Z), to.Z)
+				d.Align.MaxVelocity = math.max(travel / windup * 1.15, d.Def.Speed.Run) * speedFactor(d)
+				d.Orient.CFrame = CFrame.lookAt(Vector3.zero, v.Unit)
+				d.MoveLockUntil = os.clock() + windup
+			end
+		end
+	end
+	task.delay(windup, function()
 		local r = charRoot(player)
-		if r and dinos[d.Model] and not d.Dead and (r.Position - d.Root.Position).Magnitude <= reach + 3 then
+		if r and dinos[d.Model] and not d.Dead and (r.Position - d.Root.Position).Magnitude <= reach + 3 + math.min(leaving * 0.2, 2) then
 			damagePlayer(d, player, d.Def.Damage)
 			-- v132: everyone sees how it hit (claw marks, a bonk with stars, a tail whack, a chomp) - CreatureFx
 			Net.Get("ItemFx"):FireAllClients("CreatureHit", r.Position, { Style = style, Size = d.Def.Size, From = d.Root.Position })
@@ -1043,8 +1090,10 @@ local function skirmish(d: Dino, player: Player, r: BasePart, dist: number): boo
 		end
 	end
 
-	-- hop back after biting, then come again
-	if os.clock() - d.LastAttack < 0.5 and dist < reach + 2 and special(d, "BackOff", 1.4) then
+	-- hop back after biting, then come again (v137: only once the bite has landed - hopping back during
+	-- the wind-up made every bite miss)
+	local since = os.clock() - d.LastAttack
+	if since > 0.32 and since < 0.9 and dist < reach + 2 and retreatSpeed(d, r) < 6 and special(d, "BackOff", 1.4) then
 		local free = steer(d, -fwd, 7) or -fwd
 		burstTo(d, pos + free * 7 + side * rng:NextNumber(-3, 3), run * 1.2, 0.5)
 		d.Orient.CFrame = CFrame.lookAt(Vector3.zero, fwd)
@@ -1088,7 +1137,7 @@ local function skirmish(d: Dino, player: Player, r: BasePart, dist: number): boo
 	-- weave in instead of running a straight line (harder to hit, more alive)
 	if dist > reach + 2 then
 		local weave = math.sin(os.clock() * 3.2 + d.GroupIndex * 1.7) * math.clamp(dist * 0.35, 2, 7)
-		moveTo(d, r.Position + side * weave, run)
+		moveTo(d, r.Position + side * weave, chaseSpeed(d, r))
 		return true
 	end
 	return false
@@ -1098,6 +1147,11 @@ end
 local function regroup(d: Dino, r: BasePart): boolean
 	local dd = d :: any
 	if not dd.RegroupUntil or os.clock() > dd.RegroupUntil or os.clock() < (dd.RegroupAt or 0) or immobile(d) then
+		return false
+	end
+	-- v137: you're walking off - forget the circling and come after you
+	if retreatSpeed(d, r) > 6 then
+		dd.RegroupUntil = nil
 		return false
 	end
 	dd.OrbitDir = dd.OrbitDir or (if rng:NextNumber() < 0.5 then -1 else 1)
@@ -1484,7 +1538,12 @@ local function think(d: Dino)
 				if regroup(d, r) then
 					-- backing off for a moment after a hit
 				elseif not skirmish(d, d.Target :: Player, r, dist) then
-					moveTo(d, r.Position, d.Def.Speed.Run)
+					if (flat(r.Position) - flat(d.Root.Position)).Magnitude > standOff(d) then
+						moveTo(d, r.Position, chaseSpeed(d, r))
+					else
+						stop(d)
+						face(d, r.Position)
+					end
 				end
 				tryAttack(d, d.Target :: Player)
 			end
@@ -1564,7 +1623,9 @@ local function think(d: Dino)
 		end
 		moveTo(d, goal, d.Def.Speed.Walk * 1.3)
 		local held = d.Def.Cave and os.clock() - d.StateSince < 1.6
-		if not held and (dist < 32 or os.clock() - d.StateSince > 8) then
+		-- (v137: someone walking away from a stalker gets chased now, not followed at a crawl)
+		local leaving = retreatSpeed(d, r) > 6 and os.clock() - d.StateSince > 1.5
+		if not held and (dist < 32 or leaving or os.clock() - d.StateSince > 8) then
 			setState(d, "Attack")
 			alertGroup(d, "Attack", target)
 		end
@@ -1608,10 +1669,11 @@ local function think(d: Dino)
 				-- backing off and circling for a moment after a bite
 			elseif skirmish(d, target :: Player, r, dist) then
 				-- weaving / pouncing / dodging
-			elseif dist > 3 then
-				moveTo(d, goal, d.Def.Speed.Run)
+			elseif (flat(r.Position) - flat(d.Root.Position)).Magnitude > standOff(d) then
+				moveTo(d, goal, chaseSpeed(d, r))
 			else
 				stop(d)
+				face(d, r.Position)
 			end
 			tryAttack(d, target :: Player)
 		end
@@ -1742,6 +1804,10 @@ function DinoService.Spawn(species: string, position: Vector3, opts: { Group: { 
 	dinos[model] = d
 	if opts.Group then
 		table.insert(opts.Group, d)
+		-- v137: pack / herd members step much more quietly (SfxController), or a raptor pack sounds like a stampede
+		if def.GroupSize and (def.GroupSize[2] or 1) > 1 then
+			model:SetAttribute("Pack", true)
+		end
 	end
 	DinoService.Spawned:Fire(model)
 	return model

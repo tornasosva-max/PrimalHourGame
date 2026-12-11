@@ -1901,3 +1901,91 @@ In v135 the new creatures borrowed dino voices, and two pairs even shared one: T
 - **Open points:**
   - Picked from sound names and descriptions; nobody has listened to them in game yet. Swap any Id or Pitch in `Audio.luau`.
   - Dino Mode (playing as a creature) still uses the shared ability sounds.
+
+## v137 - Tracking moves, a moveset for every enemy, no walk-away cheese, footsteps
+
+Owner feedback:
+- Leaps, dives and throws landed where you *were* when the move started, so they were easy to dodge.
+- Most enemies shared the same few moves, and the moves felt flat.
+- Big enemies stood over you with their legs above your head.
+- Walking away (not even sprinting) meant nothing could hit you.
+- Enemies chased you in silence.
+
+- **Tracking (lock-on before impact).** All aimed moves now use `BossPowers.Lib.Track`:
+  - The warning circle or aim line follows you, then locks a moment before the hit (`BossTelegraphLock`), so you still get a short window to dodge.
+  - Covered: rushes and charges (lane turns with you, locks at min(0.42 s, 55% of the wind-up)), hops and leaps (re-read the locked spot in flight), dives, lobs, shots (aim line per shot, locks 0.22 s before firing) and chained circles.
+  - `BossPowers` `toyBlocks` falling blocks track you too (`Lib.ToyBlocks`).
+- **A moveset per enemy** (`CreatureMoves.luau`, fully rewritten). There are now 85 moves, and every species has its own set, so no two enemies share a move (the table lists base and themed moves together):
+
+  | Enemy | Moves |
+  |---|---|
+  | Parasaurolophus | HonkBlast, EchoBoom, PenguinBowl |
+  | Gallimimus | SandKick, ZigzagDash, BeakBarrage |
+  | Pachycephalosaurus | DomeRam, SkullBounce, PinballRam |
+  | Triceratops | Trample, HornToss, SprinkleStorm, TidalWave |
+  | Ankylosaurus | ClubSpin, BoulderBat, SpikeShell, TaffyTrap, IcePrison |
+  | Dilophosaurus | FrillFlare, VenomSpit, JellyBeanBlast, IcicleSnipe |
+  | Compsognathus | SwarmCall, NibbleLatch, BellySlide |
+  | Pteranodon | SkySnatch, WingGust, WindupDive, Whirlwind |
+  | Velociraptor | PackHowl, PouncePin, JackInTheBox |
+  | Utahraptor | ClawCombo, FlankLeap, LicoriceWhip, DartVolley, PowderKeg |
+  | Shadowback | ShadowAmbush, JawLunge, GumdropCage, BlockDrop |
+  | Glowjaw | LureFlash, GlowBeam, TailSplash, IcebergBreach |
+  | Therizinosaurus | ScytheSlash, ClawBoomerang, SpinningTop, GroundPound, CannonballToss |
+  | Ashborn | BlazingCharge, MagmaSteps |
+  | Deinosuchus | DeathRoll, Submerge, UnderIce, SharkFrenzy |
+  | Mire Wraith | WispSwarm, FadeStrike, CottonCloud, SoulFreeze |
+  | Glyptodon | RollOut, ShellHide, ClubThump |
+  | Sabre-Tooth | Prowl, SabreRend |
+  | Gummy Bear | BellyFlop, GumdropToss, GummySplit |
+  | Jelly Bat | SonicScreech, JellyRain |
+  | Squeaky Toad | BoingHop, TongueYank |
+  | Tin Robot | RocketVolley, LaserEyes, SpringTraps |
+  | Woolly Rhino | SnowPlow, HornFling |
+  | Yeti | GiantSnowball, FrostRoar, IceSpikes |
+  | Ember Hog | FireCircle, EmberSneeze |
+  | Magma Golem | LavaFist, MeteorCall, MoltenCore |
+
+  - **Themed sets.** The biome versions get their own themed moves on top of the base set (`SETS`, keys `Theme_Species`):
+    - Pirate: cannonballs, powder kegs, tidal waves.
+    - Toy: jack-in-the-box, falling blocks, wind-up dive.
+    - Candy: taffy, sprinkles, jelly beans, licorice, gumdrops, cotton candy.
+    - Ice: ice prison, icicles, iceberg breach, soul freeze.
+  - **New move tools (server):** `rush`, `hop`, `dive`, `lob`, `shots` (straight, fanned, boomerang or piercing projectiles), `beam` (sweep or aimed, or a tether), `chain`, `burrow` (sinks underground, leaves a dig trail, bursts up under you), `roll`, `chaser` (a drifting cloud that follows you).
+  - Each move has a `Sound` (all from `Audio.Fx`), and a `KeepColor` flag replaces the old name list.
+- **Punchier FX** (`CreatureFx.luau`):
+  - New event kinds: `CreatureShot`, `CreatureBeam`, `CreatureDig`, `CreatureOrbit` and `CreatureCloud`.
+  - Shots have their own looks: ice, dart, blade, wisp, candy, glob.
+  - Impacts have their own styles: sonic rings, candy, ice, boom, lava, shadow, water.
+  - `BossFx` gained an `Ember` projectile.
+  - 18 new `Audio.Fx` sounds (ids already in the game, re-pitched): `TrackLock` (a ping when a following warning locks on), `LeapWhoosh`, `DashWhoosh`, `Burrow`, `DirtBurst`, `BeamHum`, `Whirr`, `BigThud`, `CannonBoom`, `Sparkle`, `ToyClack`, `Freeze`, `Shatter`, `Hiss`, `Sizzle`, `Boom`, `Fizz`, `WindRush`.
+- **Big enemies toned down** (`Config/Dinos.luau` sizes; models rescale from the template):
+
+  | Group | Size changes |
+  |---|---|
+  | Wild dinos | Glowjaw 22→16, Shadowback 18→14, Therizinosaurus 16→13, Ashborn 15→12.5, Triceratops 14→12, Magma Golem 13→11.5 |
+  | Wild bosses | Tyrannus Rex 30→26, Hollow Titan 60→48, Cinderwing 34→30 |
+  | Night bosses | Boingo Bronto 34→28, Volcano Rex 28→25, Frostwing 30→26, Thornjaw Rex 26→23 |
+
+  - They also stop short of you now (`standOff` = 45% of their size) instead of walking right over your head.
+- **Walk-away cheese fixed** (`DinoService.luau`):
+  - `retreatSpeed` measures how fast you're moving away.
+  - `chaseSpeed`: a hunter speeds up to just beat a walking player (up to 23, still under sprint speed 27).
+  - Bites trigger a stride sooner when you're leaving, and lunge to where you'll be at the end of the wind-up.
+  - The hop-back after a bite only happens once the bite has landed and you're not walking off.
+  - The circle-round-you (regroup) cancels when you walk off.
+  - Stalkers switch to attacking if you walk away.
+- **Footsteps** (`SfxController.luau`):
+  - Every enemy now has footsteps that you hear from further away the bigger it is (55 / 90 / 150+ studs): heavy thuds for size 14+, normal steps from size 6, a soft patter for small ones.
+  - A few creatures have their own steps: Tin Robot clack, Gummy Bear squish, Magma Golem thud, Yeti and Woolly Rhino snow thumps.
+  - Packs (models tagged `Pack` at spawn) play at 22% volume, with at most 2 pack steps every 0.35 s, so a raptor pack doesn't sound like a drumroll.
+  - No steps while an enemy is underground.
+- **Tested** in a playtest through the client `DebugCommand`:
+  - All 85 moves force-started with no script errors.
+  - Most moves landed hits from 22 studs. The ones that didn't were just out of range in the test.
+  - Walking away at 17 studs/s: Dilophosaurus hit 5 times in 16 s, and Shadowback hit 3 times and used 6 moves in 18 s (before: 0 hits). A territorial Ankylosaurus still gives up once you leave its patch, as designed.
+  - The server reads the player's velocity correctly (17 while walking).
+- Lighting untouched. Place saved (version 296).
+- **Open points:**
+  - Move timings and damage were checked by script; nobody has played them by hand yet.
+  - Footstep volumes may need tuning by ear.

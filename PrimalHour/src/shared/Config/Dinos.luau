@@ -41,7 +41,7 @@ local Dinos = {
 		Description = "Charges with a bone-dome skull if you get too close.",
 	},
 	Triceratops = {
-		Danger = "Territorial", Diet = "Herbivore", Health = 600, Payout = 45, Size = 14, Group = "Herd", GroupSize = { 2, 3 },
+		Danger = "Territorial", Diet = "Herbivore", Health = 600, Payout = 45, Size = 12, Group = "Herd", GroupSize = { 2, 3 },
 		Times = { "Dawn", "Day", "Dusk" }, Biomes = { "Riverbend", "TarPits" },
 		Speed = { Walk = 6, Run = 20 }, Damage = 35, AttackRange = 10, AttackCooldown = 2.5, Sight = 60, Territory = 40,
 		Form = "Quad", Look = { Primary = C(110, 100, 80), Secondary = C(170, 160, 130), Accent = C(170, 60, 40), Frill = true, Horns = 3 },
@@ -93,28 +93,28 @@ local Dinos = {
 		Description = "Night ambush packs. They wait in the ferns until you pass.",
 	},
 	ShadowbackAllosaurus = {
-		DisplayName = "Shadowback Allosaurus", Danger = "Mutant", Diet = "Carnivore", Health = 1400, Payout = 220, Size = 18, Group = "Solo", GroupSize = { 1, 1 },
+		DisplayName = "Shadowback Allosaurus", Danger = "Mutant", Diet = "Carnivore", Health = 1400, Payout = 220, Size = 14, Group = "Solo", GroupSize = { 1, 1 },
 		Times = { "Night" }, Biomes = { "Fernwood", "TarPits", "Redstone", "Cinder" }, NightStealth = true,
 		Speed = { Walk = 8, Run = 24 }, Damage = 55, AttackRange = 12, AttackCooldown = 2, Sight = 120,
 		Form = "Biped", Look = { Primary = C(28, 28, 36), Secondary = C(50, 50, 60), Accent = C(120, 255, 200), BrowRidges = true, GlowEyes = true },
 		Description = "Mutated hide drinks the moonlight. Almost invisible until it's too late.",
 	},
 	GlowjawSpinosaurus = {
-		DisplayName = "Glowjaw Spinosaurus", Danger = "Mutant", Diet = "Piscivore", Health = 1800, Payout = 280, Size = 22, Group = "Solo", GroupSize = { 1, 1 },
+		DisplayName = "Glowjaw Spinosaurus", Danger = "Mutant", Diet = "Piscivore", Health = 1800, Payout = 280, Size = 16, Group = "Solo", GroupSize = { 1, 1 },
 		Times = { "Night" }, Biomes = { "Mirelight", "Riverbend" }, Lure = true,
 		Speed = { Walk = 7, Run = 20 }, Damage = 60, AttackRange = 14, AttackCooldown = 2.4, Sight = 90,
 		Form = "Biped", Look = { Primary = C(50, 80, 80), Secondary = C(120, 150, 140), Accent = C(80, 255, 220), Sail = true, LongSnout = true, GlowLure = true },
 		Description = "A glowing lure under its jaw draws in the curious. Don't follow the light.",
 	},
 	Therizinosaurus = {
-		Danger = "Predator", Diet = "Herbivore", Health = 900, Payout = 110, Size = 16, Group = "Solo", GroupSize = { 1, 1 },
+		Danger = "Predator", Diet = "Herbivore", Health = 900, Payout = 110, Size = 13, Group = "Solo", GroupSize = { 1, 1 },
 		Times = { "Night" }, Biomes = { "Fernwood", "Mirelight" },
 		Speed = { Walk = 6, Run = 18 }, Damage = 45, AttackRange = 12, AttackCooldown = 2, Sight = 60, Territory = 45,
 		Form = "Biped", Look = { Primary = C(120, 110, 90), Secondary = C(190, 180, 150), Accent = C(240, 230, 210), Feathers = true, BigClaws = true, Neck = 1.3, Beak = true },
 		Description = "A herbivore with meter-long claws and no patience.",
 	},
 	AshbornCarnotaurus = {
-		DisplayName = "Ashborn Carnotaurus", Danger = "Mutant", Diet = "Carnivore", Health = 1100, Payout = 200, Size = 15, Group = "Solo", GroupSize = { 1, 1 },
+		DisplayName = "Ashborn Carnotaurus", Danger = "Mutant", Diet = "Carnivore", Health = 1100, Payout = 200, Size = 12.5, Group = "Solo", GroupSize = { 1, 1 },
 		Times = { "Night" }, Biomes = { "Cinder" }, FireCharge = true, LavaImmune = true,
 		Speed = { Walk = 9, Run = 30 }, Damage = 50, AttackRange = 11, AttackCooldown = 2, Sight = 110,
 		Breath = { Range = 28, Angle = 40, Dps = 30, Duration = 1.6, Cooldown = 9 },
@@ -209,7 +209,7 @@ local Dinos = {
 		Description = "A volcano pig with a mane of hot bristles. Its tusk charge leaves fire behind, and it snorts blinding ash.",
 	},
 	MagmaGolem = {
-		DisplayName = "Magma Golem", Danger = "Mutant", Diet = "Omnivore", Health = 1600, Payout = 230, Size = 13, Group = "Solo", GroupSize = { 1, 1 },
+		DisplayName = "Magma Golem", Danger = "Mutant", Diet = "Omnivore", Health = 1600, Payout = 230, Size = 11.5, Group = "Solo", GroupSize = { 1, 1 },
 		Times = { "Night" }, Biomes = { "Cinder" }, Creature = true, LavaImmune = true,
 		Speed = { Walk = 6, Run = 17 }, Damage = 52, AttackRange = 11, AttackCooldown = 2.6, Sight = 90, SedationResist = 5,
 		Form = "Biped", Look = { Primary = C(114, 102, 110), Secondary = C(168, 112, 76), Accent = C(255, 122, 30) },
@@ -287,7 +287,7 @@ local Dinos = {
 
 	-- Apex bosses ---------------------------------------------------------------------------------------
 	TyrannusRex = {
-		DisplayName = "Tyrannus Rex", Danger = "Apex", Diet = "Carnivore", Health = 25000, Payout = 2500, Size = 30, Group = "Boss", GroupSize = { 1, 1 },
+		DisplayName = "Tyrannus Rex", Danger = "Apex", Diet = "Carnivore", Health = 25000, Payout = 2500, Size = 26, Group = "Boss", GroupSize = { 1, 1 },
 		Times = { "Night" }, Biomes = { "Fernwood", "TarPits" },
 		Speed = { Walk = 9, Run = 26 }, Damage = 70, AttackRange = 20, AttackCooldown = 2.4, Sight = 160, SedationResist = 8,
 		Phases = { 0.66, 0.33 }, Roar = { Radius = 60, Stun = 1.5, Cooldown = 18 }, TailSweep = { Radius = 22, Damage = 40, Cooldown = 9 },
@@ -295,7 +295,7 @@ local Dinos = {
 		Description = "The king of the valley. Three phases, each angrier than the last.",
 	},
 	HollowTitan = {
-		DisplayName = "The Hollow Titan", Danger = "Apex", Diet = "Herbivore", Health = 80000, Payout = 5000, Size = 60, Group = "Boss", GroupSize = { 1, 1 },
+		DisplayName = "The Hollow Titan", Danger = "Apex", Diet = "Herbivore", Health = 80000, Payout = 5000, Size = 48, Group = "Boss", GroupSize = { 1, 1 },
 		Times = { "Night" }, Biomes = { "Riverbend", "Redstone" },
 		Speed = { Walk = 5, Run = 9 }, Damage = 90, AttackRange = 30, AttackCooldown = 4, Sight = 200, SedationResist = 20,
 		Stomp = { Radius = 45, Damage = 45, Cooldown = 10 },
@@ -303,7 +303,7 @@ local Dinos = {
 		Description = "A mutated Argentinosaurus. Its footsteps are earthquakes. Raid boss.",
 	},
 	Cinderwing = {
-		Danger = "Apex", Diet = "Carnivore", Health = 30000, Payout = 3000, Size = 34, Group = "Boss", GroupSize = { 1, 1 },
+		Danger = "Apex", Diet = "Carnivore", Health = 30000, Payout = 3000, Size = 30, Group = "Boss", GroupSize = { 1, 1 },
 		Times = { "Night" }, Biomes = { "Cinder" }, Flyer = true, LavaImmune = true,
 		Speed = { Walk = 30, Run = 55 }, Damage = 60, AttackRange = 18, AttackCooldown = 3, Sight = 220, SedationResist = 10,
 		Breath = { Range = 40, Angle = 30, Dps = 35, Duration = 2, Cooldown = 12 },
@@ -316,7 +316,7 @@ local Dinos = {
 	-- models (tools/creatures/roster species.py -> Voxel/BoxRigs). Base = the species their kills count for in the
 	-- Journal / DNA. Health / Payout here are placeholders (the night boss config sets the real ones).
 	ThornjawRex = {
-		DisplayName = "Thornjaw Rex", Danger = "Apex", Diet = "Carnivore", Health = 7000, Payout = 2600, Size = 26, Group = "Boss", GroupSize = { 1, 1 },
+		DisplayName = "Thornjaw Rex", Danger = "Apex", Diet = "Carnivore", Health = 7000, Payout = 2600, Size = 23, Group = "Boss", GroupSize = { 1, 1 },
 		Times = { "Night" }, Biomes = {}, NightBoss = true, Base = "TyrannusRex",
 		Speed = { Walk = 9, Run = 22 }, Damage = 22, AttackRange = 9, AttackCooldown = 2.2, Sight = 170, SedationResist = 30,
 		Form = "Biped", Look = { Primary = C(78, 138, 62), Secondary = C(223, 230, 168), Accent = C(224, 90, 58), BrowRidges = true, BigHead = true },
@@ -365,7 +365,7 @@ local Dinos = {
 		Description = "Batteries not included. Toy rockets, falling building blocks and a wind-up rush.",
 	},
 	BoingoBronto = {
-		DisplayName = "Boingo the Bouncy", Danger = "Apex", Diet = "Herbivore", Health = 10000, Payout = 3500, Size = 34, Group = "Boss", GroupSize = { 1, 1 },
+		DisplayName = "Boingo the Bouncy", Danger = "Apex", Diet = "Herbivore", Health = 10000, Payout = 3500, Size = 28, Group = "Boss", GroupSize = { 1, 1 },
 		Times = { "Night" }, Biomes = {}, NightBoss = true, Base = "HollowTitan",
 		Speed = { Walk = 6, Run = 14 }, Damage = 26, AttackRange = 12, AttackCooldown = 3, Sight = 180, SedationResist = 30,
 		Form = "Sauropod", Look = { Primary = C(255, 138, 58), Secondary = C(255, 240, 192), Accent = C(58, 122, 224) },
@@ -379,14 +379,14 @@ local Dinos = {
 		Description = "A woolly mammoth with a frozen heart. Avalanches, ice spikes and a breath that freezes you solid.",
 	},
 	Frostwing = {
-		DisplayName = "Frostwing", Danger = "Apex", Diet = "Carnivore", Health = 12000, Payout = 4000, Size = 30, Group = "Boss", GroupSize = { 1, 1 },
+		DisplayName = "Frostwing", Danger = "Apex", Diet = "Carnivore", Health = 12000, Payout = 4000, Size = 26, Group = "Boss", GroupSize = { 1, 1 },
 		Times = { "Night" }, Biomes = {}, NightBoss = true, Base = "Cinderwing", Flyer = true,
 		Speed = { Walk = 26, Run = 46 }, Damage = 28, AttackRange = 14, AttackCooldown = 3, Sight = 200, SedationResist = 30,
 		Form = "Flyer", Look = { Primary = C(184, 220, 242), Secondary = C(242, 251, 255), Accent = C(106, 224, 255), Crest = "Back" },
 		Description = "Its wings shed icicles. When the snow turns white, it's already diving.",
 	},
 	VolcanoRex = {
-		DisplayName = "Volcano Rex", Danger = "Apex", Diet = "Carnivore", Health = 14000, Payout = 4500, Size = 28, Group = "Boss", GroupSize = { 1, 1 },
+		DisplayName = "Volcano Rex", Danger = "Apex", Diet = "Carnivore", Health = 14000, Payout = 4500, Size = 25, Group = "Boss", GroupSize = { 1, 1 },
 		Times = { "Night" }, Biomes = {}, NightBoss = true, Base = "AshbornCarnotaurus", LavaImmune = true,
 		Speed = { Walk = 9, Run = 22 }, Damage = 30, AttackRange = 10, AttackCooldown = 2.2, Sight = 170, SedationResist = 30,
 		Form = "Biped", Look = { Primary = C(74, 58, 54), Secondary = C(138, 90, 64), Accent = C(255, 122, 30), BigHead = true, Horns = 2, GlowCracks = true },
