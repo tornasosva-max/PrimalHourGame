@@ -78,6 +78,10 @@ local function damageMult(player: Player, weaponId: string, target: Model?, zone
 	if def and def.BossBonus and target and target:GetAttribute("Boss") then
 		m *= 1 + def.BossBonus + (if tierOf(player, weaponId) >= 5 then 0.25 else 0)
 	end
+	-- v139 rebirth weapons grow with your Explorer Level (25% at Level 1, full power from Level 20)
+	if def and def.Rebirth then
+		m *= require(Shared.Config.Rebirth).PowerAt(player:GetAttribute("ExplorerLevel") or 1)
+	end
 	-- Trophy Shot / Vanish: one empowered shot
 	if s.NextShotMultiplier and target then
 		m *= s.NextShotMultiplier
@@ -443,6 +447,23 @@ local function onHitTarget(player: Player, weaponId: string, stats, target: Mode
 			DamageService.Encase(target, stats.EncaseTime, stats.ShatterDamage * damageMult(player, weaponId, target), info)
 		elseif effect == "Stun" then
 			DamageService.Stun(target, stats.StunTime or 0.8)
+		elseif effect == "Echo" and not killed then
+			-- v139 Echo Blade: the slash hits again a moment later for a share of the damage
+			local echo = damage * (stats.Echo or 0.4)
+			task.delay(0.35, function()
+				if not DamageService.IsAlive(target) then
+					return
+				end
+				local d2, k2 = DamageService.Apply(target, echo, { Player = player, Weapon = weaponId, Zone = zone, Kind = "Echo" })
+				if d2 > 0 then
+					Net.Get("ItemFx"):FireAllClients("Echo", target:GetPivot().Position, {})
+					confirm(player, position, d2, false, k2)
+					local hum = player.Character and player.Character:FindFirstChildOfClass("Humanoid")
+					if stats.LifeSteal and hum and hum.Health > 0 then
+						hum.Health = math.min(hum.MaxHealth, hum.Health + d2 * stats.LifeSteal)
+					end
+				end
+			end)
 		end
 	end
 	-- Mythic life steal: heal a share of the damage dealt
@@ -452,7 +473,7 @@ local function onHitTarget(player: Player, weaponId: string, stats, target: Mode
 			hum.Health = math.min(hum.MaxHealth, hum.Health + dealt * stats.LifeSteal)
 		end
 	end
-	if weak and weaponId == "SurveyPistol" and stats.TierV then
+	if weak and (weaponId == "SurveyPistol" or weaponId == "ParadoxPistol") and stats.TierV then
 		local s = getSession(player)
 		s.Ammo[weaponId] = math.min(stats.Magazine, (s.Ammo[weaponId] or 0) + 1)
 	end
@@ -479,6 +500,15 @@ local function onHitAnything(player: Player, weaponId: string, stats, position: 
 			end
 		elseif effect == "SlowField" then
 			slowBubble(player, position, stats)
+		elseif effect == "Blast" then
+			-- v139 Fracture Cannon: the shot bursts where it lands and hits every dino nearby
+			for _, target in DamageService.TargetsInRadius(position, stats.BlastRadius or 10) do
+				local dealt, killed = DamageService.Apply(target, (stats.BlastDamage or 0) * damageMult(player, weaponId, target), { Player = player, Weapon = weaponId, Kind = "Explosion" })
+				if dealt > 0 then
+					confirm(player, target:GetPivot().Position, dealt, false, killed)
+				end
+			end
+			Net.Get("ItemFx"):FireAllClients("TimeBlast", position, { Radius = stats.BlastRadius or 10 })
 		end
 	end
 end
@@ -763,6 +793,8 @@ local function launch(player: Player, weaponId: string, stats, origin: Vector3, 
 			end
 			if result then
 				onHitAnything(player, weaponId, stats, hitPos)
+			elseif flyer and table.find(Weapons.List[weaponId].Effects or {}, "Blast") then
+				onHitAnything(player, weaponId, stats, hitPos) -- v139: the Fracture Cannon bursts on flyers too
 			end
 			return
 		end
@@ -968,6 +1000,14 @@ local knownWeapons: { [Player]: { [string]: boolean } } = {}
 game:GetService("Players").PlayerRemoving:Connect(function(player)
 	knownWeapons[player] = nil
 end)
+-- v139: after a rebirth, guns bought again count as new (they go back on the gun bar by themselves)
+function WeaponService.ForgetKnown(player: Player)
+	knownWeapons[player] = nil
+	local s = sessions[player]
+	if s then
+		table.clear(s.Ammo)
+	end
+end
 function WeaponService.RefreshBars(player: Player)
 	if refreshQueued[player] then
 		return

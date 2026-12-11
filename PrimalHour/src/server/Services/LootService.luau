@@ -145,9 +145,16 @@ local function applyArmor(player: Player)
 	end
 	local id = data.Armor and data.Armor.Equipped or ""
 	local def = Loot.Armor[id]
+	local hp, dr = 0, 0
+	if def and def.Rebirth then
+		-- v139: rebirth armour grows with your Explorer Level
+		hp, dr = require(Shared.Config.Rebirth).Armor(def, player:GetAttribute("ExplorerLevel") or 1)
+	elseif def then
+		hp, dr = def.HP, def.DR
+	end
 	player:SetAttribute("ArmorId", if def then id else nil)
-	player:SetAttribute("ArmorHP", if def then def.HP else 0)
-	player:SetAttribute("ArmorDR", if def then def.DR else 0)
+	player:SetAttribute("ArmorHP", hp)
+	player:SetAttribute("ArmorDR", dr)
 	local character = player.Character
 	if not character then
 		return
@@ -232,8 +239,8 @@ end
 
 actions.Craft = function(player, data, id)
 	local def = Loot.Armor[id]
-	if not def then
-		return result(false, "Unknown armour.")
+	if not def or not def.Cost then
+		return result(false, if def and def.Rebirth then "Rebirth armour comes from the Rebirth shop." else "Unknown armour.")
 	end
 	if not atStation(player) then
 		return result(false, STATION_MSG)

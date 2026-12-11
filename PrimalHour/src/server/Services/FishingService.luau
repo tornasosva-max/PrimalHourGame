@@ -102,8 +102,13 @@ local function stop(player: Player, reason: string?)
 end
 FishingService.Stop = stop
 
+-- v139: a rod as it works for this player right now (rebirth rods grow with the Explorer Level)
+local function rodOf(player: Player, rodId: string?): any
+	return Fishing.RodFor(rodId, player:GetAttribute("ExplorerLevel") or 1)
+end
+
 local function scheduleBite(player: Player, s: Session)
-	local rod = Fishing.Rods[s.Rod]
+	local rod = rodOf(player, s.Rod)
 	local wait = rng:NextNumber(Fishing.BiteTime[1], Fishing.BiteTime[2]) * (rod and rod.Bite or 1)
 	s.Phase = "Waiting"
 	s.Catch = nil
@@ -257,7 +262,7 @@ actions.Hook = function(player: Player)
 	s.Phase = "Reel"
 	s.HookedAt = now()
 	setPhase(player, "Reel")
-	local rod = Fishing.Rods[s.Rod]
+	local rod = rodOf(player, s.Rod)
 	return result(true, "Hooked!", {
 		Difficulty = s.Catch.Difficulty,
 		Rarity = s.Catch.Rarity,
@@ -487,7 +492,7 @@ local function tick()
 			continue
 		end
 		if s.Phase == "Waiting" and t >= s.BiteAt then
-			local rod = Fishing.Rods[s.Rod]
+			local rod = rodOf(player, s.Rod)
 			s.Catch = Fishing.Roll(s.Zone, rod and rod.Luck or 1, rng)
 			s.Phase = "Bite"
 			s.BiteAt = t

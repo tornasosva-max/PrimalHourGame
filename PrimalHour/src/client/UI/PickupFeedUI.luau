@@ -40,6 +40,7 @@ local RARITY_GLOW = {
 	Epic = Color3.fromRGB(190, 110, 255),
 	Legendary = Color3.fromRGB(255, 200, 60),
 	Mythic = Color3.fromRGB(255, 70, 90),
+	Rebirth = Color3.fromRGB(70, 235, 255),
 }
 
 local gui: ScreenGui

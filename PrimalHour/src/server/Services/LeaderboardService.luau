@@ -51,13 +51,13 @@ local function weeklyValue(data, stat: string): number
 	return math.floor(w[stat] or 0)
 end
 
-local function localBoard(stat: string, weekly: boolean?)
+local function localBoard(stat: string, weekly: boolean?, positive: boolean?)
 	local rows = {}
 	for _, p in Players:GetPlayers() do
 		local data = DataService.GetData(p)
 		if data then
 			local v = if weekly then weeklyValue(data, stat) else math.floor(data.Stats[stat] or 0)
-			if not weekly or v > 0 then
+			if not (weekly or positive) or v > 0 then
 				table.insert(rows, { Name = p.DisplayName, Value = v })
 			end
 		end
@@ -75,9 +75,10 @@ local function refresh()
 		if store then
 			for _, p in Players:GetPlayers() do
 				local data = DataService.GetData(p)
-				if data then
+				local v = data and math.floor(data.Stats[board.Stat] or 0) or 0
+				if data and (v > 0 or not board.Positive) then
 					pcall(function()
-						store:SetAsync(tostring(p.UserId), math.floor(data.Stats[board.Stat] or 0))
+						store:SetAsync(tostring(p.UserId), v)
 					end)
 				end
 			end
@@ -94,7 +95,7 @@ local function refresh()
 				end
 			end
 		end
-		latest[board.Id] = rows or localBoard(board.Stat)
+		latest[board.Id] = rows or localBoard(board.Stat, false, board.Positive)
 	end
 
 	-- weekly boards (a fresh OrderedDataStore per week, so last week's top 10 stays readable for prizes)

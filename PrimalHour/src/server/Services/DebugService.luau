@@ -575,6 +575,24 @@ local commands: { [string]: (Player, any) -> () } = {
 			})
 		end
 	end,
+	-- v139 Rebirths: "RebirthTokens 10" adds tokens, "RebirthNow" rebirths at once (whatever the level),
+	-- "RebirthInfo" puts the rebirth record in the DebugRebirth attribute
+	RebirthTokens = function(player, n)
+		require(script.Parent.RebirthService).AddTokens(player, math.floor(tonumber(n) or 10))
+	end,
+	RebirthNow = function(player)
+		local LevelService = require(script.Parent.LevelService)
+		if LevelService.Level(player) < 40 then
+			LevelService.SetLevel(player, 40, false)
+		end
+		require(script.Parent.RebirthService).Rebirth(player)
+	end,
+	RebirthInfo = function(player)
+		local data = DataService.GetData(player)
+		if data then
+			player:SetAttribute("DebugRebirth", game:GetService("HttpService"):JSONEncode(data.Rebirth))
+		end
+	end,
 }
 
 function DebugService.Init()

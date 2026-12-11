@@ -181,6 +181,7 @@ local function clear(player: Player)
 	cargo[player] = nil
 	mirror(player)
 end
+CargoService.Clear = clear -- v139: a rebirth empties the cargo too
 
 -- Selling -------------------------------------------------------------------------------------------
 

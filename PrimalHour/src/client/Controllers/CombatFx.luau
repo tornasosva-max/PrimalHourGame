@@ -146,6 +146,10 @@ local CRYSTAL_GUNS = {
 	GeodeCarbine = { Width = 0.22, Color = Color3.fromRGB(120, 180, 255), Shards = 2, Burst = 0.7 },
 	PrismScatter = { Width = 0.18, Color = Color3.fromRGB(205, 130, 255), Shards = 1, Burst = 0.55, Prism = true },
 	VoidheartRailgun = { Width = 0.9, Color = Color3.fromRGB(255, 70, 180), Shards = 5, Burst = 1.6, Void = true },
+	-- v139 rebirth guns: cyan "time" beams with glittering shards (same cheap crystal look)
+	ParadoxPistol = { Width = 0.2, Color = Color3.fromRGB(70, 235, 255), Shards = 1, Burst = 0.6 },
+	TimewarpScatter = { Width = 0.16, Color = Color3.fromRGB(110, 240, 255), Shards = 1, Burst = 0.5 },
+	EpochRifle = { Width = 0.2, Color = Color3.fromRGB(70, 235, 255), Shards = 1, Burst = 0.6 },
 }
 local PRISM = { Color3.fromRGB(255, 90, 90), Color3.fromRGB(255, 200, 60), Color3.fromRGB(90, 255, 140), Color3.fromRGB(80, 170, 255), Color3.fromRGB(200, 110, 255) }
 local RAINBOW = ColorSequence.new({
@@ -236,6 +240,7 @@ local PROJECTILE_LOOKS = {
 	HarpoonGun = { Size = Vector3.new(0.25, 0.25, 3), Color = Color3.fromRGB(150, 150, 155), Trail = Color3.fromRGB(230, 235, 240) },
 	BolaLauncher = { Size = Vector3.new(1.6, 0.4, 0.4), Color = Color3.fromRGB(255, 122, 26), Trail = Color3.fromRGB(255, 170, 80) },
 	AmberCannon = { Size = Vector3.new(1.6, 1.6, 1.6), Color = Color3.fromRGB(255, 150, 30), Ball = true, Trail = Color3.fromRGB(255, 170, 50), Glow = true },
+	FractureCannon = { Size = Vector3.new(1.4, 1.4, 1.4), Color = Color3.fromRGB(70, 235, 255), Ball = true, Trail = Color3.fromRGB(150, 245, 255), Glow = true }, -- v139
 }
 
 function CombatFx.Projectile(weaponId: string, origin: Vector3, velocity: Vector3, gravity: number, lifetime: number)
@@ -599,6 +604,12 @@ function CombatFx.Item(kind: string, position: Vector3, data)
 		slowBubble(position, data.Radius or 10, data.Time or 3)
 	elseif kind == "Burst" then
 		Vfx.Explosion(position, { Radius = (data.Radius or 6) * 1.2 })
+	elseif kind == "TimeBlast" then
+		-- v139 Fracture Cannon: a burst of broken time (cyan, no fire)
+		Vfx.Burst(position, { Color = Color3.fromRGB(70, 235, 255), Radius = data.Radius or 10, Ring = true })
+	elseif kind == "Echo" then
+		-- v139 Echo Blade: the echo of a slash hits again
+		Vfx.Burst(position, { Color = Color3.fromRGB(120, 240, 255), Radius = 3, Glints = false, Ring = false })
 	elseif kind == "SonicCone" then
 		local dir = (data.Direction or Vector3.new(0, 0, -1)).Unit
 		local range = data.Range or 30

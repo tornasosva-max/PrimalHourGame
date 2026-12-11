@@ -142,6 +142,13 @@ local Audio = {
 			PrismScatter = { Id = "132711300701696", Pitch = 1.2, Volume = 0.9, MaxSeconds = 1.5 },
 			SunstoneSaber = { Id = "7118966167", Pitch = 0.9, Volume = 0.9, MaxSeconds = 0.9 },
 			VoidheartRailgun = { Id = "118615484029122", Pitch = 0.7, Volume = 0.95, MaxSeconds = 1.6 },
+			-- rebirth weapons (v139): the "time" sounds, pitched up and bright
+			ParadoxPistol = { Id = "118615484029122", Pitch = 1.45, Volume = 0.6, MaxSeconds = 0.6 },
+			EchoBlade = { Id = "7118966167", Pitch = 1.15, Volume = 0.9, MaxSeconds = 0.9 },
+			TimewarpScatter = { Id = "132711300701696", Pitch = 1.35, Volume = 0.9, MaxSeconds = 1.4 },
+			EpochRifle = { Id = "5319503743", Pitch = 1.2, Volume = 0.55, MaxSeconds = 0.35 },
+			DawnbreakerHammer = { Id = "86787215839515", Pitch = 0.8, Volume = 1, MaxSeconds = 1.4 },
+			FractureCannon = { Id = "70599989654197", Pitch = 1.25, Volume = 1, MaxSeconds = 2.5 },
 			-- not player-held
 			AutoTurret = { Id = "5319503743", Pitch = 1.3, Volume = 0.4, MaxSeconds = 0.3 },
 			BaseTurret = { Id = "5319503743", Pitch = 1.15, Volume = 0.5, MaxSeconds = 0.35 }, -- outpost wall turrets

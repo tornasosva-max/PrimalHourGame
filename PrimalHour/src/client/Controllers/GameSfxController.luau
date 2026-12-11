@@ -340,6 +340,8 @@ local function onItemFx(kind: string, position: any, data: any)
 		Fx("Stomp", position, 1.2, 0.7, 300)
 	elseif kind == "Burst" then
 		Fx("Explosion", position, 1, 1, 300)
+	elseif kind == "TimeBlast" then
+		Fx("Explosion", position, 1, 1.3, 300) -- v139 Fracture Cannon (a higher-pitched boom)
 	elseif kind == "Flash" then
 		Fx("Flashbang", position, 1, 1, 220)
 	elseif kind == "Smoke" then

@@ -102,8 +102,27 @@ Fishing.Rods = {
 	LeviathanRod = { Name = "Leviathan Rod", Rarity = "Legendary", Luck = 3.2, Bite = 0.55, Reel = 1.35, Heatproof = true,
 		Cost = { LeviathanScale = 3, MagmaPearl = 3, RiverPearl = 8, Credits = 40000 },
 		Desc = "Made from the scales of the deep. The best rod in the valley.", Color = Color3.fromRGB(50, 170, 200) },
+
+	-- Rebirth rods (v139): only from the Rebirth shop (Config.Rebirth). They fish as the best normal rod of
+	-- your Explorer Level plus their Boost, and are always heatproof. The numbers below are what they do
+	-- from Level 24 on (Fishing.RodFor gives the real ones). Not sold, not in RodOrder.
+	RiftRod = { Name = "Rift Rod", Rarity = "Rebirth", Rebirth = true, Luck = 3.68, Bite = 0.51, Reel = 1.4, Heatproof = true,
+		Boost = { Luck = 1.15, Bite = 0.92, Reel = 0.05 },
+		Desc = "Hooks fish from another time. The best rod of your level, with 15% more luck. Heatproof.", Color = Color3.fromRGB(70, 235, 255) },
+	EternityRod = { Name = "Eternity Rod", Rarity = "Rebirth", Rebirth = true, Luck = 4.48, Bite = 0.47, Reel = 1.47, Heatproof = true,
+		Boost = { Luck = 1.4, Bite = 0.85, Reel = 0.12 },
+		Desc = "The best rod of your level with 40% more luck, quicker bites and a bigger catch bar. Heatproof.", Color = Color3.fromRGB(255, 205, 80) },
 }
 Fishing.RodOrder = { "ReedRod", "BoneRod", "ObsidianRod", "AmberRod", "LeviathanRod" }
+
+-- A rod as it works for a player of this Explorer Level (rebirth rods grow with the level).
+function Fishing.RodFor(rodId: string?, level: number?): any
+	local def = rodId and Fishing.Rods[rodId]
+	if def and def.Rebirth then
+		return require(script.Parent.Rebirth).Rod(rodId :: string, level or 1)
+	end
+	return def
+end
 
 -- Timing --------------------------------------------------------------------------------------------
 Fishing.CastRange = { Min = 6, Max = 26 } -- how far in front of you the bobber lands

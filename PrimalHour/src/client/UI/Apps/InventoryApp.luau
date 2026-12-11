@@ -47,6 +47,14 @@ local function credits(): number
 	return Players.LocalPlayer:GetAttribute("Credits") or 0
 end
 
+-- HP and DR as they work for you right now (v139: rebirth armour grows with your Explorer Level)
+local function armorStats(def): (number, number)
+	if def.Rebirth then
+		return require(Shared.Config.Rebirth).Armor(def, Players.LocalPlayer:GetAttribute("ExplorerLevel") or 1)
+	end
+	return def.HP, def.DR
+end
+
 local function canAfford(def): boolean
 	local have = mats()
 	for id, n in def.Cost do
@@ -130,9 +138,17 @@ local function renderRecipe()
 		return UIKit.Label({ Text = text, TextSize = size or 12, FontFace = font or Theme.MonoRegular, TextColor3 = color or Theme.Text, TextWrapped = true, LayoutOrder = order, Size = UDim2.new(1, 0, 0, (size or 12) + 3), AutomaticSize = Enum.AutomaticSize.Y, Parent = recipe })
 	end
 	line(string.upper(def.Name), rarityColor(def.Rarity), 17, Theme.Display)
-	local dr = if def.DR > 0 then `   -{math.floor(def.DR * 100 + 0.5)}% damage taken` else ""
-	line(`+{def.HP} MAX HP{dr}`, Color3.fromRGB(120, 230, 140), 13, Theme.Mono)
+	local hp, drv = armorStats(def)
+	local dr = if drv > 0 then `   -{math.floor(drv * 100 + 0.5)}% damage taken` else ""
+	line(`+{hp} MAX HP{dr}`, Color3.fromRGB(120, 230, 140), 13, Theme.Mono)
 	line(def.Desc, Theme.TextDim)
+	if def.Rebirth then
+		local Rebirth = require(Shared.Config.Rebirth)
+		local power = math.floor(Rebirth.PowerAt(Players.LocalPlayer:GetAttribute("ExplorerLevel") or 1) * 100 + 0.5)
+		line("REBIRTH GEAR", Rebirth.Color, 12, Theme.Mono)
+		line(`Grows with your Explorer Level: {power}% power now, full power (+{def.HP} HP) from Level {Rebirth.FullPowerLevel}. Only from the REBIRTH app.`, Theme.TextDim)
+		return
+	end
 	line("RECIPE", Theme.Accent, 12, Theme.Mono)
 	local have = mats()
 	for _, mid in Loot.MaterialOrder do
@@ -162,7 +178,17 @@ local function renderArmor()
 	end
 	local a = armor()
 	local equipped = a.Equipped or ""
-	for i, id in Loot.ArmorOrder do
+	-- v139: rebirth armour you own comes first (it's never crafted)
+	local order = {}
+	for _, id in Loot.RebirthArmorOrder or {} do
+		if a.Owned and a.Owned[id] then
+			table.insert(order, id)
+		end
+	end
+	for _, id in Loot.ArmorOrder do
+		table.insert(order, id)
+	end
+	for i, id in order do
 		local def = Loot.Armor[id]
 		local owned = a.Owned and a.Owned[id]
 		local buttonText, enabled, onClick
@@ -194,11 +220,12 @@ local function renderArmor()
 				end
 			end
 		end
-		local dr = if def.DR > 0 then ` · -{math.floor(def.DR * 100 + 0.5)}% dmg` else ""
+		local hp, drv = armorStats(def)
+		local dr = if drv > 0 then ` · -{math.floor(drv * 100 + 0.5)}% dmg` else ""
 		ShopKit.Card(armorGrid, {
 			Id = id,
 			Title = string.upper(def.Name),
-			Subtitle = `+{def.HP} HP{dr}\n{def.Tier} armour`,
+			Subtitle = `+{hp} HP{dr}\n{def.Tier} armour`,
 			Rarity = def.Rarity,
 			Model = ArmorModels.Build(id),
 			ButtonText = buttonText,
@@ -213,7 +240,7 @@ local function renderArmor()
 		})
 	end
 	local def = Loot.Armor[equipped]
-	equippedLabel.Text = if def then `WEARING: {string.upper(def.Name)}  (+{def.HP} HP)` else "WEARING: NO ARMOUR"
+	equippedLabel.Text = if def then `WEARING: {string.upper(def.Name)}  (+{(armorStats(def))} HP)` else "WEARING: NO ARMOUR"
 end
 
 local function renderAll()

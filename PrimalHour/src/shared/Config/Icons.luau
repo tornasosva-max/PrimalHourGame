@@ -32,7 +32,7 @@ for i, id in UI_ORDER do
 	uiIndex[id] = i - 1
 end
 -- names that borrow another icon (v99)
-local UI_ALIAS = { Nursery = "Egg", Crate = "Coin" }
+local UI_ALIAS = { Nursery = "Egg", Crate = "Coin", Rebirth = "Ammonite" } -- v139: the spiral of time
 for alias, id in UI_ALIAS do
 	uiIndex[alias] = uiIndex[id]
 end
@@ -90,6 +90,11 @@ local mineIndex = {}
 for i, id in MINE_ORDER do
 	mineIndex[id] = i - 1
 end
+-- v139 rebirth picks and rods borrow the closest painted picture (the 3D previews show the real look)
+mineIndex.RiftPick = mineIndex.AmethystPick
+mineIndex.EternityPick = mineIndex.SunstonePick
+fishIndex.RiftRod = fishIndex.ObsidianRod
+fishIndex.EternityRod = fishIndex.LeviathanRod
 
 function Icons.ItemImage(label: ImageLabel, id: string)
 	local mi = mineIndex[id]

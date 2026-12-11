@@ -70,9 +70,12 @@ local function showDetail(id: string)
 		line(`TIER {Weapons.Upgrades.Tiers[tier]}  {string.rep("★", tier)}{string.rep("☆", 5 - tier)}`, Theme.Accent, 14, Theme.Mono)
 	end
 	local keys = { "Damage", "FireRate", "Magazine", "Reload", "Range", "Sedation", "Pellets" }
+	-- (rebirth weapons: the damage they do at your level right now)
+	local scale = if def.Rebirth then require(Shared.Config.Rebirth).PowerAt(Players.LocalPlayer:GetAttribute("ExplorerLevel") or 1) else 1
 	for _, k in keys do
 		if stats[k] then
-			line(`{k}: {math.floor(stats[k] * 10 + 0.5) / 10}`, Theme.Text)
+			local v = if k == "Damage" then stats[k] * scale else stats[k]
+			line(`{k}: {math.floor(v * 10 + 0.5) / 10}`, Theme.Text)
 		end
 	end
 	line("TIER V: " .. def.TierV, if stats.TierV then Color3.fromRGB(110, 220, 140) else Theme.TextDim)
@@ -85,6 +88,12 @@ local function showDetail(id: string)
 	end
 	if def.MineDrop then
 		line("MINING ONLY: {def.MineDrop}. Or forge it at the Pickaxe Stand.", Color3.fromRGB(200, 140, 255), 13, Theme.Mono)
+	end
+	if def.Rebirth then
+		-- v139: rebirth weapons grow with your Explorer Level
+		local Rebirth = require(Shared.Config.Rebirth)
+		local power = math.floor(Rebirth.PowerAt(Players.LocalPlayer:GetAttribute("ExplorerLevel") or 1) * 100 + 0.5)
+		line(`REBIRTH GEAR: {power}% power at your level (full power from Level {Rebirth.FullPowerLevel}).`, Rebirth.Color, 13, Theme.Mono)
 	end
 	if def.Blueprint then
 		local have = (ClientData.Get("Blueprints") or {})[id]
@@ -105,7 +114,17 @@ local function render()
 	local blueprints = ClientData.Get("Blueprints") or {}
 	local firstShown
 	local shown = {}
-	for i, id in ORDER do
+	-- v139: rebirth weapons you own come first (they're only in the REBIRTH app's shop)
+	local list = {}
+	for _, item in require(Shared.Config.Rebirth).Items do
+		if item.Kind == "Weapon" and weapons[item.Id] then
+			table.insert(list, item.Id)
+		end
+	end
+	for _, id in ORDER do
+		table.insert(list, id)
+	end
+	for i, id in list do
 		local def = Weapons.List[id]
 		local show = filter == "All"
 			or (filter == "Boss" and (def.BossDrop ~= nil or def.FishDrop ~= nil or def.MineDrop ~= nil))
@@ -196,6 +215,11 @@ function ArmoryApp.Build(container: Frame)
 	ClientData.Changed:Connect(function(key)
 		if key == "Weapons" or key == "Blueprints" then
 			render()
+		end
+	end)
+	Players.LocalPlayer:GetAttributeChangedSignal("ExplorerLevel"):Connect(function()
+		if detail and detail.Parent then
+			showDetail(selected)
 		end
 	end)
 end

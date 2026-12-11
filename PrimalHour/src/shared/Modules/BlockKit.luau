@@ -19,6 +19,7 @@ BlockKit.Rarity = {
 	Epic = Color3.fromRGB(186, 96, 255),
 	Legendary = Color3.fromRGB(255, 176, 40),
 	Mythic = Color3.fromRGB(255, 58, 92),
+	Rebirth = Color3.fromRGB(70, 235, 255), -- v139: rebirth shop gear (time-cyan, above Mythic)
 }
 
 function BlockKit.Ink(inst: Instance)

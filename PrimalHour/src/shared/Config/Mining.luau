@@ -282,8 +282,33 @@ Mining.Pickaxes = {
 		Desc = "The best pick there is. Huge luck, +2 damage per strike.",
 		Head = Color3.fromRGB(255, 70, 180), Glow = Color3.fromRGB(255, 140, 230),
 	},
+
+	-- Rebirth picks (v139): only from the Rebirth shop (Config.Rebirth). They work as the best normal pick
+	-- of your Explorer Level (so they mine your level's best ore) plus their Boost. The numbers below are
+	-- what they do from Level 20 on (Mining.PickFor gives the real ones). Not sold, not in PickaxeOrder.
+	RiftPick = {
+		Name = "Rift Pick", Rarity = "Rebirth", Rebirth = true, Power = 5, Luck = 3.16, Zone = 0.08, Damage = 2,
+		Boost = { Luck = 1.15, Zone = 0.01, Damage = 0 },
+		Desc = "Cuts through time. Always as good as the best pick of your level, with 15% more luck.",
+		Head = Color3.fromRGB(70, 235, 255), Glow = Color3.fromRGB(170, 245, 255),
+	},
+	EternityPick = {
+		Name = "Eternity Pick", Rarity = "Rebirth", Rebirth = true, Power = 5, Luck = 3.85, Zone = 0.09, Damage = 3,
+		Boost = { Luck = 1.4, Zone = 0.02, Damage = 1 },
+		Desc = "The best pick of your level with 40% more luck, a wider sweet spot and +1 damage per strike.",
+		Head = Color3.fromRGB(255, 205, 80), Glow = Color3.fromRGB(255, 240, 160),
+	},
 }
 Mining.PickaxeOrder = { "StonePick", "IronPick", "SapphirePick", "AmethystPick", "SunstonePick", "VoidPick" }
+
+-- A pickaxe as it works for a player of this Explorer Level (rebirth picks grow with the level).
+function Mining.PickFor(pickId: string?, level: number?): any
+	local def = pickId and Mining.Pickaxes[pickId]
+	if def and def.Rebirth then
+		return require(script.Parent.Rebirth).Pick(pickId :: string, level or 1)
+	end
+	return def
+end
 
 -- Crystal weapons: tough to craft at the Pickaxe Stand's forge, or a lucky drop from ore.
 Mining.WeaponRecipes = {
@@ -316,9 +341,9 @@ function Mining.NearStand(position: Vector3): boolean
 end
 
 -- Total weapon chance of an ore with a pickaxe, per weapon (for the UI).
-function Mining.WeaponChances(oreId: string, pickId: string?): { [string]: number }
+function Mining.WeaponChances(oreId: string, pickId: string?, level: number?): { [string]: number }
 	local ore = Mining.Ores[oreId]
-	local pick = pickId and Mining.Pickaxes[pickId]
+	local pick = Mining.PickFor(pickId, level)
 	local luck = pick and pick.Luck or 1
 	local out = {}
 	for wid, c in ore and ore.Weapons or {} do

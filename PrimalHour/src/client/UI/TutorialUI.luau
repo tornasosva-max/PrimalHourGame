@@ -352,7 +352,8 @@ local function oreTarget(caveId: string?): any
 		return caveEntrance(caveId)
 	end
 	local mining = ClientData.Get("Mining") or {}
-	local pick = MiningConfig.Pickaxes[mining.Pickaxe ~= "" and mining.Pickaxe or "StonePick"] or MiningConfig.Pickaxes.StonePick
+	local pickId = if mining.Pickaxe and mining.Pickaxe ~= "" and MiningConfig.Pickaxes[mining.Pickaxe] then mining.Pickaxe else "StonePick"
+	local pick = MiningConfig.PickFor(pickId, Players.LocalPlayer:GetAttribute("ExplorerLevel") or 1) -- (v139 rebirth picks grow with you)
 	local list = {}
 	for _, m in CollectionService:GetTagged("OreNode") do
 		local ore = MiningConfig.Ores[m:GetAttribute("OreId") or ""]

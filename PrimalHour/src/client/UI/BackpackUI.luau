@@ -39,13 +39,14 @@ local RARITY_COLOR = {
 	Epic = Color3.fromRGB(170, 90, 240),
 	Legendary = Color3.fromRGB(255, 160, 30),
 	Mythic = Color3.fromRGB(255, 60, 70),
+	Rebirth = Color3.fromRGB(70, 235, 255),
 }
 local LEATHER = Color3.fromRGB(125, 85, 50)
 local GREEN = Color3.fromRGB(70, 175, 75)
 local BLUE = Color3.fromRGB(60, 140, 230)
 local GOLD = Color3.fromRGB(230, 170, 40)
 local GREY = Color3.fromRGB(110, 110, 105)
-local RARITY_RANK = { Junk = 0, Common = 1, Uncommon = 2, Rare = 3, Epic = 4, Legendary = 5, Mythic = 6 }
+local RARITY_RANK = { Junk = 0, Common = 1, Uncommon = 2, Rare = 3, Epic = 4, Legendary = 5, Mythic = 6, Rebirth = 7 }
 
 local W, H = 760, 430
 local gui: ScreenGui

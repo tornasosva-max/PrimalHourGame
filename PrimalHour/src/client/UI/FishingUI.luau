@@ -39,6 +39,7 @@ local RARITY_COLOR = {
 	Epic = Color3.fromRGB(170, 90, 240),
 	Legendary = Color3.fromRGB(245, 180, 30),
 	Mythic = Color3.fromRGB(240, 60, 80),
+	Rebirth = Color3.fromRGB(70, 235, 255),
 	Material = Color3.fromRGB(90, 180, 220),
 }
 local WATER = Color3.fromRGB(45, 120, 195)

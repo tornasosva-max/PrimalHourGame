@@ -36,6 +36,7 @@ Cartoon.Colors = {
 	Settings = Color3.fromRGB(105, 115, 130),
 	Inventory = Color3.fromRGB(165, 100, 55),
 	Crafting = Color3.fromRGB(85, 90, 215),
+	Rebirth = Color3.fromRGB(30, 175, 215), -- v139 time-cyan
 	-- sub tabs
 	All = Color3.fromRGB(105, 115, 130),
 	Guns = Color3.fromRGB(70, 130, 75),

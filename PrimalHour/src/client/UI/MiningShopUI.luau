@@ -37,6 +37,7 @@ local RARITY_COLOR = {
 	Epic = Color3.fromRGB(180, 100, 245),
 	Legendary = Color3.fromRGB(250, 190, 40),
 	Mythic = Color3.fromRGB(255, 70, 170),
+	Rebirth = Color3.fromRGB(70, 235, 255),
 }
 local ROCK = Color3.fromRGB(88, 78, 80)
 local CAVE = Color3.fromRGB(96, 70, 120)
@@ -253,7 +254,7 @@ local function drawForge()
 		-- best drop chance with your current pick
 		local best, bestOre = 0, nil
 		for _, oid in Mining.OreOrder do
-			local c = Mining.WeaponChances(oid, pickId)[wid] or 0
+			local c = Mining.WeaponChances(oid, pickId, Players.LocalPlayer:GetAttribute("ExplorerLevel") or 1)[wid] or 0
 			if c > best then
 				best, bestOre = c, oid
 			end

@@ -50,6 +50,7 @@ local ORDER = {
 	"QuestService",
 	"TutorialService",
 	"JourneyService",
+	"RebirthService",
 	"LeaderboardService",
 	"RetentionService",
 	"MonetizationService",

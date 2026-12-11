@@ -119,6 +119,7 @@ return {
 		NightsSurvived = 0,
 		BiggestKill = 0,
 		PlayTime = 0,
+		Rebirths = 0, -- v139: the MOST REBIRTHS board (a copy of Rebirth.Count)
 	},
 
 	Settings = {

@@ -72,6 +72,7 @@ return {
 		{ Id = "Captures", Title = "MOST CAPTURES", Stat = "Captures", Suffix = "" },
 		{ Id = "NightsSurvived", Title = "NIGHTS SURVIVED", Stat = "NightsSurvived", Suffix = "" },
 		{ Id = "CreditsEarned", Title = "CREDITS EARNED", Stat = "CreditsEarned", Suffix = " CR" },
+		{ Id = "Rebirths", Title = "MOST REBIRTHS", Stat = "Rebirths", Suffix = "", Positive = true }, -- v139 (only players who rebirthed)
 	},
 	-- v99 Weekly boards: reset every Monday 00:00 UTC (Modules/Calendar). Stats live in
 	-- data.WeeklyStats; the top 10 of each board get a prize the next time they join.

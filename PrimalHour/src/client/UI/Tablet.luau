@@ -21,6 +21,7 @@ export type App = {
 	Build: (Frame) -> (),
 	OnOpen: (() -> ())?,
 	OnClose: (() -> ())?,
+	Visible: (() -> boolean)?, -- v139: hidden from the app bar while this says false (Tablet.RefreshApps)
 }
 
 local apps: { [string]: App } = {}
@@ -171,16 +172,47 @@ function Tablet.RegisterApp(app: App)
 	end
 end
 
+local function isShown(app: App): boolean
+	if not app.Visible then
+		return true
+	end
+	local ok, shown = pcall(app.Visible)
+	return not ok or shown == true
+end
+
+-- v139: show / hide apps whose Visible() changed (the REBIRTH app from Level 30).
+local shownKey = ""
+function Tablet.RefreshApps()
+	local key = {}
+	for _, app in appOrder do
+		table.insert(key, if isShown(app) then "1" else "0")
+	end
+	local k = table.concat(key)
+	if k ~= shownKey and appBar then
+		Tablet._rebuildBar()
+	end
+end
+
 function Tablet._rebuildBar()
 	for _, b in buttons do
 		b:Destroy()
 	end
 	table.clear(buttons)
 	table.clear(selectors)
+	local list = {}
+	local key = {}
+	for _, app in appOrder do
+		local show = isShown(app)
+		table.insert(key, if show then "1" else "0")
+		if show then
+			table.insert(list, app)
+		end
+	end
+	shownKey = table.concat(key)
 	-- v94: chunky cartoon buttons, a painted icon + the name, one colour per app
 	-- v95: smaller rows so the whole list fits with room for the ferns underneath
-	local rowH = math.clamp(math.floor(470 / math.max(#appOrder, 1)) - 5, 28, 34)
-	for i, app in appOrder do
+	local rowH = math.clamp(math.floor(470 / math.max(#list, 1)) - 5, 28, 34)
+	for i, app in list do
 		local b, set = Cartoon.Button({
 			Parent = appBar,
 			Name = app.Id,
@@ -202,6 +234,7 @@ function Tablet._rebuildBar()
 			icon.Parent = b
 			Icons.SkillImage(icon, APP_ICONS[app.Id] or "Ultimate")
 			local l = b:FindFirstChild("Label") :: TextLabel
+			l.AnchorPoint = Vector2.zero -- (Cartoon.Button centres it vertically; this puts it back in the row)
 			l.Position = UDim2.fromOffset(rowH + 2, 0)
 			l.Size = UDim2.new(1, -rowH - 8, 1, 0)
 		end

@@ -219,6 +219,58 @@ local Weapons = {
 		BossBonus = 0.35,
 		TierV = "Event Horizon: boss bonus rises to +60%.",
 	},
+
+	-- Rebirth weapons (v139): only from the Rebirth shop (Config.Rebirth), for Rebirth Tokens. Never sold
+	-- or dropped, kept through every rebirth (with their upgrade tier). Their damage grows with your
+	-- Explorer Level (Rebirth.PowerAt: 25% at Level 1, full power from Level 20, applied in
+	-- WeaponService.damageMult), so they are always a bit stronger than the best normal gun of your level
+	-- without one-shotting the jungle. All of them heal you a little and hit bosses +25% (+50% at Tier V).
+	ParadoxPistol = {
+		Name = "Paradox Pistol", Category = "Ranged", Mode = "Hitscan", Rarity = "Rebirth", Cost = 0, Rebirth = true, Short = "PDX",
+		Role = "A sidearm that fires bolts of frozen time. Quick, accurate and hits weak points hard.",
+		Stats = { Damage = 60, FireRate = 3.8, Magazine = 12, Reload = 1.2, Range = 280, Spread = 0.4, Recoil = 1.2, WeakPointMultiplier = 2.5, LifeSteal = 0.03 },
+		BossBonus = 0.25,
+		TierV = "Time Loop: weak-point hits refund 1 round, and the boss bonus rises to +50%.",
+	},
+	EchoBlade = {
+		Name = "Echo Blade", Category = "Melee", Mode = "Melee", Rarity = "Rebirth", Cost = 0, Rebirth = true, Short = "ECH",
+		Role = "Every slash echoes: a moment later it hits again for 40% of the damage. Heals you 6% of the damage dealt.",
+		Stats = { Damage = 80, SwingTime = 0.45, Range = 11, Stagger = 1, Echo = 0.4, LifeSteal = 0.06 },
+		Effects = { "Echo", "Stagger" },
+		BossBonus = 0.25, MeleeWidth = 11,
+		TierV = "Resonance: boss bonus rises to +50%.",
+	},
+	TimewarpScatter = {
+		Name = "Timewarp Scatter", Category = "Ranged", Mode = "Hitscan", Rarity = "Rebirth", Cost = 0, Rebirth = true, Short = "TWS",
+		Role = "A shotgun that fires a fan of time shards. Knocks dinos back and staggers them up close.",
+		Stats = { Damage = 16, Pellets = 10, Spread = 5, FireRate = 1.5, Magazine = 8, Reload = 2.0, Range = 85, Knockback = 45, Stagger = 0.8, Recoil = 5, LifeSteal = 0.03 },
+		Effects = { "Knockback", "Stagger" },
+		BossBonus = 0.25,
+		TierV = "Rewind: boss bonus rises to +50%.",
+	},
+	EpochRifle = {
+		Name = "Epoch Rifle", Category = "Ranged", Mode = "Hitscan", Rarity = "Rebirth", Cost = 0, Rebirth = true, Short = "EPC", Automatic = true,
+		Role = "An automatic rifle with a ticking clock core. Fast, steady fire that hits weak points for double.",
+		Stats = { Damage = 28, FireRate = 9.5, Magazine = 40, Reload = 1.9, Range = 340, Spread = 0.6, Recoil = 0.6, WeakPointMultiplier = 2, LifeSteal = 0.03 },
+		BossBonus = 0.25,
+		TierV = "End of an Era: boss bonus rises to +50%.",
+	},
+	DawnbreakerHammer = {
+		Name = "Dawnbreaker Hammer", Category = "Melee", Mode = "Melee", Rarity = "Rebirth", Cost = 0, Rebirth = true, Short = "DWN",
+		Role = "A golden hammer from the first sunrise. Huge, wide smashes that knock dinos back, stun them and heal you 8%.",
+		Stats = { Damage = 230, SwingTime = 0.85, Range = 13, Stagger = 2, Knockback = 70, StunTime = 0.8, LifeSteal = 0.08 },
+		Effects = { "Stagger", "Knockback", "Stun" },
+		BossBonus = 0.25, MeleeWidth = 16,
+		TierV = "First Light: boss bonus rises to +50%.",
+	},
+	FractureCannon = {
+		Name = "Fracture Cannon", Category = "Ranged", Mode = "Projectile", Rarity = "Rebirth", Cost = 0, Rebirth = true, Short = "FRC",
+		Role = "Fires a ball of broken time that bursts where it lands, hitting every dino nearby and stunning what it hits.",
+		Stats = { Damage = 240, BlastDamage = 150, BlastRadius = 10, FireRate = 0.8, Magazine = 4, Reload = 2.4, Range = 260, Speed = 170, Gravity = 12, StunTime = 0.6, Recoil = 7, LifeSteal = 0.04 },
+		Effects = { "Blast", "Stun" },
+		BossBonus = 0.25,
+		TierV = "Shattered Hour: boss bonus rises to +50%.",
+	},
 }
 
 -- Amber upgrade costs and per-tier bonuses (applied on top of base Stats).

@@ -135,6 +135,41 @@ function ArmorModels.Build(id: string): Model?
 		local collar = part("Collar", Vector3.new(1.6, 0.3, 1.3), CFrame.new(0, 0.98, 0), Color3.fromRGB(250, 198, 70))
 		collar.TopSurface = Enum.SurfaceType.Studs
 	end
+	if def.Tier == "Rebirth" then
+		-- v139 rebirth armour: a clock on the chest, gold gears on the shoulders and glowing time trim.
+		-- No lights (phones): the glow is Neon parts only.
+		local gold = Color3.fromRGB(255, 205, 80)
+		local y = 0.3
+		part("ClockRim", Vector3.new(0.9, 0.9, 0.06), CFrame.new(0, y, -0.8), gold)
+		part("ClockFace", Vector3.new(0.72, 0.72, 0.06), CFrame.new(0, y, -0.84), Color3.fromRGB(236, 242, 255))
+		for i = 0, 3 do
+			local a = i * math.pi / 2 -- 12, 3, 6 and 9 o'clock
+			part("Tick", Vector3.new(0.08, 0.14, 0.04), CFrame.new(math.sin(a) * 0.27, y + math.cos(a) * 0.27, -0.88) * CFrame.Angles(0, 0, -a), INK)
+		end
+		part("HourHand", Vector3.new(0.07, 0.2, 0.03), CFrame.new(0.07, y + 0.04, -0.89) * CFrame.Angles(0, 0, math.rad(-60)), INK)
+		part("MinuteHand", Vector3.new(0.05, 0.28, 0.03), CFrame.new(0, y + 0.13, -0.9), trim, Enum.Material.Neon)
+		part("ClockPin", Vector3.new(0.09, 0.09, 0.04), CFrame.new(0, y, -0.91), gold)
+		for _, side in { -1, 1 } do
+			-- a flat gear on each pauldron (two squares at 45 degrees = an 8-tooth gear)
+			local pad = CFrame.new(side * 1.17, 0.86, 0) * CFrame.Angles(0, 0, math.rad(-18 * side)) * CFrame.new(0, 0.22, 0)
+			part("Gear", Vector3.new(0.5, 0.1, 0.5), pad, gold)
+			part("Gear", Vector3.new(0.5, 0.1, 0.5), pad * CFrame.Angles(0, math.rad(45), 0), gold)
+			part("GearHub", Vector3.new(0.18, 0.12, 0.18), pad * CFrame.new(0, 0.02, 0), INK)
+			part("Glow", Vector3.new(0.08, 1.1, 0.08), CFrame.new(side * 0.95, 0.15, -0.6), trim, Enum.Material.Neon)
+		end
+		if id ~= "ChronoVest" then
+			local collar = part("Collar", Vector3.new(1.6, 0.3, 1.3), CFrame.new(0, 0.98, 0), if id == "InfinityArmour" then Color3.fromRGB(60, 72, 140) else gold)
+			collar.TopSurface = Enum.SurfaceType.Studs
+		end
+		if id == "InfinityArmour" then
+			-- glowing time-crystal shards on the shoulders
+			for _, side in { -1, 1 } do
+				for i = 0, 1 do
+					spike("Shard", CFrame.new(side * (1.05 + i * 0.25), 1.0, -0.25 + i * 0.4) * CFrame.Angles(0, 0, math.rad(-24 * side)), 0.14, 0.26, 0.56, trim, Enum.Material.Neon)
+				end
+			end
+		end
+	end
 	-- weld everything to the chest
 	for _, p in model:GetDescendants() do
 		if p:IsA("BasePart") and p ~= root then

@@ -59,7 +59,7 @@ local sessions: { [Player]: Session } = {}
 local nextToken = 0
 local rng = Random.new()
 
-local RARITY_RANK = { Common = 1, Uncommon = 2, Rare = 3, Epic = 4, Legendary = 5, Mythic = 6 }
+local RARITY_RANK = { Common = 1, Uncommon = 2, Rare = 3, Epic = 4, Legendary = 5, Mythic = 6, Rebirth = 7 }
 
 local function result(ok: boolean, message: string, extra: { [string]: any }?)
 	local r = { Ok = ok, Message = message }
@@ -135,6 +135,11 @@ end
 MiningService.CurrentPick = function(player: Player): string
 	local data = DataService.GetData(player)
 	return if data then currentPick(data) else "StonePick"
+end
+
+-- v139: a pick as it works for this player right now (rebirth picks grow with the Explorer Level)
+local function pickOf(player: Player, pickId: string): any
+	return Mining.PickFor(pickId, player:GetAttribute("ExplorerLevel") or 1)
 end
 
 local function rootOf(player: Player): BasePart?
@@ -245,7 +250,7 @@ local function finish(player: Player, data, s: Session)
 	end
 	-- the weapon roll: every weapon this ore can drop, rarest first
 	local found = nil
-	local chances = Mining.WeaponChances(s.Ore, s.Pick)
+	local chances = Mining.WeaponChances(s.Ore, s.Pick, player:GetAttribute("ExplorerLevel") or 1)
 	local best = -1
 	for wid, chance in chances do
 		if rng:NextNumber() < chance then
@@ -328,15 +333,20 @@ actions.Start = function(player: Player, data, model)
 		return result(false, "Someone is already mining this vein.")
 	end
 	local pickId = currentPick(data)
-	local pick = Mining.Pickaxes[pickId]
+	local pick = pickOf(player, pickId)
 	if ore.Power > pick.Power then
 		-- name the cheapest pick that can do it
-		local need = "a better pickaxe"
+		local need, needId = "a better pickaxe", nil
 		for _, id in Mining.PickaxeOrder do
 			if Mining.Pickaxes[id].Power >= ore.Power then
-				need = `a {Mining.Pickaxes[id].Name}`
+				need, needId = `a {Mining.Pickaxes[id].Name}`, id
 				break
 			end
+		end
+		if pick.Rebirth and needId then
+			-- v139: rebirth picks grow with your level
+			local at = require(ReplicatedStorage.Shared.Config.Levels).GateFor(needId)
+			return result(false, `Too hard for now! Your {pick.Name} can mine {ore.Name} from Level {at}.`, { NeedPower = ore.Power })
 		end
 		return result(false, `Too hard! {ore.Name} needs {need}. Get one at the Pickaxe Stand.`, { NeedPower = ore.Power })
 	end
@@ -361,7 +371,7 @@ actions.Start = function(player: Player, data, model)
 	c:SetAttribute("MinePick", pickId)
 	c:SetAttribute("MineAt", model.PrimaryPart.Position)
 	local weapons = {}
-	for wid, chance in Mining.WeaponChances(s.Ore, pickId) do
+	for wid, chance in Mining.WeaponChances(s.Ore, pickId, player:GetAttribute("ExplorerLevel") or 1) do
 		local w = Weapons.List[wid]
 		table.insert(weapons, { Id = wid, Name = w and w.Name or wid, Rarity = w and w.Rarity or "Rare", Chance = chance, Owned = data.Weapons[wid] ~= nil })
 	end
@@ -403,7 +413,7 @@ actions.Strike = function(player: Player, data, arg)
 	s.LastStrike = now
 	s.LastAt = now
 	s.Strikes += 1
-	local pick = Mining.Pickaxes[s.Pick]
+	local pick = pickOf(player, s.Pick)
 	local dmg = Mining.Strike[quality] or 0
 	if dmg > 0 then
 		dmg += pick.Damage

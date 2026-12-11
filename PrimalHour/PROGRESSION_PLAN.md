@@ -1,7 +1,7 @@
 # PRIMAL HOUR - Progression plan: levels that unlock the biomes
 
-Status: **steps 1-5 built in v138** (Explorer Level 1-40, biome locks, gear gates, the Journey,
-analytics funnels). Rebirths (step 6) come in v139. The real numbers live in `Config/Levels.luau`,
+Status: **all 6 steps built**: steps 1-5 in v138 (Explorer Level 1-40, biome locks, gear gates, the
+Journey, analytics funnels) and Rebirths (step 6) in v139. The real numbers live in `Config/Levels.luau`,
 `Config/Journey.luau` and `Config/Rebirth.luau`; the numbers here are starting points to tune with
 playtesters.
 

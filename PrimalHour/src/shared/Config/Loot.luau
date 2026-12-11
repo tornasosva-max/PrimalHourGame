@@ -282,7 +282,28 @@ Loot.Armor = {
 		Desc = "The best armour in the valley. Needs four different boss materials.",
 		Color = Color3.fromRGB(40, 35, 30), Trim = Color3.fromRGB(255, 210, 80), Material = Enum.Material.Metal,
 	},
+
+	-- Rebirth armour (v139): only from the Rebirth shop (Config.Rebirth), never crafted. HP and DR grow with
+	-- your Explorer Level (Rebirth.Armor: 25% at Level 1, full from Level 20); the numbers here are full power.
+	ChronoVest = {
+		Name = "Chrono Vest", Tier = "Rebirth", Rarity = "Rebirth", Rebirth = true, HP = 60, DR = 0.04,
+		Desc = "A vest with a little clock on the chest. Grows with your level.",
+		Color = Color3.fromRGB(40, 48, 96), Trim = Color3.fromRGB(70, 235, 255), Material = Enum.Material.SmoothPlastic,
+	},
+	ChronoPlate = {
+		Name = "Chrono Plate", Tier = "Rebirth", Rarity = "Rebirth", Rebirth = true, HP = 85, DR = 0.07,
+		Desc = "Silver time-plates with gold gears. Grows with your level.",
+		Color = Color3.fromRGB(190, 205, 235), Trim = Color3.fromRGB(255, 205, 80), Material = Enum.Material.Metal,
+	},
+	InfinityArmour = {
+		Name = "Infinity Armour", Tier = "Rebirth", Rarity = "Rebirth", Rebirth = true, HP = 100, DR = 0.09,
+		Desc = "The best armour there is: a suit of frozen time. Grows with your level.",
+		Color = Color3.fromRGB(28, 36, 70), Trim = Color3.fromRGB(70, 235, 255), Material = Enum.Material.Glass,
+	},
 }
+
+-- the rebirth armour, for the Inventory list (only the ones you own show)
+Loot.RebirthArmorOrder = { "ChronoVest", "ChronoPlate", "InfinityArmour" }
 
 Loot.ArmorOrder = {
 	"HideVest", "BonePlate", "ScaleMail", "ApexHarness",

@@ -43,6 +43,7 @@ local GOLD = Color3.fromRGB(255, 225, 120)
 local RARITY = {
 	Common = Color3.fromRGB(200, 200, 200), Uncommon = Color3.fromRGB(110, 220, 120), Rare = Color3.fromRGB(80, 160, 255),
 	Epic = Color3.fromRGB(190, 100, 255), Legendary = Color3.fromRGB(255, 190, 50), Mythic = Color3.fromRGB(255, 70, 170),
+	Rebirth = Color3.fromRGB(70, 235, 255),
 }
 
 local ARC = 70 -- the meter spans -ARC..+ARC degrees

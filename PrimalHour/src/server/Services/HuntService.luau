@@ -192,7 +192,29 @@ local function onKilled(target: Model, killer: Player?, info)
 	elseif killer then
 		-- tougher biome dinos pay more (+50% of their extra power)
 		local powerBonus = 1 + ((target:GetAttribute("Power") or 1) - 1) * 0.5
-		local credits = math.floor(def.Payout * powerBonus * (if weak then 1 + Weapons.WeakPointCreditBonus else 1) * payoutMult(killer, species, "Kill"))
+		local base = def.Payout * powerBonus * (if weak then 1 + Weapons.WeakPointCreditBonus else 1)
+		-- v139 shared kill rewards: everyone who did 10%+ of the damage gets their share of the Credits and
+		-- XP (the killer keeps the rest), so a newcomer who helped a stronger player always gets paid
+		local shares = DamageService.GetShares(target)
+		local total = 0
+		for _, dmg in shares do
+			total += dmg
+		end
+		local killerShare = 1
+		if total > 0 then
+			for p, dmg in shares do
+				local frac = dmg / total
+				if p ~= killer and p.Parent == Players and frac >= 0.1 then
+					killerShare -= frac
+					local c = math.floor(base * frac * payoutMult(p, species, "Kill"))
+					if c > 0 then
+						RewardService.Grant(p, { Credits = c }, "Kill", { Text = `ASSIST: {def.DisplayName}` })
+						ProgressionService.AddXP(p, c * DinosConfig.XPPerCredit, "Kill")
+					end
+				end
+			end
+		end
+		local credits = math.floor(base * math.max(killerShare, 0.1) * payoutMult(killer, species, "Kill"))
 		local granted = RewardService.Grant(killer, { Credits = credits }, "Kill", { Text = "" })
 		ProgressionService.AddXP(killer, credits * DinosConfig.XPPerCredit, "Kill")
 		dropLoot(killer, def, tier, isNight)

@@ -1132,6 +1132,66 @@ DEFS.ObsidianRod = fishingRod(Color3.fromRGB(86, 72, 108), Color3.fromRGB(100, 6
 DEFS.AmberRod = fishingRod(Color3.fromRGB(244, 156, 36), Color3.fromRGB(122, 82, 48), Color3.fromRGB(255, 206, 76), Color3.fromRGB(255, 192, 64))
 DEFS.LeviathanRod = fishingRod(Color3.fromRGB(44, 146, 176), Color3.fromRGB(52, 84, 118), Color3.fromRGB(255, 212, 86), TIDE)
 
+-- Rebirth gear (v139) ----------------------------------------------------------------------------------------
+-- The rebirth weapons take a base weapon's shape and repaint it in the time palette (navy, chrono blue,
+-- silver, gold, cyan glow); their rarity gem is a gold gear (addGem). The picks and rods are built new.
+local TIME = {
+	Dark = Color3.fromRGB(34, 38, 78),
+	Mid = Color3.fromRGB(66, 88, 170),
+	Light = Color3.fromRGB(196, 210, 238),
+	Warm = Color3.fromRGB(255, 205, 80),
+	Glass = Color3.fromRGB(120, 225, 255),
+	Glow = Color3.fromRGB(70, 235, 255),
+}
+local function timeColor(c: Color3, mat: Enum.Material, pal: any): Color3
+	if mat == NEON then
+		return pal.Glow or TIME.Glow
+	elseif mat == GLASS then
+		return pal.Glass or TIME.Glass
+	end
+	local h, s, v = c:ToHSV()
+	if s > 0.45 and v > 0.6 and (h < 0.18 or h > 0.93) then
+		return pal.Warm or TIME.Warm -- wood, brass, orange, red and gold accents
+	end
+	local lum = 0.299 * c.R + 0.587 * c.G + 0.114 * c.B
+	if lum < 0.3 then
+		return pal.Dark or TIME.Dark
+	elseif lum < 0.58 then
+		return pal.Mid or TIME.Mid
+	end
+	return pal.Light or TIME.Light
+end
+local function rebirthOf(baseId: string, pal: any?)
+	local base = DEFS[baseId]
+	return {
+		Hold = base.Hold,
+		Muzzle = base.Muzzle,
+		Foregrip = base.Foregrip,
+		Gem = base.Gem,
+		Build = base.Build,
+		Recolor = function(model: Model)
+			for _, d in model:GetDescendants() do
+				if d:IsA("BasePart") and d.Name ~= "Handle" then
+					d.Color = timeColor(d.Color, d.Material, pal or {})
+				elseif d:IsA("ParticleEmitter") then
+					d.Color = ColorSequence.new(TIME.Glow:Lerp(Color3.new(1, 1, 1), 0.35), TIME.Glow)
+				end
+			end
+		end,
+	}
+end
+DEFS.ParadoxPistol = rebirthOf("FlareRevolver", { Warm = Color3.fromRGB(90, 215, 250) }) -- a time-cyan revolver (gold only on the gem)
+DEFS.EchoBlade = rebirthOf("SunstoneSaber", { Warm = Color3.fromRGB(150, 230, 255) }) -- an icy cyan blade
+DEFS.TimewarpScatter = rebirthOf("PrismScatter")
+DEFS.EpochRifle = rebirthOf("RiptideRifle")
+DEFS.DawnbreakerHammer = rebirthOf("QuakeMaul", { Mid = Color3.fromRGB(255, 196, 70), Light = Color3.fromRGB(255, 236, 170) }) -- a golden hammer
+DEFS.FractureCannon = rebirthOf("AmberCannon")
+
+DEFS.RiftPick = crystalPick(Color3.fromRGB(40, 48, 100), Color3.fromRGB(66, 88, 170), Color3.fromRGB(190, 205, 235), Color3.fromRGB(150, 172, 214), TIME.Glow, Color3.fromRGB(170, 245, 255), 3)
+DEFS.EternityPick = crystalPick(Color3.fromRGB(230, 180, 70), Color3.fromRGB(34, 38, 78), Color3.fromRGB(255, 205, 80), Color3.fromRGB(255, 240, 190), TIME.Glow, Color3.fromRGB(170, 245, 255), 5)
+DEFS.RiftRod = fishingRod(Color3.fromRGB(66, 88, 170), Color3.fromRGB(34, 38, 78), Color3.fromRGB(196, 210, 238), TIME.Glow, NEON)
+DEFS.EternityRod = fishingRod(Color3.fromRGB(240, 190, 70), Color3.fromRGB(34, 38, 78), Color3.fromRGB(255, 236, 170), TIME.Glow, NEON)
+
 -- Throwables / heals / placeables (v92): each has its own look ---------------------------------------
 local UP = rx(90) -- turns a Z-axis rod/drum upright
 DEFS.Flashbang = {
@@ -1412,6 +1472,16 @@ local function addGem(id: string, pos: Vector3)
 	if not color then
 		return
 	end
+	if w.Rarity == "Rebirth" then
+		-- v139: rebirth weapons wear a gold gear with a cyan heart
+		for _, s in { -1, 1 } do
+			local cf = at(pos.X * s, pos.Y, pos.Z)
+			box(0.04, 0.28, 0.28, cf, Color3.fromRGB(255, 205, 80))
+			box(0.04, 0.28, 0.28, cf * rx(45), Color3.fromRGB(255, 205, 80))
+			glow(0.06, 0.13, 0.13, cf * CFrame.new(0.01 * s, 0, 0) * rx(45), color)
+		end
+		return
+	end
 	for _, s in { -1, 1 } do
 		local cf = at(pos.X * s, pos.Y, pos.Z) * rx(45)
 		box(0.04, 0.2, 0.2, cf, INK)
@@ -1472,6 +1542,9 @@ function ItemModels.Build(id: string): Model
 	local def = DEFS[id] or (if id == "Pickaxe" then DEFS.IronPick elseif id == "FishingRod" then DEFS.ReedRod else nil)
 	if def then
 		def.Build(cur)
+		if def.Recolor then
+			def.Recolor(model) -- v139 rebirth weapons: repaint before the gem goes on
+		end
 		if def.Gem then
 			addGem(id, def.Gem)
 		end

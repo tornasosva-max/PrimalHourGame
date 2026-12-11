@@ -2067,3 +2067,80 @@ and every recommended answer). Rebirths come next (v139).
   - Kill, mining, fishing, fossil, capture and night goals were completed by debug ticks; their hooks
     have not been played by hand.
   - Not checked on a phone screen yet.
+
+## v139 - Rebirths at Level 40, the REBIRTH app and the rebirth shop
+
+The last step of `PROGRESSION_PLAN.md` (section 12): at Explorer Level 40 the Chronos time machine
+rewinds you to Level 1. You get Rebirth Tokens, a bonus that never goes away, and gear you can only get
+by rebirthing.
+
+- **Rules** (`Config/Rebirth.luau`):
+  - Rebirth at Level 40. The REBIRTH app shows from Level 30, and always after a first rebirth.
+  - Tokens: 2 per rebirth, +1 on every 5th. Bonus: +25% XP and Credits per rebirth, up to +250%.
+    Name titles: BRONZE 1, SILVER 5, GOLD 10, TIMELESS (time-cyan) 25.
+  - **Keep:** Robux things, bought Credits / Amber / Shards not spent yet (`min(have, Rebirth.Paid)`),
+    tokens and rebirth gear, owned classes (back to Rank 1, no points or nodes), Dino Mode species
+    (`DinoLevels` cleared, back to level 1), Nursery pets (back to Level 1), boss / fish / ore drop
+    weapons with their tiers, cosmetics, blueprints, journal and logs, stats, streaks, codes.
+  - **Lose:** Explorer Level, biome unlocks, earned currency, shop weapons and upgrades, normal armour /
+    picks / rods, vehicles, backpacks (back to the Field Satchel), gadgets, consumables, materials, fish,
+    pouch, map fog, landmarks, field logs. The Journey restarts at 1:1 (the tutorial does not).
+- **Rebirth shop**: 13 items, 36 tokens in total, new top rarity **Rebirth** (time-cyan, above Mythic).
+  Never sold, never dropped, kept through every rebirth (weapons keep their upgrade tier).
+  - Weapons (`Config/Weapons.luau`): Paradox Pistol (2.5x weak points; Tier V refunds a round on a
+    weak-point hit), Echo Blade (every slash hits again for 40%), Timewarp Scatter (knockback shotgun),
+    Epoch Rifle (automatic), Dawnbreaker Hammer (wide smash, stun), Fracture Cannon (time blast that
+    stuns everything near). All heal a little and hit bosses +25% (+50% at Tier V).
+  - Rift / Eternity picks (`Config/Mining.luau`) and rods (`Config/Fishing.luau`): they work as the
+    best normal pick / rod of your level plus extra luck (`Rebirth.Pick`, `Rebirth.Rod`,
+    `Mining.PickFor`, `Fishing.RodFor`).
+  - Chrono Vest, Chrono Plate, Infinity Armour (`Config/Loot.luau`).
+  - **Power grows with your level** (`Rebirth.PowerAt`): weapon damage and armour HP / DR are 25% at
+    Level 1, rising to full power at Level 20, so run 2 doesn't one-shot the jungle.
+- **Fair jungle: shared kill rewards** (`HuntService`): every dino kill now pays everyone who did 10%+
+  of the damage their share of Credits and XP (toast "ASSIST: name"). The killer keeps the rest.
+- **Server** (`Services/RebirthService.luau`): the `Rebirth` remote (Rebirth / Buy / Equip). It checks
+  level 40, not downed, one at a time, then ends Dino Mode, recalls the vehicle, stops fishing, wipes,
+  refreshes every system (classes, armour, nursery, cargo, journey, levels), saves the profile at once,
+  announces "NAME REBIRTHED!" and respawns you at the Outpost. The bonus plugs into
+  `LevelService.Modifiers`, `ProgressionService.XPModifiers` and `RewardService` (Credits only).
+  - Show-off: a "★ n" tag over the head in the title colour, `Level` and `Rebirths` columns in the
+    player list (leaderstats), and a **MOST REBIRTHS** column on the mess hall wall (0 is never saved).
+- **REBIRTH app** (`UI/Apps/RebirthApp.luau`, ammonite tab icon):
+  - Status: rebirth count and title, tokens, bonus, gear power, Explorer Level bar, and a pulsing
+    REBIRTH! button at Level 40.
+  - The shop grid with BUY / EQUIP / EQUIPPED.
+  - The confirm screen lists YOU KEEP / YOU LOSE / YOU GET, and the button must be **held 3 seconds**
+    (letting go anywhere cancels).
+  - Then the rewind: a clock spinning backwards, rings, a flash and "REBIRTH n!". Screen GUI only, no
+    world parts, no lights.
+  - Tablet apps can now hide (`Visible`, `Tablet.RefreshApps`). Fixed the tab label of fallback icons.
+- Other UI: Armory and Inventory list owned rebirth gear first with its stats at your level
+  ("REBIRTH GEAR: X% power"). The pick stand and the tutorial ore arrow use the level-scaled pick. The
+  Rebirth colour is in every rarity list. The max-level card points to the REBIRTH app.
+- Models: the 6 weapons reuse existing shapes repainted in the time palette (navy, chrono blue,
+  silver, gold, cyan glow). There are new pick, rod and armour looks, and no PointLights (mobile rule).
+- Data: `Stats.Rebirths`; `Rebirth = {Count, Tokens, Items, Paid}` (from v138). Debug:
+  `RebirthTokens n`, `RebirthNow`, `RebirthInfo`.
+- **Tested** in playtests:
+  - The app is hidden at Level 1, shows at Level 30, and the button lights up at 40.
+  - Buying works both with the mouse and through the remote. A second buy of the same item is
+    refused, and the 13 items cost exactly 36 tokens.
+  - Rebirthing: a quick tap does nothing. A real 3-second hold plays the rewind, banner and respawn.
+  - After a rebirth:
+    - Level 1, Journey 1:1, only Fernwood open, currencies 0.
+    - The Tyrant Cleaver (Tier 2) and the Paradox Pistol (Tier 3) are kept. Shop guns, the Void Pick
+      and all materials are gone.
+    - The rebirth rod, pick and armour are equipped, and the class is back to Rank 1.
+  - Scaling:
+    - Infinity Armour gives 25 HP at Level 1 and 100 HP at Level 35.
+    - Paradox Pistol body hits do 14.4 at Level 1 and 57.6 at Level 20.
+    - The bonus works: 100 XP became 125, and a jungle kill paid 11 Credits and 23 XP.
+  - The star tag shows, the player list shows 1 / 1, and the wall shows 5 columns. No script errors.
+- Lighting untouched. Place saved (version 301).
+- **Open points:**
+  - Shared kill rewards need two players to test (code-reviewed only).
+  - Token prices and the power curve need real players to tune.
+  - DataStores are off in Studio, so the MOST REBIRTHS board's live data and saving right after a
+    rebirth are untested.
+  - Not checked on a phone screen yet.
