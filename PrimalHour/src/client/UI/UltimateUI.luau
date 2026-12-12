@@ -278,7 +278,7 @@ local function onLevelUp(position: Vector3, data)
 		local className = string.upper(tostring(data.Class or "Ranger"))
 		local function show()
 			playLayers({ fxLayer("LevelUp") }, nil)
-			slamTitle("CLASS RANK UP!", `{className} RANK {level}`, "+1 SKILL POINT! SPEND IT IN THE SKILLS APP", Color3.fromRGB(120, 200, 255), 2.2)
+			slamTitle("CLASS RANK UP!", `{className} RANK {level}`, "+1 SKILL POINT! SPEND IT ON THE SKILL TREE", Color3.fromRGB(120, 200, 255), 2.2)
 			flash(Color3.fromRGB(120, 200, 255), 0.22)
 			fovPunch(5)
 		end

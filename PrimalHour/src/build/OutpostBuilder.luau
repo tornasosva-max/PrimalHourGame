@@ -1009,7 +1009,7 @@ local function commandHQ(parent: Instance, terminals: Instance): Vector3
 	end
 	fbox(m, F, -hw, y2 + 3.4, -hd - 8.2, hw, y2 + 4.2, -hd - 7, WOOD[1], { name = "Rail" })
 	fbox(m, F, -hw, H1 - 0.2, -hd - 8.3, hw, y2, -hd - 7.6, ORANGE[1], { name = "SlabTrim" })
-	board(m, F, 0, y2 + 2.1, -hd - 9, 46, 3, "MAP · JOURNAL · SKILLS · GENE LAB", WOOD[3], ORANGE[1])
+	board(m, F, 0, y2 + 2.1, -hd - 9, 46, 3, "MAP · JOURNAL · CLASSES · GENE LAB", WOOD[3], ORANGE[1])
 	board(m, F, 0, 13.3, -hd - 1, 30, 2, "STORE · CONTRACTS · CODES", WOOD[3], ORANGE[1])
 	-- the big roof sign
 	for _, sx in { -1, 1 } do
@@ -1113,7 +1113,7 @@ local function commandHQ(parent: Instance, terminals: Instance): Vector3
 	-- upper floor: map (west), journal + skills (back wall), gene lab (east)
 	standAt(terminals, F, "Map", "EXPEDITION MAP", -hw + T, y2f, 0, Vector3.new(1, 0, 0))
 	standAt(terminals, F, "Journal", "DINO JOURNAL", -18, y2f, hd - T, Vector3.new(0, 0, -1))
-	standAt(terminals, F, "Skills", "TRAINING · SKILLS", 18, y2f, hd - T, Vector3.new(0, 0, -1))
+	standAt(terminals, F, "Skills", "CLASSES · SKILL TREE", 18, y2f, hd - T, Vector3.new(0, 0, -1))
 	standAt(terminals, F, "GeneLab", "GENE LAB", hw - T, y2f, 0, Vector3.new(-1, 0, 0))
 	standAt(terminals, F, "Rebirth", "TIME MACHINE", 40, y2f, hd - T, Vector3.new(0, 0, -1)) -- v140: rebirths
 	for _, bx in { -30, 30 } do

@@ -268,10 +268,65 @@ local Progression = {
 	end,
 }
 
+-- v142 class picker: a short tagline, the class colour (picker stand, cards) and three kid-simple perk
+-- lines { icon stat, title, small line } that sum up what the class does. Gear is in Modules.ClassGear.
+local Showcase = {
+	Ranger = { Tagline = "READY FOR ANYTHING", Blurb = "A bit of everything. Great to start with.", Color = Color3.fromRGB(85, 175, 80), Perks = {
+		{ "ScopedDamage", "SHARP SHOOTER", "scoped rifles hit harder" },
+		{ "MaxHealth", "TOUGH", "more health, slow healing" },
+		{ "SprintSpeed", "QUICK FEET", "sprint faster for longer" },
+	} },
+	FieldMedic = { Tagline = "KEEPS THE SQUAD ALIVE", Blurb = "Heals you and picks friends back up.", Color = Color3.fromRGB(230, 70, 75), Perks = {
+		{ "HealthRegen", "HEALING DRONE", "heals you all the time" },
+		{ "ReviveSpeed", "FAST REVIVES", "pick friends up quicker" },
+		{ "ConsumableHeal", "BIG BANDAGES", "heal items heal more" },
+	} },
+	Wrangler = { Tagline = "TAMES THE WILD", Blurb = "Puts dinos to sleep and tames them.", Color = Color3.fromRGB(205, 140, 70), Perks = {
+		{ "SedationPower", "STRONG TRANQS", "dinos fall asleep faster" },
+		{ "PetDamage", "TAME RAPTORS", "sleepy dinos become pets" },
+		{ "CaptureCredits", "CAPTURE CASH", "more Credits for captures" },
+	} },
+	PaleoEngineer = { Tagline = "BUILDS AND BLASTS", Blurb = "Turrets, electric fences and gadgets.", Color = Color3.fromRGB(65, 140, 235), Perks = {
+		{ "TurretPower", "TURRET POWER", "turrets hit harder" },
+		{ "GadgetCooldown", "QUICK GADGETS", "gadgets recharge faster" },
+		{ "AmberYield", "SALVAGE", "more Amber from deposits" },
+	} },
+	Tracker = { Tagline = "STRIKES FROM THE SHADOWS", Blurb = "Sneaks up and hits dinos hard.", Color = Color3.fromRGB(35, 165, 150), Perks = {
+		{ "Stealth", "SNEAKY", "dinos spot you later" },
+		{ "UnawareDamage", "AMBUSH", "big hits on unseen dinos" },
+		{ "ScanRadius", "SHARP SENSES", "bigger scanner range" },
+	} },
+	PyroVulcanist = { Tagline = "PLAYS WITH FIRE", Blurb = "Fire weapons, and lava can't hurt you.", Color = Color3.fromRGB(250, 115, 30), Perks = {
+		{ "FireDamage", "HOTTER FIRE", "fire weapons hit harder" },
+		{ "DamageReduction", "LAVA PROOF", "walk on lava, no burns" },
+		{ "AmberYield", "FORGEHAND", "more Amber" },
+	} },
+	ApexHunter = { Tagline = "HUNTS THE BIGGEST", Blurb = "Huge damage to the biggest dinos.", Color = Color3.fromRGB(240, 185, 45), Perks = {
+		{ "ApexDamage", "BIG GAME", "huge damage to Apex dinos" },
+		{ "WeakPointDamage", "WEAK SPOTS", "weak spots take more" },
+		{ "DamageReduction", "GRIT", "take less damage" },
+	} },
+	Chronoshifter = { Tagline = "BENDS TIME", Blurb = "Time powers: dash fast and slow time.", Color = Color3.fromRGB(150, 95, 235), Perks = {
+		{ "HealthRegen", "REWIND", "rewind your health" },
+		{ "SprintSpeed", "TIME DASH", "move faster" },
+		{ "UltCharge", "QUICK ULTIMATES", "ultimates charge faster" },
+	} },
+	Beastmaster = { Tagline = "NEVER HUNTS ALONE", Blurb = "A raptor buddy fights by your side.", Color = Color3.fromRGB(215, 80, 150), Perks = {
+		{ "PetDamage", "RAPTOR BUDDY", "a pet raptor fights too" },
+		{ "MaxHealth", "PACK BOND", "more health" },
+		{ "MeleeDamage", "FERAL", "melee hits harder" },
+	} },
+}
+
 -- Lookup: node id -> { Class, BranchIndex, NodeIndex, Node }
 local NodeIndex = {}
 for classId, class in Classes do
 	class.Id = classId
+	local show = Showcase[classId] or {}
+	class.Tagline = show.Tagline or string.upper(class.Description)
+	class.Color = show.Color or Color3.fromRGB(230, 175, 30)
+	class.Perks = show.Perks or {}
+	class.Blurb = show.Blurb or class.Description
 	for b, branch in class.Branches do
 		for n, nd in branch.Nodes do
 			NodeIndex[classId .. "." .. nd.Id] = { Class = classId, Branch = b, Index = n, Node = nd }

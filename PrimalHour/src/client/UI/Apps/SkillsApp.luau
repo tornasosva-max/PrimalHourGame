@@ -18,6 +18,7 @@ local ClientData = require(Controllers.ClientData)
 local UIKit = require(UI.UIKit)
 local ShopKit = require(UI.ShopKit)
 local Cartoon = require(UI.Cartoon)
+local ClassPicker = require(UI.ClassPicker)
 local Theme = UIKit.Theme
 local CLAY = Color3.fromRGB(86, 67, 57)
 local GOLD_TEXT = Color3.fromRGB(255, 214, 110)
@@ -407,8 +408,56 @@ function SkillsApp.RenderTree()
 	end
 end
 
-function SkillsApp.Build(container: Frame)
-	UIKit.Label({ Text = "CLASSES & SKILLS", FontFace = Theme.Title, TextSize = 24, TextColor3 = Color3.fromRGB(255, 214, 110), TextStrokeColor3 = UIKit.INK, TextStrokeTransparency = 0, Position = UDim2.fromOffset(14, 6), Size = UDim2.new(0.5, 0, 0, 24), Parent = container })
+function SkillsApp.Build(app: Frame)
+	-- v142: two pages behind two tabs. CLASSES (UI.ClassPicker: you on a stand, spinning into each
+	-- class's gear, with its perks) opens first; SKILL TREE is the tree below.
+	local classPage = Instance.new("Frame")
+	classPage.Name = "ClassesPage"
+	classPage.BackgroundTransparency = 1
+	classPage.Size = UDim2.fromScale(1, 1)
+	classPage.Parent = app
+	local container = Instance.new("Frame")
+	container.Name = "TreePage"
+	container.BackgroundTransparency = 1
+	container.Position = UDim2.fromOffset(0, 8)
+	container.Size = UDim2.new(1, 0, 1, -8)
+	container.Visible = false
+	container.Parent = app
+	local function show(tab: string)
+		classPage.Visible = tab == "ClassPick"
+		container.Visible = tab == "SkillTree"
+		if tab == "SkillTree" then
+			ClassPicker.Hide()
+			renderRoster()
+			SkillsApp.RenderTree()
+		else
+			ClassPicker.Show()
+		end
+	end
+	local tabs, selectTab = Cartoon.TabRow(app, { { "ClassPick", "CLASSES" }, { "SkillTree", "SKILL TREE" } }, show, {
+		Position = UDim2.fromOffset(8, 4),
+		Size = UDim2.fromOffset(250, 38),
+		Width = 120,
+		Height = 36,
+	})
+	tabs.ZIndex = 5
+	-- the tab names shrink to fit on phones (the tablet is scaled down there)
+	for _, d in tabs:GetDescendants() do
+		if d:IsA("TextLabel") and (d.Text == "CLASSES" or d.Text == "SKILL TREE") then
+			d.TextScaled = true
+			d.TextWrapped = false
+			local cap = Instance.new("UITextSizeConstraint")
+			cap.MaxTextSize = 13
+			cap.Parent = d
+		end
+	end
+	SkillsApp.SelectTab = selectTab
+	ClassPicker.Build(classPage, function(classId: string)
+		viewing = classId
+		selected = ""
+		selectTab("SkillTree")
+	end)
+
 	header = Cartoon.Text(container, "", 14, { TextColor3 = Color3.fromRGB(255, 236, 205), Position = UDim2.fromOffset(88, 36), Size = UDim2.new(1, -340, 0, 18), TextTruncate = Enum.TextTruncate.AtEnd })
 
 	roster = Instance.new("ScrollingFrame")
@@ -485,16 +534,23 @@ end
 function SkillsApp.OnOpen()
 	viewing = nil
 	selected = ""
-	if canvas then
+	if SkillsApp.SelectTab then
+		SkillsApp.SelectTab("ClassPick")
+	elseif canvas then
 		renderRoster()
 		SkillsApp.RenderTree()
 	end
 end
 
+function SkillsApp.OnClose()
+	ClassPicker.Hide()
+end
+
 return {
 	Id = "Skills",
-	Title = "Skills",
+	Title = "Classes",
 	Order = 6,
 	Build = SkillsApp.Build,
 	OnOpen = SkillsApp.OnOpen,
+	OnClose = SkillsApp.OnClose,
 }

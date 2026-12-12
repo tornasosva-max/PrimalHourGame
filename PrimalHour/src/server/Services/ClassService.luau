@@ -16,6 +16,7 @@ local Weapons = require(Shared.Config.Weapons)
 local Dinos = require(Shared.Config.Dinos)
 local Net = require(Shared.Modules.Net)
 local Signal = require(Shared.Modules.Signal)
+local ClassGear = require(Shared.Modules.ClassGear)
 
 local Services = ServerScriptService.Server.Services
 local DataService = require(Services.DataService)
@@ -100,6 +101,13 @@ function ClassService.ApplyToCharacter(player: Player, character: Model)
 	character:SetAttribute("Stealth", math.min(0.6, ClassService.GetStat(player, "Stealth")))
 	character:SetAttribute("BleedOutBonus", ClassService.GetStat(player, "BleedOutTime"))
 	character:SetAttribute("LavaImmune", ClassService.HasFlag(player, "LavaImmune") or nil)
+	-- v142: wear the class's hat / armband / hip item (not while playing as a dino)
+	if not character:GetAttribute("IsDino") then
+		local ok, err = pcall(ClassGear.Apply, character, player:GetAttribute("ActiveClass"))
+		if not ok then
+			warn("[ClassService] gear:", err)
+		end
+	end
 end
 
 -- Actions --------------------------------------------------------------------------------------------

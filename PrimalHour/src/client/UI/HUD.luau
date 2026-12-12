@@ -476,7 +476,7 @@ local function updateUltMeter()
 		weapon.lastCharge = charge
 	end
 	if not name then
-		weapon.meterText.Text = "ULTIMATE: UNLOCK ONE IN SKILLS"
+		weapon.meterText.Text = "ULTIMATE: UNLOCK ONE IN CLASSES"
 		weapon.meterText.TextSize = 11
 	elseif ready then
 		weapon.meterText.Text = `PRESS F: {name}!`
@@ -1196,7 +1196,7 @@ local LAUNCH = {
 	-- v141: the Robux store is the first and biggest tile (gold, sun rays, VIP sticker, a shine)
 	{ App = "Store", Label = "STORE", Big = true },
 	{ App = "Map", Label = "MAP", Key = "M", Icon = "ScanRadius" },
-	{ App = "Skills", Label = "SKILLS", Key = "T", Icon = "XPGain" },
+	{ App = "Skills", Label = "CLASSES", Key = "T", Icon = "XPGain" },
 	-- (v140: GEAR is a shop now, so it only opens at the Gear stands)
 	{ App = "Inventory", Label = "ITEMS", Key = "I", Icon = "DamageReduction" },
 	{ App = "Quests", Label = "QUESTS", Key = "T", Icon = "CaptureCredits", Dot = "StreakClaimable" },
@@ -1298,6 +1298,15 @@ local function buildLaunch()
 			Corner = 12,
 			Bright = true,
 		})
+		-- v142: longer names (CLASSES) shrink to fit the small tile instead of being cut off
+		for _, d in tile:GetDescendants() do
+			if d:IsA("TextLabel") and d.Text == entry.Label then
+				d.TextScaled = true
+				local cap = Instance.new("UITextSizeConstraint")
+				cap.MaxTextSize = 12
+				cap.Parent = d
+			end
+		end
 		if entry.Dot then
 			local dot = Instance.new("Frame")
 			dot.BackgroundColor3 = Theme.Accent

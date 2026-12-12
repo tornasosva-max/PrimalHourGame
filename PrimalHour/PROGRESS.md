@@ -2262,3 +2262,63 @@ and sun rays.
     Creator Dashboard and put their ids in `Config/Products.luau`, or nothing can be bought.
   - Not restyled: the admin and debug panels (not seen by players), and the mining strike arc,
     which keeps its carved-stone look on purpose.
+
+## v142 - Class picker: you on a spinning stand, class gear, skill tree in its own tab
+
+The owner sent a video of a class screen they liked and asked for it in our game, keeping our skill
+tree. The tablet's SKILLS app is now the CLASSES app with two tabs:
+
+- **CLASSES** (opens first, `client/UI/ClassPicker.luau`):
+  - Left: your Credits and Shards with a green + to the Credits offers, then a grid of class cards.
+    Each card has the emblem on the class colour, a STARTER / SPECIALIST / ELITE tag, and a status
+    line: EQUIPPED, OWNED, LEVEL n (lock), or the price (red if you can't afford it).
+  - Middle: the class name, a short tagline and an underline in the class colour.
+    - Below that is a copy of YOUR character on a stand (ViewportFrame + WorldModel). Picking a class
+      spins you one full turn and swaps your gear to that class's. The stand's rim takes the class
+      colour. You can drag to turn yourself.
+    - Under the stand is one big button: EQUIP / EQUIPPED / UNLOCK 2,500 / NEED X MORE (opens the
+      Credits offer) / OPENS AT LEVEL n.
+    - Unlocking at the outpost puts the class straight on.
+  - Right: PERKS. The status, the tier and a one-line blurb. Then three kid-simple perk rows with
+    icons, the class's three Ultimates, and a SKILL TREE button that opens the tree for that class.
+- **SKILL TREE**: the old hex tree, unchanged, on its own tab.
+
+**Class gear** (`shared/Modules/ClassGear.luau`)
+- Your real character wears it too. ClassService.ApplyToCharacter puts it on when your class changes
+  and when you respawn; dinos are skipped.
+- Gear goes on the head, face, left arm and right hip, so the backpack (back) and armour (chest)
+  stay free.
+- The sets:
+  - Medic: head mirror and red-cross armband.
+  - Wrangler: cowboy hat and lasso.
+  - Engineer: hard hat with a lamp, and goggles.
+  - Tracker: bucket hat with a feather, and a face bandana.
+  - Pyro: welding helmet with a glowing visor slit, and a fuel can.
+  - Apex Hunter: pith helmet with a tooth, and a knife.
+  - Chronoshifter: brass goggles and a floating clock ring.
+  - Beastmaster: dino-skull helmet and a claw charm.
+  - Ranger (starter) keeps the classic look.
+- The parts are massless, can't be collided with or hit (ShotIgnore), and use no lights.
+- While a class hat is on, your avatar's own hats are hidden. Hair and other accessories stay, and the
+  hats come back with a class that has no hat.
+
+**Config** (`Config/Classes.luau`): every class gained Tagline, Color, Blurb and Perks.
+
+**Renames**
+- The HUD tile and the tablet tile now say CLASSES. HUD tile labels shrink to fit.
+- The outpost signs were renamed (CLASSES · SKILL TREE), in code and in the saved world.
+- "Unlock one in Classes" / "spend it on the skill tree" texts updated.
+
+**Phones**: one viewport, and it only redraws while spinning or dragging. The copy of you is made when
+the page opens and removed when the tablet closes.
+
+**Tested in a playtest**
+- All 9 classes spin and show their gear.
+- Buying Field Medic at Level 6 took 2,500 Credits and equipped it. The real character wore the gear,
+  and the TV hat was hidden.
+- The SKILL TREE tab and switching back both work.
+- On an iPhone 17 Pro the whole screen fits.
+- 0 script errors. Lighting untouched.
+- Screenshots are in `PrimalHour/screenshots/v142`.
+
+Place saved (version 321).

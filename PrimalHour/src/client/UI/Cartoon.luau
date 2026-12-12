@@ -57,6 +57,9 @@ Cartoon.Colors = {
 	MineForge = Color3.fromRGB(165, 80, 230),
 	MineKits = Color3.fromRGB(225, 70, 90),
 	MineSell = Color3.fromRGB(235, 175, 40),
+	-- v142 classes app tabs
+	ClassPick = Color3.fromRGB(230, 165, 30),
+	SkillTree = Color3.fromRGB(55, 140, 230),
 }
 
 local function lighten(c: Color3, k: number): Color3
