@@ -715,8 +715,10 @@ local function done(data)
 	local mob = Device.IsMobile()
 	local base = if mob then 0.75 else 1
 	TweenService:Create(sc, TweenInfo.new(0.35, Enum.EasingStyle.Back), { Scale = base }):Play()
-	local slab = Cartoon.Slab(card, color:Lerp(Color3.fromRGB(40, 34, 40), 0.55), 0.5)
-	slab.ZIndex = 40
+	-- v141: a glossy card in the ore's colour, sun rays behind the medal and a shine
+	local slab = Cartoon.Card(card, color:Lerp(Color3.fromRGB(40, 34, 40), 0.45), { Name = "Slab", Size = UDim2.fromScale(1, 1), SliceScale = 0.45, ZIndex = 40 })
+	Cartoon.Burst(card, color:Lerp(Color3.new(1, 1, 1), 0.5), 160, { Position = UDim2.fromOffset(32, 60), ImageTransparency = 0.45, ZIndex = 41 })
+	Cartoon.Shine(slab, 2.4, 24)
 	local medal = Cartoon.ItemMedal(card, 92, color, data.Material or "")
 	medal.Position = UDim2.fromOffset(-14, 14)
 	medal.ZIndex = 42

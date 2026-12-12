@@ -74,10 +74,11 @@ local GAMEPAD = {
 }
 
 local gui: ScreenGui
-local card: Frame
+local card: ImageLabel
 local list: Frame
 local header: TextLabel
-local moreButton: TextButton
+local moreButton: ImageButton
+local moreLabel: TextLabel
 local cardScale: UIScale
 local currentSet = nil
 local expanded = false
@@ -124,26 +125,28 @@ local function render()
 		local row = Instance.new("Frame")
 		row.BackgroundTransparency = 1
 		row.LayoutOrder = i
-		row.Size = UDim2.new(1, 0, 0, 17)
+		row.Size = UDim2.new(1, 0, 0, 19)
 		row.Parent = list
+		-- v141: cream key caps with an ink outline (like the quick-bar keys)
 		local key = Instance.new("TextLabel")
-		key.BackgroundColor3 = Theme.PanelLight
+		key.BackgroundColor3 = Color3.fromRGB(255, 244, 222)
 		key.BorderSizePixel = 0
-		key.FontFace = Theme.Mono
+		key.FontFace = Theme.Display
 		key.TextSize = 11
-		key.TextColor3 = Theme.Accent
+		key.TextColor3 = UIKit.INK
 		key.Text = entry[1]
-		key.Size = UDim2.fromOffset(62, 15)
-		key.Position = UDim2.fromOffset(0, 1)
+		key.Size = UDim2.fromOffset(64, 17)
+		key.Position = UDim2.fromOffset(1, 1)
 		key.TextTruncate = Enum.TextTruncate.AtEnd
 		key.Parent = row
-		UIKit.Corner(key, 3)
-		UIKit.Label({ Text = entry[2], TextSize = 11, TextColor3 = Theme.Text, TextTruncate = Enum.TextTruncate.AtEnd, Position = UDim2.fromOffset(70, 0), Size = UDim2.new(1, -70, 1, 0), Parent = row })
+		UIKit.Corner(key, 6)
+		UIKit.Stroke(key, UIKit.INK, 2, 0)
+		UIKit.Label({ Text = entry[2], FontFace = Theme.Body, TextSize = 12, TextColor3 = Color3.fromRGB(255, 240, 215), TextTruncate = Enum.TextTruncate.AtEnd, Position = UDim2.fromOffset(74, 0), Size = UDim2.new(1, -74, 1, 0), Parent = row })
 	end
 	local hasMore = set == ESSENTIAL or set == ON_FOOT
 	moreButton.Visible = hasMore
-	moreButton.Text = if expanded then "FEWER KEYS  -" else "MORE KEYS  +"
-	card.Size = UDim2.fromOffset(232, 34 + #set * 19 + (if hasMore then 50 else 24))
+	moreLabel.Text = if expanded then "FEWER KEYS  -" else "MORE KEYS  +"
+	card.Size = UDim2.fromOffset(244, 42 + #set * 21 + (if hasMore then 58 else 28))
 	fit()
 end
 
@@ -176,63 +179,64 @@ local function build()
 	gui.DisplayOrder = 5
 	gui.Parent = player:WaitForChild("PlayerGui")
 
-	card = UIKit.Panel({
+	-- v141: a clay cartoon card like the rest of the HUD
+	local Cartoon = require(UI.Cartoon)
+	card = Cartoon.Card(gui, Color3.fromRGB(78, 61, 52), {
 		Name = "Card",
 		AnchorPoint = Vector2.new(1, 1),
 		Position = UDim2.new(1, -16, 1, -162), -- clears the weapon card even when the HUD scales up
-		Size = UDim2.fromOffset(232, 300),
-		Parent = gui,
+		Size = UDim2.fromOffset(244, 300),
+		SliceScale = 0.3,
+		ImageTransparency = 0.06,
+	}) :: any
+
+	Cartoon.Icon(card, "Keyboard", 26, { Position = UDim2.fromOffset(10, 7) })
+	header = Cartoon.TitleText(card, "CONTROLS", 16, {
+		TextColor3 = Color3.fromRGB(255, 205, 80),
+		Position = UDim2.fromOffset(42, 9),
+		Size = UDim2.new(1, -82, 0, 20),
+		TextScaled = true,
 	})
-	card.BackgroundTransparency = 0.25
-	UIKit.Stroke(card, Theme.PanelLight, 1, 0.1)
+	local hcap = Instance.new("UITextSizeConstraint")
+	hcap.MaxTextSize = 16
+	hcap.Parent = header
 
-	local accent = Instance.new("Frame")
-	accent.BackgroundColor3 = Theme.Accent
-	accent.BorderSizePixel = 0
-	accent.Size = UDim2.new(0, 3, 1, -16)
-	accent.Position = UDim2.fromOffset(0, 8)
-	accent.Parent = card
-
-	header = UIKit.Label({ Text = "CONTROLS", FontFace = Theme.Display, TextSize = 13, TextColor3 = Theme.Accent, Position = UDim2.fromOffset(12, 8), Size = UDim2.new(1, -44, 0, 18), Parent = card })
-
-	local close = Instance.new("TextButton")
-	close.Text = "X"
-	close.FontFace = Theme.Display
-	close.TextSize = 12
-	close.TextColor3 = Theme.Text
-	close.BackgroundColor3 = Theme.PanelLight
-	close.AnchorPoint = Vector2.new(1, 0)
-	close.Position = UDim2.new(1, -8, 0, 7)
-	close.Size = UDim2.fromOffset(22, 22)
-	close.Parent = card
-	UIKit.Corner(close, 4)
+	local close = Cartoon.Card(card, Cartoon.RED, {
+		Name = "Close",
+		AnchorPoint = Vector2.new(1, 0),
+		Position = UDim2.new(1, -8, 0, 7),
+		Size = UDim2.fromOffset(30, 28),
+		SliceScale = 0.2,
+	}, true) :: any
+	Cartoon.Icon(close, "Close", 20, { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.48) })
+	Cartoon.Bouncy(close, 1.1)
 	close.Activated:Connect(function()
 		SettingsController.Set("ShowControls", false)
 	end)
 
 	list = Instance.new("Frame")
 	list.BackgroundTransparency = 1
-	list.Position = UDim2.fromOffset(12, 32)
-	list.Size = UDim2.new(1, -20, 1, -58)
+	list.Position = UDim2.fromOffset(12, 40)
+	list.Size = UDim2.new(1, -22, 1, -60)
 	list.Parent = card
 	local layout = Instance.new("UIListLayout")
 	layout.Padding = UDim.new(0, 2)
 	layout.SortOrder = Enum.SortOrder.LayoutOrder
 	layout.Parent = list
 
-	UIKit.Label({ Text = "Press C to bring this back.", TextSize = 10, TextColor3 = Theme.TextDim, AnchorPoint = Vector2.new(0, 1), Position = UDim2.new(0, 12, 1, -6), Size = UDim2.new(1, -20, 0, 14), Parent = card })
+	UIKit.Label({ Text = "Press C to bring this back.", FontFace = Theme.Body, TextSize = 11, TextColor3 = Color3.fromRGB(210, 190, 170), AnchorPoint = Vector2.new(0, 1), Position = UDim2.new(0, 12, 1, -7), Size = UDim2.new(1, -20, 0, 14), Parent = card })
 
-	moreButton = Instance.new("TextButton")
-	moreButton.Name = "More"
-	moreButton.FontFace = Theme.Display
-	moreButton.TextSize = 12
-	moreButton.TextColor3 = Theme.Text
-	moreButton.BackgroundColor3 = Theme.PanelLight
-	moreButton.AnchorPoint = Vector2.new(0, 1)
-	moreButton.Position = UDim2.new(0, 12, 1, -24)
-	moreButton.Size = UDim2.new(1, -24, 0, 22)
-	moreButton.Parent = card
-	UIKit.Corner(moreButton, 4)
+	local b, l = Cartoon.GlossButton({
+		Parent = card,
+		Name = "More",
+		Text = "MORE KEYS  +",
+		Color = Cartoon.BLUE,
+		AnchorPoint = Vector2.new(0, 1),
+		Position = UDim2.new(0, 12, 1, -24),
+		Size = UDim2.new(1, -24, 0, 28),
+		TextSize = 13,
+	})
+	moreButton, moreLabel = b :: any, l
 	moreButton.Activated:Connect(function()
 		expanded = not expanded
 		currentSet = nil

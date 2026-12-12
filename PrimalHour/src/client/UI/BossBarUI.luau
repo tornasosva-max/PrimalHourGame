@@ -36,7 +36,17 @@ function BossBarUI.Init()
 	gui.Parent = player:WaitForChild("PlayerGui")
 
 	-- Health bar ------------------------------------------------------------------------------
-	local panel = UIKit.Panel({ AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 54), Size = UDim2.fromOffset(300, 34), BackgroundTransparency = 0.35, Visible = false, Parent = gui })
+	-- v141: a dark red cartoon card with a skull medallion, the boss name in big letters, how far it
+	-- is, and a chunky red health bar
+	local Cartoon = require(UI.Cartoon)
+	local panel = Cartoon.Card(gui, Color3.fromRGB(110, 42, 38), {
+		Name = "BossBar",
+		AnchorPoint = Vector2.new(0.5, 0),
+		Position = UDim2.new(0.5, 0, 0, 54),
+		Size = UDim2.fromOffset(360, 60),
+		SliceScale = 0.3,
+		Visible = false,
+	})
 	if mobile then
 		-- phones: right under the compass, above the action buttons
 		panel.Position = UDim2.new(0.5, 0, 0, 28)
@@ -45,23 +55,44 @@ function BossBarUI.Init()
 	local panelScale = Instance.new("UIScale")
 	panelScale.Scale = if mobile then 0.72 else 1
 	panelScale.Parent = panel
-	UIKit.Stroke(panel, RED, 1.2, 0.2)
-	local name = UIKit.Label({ TextSize = 11, FontFace = Theme.Display, TextColor3 = Color3.fromRGB(255, 70, 60), TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromOffset(8, 3), Size = UDim2.new(1, -96, 0, 13), Parent = panel })
-	local dist = UIKit.Label({ TextSize = 10, TextColor3 = Theme.TextDim, TextXAlignment = Enum.TextXAlignment.Right, Position = UDim2.new(1, -90, 0, 3), Size = UDim2.fromOffset(82, 13), Parent = panel })
-	local track = Instance.new("Frame")
-	track.BackgroundColor3 = Color3.fromRGB(40, 16, 16)
-	track.BorderSizePixel = 0
-	track.Position = UDim2.fromOffset(8, 19)
-	track.Size = UDim2.new(1, -16, 0, 9)
-	track.Parent = panel
-	UIKit.Corner(track, 3)
-	local fill = Instance.new("Frame")
-	fill.BackgroundColor3 = RED
-	fill.BorderSizePixel = 0
-	fill.Size = UDim2.fromScale(1, 1)
-	fill.Parent = track
-	UIKit.Corner(fill, 3)
-	local hpText = UIKit.Label({ TextSize = 8, TextColor3 = Theme.Text, TextXAlignment = Enum.TextXAlignment.Center, Size = UDim2.fromScale(1, 1), Parent = track })
+	local medal = Instance.new("ImageLabel")
+	medal.Name = "Medallion"
+	medal.BackgroundTransparency = 1
+	medal.Image = require(ReplicatedStorage.Shared.Config.Icons).Pre.Medallion
+	medal.ImageColor3 = Color3.fromRGB(235, 130, 115)
+	medal.AnchorPoint = Vector2.new(0.5, 0.5)
+	medal.Position = UDim2.new(0, 10, 0.5, 0)
+	medal.Size = UDim2.fromOffset(64, 64)
+	medal.ZIndex = 3
+	medal.Parent = panel
+	Cartoon.Icon(medal, "Skull", 44, { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.48), ZIndex = 4 })
+	local name = Cartoon.TitleText(panel, "", 17, {
+		TextColor3 = Color3.fromRGB(255, 225, 120),
+		Position = UDim2.fromOffset(48, 6),
+		Size = UDim2.new(1, -124, 0, 20),
+		TextScaled = true,
+		ZIndex = 2,
+	})
+	local nameCap = Instance.new("UITextSizeConstraint")
+	nameCap.MaxTextSize = 17
+	nameCap.Parent = name
+	local dist = Cartoon.Text(panel, "", 13, {
+		TextXAlignment = Enum.TextXAlignment.Right,
+		Position = UDim2.new(1, -80, 0, 8),
+		Size = UDim2.fromOffset(68, 16),
+		ZIndex = 2,
+	})
+	local _, setHp = Cartoon.Bar(panel, RED, {
+		Position = UDim2.fromOffset(48, 30),
+		Size = UDim2.new(1, -60, 0, 22),
+		ZIndex = 2,
+	})
+	local hpText = Cartoon.Text(panel, "", 12, {
+		TextXAlignment = Enum.TextXAlignment.Center,
+		Position = UDim2.fromOffset(48, 30),
+		Size = UDim2.new(1, -60, 0, 20),
+		ZIndex = 4,
+	})
 
 	-- Drops tab -------------------------------------------------------------------------------------
 	local Loot = require(ReplicatedStorage.Shared.Config.Loot)
@@ -97,17 +128,17 @@ function BossBarUI.Init()
 	header.AutoButtonColor = true
 	header.Text = ""
 	header.LayoutOrder = 0
-	header.BackgroundColor3 = Theme.Panel or Color3.fromRGB(18, 20, 18)
-	header.BackgroundTransparency = 0.2
-	header.Size = UDim2.new(1, 0, 0, HEADER_H)
+	header.BackgroundColor3 = Color3.fromRGB(110, 42, 38)
+	header.BackgroundTransparency = 0
+	header.Size = UDim2.new(1, 0, 0, HEADER_H + 6)
 	header.Parent = drops
-	UIKit.Corner(header, 6)
-	local headerStroke = UIKit.Stroke(header, GOLD, 1, 0.3)
-	local headerText = UIKit.Label({ Text = "", FontFace = Theme.Display, TextSize = if mobile then 13 else 11, TextColor3 = GOLD, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromOffset(9, 0), Size = UDim2.new(1, -36, 1, 0), Parent = header })
-	local arrow = UIKit.Label({ Text = "+", FontFace = Theme.Display, TextSize = if mobile then 16 else 13, TextColor3 = GOLD, TextXAlignment = Enum.TextXAlignment.Center, AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -4, 0, 0), Size = UDim2.new(0, 24, 1, 0), Parent = header })
+	UIKit.Corner(header, 12)
+	local headerStroke = UIKit.Stroke(header, UIKit.INK, 2.5, 0)
+	Cartoon.Icon(header, "Chest", HEADER_H, { AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0, 4, 0.5, 0) })
+	local headerText = Cartoon.Text(header, "", if mobile then 14 else 13, { TextColor3 = GOLD, Position = UDim2.fromOffset(HEADER_H + 8, 0), Size = UDim2.new(1, -HEADER_H - 42, 1, 0) })
+	local arrow = Cartoon.Text(header, "+", if mobile then 20 else 17, { TextXAlignment = Enum.TextXAlignment.Center, AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -4, 0, 0), Size = UDim2.new(0, 26, 1, 0) })
 
-	local body = UIKit.Panel({ LayoutOrder = 1, Size = UDim2.new(1, 0, 0, 0), AutomaticSize = Enum.AutomaticSize.Y, BackgroundTransparency = 0.25, Visible = false, Parent = drops })
-	UIKit.Stroke(body, GOLD, 1, 0.55)
+	local body = UIKit.Panel({ LayoutOrder = 1, Size = UDim2.new(1, 0, 0, 0), AutomaticSize = Enum.AutomaticSize.Y, BackgroundTransparency = 0.05, Visible = false, Parent = drops })
 	local pad = Instance.new("UIPadding")
 	pad.PaddingTop = UDim.new(0, 5)
 	pad.PaddingBottom = UDim.new(0, 6)
@@ -133,8 +164,8 @@ function BossBarUI.Init()
 				c:Destroy()
 			end
 		end
-		UIKit.Label({ Text = "Everyone who damages it rolls", FontFace = Theme.MonoRegular, TextSize = 9, TextColor3 = Theme.TextDim, TextXAlignment = Enum.TextXAlignment.Left, LayoutOrder = 0, Size = UDim2.new(1, 0, 0, 12), Parent = body })
-		local rowH = if mobile then 15 else 13
+		UIKit.Label({ Text = "Everyone who hits it gets a roll!", FontFace = Theme.Body, TextSize = 11, TextColor3 = Color3.fromRGB(255, 240, 215), TextXAlignment = Enum.TextXAlignment.Left, LayoutOrder = 0, Size = UDim2.new(1, 0, 0, 14), Parent = body })
+		local rowH = if mobile then 17 else 15
 		for i, row in Loot.BossTable(bossId) do
 			local line = Instance.new("Frame")
 			line.BackgroundTransparency = 1
@@ -143,9 +174,9 @@ function BossBarUI.Init()
 			line.Parent = body
 			local color = Items.RarityColors[row.Rarity] or Theme.Text
 			local label = (if row.Kind == "Weapon" then "★ " else "") .. row.Name .. (if row.Note then " " .. row.Note else "")
-			UIKit.Label({ Text = label, FontFace = if row.Kind == "Weapon" then Theme.Display else Theme.MonoRegular, TextSize = if mobile then 11 else 10, TextColor3 = color, TextXAlignment = Enum.TextXAlignment.Left, TextTruncate = Enum.TextTruncate.AtEnd, Size = UDim2.new(1, -40, 1, 0), Parent = line })
+			UIKit.Label({ Text = label, FontFace = Theme.Display, TextSize = if mobile then 12 else 11, TextColor3 = color, TextStrokeColor3 = UIKit.INK, TextStrokeTransparency = 0.2, TextXAlignment = Enum.TextXAlignment.Left, TextTruncate = Enum.TextTruncate.AtEnd, Size = UDim2.new(1, -40, 1, 0), Parent = line })
 			local pct = row.Chance * 100
-			UIKit.Label({ Text = if pct >= 100 then "100%" elseif pct >= 10 then string.format("%d%%", pct) else string.format("%g%%", pct), FontFace = Theme.Mono, TextSize = if mobile then 11 else 10, TextColor3 = color, TextXAlignment = Enum.TextXAlignment.Right, AnchorPoint = Vector2.new(1, 0), Position = UDim2.fromScale(1, 0), Size = UDim2.new(0, 38, 1, 0), Parent = line })
+			UIKit.Label({ Text = if pct >= 100 then "100%" elseif pct >= 10 then string.format("%d%%", pct) else string.format("%g%%", pct), FontFace = Theme.Display, TextSize = if mobile then 12 else 11, TextColor3 = color, TextStrokeColor3 = UIKit.INK, TextStrokeTransparency = 0.2, TextXAlignment = Enum.TextXAlignment.Right, AnchorPoint = Vector2.new(1, 0), Position = UDim2.fromScale(1, 0), Size = UDim2.new(0, 38, 1, 0), Parent = line })
 		end
 	end
 	header.Activated:Connect(function()
@@ -161,9 +192,10 @@ function BossBarUI.Init()
 
 	local wasInRange = false
 	local function pulse()
-		headerStroke.Transparency = 0
-		headerStroke.Thickness = 2.5
-		TweenService:Create(headerStroke, TweenInfo.new(1.2, Enum.EasingStyle.Quad), { Transparency = 0.3, Thickness = 1 }):Play()
+		-- one gold flash of the outline when you come in range (then back to ink)
+		headerStroke.Color = GOLD
+		headerStroke.Thickness = 4.5
+		TweenService:Create(headerStroke, TweenInfo.new(1.2, Enum.EasingStyle.Quad), { Color = UIKit.INK, Thickness = 2.5 }):Play()
 	end
 
 	local acc = 0
@@ -181,7 +213,7 @@ function BossBarUI.Init()
 			wasInRange = false
 			return
 		end
-		name.Text = "☠ " .. string.upper(ReplicatedStorage:GetAttribute("NightBossName") or "NIGHT BOSS")
+		name.Text = string.upper(ReplicatedStorage:GetAttribute("NightBossName") or "NIGHT BOSS")
 		local pos = ReplicatedStorage:GetAttribute("NightBossPos")
 		local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart") :: BasePart?
 		local d = math.huge
@@ -235,15 +267,15 @@ function BossBarUI.Init()
 			end
 		end
 		drops.Position = UDim2.fromOffset(x, y)
-		headerText.Text = if mobile then "☠ BOSS DROPS" else "☠ BOSS DROPS  [L]"
+		headerText.Text = if mobile then "BOSS DROPS" else "BOSS DROPS  [L]"
 		if boss then
 			local hp, max = boss:GetAttribute("Health") or 0, boss:GetAttribute("MaxHealth") or 1
-			fill.Size = UDim2.fromScale(math.clamp(hp / max, 0, 1), 1)
+			setHp(hp / max)
 			-- v131: its health grows with every player fighting it; show how many hunters it's sized for
 			local hunters = boss:GetAttribute("BossHunters") or 1
 			hpText.Text = string.format("%d / %d   %s", math.ceil(hp), math.floor(max), if hunters > 1 then `{hunters} hunters` else "solo")
 		else
-			fill.Size = UDim2.fromScale(1, 1)
+			setHp(1)
 			hpText.Text = "too far to scan"
 		end
 	end)

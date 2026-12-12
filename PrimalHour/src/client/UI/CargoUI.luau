@@ -15,7 +15,6 @@ local Controllers = UI.Parent.Controllers
 local State = require(Controllers.State)
 local UIKit = require(UI.UIKit)
 local ShopKit = require(UI.ShopKit)
-local Theme = UIKit.Theme
 
 local player = Players.LocalPlayer
 
@@ -68,56 +67,122 @@ local function closeWindow()
 	end
 end
 
-local function button(parent: Instance, text: string, y: number, color: Color3, onClick)
-	local b = Instance.new("TextButton")
-	b.FontFace = Theme.Mono
-	b.TextSize = 13
-	b.Text = text
-	b.BackgroundColor3 = color
-	b.TextColor3 = if color == Theme.Accent then Theme.Panel else Theme.Text
-	b.Position = UDim2.new(0, 16, 0, y)
-	b.Size = UDim2.new(1, -32, 0, 34)
-	b.Parent = parent
-	UIKit.Corner(b, 6)
-	b.Activated:Connect(onClick)
-	return b
-end
+-- v141: the Salvage Trader is a big cartoon window: a row card per thing you carry (picture, count,
+-- what it's worth) and big glossy buttons to cash in or sell.
+local TRADER = Color3.fromRGB(175, 110, 55)
+local ROW = Color3.fromRGB(86, 67, 57)
+local GOLD_TEXT = Color3.fromRGB(255, 214, 110)
 
 function CargoUI.OpenTrader()
 	closeWindow()
+	local Cartoon = require(UI.Cartoon)
 	local c = cargo()
-	local w = UIKit.Panel({ AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(380, 262), Parent = gui })
+	local win = Cartoon.Window({
+		Parent = gui,
+		Name = "Trader",
+		Width = 440,
+		Height = 400,
+		Color = TRADER,
+		Title = "SALVAGE TRADER",
+		Subtitle = "Turn what you found out there into Credits!",
+		Icon = "Amber",
+		OnClose = closeWindow,
+	})
+	local w = win.Frame
 	window = w
-	UIKit.Stroke(w, Theme.Accent, 2, 0)
+	w.Active = true
 	State.SetMouseFree("Trader", true)
-	UIKit.Label({ Text = "SALVAGE TRADER", FontFace = Theme.Display, TextSize = 20, TextColor3 = Theme.Accent, TextXAlignment = Enum.TextXAlignment.Center, Position = UDim2.fromOffset(0, 10), Size = UDim2.new(1, 0, 0, 24), Parent = w })
-	local fossilCr = c.Value - c.Amber * WorldConfig.Cargo.AmberSellPrice
-	local lines = {
-		`Fossils: {c.Fossils}   →  {fossilCr} CR`,
-		`Amber: {c.Amber}   →  {c.Amber} Amber  or  {c.Amber * WorldConfig.Cargo.AmberSellPrice} CR`,
-		`Fossil Shards: {c.Shards}`,
-	}
-	for i, line in lines do
-		UIKit.Label({ Text = line, TextSize = 13, Position = UDim2.fromOffset(18, 40 + (i - 1) * 22), Size = UDim2.new(1, -36, 0, 18), Parent = w })
+	local body = win.Body
+
+	local price = WorldConfig.Cargo.AmberSellPrice
+	local fossilCr = math.max(0, c.Value - c.Amber * price)
+	local function row(i: number, item: string, name: string, count: number, worth: string)
+		local r = Cartoon.Card(body, ROW, {
+			Name = item,
+			Position = UDim2.fromOffset(12, 12 + (i - 1) * 50),
+			Size = UDim2.new(1, -24, 0, 44),
+			SliceScale = 0.24,
+			ZIndex = 3,
+		})
+		Cartoon.Icon(r, item, 34, { AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0, 8, 0.5, 0), ZIndex = 4 })
+		Cartoon.Text(r, name, 15, { Position = UDim2.fromOffset(50, 0), Size = UDim2.new(0.42, -50, 1, 0), ZIndex = 4 })
+		Cartoon.Text(r, `x{count}`, 20, {
+			TextXAlignment = Enum.TextXAlignment.Left,
+			AnchorPoint = Vector2.new(0, 0.5),
+			Position = UDim2.new(0.42, 0, 0.5, 0),
+			Size = UDim2.new(0.18, 0, 0, 26),
+			TextColor3 = if count > 0 then Color3.new(1, 1, 1) else Color3.fromRGB(170, 150, 140),
+			ZIndex = 4,
+		})
+		Cartoon.Text(r, worth, 13, {
+			TextColor3 = GOLD_TEXT,
+			TextXAlignment = Enum.TextXAlignment.Right,
+			AnchorPoint = Vector2.new(1, 0),
+			Position = UDim2.new(1, -12, 0, 0),
+			Size = UDim2.new(0.4, -12, 1, 0),
+			ZIndex = 4,
+		})
 	end
+	row(1, "Fossil", "FOSSILS", c.Fossils, if c.Fossils > 0 then `{fossilCr} CR` else "-")
+	row(2, "Amber", "AMBER", c.Amber, if c.Amber > 0 then `keep it, or {c.Amber * price} CR` else "-")
+	row(3, "Shard", "SHARDS", c.Shards, if c.Shards > 0 then "go in your bank" else "-")
+
 	local empty = c.Amber <= 0 and c.Fossils <= 0 and c.Shards <= 0
 	if empty then
-		UIKit.Label({ Text = "Your bag is empty. Dig fossils, mine Amber and loot dinos out in the valley, then bring it back here.", TextSize = 11, TextWrapped = true, TextColor3 = Theme.TextDim, Position = UDim2.fromOffset(18, 112), Size = UDim2.new(1, -36, 0, 34), Parent = w })
+		Cartoon.BodyText(body, "Your bag is empty! Dig fossils, mine Amber and loot dinos out in the valley, then bring it all back here.", 16, {
+			TextXAlignment = Enum.TextXAlignment.Center,
+			Position = UDim2.fromOffset(20, 166),
+			Size = UDim2.new(1, -40, 0, 80),
+			ZIndex = 3,
+		})
 	else
-		button(w, "CASH IN  (fossils → CR, keep the Amber)", 112, Theme.Accent, function()
+		local cash = Cartoon.GlossButton({
+			Parent = body,
+			Name = "CashIn",
+			Text = "CASH IN: FOSSILS TO CR, KEEP AMBER",
+			Color = Cartoon.GOLD,
+			Position = UDim2.fromOffset(12, 166),
+			Size = UDim2.new(1, -24, 0, 44),
+			TextSize = 16,
+			ZIndex = 4,
+		})
+		cash.Activated:Connect(function()
 			local res = ShopKit.Invoke("Trader", "CashIn")
 			if res.Ok then
 				closeWindow()
 			end
 		end)
-		button(w, "SELL EVERYTHING FOR CREDITS", 154, Color3.fromRGB(70, 110, 60), function()
+		local sell = Cartoon.GlossButton({
+			Parent = body,
+			Name = "SellAll",
+			Text = `SELL EVERYTHING: {c.Value} CR`,
+			Color = Cartoon.GREEN,
+			Position = UDim2.fromOffset(12, 216),
+			Size = UDim2.new(1, -24, 0, 44),
+			TextSize = 16,
+			ZIndex = 4,
+		})
+		Cartoon.Shine(sell, 3.5, 14)
+		sell.Activated:Connect(function()
 			local res = ShopKit.Invoke("Trader", "SellAll")
 			if res.Ok then
 				closeWindow()
 			end
 		end)
 	end
-	button(w, "LEAVE", 212, Color3.fromRGB(60, 62, 56), closeWindow)
+	local leave = Cartoon.GlossButton({
+		Parent = body,
+		Name = "Leave",
+		Text = "LEAVE",
+		Color = Color3.fromRGB(128, 114, 106),
+		AnchorPoint = Vector2.new(0.5, 1),
+		Position = UDim2.new(0.5, 0, 1, -8),
+		Size = UDim2.fromOffset(150, 32),
+		TextSize = 15,
+		ZIndex = 4,
+	})
+	leave.Activated:Connect(closeWindow)
+	Cartoon.PopIn(w)
 end
 
 function CargoUI.Init()
@@ -156,10 +221,15 @@ function CargoUI.Init()
 	pill.Size = UDim2.fromOffset(250, 70)
 	pill.Visible = false
 	pill.Parent = gui
-	local slab = Cartoon.Slab(pill, Color3.fromRGB(150, 95, 55), 0.42)
-	slab.AnchorPoint = Vector2.new(1, 0.5)
-	slab.Position = UDim2.new(1, 0, 0.5, 0)
-	slab.Size = UDim2.new(1, -22, 1, -4)
+	-- v141: a glossy leather card
+	Cartoon.Card(pill, Color3.fromRGB(150, 95, 55), {
+		Name = "Slab",
+		AnchorPoint = Vector2.new(1, 0.5),
+		Position = UDim2.new(1, 0, 0.5, 0),
+		Size = UDim2.new(1, -22, 1, -4),
+		SliceScale = 0.3,
+		ZIndex = 1,
+	})
 	local medal = Cartoon.ItemMedal(pill, 60, Color3.fromRGB(150, 95, 55), "Backpack")
 	medal.AnchorPoint = Vector2.new(0, 0.5)
 	medal.Position = UDim2.new(0, -6, 0.5, 0)
@@ -211,12 +281,17 @@ function CargoUI.Init()
 	track.ZIndex = 4
 	track.Parent = pill
 	UIKit.Corner(track, 8)
+	UIKit.Stroke(track, Cartoon.INK, 2, 0)
 	barFill = Instance.new("Frame")
 	barFill.BorderSizePixel = 0
 	barFill.Size = UDim2.fromScale(0, 1)
 	barFill.ZIndex = 5
 	barFill.Parent = track
 	UIKit.Corner(barFill, 8)
+	local gloss = Instance.new("UIGradient")
+	gloss.Rotation = 90
+	gloss.Color = ColorSequence.new(Color3.new(1, 1, 1), Color3.fromRGB(200, 200, 200))
+	gloss.Parent = barFill
 	barText = Cartoon.Text(track, "", 12, { TextXAlignment = Enum.TextXAlignment.Center, Size = UDim2.fromScale(1, 1), ZIndex = 6 })
 	local fossilIcon = miniIcon("Fossil", 43)
 	fossilText = Cartoon.Text(pill, "", 12, { TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromOffset(88, 46), Size = UDim2.new(1, -100, 0, 16), TextTruncate = Enum.TextTruncate.AtEnd, ZIndex = 4 })

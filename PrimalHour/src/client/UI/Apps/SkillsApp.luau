@@ -17,17 +17,20 @@ local Controllers = UI.Parent.Controllers
 local ClientData = require(Controllers.ClientData)
 local UIKit = require(UI.UIKit)
 local ShopKit = require(UI.ShopKit)
+local Cartoon = require(UI.Cartoon)
 local Theme = UIKit.Theme
+local CLAY = Color3.fromRGB(86, 67, 57)
+local GOLD_TEXT = Color3.fromRGB(255, 214, 110)
 
 local SkillsApp = {}
 local P = Classes.Progression
 
 local BRANCH_COLORS = { Color3.fromRGB(255, 150, 40), Color3.fromRGB(90, 180, 255), Color3.fromRGB(220, 80, 90) }
-local LOCKED = Color3.fromRGB(38, 40, 36)
+local LOCKED = Color3.fromRGB(55, 38, 32)
 
 local roster: ScrollingFrame
 local canvas: Frame
-local detail: Frame
+local detail: GuiObject
 local header: TextLabel
 local viewing: string? = nil -- class shown in the tree (defaults to the active class)
 local selected: string? = nil -- node id selected in the tree ("" = the class itself)
@@ -78,13 +81,15 @@ local function link(parent: Instance, a: Vector2, b: Vector2, color: Color3, lit
 	local f = Instance.new("Frame")
 	f.AnchorPoint = Vector2.new(0.5, 0.5)
 	f.Position = UDim2.fromOffset((a.X + b.X) / 2, (a.Y + b.Y) / 2)
-	f.Size = UDim2.fromOffset(d.Magnitude, if lit then 4 else 2)
+	f.Size = UDim2.fromOffset(d.Magnitude, if lit then 8 else 6)
 	f.Rotation = math.deg(math.atan2(d.Y, d.X))
-	f.BackgroundColor3 = if lit then color else Color3.fromRGB(70, 72, 66)
-	f.BackgroundTransparency = if lit then 0 else 0.3
+	f.BackgroundColor3 = if lit then color else Color3.fromRGB(78, 62, 54)
+	f.BackgroundTransparency = 0
 	f.BorderSizePixel = 0
 	f.ZIndex = 1
 	f.Parent = parent
+	UIKit.Corner(f, 4)
+	UIKit.Stroke(f, UIKit.INK, 2, 0)
 end
 
 -- Detail panel ------------------------------------------------------------------------------------
@@ -106,19 +111,19 @@ local function detailText(text: string, y: number, size: number, color: Color3?,
 end
 
 local function actionButton(text: string, enabled: boolean, onClick: () -> ())
-	local b = Instance.new("TextButton")
-	b.Text = text
-	b.FontFace = Theme.Mono
-	b.TextSize = 13
-	b.TextWrapped = true
-	b.AutoButtonColor = enabled
-	b.BackgroundColor3 = if enabled then Theme.Accent else Color3.fromRGB(60, 62, 56)
-	b.TextColor3 = if enabled then Theme.Panel else Theme.TextDim
-	b.AnchorPoint = Vector2.new(0.5, 1)
-	b.Position = UDim2.new(0.5, 0, 1, -14)
-	b.Size = UDim2.new(1, -28, 0, 38)
-	b.Parent = detail
-	UIKit.Corner(b, 6)
+	-- v141: a big glossy green button (grey when it can't be pressed)
+	local b, l = Cartoon.GlossButton({
+		Parent = detail,
+		Name = "Action",
+		Text = text,
+		Color = if enabled then Cartoon.GREEN else Color3.fromRGB(128, 114, 106),
+		AnchorPoint = Vector2.new(0.5, 1),
+		Position = UDim2.new(0.5, 0, 1, -12),
+		Size = UDim2.new(1, -24, 0, 46),
+		TextSize = 15,
+		ZIndex = 3,
+	})
+	l.TextWrapped = true
 	if enabled then
 		b.Activated:Connect(onClick)
 	end
@@ -129,14 +134,16 @@ local function showClassDetail(classId: string)
 	local def = Classes.List[classId]
 	local data = classes()
 	local owned = data.Owned[classId]
+	Cartoon.Burst(detail, Color3.fromRGB(255, 205, 110), 156, { Position = UDim2.new(0.5, 0, 0, 56), ImageTransparency = 0.55 })
 	local emblem = Instance.new("ImageLabel")
 	emblem.BackgroundTransparency = 1
 	emblem.Position = UDim2.new(0.5, -44, 0, 12)
 	emblem.Size = UDim2.fromOffset(88, 88)
+	emblem.ZIndex = 2
 	emblem.Parent = detail
 	Icons.ClassImage(emblem, classId)
-	detailText(string.upper(def.Name), 106, 18, Theme.Accent, Theme.Display).TextXAlignment = Enum.TextXAlignment.Center
-	detailText(string.upper(def.Tier), 130, 11, Theme.TextDim).TextXAlignment = Enum.TextXAlignment.Center
+	detailText(string.upper(def.Name), 102, 22, GOLD_TEXT, Theme.Title, 28).TextXAlignment = Enum.TextXAlignment.Center
+	detailText(string.upper(def.Tier), 131, 12, Color3.fromRGB(230, 210, 190), Theme.Mono).TextXAlignment = Enum.TextXAlignment.Center
 	detailText(def.Description, 154, 12, Theme.Text, nil, 70)
 	local branches = {}
 	for _, br in def.Branches do
@@ -185,7 +192,7 @@ local function showNodeDetail(classId: string, branchIndex: number, nodeIndex: n
 	local _, icon = hexNode(detail, UDim2.new(0.5, 0, 0, 56), 84, if rank > 0 then color else LOCKED, color, if rank > 0 then 0 else 0.5)
 	Icons.SkillImage(icon, if nd.Ultimate then "Ultimate" else nd.Stat)
 	detailText((if nd.Ultimate then "ULTIMATE · " else "") .. string.upper(branch.Name), 106, 11, color).TextXAlignment = Enum.TextXAlignment.Center
-	detailText(string.upper(nd.Name), 124, 17, Theme.Text, Theme.Display, 40).TextXAlignment = Enum.TextXAlignment.Center
+	detailText(string.upper(nd.Name), 122, 19, Color3.new(1, 1, 1), Theme.Title, 44).TextXAlignment = Enum.TextXAlignment.Center
 	detailText(`RANK {rank} / {nd.MaxRank}`, 168, 12, if rank >= nd.MaxRank then Color3.fromRGB(110, 220, 140) else Theme.TextDim).TextXAlignment = Enum.TextXAlignment.Center
 	detailText(nd.Description, 192, 12, Theme.Text, nil, 80)
 	if nd.Ultimate then
@@ -230,26 +237,29 @@ local function renderRoster()
 	local data = classes()
 	for i, id in Classes.Order do
 		local owned = data.Owned[id] ~= nil
-		local b = Instance.new("ImageButton")
-		b.LayoutOrder = i
-		b.Size = UDim2.fromOffset(56, 56)
-		b.BackgroundTransparency = 1
-		b.Parent = roster
-		Icons.ClassImage(b, id)
-		b.ImageTransparency = if owned then 0 else 0.55
-		if id == (viewing or data.Active) then
-			local ring = Instance.new("ImageLabel")
-			ring.BackgroundTransparency = 1
-			ring.AnchorPoint = Vector2.new(0.5, 0.5)
-			ring.Position = UDim2.fromScale(0.5, 0.5)
-			ring.Size = UDim2.fromScale(1.2, 1.2)
-			ring.Image = Icons.HexRing
-			ring.ImageColor3 = Theme.Accent
-			ring.Rotation = 90
-			ring.Parent = b
+		-- v141: each class is a glossy chip; the one you're looking at is gold
+		local isView = id == (viewing or data.Active)
+		local b = Cartoon.Card(roster, if isView then Color3.fromRGB(255, 190, 60) elseif owned then CLAY else Color3.fromRGB(66, 54, 48), {
+			Name = id,
+			LayoutOrder = i,
+			Size = UDim2.fromOffset(58, 58),
+			SliceScale = 0.26,
+		}, true) :: any
+		Cartoon.Bouncy(b, 1.08, 0.94)
+		local em = Instance.new("ImageLabel")
+		em.BackgroundTransparency = 1
+		em.AnchorPoint = Vector2.new(0.5, 0.5)
+		em.Position = UDim2.fromScale(0.5, 0.5)
+		em.Size = UDim2.fromScale(0.84, 0.84)
+		em.Parent = b
+		Icons.ClassImage(em, id)
+		em.ImageTransparency = if owned then 0 else 0.55
+		if not owned then
+			Cartoon.Icon(b, "Lock", 20, { AnchorPoint = Vector2.new(1, 1), Position = UDim2.new(1, 2, 1, 2), ZIndex = 3 })
 		end
 		if data.Active == id then
-			UIKit.Label({ Text = "ACTIVE", TextSize = 8, FontFace = Theme.Mono, TextColor3 = Color3.fromRGB(110, 220, 140), TextXAlignment = Enum.TextXAlignment.Center, TextStrokeTransparency = 0.3, AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, 2), Size = UDim2.new(1, 0, 0, 10), Parent = b })
+			local tag = Cartoon.Card(b, Cartoon.GREEN, { AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, 7), Size = UDim2.fromOffset(52, 17), SliceScale = 0.12, ZIndex = 3 })
+			Cartoon.Text(tag, "ACTIVE", 10, { TextXAlignment = Enum.TextXAlignment.Center, Size = UDim2.fromScale(1, 1), ZIndex = 4 })
 		end
 		b.Activated:Connect(function()
 			viewing = id
@@ -263,7 +273,10 @@ end
 -- Tree --------------------------------------------------------------------------------------------
 
 function SkillsApp.RenderTree()
-	canvas:ClearAllChildren()
+	local oldBoard = canvas:FindFirstChild("Board")
+	if oldBoard then
+		oldBoard:Destroy()
+	end
 	local data = classes()
 	local classId = viewing or data.Active
 	local def = Classes.List[classId]
@@ -325,8 +338,8 @@ function SkillsApp.RenderTree()
 		end
 		local prev = top
 		local prevLit = entry ~= nil
-		UIKit.Label({ Text = string.upper(branch.Name), TextSize = 11, FontFace = Theme.Mono, TextColor3 = color, TextXAlignment = Enum.TextXAlignment.Center,
-			AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.fromOffset(cx + dir * spread, 444), Size = UDim2.fromOffset(150, 14), Parent = board })
+		Cartoon.Text(board, string.upper(branch.Name), 14, { TextColor3 = color:Lerp(Color3.new(1, 1, 1), 0.25), TextXAlignment = Enum.TextXAlignment.Center,
+			AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.fromOffset(cx + dir * spread, 442), Size = UDim2.fromOffset(160, 18) })
 		for n, nd in branch.Nodes do
 			local rank = entry and entry.Nodes[nd.Id] or 0
 			local unlocked = entry ~= nil and spent >= P.BranchGates[n]
@@ -349,7 +362,7 @@ function SkillsApp.RenderTree()
 			pips.BackgroundTransparency = 1
 			pips.AnchorPoint = Vector2.new(0.5, 0)
 			pips.Position = UDim2.new(0.5, 0, 1, -2)
-			pips.Size = UDim2.fromOffset(nd.MaxRank * 10, 6)
+			pips.Size = UDim2.fromOffset(nd.MaxRank * 12, 9)
 			pips.ZIndex = 5
 			pips.Parent = node
 			local pl = Instance.new("UIListLayout")
@@ -359,15 +372,19 @@ function SkillsApp.RenderTree()
 			pl.Parent = pips
 			for r = 1, nd.MaxRank do
 				local dot = Instance.new("Frame")
-				dot.Size = UDim2.fromOffset(7, 5)
-				dot.BackgroundColor3 = if r <= rank then color else Color3.fromRGB(60, 62, 56)
+				dot.Size = UDim2.fromOffset(9, 9)
+				dot.BackgroundColor3 = if r <= rank then color:Lerp(Color3.new(1, 1, 1), 0.2) else Color3.fromRGB(83, 59, 50)
 				dot.BorderSizePixel = 0
 				dot.ZIndex = 5
 				dot.Parent = pips
+				UIKit.Corner(dot, 5)
+				UIKit.Stroke(dot, UIKit.INK, 2, 0)
 			end
 			if nd.Ultimate and entry and entry.Ult == nd.Id then
-				UIKit.Label({ Text = "F", TextSize = 12, FontFace = Theme.Mono, TextColor3 = Theme.Panel, BackgroundTransparency = 0, BackgroundColor3 = Color3.fromRGB(110, 220, 140),
-					TextXAlignment = Enum.TextXAlignment.Center, AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, 0, 0, 0), Size = UDim2.fromOffset(16, 16), ZIndex = 6, Parent = node })
+				local fTag = Cartoon.Text(node, "F", 14, { BackgroundTransparency = 0, BackgroundColor3 = Cartoon.GREEN,
+					TextXAlignment = Enum.TextXAlignment.Center, AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, 3, 0, -3), Size = UDim2.fromOffset(21, 21), ZIndex = 6 })
+				UIKit.Corner(fTag, 7)
+				UIKit.Stroke(fTag, UIKit.INK, 2, 0)
 			end
 			node.Activated:Connect(function()
 				selected = nd.Id
@@ -391,15 +408,16 @@ function SkillsApp.RenderTree()
 end
 
 function SkillsApp.Build(container: Frame)
-	UIKit.Label({ Text = "CLASSES & SKILLS", FontFace = Theme.Display, TextSize = 20, TextColor3 = Theme.Accent, Position = UDim2.fromOffset(14, 8), Size = UDim2.new(0.5, 0, 0, 24), Parent = container })
-	header = UIKit.Label({ Text = "", TextSize = 12, TextColor3 = Theme.Text, Position = UDim2.fromOffset(86, 36), Size = UDim2.new(1, -330, 0, 18), TextTruncate = Enum.TextTruncate.AtEnd, Parent = container })
+	UIKit.Label({ Text = "CLASSES & SKILLS", FontFace = Theme.Title, TextSize = 24, TextColor3 = Color3.fromRGB(255, 214, 110), TextStrokeColor3 = UIKit.INK, TextStrokeTransparency = 0, Position = UDim2.fromOffset(14, 6), Size = UDim2.new(0.5, 0, 0, 24), Parent = container })
+	header = Cartoon.Text(container, "", 14, { TextColor3 = Color3.fromRGB(255, 236, 205), Position = UDim2.fromOffset(88, 36), Size = UDim2.new(1, -340, 0, 18), TextTruncate = Enum.TextTruncate.AtEnd })
 
 	roster = Instance.new("ScrollingFrame")
 	roster.BackgroundTransparency = 1
 	roster.BorderSizePixel = 0
 	roster.Position = UDim2.fromOffset(10, 38)
 	roster.Size = UDim2.new(0, 70, 1, -46)
-	roster.ScrollBarThickness = 3
+	roster.ScrollBarThickness = 4
+	roster.ScrollBarImageColor3 = Color3.fromRGB(255, 205, 80)
 	roster.AutomaticCanvasSize = Enum.AutomaticSize.Y
 	roster.CanvasSize = UDim2.new()
 	roster.Parent = container
@@ -412,29 +430,30 @@ function SkillsApp.Build(container: Frame)
 	pad.PaddingTop = UDim.new(0, 6)
 	pad.Parent = roster
 
+	-- v141: the tree sits on a dark rounded board with a soft warm glow; details on a glossy clay card
 	canvas = Instance.new("Frame")
-	canvas.BackgroundColor3 = Color3.fromRGB(16, 18, 15)
-	canvas.BackgroundTransparency = 0.2
+	canvas.BackgroundColor3 = Color3.fromRGB(34, 25, 22)
+	canvas.BackgroundTransparency = 0
 	canvas.ClipsDescendants = true
 	canvas.Position = UDim2.fromOffset(86, 58)
 	canvas.Size = UDim2.new(1, -320, 1, -66)
 	canvas.Parent = container
-	UIKit.Corner(canvas, 8)
+	UIKit.Corner(canvas, 14)
+	UIKit.Stroke(canvas, UIKit.INK, 2.5, 0)
+	Cartoon.Glow(canvas, Color3.fromRGB(255, 185, 110), 400, { Name = "Backdrop", ImageTransparency = 0.8, Size = UDim2.fromScale(1.15, 1.15) })
 
-	detail = UIKit.Panel({ AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -10, 0, 10), Size = UDim2.new(0, 220, 1, -18), Parent = container })
-	UIKit.Stroke(detail, Theme.Accent, 1.2, 0.4)
+	detail = Cartoon.Card(container, CLAY, { Name = "Detail", AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -10, 0, 10), Size = UDim2.new(0, 220, 1, -18), SliceScale = 0.32 })
 
-	local respec = Instance.new("TextButton")
-	respec.Text = `RESPEC {fmt(P.RespecCost)} CR`
-	respec.FontFace = Theme.Mono
-	respec.TextSize = 10
-	respec.BackgroundColor3 = Theme.PanelLight
-	respec.TextColor3 = Theme.Text
-	respec.AnchorPoint = Vector2.new(1, 0)
-	respec.Position = UDim2.new(1, -238, 0, 32)
-	respec.Size = UDim2.fromOffset(110, 22)
-	respec.Parent = container
-	UIKit.Corner(respec, 5)
+	local respec = Cartoon.GlossButton({
+		Parent = container,
+		Name = "Respec",
+		Text = `RESPEC {fmt(P.RespecCost)} CR`,
+		Color = Color3.fromRGB(150, 110, 230),
+		AnchorPoint = Vector2.new(1, 0),
+		Position = UDim2.new(1, -238, 0, 28),
+		Size = UDim2.fromOffset(136, 28),
+		TextSize = 12,
+	})
 	respec.Activated:Connect(function()
 		ShopKit.Invoke("ClassAction" :: any, "Respec", "")
 	end)

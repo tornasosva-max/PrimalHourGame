@@ -1,11 +1,16 @@
--- UIKit: small builders for the "Chronos wrist-tablet" look
--- (dark olive panels, safety-orange accents, rounded tech frames, mono numbers).
+-- UIKit: small builders shared by every screen.
+-- v141: restyled to the cartoon look (warm clay panels with a thick dark ink outline and a glossy
+-- top, rounded Fredoka text, ink-outlined big numbers). Cartoon.luau has the bigger pieces
+-- (stone slabs, glossy cards, windows, stickers, ribbons, bars).
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Theme = require(ReplicatedStorage.Shared.Config.Game).Theme
 
 local UIKit = {}
 UIKit.Theme = Theme
+
+local INK = Color3.fromRGB(34, 22, 16)
+UIKit.INK = INK
 
 function UIKit.Corner(parent: Instance, radius: number?)
 	local corner = Instance.new("UICorner")
@@ -14,57 +19,63 @@ function UIKit.Corner(parent: Instance, radius: number?)
 	return corner
 end
 
+-- One outline per object: a second call re-colours the outline that is already there (v141: panels
+-- start with an ink outline; several UIStrokes on one object don't stack).
 function UIKit.Stroke(parent: Instance, color: Color3?, thickness: number?, transparency: number?)
-	local stroke = Instance.new("UIStroke")
-	stroke.Color = color or Theme.Accent
-	stroke.Thickness = thickness or 1.5
-	stroke.Transparency = transparency or 0.2
-	stroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
-	stroke.Parent = parent
-	return stroke
+	local stroke = parent:FindFirstChildOfClass("UIStroke")
+	if not stroke then
+		stroke = Instance.new("UIStroke")
+		stroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+		stroke.Parent = parent
+	end
+	local s = stroke :: UIStroke
+	s.Color = color or Theme.Accent
+	s.Thickness = math.max(thickness or 2, 2)
+	s.Transparency = math.min(transparency or 0.1, 0.4)
+	return s
 end
 
--- Rounded panel with a subtle vertical sheen.
+-- Rounded clay panel: thick ink outline, lighter top, darker bottom (v141).
 function UIKit.Panel(props: { [string]: any }): Frame
 	local frame = Instance.new("Frame")
 	frame.BackgroundColor3 = Theme.Panel
-	frame.BackgroundTransparency = 0.12
+	frame.BackgroundTransparency = 0.06
 	frame.BorderSizePixel = 0
 	for key, value in props do
 		(frame :: any)[key] = value
 	end
-	UIKit.Corner(frame, 10)
+	UIKit.Corner(frame, 12)
 	local sheen = Instance.new("UIGradient")
 	sheen.Rotation = 90
-	sheen.Color = ColorSequence.new(Color3.new(1, 1, 1), Color3.fromRGB(190, 190, 180))
+	sheen.Color = ColorSequence.new({
+		ColorSequenceKeypoint.new(0, Color3.fromRGB(255, 255, 255)),
+		ColorSequenceKeypoint.new(0.5, Color3.fromRGB(225, 220, 215)),
+		ColorSequenceKeypoint.new(1, Color3.fromRGB(170, 160, 155)),
+	})
 	sheen.Parent = frame
+	local ink = Instance.new("UIStroke")
+	ink.Name = "Ink"
+	ink.Color = INK
+	ink.Thickness = 2.5
+	ink.Transparency = 0.05
+	ink.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+	ink.Parent = frame
 	return frame
 end
 
--- Faint horizontal scanlines over a frame.
-function UIKit.Scanlines(parent: GuiObject, spacing: number?)
+-- v141: the old scanline overlay is gone (it was the "tech" look, and 60 frames each); kept as an
+-- empty holder so callers still work.
+function UIKit.Scanlines(parent: GuiObject, _spacing: number?)
 	local holder = Instance.new("Frame")
 	holder.Name = "Scanlines"
 	holder.BackgroundTransparency = 1
 	holder.Size = UDim2.fromScale(1, 1)
-	holder.ClipsDescendants = true
-	holder.ZIndex = (parent.ZIndex or 1) + 5
+	holder.Visible = false
 	holder.Parent = parent
-	local layout = Instance.new("UIListLayout")
-	layout.Padding = UDim.new(0, spacing or 3)
-	layout.Parent = holder
-	for _ = 1, 60 do
-		local line = Instance.new("Frame")
-		line.BackgroundColor3 = Color3.new(0, 0, 0)
-		line.BackgroundTransparency = 0.88
-		line.BorderSizePixel = 0
-		line.Size = UDim2.new(1, 0, 0, 1)
-		line.ZIndex = holder.ZIndex
-		line.Parent = holder
-	end
 	return holder
 end
 
+-- Text label. Big text (18+) gets the dark ink outline unless the caller sets its own (v141).
 function UIKit.Label(props: { [string]: any }): TextLabel
 	local label = Instance.new("TextLabel")
 	label.BackgroundTransparency = 1
@@ -75,6 +86,10 @@ function UIKit.Label(props: { [string]: any }): TextLabel
 	label.TextXAlignment = Enum.TextXAlignment.Left
 	for key, value in props do
 		(label :: any)[key] = value
+	end
+	if props.TextStrokeTransparency == nil and label.TextSize >= 18 and not label.TextScaled then
+		label.TextStrokeColor3 = INK
+		label.TextStrokeTransparency = 0.25
 	end
 	return label
 end

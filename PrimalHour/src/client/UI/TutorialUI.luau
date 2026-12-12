@@ -575,7 +575,7 @@ local function chevron(parent: Instance, color: Color3, size: number): Frame
 		bar.Rotation = -s * 40 -- top bar slopes down to the tip on the right: ">"
 		bar.Parent = holder
 		UIKit.Corner(bar, 3)
-		local st = UIKit.Stroke(bar, Color3.new(0, 0, 0), 1.5, 0.3)
+		local st = UIKit.Stroke(bar, UIKit.INK, 2, 0)
 		st.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
 	end
 	return holder
@@ -587,8 +587,10 @@ local journeyHidden = false -- HIDE pressed (this session)
 local journeyBlocked = false -- the "you're ready" card is still up
 
 local function buildTracker()
-	tracker = UIKit.Panel({ Position = UDim2.fromOffset(18, 70), Size = UDim2.fromOffset(360, 118), Parent = gui })
-	refs.trackerStroke = UIKit.Stroke(tracker, ORANGE, 2, 0.1)
+	-- v141: a glossy clay card with a coloured tab on top (orange tutorial / the biome's colour on the
+	-- Journey), ink-outlined text, chunky step pips and little key-cap buttons
+	local Cartoon = require(UI.Cartoon)
+	tracker = Cartoon.Card(gui, Color3.fromRGB(78, 61, 52), { Name = "Tracker", Position = UDim2.fromOffset(18, 70), Size = UDim2.fromOffset(360, 118), SliceScale = 0.42 }) :: any
 	local scale = Instance.new("UIScale")
 	scale.Parent = tracker
 	local function rescale()
@@ -608,67 +610,134 @@ local function buildTracker()
 	end
 	rescale()
 	workspace.CurrentCamera:GetPropertyChangedSignal("ViewportSize"):Connect(rescale)
-	refs.stepLabel = UIKit.Label({ Text = "", FontFace = Theme.Mono, TextSize = 12, TextColor3 = ORANGE, Position = UDim2.fromOffset(14, 8), Size = UDim2.new(1, -100, 0, 14), Parent = tracker })
-	refs.title = UIKit.Label({ Text = "", FontFace = Theme.Display, TextSize = 21, TextColor3 = Theme.Text, Position = UDim2.fromOffset(14, 24), Size = UDim2.new(1, -28, 0, 26), Parent = tracker })
+	-- the coloured tab hanging over the top edge: "JOURNEY 1/8 · THE JUNGLE"
+	local tab = Instance.new("Frame")
+	tab.Name = "Tab"
+	tab.BackgroundColor3 = ORANGE
+	tab.AutomaticSize = Enum.AutomaticSize.X
+	tab.Position = UDim2.fromOffset(12, -12)
+	tab.Size = UDim2.fromOffset(40, 24)
+	tab.ZIndex = 2
+	tab.Parent = tracker
+	UIKit.Corner(tab, 12)
+	UIKit.Stroke(tab, UIKit.INK, 2.5, 0)
+	local tabPad = Instance.new("UIPadding")
+	tabPad.PaddingLeft = UDim.new(0, 10)
+	tabPad.PaddingRight = UDim.new(0, 10)
+	tabPad.Parent = tab
+	refs.trackerTab = tab
+	refs.stepLabel = UIKit.Label({
+		Text = "",
+		FontFace = Theme.Display,
+		TextSize = 12,
+		TextColor3 = Color3.new(1, 1, 1),
+		TextStrokeColor3 = UIKit.INK,
+		TextStrokeTransparency = 0,
+		AutomaticSize = Enum.AutomaticSize.X,
+		Size = UDim2.fromOffset(0, 24),
+		ZIndex = 3,
+		Parent = tab,
+	})
+	refs.title = UIKit.Label({
+		Text = "",
+		FontFace = Theme.Display,
+		TextSize = 21,
+		TextColor3 = Color3.new(1, 1, 1),
+		TextStrokeColor3 = UIKit.INK,
+		TextStrokeTransparency = 0,
+		Position = UDim2.fromOffset(14, 18),
+		Size = UDim2.new(1, -28, 0, 26),
+		ZIndex = 2,
+		Parent = tracker,
+	})
 	-- (long Journey titles shrink instead of running off the panel)
 	refs.title.TextScaled = true
 	local titleFit = Instance.new("UITextSizeConstraint")
 	titleFit.MaxTextSize = 21
 	titleFit.MinTextSize = 12
 	titleFit.Parent = refs.title
-	refs.hint = UIKit.Label({ Text = "", FontFace = Theme.MonoRegular, TextSize = 14, TextColor3 = Color3.fromRGB(220, 224, 210), TextWrapped = true, TextYAlignment = Enum.TextYAlignment.Top, Position = UDim2.fromOffset(14, 52), Size = UDim2.new(1, -28, 0, 40), Parent = tracker })
+	refs.hint = UIKit.Label({
+		Text = "",
+		FontFace = Theme.Body,
+		TextSize = 14,
+		TextColor3 = Color3.fromRGB(255, 240, 215),
+		TextWrapped = true,
+		TextYAlignment = Enum.TextYAlignment.Top,
+		Position = UDim2.fromOffset(14, 46),
+		Size = UDim2.new(1, -28, 0, 40),
+		ZIndex = 2,
+		Parent = tracker,
+	})
 	-- v138 the level bar on "Reach Level N" Journey goals (where the step pips are)
 	local xpBack = Instance.new("Frame")
-	xpBack.BackgroundColor3 = Theme.PanelLight
+	xpBack.BackgroundColor3 = Color3.fromRGB(40, 30, 26)
 	xpBack.BorderSizePixel = 0
-	xpBack.Position = UDim2.new(0, 14, 1, -17)
-	xpBack.Size = UDim2.new(1, -150, 0, 8)
+	xpBack.Position = UDim2.new(0, 14, 1, -21)
+	xpBack.Size = UDim2.new(1, -150, 0, 10)
 	xpBack.Visible = false
+	xpBack.ZIndex = 2
 	xpBack.Parent = tracker
-	UIKit.Corner(xpBack, 4)
+	UIKit.Corner(xpBack, 5)
+	UIKit.Stroke(xpBack, UIKit.INK, 1.5, 0)
 	local xpFill = Instance.new("Frame")
 	xpFill.BackgroundColor3 = ORANGE
 	xpFill.BorderSizePixel = 0
 	xpFill.Size = UDim2.fromScale(0, 1)
+	xpFill.ZIndex = 3
 	xpFill.Parent = xpBack
-	UIKit.Corner(xpFill, 4)
+	UIKit.Corner(xpFill, 5)
 	refs.xpBack, refs.xpFill = xpBack, xpFill
 	refs.pips = {}
 	for i = 1, #STEPS do
 		local pip = Instance.new("Frame")
 		pip.BorderSizePixel = 0
-		pip.Position = UDim2.new(0, 14 + (i - 1) * 40, 1, -16)
-		pip.Size = UDim2.fromOffset(34, 6)
+		pip.Position = UDim2.new(0, 14 + (i - 1) * 40, 1, -20)
+		pip.Size = UDim2.fromOffset(34, 9)
+		pip.ZIndex = 2
 		pip.Parent = tracker
-		UIKit.Corner(pip, 3)
+		UIKit.Corner(pip, 5)
+		UIKit.Stroke(pip, UIKit.INK, 1.5, 0)
 		refs.pips[i] = pip
 	end
-	refs.distance = UIKit.Label({ Text = "", FontFace = Theme.Mono, TextSize = 12, TextColor3 = ORANGE, TextXAlignment = Enum.TextXAlignment.Right, AnchorPoint = Vector2.new(1, 1), Position = UDim2.new(1, -14, 1, -8), Size = UDim2.fromOffset(120, 14), Parent = tracker })
-	local skip = Instance.new("TextButton")
-	skip.Text = "SKIP"
-	skip.FontFace = Theme.Mono
-	skip.TextSize = 11
-	skip.TextColor3 = Theme.TextDim
-	skip.BackgroundColor3 = Theme.PanelLight
-	skip.AnchorPoint = Vector2.new(1, 0)
-	skip.Position = UDim2.new(1, -10, 0, 8)
-	skip.Size = UDim2.fromOffset(52, 18)
-	skip.Parent = tracker
-	UIKit.Corner(skip, 4)
+	refs.distance = UIKit.Label({
+		Text = "",
+		FontFace = Theme.Display,
+		TextSize = 12,
+		TextColor3 = ORANGE,
+		TextStrokeColor3 = UIKit.INK,
+		TextStrokeTransparency = 0,
+		TextXAlignment = Enum.TextXAlignment.Right,
+		AnchorPoint = Vector2.new(1, 1),
+		Position = UDim2.new(1, -14, 1, -11),
+		Size = UDim2.fromOffset(120, 14),
+		ZIndex = 2,
+		Parent = tracker,
+	})
+	-- little key-cap buttons (top right)
+	local function capButton(text: string, color: Color3, textColor: Color3, w: number, x: number): TextButton
+		local b = Instance.new("TextButton")
+		b.Text = text
+		b.FontFace = Theme.Display
+		b.TextSize = 11
+		b.TextColor3 = textColor
+		b.BackgroundColor3 = color
+		b.AutoButtonColor = true
+		b.AnchorPoint = Vector2.new(1, 0)
+		b.Position = UDim2.new(1, x, 0, -9)
+		b.Size = UDim2.fromOffset(w, 20)
+		b.ZIndex = 3
+		b.Parent = tracker
+		UIKit.Corner(b, 10)
+		UIKit.Stroke(b, UIKit.INK, 2, 0)
+		return b
+	end
+	local skip = capButton("SKIP", Color3.fromRGB(245, 240, 225), UIKit.INK, 54, -10)
 	refs.skip = skip
 	-- v138 optional Journey goals (bosses, Elders) can be skipped
-	local skipStep = Instance.new("TextButton")
-	skipStep.Text = "SKIP GOAL"
-	skipStep.FontFace = Theme.Mono
-	skipStep.TextSize = 11
-	skipStep.TextColor3 = Theme.Text
-	skipStep.BackgroundColor3 = Color3.fromRGB(90, 70, 40)
-	skipStep.AnchorPoint = Vector2.new(1, 0)
-	skipStep.Position = UDim2.new(1, -68, 0, 8)
-	skipStep.Size = UDim2.fromOffset(74, 18)
+	local skipStep = capButton("SKIP GOAL", Color3.fromRGB(170, 110, 55), Color3.new(1, 1, 1), 78, -70)
+	skipStep.TextStrokeColor3 = UIKit.INK
+	skipStep.TextStrokeTransparency = 0
 	skipStep.Visible = false
-	skipStep.Parent = tracker
-	UIKit.Corner(skipStep, 4)
 	skipStep.Activated:Connect(function()
 		Net.Get("Journey"):FireServer("Skip")
 	end)
@@ -683,13 +752,15 @@ local function buildPill(onOpen: () -> ())
 	pill.Text = "+ JOURNEY"
 	pill.FontFace = Theme.Display
 	pill.TextSize = 15
-	pill.TextColor3 = Color3.fromRGB(30, 24, 12)
+	pill.TextColor3 = Color3.new(1, 1, 1)
+	pill.TextStrokeColor3 = UIKit.INK
+	pill.TextStrokeTransparency = 0
 	pill.BackgroundColor3 = ORANGE
-	pill.Size = UDim2.fromOffset(120, 28)
+	pill.Size = UDim2.fromOffset(132, 32)
 	pill.Visible = false
 	pill.Parent = gui
-	UIKit.Corner(pill, 14)
-	UIKit.Stroke(pill, Color3.new(0, 0, 0), 1.5, 0.3)
+	UIKit.Corner(pill, 16)
+	UIKit.Stroke(pill, UIKit.INK, 2.5, 0)
 	pill.Activated:Connect(onOpen)
 	refs.pill = pill
 end
@@ -718,11 +789,11 @@ local function buildWaypoint()
 	ring.BackgroundColor3 = ORANGE
 	ring.Parent = marker
 	UIKit.Corner(ring, 22)
-	UIKit.Stroke(ring, Color3.new(1, 1, 1), 3, 0)
-	refs.markerIcon = UIKit.Label({ Text = "!", FontFace = Theme.Display, TextSize = 28, TextColor3 = Color3.fromRGB(30, 24, 12), TextXAlignment = Enum.TextXAlignment.Center, Size = UDim2.fromScale(1, 1), Parent = ring })
+	UIKit.Stroke(ring, UIKit.INK, 3, 0)
+	refs.markerIcon = UIKit.Label({ Text = "!", FontFace = Theme.Display, TextSize = 28, TextColor3 = Color3.new(1, 1, 1), TextStrokeColor3 = UIKit.INK, TextStrokeTransparency = 0, TextXAlignment = Enum.TextXAlignment.Center, Size = UDim2.fromScale(1, 1), Parent = ring })
 	refs.markerRing = ring
-	refs.markerText = UIKit.Label({ Text = "", FontFace = Theme.Display, TextSize = 15, TextColor3 = Color3.new(1, 1, 1), TextXAlignment = Enum.TextXAlignment.Center, TextStrokeTransparency = 0.2, Position = UDim2.fromOffset(0, 48), Size = UDim2.new(1, 0, 0, 18), Parent = marker })
-	refs.markerDist = UIKit.Label({ Text = "", FontFace = Theme.Mono, TextSize = 13, TextColor3 = ORANGE, TextXAlignment = Enum.TextXAlignment.Center, TextStrokeTransparency = 0.2, Position = UDim2.fromOffset(0, 68), Size = UDim2.new(1, 0, 0, 16), Parent = marker })
+	refs.markerText = UIKit.Label({ Text = "", FontFace = Theme.Display, TextSize = 15, TextColor3 = Color3.new(1, 1, 1), TextXAlignment = Enum.TextXAlignment.Center, TextStrokeColor3 = UIKit.INK, TextStrokeTransparency = 0, Position = UDim2.fromOffset(0, 48), Size = UDim2.new(1, 0, 0, 18), Parent = marker })
+	refs.markerDist = UIKit.Label({ Text = "", FontFace = Theme.Mono, TextSize = 13, TextColor3 = ORANGE, TextXAlignment = Enum.TextXAlignment.Center, TextStrokeColor3 = UIKit.INK, TextStrokeTransparency = 0, Position = UDim2.fromOffset(0, 68), Size = UDim2.new(1, 0, 0, 16), Parent = marker })
 	-- the guide line on the ground, from your feet to the goal
 	local tgt = Instance.new("Attachment")
 	tgt.Parent = markerAnchor
@@ -750,7 +821,7 @@ local function buildWaypoint()
 	bg.AnchorPoint = Vector2.new(0.5, 0.5)
 	bg.Position = UDim2.fromScale(0.5, 0.5)
 	bg.Size = UDim2.fromOffset(52, 52)
-	bg.BackgroundColor3 = Color3.fromRGB(20, 22, 18)
+	bg.BackgroundColor3 = Color3.fromRGB(56, 43, 37)
 	bg.BackgroundTransparency = 0.25
 	bg.Parent = edgeArrow
 	UIKit.Corner(bg, 26)
@@ -761,22 +832,39 @@ local function buildWaypoint()
 end
 
 local function burst(text: string, sub: string?)
+	-- v141: big gold Luckiest Guy letters popping out over sun rays
+	local Cartoon = require(UI.Cartoon)
 	local holder = Instance.new("Frame")
 	holder.BackgroundTransparency = 1
 	holder.AnchorPoint = Vector2.new(0.5, 0.5)
-	holder.Position = UDim2.fromScale(0.5, 0.38)
-	holder.Size = UDim2.fromOffset(600, 90)
+	holder.Position = UDim2.fromScale(0.5, 0.36)
+	holder.Size = UDim2.fromOffset(640, 100)
 	holder.Parent = gui
-	local l = UIKit.Label({ Text = text, FontFace = Theme.Display, TextSize = 40, TextColor3 = ORANGE, TextXAlignment = Enum.TextXAlignment.Center, TextStrokeTransparency = 0.2, Size = UDim2.new(1, 0, 0, 48), Parent = holder })
-	l.TextSize = 54
-	TweenService:Create(l, TweenInfo.new(0.25, Enum.EasingStyle.Back), { TextSize = 40 }):Play()
+	local pop = Instance.new("UIScale")
+	pop.Scale = 0.55
+	pop.Parent = holder
+	TweenService:Create(pop, TweenInfo.new(0.3, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = 1 }):Play()
+	Cartoon.Burst(holder, Color3.fromRGB(255, 205, 90), 300, { Position = UDim2.fromOffset(320, 30), ImageTransparency = 0.45 })
+	Cartoon.TitleText(holder, text, 48, {
+		TextXAlignment = Enum.TextXAlignment.Center,
+		TextColor3 = Color3.fromRGB(255, 215, 80),
+		Size = UDim2.new(1, 0, 0, 56),
+		ZIndex = 2,
+	})
 	if sub then
-		UIKit.Label({ Text = sub, FontFace = Theme.Mono, TextSize = 18, TextColor3 = Color3.new(1, 1, 1), TextXAlignment = Enum.TextXAlignment.Center, TextStrokeTransparency = 0.3, Position = UDim2.fromOffset(0, 50), Size = UDim2.new(1, 0, 0, 24), Parent = holder })
+		Cartoon.Text(holder, sub, 20, {
+			TextXAlignment = Enum.TextXAlignment.Center,
+			Position = UDim2.fromOffset(0, 60),
+			Size = UDim2.new(1, 0, 0, 26),
+			ZIndex = 2,
+		})
 	end
 	task.delay(1.8, function()
 		for _, d in holder:GetDescendants() do
 			if d:IsA("TextLabel") then
 				TweenService:Create(d, TweenInfo.new(0.4), { TextTransparency = 1, TextStrokeTransparency = 1 }):Play()
+			elseif d:IsA("ImageLabel") then
+				TweenService:Create(d, TweenInfo.new(0.4), { ImageTransparency = 1 }):Play()
 			end
 		end
 		task.wait(0.45)
@@ -786,8 +874,13 @@ end
 
 -- Cards -------------------------------------------------------------------------------------------------------
 
+-- v141: a big stone window like the shops: an orange slab, the title in Luckiest Guy, a dark well
+-- with three numbered cartoon tiles, and a big green button
 local function card(title: string, subtitle: string, tiles: { { string } }, button: string, onGo: () -> (), secondary: string?, onSecondary: (() -> ())?)
 	State.SetMouseFree("TutorialCard", true)
+	local Cartoon = require(UI.Cartoon)
+	local INK = UIKit.INK
+	local W, H = 760, 450
 	local dim = Instance.new("Frame")
 	dim.BackgroundColor3 = Color3.new(0, 0, 0)
 	dim.BackgroundTransparency = 1
@@ -795,53 +888,115 @@ local function card(title: string, subtitle: string, tiles: { { string } }, butt
 	dim.ZIndex = 20
 	dim.Parent = gui
 	TweenService:Create(dim, TweenInfo.new(0.3), { BackgroundTransparency = 0.4 }):Play()
-	local panel = UIKit.Panel({ AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.55), Size = UDim2.fromOffset(760, 420), ZIndex = 21, Parent = gui })
-	UIKit.Stroke(panel, ORANGE, 2.5, 0)
+	local panel = Instance.new("Frame")
+	panel.Name = "Card"
+	panel.BackgroundTransparency = 1
+	panel.AnchorPoint = Vector2.new(0.5, 0.5)
+	panel.Position = UDim2.fromScale(0.5, 0.55)
+	panel.Size = UDim2.fromOffset(W, H)
+	panel.ZIndex = 21
+	panel.Parent = gui
 	local scale = Instance.new("UIScale")
 	scale.Parent = panel
 	local vp = workspace.CurrentCamera.ViewportSize
-	scale.Scale = math.clamp(math.min((vp.X - 30) / 760, (vp.Y - 40) / 420), 0.45, 1.3)
+	scale.Scale = math.clamp(math.min((vp.X - 30) / W, (vp.Y - 40) / H), 0.45, 1.3)
 	TweenService:Create(panel, TweenInfo.new(0.3, Enum.EasingStyle.Back), { Position = UDim2.fromScale(0.5, 0.5) }):Play()
-	UIKit.Label({ Text = title, FontFace = Theme.Display, TextSize = 38, TextColor3 = ORANGE, TextXAlignment = Enum.TextXAlignment.Center, Position = UDim2.fromOffset(0, 20), Size = UDim2.new(1, 0, 0, 44), ZIndex = 22, Parent = panel })
-	UIKit.Label({ Text = subtitle, FontFace = Theme.MonoRegular, TextSize = 16, TextColor3 = Theme.Text, TextWrapped = true, TextXAlignment = Enum.TextXAlignment.Center, Position = UDim2.fromOffset(40, 68), Size = UDim2.new(1, -80, 0, 40), ZIndex = 22, Parent = panel })
+	local slab = Cartoon.Slab(panel, Color3.fromRGB(240, 150, 45), 0.6)
+	slab.ZIndex = 21
+	local well = Instance.new("Frame")
+	well.Name = "Body"
+	well.BackgroundColor3 = Cartoon.WELL
+	well.BackgroundTransparency = 0.04
+	well.Position = UDim2.fromOffset(16, 112)
+	well.Size = UDim2.new(1, -32, 1, -128)
+	well.ZIndex = 22
+	well.Parent = panel
+	UIKit.Corner(well, 14)
+	local ws = Instance.new("UIStroke")
+	ws.Color = INK
+	ws.Thickness = 2.5
+	ws.Parent = well
+	local titleLabel = Cartoon.TitleText(panel, title, 42, {
+		TextXAlignment = Enum.TextXAlignment.Center,
+		Position = UDim2.fromOffset(20, 12),
+		Size = UDim2.new(1, -40, 0, 48),
+		TextScaled = true,
+		ZIndex = 23,
+	})
+	local tcap = Instance.new("UITextSizeConstraint")
+	tcap.MaxTextSize = 42
+	tcap.Parent = titleLabel
+	Cartoon.BodyText(panel, subtitle, 17, {
+		TextXAlignment = Enum.TextXAlignment.Center,
+		TextColor3 = Color3.new(1, 1, 1),
+		TextStrokeColor3 = INK,
+		TextStrokeTransparency = 0.35,
+		Position = UDim2.fromOffset(40, 62),
+		Size = UDim2.new(1, -80, 0, 42),
+		ZIndex = 23,
+	})
+	Cartoon.Decorate(panel, {
+		{ "Fern", 0, 1, -14, 12, 60, -18 },
+		{ "Leaf", 0, 1, 22, 18, 40, 30 },
+		{ "Bone", 1, 1, 8, 14, 48, -15 },
+		{ "Ammonite", 1, 0, 12, -12, 40, 0 },
+	}, 26)
+	local TILE_COLORS = { Color3.fromRGB(215, 70, 60), Color3.fromRGB(60, 150, 225), Color3.fromRGB(120, 190, 70) }
 	local n = #tiles
-	local w, gap = 210, 22
-	local x0 = (760 - (n * w + (n - 1) * gap)) / 2
+	local w, gap = 212, 22
+	local x0 = (W - (n * w + (n - 1) * gap)) / 2
 	for i, t in tiles do
-		local tile = Instance.new("Frame")
-		tile.BackgroundColor3 = Color3.fromRGB(34, 38, 32)
-		tile.Position = UDim2.fromOffset(x0 + (i - 1) * (w + gap), 122)
-		tile.Size = UDim2.fromOffset(w, 180)
-		tile.ZIndex = 22
-		tile.Parent = panel
-		UIKit.Corner(tile, 12)
-		UIKit.Stroke(tile, ORANGE, 1.5, 0.5)
-		local badge = UIKit.Label({ Text = tostring(i), FontFace = Theme.Display, TextSize = 22, TextColor3 = Color3.fromRGB(30, 24, 12), TextXAlignment = Enum.TextXAlignment.Center, BackgroundTransparency = 0, BackgroundColor3 = ORANGE, AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 14), Size = UDim2.fromOffset(40, 40), ZIndex = 23, Parent = tile })
-		UIKit.Corner(badge, 20)
-		UIKit.Label({ Text = t[1], FontFace = Theme.Display, TextSize = 24, TextColor3 = Theme.Text, TextXAlignment = Enum.TextXAlignment.Center, Position = UDim2.fromOffset(0, 64), Size = UDim2.new(1, 0, 0, 28), ZIndex = 23, Parent = tile })
-		UIKit.Label({ Text = t[2], FontFace = Theme.MonoRegular, TextSize = 14, TextColor3 = Color3.fromRGB(210, 214, 200), TextWrapped = true, TextXAlignment = Enum.TextXAlignment.Center, TextYAlignment = Enum.TextYAlignment.Top, Position = UDim2.fromOffset(12, 98), Size = UDim2.new(1, -24, 0, 70), ZIndex = 23, Parent = tile })
+		local color = TILE_COLORS[(i - 1) % #TILE_COLORS + 1]
+		local tile = Cartoon.Card(panel, color:Lerp(Color3.fromRGB(70, 54, 46), 0.55), {
+			Position = UDim2.fromOffset(x0 + (i - 1) * (w + gap), 140),
+			Size = UDim2.fromOffset(w, 172),
+			SliceScale = 0.42,
+			ZIndex = 23,
+		})
+		-- the step number on a medallion hanging over the top edge
+		local medal = Instance.new("ImageLabel")
+		medal.BackgroundTransparency = 1
+		medal.Image = require(ReplicatedStorage.Shared.Config.Icons).Pre.Medallion
+		medal.ImageColor3 = Cartoon.Lighten(color, 0.35)
+		medal.AnchorPoint = Vector2.new(0.5, 0.5)
+		medal.Position = UDim2.new(0.5, 0, 0, 4)
+		medal.Size = UDim2.fromOffset(50, 50)
+		medal.ZIndex = 24
+		medal.Parent = tile
+		Cartoon.TitleText(medal, tostring(i), 26, { TextXAlignment = Enum.TextXAlignment.Center, Size = UDim2.fromScale(1, 1), ZIndex = 25 })
+		local head = Cartoon.Text(tile, t[1], 23, { TextXAlignment = Enum.TextXAlignment.Center, Position = UDim2.fromOffset(8, 34), Size = UDim2.new(1, -16, 0, 28), TextScaled = true, ZIndex = 24 })
+		local hcap = Instance.new("UITextSizeConstraint")
+		hcap.MaxTextSize = 23
+		hcap.Parent = head
+		Cartoon.BodyText(tile, t[2], 15, {
+			TextXAlignment = Enum.TextXAlignment.Center,
+			TextYAlignment = Enum.TextYAlignment.Top,
+			Position = UDim2.fromOffset(12, 68),
+			Size = UDim2.new(1, -24, 0, 96),
+			ZIndex = 24,
+		})
 		if i < n then
-			local arrow = chevron(panel, ORANGE, 22)
-			arrow.Position = UDim2.fromOffset(x0 + i * (w + gap) - gap / 2, 212)
-			arrow.ZIndex = 23
+			local arrow = chevron(panel, Color3.fromRGB(255, 205, 60), 26)
+			arrow.Position = UDim2.fromOffset(x0 + i * (w + gap) - gap / 2, 226)
+			arrow.ZIndex = 25
 			for _, d in arrow:GetChildren() do
-				(d :: Frame).ZIndex = 23
+				(d :: Frame).ZIndex = 25
 			end
 		end
 	end
 	local close
-	local go = Instance.new("TextButton")
-	go.Text = button
-	go.FontFace = Theme.Display
-	go.TextSize = 24
-	go.TextColor3 = Color3.fromRGB(30, 24, 12)
-	go.BackgroundColor3 = ORANGE
-	go.AnchorPoint = Vector2.new(0.5, 1)
-	go.Position = UDim2.new(0.5, 0, 1, -40)
-	go.Size = UDim2.fromOffset(300, 56)
-	go.ZIndex = 22
-	go.Parent = panel
-	UIKit.Corner(go, 10)
+	local go = Cartoon.GlossButton({
+		Parent = panel,
+		Name = "Go",
+		Text = button,
+		Color = Color3.fromRGB(70, 205, 80),
+		AnchorPoint = Vector2.new(0.5, 1),
+		Position = UDim2.new(0.5, 0, 1, if secondary then -48 else -30),
+		Size = UDim2.fromOffset(300, 58),
+		TextSize = 28,
+		ZIndex = 24,
+	})
+	Cartoon.Shine(go, 2.5, 18)
 	local function finish(fn: (() -> ())?)
 		if not panel.Parent then
 			return
@@ -863,14 +1018,14 @@ local function card(title: string, subtitle: string, tiles: { { string } }, butt
 	if secondary then
 		local s = Instance.new("TextButton")
 		s.Text = secondary
-		s.FontFace = Theme.Mono
-		s.TextSize = 13
-		s.TextColor3 = Theme.TextDim
+		s.FontFace = Theme.Body
+		s.TextSize = 14
+		s.TextColor3 = Color3.fromRGB(215, 200, 180)
 		s.BackgroundTransparency = 1
 		s.AnchorPoint = Vector2.new(0.5, 1)
-		s.Position = UDim2.new(0.5, 0, 1, -12)
+		s.Position = UDim2.new(0.5, 0, 1, -22)
 		s.Size = UDim2.fromOffset(240, 22)
-		s.ZIndex = 22
+		s.ZIndex = 24
 		s.Parent = panel
 		s.Activated:Connect(function()
 			finish(onSecondary)
@@ -908,8 +1063,7 @@ local function setLook(kind: string?)
 	local c = journeyState()
 	local chapter = c and JourneyConfig.Chapters[c]
 	accent = if journey and chapter then (Levels.BiomeColors[chapter.Biome] or ORANGE) else ORANGE
-	refs.trackerStroke.Color = accent
-	refs.stepLabel.TextColor3 = accent
+	refs.trackerTab.BackgroundColor3 = accent
 	refs.distance.TextColor3 = accent
 	refs.markerRing.BackgroundColor3 = accent
 	refs.markerDist.TextColor3 = accent
@@ -1058,7 +1212,7 @@ local function renderJourney()
 	refs.markerText.Text = journeyLabel(def)
 	for i, pip in refs.pips do
 		pip.Visible = i <= #chapter.Steps and not isLevel
-		pip.BackgroundColor3 = if i < s then Color3.fromRGB(120, 220, 120) elseif i == s then accent else Theme.PanelLight
+		pip.BackgroundColor3 = if i < s then Color3.fromRGB(120, 220, 120) elseif i == s then accent else Color3.fromRGB(150, 128, 110)
 	end
 	refs.skipStep.Visible = def.Optional == true
 end
@@ -1078,7 +1232,7 @@ function render()
 	refs.hint.Text = def.Hint()
 	refs.markerText.Text = def.Label
 	for i, pip in refs.pips do
-		pip.BackgroundColor3 = if i < s then Color3.fromRGB(120, 220, 120) elseif i == s then ORANGE else Theme.PanelLight
+		pip.BackgroundColor3 = if i < s then Color3.fromRGB(120, 220, 120) elseif i == s then ORANGE else Color3.fromRGB(150, 128, 110)
 	end
 end
 

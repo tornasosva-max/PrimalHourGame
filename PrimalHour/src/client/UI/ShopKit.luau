@@ -101,13 +101,13 @@ function ShopKit.LockVeil(parent: GuiObject, level: number, zIndex: number?): Fr
 	local z = zIndex or 4
 	local veil = Instance.new("Frame")
 	veil.Name = "LevelLock"
-	veil.BackgroundColor3 = Color3.fromRGB(10, 10, 14)
-	veil.BackgroundTransparency = 0.3
+	veil.BackgroundColor3 = Color3.fromRGB(34, 22, 16)
+	veil.BackgroundTransparency = 0.25
 	veil.BorderSizePixel = 0
 	veil.Size = UDim2.fromScale(1, 1)
 	veil.ZIndex = z
 	veil.Parent = parent
-	UIKit.Corner(veil, 8)
+	UIKit.Corner(veil, 10)
 	local lock = Instance.new("ImageLabel")
 	lock.BackgroundTransparency = 1
 	lock.AnchorPoint = Vector2.new(0.5, 0.5)
@@ -121,9 +121,10 @@ function ShopKit.LockVeil(parent: GuiObject, level: number, zIndex: number?): Fr
 	ratio.Parent = lock
 	local label = UIKit.Label({
 		Text = `LEVEL {level}`,
-		FontFace = Theme.Display,
+		FontFace = Theme.Title or Theme.Display,
 		TextSize = 18,
 		TextColor3 = Color3.fromRGB(255, 205, 70),
+		TextStrokeColor3 = UIKit.INK,
 		TextXAlignment = Enum.TextXAlignment.Center,
 		AnchorPoint = Vector2.new(0.5, 0),
 		Position = UDim2.new(0.5, 0, 0.6, 0),
@@ -131,11 +132,17 @@ function ShopKit.LockVeil(parent: GuiObject, level: number, zIndex: number?): Fr
 		ZIndex = z + 1,
 		Parent = veil,
 	})
-	label.TextStrokeTransparency = 0.2
+	label.TextStrokeTransparency = 0
 	return veil
 end
 
+-- v141: the cartoon shop card (same look as the Store): a glossy clay card, the 3D preview on sun rays
+-- in the rarity's colour, a rarity pill, the name in bold white and a big glossy button.
+local CLAY = Color3.fromRGB(86, 67, 57)
+local OFF = Color3.fromRGB(120, 108, 100)
+
 function ShopKit.Card(parent: Instance, o: CardOptions): Frame
+	local Cartoon = require(UI.Cartoon)
 	-- v138: gear above your Explorer Level shows the level it opens at (Config.Levels.Gates)
 	local lockedAt = if o.Owned then nil else ShopKit.LockedUntil(o.Id)
 	if lockedAt then
@@ -145,73 +152,102 @@ function ShopKit.Card(parent: Instance, o: CardOptions): Frame
 		o.OnClick = nil
 	end
 	local rarityColor = Items.RarityColors[o.Rarity or "Common"] or Theme.TextDim
-	local card = Instance.new("TextButton")
-	card.Name = o.Id
-	card.Text = ""
-	card.AutoButtonColor = false
-	card.BackgroundColor3 = Color3.fromRGB(34, 38, 32)
-	card.LayoutOrder = o.LayoutOrder or 0
-	card.Parent = parent
-	UIKit.Corner(card, 10)
-	local cardGrad = Instance.new("UIGradient")
-	cardGrad.Color = ColorSequence.new(Color3.fromRGB(255, 255, 255), Color3.fromRGB(170, 175, 165))
-	cardGrad.Rotation = 90
-	cardGrad.Parent = card
-	local baseAlpha = if o.Owned then 0 else 0.3
-	local stroke = UIKit.Stroke(card, rarityColor, 2.5, baseAlpha)
-	hoverLift(card, stroke, baseAlpha)
+	local card = Cartoon.Card(parent, if o.Owned then CLAY:Lerp(Color3.fromRGB(70, 160, 80), 0.25) else CLAY, {
+		Name = o.Id,
+		LayoutOrder = o.LayoutOrder or 0,
+		SliceScale = 0.3,
+	}, true) :: any
+	Cartoon.Bouncy(card, 1.03, 0.97)
 
-	-- big 3D preview on a rarity-tinted glow
+	-- big 3D preview on a rarity-tinted glow with sun rays
 	local art = Instance.new("Frame")
+	art.Name = "Art"
 	art.BackgroundColor3 = Color3.new(1, 1, 1) -- the gradient below sets the real colours
-	art.Position = UDim2.fromOffset(6, 6)
-	art.Size = UDim2.new(1, -12, 1, -98)
+	art.Position = UDim2.fromOffset(8, 8)
+	art.Size = UDim2.new(1, -16, 1, -104)
 	art.ClipsDescendants = true
 	art.Parent = card
-	UIKit.Corner(art, 8)
+	UIKit.Corner(art, 10)
+	local artStroke = Instance.new("UIStroke")
+	artStroke.Color = UIKit.INK
+	artStroke.Thickness = 2
+	artStroke.Parent = art
 	local grad = Instance.new("UIGradient")
 	grad.Color = ColorSequence.new({
-		ColorSequenceKeypoint.new(0, rarityColor:Lerp(Color3.new(0, 0, 0), 0.35)),
-		ColorSequenceKeypoint.new(0.6, rarityColor:Lerp(Color3.new(0, 0, 0), 0.75)),
-		ColorSequenceKeypoint.new(1, Color3.fromRGB(14, 16, 12)),
+		ColorSequenceKeypoint.new(0, rarityColor:Lerp(Color3.new(1, 1, 1), 0.1)),
+		ColorSequenceKeypoint.new(0.65, rarityColor:Lerp(Color3.new(0, 0, 0), 0.45)),
+		ColorSequenceKeypoint.new(1, rarityColor:Lerp(Color3.new(0, 0, 0), 0.7)),
 	})
 	grad.Rotation = 90
 	grad.Parent = art
+	local rays = Cartoon.Burst(art, Color3.new(1, 1, 1), 260, { ImageTransparency = 0.82 })
+	rays.SizeConstraint = Enum.SizeConstraint.RelativeXX
+	rays.Size = UDim2.fromScale(1.5, 1.5)
 	ShopKit.Preview(art, o.Model)
-	-- rarity tag
-	local tag = UIKit.Label({ Text = string.upper(o.Rarity or "Common"), FontFace = Theme.Mono, TextSize = 10, TextColor3 = Color3.fromRGB(20, 20, 18), TextXAlignment = Enum.TextXAlignment.Center, BackgroundTransparency = 0, BackgroundColor3 = rarityColor, Position = UDim2.fromOffset(6, 6), Size = UDim2.fromOffset(74, 16), ZIndex = 3, Parent = art })
-	UIKit.Corner(tag, 4)
+	-- rarity pill
+	local tag = UIKit.Label({
+		Text = string.upper(o.Rarity or "Common"),
+		FontFace = Theme.Display,
+		TextSize = 11,
+		TextColor3 = Color3.new(1, 1, 1),
+		TextStrokeColor3 = UIKit.INK,
+		TextStrokeTransparency = 0,
+		TextXAlignment = Enum.TextXAlignment.Center,
+		BackgroundTransparency = 0,
+		BackgroundColor3 = rarityColor:Lerp(Color3.new(0, 0, 0), 0.1),
+		Position = UDim2.fromOffset(6, 6),
+		Size = UDim2.fromOffset(0, 20),
+		AutomaticSize = Enum.AutomaticSize.X, -- long names (UNCOMMON, LEGENDARY) fit
+		ZIndex = 3,
+		Parent = art,
+	})
+	local tagPad = Instance.new("UIPadding")
+	tagPad.PaddingLeft = UDim.new(0, 8)
+	tagPad.PaddingRight = UDim.new(0, 8)
+	tagPad.Parent = tag
+	UIKit.Corner(tag, 10)
+	UIKit.Stroke(tag, UIKit.INK, 2, 0)
 	if o.Owned then
-		local owned = UIKit.Label({ Text = "✓ OWNED", FontFace = Theme.Mono, TextSize = 10, TextColor3 = Color3.fromRGB(150, 255, 170), TextXAlignment = Enum.TextXAlignment.Right, AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -8, 0, 6), Size = UDim2.fromOffset(80, 16), ZIndex = 3, Parent = art })
-		owned.TextStrokeTransparency = 0.4
+		local owned = Cartoon.Card(art, Cartoon.GREEN, {
+			AnchorPoint = Vector2.new(1, 0),
+			Position = UDim2.new(1, -6, 0, 5),
+			Size = UDim2.fromOffset(86, 24),
+			SliceScale = 0.18,
+			ZIndex = 3,
+		})
+		Cartoon.Icon(owned, "Check", 20, { AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0, 3, 0.5, 0), ZIndex = 4 })
+		Cartoon.Text(owned, "OWNED", 12, { Position = UDim2.fromOffset(24, 0), Size = UDim2.new(1, -28, 1, 0), ZIndex = 4 })
 	end
 	if lockedAt then
 		ShopKit.LockVeil(art, lockedAt, 4)
 	end
 
-	UIKit.Label({ Text = o.Title, TextSize = 16, FontFace = Theme.Display, TextColor3 = rarityColor:Lerp(Color3.new(1, 1, 1), 0.25), TextTruncate = Enum.TextTruncate.AtEnd, Position = UDim2.new(0, 10, 1, -88), Size = UDim2.new(1, -20, 0, 20), Parent = card })
+	local title = Cartoon.Text(card, o.Title, 16, {
+		TextColor3 = rarityColor:Lerp(Color3.new(1, 1, 1), 0.45),
+		TextTruncate = Enum.TextTruncate.AtEnd,
+		Position = UDim2.new(0, 10, 1, -92),
+		Size = UDim2.new(1, -20, 0, 20),
+	})
+	title.Name = "Title"
 	if o.Subtitle then
-		UIKit.Label({ Text = o.Subtitle, TextSize = 12, FontFace = Theme.MonoRegular, TextColor3 = Color3.fromRGB(200, 204, 192), TextWrapped = true, TextYAlignment = Enum.TextYAlignment.Top, Position = UDim2.new(0, 10, 1, -66), Size = UDim2.new(1, -20, 0, 30), Parent = card })
+		Cartoon.BodyText(card, o.Subtitle, 12, {
+			TextColor3 = Color3.fromRGB(240, 225, 205),
+			TextYAlignment = Enum.TextYAlignment.Top,
+			Position = UDim2.new(0, 10, 1, -71),
+			Size = UDim2.new(1, -20, 0, 30),
+		})
 	end
-	local button = Instance.new("TextButton")
-	button.Name = "Action"
-	button.Text = o.ButtonText or o.Price or "BUY"
-	button.FontFace = Theme.Display
-	button.TextSize = 15
-	button.TextColor3 = if o.ButtonEnabled == false then Theme.TextDim else Color3.fromRGB(24, 22, 16)
-	button.BackgroundColor3 = if o.ButtonEnabled == false then Color3.fromRGB(60, 62, 56) elseif o.Owned then Color3.fromRGB(90, 200, 120) else Theme.Accent
-	button.AutoButtonColor = o.ButtonEnabled ~= false
-	button.Position = UDim2.new(0, 8, 1, -34)
-	button.Size = UDim2.new(1, -16, 0, 28)
-	button.Parent = card
-	UIKit.Corner(button, 6)
-	if o.ButtonEnabled ~= false then
-		local bg = Instance.new("UIGradient")
-		bg.Color = ColorSequence.new(Color3.fromRGB(255, 255, 255), Color3.fromRGB(200, 190, 170))
-		bg.Rotation = 90
-		bg.Parent = button
-	end
-	if o.OnClick and o.ButtonEnabled ~= false then
+	local enabled = o.ButtonEnabled ~= false
+	local button = Cartoon.GlossButton({
+		Parent = card,
+		Name = "Action",
+		Text = o.ButtonText or o.Price or "BUY",
+		Color = if not enabled then OFF elseif o.Owned then Cartoon.BLUE else Cartoon.GREEN,
+		Position = UDim2.new(0, 8, 1, -40),
+		Size = UDim2.new(1, -16, 0, 34),
+		TextSize = 16,
+	})
+	if o.OnClick and enabled then
 		button.Activated:Connect(o.OnClick)
 	end
 	if o.OnSelect then
@@ -250,7 +286,8 @@ function ShopKit.Grid(parent: Instance, cell: Vector2): ScrollingFrame
 	local grid = Instance.new("ScrollingFrame")
 	grid.BackgroundTransparency = 1
 	grid.BorderSizePixel = 0
-	grid.ScrollBarThickness = 5
+	grid.ScrollBarThickness = 8
+	grid.ScrollBarImageColor3 = Color3.fromRGB(255, 205, 80) -- v141 a chunky gold scrollbar
 	grid.AutomaticCanvasSize = Enum.AutomaticSize.Y
 	grid.CanvasSize = UDim2.new()
 	grid.Parent = parent

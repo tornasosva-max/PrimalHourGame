@@ -13,7 +13,13 @@ local Controllers = UI.Parent.Controllers
 local ClientData = require(Controllers.ClientData)
 local UIKit = require(UI.UIKit)
 local DinoSketch = require(UI.DinoSketch)
+local Cartoon = require(UI.Cartoon)
 local Theme = UIKit.Theme
+local CLAY = Color3.fromRGB(86, 67, 57)
+local PICKED = Color3.fromRGB(205, 140, 50) -- the card you're reading
+local GOLD_TEXT = Color3.fromRGB(255, 214, 110)
+local DIM = Color3.fromRGB(215, 195, 175)
+local PAPER = Color3.fromRGB(240, 228, 198)
 
 local JournalApp = {}
 
@@ -52,6 +58,9 @@ end
 local function showDetail(species: string)
 	selected = species
 	detail:ClearAllChildren()
+	for sp, c in cards do
+		(c :: any).ImageColor3 = if sp == species then PICKED else CLAY
+	end
 	local def = DinosConfig.List[species]
 	local e = entry(species)
 	local known = discovered(e)
@@ -63,40 +72,42 @@ local function showDetail(species: string)
 	layout.Parent = detail
 
 	local art = Instance.new("Frame")
-	art.BackgroundColor3 = Color3.fromRGB(226, 214, 186)
+	art.BackgroundColor3 = PAPER
 	art.Size = UDim2.new(1, 0, 0, 150)
 	art.LayoutOrder = 0
 	art.Parent = detail
-	UIKit.Corner(art, 6)
+	UIKit.Corner(art, 10)
+	UIKit.Stroke(art, UIKit.INK, 2.5, 0)
 	DinoSketch.Draw(art, species, not known)
 
 	local order = 0
 	local function line(text: string, color: Color3?, size: number?, font: Font?)
 		order += 1
-		return UIKit.Label({ Text = text, TextSize = size or 13, FontFace = font or Theme.MonoRegular, TextColor3 = color or Theme.Text, TextWrapped = true, TextYAlignment = Enum.TextYAlignment.Top, LayoutOrder = order, Size = UDim2.new(1, 0, 0, (size or 13) + 2), AutomaticSize = Enum.AutomaticSize.Y, Parent = detail })
+		local s = size or 14
+		return UIKit.Label({ Text = text, TextSize = s, FontFace = font or Theme.MonoRegular, TextColor3 = color or Cartoon.CREAM, TextStrokeColor3 = UIKit.INK, TextStrokeTransparency = if s >= 15 then 0 else 1, TextWrapped = true, TextYAlignment = Enum.TextYAlignment.Top, LayoutOrder = order, Size = UDim2.new(1, 0, 0, s + 2), AutomaticSize = Enum.AutomaticSize.Y, Parent = detail })
 	end
 	if not known then
-		line("UNIDENTIFIED", Theme.TextDim, 22, Theme.Display)
-		line(if e and e.Seen then "Sighted. Scan, photograph [P], tranq or kill one to log it." else "Not yet observed.", Theme.TextDim)
+		line("UNIDENTIFIED", DIM, 24, Theme.Title)
+		line(if e and e.Seen then "Sighted. Scan, photograph [P], tranq or kill one to log it." else "Not yet observed.", DIM)
 		return
 	end
-	line(string.upper(def.DisplayName), danger.Color, 22, Theme.Display)
-	line(`{string.upper(def.Danger)}  ·  {def.Diet}`, danger.Color, 13, Theme.Mono)
-	line(def.Description or "", Theme.Text)
+	line(string.upper(def.DisplayName), danger.Color:Lerp(Color3.new(1, 1, 1), 0.2), 24, Theme.Title)
+	line(`{string.upper(def.Danger)}  ·  {def.Diet}`, danger.Color:Lerp(Color3.new(1, 1, 1), 0.3), 13, Theme.Display)
+	line(def.Description or "", Cartoon.CREAM)
 	local biomeNames = {}
 	for _, b in def.Biomes or {} do
 		table.insert(biomeNames, Biomes[b] and Biomes[b].DisplayName or b)
 	end
-	line("ACTIVE: " .. table.concat(def.Times, ", "), Theme.TextDim)
-	line("RANGE: " .. table.concat(biomeNames, ", "), Theme.TextDim)
-	line("WEAK POINTS: " .. weakPointsText(def), Theme.Accent)
-	line(`PAYOUT: {def.Payout} CR (night x1.75, capture x{DinosConfig.CaptureMultiplier})`, Theme.TextDim)
+	line("ACTIVE: " .. table.concat(def.Times, ", "), DIM)
+	line("RANGE: " .. table.concat(biomeNames, ", "), DIM)
+	line("WEAK POINTS: " .. weakPointsText(def), GOLD_TEXT)
+	line(`PAYOUT: {def.Payout} CR (night x1.75, capture x{DinosConfig.CaptureMultiplier})`, DIM)
 	line(" ", nil, 6)
-	line("RESEARCH", Theme.Accent, 13, Theme.Mono)
+	line("RESEARCH", GOLD_TEXT, 17, Theme.Title)
 	for _, m in DinosConfig.Milestones do
 		local have = (e[m.Stat] or 0)
 		local done = e.Milestones and e.Milestones[m.Id]
-		line(`{if done then "■" else "X"} {m.Stat} {math.min(have, m.Need)}/{m.Need}   +{m.Shards} Fossil Shards`, if done then Color3.fromRGB(110, 220, 140) else Theme.Text)
+		line(`{if done then "★" else "☆"} {m.Stat} {math.min(have, m.Need)}/{m.Need}   +{m.Shards} Fossil Shards`, if done then Color3.fromRGB(130, 235, 150) else Cartoon.CREAM)
 	end
 end
 
@@ -107,12 +118,16 @@ local function refreshCards()
 		local def = DinosConfig.List[species]
 		local label = card:FindFirstChild("Name") :: TextLabel
 		label.Text = if known then string.upper(def.DisplayName) else "UNIDENTIFIED"
-		label.TextColor3 = if known then DinosConfig.DangerClasses[def.Danger].Color else Theme.TextDim
+		label.TextColor3 = if known then DinosConfig.DangerClasses[def.Danger].Color:Lerp(Color3.new(1, 1, 1), 0.3) else DIM
 		local art = card:FindFirstChild("Art") :: Frame
 		local wasKnown = card:GetAttribute("Known")
 		if wasKnown ~= known then
 			card:SetAttribute("Known", known)
-			art:ClearAllChildren()
+			for _, c in art:GetChildren() do
+				if not c:IsA("UICorner") and not c:IsA("UIStroke") then
+					c:Destroy()
+				end
+			end
 			DinoSketch.Draw(art, species, not known)
 		end
 	end
@@ -122,46 +137,53 @@ local function refreshCards()
 end
 
 function JournalApp.Build(container: Frame)
-	UIKit.Label({ Text = "DINO JOURNAL", FontFace = Theme.Display, TextSize = 20, TextColor3 = Theme.Accent, Position = UDim2.fromOffset(14, 8), Size = UDim2.new(0.6, 0, 0, 24), Parent = container })
-	local countLabel = UIKit.Label({ Text = "", TextSize = 13, TextColor3 = Theme.TextDim, TextXAlignment = Enum.TextXAlignment.Right, Position = UDim2.new(0.6, 0, 0, 12), Size = UDim2.new(0.4, -14, 0, 18), Parent = container })
+	UIKit.Label({ Text = "DINO JOURNAL", FontFace = Theme.Title, TextSize = 24, TextColor3 = Color3.fromRGB(255, 214, 110), TextStrokeColor3 = UIKit.INK, TextStrokeTransparency = 0, Position = UDim2.fromOffset(14, 6), Size = UDim2.new(0.6, 0, 0, 24), Parent = container })
+	local countLabel = Cartoon.Text(container, "", 14, { TextColor3 = Color3.fromRGB(235, 220, 200), TextXAlignment = Enum.TextXAlignment.Right, Position = UDim2.new(0.6, 0, 0, 12), Size = UDim2.new(0.4, -14, 0, 18) })
 
 	grid = Instance.new("ScrollingFrame")
 	grid.BackgroundTransparency = 1
 	grid.BorderSizePixel = 0
 	grid.Position = UDim2.fromOffset(10, 40)
 	grid.Size = UDim2.new(0.58, -10, 1, -50)
-	grid.ScrollBarThickness = 5
+	grid.ScrollBarThickness = 6
+	grid.ScrollBarImageColor3 = Color3.fromRGB(255, 205, 80)
 	grid.AutomaticCanvasSize = Enum.AutomaticSize.Y
 	grid.CanvasSize = UDim2.new()
 	grid.Parent = container
 	local layout = Instance.new("UIGridLayout")
-	layout.CellSize = UDim2.fromOffset(150, 120)
+	layout.CellSize = UDim2.fromOffset(150, 124)
 	layout.CellPadding = UDim2.fromOffset(8, 8)
 	layout.SortOrder = Enum.SortOrder.LayoutOrder
 	layout.Parent = grid
 
-	detail = Instance.new("Frame")
+	-- v141: the page you're reading sits on a glossy clay card
+	local detailCard = Cartoon.Card(container, CLAY, { Name = "DetailCard", Position = UDim2.new(0.58, 6, 0, 40), Size = UDim2.new(0.42, -18, 1, -50), SliceScale = 0.35 })
+	detail = Instance.new("ScrollingFrame")
 	detail.BackgroundTransparency = 1
-	detail.Position = UDim2.new(0.58, 14, 0, 40)
-	detail.Size = UDim2.new(0.42, -28, 1, -50)
-	detail.Parent = container
+	detail.BorderSizePixel = 0
+	detail.ScrollBarThickness = 4
+	detail.ScrollBarImageColor3 = Color3.fromRGB(255, 205, 80)
+	detail.AutomaticCanvasSize = Enum.AutomaticSize.Y
+	detail.CanvasSize = UDim2.new()
+	detail.Position = UDim2.fromOffset(12, 12)
+	detail.Size = UDim2.new(1, -24, 1, -24)
+	detail.Parent = detailCard
 
 	for i, species in ORDER do
-		local card = Instance.new("TextButton")
-		card.Text = ""
-		card.LayoutOrder = i
-		card.BackgroundColor3 = Theme.PanelLight
-		card.AutoButtonColor = true
-		card.Parent = grid
-		UIKit.Corner(card, 8)
+		local card = Cartoon.Card(grid, CLAY, { Name = species, LayoutOrder = i, SliceScale = 0.26 }, true) :: any
+		Cartoon.Bouncy(card, 1.05, 0.95)
 		local art = Instance.new("Frame")
 		art.Name = "Art"
-		art.BackgroundColor3 = Color3.fromRGB(226, 214, 186)
-		art.Position = UDim2.fromOffset(6, 6)
-		art.Size = UDim2.new(1, -12, 0, 84)
+		art.BackgroundColor3 = PAPER
+		art.Position = UDim2.fromOffset(7, 7)
+		art.Size = UDim2.new(1, -14, 0, 84)
 		art.Parent = card
-		UIKit.Corner(art, 6)
-		UIKit.Label({ Name = "Name", Text = "", TextSize = 11, TextXAlignment = Enum.TextXAlignment.Center, Position = UDim2.fromOffset(4, 94), Size = UDim2.new(1, -8, 0, 20), TextScaled = true, Parent = card })
+		UIKit.Corner(art, 8)
+		UIKit.Stroke(art, UIKit.INK, 2, 0)
+		local nameLabel = Cartoon.Text(card, "", 12, { Name = "Name", TextXAlignment = Enum.TextXAlignment.Center, Position = UDim2.fromOffset(6, 96), Size = UDim2.new(1, -12, 0, 18), TextScaled = true })
+		local cap = Instance.new("UITextSizeConstraint")
+		cap.MaxTextSize = 13
+		cap.Parent = nameLabel
 		card.Activated:Connect(function()
 			showDetail(species)
 		end)

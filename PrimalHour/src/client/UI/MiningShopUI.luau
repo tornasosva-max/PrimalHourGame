@@ -98,15 +98,25 @@ local function row(order: number, height: number, color: Color3): Frame
 	r.LayoutOrder = order
 	r.Size = UDim2.new(1, -16, 0, height)
 	r.Parent = body
-	Cartoon.Slab(r, color, 0.35)
+	-- v141: glossy cards
+	Cartoon.Card(r, color, { Name = "Slab", Size = UDim2.fromScale(1, 1), SliceScale = 0.3 })
 	return r
 end
 
 local function actionButton(parent: Instance, text: string, color: Color3, enabled: boolean, onClick: (() -> ())?)
-	local b = Cartoon.Button({ Parent = parent, Text = text, Color = if enabled then color else GREY, Size = UDim2.fromOffset(160, 40), TextSize = 14, Bright = enabled })
-	b.AnchorPoint = Vector2.new(1, 0.5)
-	b.Position = UDim2.new(1, -12, 0.5, 0)
-	b.ZIndex = 4
+	-- (EQUIPPED / OWNED / MAX are good news, so they stay green even though there's nothing to press)
+	local status = text == "EQUIPPED" or text == "OWNED" or text == "MAX"
+	local b = Cartoon.GlossButton({
+		Parent = parent,
+		Name = "Action",
+		Text = text,
+		Color = if enabled or status then color else GREY,
+		AnchorPoint = Vector2.new(1, 0.5),
+		Position = UDim2.new(1, -12, 0.5, 0),
+		Size = UDim2.fromOffset(160, 42),
+		TextSize = 15,
+		ZIndex = 4,
+	})
 	if enabled and onClick then
 		b.Activated:Connect(function()
 			if busy then
@@ -498,14 +508,14 @@ local function build()
 	inner.ZIndex = 2
 	inner.Parent = panel
 	UIKit.Corner(inner, 12)
-	UIKit.Stroke(inner, Cartoon.INK, 2, 0.2)
+	UIKit.Stroke(inner, Cartoon.INK, 2.5, 0)
 
 	local medal = Cartoon.ItemMedal(panel, 84, Color3.fromRGB(200, 150, 255), "IronPick")
 	medal.Position = UDim2.fromOffset(-14, -22)
 	medal.ZIndex = 6
 	medal:FindFirstChild("Icon").ZIndex = 7
-	txt(panel, "PICKAXE STAND", 30, { Position = UDim2.fromOffset(80, 10), Size = UDim2.new(1, -300, 0, 36), ZIndex = 3 })
-	small(panel, "Better picks, crystal weapons, ore kits and an ore buyer.", 13, { Position = UDim2.fromOffset(82, 44), Size = UDim2.new(1, -300, 0, 18), ZIndex = 3, TextColor3 = Color3.fromRGB(230, 215, 250) })
+	Cartoon.TitleText(panel, "PICKAXE STAND", 32, { Position = UDim2.fromOffset(80, 8), Size = UDim2.new(1, -300, 0, 38), ZIndex = 3 })
+	Cartoon.BodyText(panel, "Better picks, crystal weapons, ore kits and an ore buyer.", 14, { Position = UDim2.fromOffset(82, 42), Size = UDim2.new(1, -300, 0, 18), ZIndex = 3, TextWrapped = false, TextColor3 = Color3.fromRGB(235, 222, 252), TextStrokeColor3 = Cartoon.INK, TextStrokeTransparency = 0.5 })
 
 	local coin = Instance.new("Frame")
 	coin.BackgroundTransparency = 1
@@ -514,14 +524,20 @@ local function build()
 	coin.Size = UDim2.fromOffset(150, 38)
 	coin.ZIndex = 3
 	coin.Parent = panel
-	Cartoon.Slab(coin, Color3.fromRGB(215, 160, 35), 0.3).ZIndex = 3
+	Cartoon.Card(coin, Color3.fromRGB(215, 160, 35), { Name = "Slab", Size = UDim2.fromScale(1, 1), SliceScale = 0.26, ZIndex = 3 })
 	Cartoon.Icon(coin, "Coin", 32, { Position = UDim2.fromOffset(4, 3), ZIndex = 4 })
 	creditsText = txt(coin, "0 CR", 16, { Position = UDim2.fromOffset(40, 0), Size = UDim2.new(1, -46, 1, 0), ZIndex = 4 })
 
-	local x = Cartoon.Button({ Parent = panel, Text = "X", Color = Color3.fromRGB(210, 60, 50), Size = UDim2.fromOffset(44, 40), TextSize = 18, Bright = true })
-	x.AnchorPoint = Vector2.new(1, 0)
-	x.Position = UDim2.new(1, -12, 0, 12)
-	x.ZIndex = 5
+	local x = Cartoon.Card(panel, Cartoon.RED, {
+		Name = "Close",
+		AnchorPoint = Vector2.new(1, 0),
+		Position = UDim2.new(1, -12, 0, 12),
+		Size = UDim2.fromOffset(46, 42),
+		SliceScale = 0.3,
+		ZIndex = 5,
+	}, true) :: any
+	Cartoon.Icon(x, "Close", 30, { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.48), ZIndex = 6 })
+	Cartoon.Bouncy(x, 1.1)
 	x.Activated:Connect(close)
 
 	local _, sel = Cartoon.TabRow(panel, {

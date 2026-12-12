@@ -18,17 +18,22 @@ local Game = {
 		FossilShards = { Short = "FS", Color = Color3.fromRGB(190, 205, 220) },
 	},
 
-	-- Shared UI palette for the "Chronos wrist-tablet" look.
+	-- Shared UI palette. v141: the cartoon look everywhere: warm dark clay panels, a rounded friendly
+	-- body font (Fredoka One) and a chunky title font (Luckiest Guy). The old names Mono and MonoRegular
+	-- stay so every screen keeps working; they are no longer monospace.
 	Theme = {
-		Panel = Color3.fromRGB(34, 38, 30), -- dark olive / charcoal
-		PanelLight = Color3.fromRGB(52, 58, 45),
-		Accent = Color3.fromRGB(255, 122, 26), -- safety orange
-		Text = Color3.fromRGB(232, 234, 220),
-		TextDim = Color3.fromRGB(150, 156, 138),
-		Danger = Color3.fromRGB(220, 40, 50),
-		Mono = Font.new("rbxasset://fonts/families/RobotoMono.json", Enum.FontWeight.Bold),
-		MonoRegular = Font.new("rbxasset://fonts/families/RobotoMono.json", Enum.FontWeight.Regular),
+		Panel = Color3.fromRGB(48, 37, 32), -- warm dark clay
+		PanelLight = Color3.fromRGB(76, 61, 52),
+		Accent = Color3.fromRGB(255, 140, 30), -- bright orange
+		Text = Color3.fromRGB(255, 248, 232),
+		TextDim = Color3.fromRGB(216, 198, 172),
+		Danger = Color3.fromRGB(235, 55, 60),
+		Ink = Color3.fromRGB(34, 22, 16),
+		Mono = Font.new("rbxasset://fonts/families/FredokaOne.json"),
+		MonoRegular = Font.new("rbxasset://fonts/families/FredokaOne.json"),
+		Body = Font.new("rbxasset://fonts/families/FredokaOne.json"),
 		Display = Font.new("rbxasset://fonts/families/GothamSSm.json", Enum.FontWeight.Heavy),
+		Title = Font.new("rbxasset://fonts/families/LuckiestGuy.json"),
 	},
 
 	Movement = {

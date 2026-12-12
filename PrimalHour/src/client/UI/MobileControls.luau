@@ -48,7 +48,9 @@ local C = {
 	Menu = Color3.fromRGB(255, 150, 40),
 	Map = Color3.fromRGB(120, 220, 200),
 	Photo = Color3.fromRGB(150, 220, 255),
+	Store = Color3.fromRGB(255, 192, 40),
 }
+local INK = Color3.fromRGB(34, 22, 16) -- v141: every button gets the cartoon ink outline
 
 -- id -> { Label, Color, Kind = "Round" | "Pill" }
 local DEFS = {
@@ -75,6 +77,7 @@ local DEFS = {
 	Menu = { Label = "MENU", Color = C.Menu, Kind = "Pill" },
 	Map = { Label = "MAP", Color = C.Map, Kind = "Pill" },
 	Photo = { Label = "PHOTO", Color = C.Photo, Kind = "Pill" },
+	Store = { Label = "STORE", Color = C.Store, Kind = "Pill" }, -- v141: the Robux store, first in the strip
 }
 
 -- Layouts: offsets from the JUMP button's centre (bottom-right), in phone pixels ----------------------------
@@ -127,7 +130,7 @@ local LAYOUTS = {
 	},
 }
 
-local PILLS = { "Menu", "Map", "Photo" }
+local PILLS = { "Store", "Menu", "Map", "Photo" } -- laid out from the right edge inwards
 
 -- Actions ------------------------------------------------------------------------------------------------
 
@@ -155,6 +158,7 @@ local DinoMode = lazy("DinoModeController")
 local Movement = lazy("MovementController")
 local Camera = lazy("CameraController")
 local Tablet = lazy("Tablet")
+local HUDModule = lazy("HUD")
 
 local jumpHeld = false
 local jumpPulse = false
@@ -243,6 +247,7 @@ local ACTIONS = {
 	Menu = { down = function(input) callAction("PH_Tablet", Enum.UserInputState.Begin, input) end },
 	Map = { down = function() Tablet().Toggle("Map") end },
 	Photo = { down = function(input) callAction("PH_Photo", Enum.UserInputState.Begin, input) end },
+	Store = { down = function() HUDModule().OpenStore() end },
 }
 
 -- Building -------------------------------------------------------------------------------------------------
@@ -270,11 +275,13 @@ local function makeButton(id: string)
 		c.CornerRadius = radius
 		c.Parent = f
 	end
+	-- v141 cartoon look: a solid dark-tinted body, the button's colour painted over it (glossy top),
+	-- a white gloss highlight, a thick ink outline and ink-outlined white text
 	local body = Instance.new("Frame")
 	body.Name = "Body"
 	body.Size = UDim2.fromScale(1, 1)
-	body.BackgroundColor3 = Color3.fromRGB(16, 18, 15)
-	body.BackgroundTransparency = 0.22
+	body.BackgroundColor3 = def.Color:Lerp(Color3.new(0, 0, 0), 0.55)
+	body.BackgroundTransparency = 0.12
 	body.BorderSizePixel = 0
 	body.Parent = holder
 	rounded(body)
@@ -283,15 +290,26 @@ local function makeButton(id: string)
 	wash.Name = "Wash"
 	wash.Size = UDim2.fromScale(1, 1)
 	wash.BackgroundColor3 = def.Color
-	wash.BackgroundTransparency = 0.72
+	wash.BackgroundTransparency = 0.4
 	wash.BorderSizePixel = 0
 	wash.ZIndex = 2
 	wash.Parent = holder
 	rounded(wash)
 	local grad = Instance.new("UIGradient")
 	grad.Rotation = 90
-	grad.Transparency = NumberSequence.new(0, 0.6)
+	grad.Transparency = NumberSequence.new(0, 0.45)
 	grad.Parent = wash
+	local gloss = Instance.new("Frame")
+	gloss.Name = "Gloss"
+	gloss.AnchorPoint = Vector2.new(0.5, 0)
+	gloss.Position = UDim2.fromScale(0.5, 0.07)
+	gloss.Size = UDim2.fromScale(if pill then 0.86 else 0.7, 0.36)
+	gloss.BackgroundColor3 = Color3.new(1, 1, 1)
+	gloss.BackgroundTransparency = 0.8
+	gloss.BorderSizePixel = 0
+	gloss.ZIndex = 2
+	gloss.Parent = holder
+	rounded(gloss)
 	-- cooldown: a dark sheet over the top part that shrinks downwards as the move recharges
 	-- (a gradient with a hard edge, so it stays inside the round shape)
 	local cd = Instance.new("Frame")
@@ -309,9 +327,9 @@ local function makeButton(id: string)
 	cdGrad.Parent = cd
 
 	local ring = Instance.new("UIStroke")
-	ring.Color = def.Color
-	ring.Thickness = if pill then 2 else 3
-	ring.Transparency = 0.05
+	ring.Color = INK
+	ring.Thickness = if pill then 2.5 else 3
+	ring.Transparency = 0
 	ring.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
 	ring.Parent = holder
 	rounded(holder)
@@ -326,7 +344,8 @@ local function makeButton(id: string)
 	label.FontFace = Theme.Display
 	label.TextScaled = true
 	label.TextColor3 = Color3.new(1, 1, 1)
-	label.TextStrokeTransparency = 0.45
+	label.TextStrokeColor3 = INK
+	label.TextStrokeTransparency = 0
 	label.Text = def.Label
 	label.ZIndex = 4
 	label.Parent = holder
@@ -344,8 +363,9 @@ local function makeButton(id: string)
 	sub.Size = UDim2.fromScale(0.8, 0.2)
 	sub.FontFace = Theme.Mono
 	sub.TextScaled = true
-	sub.TextColor3 = def.Color:Lerp(Color3.new(1, 1, 1), 0.45)
-	sub.TextStrokeTransparency = 0.6
+	sub.TextColor3 = def.Color:Lerp(Color3.new(1, 1, 1), 0.6)
+	sub.TextStrokeColor3 = INK
+	sub.TextStrokeTransparency = 0.2
 	sub.Text = ""
 	sub.ZIndex = 4
 	sub.Visible = not pill
@@ -403,7 +423,7 @@ local function release(b, input: InputObject?)
 	end
 	b.Input = nil
 	TweenService:Create(b.Scale, TweenInfo.new(0.1), { Scale = 1 }):Play()
-	b.Ring.Thickness = if DEFS[b.Id].Kind == "Pill" then 2 else 3
+	b.Ring.Thickness = if DEFS[b.Id].Kind == "Pill" then 2.5 else 3
 	local action = ACTIONS[b.Id]
 	if action and action.up then
 		action.up(input or held)
@@ -515,7 +535,7 @@ local function refresh(b, ctx: string): boolean
 			b.Wash.BackgroundColor3 = gold
 			b.Holder.Rotation = math.sin(os.clock() * 12) * 4 * p
 		else
-			b.Ring.Color = b.Color
+			b.Ring.Color = INK
 			b.Ring.Thickness = 3
 			b.Wash.BackgroundColor3 = b.Color
 			b.Holder.Rotation = 0
@@ -552,8 +572,7 @@ local function refresh(b, ctx: string): boolean
 		local good = not (c and c:GetAttribute("DinoSide") == "Bad")
 		label = if good then "GO ROGUE" else "GO GUARD"
 		sub = if good then "GUARDIAN" else "ROGUE"
-		b.Ring.Color = if good then Color3.fromRGB(110, 195, 255) else Color3.fromRGB(255, 70, 70)
-		b.Wash.BackgroundColor3 = b.Ring.Color
+		b.Wash.BackgroundColor3 = if good then Color3.fromRGB(110, 195, 255) else Color3.fromRGB(255, 70, 70)
 	elseif id == "Evolve" then
 		local pts = player:GetAttribute("DinoPoints") or 0
 		lit = pts > 0
@@ -594,7 +613,7 @@ local function refresh(b, ctx: string): boolean
 	end
 	if lit ~= b.Lit then
 		b.Lit = lit
-		b.Wash.BackgroundTransparency = if lit then 0.25 else 0.72
+		b.Wash.BackgroundTransparency = if lit then 0.02 else 0.4
 	end
 	if dim ~= b.Dim then
 		b.Dim = dim
@@ -625,6 +644,7 @@ end
 
 local shown: { [string]: boolean } = {}
 local jumpCtx = "Off"
+local storeWiggle = 0
 
 local function step()
 	local ctx = context()
@@ -653,7 +673,8 @@ local function step()
 			end
 		end
 	end
-	-- top-right pills (not while downed: nothing to open)
+	-- top-right pills (not while downed: nothing to open). v141: STORE is first, wider and gold,
+	-- and gives a little wiggle every few seconds so it's easy to spot.
 	if ctx ~= "Hidden" and ctx ~= "Downed" then
 		local x = size.X - 8
 		local h = math.floor(30 * math.min(s, 1.25))
@@ -662,9 +683,16 @@ local function step()
 			local b = buttons[id]
 			if refresh(b, ctx) then
 				want[id] = true
-				b.Holder.Size = UDim2.fromOffset(w, h)
-				b.Holder.Position = UDim2.fromOffset(x - w / 2, 6 + h / 2)
-				x -= w + 6
+				local bw = if id == "Store" then math.floor(w * 1.3) else w
+				local bh = if id == "Store" then math.floor(h * 1.15) else h
+				b.Holder.Size = UDim2.fromOffset(bw, bh)
+				b.Holder.Position = UDim2.fromOffset(x - bw / 2, 6 + bh / 2)
+				x -= bw + 6
+				if id == "Store" and os.clock() - storeWiggle > 7 then
+					storeWiggle = os.clock()
+					b.Holder.Rotation = -8
+					TweenService:Create(b.Holder, TweenInfo.new(0.7, Enum.EasingStyle.Elastic), { Rotation = 0 }):Play()
+				end
 			end
 		end
 	end

@@ -45,14 +45,15 @@ local LEATHER = Color3.fromRGB(125, 85, 50)
 local GREEN = Color3.fromRGB(70, 175, 75)
 local BLUE = Color3.fromRGB(60, 140, 230)
 local GOLD = Color3.fromRGB(230, 170, 40)
-local GREY = Color3.fromRGB(110, 110, 105)
+local GREY = Color3.fromRGB(128, 114, 106)
+local CLAY = Color3.fromRGB(86, 67, 57) -- v141 card colour
 local RARITY_RANK = { Junk = 0, Common = 1, Uncommon = 2, Rare = 3, Epic = 4, Legendary = 5, Mythic = 6, Rebirth = 7 }
 
 local W, H = 760, 430
 local gui: ScreenGui
 local panel: Frame
 local grid: ScrollingFrame
-local detail: Frame
+local detail: GuiObject
 local selectTab: (string) -> ()
 local tab = "Guns"
 local selected: string? = nil
@@ -246,7 +247,7 @@ local function drawDetail(e)
 	pic.Size = UDim2.new(1, 0, 0, 120)
 	pic.Parent = detail
 	render(pic, e.Id, 110, color)
-	txt(detail, e.Name, 20, { Position = UDim2.fromOffset(12, 132), Size = UDim2.new(1, -24, 0, 26), ZIndex = 3, TextXAlignment = Enum.TextXAlignment.Center, TextColor3 = Cartoon.Lighten(color, 0.45) })
+	Cartoon.TitleText(detail, string.upper(e.Name), 21, { TextXAlignment = Enum.TextXAlignment.Center, Position = UDim2.fromOffset(12, 132), Size = UDim2.new(1, -24, 0, 26), ZIndex = 3, TextColor3 = Cartoon.Lighten(color, 0.45) })
 	small(detail, if e.Count then `{e.Rarity}  ·  you have {e.Count}` else e.Rarity, 13, { Position = UDim2.fromOffset(12, 160), Size = UDim2.new(1, -24, 0, 18), ZIndex = 3, TextXAlignment = Enum.TextXAlignment.Center, TextColor3 = color })
 	small(detail, e.Desc or "", 12, { Position = UDim2.fromOffset(14, 182), Size = UDim2.new(1, -28, 0, 44), ZIndex = 3, TextXAlignment = Enum.TextXAlignment.Center, TextYAlignment = Enum.TextYAlignment.Top })
 
@@ -266,11 +267,16 @@ local function drawDetail(e)
 		small(detail, status, 13, { AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -64), Size = UDim2.new(1, -24, 0, 18), ZIndex = 3,
 			TextXAlignment = Enum.TextXAlignment.Center, TextColor3 = if slot then Color3.fromRGB(150, 235, 140) else Color3.fromRGB(255, 210, 140) })
 		if slot and e.Kind == "Gun" then
-			local off = Cartoon.Button({ Parent = detail, Text = "X", Color = Color3.fromRGB(190, 70, 60), Size = UDim2.fromOffset(34, 30), TextSize = 13, Bright = true })
-			off.Name = "TakeOff"
-			off.AnchorPoint = Vector2.new(1, 0)
-			off.Position = UDim2.new(1, -8, 0, 8)
-			off.ZIndex = 5
+			local off = Cartoon.Card(detail, Cartoon.RED, {
+				Name = "TakeOff",
+				AnchorPoint = Vector2.new(1, 0),
+				Position = UDim2.new(1, -8, 0, 8),
+				Size = UDim2.fromOffset(34, 32),
+				SliceScale = 0.22,
+				ZIndex = 5,
+			}, true) :: any
+			Cartoon.Icon(off, "Close", 22, { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.48), ZIndex = 6 })
+			Cartoon.Bouncy(off, 1.1)
 			local tip = small(detail, "take off bar", 10, { AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -4, 0, 40), Size = UDim2.fromOffset(70, 12), ZIndex = 5, TextXAlignment = Enum.TextXAlignment.Right })
 			tip.TextColor3 = Color3.fromRGB(230, 170, 160)
 			off.Activated:Connect(function()
@@ -296,10 +302,20 @@ local function drawDetail(e)
 	else
 		text, col, enabled = "USED FOR CRAFTING", GREY, false
 	end
-	local b = Cartoon.Button({ Parent = detail, Text = text, Color = if enabled then col else GREY, Size = UDim2.new(1, -28, 0, 46), TextSize = 16, Bright = enabled })
-	b.AnchorPoint = Vector2.new(0.5, 1)
-	b.Position = UDim2.new(0.5, 0, 1, -12)
-	b.ZIndex = 4
+	local b = Cartoon.GlossButton({
+		Parent = detail,
+		Name = "Action",
+		Text = text,
+		Color = if enabled then col else GREY,
+		AnchorPoint = Vector2.new(0.5, 1),
+		Position = UDim2.new(0.5, 0, 1, -12),
+		Size = UDim2.new(1, -28, 0, 46),
+		TextSize = 17,
+		ZIndex = 4,
+	})
+	if enabled and e.Kind == "Fish" then
+		Cartoon.Shine(b, 3.5, 14)
+	end
 	if enabled then
 		b.Activated:Connect(function()
 			if busy then
@@ -341,13 +357,22 @@ redraw = function()
 		tile.BackgroundTransparency = 1
 		tile.LayoutOrder = i
 		tile.Parent = grid
-		local slab = Cartoon.Slab(tile, if e.Id == selected then Cartoon.Lighten(color, 0.2) else LEATHER:Lerp(color, 0.3), 0.3)
-		slab.ZIndex = 2
+		-- v141: glossy cards (the picked one is bright with a gold ring)
+		local slab = Cartoon.Card(tile, if e.Id == selected then Cartoon.Lighten(color, 0.12) else CLAY:Lerp(color, 0.35), {
+			Name = "Slab",
+			Size = UDim2.fromScale(1, 1),
+			SliceScale = 0.3,
+			ZIndex = 2,
+		})
 		if e.Id == selected then
-			local st = Instance.new("UIStroke")
-			st.Color = Color3.fromRGB(255, 220, 90)
-			st.Thickness = 3
-			st.Parent = slab
+			local ring = Instance.new("Frame")
+			ring.Name = "Ring"
+			ring.BackgroundTransparency = 1
+			ring.Size = UDim2.fromScale(1, 1)
+			ring.ZIndex = 2
+			ring.Parent = slab
+			UIKit.Corner(ring, 14)
+			UIKit.Stroke(ring, Color3.fromRGB(255, 215, 70), 3.5, 0)
 		end
 		render(tile, e.Id, 64, color)
 		txt(tile, e.Name, 12, { Position = UDim2.new(0, 4, 1, -24), Size = UDim2.new(1, -8, 0, 18), ZIndex = 5, TextXAlignment = Enum.TextXAlignment.Center, TextScaled = true })
@@ -450,26 +475,25 @@ local function build()
 	workspace.CurrentCamera:GetPropertyChangedSignal("ViewportSize"):Connect(fit)
 
 	Cartoon.Slab(panel, LEATHER, 0.6)
+	-- v141: the dark well of the new windows + a glossy clay card for the details
 	local inner = Instance.new("Frame")
-	inner.BackgroundColor3 = Color3.fromRGB(42, 32, 24)
-	inner.BackgroundTransparency = 0.15
+	inner.BackgroundColor3 = Cartoon.WELL
+	inner.BackgroundTransparency = 0.04
 	inner.Position = UDim2.fromOffset(16, 104)
 	inner.Size = UDim2.new(1, -32 - 250, 1, -120)
 	inner.ZIndex = 2
 	inner.Parent = panel
-	UIKit.Corner(inner, 12)
-	UIKit.Stroke(inner, Cartoon.INK, 2, 0.2)
+	UIKit.Corner(inner, 14)
+	UIKit.Stroke(inner, Cartoon.INK, 2.5, 0)
 
-	detail = Instance.new("Frame")
-	detail.BackgroundColor3 = Color3.fromRGB(52, 40, 30)
-	detail.BackgroundTransparency = 0.1
-	detail.AnchorPoint = Vector2.new(1, 0)
-	detail.Position = UDim2.new(1, -16, 0, 104)
-	detail.Size = UDim2.new(0, 240, 1, -120)
-	detail.ZIndex = 2
-	detail.Parent = panel
-	UIKit.Corner(detail, 12)
-	UIKit.Stroke(detail, Cartoon.INK, 2, 0.2)
+	detail = Cartoon.Card(panel, CLAY, {
+		Name = "Detail",
+		AnchorPoint = Vector2.new(1, 0),
+		Position = UDim2.new(1, -16, 0, 104),
+		Size = UDim2.new(0, 240, 1, -120),
+		SliceScale = 0.35,
+		ZIndex = 2,
+	})
 
 	-- header: backpack medal, title, close
 	local medal = Instance.new("ImageLabel")
@@ -488,13 +512,19 @@ local function build()
 	bag.ZIndex = 7
 	Icons.UIImage(bag, "Backpacks")
 	bag.Parent = medal
-	txt(panel, "BACKPACK", 30, { Position = UDim2.fromOffset(80, 10), Size = UDim2.new(1, -200, 0, 36), ZIndex = 3 })
-	small(panel, "Everything you carry. Equip gear, show off your fish!", 13, { Position = UDim2.fromOffset(82, 44), Size = UDim2.new(1, -200, 0, 18), ZIndex = 3, TextColor3 = Color3.fromRGB(245, 225, 195) })
+	Cartoon.TitleText(panel, "BACKPACK", 32, { Position = UDim2.fromOffset(80, 8), Size = UDim2.new(1, -200, 0, 38), ZIndex = 3 })
+	Cartoon.BodyText(panel, "Everything you carry. Equip gear, show off your fish!", 14, { Position = UDim2.fromOffset(82, 42), Size = UDim2.new(1, -200, 0, 18), ZIndex = 3, TextWrapped = false, TextColor3 = Color3.fromRGB(255, 232, 200), TextStrokeColor3 = Cartoon.INK, TextStrokeTransparency = 0.5 })
 
-	local x = Cartoon.Button({ Parent = panel, Text = "X", Color = Color3.fromRGB(210, 60, 50), Size = UDim2.fromOffset(44, 40), TextSize = 18, Bright = true })
-	x.AnchorPoint = Vector2.new(1, 0)
-	x.Position = UDim2.new(1, -12, 0, 12)
-	x.ZIndex = 5
+	local x = Cartoon.Card(panel, Cartoon.RED, {
+		Name = "Close",
+		AnchorPoint = Vector2.new(1, 0),
+		Position = UDim2.new(1, -12, 0, 12),
+		Size = UDim2.fromOffset(46, 42),
+		SliceScale = 0.3,
+		ZIndex = 5,
+	}, true) :: any
+	Cartoon.Icon(x, "Close", 30, { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.48), ZIndex = 6 })
+	Cartoon.Bouncy(x, 1.1)
 	x.Activated:Connect(BackpackUI.Close)
 
 	local _, sel = Cartoon.TabRow(panel, {
@@ -517,7 +547,7 @@ local function build()
 	grid.Position = UDim2.fromOffset(6, 6)
 	grid.Size = UDim2.new(1, -12, 1, -12)
 	grid.ScrollBarThickness = 7
-	grid.ScrollBarImageColor3 = Color3.fromRGB(230, 190, 130)
+	grid.ScrollBarImageColor3 = Color3.fromRGB(255, 205, 80)
 	grid.AutomaticCanvasSize = Enum.AutomaticSize.Y
 	grid.CanvasSize = UDim2.new()
 	grid.ZIndex = 3

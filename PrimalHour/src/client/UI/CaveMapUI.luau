@@ -399,11 +399,24 @@ function showBanner(top: string, big: string, sub: string, color: Color3, second
 	sc.Parent = card
 	local fit = math.clamp(workspace.CurrentCamera.ViewportSize.X / 620, 0.55, 1)
 	TweenService:Create(sc, TweenInfo.new(0.4, Enum.EasingStyle.Back), { Scale = fit }):Play()
-	Cartoon.Slab(card, color:Lerp(Color3.fromRGB(40, 32, 30), 0.55), 0.5).ZIndex = 30
-	Cartoon.Text(card, top, 15, { TextXAlignment = Enum.TextXAlignment.Center, TextColor3 = GOLD, Position = UDim2.fromOffset(10, 10), Size = UDim2.new(1, -20, 0, 18), ZIndex = 32 })
-	Cartoon.Text(card, big, 32, { TextXAlignment = Enum.TextXAlignment.Center, TextColor3 = color:Lerp(Color3.new(1, 1, 1), 0.45), Position = UDim2.fromOffset(10, 30), Size = UDim2.new(1, -20, 0, 38), ZIndex = 32 })
-	local s = Cartoon.Text(card, sub, 14, { TextXAlignment = Enum.TextXAlignment.Center, TextWrapped = true, TextColor3 = Color3.fromRGB(235, 228, 210), Position = UDim2.fromOffset(16, 72), Size = UDim2.new(1, -32, 0, 40), ZIndex = 32 })
-	s.TextStrokeTransparency = 0.3
+	-- v141: a glossy card in the cave's colour under a gold ribbon, the name in the title font
+	-- the cave's own hue, dark enough for white letters (yellows go muddy when darkened, so a gold
+	-- card leans warmer, stays brighter and gets a red ribbon instead of the gold one)
+	local h, sat, val = color:ToHSV()
+	local yellow = h > 0.09 and h < 0.19
+	local maxV = 0.72
+	if yellow then
+		h -= 0.03
+		maxV = 0.86
+	end
+	local tone = Color3.fromHSV(h, math.min(1, sat * 1.25), math.min(val, maxV))
+	local slab = Cartoon.Card(card, tone, { Name = "Slab", Size = UDim2.fromScale(1, 1), SliceScale = 0.5, ZIndex = 30 })
+	Cartoon.Ribbon(card, top, if yellow then Cartoon.RED else Color3.fromRGB(235, 160, 30), { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0.5, 0, 0, 0), Size = UDim2.fromOffset(300, 36), ZIndex = 33 })
+	Cartoon.TitleText(card, big, 34, { TextXAlignment = Enum.TextXAlignment.Center, Position = UDim2.fromOffset(10, 24), Size = UDim2.new(1, -20, 0, 40), ZIndex = 32 })
+	local s = Cartoon.BodyText(card, sub, 15, { TextXAlignment = Enum.TextXAlignment.Center, TextColor3 = Color3.new(1, 1, 1), Position = UDim2.fromOffset(16, 68), Size = UDim2.new(1, -32, 0, 42), ZIndex = 32 })
+	s.TextStrokeColor3 = Cartoon.INK
+	s.TextStrokeTransparency = 0.35
+	Cartoon.Shine(slab, 2.4, 26)
 	require(Controllers.SfxController).Fx("LevelUp", nil, 0.55, 0.9, 120)
 	task.delay(seconds, function()
 		TweenService:Create(sc, TweenInfo.new(0.3, Enum.EasingStyle.Back, Enum.EasingDirection.In), { Scale = 0 }):Play()

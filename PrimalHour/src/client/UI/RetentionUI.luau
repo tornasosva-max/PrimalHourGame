@@ -1,6 +1,8 @@
 -- RetentionUI (v99): the free supply crate pop-up (HUD "CRATE" tile). Every Quests.FreeCrate.Hours of
--- real time you can open one: it shakes, the lid pops off and the rewards fly out one by one.
+-- real time you can open one: it shakes, bursts open and the rewards fly out one by one.
 -- Player attribute CrateReadyAt (unix time, set by RetentionService) says when the next one is ready.
+-- v141: cartoon look: a gold stone window, a big treasure chest on sun rays, a glossy OPEN IT! button
+-- and each reward on its own little card with its picture.
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -12,31 +14,32 @@ local Quests = require(Shared.Config.Quests)
 
 local UI = script.Parent
 local Controllers = UI.Parent.Controllers
-local UIKit = require(UI.UIKit)
 local NotifyUI = require(UI.NotifyUI)
+local Cartoon = require(UI.Cartoon)
 local Sfx = require(Controllers.SfxController)
-local Theme = UIKit.Theme
 
 local player = Players.LocalPlayer
 
 local RetentionUI = {}
 
-local WOOD = Color3.fromRGB(150, 100, 55)
-local WOOD_DARK = Color3.fromRGB(95, 60, 30)
 local GOLD = Color3.fromRGB(255, 205, 70)
+local CREAM = Color3.fromRGB(255, 240, 215)
 local KIND_COLORS = {
 	Credits = Color3.fromRGB(255, 215, 90),
-	Amber = Color3.fromRGB(255, 160, 40),
+	Amber = Color3.fromRGB(255, 170, 60),
 	FossilShards = Color3.fromRGB(170, 220, 255),
 	Egg = Color3.fromRGB(150, 235, 110),
 }
+local KIND_ICONS = { Credits = "CoinStack", Amber = "Amber", FossilShards = "Shard", Egg = "Egg" }
+
+local W, H = 440, 440
 
 local gui: ScreenGui
 local panel: Frame
-local crate: Frame
-local lid: Frame
+local crate: ImageLabel
+local rays: ImageLabel
 local status: TextLabel
-local openBtn: TextButton
+local openBtn: ImageButton
 local rewardList: Frame
 local busy = false
 
@@ -55,59 +58,27 @@ local function duration(sec: number): string
 	return string.format("%dh %02dm %02ds", sec // 3600, (sec % 3600) // 60, sec % 60)
 end
 
-local function plank(parent: Instance, y: number, h: number, color: Color3)
-	local p = Instance.new("Frame")
-	p.BorderSizePixel = 0
-	p.BackgroundColor3 = color
-	p.Position = UDim2.new(0, 0, y, 0)
-	p.Size = UDim2.new(1, 0, h, 0)
-	p.Parent = parent
-	return p
-end
+local CRATE_Y = 92
 
 local function buildCrate(parent: Instance)
-	crate = Instance.new("Frame")
-	crate.AnchorPoint = Vector2.new(0.5, 1)
-	crate.Position = UDim2.new(0.5, 0, 0, 200)
-	crate.Size = UDim2.fromOffset(150, 110)
-	crate.BackgroundColor3 = WOOD
-	crate.Parent = parent
-	UIKit.Corner(crate, 6)
-	UIKit.Stroke(crate, WOOD_DARK, 3, 0)
-	for _, y in { 0.32, 0.64 } do
-		plank(crate, y, 0.04, WOOD_DARK)
-	end
-	-- diagonal brace
-	local brace = Instance.new("Frame")
-	brace.AnchorPoint = Vector2.new(0.5, 0.5)
-	brace.Position = UDim2.fromScale(0.5, 0.5)
-	brace.Size = UDim2.new(1.15, 0, 0, 10)
-	brace.Rotation = -33
-	brace.BackgroundColor3 = WOOD_DARK
-	brace.BorderSizePixel = 0
-	brace.Parent = crate
-	-- a big painted "?" badge
-	local badge = UIKit.Label({ Text = "?", FontFace = Theme.Display, TextSize = 40, TextColor3 = GOLD, TextStrokeTransparency = 0, TextStrokeColor3 = Color3.fromRGB(60, 30, 0), TextXAlignment = Enum.TextXAlignment.Center, BackgroundTransparency = 0, BackgroundColor3 = Color3.fromRGB(70, 40, 18), AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(52, 52), ZIndex = 3, Parent = crate })
-	UIKit.Corner(badge, 26)
-	UIKit.Stroke(badge, GOLD, 2.5, 0)
-
-	lid = Instance.new("Frame")
-	lid.AnchorPoint = Vector2.new(0.5, 1)
-	lid.Position = UDim2.new(0.5, 0, 0, 92)
-	lid.Size = UDim2.fromOffset(166, 26)
-	lid.BackgroundColor3 = WOOD:Lerp(Color3.new(1, 1, 1), 0.08)
-	lid.ZIndex = 4
-	lid.Parent = parent
-	UIKit.Corner(lid, 6)
-	UIKit.Stroke(lid, WOOD_DARK, 3, 0)
+	rays = Cartoon.Burst(parent, GOLD, 210, { Position = UDim2.new(0.5, 0, 0, CRATE_Y), ImageTransparency = 0.55, ZIndex = 3 })
+	crate = Cartoon.Icon(parent, "Chest", 140, {
+		Name = "Chest",
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.new(0.5, 0, 0, CRATE_Y),
+		ZIndex = 4,
+	})
 end
 
 local function resetCrate()
 	crate.Rotation = 0
 	crate.Visible = true
-	lid.Position = UDim2.new(0.5, 0, 0, 92)
-	lid.Rotation = 0
-	lid.BackgroundTransparency = 0
+	crate.Size = UDim2.fromOffset(140, 140)
+	crate.Position = UDim2.new(0.5, 0, 0, CRATE_Y)
+	crate.ImageTransparency = 0
+	rays.ImageTransparency = 0.55
+	rays.Rotation = 0
+	rays.Size = UDim2.fromOffset(210, 210)
 end
 
 local function refresh()
@@ -117,7 +88,7 @@ local function refresh()
 	local l = left()
 	if l <= 0 then
 		if #rewardList:GetChildren() > 1 then
-			-- a new crate came in while the pop-up was open: clear the old rewards, close the lid
+			-- a new crate came in while the pop-up was open: clear the old rewards, close the chest
 			for _, c in rewardList:GetChildren() do
 				if c:IsA("GuiObject") then
 					c:Destroy()
@@ -130,32 +101,40 @@ local function refresh()
 		openBtn.Visible = true
 	else
 		status.Text = if l == math.huge then "Loading..." else `Next free crate in {duration(l)}`
-		status.TextColor3 = Theme.Text
+		status.TextColor3 = CREAM
 		openBtn.Visible = false
 	end
 end
 
 local function addReward(line, i: number)
-	local color = KIND_COLORS[line.Kind] or Theme.Text
-	local row = UIKit.Label({
-		Text = (if line.Rare then "★ " else "+ ") .. line.Text,
-		FontFace = Theme.Display,
-		TextSize = if line.Rare then 18 else 16,
-		TextColor3 = color,
-		TextXAlignment = Enum.TextXAlignment.Center,
-		TextStrokeTransparency = 0.3,
-		TextWrapped = true,
+	local color = KIND_COLORS[line.Kind] or CREAM
+	local rare = line.Rare == true
+	local row = Cartoon.Card(rewardList, if rare then Color3.fromRGB(95, 170, 60) else Color3.fromRGB(86, 67, 57), {
+		Name = "Reward",
 		LayoutOrder = i,
-		Size = UDim2.new(1, 0, 0, if line.Rare then 40 else 24),
-		TextTransparency = 1,
-		Parent = rewardList,
+		Size = UDim2.new(1, 0, 0, if rare then 38 else 30),
+		SliceScale = 0.22,
+		ZIndex = 4,
 	})
+	Cartoon.Icon(row, KIND_ICONS[line.Kind] or "Gift", if rare then 34 else 28, { AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0, 6, 0.5, 0), ZIndex = 5 })
+	local text = Cartoon.Text(row, (if rare then "WOW! " else "+ ") .. line.Text, if rare then 17 else 15, {
+		TextColor3 = if rare then Color3.fromRGB(255, 250, 200) else color,
+		Position = UDim2.fromOffset(if rare then 46 else 40, 0),
+		Size = UDim2.new(1, if rare then -54 else -48, 1, 0),
+		TextScaled = true,
+		ZIndex = 5,
+	})
+	local cap = Instance.new("UITextSizeConstraint")
+	cap.MaxTextSize = if rare then 17 else 15
+	cap.Parent = text
 	local scale = Instance.new("UIScale")
 	scale.Scale = 1.8
 	scale.Parent = row
-	TweenService:Create(row, TweenInfo.new(0.25), { TextTransparency = 0 }):Play()
 	TweenService:Create(scale, TweenInfo.new(0.35, Enum.EasingStyle.Back), { Scale = 1 }):Play()
-	Sfx.Fx(if line.Rare then "RareDrop" else "Reward", nil, 1, 1 + i * 0.06)
+	if rare then
+		Cartoon.Shine(row, 2, 12)
+	end
+	Sfx.Fx(if rare then "RareDrop" else "Reward", nil, 1, 1 + i * 0.06)
 end
 
 local function open()
@@ -180,8 +159,9 @@ local function open()
 		refresh()
 		return
 	end
-	-- pop!
-	TweenService:Create(lid, TweenInfo.new(0.5, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), { Position = UDim2.new(0.5, 90, 0, -10), Rotation = 40, BackgroundTransparency = 1 }):Play()
+	-- pop! the chest jumps, the rays flare and the rewards fly out
+	TweenService:Create(crate, TweenInfo.new(0.35, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Size = UDim2.fromOffset(104, 104), Position = UDim2.new(0.5, 0, 0, CRATE_Y - 22) }):Play()
+	TweenService:Create(rays, TweenInfo.new(0.5, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), { ImageTransparency = 0.15, Size = UDim2.fromOffset(240, 240), Rotation = 25 }):Play()
 	status.Text = "FREE SUPPLY CRATE!"
 	status.TextColor3 = GOLD
 	for i, line in res.Rewards or {} do
@@ -196,18 +176,13 @@ end
 function RetentionUI.OpenCrate()
 	rewardList:ClearAllChildren()
 	local l = Instance.new("UIListLayout")
-	l.Padding = UDim.new(0, 2)
+	l.Padding = UDim.new(0, 4)
 	l.SortOrder = Enum.SortOrder.LayoutOrder
 	l.Parent = rewardList
 	resetCrate()
 	refresh()
 	gui.Enabled = true
-	panel.Size = UDim2.fromOffset(420, 420)
-	local scale = panel:FindFirstChildOfClass("UIScale")
-	if scale then
-		scale.Scale = 0.6
-		TweenService:Create(scale, TweenInfo.new(0.3, Enum.EasingStyle.Back), { Scale = 1 }):Play()
-	end
+	Cartoon.PopIn(panel, 0.6)
 end
 
 function RetentionUI.Close()
@@ -234,51 +209,61 @@ function RetentionUI.Init()
 	dim.Parent = gui
 	dim.Activated:Connect(RetentionUI.Close)
 
-	panel = UIKit.Panel({ AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(420, 420), Parent = gui })
-	UIKit.Stroke(panel, GOLD, 3, 0)
-	panel.ClipsDescendants = true -- the lid flies off without leaving the panel
-	Instance.new("UIScale").Parent = panel
-	UIKit.Label({ Text = "FREE SUPPLY CRATE", FontFace = Theme.Display, TextSize = 24, TextColor3 = GOLD, TextXAlignment = Enum.TextXAlignment.Center, Position = UDim2.fromOffset(0, 14), Size = UDim2.new(1, 0, 0, 28), Parent = panel })
-	UIKit.Label({ Text = `A free crate every {Quests.FreeCrate.Hours} hours, even while you're offline. Might hold a DINO EGG!`, FontFace = Theme.MonoRegular, TextSize = 12, TextColor3 = Theme.TextDim, TextWrapped = true, TextXAlignment = Enum.TextXAlignment.Center, Position = UDim2.fromOffset(20, 44), Size = UDim2.new(1, -40, 0, 32), Parent = panel })
-	local close = Instance.new("TextButton")
-	close.Text = "X"
-	close.FontFace = Theme.Display
-	close.TextSize = 18
-	close.TextColor3 = Theme.Text
-	close.BackgroundColor3 = Theme.PanelLight
-	close.AnchorPoint = Vector2.new(1, 0)
-	close.Position = UDim2.new(1, -10, 0, 10)
-	close.Size = UDim2.fromOffset(30, 30)
-	close.Parent = panel
-	UIKit.Corner(close, 15)
-	close.Activated:Connect(RetentionUI.Close)
+	local win = Cartoon.Window({
+		Parent = gui,
+		Name = "Crate",
+		Width = W,
+		Height = H,
+		Color = Color3.fromRGB(240, 165, 35),
+		Title = "FREE CRATE!",
+		Subtitle = `A free crate every {Quests.FreeCrate.Hours} hours, even while you're away!`,
+		Icon = "Gift",
+		OnClose = RetentionUI.Close,
+	})
+	panel = win.Frame
+	panel.Active = true
+	local body = win.Body
 
 	local stage = Instance.new("Frame")
 	stage.BackgroundTransparency = 1
-	stage.Position = UDim2.fromOffset(0, 70)
-	stage.Size = UDim2.new(1, 0, 0, 210)
-	stage.Parent = panel
+	stage.Size = UDim2.new(1, 0, 0, 180)
+	stage.ZIndex = 3
+	stage.Parent = body
 	buildCrate(stage)
+	Cartoon.Sticker(stage, "MAYBE AN EGG!", Cartoon.PINK, 84, {
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.new(1, -54, 0, 52),
+		Rotation = 10,
+		ZIndex = 8,
+	})
 
-	status = UIKit.Label({ Text = "", FontFace = Theme.Display, TextSize = 17, TextXAlignment = Enum.TextXAlignment.Center, Position = UDim2.fromOffset(0, 282), Size = UDim2.new(1, 0, 0, 22), Parent = panel })
+	status = Cartoon.Text(body, "", 18, {
+		TextXAlignment = Enum.TextXAlignment.Center,
+		Position = UDim2.fromOffset(0, 178),
+		Size = UDim2.new(1, 0, 0, 24),
+		ZIndex = 4,
+	})
 	rewardList = Instance.new("Frame")
 	rewardList.BackgroundTransparency = 1
-	rewardList.Position = UDim2.fromOffset(20, 306)
-	rewardList.Size = UDim2.new(1, -40, 0, 110)
-	rewardList.Parent = panel
+	rewardList.Position = UDim2.fromOffset(20, 206)
+	rewardList.Size = UDim2.new(1, -40, 0, 140)
+	rewardList.ZIndex = 4
+	rewardList.Parent = body
 
-	openBtn = Instance.new("TextButton")
-	openBtn.Text = "OPEN IT!"
-	openBtn.FontFace = Theme.Display
-	openBtn.TextSize = 22
-	openBtn.TextColor3 = Color3.fromRGB(40, 24, 8)
-	openBtn.BackgroundColor3 = GOLD
-	openBtn.AnchorPoint = Vector2.new(0.5, 0)
-	openBtn.Position = UDim2.new(0.5, 0, 0, 320)
-	openBtn.Size = UDim2.fromOffset(200, 50)
-	openBtn.Parent = panel
-	UIKit.Corner(openBtn, 10)
-	UIKit.Stroke(openBtn, Color3.new(1, 1, 1), 2, 0)
+	local b = Cartoon.GlossButton({
+		Parent = body,
+		Name = "Open",
+		Text = "OPEN IT!",
+		Icon = "Gift",
+		Color = Cartoon.GREEN,
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.new(0.5, 0, 0, 268),
+		Size = UDim2.fromOffset(240, 62),
+		TextSize = 28,
+		ZIndex = 5,
+	})
+	openBtn = b
+	Cartoon.Shine(openBtn, 2.4, 16)
 	openBtn.Activated:Connect(function()
 		task.spawn(open)
 	end)
@@ -299,7 +284,7 @@ function RetentionUI.Init()
 			task.wait(5)
 			if left() <= 0 then
 				told = true
-				NotifyUI.Toast("Your FREE SUPPLY CRATE is ready! Tap the CRATE button.", "Reward")
+				NotifyUI.Toast("Your FREE CRATE is ready! Tap the CRATE button.", "Reward")
 			end
 		end
 	end)

@@ -1,6 +1,7 @@
 -- MapApp: field-survey map. Topographic contour bands colored by biome, static
--- "NO SIGNAL" noise over unexplored cells, icons for the outpost, landmarks,
--- supply drops (pins), teammates and you.
+-- storm-cloud fog with big "?" marks over unexplored cells (v141: it used to be grey "NO SIGNAL"
+-- static that flickered every frame), icons for the outpost, landmarks, supply drops (pins),
+-- teammates and you.
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -17,7 +18,12 @@ local UI = script.Parent.Parent
 local Controllers = UI.Parent.Controllers
 local ClientData = require(Controllers.ClientData)
 local UIKit = require(UI.UIKit)
+local Cartoon = require(UI.Cartoon)
 local Theme = UIKit.Theme
+local CLAY = Color3.fromRGB(86, 67, 57)
+local GOLD_TEXT = Color3.fromRGB(255, 214, 110)
+local FOG_A = Color3.fromRGB(104, 114, 140) -- v141: soft storm-cloud fog
+local FOG_B = Color3.fromRGB(136, 146, 172)
 
 local MapApp = {}
 
@@ -37,6 +43,7 @@ local teammateIcons: { [Player]: Frame } = {}
 local landmarkIcons: { [string]: { Frame: Frame, Def: any } } = {}
 local caveIcons: { [string]: any } = {}
 local lockIcons: { [string]: Frame } = {} -- v138: [biome] = lock badge on biomes you haven't opened
+local hutIcons: { { Frame: Frame, Biome: string } } = {} -- v141: hut pins hide under a locked biome's badge
 local heartbeat: RBXScriptConnection?
 
 local Levels = require(Shared.Config.Levels)
@@ -108,7 +115,7 @@ local function buildTerrain(canvas: Frame)
 				local right = heights[j * RES + math.min(i + 1, RES - 1) + 1]
 				local below = heights[math.min(j + 1, RES - 1) * RES + i + 1]
 				if math.floor(right / BAND) ~= band or math.floor(below / BAND) ~= band then
-					color = color:Lerp(Color3.fromRGB(20, 22, 18), 0.45)
+					color = color:Lerp(Color3.fromRGB(32, 21, 17), 0.45)
 				end
 			end
 			local cell = Instance.new("Frame")
@@ -135,7 +142,9 @@ local function buildFog(canvas: Frame)
 		for i = 0, GRID - 1 do
 			local cell = Instance.new("Frame")
 			cell.BorderSizePixel = 0
-			cell.BackgroundColor3 = Color3.fromRGB(40, 42, 38)
+			-- a soft cloudy mottle, fixed per cell (nothing animates)
+			local n = (math.sin(i * 0.42 + j * 0.17) * math.sin(j * 0.38 - i * 0.11) + 1) / 2
+			cell.BackgroundColor3 = FOG_A:Lerp(FOG_B, n)
 			cell.Position = UDim2.fromScale(i / GRID, j / GRID)
 			cell.Size = UDim2.new(1 / GRID, 1, 1 / GRID, 1)
 			cell.ZIndex = 5
@@ -143,20 +152,18 @@ local function buildFog(canvas: Frame)
 			fogCells[j * GRID + i + 1] = cell
 		end
 	end
-	-- Tiled NO SIGNAL labels (hidden when their area is explored)
+	-- Big "?" marks over the clouds (hidden when their area is explored)
 	for j = 0, 3 do
 		for i = 0, 3 do
-			local label = UIKit.Label({
+			local label = Cartoon.TitleText(fog, "?", 34, {
 				Name = "NoSignal",
-				Text = "NO SIGNAL",
-				TextColor3 = Color3.fromRGB(170, 176, 160),
-				TextTransparency = 0.45,
-				TextSize = 12,
+				TextColor3 = Color3.fromRGB(235, 240, 255),
+				TextTransparency = 0.1,
 				TextXAlignment = Enum.TextXAlignment.Center,
-				Position = UDim2.fromScale(i / 4, j / 4 + 0.11),
-				Size = UDim2.fromScale(1 / 4, 0.03),
+				AnchorPoint = Vector2.new(0.5, 0.5),
+				Position = UDim2.fromScale(i / 4 + 0.125, j / 4 + 0.125),
+				Size = UDim2.fromOffset(44, 44),
 				ZIndex = 6,
-				Parent = fog,
 			})
 			label:SetAttribute("CellX", i * 8 + 4)
 			label:SetAttribute("CellZ", j * 8 + 4)
@@ -190,9 +197,11 @@ local function icon(parent: Instance, shape: string, color: Color3, size: number
 		UIKit.Corner(f, size)
 	elseif shape == "Diamond" then
 		f.Rotation = 45
-		UIKit.Corner(f, 2)
+		UIKit.Corner(f, 3)
+	else
+		UIKit.Corner(f, 3)
 	end
-	UIKit.Stroke(f, Color3.fromRGB(15, 15, 15), 1.5, 0.1)
+	UIKit.Stroke(f, UIKit.INK, 2, 0)
 	return f
 end
 
@@ -203,15 +212,16 @@ local function buildIcons(canvas: Frame)
 	iconLayer.ZIndex = 10
 	iconLayer.Parent = canvas
 
-	local outpost = icon(iconLayer, "Square", Theme.Accent, 14, 11)
+	local outpost = icon(iconLayer, "Square", Cartoon.GOLD, 17, 11)
 	outpost.Position = worldToMap(0, 900)
-	UIKit.Label({ Text = "OUTPOST", TextSize = 11, TextColor3 = Theme.Accent, TextXAlignment = Enum.TextXAlignment.Center, AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 1, 2), Size = UDim2.fromOffset(80, 12), ZIndex = 11, Parent = outpost })
+	Cartoon.Text(outpost, "OUTPOST", 12, { TextColor3 = Color3.fromRGB(255, 222, 120), TextXAlignment = Enum.TextXAlignment.Center, AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 1, 3), Size = UDim2.fromOffset(80, 14), ZIndex = 11 })
 
 	-- v107 fishing huts
 	for _, spot in require(Shared.Config.Fishing).Spots do
 		local color = if spot.Id == "Lava" then Color3.fromRGB(255, 120, 40) else Color3.fromRGB(70, 170, 240)
-		local f = icon(iconLayer, "Circle", color, 13, 11)
+		local f = icon(iconLayer, "Circle", color, 15, 11)
 		f.Position = worldToMap(spot.Pos.X, spot.Pos.Y)
+		table.insert(hutIcons, { Frame = f, Biome = WorldShape.BiomeAt(spot.Pos.X, spot.Pos.Y) })
 		local pic = Instance.new("ImageLabel")
 		pic.BackgroundTransparency = 1
 		pic.AnchorPoint = Vector2.new(0.5, 0.5)
@@ -220,22 +230,22 @@ local function buildIcons(canvas: Frame)
 		pic.ZIndex = 12
 		require(Shared.Config.Icons).ItemImage(pic, if spot.Id == "Lava" then "LavaFishing" else "Fishing")
 		pic.Parent = f
-		UIKit.Label({ Text = spot.Name, TextSize = 10, TextColor3 = color, TextXAlignment = Enum.TextXAlignment.Center, AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 1, 4), Size = UDim2.fromOffset(90, 12), ZIndex = 11, Parent = f })
+		Cartoon.Text(f, spot.Name, 11, { TextColor3 = color:Lerp(Color3.new(1, 1, 1), 0.35), TextXAlignment = Enum.TextXAlignment.Center, AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 1, 4), Size = UDim2.fromOffset(100, 13), ZIndex = 11 })
 	end
 
 	-- v115 caves: a dark mouth icon at every cave entrance, lit up in the cave's colour once found
 	for _, cave in require(Shared.Config.Mining).Caves do
-		local f = icon(iconLayer, "Circle", Color3.fromRGB(60, 56, 58), 14, 11)
+		local f = icon(iconLayer, "Circle", Color3.fromRGB(60, 56, 58), 16, 11)
 		f.Position = worldToMap(cave.Entrance.X, cave.Entrance.Z)
-		local mark = UIKit.Label({ Name = "Mark", Text = "?", TextSize = 11, TextColor3 = Color3.new(1, 1, 1), TextXAlignment = Enum.TextXAlignment.Center, Size = UDim2.fromScale(1, 1), ZIndex = 12, Parent = f })
-		local label = UIKit.Label({ Name = "Label", Text = "CAVE ?", TextSize = 10, TextColor3 = Color3.fromRGB(170, 165, 160), TextXAlignment = Enum.TextXAlignment.Center, AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 1, 3), Size = UDim2.fromOffset(120, 12), ZIndex = 12, Parent = f })
+		local mark = Cartoon.Text(f, "?", 12, { Name = "Mark", TextXAlignment = Enum.TextXAlignment.Center, Size = UDim2.fromScale(1, 1), ZIndex = 12 })
+		local label = Cartoon.Text(f, "CAVE ?", 11, { Name = "Label", TextColor3 = Color3.fromRGB(200, 195, 190), TextXAlignment = Enum.TextXAlignment.Center, AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 1, 3), Size = UDim2.fromOffset(130, 13), ZIndex = 12 })
 		caveIcons[cave.Id] = { Frame = f, Cave = cave, Mark = mark, Label = label }
 	end
 
 	for _, def in Landmarks do
-		local f = icon(iconLayer, "Diamond", Color3.fromRGB(120, 120, 110), 10, 11)
+		local f = icon(iconLayer, "Diamond", Color3.fromRGB(120, 120, 110), 12, 11)
 		f.Position = worldToMap(def.Pos.X, def.Pos.Y)
-		UIKit.Label({ Name = "Label", Text = "", TextSize = 10, TextXAlignment = Enum.TextXAlignment.Center, AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 1, 3), Size = UDim2.fromOffset(120, 12), Rotation = -45, ZIndex = 12, Parent = f })
+		Cartoon.Text(f, "", 11, { Name = "Label", TextXAlignment = Enum.TextXAlignment.Center, AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 1, 3), Size = UDim2.fromOffset(130, 13), Rotation = -45, ZIndex = 12 })
 		landmarkIcons[def.Id] = { Frame = f, Def = def }
 	end
 
@@ -254,7 +264,7 @@ local function buildIcons(canvas: Frame)
 			badge.ZIndex = 16
 			badge.Parent = iconLayer
 			UIKit.Corner(badge, 17)
-			UIKit.Stroke(badge, color, 2, 0)
+			UIKit.Stroke(badge, color, 3, 0)
 			local lock = Instance.new("ImageLabel")
 			lock.BackgroundTransparency = 1
 			lock.AnchorPoint = Vector2.new(0.5, 0.5)
@@ -263,8 +273,7 @@ local function buildIcons(canvas: Frame)
 			lock.ZIndex = 17
 			require(Shared.Config.Icons).UIImage(lock, "Lock")
 			lock.Parent = badge
-			local tag = UIKit.Label({ Text = lockText(biome), FontFace = Theme.Display, TextSize = 12, TextColor3 = color, TextXAlignment = Enum.TextXAlignment.Center, AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 1, 2), Size = UDim2.fromOffset(90, 14), ZIndex = 17, Parent = badge })
-			tag.TextStrokeTransparency = 0.2
+			Cartoon.Text(badge, lockText(biome), 13, { TextColor3 = color:Lerp(Color3.new(1, 1, 1), 0.2), TextXAlignment = Enum.TextXAlignment.Center, AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 1, 3), Size = UDim2.fromOffset(100, 15), ZIndex = 17 })
 			lockIcons[biome] = badge
 		end
 	end
@@ -272,14 +281,14 @@ local function buildIcons(canvas: Frame)
 	-- You: arrow made of a rotated square + nose
 	playerArrow = Instance.new("Frame")
 	playerArrow.AnchorPoint = Vector2.new(0.5, 0.5)
-	playerArrow.Size = UDim2.fromOffset(16, 16)
+	playerArrow.Size = UDim2.fromOffset(20, 20)
 	playerArrow.BackgroundTransparency = 1
 	playerArrow.ZIndex = 20
 	playerArrow.Parent = iconLayer
-	local dot = icon(playerArrow, "Circle", Color3.new(1, 1, 1), 12, 20)
+	local dot = icon(playerArrow, "Circle", Color3.new(1, 1, 1), 15, 20)
 	dot.Position = UDim2.fromScale(0.5, 0.5)
-	local nose = icon(playerArrow, "Diamond", Theme.Accent, 7, 21)
-	nose.Position = UDim2.new(0.5, 0, 0, -3)
+	local nose = icon(playerArrow, "Diamond", Cartoon.GOLD, 9, 21)
+	nose.Position = UDim2.new(0.5, 0, 0, -4)
 end
 
 local function updateLandmarkIcons()
@@ -288,7 +297,7 @@ local function updateLandmarkIcons()
 		local discovered = found[id] ~= nil
 		local x, z = entry.Def.Pos.X, entry.Def.Pos.Y
 		entry.Frame.Visible = discovered or isRevealed(x, z)
-		entry.Frame.BackgroundColor3 = if discovered then Theme.Accent else Color3.fromRGB(120, 120, 110)
+		entry.Frame.BackgroundColor3 = if discovered then Cartoon.GOLD else Color3.fromRGB(120, 120, 110)
 		entry.Frame.Label.Text = if discovered then entry.Def.Name else "?"
 	end
 end
@@ -311,6 +320,10 @@ local function updateLockIcons()
 		-- (The Fracture stays a secret until you've seen it or opened it)
 		badge.Visible = not biomeOpen(biome) and not (b.Secret and not isRevealed(b.Center.X, b.Center.Y))
 	end
+	-- v141: a hut in a biome you can't enter yet stays hidden (its name sat under the lock badge)
+	for _, entry in hutIcons do
+		entry.Frame.Visible = not (lockIcons[entry.Biome] ~= nil and not biomeOpen(entry.Biome))
+	end
 end
 
 local function updateLegend()
@@ -329,22 +342,28 @@ local function updateLegend()
 		end
 		local row = Instance.new("Frame")
 		row.BackgroundTransparency = 1
-		row.Size = UDim2.new(1, 0, 0, 22)
+		row.Size = UDim2.new(1, 0, 0, 26)
 		row.LayoutOrder = i
 		row.Parent = legend
 		local swatch = Instance.new("Frame")
-		swatch.BackgroundColor3 = if known then b.MapColor else Color3.fromRGB(60, 62, 58)
-		swatch.Size = UDim2.fromOffset(14, 14)
-		swatch.Position = UDim2.fromOffset(0, 4)
+		swatch.BackgroundColor3 = if known then b.MapColor:Lerp(Color3.new(1, 1, 1), 0.1) else FOG_B
+		swatch.Size = UDim2.fromOffset(18, 18)
+		swatch.Position = UDim2.fromOffset(2, 4)
 		swatch.Parent = row
-		UIKit.Corner(swatch, 3)
+		UIKit.Corner(swatch, 5)
+		UIKit.Stroke(swatch, UIKit.INK, 2, 0)
 		-- v138: locked biomes say what opens them
 		local open = biomeOpen(name)
-		local text = if known then b.DisplayName else "UNKNOWN REGION"
+		-- v141: a locked row is shorter ("UNKNOWN") so it fits beside its lock chip without being cut
+		local chipW = if name == "Fracture" then 92 else 64
+		local text = if known then b.DisplayName elseif open then "UNKNOWN REGION" else "UNKNOWN"
+		Cartoon.Text(row, text, 13, { TextColor3 = if known then Color3.new(1, 1, 1) else Color3.fromRGB(195, 182, 168), TextTruncate = Enum.TextTruncate.AtEnd, Position = UDim2.fromOffset(28, 0), Size = UDim2.new(1, if open then -28 else -(34 + chipW), 1, 0) })
 		if not open then
-			text ..= `  ·  LOCKED ({lockText(name)})`
+			-- v141: a little orange lock chip says what opens it
+			local chip = Cartoon.Card(row, Color3.fromRGB(235, 140, 40), { Name = "Lock", AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -2, 0.5, 0), Size = UDim2.fromOffset(chipW, 21), SliceScale = 0.14 })
+			Cartoon.Icon(chip, "Lock", 15, { AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0, 5, 0.5, 0) })
+			Cartoon.Text(chip, lockText(name), 11, { TextXAlignment = Enum.TextXAlignment.Center, Position = UDim2.fromOffset(20, 0), Size = UDim2.new(1, -24, 1, 0) })
 		end
-		UIKit.Label({ Text = text, TextSize = 13, TextColor3 = if not open then Color3.fromRGB(255, 190, 90) elseif known then Theme.Text else Theme.TextDim, Position = UDim2.fromOffset(22, 0), Size = UDim2.new(1, -22, 1, 0), Parent = row })
 	end
 	local lm, logs = 0, 0
 	for _ in ClientData.Get("Landmarks") or {} do
@@ -379,7 +398,7 @@ local function updateDynamic()
 			local f = teammateIcons[other]
 			if r then
 				if not f then
-					f = icon(iconLayer, "Circle", Color3.fromRGB(60, 210, 200), 9, 15)
+					f = icon(iconLayer, "Circle", Color3.fromRGB(60, 210, 200), 12, 15)
 					teammateIcons[other] = f
 				end
 				f.Position = worldToMap(r.Position.X, r.Position.Z)
@@ -444,29 +463,56 @@ local function updateDynamic()
 end
 
 function MapApp.Build(container: Frame)
+	-- v141: the map sits in a glossy wooden frame; the regions list and the map key on a clay card
+	Cartoon.Card(container, Color3.fromRGB(170, 115, 60), { Name = "MapFrame", Position = UDim2.fromOffset(4, 4), Size = UDim2.fromOffset(MAP_SIZE + 20, MAP_SIZE + 20), SliceScale = 0.3 })
 	local canvas = Instance.new("Frame")
 	canvas.Name = "Canvas"
-	canvas.BackgroundColor3 = Color3.fromRGB(30, 32, 28)
+	canvas.BackgroundColor3 = Color3.fromRGB(45, 30, 25)
 	canvas.BorderSizePixel = 0
 	canvas.Position = UDim2.fromOffset(14, 14)
 	canvas.Size = UDim2.fromOffset(MAP_SIZE, MAP_SIZE)
 	canvas.ClipsDescendants = true
 	canvas.Parent = container
-	UIKit.Stroke(canvas, Theme.Accent, 1.5, 0.4)
+	UIKit.Stroke(canvas, UIKit.INK, 3, 0)
 
-	local loading = UIKit.Label({ Text = "RENDERING SURVEY...", TextXAlignment = Enum.TextXAlignment.Center, Size = UDim2.fromScale(1, 1), ZIndex = 30, Parent = canvas })
+	local loading = Cartoon.Text(canvas, "DRAWING THE MAP...", 18, { TextXAlignment = Enum.TextXAlignment.Center, Size = UDim2.fromScale(1, 1), ZIndex = 30 })
 
+	local side = Cartoon.Card(container, CLAY, { Name = "Side", Position = UDim2.fromOffset(MAP_SIZE + 32, 4), Size = UDim2.new(1, -(MAP_SIZE + 40), 0, MAP_SIZE + 20), SliceScale = 0.35 })
+	Cartoon.TitleText(side, "REGIONS", 22, { TextColor3 = GOLD_TEXT, Position = UDim2.fromOffset(16, 10), Size = UDim2.new(1, -32, 0, 26) })
 	legend = Instance.new("Frame")
 	legend.BackgroundTransparency = 1
-	legend.Position = UDim2.fromOffset(MAP_SIZE + 30, 20)
-	legend.Size = UDim2.new(1, -(MAP_SIZE + 44), 0, 220)
-	legend.Parent = container
+	legend.Position = UDim2.fromOffset(16, 42)
+	legend.Size = UDim2.new(1, -32, 0, 240)
+	legend.Parent = side
 	local layout = Instance.new("UIListLayout")
 	layout.SortOrder = Enum.SortOrder.LayoutOrder
 	layout.Padding = UDim.new(0, 4)
 	layout.Parent = legend
-	statsLabel = UIKit.Label({ Text = "", TextSize = 14, TextColor3 = Theme.Accent, TextYAlignment = Enum.TextYAlignment.Top, Position = UDim2.fromOffset(MAP_SIZE + 30, 260), Size = UDim2.new(1, -(MAP_SIZE + 44), 0, 40), Parent = container })
-	UIKit.Label({ Text = "◆ landmark   ■ supply drop   ▼ cave\n● teammate   ▲ you", TextSize = 12, TextColor3 = Theme.TextDim, TextYAlignment = Enum.TextYAlignment.Top, Position = UDim2.fromOffset(MAP_SIZE + 30, 310), Size = UDim2.new(1, -(MAP_SIZE + 44), 0, 40), Parent = container })
+	statsLabel = Cartoon.Text(side, "", 15, { TextColor3 = GOLD_TEXT, TextYAlignment = Enum.TextYAlignment.Top, Position = UDim2.fromOffset(16, 292), Size = UDim2.new(1, -32, 0, 44) })
+	Cartoon.TitleText(side, "MAP KEY", 18, { TextColor3 = GOLD_TEXT, Position = UDim2.fromOffset(16, 344), Size = UDim2.new(1, -32, 0, 22) })
+	local keyList = Instance.new("Frame")
+	keyList.BackgroundTransparency = 1
+	keyList.Position = UDim2.fromOffset(16, 372)
+	keyList.Size = UDim2.new(1, -32, 0, 84)
+	keyList.Parent = side
+	local keyItems = {
+		{ "Diamond", Cartoon.GOLD, 13, "Landmark" },
+		{ "Square", Color3.fromRGB(255, 80, 40), 13, "Supply drop" },
+		{ "Circle", Color3.fromRGB(150, 90, 230), 15, "Cave" },
+		{ "Circle", Color3.fromRGB(70, 170, 240), 15, "Fishing spot" },
+		{ "Circle", Color3.fromRGB(60, 210, 200), 12, "Teammate" },
+		{ "Circle", Color3.new(1, 1, 1), 15, "You" },
+	}
+	for k, item in keyItems do
+		local cell = Instance.new("Frame")
+		cell.BackgroundTransparency = 1
+		cell.Position = UDim2.new(((k - 1) % 2) * 0.5, 0, 0, ((k - 1) // 2) * 27)
+		cell.Size = UDim2.new(0.5, 0, 0, 24)
+		cell.Parent = keyList
+		local mark = icon(cell, item[1], item[2], item[3], 3)
+		mark.Position = UDim2.fromOffset(10, 12)
+		Cartoon.Text(cell, item[4], 13, { Position = UDim2.fromOffset(25, 0), Size = UDim2.new(1, -25, 1, 0) })
+	end
 
 	revealed = ClientData.Get("MapRevealed") or ""
 	local fog
@@ -508,22 +554,10 @@ function MapApp.OnOpen()
 	if heartbeat then
 		heartbeat:Disconnect()
 	end
-	local t = 0
-	heartbeat = RunService.Heartbeat:Connect(function(dt)
-		t += dt
+	-- (v141: the fog no longer flickers every frame, which saves work on phones)
+	heartbeat = RunService.Heartbeat:Connect(function()
 		if iconLayer then
 			updateDynamic()
-		end
-		-- animated static on the fog
-		if t > 0.12 and #fogCells > 0 then -- empty once the whole map is revealed
-			t = 0
-			for _ = 1, 140 do
-				local cell = fogCells[math.random(1, #fogCells)]
-				if cell then
-					local v = math.random(28, 70)
-					cell.BackgroundColor3 = Color3.fromRGB(v, v + 2, v - 2)
-				end
-			end
 		end
 	end)
 end

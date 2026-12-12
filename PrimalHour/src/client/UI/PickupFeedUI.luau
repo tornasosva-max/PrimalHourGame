@@ -133,22 +133,17 @@ local function build(id: string, amount: number, subtitle: string?)
 	local scale = Instance.new("UIScale")
 	scale.Parent = card
 
-	local slab = Instance.new("ImageLabel")
-	slab.Name = "Slab"
-	slab.BackgroundTransparency = 1
-	slab.Image = Icons.Pre.BtnStone
-	slab.ScaleType = Enum.ScaleType.Slice
-	slab.SliceCenter = Rect.new(40, 30, 216, 66)
-	slab.SliceScale = 0.45
-	slab.AnchorPoint = Vector2.new(1, 0.5)
-	slab.Position = UDim2.new(1, 0, 0.5, 0)
-	slab.Size = UDim2.new(1, -24, 0, 46)
-	slab.ImageColor3 = Cartoon.Darken(color, 0.15)
-	slab.Parent = card
-	local grad = Instance.new("UIGradient")
-	grad.Rotation = 90
-	grad.Color = ColorSequence.new(Color3.new(1, 1, 1), Color3.fromRGB(165, 165, 165))
-	grad.Parent = slab
+	-- v141: a glossy cartoon card in the item's colour (pale colours go darker so white text reads)
+	local h, s, v = color:ToHSV()
+	local cardColor = Color3.fromHSV(h, s, math.min(v, if s < 0.3 then 0.55 else 0.82))
+	Cartoon.Card(card, cardColor, {
+		Name = "Slab",
+		AnchorPoint = Vector2.new(1, 0.5),
+		Position = UDim2.new(1, 0, 0.5, 0),
+		Size = UDim2.new(1, -24, 0, 46),
+		SliceScale = 0.28,
+		ZIndex = 1,
+	})
 
 	-- round medallion with the item's own picture, hanging over the left edge
 	local medal = Instance.new("ImageLabel")
@@ -191,7 +186,7 @@ local function build(id: string, amount: number, subtitle: string?)
 	local title = Instance.new("TextLabel")
 	title.Name = "Title"
 	title.BackgroundTransparency = 1
-	title.FontFace = Theme.Display
+	title.FontFace = Cartoon.Title
 	title.TextSize = 22
 	title.TextColor3 = Color3.new(1, 1, 1)
 	title.TextStrokeColor3 = Cartoon.INK
@@ -210,7 +205,7 @@ local function build(id: string, amount: number, subtitle: string?)
 		local sub = Instance.new("TextLabel")
 		sub.Name = "Subtitle"
 		sub.BackgroundTransparency = 1
-		sub.FontFace = Font.new("rbxasset://fonts/families/BuilderSans.json", Enum.FontWeight.Bold)
+		sub.FontFace = Cartoon.Body
 		sub.TextSize = 13
 		sub.TextColor3 = Cartoon.Lighten(color, 0.7)
 		sub.TextStrokeColor3 = Cartoon.INK

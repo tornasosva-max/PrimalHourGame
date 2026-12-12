@@ -2187,3 +2187,78 @@ every shop opens only at its own stand.
   - The tiles have not been checked on a phone screen.
   - Contracts and Map still have stands that open tablet tabs; they could get their own stand-only
     screens later.
+
+## v141 - All new cartoon UI, and a Robux store that stands out most
+
+The owner asked for every screen to look new (some were still from the first versions) and for the
+Robux store to be the most noticeable thing, so more players buy. Every window, button, banner and
+HUD piece now shares one cartoon kit: glossy plastic cards, a thick dark ink outline, chunky fonts
+and sun rays.
+
+- **The kit** (`UI/Cartoon.luau`; art painted by `tools/paint_ui_v141.py`, image ids in
+  `Config/Icons.luau`):
+  - `Card` (a glossy 9-slice card in any colour), `GlossButton` (bouncy press), `Bar`, `Ribbon`,
+    `Sticker`, `Burst` (sun rays), `Glow`, `Shine`, `PopIn`, `FitToScreen`, and `Window` (the new
+    pop-up window: coloured slab, medallion, title, dark well, red close button).
+  - Text: `TitleText` (Luckiest Guy), `Text` (Gotham Heavy with the ink outline), `BodyText`
+    (Fredoka). Luckiest Guy has no small letters, so counts like "x0" use `Text`.
+  - A second icon sheet: crown, gem, gift, coin stack, chest, lightning, lock, clock and more.
+  - `UIKit` panels and the fonts and colours in `Config/Game.luau` follow the new look, so screens
+    built on UIKit changed too. The old scanline overlay is gone.
+- **Robux store** (`Apps/StoreApp.luau`, rebuilt):
+  - A tab row (PASSES / CREDITS / AMBER / SERVER / FREE) that scrolls to each part.
+  - A gold Chronos VIP hero card: sun rays, a spinning 3D crown, the perks and a big Robux button.
+  - Game passes on glossy colour cards (3D picture, ribbon, perks). Credit, Amber and Fossil packs
+    with pictures that grow with the pack, bonus stickers and BEST VALUE.
+  - Server boosts, codes and the Like + Join reward at the bottom.
+  - Made the most noticeable thing on screen:
+    - The HUD's STORE tile is first and biggest (gold, sun rays, VIP sticker, shine).
+    - On phones STORE is first in the button strip, wider and gold.
+    - Every wallet chip has a green "+" that opens the Store at its packs.
+    - The small buy pop-up (`StoreUI`) has a gold window and a big green Robux button.
+- **HUD** (`HUD.luau`, `MobileControls.luau`, `PhaseUI.luau`, `CargoUI.luau`, `PickupFeedUI.luau`):
+  - A beating heart medallion with your health, a chunky health bar, a stamina bar with five armour
+    shields, the weapon card (name, gold stars, big ammo count), hotbar slots, BAG / UTILITY,
+    wallet chips, compass, friend cards and the level and class chips: all glossy cards with ink
+    outlines.
+  - Day / night dial: a glossy card in the phase colour with a medal and a chunky bar. The phase
+    and server announcement banner is a big glossy card with a medal on sun rays.
+  - Pickup feed rows and the backpack pill got the same look. Phone buttons got the ink outline.
+- **Pop-ups rebuilt**: daily rewards, the treasure chest (`RetentionUI`), dino evolve, digging,
+  amber cracking, the downed screen, place discovered and field notes, toasts (`NotifyUI`), the
+  boss bar, the controls card, the tutorial card and window, the Ultimate titles, the NOW ENTERING
+  biome banner, the level-up card (`LevelUI`) and the loading screen.
+- **Tablet and every app**: the tablet body takes the open app's colour. Map (storm-cloud fog with
+  "?" marks, an orange lock chip per locked region), Items, Skills, Quests, Pets, Settings, Gear,
+  Armory, Crafting, Garage, Gene Lab, Journal and Rebirth all use the new cards, bars and buttons.
+  The shop cards (`ShopKit`) match the Store.
+- **Stands and minigames**:
+  - The Salvage Trader is a cartoon window with a row card per thing you carry and two big
+    buttons (cash in fossils / sell everything).
+  - The Backpack, Fishing Hut and Pickaxe Stand use glossy tiles and buttons. EQUIPPED / OWNED /
+    MAX buttons stay green.
+  - Fishing: the FISH button, HOOK IT!, HOLD and the catch card (sun rays, shine) are glossy cards.
+  - Mining: the result card is a glossy card in the ore's colour with sun rays.
+  - Caves: CAVE DISCOVERED / DEEP LIFT / TROPHY WON banners are glossy cards in the cave's colour
+    under a ribbon (gold cards get a red ribbon).
+- **Fixes on the way**:
+  - The SERVER BOOST announcement showed a broken "×" sign (`MonetizationService`).
+  - Map: fishing hut pins in a biome that is still locked stay hidden (their names sat under the
+    lock badge), and locked rows in the regions list say "UNKNOWN" beside the level chip, so
+    nothing is cut off.
+  - Pale colours (Apex Tooth, Common fish) are darkened on cards so white letters read.
+- **Phones**: no new lights and no lighting changes. Endless pulse loops became a shine sweep that
+  only runs while it is on screen, the map fog no longer redraws every frame, and the loading-screen
+  sunburst is one turning image (was 16 frames).
+- **Tested** in playtests:
+  - Every tablet app, the Store, the stands, banners, trader, backpack, level-up card, mining
+    result and cave banners were checked in screenshots (`PrimalHour/screenshots/v141`). The
+    fishing pieces were checked by building them with the same code (they only show mid-cast).
+  - iPhone 17 Pro in the Device Simulator: the HUD, phone buttons and a banner all fit.
+  - Every sync: 296 scripts, 0 errors. No script errors in the console.
+- Lighting untouched. Place saved (version 318).
+- **Open points:**
+  - All Robux products still have Id 0: create the game passes and developer products on the
+    Creator Dashboard and put their ids in `Config/Products.luau`, or nothing can be bought.
+  - Not restyled: the admin and debug panels (not seen by players), and the mining strike arc,
+    which keeps its carved-stone look on purpose.

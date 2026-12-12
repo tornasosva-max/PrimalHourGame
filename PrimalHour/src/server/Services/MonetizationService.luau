@@ -99,7 +99,7 @@ local function grantProduct(player: Player, key: string): boolean
 		local current = math.max(now, ReplicatedStorage:GetAttribute("BoostUntil") or 0)
 		ReplicatedStorage:SetAttribute("BoostUntil", current + def.Duration)
 		ReplicatedStorage:SetAttribute("BoostBy", player.DisplayName)
-		announce("SERVER BOOST", `{player.DisplayName} boosted Credits Ã—{def.Multiplier} for everyone (30 min)`, "Sun", Color3.fromRGB(255, 200, 60))
+		announce("SERVER BOOST", `{player.DisplayName} boosted Credits ×{def.Multiplier} for everyone (30 min)`, "Sun", Color3.fromRGB(255, 200, 60))
 		return true
 	elseif def.Action == "BloodMoon" then
 		local now = os.clock()

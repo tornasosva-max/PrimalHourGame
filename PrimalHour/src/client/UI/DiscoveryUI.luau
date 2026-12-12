@@ -31,51 +31,91 @@ end
 
 -- Landmark card ---------------------------------------------------------------------------------
 
+-- v141: a blue cartoon card under a gold "NEW PLACE FOUND!" ribbon, a map medallion, the place's name
+-- in big letters, and a pink FOUND! sticker that slams on
 local function showLandmarkCard(def, granted)
+	local Cartoon = require(script.Parent.Cartoon)
+	local Icons = require(Shared.Config.Icons)
 	-- sits above the money row + item slots (bottom-anchored), shrunk on short screens
-	local card = UIKit.Panel({
+	local card = Cartoon.Card(gui, Color3.fromRGB(45, 125, 200), {
+		Name = "LandmarkCard",
 		AnchorPoint = Vector2.new(0.5, 1),
 		Position = UDim2.new(0.5, 0, 1, -230),
-		Size = UDim2.fromOffset(460, 150),
-		Parent = gui,
+		Size = UDim2.fromOffset(480, 156),
+		SliceScale = 0.42,
 	})
 	local fit = math.clamp(workspace.CurrentCamera.ViewportSize.Y / 800, 0.55, 1)
-	UIKit.Stroke(card, Theme.Accent, 2, 0.1)
-	UIKit.Scanlines(card, 3)
-	UIKit.Label({ Text = "FIELD SURVEY // " .. string.upper(def.Biome), TextColor3 = Theme.TextDim, TextSize = 12, FontFace = Theme.MonoRegular, Position = UDim2.fromOffset(18, 12), Size = UDim2.new(1, -36, 0, 14), Parent = card })
-	UIKit.Label({ Text = string.upper(def.Name), FontFace = Theme.Display, TextSize = 30, Position = UDim2.fromOffset(18, 30), Size = UDim2.new(1, -36, 0, 36), Parent = card })
-	UIKit.Label({ Text = def.Flavor, FontFace = Theme.MonoRegular, TextSize = 14, TextWrapped = true, TextYAlignment = Enum.TextYAlignment.Top, Position = UDim2.fromOffset(18, 72), Size = UDim2.new(1, -36, 0, 40), Parent = card })
+	Cartoon.Ribbon(card, "NEW PLACE FOUND!", Color3.fromRGB(245, 175, 35), {
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.new(0.5, 0, 0, 0),
+		Size = UDim2.fromOffset(300, 46),
+		ZIndex = 4,
+	})
+	local medal = Instance.new("ImageLabel")
+	medal.BackgroundTransparency = 1
+	medal.Image = Icons.Pre.Medallion
+	medal.ImageColor3 = Color3.fromRGB(150, 205, 250)
+	medal.Position = UDim2.fromOffset(14, 34)
+	medal.Size = UDim2.fromOffset(84, 84)
+	medal.ZIndex = 2
+	medal.Parent = card
+	Cartoon.Icon(medal, "Map", 60, { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.48), ZIndex = 3 })
+	Cartoon.BodyText(card, string.upper(def.Biome), 13, {
+		TextColor3 = Color3.fromRGB(200, 230, 255),
+		Position = UDim2.fromOffset(110, 30),
+		Size = UDim2.new(1, -124, 0, 16),
+		ZIndex = 2,
+	})
+	local name = Cartoon.TitleText(card, string.upper(def.Name), 28, {
+		Position = UDim2.fromOffset(110, 44),
+		Size = UDim2.new(1, -124, 0, 32),
+		TextScaled = true,
+		ZIndex = 2,
+	})
+	local ncap = Instance.new("UITextSizeConstraint")
+	ncap.MaxTextSize = 28
+	ncap.Parent = name
+	Cartoon.BodyText(card, def.Flavor, 14, {
+		TextYAlignment = Enum.TextYAlignment.Top,
+		Position = UDim2.fromOffset(110, 78),
+		Size = UDim2.new(1, -124, 0, 40),
+		ZIndex = 2,
+	})
 	if granted and granted.Credits then
-		UIKit.Label({ Text = `+{granted.Credits} CR`, TextColor3 = Theme.Accent, TextSize = 16, Position = UDim2.fromOffset(18, 118), Size = UDim2.new(1, -36, 0, 20), Parent = card })
+		local chip = Cartoon.Card(card, Color3.fromRGB(60, 45, 38), {
+			Position = UDim2.fromOffset(110, 120),
+			Size = UDim2.fromOffset(130, 28),
+			SliceScale = 0.2,
+			ZIndex = 2,
+		})
+		Cartoon.Icon(chip, "Coin", 24, { AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0, 4, 0.5, 0), ZIndex = 3 })
+		Cartoon.Text(chip, `+{granted.Credits} CR`, 15, {
+			TextColor3 = Color3.fromRGB(255, 215, 80),
+			Position = UDim2.fromOffset(32, 0),
+			Size = UDim2.new(1, -36, 1, 0),
+			ZIndex = 3,
+		})
 	end
 
-	-- Rubber stamp slams in
-	local stamp = UIKit.Label({
-		Text = "LANDMARK LOGGED",
-		FontFace = Theme.Display,
-		TextSize = 24,
-		TextColor3 = Theme.Danger,
-		TextXAlignment = Enum.TextXAlignment.Center,
+	-- the FOUND! sticker slams on
+	local stamp = Cartoon.Sticker(card, "FOUND!", Cartoon.PINK, 92, {
 		AnchorPoint = Vector2.new(0.5, 0.5),
-		Position = UDim2.new(1, -110, 1, -34),
-		Size = UDim2.fromOffset(220, 40),
-		Rotation = -12,
-		Parent = card,
+		Position = UDim2.new(1, -40, 1, -30),
+		Rotation = -14,
+		ZIndex = 6,
 	})
-	local stroke = UIKit.Stroke(stamp, Theme.Danger, 3, 0)
-	stroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
 	local stampScale = Instance.new("UIScale")
 	stampScale.Scale = 3
 	stampScale.Parent = stamp
-	stamp.TextTransparency = 1
+	stamp.Visible = false
 
 	local cardScale = Instance.new("UIScale")
 	cardScale.Scale = 0.85 * fit
 	cardScale.Parent = card
 	TweenService:Create(cardScale, TweenInfo.new(0.35, Enum.EasingStyle.Back), { Scale = fit }):Play()
 	task.wait(0.5)
+	stamp.Visible = true
 	TweenService:Create(stampScale, TweenInfo.new(0.18, Enum.EasingStyle.Quad, Enum.EasingDirection.In), { Scale = 1 }):Play()
-	TweenService:Create(stamp, TweenInfo.new(0.18), { TextTransparency = 0 }):Play()
 	if granted and granted.Credits then
 		NotifyUI.Chip("Credits", granted.Credits, 0.2)
 	end
@@ -125,6 +165,8 @@ local function closeReader()
 	end
 end
 
+-- v141: a parchment-coloured cartoon window (journal medallion, title, who wrote it), the note typed
+-- out in friendly letters, a blue blueprint chip, and a big CLOSE button
 local function openReader(id: string, isNew: boolean)
 	local def = FieldLogs.ById[id]
 	if not def then
@@ -132,37 +174,66 @@ local function openReader(id: string, isNew: boolean)
 	end
 	closeReader()
 	State.SetMouseFree("FieldLog", true)
-	local panel = UIKit.Panel({
-		AnchorPoint = Vector2.new(0.5, 0.5),
-		Position = UDim2.fromScale(0.5, 0.5),
-		Size = UDim2.fromOffset(560, 300),
+	local Cartoon = require(script.Parent.Cartoon)
+	local win = Cartoon.Window({
 		Parent = gui,
+		Name = "FieldLog",
+		Width = 600,
+		Height = 340,
+		Color = Color3.fromRGB(200, 150, 85),
+		Title = def.Title,
+		Subtitle = `FIELD LOG {def.Index}/{FieldLogs.Total}  ·  {string.upper(def.Biome)}  ·  by {def.Author}`,
+		Icon = "Journal",
+		OnClose = closeReader,
 	})
+	local panel = win.Frame
+	panel.Active = true
 	reader = panel
-	UIKit.Stroke(panel, Theme.Accent, 2, 0.1)
-	UIKit.Scanlines(panel, 3)
-	UIKit.Label({ Text = `FIELD LOG {def.Index}/{FieldLogs.Total}  //  {string.upper(def.Biome)}`, TextColor3 = Theme.TextDim, TextSize = 12, FontFace = Theme.MonoRegular, Position = UDim2.fromOffset(20, 14), Size = UDim2.new(1, -40, 0, 14), Parent = panel })
-	UIKit.Label({ Text = def.Title, FontFace = Theme.Display, TextSize = 26, Position = UDim2.fromOffset(20, 32), Size = UDim2.new(1, -40, 0, 30), Parent = panel })
-	UIKit.Label({ Text = "REC: " .. def.Author, TextColor3 = Theme.Accent, TextSize = 14, Position = UDim2.fromOffset(20, 64), Size = UDim2.new(1, -40, 0, 16), Parent = panel })
-	local body = UIKit.Label({ Text = "", FontFace = Theme.MonoRegular, TextSize = 16, TextWrapped = true, TextYAlignment = Enum.TextYAlignment.Top, Position = UDim2.fromOffset(20, 92), Size = UDim2.new(1, -40, 0, 140), Parent = panel })
+	Cartoon.PopIn(panel)
+	local body = Cartoon.BodyText(win.Body, def.Text, 17, {
+		TextYAlignment = Enum.TextYAlignment.Top,
+		Position = UDim2.fromOffset(18, 14),
+		Size = UDim2.new(1, -36, 1, -78),
+		ZIndex = 3,
+	})
 	if def.Blueprint then
 		local weapon = Weapons.List[def.Blueprint]
-		UIKit.Label({ Text = `BLUEPRINT UNLOCKED: {weapon and string.upper(weapon.Name) or def.Blueprint}`, TextColor3 = Color3.fromRGB(120, 220, 255), TextSize = 15, Position = UDim2.fromOffset(20, 236), Size = UDim2.new(1, -40, 0, 18), Parent = panel })
+		local chip = Cartoon.Card(win.Body, Cartoon.BLUE, {
+			AnchorPoint = Vector2.new(0, 1),
+			Position = UDim2.new(0, 14, 1, -12),
+			Size = UDim2.fromOffset(330, 40),
+			SliceScale = 0.26,
+			ZIndex = 3,
+		})
+		Cartoon.Icon(chip, "Blueprint", 32, { AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0, 6, 0.5, 0), ZIndex = 4 })
+		local t = Cartoon.Text(chip, `BLUEPRINT: {weapon and string.upper(weapon.Name) or def.Blueprint}`, 15, {
+			Position = UDim2.fromOffset(44, 0),
+			Size = UDim2.new(1, -52, 1, 0),
+			TextScaled = true,
+			ZIndex = 4,
+		})
+		local cap = Instance.new("UITextSizeConstraint")
+		cap.MaxTextSize = 15
+		cap.Parent = t
 	end
 	if isNew then
-		UIKit.Label({ Text = "NEW", TextColor3 = Theme.Accent, FontFace = Theme.Display, TextSize = 18, TextXAlignment = Enum.TextXAlignment.Right, Position = UDim2.fromOffset(20, 14), Size = UDim2.new(1, -40, 0, 18), Parent = panel })
+		Cartoon.Sticker(panel, "NEW!", Cartoon.PINK, 64, {
+			AnchorPoint = Vector2.new(0.5, 0.5),
+			Position = UDim2.new(1, -70, 0, 6),
+			ZIndex = 9,
+		})
 	end
-	local close = Instance.new("TextButton")
-	close.Text = "CLOSE [E]"
-	close.FontFace = Theme.Mono
-	close.TextSize = 14
-	close.TextColor3 = Theme.Panel
-	close.BackgroundColor3 = Theme.Accent
-	close.AnchorPoint = Vector2.new(1, 1)
-	close.Position = UDim2.new(1, -16, 1, -14)
-	close.Size = UDim2.fromOffset(120, 30)
-	close.Parent = panel
-	UIKit.Corner(close, 6)
+	local close = Cartoon.GlossButton({
+		Parent = win.Body,
+		Name = "CloseLog",
+		Text = if UserInputService.KeyboardEnabled then "CLOSE [E]" else "CLOSE",
+		Color = Color3.fromRGB(240, 140, 40),
+		AnchorPoint = Vector2.new(1, 1),
+		Position = UDim2.new(1, -14, 1, -10),
+		Size = UDim2.fromOffset(150, 44),
+		TextSize = 18,
+		ZIndex = 4,
+	})
 	close.Activated:Connect(closeReader)
 	-- Raw input (not ContextActionService): proximity prompts already own the E key.
 	local opened = os.clock()
@@ -178,16 +249,18 @@ local function openReader(id: string, isNew: boolean)
 		end
 	end)
 
-	-- typewriter
+	-- typewriter (reveals the letters; the text itself is laid out once)
+	local total = utf8.len(def.Text) or #def.Text
+	body.MaxVisibleGraphemes = 0
 	task.spawn(function()
-		local text = def.Text
-		for i = 1, #text, 2 do
+		for i = 2, total + 1, 2 do
 			if reader ~= panel then
 				return
 			end
-			body.Text = string.sub(text, 1, i + 1)
+			body.MaxVisibleGraphemes = i
 			task.wait(0.012)
 		end
+		body.MaxVisibleGraphemes = -1
 	end)
 end
 

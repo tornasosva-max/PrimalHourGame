@@ -47,20 +47,15 @@ local function show(id: string)
 	card.Parent = gui
 	current = card
 
-	local slab = Instance.new("ImageLabel")
-	slab.Name = "Slab"
-	slab.BackgroundTransparency = 1
-	slab.Image = Icons.Pre.BtnStone
-	slab.ScaleType = Enum.ScaleType.Slice
-	slab.SliceCenter = Rect.new(40, 30, 216, 66)
-	slab.SliceScale = 0.7
-	slab.Size = UDim2.fromScale(1, 1)
-	slab.ImageColor3 = Cartoon.Lighten(color, 0.15)
-	slab.Parent = card
-	local grad = Instance.new("UIGradient")
-	grad.Rotation = 90
-	grad.Color = ColorSequence.new(Color3.new(1, 1, 1), Color3.fromRGB(175, 175, 175))
-	grad.Parent = slab
+	-- v141: a glossy cartoon card in the biome's colour, sun rays behind the emoji medallion, a
+	-- NOW ENTERING ribbon on top and the name in the big title font
+	local slab = Cartoon.Card(card, Cartoon.Lighten(color, 0.06), {
+		Name = "Slab",
+		Size = UDim2.fromScale(1, 1),
+		SliceScale = 0.55,
+		ZIndex = 1,
+	})
+	Cartoon.Burst(card, Cartoon.Lighten(color, 0.6), 200, { Position = UDim2.new(0, 48, 0.5, 0), ImageTransparency = 0.45, ZIndex = 2 })
 
 	-- emoji on a round medallion
 	local medal = Instance.new("ImageLabel")
@@ -71,7 +66,7 @@ local function show(id: string)
 	medal.AnchorPoint = Vector2.new(0, 0.5)
 	medal.Position = UDim2.new(0, -18, 0.5, 0)
 	medal.Size = UDim2.fromOffset(132, 132)
-	medal.ZIndex = 2
+	medal.ZIndex = 3
 	medal.Parent = card
 	local emoji = Instance.new("TextLabel")
 	emoji.Name = "Emoji"
@@ -82,37 +77,38 @@ local function show(id: string)
 	emoji.Text = def.Emoji or "🦖"
 	emoji.TextScaled = true
 	emoji.FontFace = Font.fromEnum(Enum.Font.BuilderSans)
-	emoji.ZIndex = 3
+	emoji.ZIndex = 4
 	emoji.Parent = medal
 
-	local function text(name: string, t: string, size: number, y: number, h: number, font: Font, props: { [string]: any }?)
-		local l = Instance.new("TextLabel")
-		l.Name = name
-		l.BackgroundTransparency = 1
-		l.Text = t
-		l.FontFace = font
-		l.TextSize = size
-		l.TextColor3 = Color3.new(1, 1, 1)
-		l.TextStrokeColor3 = Cartoon.INK
-		l.TextStrokeTransparency = 0
-		l.TextXAlignment = Enum.TextXAlignment.Left
-		l.TextYAlignment = Enum.TextYAlignment.Center
-		l.TextWrapped = true
-		l.Position = UDim2.new(0, 126, 0, y)
-		l.Size = UDim2.new(1, -144, 0, h)
-		l.ZIndex = 3
-		for k, v in props or {} do
-			(l :: any)[k] = v
-		end
-		l.Parent = card
-		return l
-	end
-	text("Entering", "NOW ENTERING", 14, 12, 16, Theme.Display, { TextColor3 = Cartoon.Lighten(color, 0.75) })
-	local title = text("Title", string.upper(def.DisplayName), 40, 28, 44, Theme.Display, { TextWrapped = false, TextScaled = true })
+	Cartoon.Ribbon(card, "NOW ENTERING", Cartoon.Darken(color, 0.3), {
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.new(0, 334, 0, 0),
+		Size = UDim2.fromOffset(232, 36),
+		ZIndex = 6,
+	})
+	local title = Cartoon.TitleText(card, string.upper(def.DisplayName), 40, {
+		Name = "Title",
+		TextXAlignment = Enum.TextXAlignment.Center,
+		Position = UDim2.fromOffset(126, 22),
+		Size = UDim2.new(1, -144, 0, 46),
+		TextScaled = true,
+		ZIndex = 4,
+	})
 	local cap = Instance.new("UITextSizeConstraint")
 	cap.MaxTextSize = 40
 	cap.Parent = title
-	text("Description", def.Description or "", 17, 74, 38, Font.new("rbxasset://fonts/families/BuilderSans.json", Enum.FontWeight.Bold), { TextYAlignment = Enum.TextYAlignment.Top })
+	Cartoon.BodyText(card, def.Description or "", 17, {
+		Name = "Description",
+		TextXAlignment = Enum.TextXAlignment.Center,
+		TextYAlignment = Enum.TextYAlignment.Top,
+		TextColor3 = Color3.new(1, 1, 1),
+		TextStrokeColor3 = Cartoon.INK,
+		TextStrokeTransparency = 0.35,
+		Position = UDim2.fromOffset(126, 70),
+		Size = UDim2.new(1, -144, 0, 42),
+		ZIndex = 4,
+	})
+	Cartoon.Shine(slab, 2.6, 26) -- (gone with the banner)
 
 	-- pop in, wobble the emoji, hold, then slide away
 	local scale = Instance.new("UIScale")

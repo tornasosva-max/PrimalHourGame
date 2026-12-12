@@ -18,6 +18,7 @@ local Net = require(Shared.Modules.Net)
 local UI = script.Parent
 local Controllers = UI.Parent.Controllers
 local UIKit = require(UI.UIKit)
+local Cartoon = require(UI.Cartoon)
 local Sfx = require(Controllers.SfxController)
 local State = require(Controllers.State)
 local Vfx = require(Controllers.Vfx)
@@ -139,7 +140,44 @@ end
 
 local current: Frame? = nil
 
--- Big slam-in title: small caption on top, huge words underneath, coloured outline.
+-- v141 cartoon text: the title font (Luckiest Guy), a thick ink outline and a white -> colour shine.
+local function bigWords(parent: Instance, text: string, size: number, color: Color3, props: { [string]: any }): (TextLabel, UIStroke)
+	local l = Cartoon.TitleText(parent, text, size, props)
+	l.TextStrokeTransparency = 1 -- (the UIStroke below draws a thicker outline)
+	l.TextScaled = true
+	local c = Instance.new("UITextSizeConstraint")
+	c.MaxTextSize = size
+	c.Parent = l
+	local s = Instance.new("UIStroke")
+	s.Color = UIKit.INK
+	s.Thickness = math.max(3, size / 14)
+	s.Parent = l
+	local g = Instance.new("UIGradient")
+	g.Color = ColorSequence.new(Color3.new(1, 1, 1), color:Lerp(Color3.new(1, 1, 1), 0.3))
+	g.Rotation = 90
+	g.Parent = l
+	return l, s
+end
+
+-- fade a pop-up's words, pictures and outlines, then remove it
+local function fadeAway(holder: Frame, t: number, rise: UDim2)
+	TweenService:Create(holder, TweenInfo.new(t, Enum.EasingStyle.Quad, Enum.EasingDirection.In), { Position = rise }):Play()
+	for _, d in holder:GetDescendants() do
+		if d:IsA("TextLabel") then
+			TweenService:Create(d, TweenInfo.new(t), { TextTransparency = 1, TextStrokeTransparency = 1 }):Play()
+		elseif d:IsA("ImageLabel") then
+			TweenService:Create(d, TweenInfo.new(t), { ImageTransparency = 1 }):Play()
+		elseif d:IsA("UIStroke") then
+			TweenService:Create(d, TweenInfo.new(t), { Transparency = 1 }):Play()
+		elseif d:IsA("Frame") then
+			TweenService:Create(d, TweenInfo.new(t), { BackgroundTransparency = 1 }):Play()
+		end
+	end
+	Debris:AddItem(holder, t + 0.05)
+end
+
+-- Big slam-in title (v141 cartoon): a ribbon with the caption, huge ink-outlined words over sun rays
+-- in the moment's colour, and a line underneath. One slam tween, one outline throb, one fade.
 local function slamTitle(caption: string, title: string, sub: string?, color: Color3, hold: number)
 	if current then
 		current:Destroy()
@@ -148,7 +186,7 @@ local function slamTitle(caption: string, title: string, sub: string?, color: Co
 	holder.BackgroundTransparency = 1
 	holder.AnchorPoint = Vector2.new(0.5, 0.5)
 	holder.Position = UDim2.fromScale(0.5, 0.42)
-	holder.Size = UDim2.fromOffset(900, 190)
+	holder.Size = UDim2.fromOffset(900, 200)
 	holder.ZIndex = 5
 	holder.Parent = gui
 	current = holder
@@ -156,132 +194,44 @@ local function slamTitle(caption: string, title: string, sub: string?, color: Co
 	scale.Scale = 2.4
 	scale.Parent = holder
 
-	-- slanted colour plate behind the words
-	local plate = Instance.new("Frame")
-	plate.AnchorPoint = Vector2.new(0.5, 0.5)
-	plate.Position = UDim2.fromScale(0.5, 0.52)
-	plate.Size = UDim2.new(0, 0, 0, 74)
-	plate.BackgroundColor3 = Color3.fromRGB(20, 14, 8)
-	plate.BackgroundTransparency = 0.25
-	plate.BorderSizePixel = 0
-	plate.Rotation = -3
-	plate.ZIndex = 5
-	plate.Parent = holder
-	local fade = NumberSequence.new({
-		NumberSequenceKeypoint.new(0, 1),
-		NumberSequenceKeypoint.new(0.15, 0),
-		NumberSequenceKeypoint.new(0.85, 0),
-		NumberSequenceKeypoint.new(1, 1),
-	})
-	local plateGrad = Instance.new("UIGradient")
-	plateGrad.Transparency = fade
-	plateGrad.Parent = plate
-	-- coloured stripes along the top and bottom edge (fade out at the ends like the plate)
-	local stripes = {}
-	for _, y in { 0, 1 } do
-		local st = Instance.new("Frame")
-		st.AnchorPoint = Vector2.new(0, y)
-		st.Position = UDim2.fromScale(0, y)
-		st.Size = UDim2.new(1, 0, 0, 5)
-		st.BackgroundColor3 = color
-		st.BorderSizePixel = 0
-		st.ZIndex = 6
-		st.Parent = plate
-		local sg = Instance.new("UIGradient")
-		sg.Transparency = fade
-		sg.Parent = st
-		table.insert(stripes, st)
-	end
-	TweenService:Create(plate, TweenInfo.new(0.35, Enum.EasingStyle.Quart, Enum.EasingDirection.Out), { Size = UDim2.new(0, 760, 0, 74) }):Play()
-
-	local cap = UIKit.Label({
-		Text = caption,
-		FontFace = Theme.Display,
-		TextSize = 26,
-		TextColor3 = GOLD,
-		TextXAlignment = Enum.TextXAlignment.Center,
-		TextStrokeTransparency = 0,
-		TextStrokeColor3 = Color3.fromRGB(40, 20, 0),
+	Cartoon.Burst(holder, color, 520, { Position = UDim2.fromScale(0.5, 0.52), ImageTransparency = 0.5, ZIndex = 5 })
+	local ribbon = Cartoon.Ribbon(holder, caption, color:Lerp(Color3.new(0, 0, 0), 0.12), {
 		AnchorPoint = Vector2.new(0.5, 1),
-		Position = UDim2.new(0.5, 0, 0.52, -40),
-		Size = UDim2.fromOffset(700, 28),
+		Position = UDim2.new(0.5, 0, 0.52, -36),
+		Size = UDim2.fromOffset(360, 50),
+		Rotation = -3,
 		ZIndex = 7,
-		Parent = holder,
 	})
-	cap.Rotation = -3
-
-	local big = UIKit.Label({
-		Text = title,
-		FontFace = Theme.Display,
-		TextSize = 60,
-		TextColor3 = Color3.new(1, 1, 1),
+	ribbon.Name = "Caption"
+	local big, s = bigWords(holder, title, 66, color, {
 		TextXAlignment = Enum.TextXAlignment.Center,
 		AnchorPoint = Vector2.new(0.5, 0.5),
-		Position = UDim2.fromScale(0.5, 0.52),
-		Size = UDim2.fromOffset(860, 70),
+		Position = UDim2.fromScale(0.5, 0.56),
+		Size = UDim2.fromOffset(860, 74),
+		Rotation = -3,
 		ZIndex = 8,
-		Parent = holder,
 	})
-	big.Rotation = -3
-	big.TextScaled = true
-	local c = Instance.new("UITextSizeConstraint")
-	c.MaxTextSize = 60
-	c.Parent = big
-	local s = Instance.new("UIStroke")
-	s.Color = color
-	s.Thickness = 4
-	s.Parent = big
-	local g = Instance.new("UIGradient")
-	g.Color = ColorSequence.new(Color3.new(1, 1, 1), color:Lerp(Color3.new(1, 1, 1), 0.45))
-	g.Rotation = 90
-	g.Parent = big
-
+	big.Name = "Words"
 	if sub then
-		local subLabel = UIKit.Label({
-			Text = sub,
-			FontFace = Theme.Display,
-			TextSize = 18,
-			TextColor3 = Color3.new(1, 1, 1),
+		local subLabel = Cartoon.Text(holder, sub, 19, {
 			TextXAlignment = Enum.TextXAlignment.Center,
-			TextStrokeTransparency = 0.1,
 			AnchorPoint = Vector2.new(0.5, 0),
-			Position = UDim2.new(0.5, 0, 0.52, 42),
+			Position = UDim2.new(0.5, 0, 0.56, 40),
 			Size = UDim2.fromOffset(760, 24),
+			Rotation = -3,
 			ZIndex = 7,
-			Parent = holder,
 		})
-		subLabel.Rotation = -3
+		subLabel.TextColor3 = Color3.fromRGB(255, 240, 200)
 	end
 
-	-- slam in
+	-- slam in, then one throb of the outline (no per-frame loop)
 	TweenService:Create(scale, TweenInfo.new(0.32, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = 1 }):Play()
-	-- shimmer the outline while it holds
-	task.spawn(function()
-		local t0 = os.clock()
-		while holder.Parent and os.clock() - t0 < hold do
-			local p = (math.sin((os.clock() - t0) * 10) + 1) / 2
-			s.Thickness = 3 + p * 2.5
-			for _, st in stripes do
-				st.Size = UDim2.new(1, 0, 0, 4 + p * 3)
-			end
-			task.wait()
-		end
-	end)
+	TweenService:Create(s, TweenInfo.new(0.35, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut, 1, true, 0.3), { Thickness = s.Thickness + 2 }):Play()
 	task.delay(hold, function()
 		if not holder.Parent then
 			return
 		end
-		TweenService:Create(holder, TweenInfo.new(0.35, Enum.EasingStyle.Quad, Enum.EasingDirection.In), { Position = UDim2.fromScale(0.5, 0.34) }):Play()
-		for _, d in holder:GetDescendants() do
-			if d:IsA("TextLabel") then
-				TweenService:Create(d, TweenInfo.new(0.35), { TextTransparency = 1, TextStrokeTransparency = 1 }):Play()
-			elseif d:IsA("UIStroke") then
-				TweenService:Create(d, TweenInfo.new(0.35), { Transparency = 1 }):Play()
-			elseif d:IsA("Frame") then
-				TweenService:Create(d, TweenInfo.new(0.35), { BackgroundTransparency = 1 }):Play()
-			end
-		end
-		Debris:AddItem(holder, 0.4)
+		fadeAway(holder, 0.35, UDim2.fromScale(0.5, 0.34))
 	end)
 end
 
@@ -377,7 +327,7 @@ local function onKillStreak(data)
 	holder.BackgroundTransparency = 1
 	holder.AnchorPoint = Vector2.new(0.5, 0.5)
 	holder.Position = UDim2.fromScale(0.5, 0.27)
-	holder.Size = UDim2.fromOffset(560, 90)
+	holder.Size = UDim2.fromOffset(560, 96)
 	holder.ZIndex = 9
 	holder.Parent = gui
 	streakPop = holder
@@ -385,43 +335,32 @@ local function onKillStreak(data)
 	scale.Scale = 2.2
 	scale.Parent = holder
 
-	local word = UIKit.Label({
-		Text = text,
-		FontFace = Theme.Display,
-		TextSize = 50,
-		TextColor3 = Color3.new(1, 1, 1),
+	local tilt = math.random(-4, 4)
+	Cartoon.Burst(holder, color, 300, { Position = UDim2.fromScale(0.5, 0.42), ImageTransparency = 0.55, ZIndex = 9 })
+	local word = bigWords(holder, text, 54, color, {
 		TextXAlignment = Enum.TextXAlignment.Center,
 		AnchorPoint = Vector2.new(0.5, 0.5),
-		Position = UDim2.fromScale(0.5, 0.45),
-		Size = UDim2.fromOffset(560, 56),
+		Position = UDim2.fromScale(0.5, 0.42),
+		Size = UDim2.fromOffset(560, 60),
+		Rotation = tilt,
 		ZIndex = 10,
-		Parent = holder,
 	})
-	word.Rotation = math.random(-4, 4)
-	local stroke = Instance.new("UIStroke")
-	stroke.Color = color:Lerp(Color3.new(0, 0, 0), 0.35)
-	stroke.Thickness = 4
-	stroke.Parent = word
-	local grad = Instance.new("UIGradient")
-	grad.Color = ColorSequence.new(Color3.new(1, 1, 1), color)
-	grad.Rotation = 90
-	grad.Parent = word
-
-	local sub = UIKit.Label({
-		Text = `{count} DINOS IN A ROW  ·  ULTIMATE BOOST!`,
-		FontFace = Theme.Display,
-		TextSize = 17,
-		TextColor3 = GOLD,
-		TextXAlignment = Enum.TextXAlignment.Center,
-		TextStrokeTransparency = 0,
-		TextStrokeColor3 = Color3.fromRGB(40, 20, 0),
+	word.Name = "Words"
+	-- the "3 DINOS IN A ROW" line on a little pill
+	local pill = Cartoon.Card(holder, color:Lerp(Color3.new(0, 0, 0), 0.25), {
 		AnchorPoint = Vector2.new(0.5, 0),
-		Position = UDim2.new(0.5, 0, 0.45, 30),
-		Size = UDim2.fromOffset(560, 20),
+		Position = UDim2.new(0.5, 0, 0.42, 30),
+		Size = UDim2.fromOffset(330, 30),
+		SliceScale = 0.24,
+		Rotation = tilt,
 		ZIndex = 10,
-		Parent = holder,
 	})
-	sub.Rotation = word.Rotation
+	Cartoon.Text(pill, `{count} DINOS IN A ROW!  ULT BOOST!`, 15, {
+		TextXAlignment = Enum.TextXAlignment.Center,
+		TextColor3 = Color3.fromRGB(255, 235, 150),
+		Size = UDim2.fromScale(1, 1),
+		ZIndex = 11,
+	})
 
 	TweenService:Create(scale, TweenInfo.new(0.28, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = 1 }):Play()
 	fovPunch(4 + math.min(count, 6))
@@ -433,40 +372,68 @@ local function onKillStreak(data)
 		if streakPop ~= holder then
 			return
 		end
-		TweenService:Create(holder, TweenInfo.new(0.3, Enum.EasingStyle.Quad, Enum.EasingDirection.In), { Position = UDim2.fromScale(0.5, 0.22) }):Play()
-		TweenService:Create(word, TweenInfo.new(0.3), { TextTransparency = 1 }):Play()
-		TweenService:Create(stroke, TweenInfo.new(0.3), { Transparency = 1 }):Play()
-		TweenService:Create(sub, TweenInfo.new(0.3), { TextTransparency = 1, TextStrokeTransparency = 1 }):Play()
-		Debris:AddItem(holder, 0.35)
+		fadeAway(holder, 0.3, UDim2.fromScale(0.5, 0.22))
 	end)
 end
 
--- "ULTIMATE READY" the moment the meter fills
+-- "ULTIMATE READY" the moment the meter fills: a gold pill with a lightning bolt and the key to press
 local lastCharge = 1
 local function onCharge()
 	local charge = State.UltCharge or 0
 	if charge >= 1 and lastCharge < 1 and player:GetAttribute("UltId") then
 		playLayers({ fxLayer("UltReady") }, nil)
-		local pop = UIKit.Label({
-			Text = "ULTIMATE READY!  PRESS F",
-			FontFace = Theme.Display,
-			TextSize = 26,
-			TextColor3 = GOLD,
-			TextXAlignment = Enum.TextXAlignment.Center,
-			TextStrokeTransparency = 0,
-			TextStrokeColor3 = Color3.fromRGB(50, 25, 0),
+		local UserInputService = game:GetService("UserInputService")
+		local keys = UserInputService.KeyboardEnabled
+		local pop = Cartoon.Card(gui, Cartoon.GOLD, {
+			Name = "UltReady",
 			AnchorPoint = Vector2.new(0.5, 0.5),
 			Position = UDim2.fromScale(0.5, 0.68),
-			Size = UDim2.fromOffset(600, 34),
+			Size = UDim2.fromOffset(if keys then 330 else 290, 52),
+			SliceScale = 0.3,
 			ZIndex = 6,
-			Parent = gui,
 		})
+		Cartoon.Glow(pop, Color3.fromRGB(255, 240, 160), 420, { Size = UDim2.fromOffset(460, 150), ImageTransparency = 0.35, ZIndex = 5 })
+		Cartoon.Icon(pop, "Lightning", 44, { AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0, 6, 0.5, -1), ZIndex = 7 })
+		local words = Cartoon.TitleText(pop, "ULTIMATE READY!", 24, {
+			AnchorPoint = Vector2.new(0, 0.5),
+			Position = UDim2.new(0, 52, 0.5, 0),
+			Size = UDim2.new(1, if keys then -104 else -60, 0, 28),
+			TextScaled = true,
+			ZIndex = 7,
+		})
+		local cap = Instance.new("UITextSizeConstraint")
+		cap.MaxTextSize = 24
+		cap.Parent = words
+		if keys then
+			-- the F key cap
+			local key = Instance.new("Frame")
+			key.BackgroundColor3 = Color3.fromRGB(255, 246, 225)
+			key.AnchorPoint = Vector2.new(1, 0.5)
+			key.Position = UDim2.new(1, -10, 0.5, -1)
+			key.Size = UDim2.fromOffset(36, 34)
+			key.ZIndex = 7
+			key.Parent = pop
+			UIKit.Corner(key, 8)
+			UIKit.Stroke(key, UIKit.INK, 2.5, 0)
+			UIKit.Label({ Text = "F", FontFace = Cartoon.Title, TextSize = 22, TextColor3 = UIKit.INK, TextStrokeTransparency = 1, TextXAlignment = Enum.TextXAlignment.Center, Size = UDim2.fromScale(1, 1), ZIndex = 8, Parent = key })
+		end
 		local sc = Instance.new("UIScale")
 		sc.Scale = 0.3
 		sc.Parent = pop
 		TweenService:Create(sc, TweenInfo.new(0.4, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = 1 }):Play()
 		task.delay(1.8, function()
-			TweenService:Create(pop, TweenInfo.new(0.4), { TextTransparency = 1, TextStrokeTransparency = 1, Position = UDim2.fromScale(0.5, 0.64) }):Play()
+			for _, d in pop:GetDescendants() do
+				if d:IsA("TextLabel") then
+					TweenService:Create(d, TweenInfo.new(0.4), { TextTransparency = 1, TextStrokeTransparency = 1 }):Play()
+				elseif d:IsA("ImageLabel") then
+					TweenService:Create(d, TweenInfo.new(0.4), { ImageTransparency = 1 }):Play()
+				elseif d:IsA("UIStroke") then
+					TweenService:Create(d, TweenInfo.new(0.4), { Transparency = 1 }):Play()
+				elseif d:IsA("Frame") then
+					TweenService:Create(d, TweenInfo.new(0.4), { BackgroundTransparency = 1 }):Play()
+				end
+			end
+			TweenService:Create(pop, TweenInfo.new(0.4), { ImageTransparency = 1, Position = UDim2.fromScale(0.5, 0.64) }):Play()
 			Debris:AddItem(pop, 0.5)
 		end)
 	end

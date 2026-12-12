@@ -4,6 +4,8 @@
 -- sunburst. A stone + amber progress bar with scrolling stripes and a dino footprint at its tip,
 -- sliding tip cards, and a big pulsing DEPLOY button. Everything sits on one design "stage"
 -- (1000 x 620) scaled to the screen, so phones get the same layout, just smaller.
+-- v141: the game's new cartoon kit: glossy clay cards for the bar and tips, Luckiest Guy titles,
+-- a big glossy green DEPLOY on a soft glow, and one turning sunburst image (was 16 frames).
 -- Loads: the place, the server, your save, your character, then preloads textures, icons and
 -- sounds. When done you press DEPLOY (or it goes by itself) and PH_Loaded is set.
 
@@ -26,18 +28,25 @@ end)
 
 -- art (copied from Config.Icons: Shared isn't replicated yet when this runs)
 local LOGO = "rbxassetid://98873566723897" -- tools/paint_logo.py
-local STONE = "rbxassetid://105349033827382" -- 9-slice stone slab (40,30,216,66)
 local STRIPES = "rbxassetid://134644436923585"
 local MEDALLION = "rbxassetid://101748873017767"
 local UISHEET = "rbxassetid://124717913769805"
 local UI_ICONS = { Footprint = 23, Bone = 20, Fern = 24, Amber = 26, Ammonite = 22, Leaf = 21, Coin = 25, Egg = 30 }
+-- v141 cartoon kit (tools/paint_ui_v141.py), the same art as the game's new windows and buttons
+local CARD = "rbxassetid://85977653655454" -- glossy plastic card, 9-slice (48,48,208,208)
+local BURST = "rbxassetid://103488649156290" -- sunburst rays, fading out
+local GLOW = "rbxassetid://121879433493269" -- soft round glow
 
 local ORANGE = Color3.fromRGB(255, 132, 30)
-local AMBER = Color3.fromRGB(255, 190, 60)
-local INK = Color3.fromRGB(30, 16, 10)
-local CREAM = Color3.fromRGB(255, 240, 210)
-local DISPLAY = Font.new("rbxasset://fonts/families/FredokaOne.json", Enum.FontWeight.Bold)
-local BODY = Font.new("rbxasset://fonts/families/GothamSSm.json", Enum.FontWeight.Bold)
+local AMBER = Color3.fromRGB(255, 196, 40)
+local INK = Color3.fromRGB(34, 22, 16)
+local CREAM = Color3.fromRGB(255, 240, 215)
+local CLAY = Color3.fromRGB(86, 67, 57)
+local GREEN = Color3.fromRGB(70, 200, 85)
+-- v141 fonts (same as the game's theme): Luckiest Guy titles, Gotham Heavy labels, Fredoka body
+local TITLE = Font.new("rbxasset://fonts/families/LuckiestGuy.json")
+local DISPLAY = Font.new("rbxasset://fonts/families/GothamSSm.json", Enum.FontWeight.Heavy)
+local BODY = Font.new("rbxasset://fonts/families/FredokaOne.json")
 
 local TIPS = {
 	{ "Amber", "Your backpack only holds so much Amber. When it's full, sell it at a trader." },
@@ -152,7 +161,7 @@ emberLayer.Size = UDim2.fromScale(1, 1)
 emberLayer.ZIndex = 3
 emberLayer.Parent = root
 local embers = {}
-for i = 1, 34 do
+for i = 1, 26 do
 	local e = Instance.new("Frame")
 	e.BorderSizePixel = 0
 	e.AnchorPoint = Vector2.new(0.5, 0.5)
@@ -178,53 +187,28 @@ stage.Parent = root
 local stageScale = Instance.new("UIScale")
 stageScale.Parent = stage
 
--- sunburst behind the logo
-local rays = Instance.new("Frame")
+-- sunburst behind the logo (v141: one painted sunburst image that turns, was 16 frames)
+local rays = Instance.new("ImageLabel")
+rays.Name = "Rays"
 rays.BackgroundTransparency = 1
+rays.Image = BURST
+rays.ImageColor3 = Color3.fromRGB(255, 205, 120)
+rays.ImageTransparency = 0.4
 rays.AnchorPoint = Vector2.new(0.5, 0.5)
 rays.Position = UDim2.fromOffset(500, 175)
-rays.Size = UDim2.fromOffset(10, 10)
+rays.Size = UDim2.fromOffset(1100, 1100)
 rays.ZIndex = 4
 rays.Parent = stage
--- (GuiObjects spin around their own centre, so each ray lives in a big square holder centred on
--- the sunburst; spinning the holder swings the ray around the middle)
-local rayHolders = {}
-for i = 0, 15 do
-	local holder = Instance.new("Frame")
-	holder.BackgroundTransparency = 1
-	holder.AnchorPoint = Vector2.new(0.5, 0.5)
-	holder.Position = UDim2.fromScale(0.5, 0.5)
-	holder.Size = UDim2.fromOffset(1120, 1120)
-	holder.ZIndex = 4
-	holder.Parent = rays
-	local r = Instance.new("Frame")
-	r.BorderSizePixel = 0
-	r.BackgroundColor3 = if i % 2 == 0 then Color3.fromRGB(255, 200, 110) else Color3.fromRGB(255, 150, 60)
-	r.AnchorPoint = Vector2.new(0.5, 1)
-	r.Position = UDim2.fromScale(0.5, 0.5)
-	r.Size = UDim2.fromOffset(if i % 2 == 0 then 90 else 50, 560)
-	r.ZIndex = 4
-	r.Parent = holder
-	local g = Instance.new("UIGradient")
-	g.Rotation = 90 -- fades from bright at the centre (bottom of the bar) to nothing at the tip
-	g.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(0.6, 0.85), NumberSequenceKeypoint.new(1, 0.55) })
-	g.Parent = r
-	rayHolders[i + 1] = { F = holder, Base = i * (360 / 16) }
-end
-local glowDisc = Instance.new("Frame")
-glowDisc.BackgroundColor3 = Color3.fromRGB(255, 170, 70)
-glowDisc.BorderSizePixel = 0
+local glowDisc = Instance.new("ImageLabel")
+glowDisc.Name = "Glow"
+glowDisc.BackgroundTransparency = 1
+glowDisc.Image = GLOW
+glowDisc.ImageColor3 = Color3.fromRGB(255, 185, 90)
 glowDisc.AnchorPoint = Vector2.new(0.5, 0.5)
 glowDisc.Position = UDim2.fromOffset(500, 175)
-glowDisc.Size = UDim2.fromOffset(620, 320)
+glowDisc.Size = UDim2.fromOffset(860, 480)
 glowDisc.ZIndex = 4
-corner(glowDisc, 999)
 glowDisc.Parent = stage
-local gdg = Instance.new("UIGradient")
-gdg.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.55), NumberSequenceKeypoint.new(1, 1) })
-gdg.Parent = glowDisc
--- (a UIGradient can't be radial; a strong one along X on a round frame reads as a soft glow)
-gdg.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(0.5, 0.55), NumberSequenceKeypoint.new(1, 1) })
 
 local logo = Instance.new("ImageLabel")
 logo.Name = "Logo"
@@ -244,7 +228,7 @@ local kicker = Instance.new("TextLabel")
 kicker.BackgroundColor3 = Color3.fromRGB(30, 16, 10)
 kicker.BackgroundTransparency = 0.25
 kicker.Text = "CHRONOS EXPEDITION  ·  CRETACEOUS ZONE"
-kicker.FontFace = BODY
+kicker.FontFace = DISPLAY
 kicker.TextSize = 15
 kicker.TextColor3 = AMBER
 kicker.AnchorPoint = Vector2.new(0.5, 1)
@@ -259,16 +243,16 @@ kicker.Parent = stage
 local subtitle = Instance.new("TextLabel")
 subtitle.BackgroundTransparency = 1
 subtitle.Text = "HUNT  ·  CAPTURE  ·  SURVIVE THE NIGHT"
-subtitle.FontFace = DISPLAY
-subtitle.TextSize = 26
+subtitle.FontFace = TITLE
+subtitle.TextSize = 32
 subtitle.TextColor3 = CREAM
 subtitle.AnchorPoint = Vector2.new(0.5, 0)
-subtitle.Position = UDim2.fromOffset(500, 318)
-subtitle.Size = UDim2.fromOffset(700, 32)
+subtitle.Position = UDim2.fromOffset(500, 316)
+subtitle.Size = UDim2.fromOffset(760, 36)
 subtitle.ZIndex = 6
 subtitle.TextTransparency = 1
 subtitle.Parent = stage
-local subStroke = stroke(subtitle, 3, INK, 1)
+local subStroke = stroke(subtitle, 3.5, INK, 1)
 
 -- progress: status line, stone slab with an amber bar, scrolling stripes, footprint at the tip
 local status = Instance.new("TextLabel")
@@ -287,8 +271,8 @@ stroke(status, 2.5, INK, 0)
 local percent = Instance.new("TextLabel")
 percent.BackgroundTransparency = 1
 percent.Text = "0%"
-percent.FontFace = DISPLAY
-percent.TextSize = 24
+percent.FontFace = TITLE
+percent.TextSize = 28
 percent.TextColor3 = AMBER
 percent.TextXAlignment = Enum.TextXAlignment.Right
 percent.Position = UDim2.fromOffset(678, 382)
@@ -297,18 +281,20 @@ percent.ZIndex = 6
 percent.Parent = stage
 stroke(percent, 2.5, INK, 0)
 
+-- v141: a glossy clay card holding a dark rounded track
 local barSlab = Instance.new("ImageLabel")
 barSlab.BackgroundTransparency = 1
-barSlab.Image = STONE
+barSlab.Image = CARD
 barSlab.ScaleType = Enum.ScaleType.Slice
-barSlab.SliceCenter = Rect.new(40, 30, 216, 66)
-barSlab.ImageColor3 = Color3.fromRGB(120, 100, 86)
+barSlab.SliceCenter = Rect.new(48, 48, 208, 208)
+barSlab.SliceScale = 0.26
+barSlab.ImageColor3 = CLAY
 barSlab.Position = UDim2.fromOffset(210, 412)
 barSlab.Size = UDim2.fromOffset(580, 46)
 barSlab.ZIndex = 6
 barSlab.Parent = stage
 local track = Instance.new("Frame")
-track.BackgroundColor3 = Color3.fromRGB(28, 16, 10)
+track.BackgroundColor3 = Color3.fromRGB(40, 30, 27)
 track.BorderSizePixel = 0
 track.Position = UDim2.fromOffset(14, 12)
 track.Size = UDim2.new(1, -28, 1, -24)
@@ -316,6 +302,7 @@ track.ZIndex = 7
 track.ClipsDescendants = true
 track.Parent = barSlab
 corner(track, 10)
+stroke(track, 2, INK, 0)
 local fill = Instance.new("Frame")
 fill.BackgroundColor3 = ORANGE
 fill.BorderSizePixel = 0
@@ -349,10 +336,11 @@ uiIcon(foot, "Footprint")
 -- tip card
 local tipCard = Instance.new("ImageLabel")
 tipCard.BackgroundTransparency = 1
-tipCard.Image = STONE
+tipCard.Image = CARD
 tipCard.ScaleType = Enum.ScaleType.Slice
-tipCard.SliceCenter = Rect.new(40, 30, 216, 66)
-tipCard.ImageColor3 = Color3.fromRGB(96, 70, 52)
+tipCard.SliceCenter = Rect.new(48, 48, 208, 208)
+tipCard.SliceScale = 0.32
+tipCard.ImageColor3 = CLAY
 tipCard.AnchorPoint = Vector2.new(0.5, 0)
 tipCard.Position = UDim2.fromOffset(500, 528)
 tipCard.Size = UDim2.fromOffset(700, 74)
@@ -361,7 +349,7 @@ tipCard.Parent = stage
 local tipMedal = Instance.new("ImageLabel")
 tipMedal.BackgroundTransparency = 1
 tipMedal.Image = MEDALLION
-tipMedal.ImageColor3 = Color3.fromRGB(230, 170, 90)
+tipMedal.ImageColor3 = Color3.fromRGB(255, 205, 110)
 tipMedal.AnchorPoint = Vector2.new(0.5, 0.5)
 tipMedal.Position = UDim2.new(0, 22, 0.5, 0)
 tipMedal.Size = UDim2.fromOffset(84, 84)
@@ -377,8 +365,8 @@ tipIcon.Parent = tipMedal
 local tipHead = Instance.new("TextLabel")
 tipHead.BackgroundTransparency = 1
 tipHead.Text = "RANGER TIP"
-tipHead.FontFace = DISPLAY
-tipHead.TextSize = 16
+tipHead.FontFace = TITLE
+tipHead.TextSize = 18
 tipHead.TextColor3 = AMBER
 tipHead.TextXAlignment = Enum.TextXAlignment.Left
 tipHead.Position = UDim2.fromOffset(78, 8)
@@ -401,54 +389,74 @@ tipText.ZIndex = 7
 tipText.Parent = tipCard
 stroke(tipText, 1.5, INK, 0.2)
 
--- DEPLOY (hidden until loaded)
+-- DEPLOY (hidden until loaded): v141 a big glossy green button on a soft glow
+local deployGlow = Instance.new("ImageLabel")
+deployGlow.BackgroundTransparency = 1
+deployGlow.Image = GLOW
+deployGlow.ImageColor3 = Color3.fromRGB(190, 255, 120)
+deployGlow.ImageTransparency = 0.35
+deployGlow.AnchorPoint = Vector2.new(0.5, 0.5)
+deployGlow.Position = UDim2.fromOffset(500, 440)
+deployGlow.Size = UDim2.fromOffset(560, 230)
+deployGlow.ZIndex = 7
+deployGlow.Visible = false
+deployGlow.Parent = stage
 local deploy = Instance.new("ImageButton")
 deploy.Name = "Deploy"
 deploy.BackgroundTransparency = 1
-deploy.Image = STONE
+deploy.AutoButtonColor = false
+deploy.Image = CARD
 deploy.ScaleType = Enum.ScaleType.Slice
-deploy.SliceCenter = Rect.new(40, 30, 216, 66)
-deploy.ImageColor3 = Color3.fromRGB(255, 140, 40)
+deploy.SliceCenter = Rect.new(48, 48, 208, 208)
+deploy.SliceScale = 0.6
+deploy.ImageColor3 = GREEN
 deploy.AnchorPoint = Vector2.new(0.5, 0.5)
 deploy.Position = UDim2.fromOffset(500, 440)
-deploy.Size = UDim2.fromOffset(360, 96)
+deploy.Size = UDim2.fromOffset(380, 104)
 deploy.ZIndex = 8
 deploy.Visible = false
-deploy.ClipsDescendants = true
 deploy.Parent = stage
 local deployScale = Instance.new("UIScale")
 deployScale.Parent = deploy
 local deployText = Instance.new("TextLabel")
 deployText.BackgroundTransparency = 1
 deployText.Text = "DEPLOY!"
-deployText.FontFace = DISPLAY
-deployText.TextSize = 52
-deployText.TextColor3 = Color3.fromRGB(255, 255, 240)
+deployText.FontFace = TITLE
+deployText.TextSize = 60
+deployText.TextColor3 = Color3.new(1, 1, 1)
 deployText.Size = UDim2.fromScale(1, 1)
-deployText.Position = UDim2.fromOffset(0, -3)
+deployText.Position = UDim2.fromOffset(0, 2)
 deployText.ZIndex = 10
 deployText.Parent = deploy
-stroke(deployText, 5, Color3.fromRGB(90, 30, 8), 0)
+stroke(deployText, 5, INK, 0)
+-- a white shine sweeping across (a gradient on a rounded frame, so it stays inside the button)
 local shine = Instance.new("Frame")
 shine.BorderSizePixel = 0
 shine.BackgroundColor3 = Color3.new(1, 1, 1)
-shine.AnchorPoint = Vector2.new(0.5, 0.5)
-shine.Position = UDim2.fromScale(-0.3, 0.5)
-shine.Size = UDim2.new(0, 46, 1.6, 0)
-shine.Rotation = 20
+shine.Position = UDim2.fromOffset(6, 6)
+shine.Size = UDim2.new(1, -12, 1, -14)
 shine.ZIndex = 9
 shine.Parent = deploy
+corner(shine, 24)
 local shineGrad = Instance.new("UIGradient")
-shineGrad.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(0.5, 0.55), NumberSequenceKeypoint.new(1, 1) })
+shineGrad.Rotation = 18
+shineGrad.Transparency = NumberSequence.new({
+	NumberSequenceKeypoint.new(0, 1),
+	NumberSequenceKeypoint.new(0.42, 1),
+	NumberSequenceKeypoint.new(0.5, 0.5),
+	NumberSequenceKeypoint.new(0.58, 1),
+	NumberSequenceKeypoint.new(1, 1),
+})
+shineGrad.Offset = Vector2.new(-1, 0)
 shineGrad.Parent = shine
 local hint = Instance.new("TextLabel")
 hint.BackgroundTransparency = 1
 hint.Text = ""
 hint.FontFace = BODY
-hint.TextSize = 16
+hint.TextSize = 18
 hint.TextColor3 = CREAM
 hint.AnchorPoint = Vector2.new(0.5, 0)
-hint.Position = UDim2.fromOffset(500, 494)
+hint.Position = UDim2.fromOffset(500, 500)
 hint.Size = UDim2.fromOffset(500, 20)
 hint.ZIndex = 8
 hint.Visible = false
@@ -623,13 +631,10 @@ end)
 local progress, shown = 0, 0
 local animConn = RunService.RenderStepped:Connect(function(dt)
 	local c = os.clock()
-	local spin = (c * 6) % 360
-	for _, h in rayHolders do
-		h.F.Rotation = h.Base + spin
-	end
+	rays.Rotation = (c * 6) % 360
 	logo.Rotation = math.sin(c * 0.8) * 0.8
 	logo.Position = UDim2.fromOffset(500, 175 + math.sin(c * 1.3) * 4)
-	glowDisc.BackgroundTransparency = 0.1 + math.sin(c * 1.7) * 0.08
+	glowDisc.ImageTransparency = 0.25 + math.sin(c * 1.7) * 0.08
 	for _, e in embers do
 		e.Y -= e.Speed * dt
 		if e.Y < -0.05 then
@@ -651,7 +656,7 @@ local animConn = RunService.RenderStepped:Connect(function(dt)
 	foot.Rotation = 90 + math.sin(c * 7) * 12
 	if deploy.Visible then
 		deployScale.Scale = 1 + math.sin(c * 4) * 0.035
-		shine.Position = UDim2.fromScale(((c * 0.6) % 1.6) - 0.3, 0.5)
+		shineGrad.Offset = Vector2.new(((c * 0.8) % 3) - 1, 0) -- sweeps across, then rests off the edge
 	end
 end)
 
@@ -802,6 +807,7 @@ foot.Visible = false
 percent.Visible = false
 status.Visible = false
 deploy.Visible = true
+deployGlow.Visible = true
 deployScale.Scale = 0.2
 TweenService:Create(deployScale, TweenInfo.new(0.5, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = 1 }):Play()
 hint.Visible = true

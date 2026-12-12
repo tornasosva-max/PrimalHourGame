@@ -45,6 +45,9 @@ local device: Frame
 local content: Frame
 local appBar: Frame
 local titleLabel: TextLabel
+local bodySlab: ImageLabel? = nil -- v141: the device body, painted in the open app's colour
+local headerMedal: ImageLabel? = nil
+local headerIcon: ImageLabel? = nil
 local currentApp: string? = nil
 local isOpen = false
 local standMode = false -- one app opened at its stand: no tab list
@@ -79,12 +82,18 @@ local function refreshButtons()
 	for id, set in selectors do
 		set(id == currentApp)
 	end
-	-- the header picks up the open app's colour
-	local color = Cartoon.Colors[currentApp or ""]
-	if color and Tablet._headerRule then
-		Tablet._headerRule.BackgroundColor3 = color
-		if titleLabel then
-			titleLabel.TextColor3 = color:Lerp(Color3.new(1, 1, 1), 0.55)
+	-- v141: the whole tablet takes the open app's colour and the medallion shows its picture
+	local id = currentApp or ""
+	local color = Cartoon.Colors[id]
+	if color and bodySlab and headerMedal then
+		bodySlab.ImageColor3 = Cartoon.Lighten(color, 0.18) -- (the stone art + shading darken it; keep it bright)
+		headerMedal.ImageColor3 = Cartoon.Lighten(color, 0.45)
+	end
+	if headerIcon and currentApp then
+		if Icons.HasUI(id) then
+			Icons.UIImage(headerIcon, id)
+		else
+			Icons.SkillImage(headerIcon, APP_ICONS[id] or "Ultimate")
 		end
 	end
 end
@@ -354,8 +363,9 @@ function Tablet.Init()
 	rescale()
 	workspace.CurrentCamera:GetPropertyChangedSignal("ViewportSize"):Connect(rescale)
 
-	-- v95 prehistoric look: a carved stone tablet with a wooden plank header, hanging vines,
-	-- a fossil-imprint screen, bone brackets in the corners and ferns growing in.
+	-- v141: the same look as the game's new pop-up windows: a chunky slab painted in the open app's
+	-- colour, a big medallion with the app's picture, its name in bold cartoon letters, a red X and a
+	-- dark screen with faint fossil prints. Ferns and a few fossils peek in around the edges.
 	local Pre = Icons.Pre
 	local function img(name: string, image: string, props: { [string]: any }): ImageLabel
 		local i = Instance.new("ImageLabel")
@@ -369,61 +379,53 @@ function Tablet.Init()
 		i.Parent = props.Parent or device
 		return i
 	end
-	img("Body", Pre.Frame, { ScaleType = Enum.ScaleType.Slice, SliceCenter = Rect.new(80, 80, 432, 432), SliceScale = 0.5, Size = UDim2.fromScale(1, 1), ZIndex = 0 })
+	local slab = Cartoon.Slab(device, Cartoon.Colors.Map, 0.6)
+	slab.Name = "Body"
+	slab.ZIndex = 0
+	slab.Interactable = false
+	bodySlab = slab
 
 	content = Instance.new("Frame")
 	content.Name = "Content"
-	content.BackgroundColor3 = Color3.fromRGB(26, 22, 18)
+	content.BackgroundColor3 = Cartoon.WELL
 	content.BackgroundTransparency = 0
 	content.Position = UDim2.fromOffset(160, 62)
 	content.Size = UDim2.new(1, -184, 1, -86)
 	content.ClipsDescendants = true
 	content.Parent = device
-	UIKit.Corner(content, 12)
+	UIKit.Corner(content, 14)
 	local cs = UIKit.Stroke(content, Cartoon.INK, 3, 0)
 	cs.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
-	img("Fossils", Pre.FossilTile, { Parent = content, ScaleType = Enum.ScaleType.Tile, TileSize = UDim2.fromOffset(300, 300), Size = UDim2.fromScale(1, 1), ZIndex = 0, ImageTransparency = 0.05 })
+	img("Fossils", Pre.FossilTile, { Parent = content, ScaleType = Enum.ScaleType.Tile, TileSize = UDim2.fromOffset(300, 300), Size = UDim2.fromScale(1, 1), ZIndex = 0, ImageTransparency = 0.55 })
 
-	-- plank header with the title burnt into it
-	local header = img("Header", Pre.Plank, { ScaleType = Enum.ScaleType.Slice, SliceCenter = Rect.new(48, 16, 464, 64), SliceScale = 0.6, Position = UDim2.fromOffset(18, 10), Size = UDim2.new(1, -36, 0, 46), ZIndex = 2 })
-	local headerRule = Instance.new("Frame")
-	headerRule.Name = "Rule"
-	headerRule.BackgroundColor3 = Theme.Accent
-	headerRule.BorderSizePixel = 0
-	headerRule.AnchorPoint = Vector2.new(0.5, 0)
-	headerRule.Position = UDim2.new(0.5, 0, 1, -3)
-	headerRule.Size = UDim2.new(1, -60, 0, 4)
-	headerRule.ZIndex = 3
-	headerRule.Parent = header
-	UIKit.Corner(headerRule, 2)
-	Tablet._headerRule = headerRule
-	-- vines hang from both ends of the plank, leaving the title in the middle clear
-	img("VinesLeft", Pre.Vine, { ScaleType = Enum.ScaleType.Crop, Position = UDim2.fromOffset(150, -14), Size = UDim2.new(0.3, -150, 0, 76), ZIndex = 9 })
-	img("VinesRight", Pre.Vine, { ScaleType = Enum.ScaleType.Crop, AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -70, 0, -14), Size = UDim2.new(0.3, -70, 0, 76), ZIndex = 9 })
-	local brand = UIKit.Label({ Text = "PRIMAL HOUR", FontFace = Theme.Display, TextColor3 = Color3.fromRGB(255, 196, 90), TextStrokeColor3 = Cartoon.INK, TextStrokeTransparency = 0, TextSize = 14, Position = UDim2.fromOffset(40, 0), Size = UDim2.new(0, 120, 1, 0), ZIndex = 4, Parent = header })
-	_ = brand
-	titleLabel = UIKit.Label({ Text = "", FontFace = Theme.Display, TextColor3 = Color3.new(1, 1, 1), TextStrokeColor3 = Cartoon.INK, TextStrokeTransparency = 0, TextSize = 26, TextXAlignment = Enum.TextXAlignment.Center, TextTruncate = Enum.TextTruncate.AtEnd, AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 0), Size = UDim2.new(0.6, 0, 1, 0), ZIndex = 4, Parent = header })
+	-- the open app's picture on a big medallion, and its name in big cartoon letters
+	headerMedal = img("Medallion", Pre.Medallion, { Position = UDim2.fromOffset(-14, -18), Size = UDim2.fromOffset(88, 88), ZIndex = 9 })
+	headerIcon = Cartoon.Icon(headerMedal, "Map", 66, { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.48), ZIndex = 10 })
+	headerIcon.Interactable = false
+	titleLabel = Cartoon.TitleText(device, "", 34, { Position = UDim2.fromOffset(84, 12), Size = UDim2.new(1, -330, 0, 42), TextScaled = true, ZIndex = 4 })
+	local tcap = Instance.new("UITextSizeConstraint")
+	tcap.MaxTextSize = 34
+	tcap.Parent = titleLabel
+	Cartoon.Text(device, "PRIMAL HOUR", 14, {
+		TextColor3 = Color3.fromRGB(255, 214, 110),
+		TextXAlignment = Enum.TextXAlignment.Right,
+		AnchorPoint = Vector2.new(1, 0),
+		Position = UDim2.new(1, -78, 0, 23),
+		Size = UDim2.fromOffset(160, 20),
+		ZIndex = 4,
+	})
 
-	-- close: a red stone medallion with an X
-	local close = Instance.new("ImageButton")
-	close.Name = "Close"
-	close.BackgroundTransparency = 1
-	close.Image = Pre.Medallion
-	close.ImageColor3 = Color3.fromRGB(235, 90, 70)
-	close.AnchorPoint = Vector2.new(1, 0.5)
-	close.Position = UDim2.new(1, -8, 0, 32)
-	close.Size = UDim2.fromOffset(52, 52)
-	close.ZIndex = 10
-	close.Parent = device
-	UIKit.Label({ Text = "X", FontFace = Theme.Display, TextSize = 24, TextColor3 = Color3.new(1, 1, 1), TextStrokeColor3 = Cartoon.INK, TextStrokeTransparency = 0, TextXAlignment = Enum.TextXAlignment.Center, Size = UDim2.fromScale(1, 1), ZIndex = 11, Parent = close })
-	local closeScale = Instance.new("UIScale")
-	closeScale.Parent = close
-	close.MouseEnter:Connect(function()
-		TweenService:Create(closeScale, TweenInfo.new(0.12, Enum.EasingStyle.Back), { Scale = 1.12 }):Play()
-	end)
-	close.MouseLeave:Connect(function()
-		TweenService:Create(closeScale, TweenInfo.new(0.12), { Scale = 1 }):Play()
-	end)
+	-- close: the red X button of the new windows
+	local close = Cartoon.Card(device, Cartoon.RED, {
+		Name = "Close",
+		AnchorPoint = Vector2.new(1, 0),
+		Position = UDim2.new(1, -12, 0, 10),
+		Size = UDim2.fromOffset(52, 46),
+		SliceScale = 0.3,
+		ZIndex = 10,
+	}, true) :: any
+	Cartoon.Icon(close, "Close", 32, { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.48), ZIndex = 11 })
+	Cartoon.Bouncy(close, 1.12)
 	close.Activated:Connect(Tablet.Close)
 
 	appBar = Instance.new("Frame")
@@ -442,24 +444,9 @@ function Tablet.Init()
 	barPad.PaddingTop = UDim.new(0, 2)
 	barPad.Parent = appBar
 
-	-- bone brackets on the screen's corners, ferns growing in from the bottom corners
-	local corners = {
-		{ UDim2.fromOffset(150, 52), 0 },
-		{ UDim2.new(1, -16, 0, 52), 90 },
-		{ UDim2.new(1, -16, 1, -16), 180 },
-		{ UDim2.new(0, 150, 1, -16), 270 },
-	}
-	local leftCorners = {}
-	for i, c in corners do
-		local anchor = ({ Vector2.new(0, 0), Vector2.new(1, 0), Vector2.new(1, 1), Vector2.new(0, 1) })[i]
-		local bone = img("BoneCorner", Pre.BoneCorner, { AnchorPoint = anchor, Position = c[1], Size = UDim2.fromOffset(52, 52), Rotation = c[2], ZIndex = 8 })
-		if i == 1 or i == 4 then
-			table.insert(leftCorners, bone)
-		end
-	end
+	-- ferns growing in from the bottom corners, a few small fossils and leaves around the edges
 	img("FernLeft", Pre.FernBig, { AnchorPoint = Vector2.new(0, 1), Position = UDim2.new(0, -26, 1, 22), Size = UDim2.fromOffset(150, 150), ZIndex = 9 })
 	img("FernRight", Pre.FernBig, { AnchorPoint = Vector2.new(1, 1), Position = UDim2.new(1, 30, 1, 26), Size = UDim2.fromOffset(130, 130), Rotation = 8, ZIndex = 9 })
-	-- a few small fossils and leaves around the outside edges
 	local decor = Cartoon.Decorate(device, {
 		{ "Leaf", 1, 1, -150, 14, 44, -30 },
 		{ "Ammonite", 0, 0, 14, 118, 40, 0 },
@@ -481,9 +468,6 @@ function Tablet.Init()
 		content.Position = UDim2.fromOffset(if on then 24 else 160, 62)
 		content.Size = UDim2.new(1, if on then -48 else -184, 1, -86)
 		appBar.Visible = not on
-		for _, bone in leftCorners do
-			bone.Position = UDim2.new(0, if on then 14 else 150, bone.Position.Y.Scale, bone.Position.Y.Offset)
-		end
 		if ammonite then
 			ammonite.Visible = not on -- it sits where the screen's edge is in stand mode
 		end
@@ -506,8 +490,14 @@ function Tablet.Init()
 		while node and node ~= workspace do
 			if node:IsA("Model") and node:GetAttribute("App") then
 				local app = node:GetAttribute("App")
-				if app == "Codes" then
-					app = "Store" -- codes live at the bottom of the Store app
+				if app == "Codes" and apps.Store then
+					-- codes live at the bottom of the Store app (v141: it scrolls straight there)
+					Tablet.Open("Store", node)
+					local focus = (apps.Store :: any).Focus
+					if focus then
+						focus("Free")
+					end
+					return
 				end
 				if apps[app] then
 					Tablet.Open(app, node)

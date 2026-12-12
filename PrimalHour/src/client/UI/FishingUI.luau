@@ -42,6 +42,12 @@ local RARITY_COLOR = {
 	Rebirth = Color3.fromRGB(70, 235, 255),
 	Material = Color3.fromRGB(90, 180, 220),
 }
+-- v141: pale colours go darker on the glossy cards so the white letters still read
+local function cardTone(color: Color3): Color3
+	local h, s, v = color:ToHSV()
+	return Color3.fromHSV(h, s, math.min(v, if s < 0.3 then 0.55 else 0.82))
+end
+
 local WATER = Color3.fromRGB(45, 120, 195)
 local LAVA = Color3.fromRGB(200, 70, 25)
 local HIGH = Enum.ContextActionPriority.High.Value + 50
@@ -226,9 +232,10 @@ local function showBite(info)
 	btn.Position = UDim2.fromScale(0.5, 1)
 	btn.Size = UDim2.fromOffset(300, 64)
 	btn.Parent = holder
-	Cartoon.Slab(btn, color, 0.5)
+	-- v141: a glossy card button in the bite's rarity colour, the words in the title font
+	Cartoon.Card(btn, cardTone(color), { Name = "Slab", Size = UDim2.fromScale(1, 1), SliceScale = 0.36 })
 	local touch = UserInputService.TouchEnabled and not UserInputService.KeyboardEnabled
-	Cartoon.Text(btn, if touch then "HOOK IT!  TAP!" else "HOOK IT!  CLICK / SPACE", 22, { Size = UDim2.fromScale(1, 1), TextXAlignment = Enum.TextXAlignment.Center, ZIndex = 3 })
+	Cartoon.Text(btn, if touch then "HOOK IT!  TAP!" else "HOOK IT!  CLICK / SPACE", 24, { FontFace = Cartoon.Title, Size = UDim2.fromScale(1, 1), TextXAlignment = Enum.TextXAlignment.Center, ZIndex = 3 })
 	btn.Activated:Connect(hook)
 	-- timer strip
 	local bar = Instance.new("Frame")
@@ -239,6 +246,7 @@ local function showBite(info)
 	bar.Size = UDim2.fromOffset(260, 8)
 	bar.Parent = holder
 	UIKit.Corner(bar, 4)
+	UIKit.Stroke(bar, Cartoon.INK, 2, 0)
 	local window = type(info) == "table" and tonumber(info.Window) or Fishing.HookWindow
 	TweenService:Create(bar, TweenInfo.new(window, Enum.EasingStyle.Linear), { Size = UDim2.fromOffset(0, 8) }):Play()
 	-- wiggle
@@ -276,10 +284,10 @@ local function catchCard(c)
 	scale.Scale = 0.2
 	scale.Parent = card
 	TweenService:Create(scale, TweenInfo.new(0.45, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = popScale() }):Play()
-	local slab = Cartoon.Slab(card, color, 0.5)
-	slab.AnchorPoint = Vector2.new(1, 0.5)
-	slab.Position = UDim2.new(1, 0, 0.5, 0)
-	slab.Size = UDim2.new(1, -60, 0, 120)
+	-- v141: a glossy card in the catch's rarity colour, sun rays behind the picture and a shine
+	local slab = Cartoon.Card(card, cardTone(color), { Name = "Slab", AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, 0, 0.5, 0), Size = UDim2.new(1, -60, 0, 120), SliceScale = 0.5 })
+	Cartoon.Burst(card, color:Lerp(Color3.new(1, 1, 1), 0.5), 210, { Position = UDim2.new(0, 60, 0.5, 0), ImageTransparency = 0.45 })
+	Cartoon.Shine(slab, 2.4, 26)
 	local medal, icon = Cartoon.ItemMedal(card, 140, color, c.Id)
 	medal.AnchorPoint = Vector2.new(0, 0.5)
 	medal.Position = UDim2.new(0, -10, 0.5, 0)
@@ -287,7 +295,7 @@ local function catchCard(c)
 	icon.Rotation = -40
 	Cartoon.Text(card, "YOU CAUGHT", 16, { Position = UDim2.fromOffset(140, 26), Size = UDim2.new(1, -150, 0, 18), TextXAlignment = Enum.TextXAlignment.Left, TextColor3 = Color3.fromRGB(255, 240, 200), ZIndex = 3 })
 	local amount = if (c.Amount or 1) > 1 then ` x{c.Amount}` else ""
-	Cartoon.Text(card, string.upper(c.Name or c.Id) .. amount, 30, { Position = UDim2.fromOffset(140, 44), Size = UDim2.new(1, -150, 0, 36), TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 3 })
+	Cartoon.Text(card, string.upper(c.Name or c.Id) .. amount, 30, { FontFace = Cartoon.Title, Position = UDim2.fromOffset(140, 44), Size = UDim2.new(1, -150, 0, 36), TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 3 })
 	local sub
 	if c.Kind == "Fish" then
 		local def = Fishing.Fish[c.Id]
@@ -492,8 +500,9 @@ startReel = function(info)
 	hold.Position = UDim2.new(0.5, 0, 0, 410)
 	hold.Size = UDim2.fromOffset(200, 56)
 	hold.Parent = panel
-	local holdSlab = Cartoon.Slab(hold, Color3.fromRGB(90, 180, 80), 0.45)
-	Cartoon.Text(hold, if touch then "HOLD TO REEL" else "HOLD CLICK / SPACE", 16, { Size = UDim2.fromScale(1, 1), TextXAlignment = Enum.TextXAlignment.Center, ZIndex = 3 })
+	-- v141: a glossy green card button
+	local holdSlab = Cartoon.Card(hold, Color3.fromRGB(90, 180, 80), { Name = "Slab", Size = UDim2.fromScale(1, 1), SliceScale = 0.34 })
+	Cartoon.Text(hold, if touch then "HOLD TO REEL" else "HOLD CLICK / SPACE", 18, { FontFace = Cartoon.Title, Size = UDim2.fromScale(1, 1), TextXAlignment = Enum.TextXAlignment.Center, ZIndex = 3 })
 
 	local r = {
 		Panel = panel,
@@ -752,10 +761,8 @@ function FishingUI.Init()
 	pill.Size = UDim2.fromOffset(300, 54)
 	pill.Visible = false
 	pill.Parent = gui
-	local slab = Cartoon.Slab(pill, WATER, 0.45)
-	slab.Size = UDim2.new(1, -24, 0, 46)
-	slab.AnchorPoint = Vector2.new(1, 0.5)
-	slab.Position = UDim2.new(1, 0, 0.5, 0)
+	-- v141: a glossy card like the HUD's buttons (its colour follows water / lava / need a rod)
+	Cartoon.Card(pill, WATER, { Name = "Slab", AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, 0, 0.5, 0), Size = UDim2.new(1, -24, 0, 46), SliceScale = 0.3 })
 	local medal, icon = Cartoon.ItemMedal(pill, 58, WATER, "Fishing")
 	medal.AnchorPoint = Vector2.new(0, 0.5)
 	medal.Position = UDim2.new(0, -6, 0.5, 0)

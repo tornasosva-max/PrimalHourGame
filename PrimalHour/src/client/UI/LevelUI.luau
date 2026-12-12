@@ -251,7 +251,9 @@ local function showCard(o: CardOpts): number
 	fade.Parent = plate
 
 	local y = 0
-	local cap = text(holder, o.Caption, 30, {
+	-- v141: the big words are in the chunky title font
+	local cap = text(holder, o.Caption, 32, {
+		FontFace = Cartoon.Title,
 		TextColor3 = GOLD,
 		AnchorPoint = Vector2.new(0.5, 0),
 		Position = UDim2.new(0.5, 0, 0, y),
@@ -261,6 +263,7 @@ local function showCard(o: CardOpts): number
 	cap.Rotation = -2
 	y += 34
 	local big = text(holder, o.Title, 72, {
+		FontFace = Cartoon.Title,
 		AnchorPoint = Vector2.new(0.5, 0),
 		Position = UDim2.new(0.5, 0, 0, y),
 		Size = UDim2.fromOffset(W - 20, 80),
@@ -287,10 +290,12 @@ local function showCard(o: CardOpts): number
 		band.Size = UDim2.fromOffset(560, 98)
 		band.ZIndex = 3
 		band.Parent = holder
-		local slab = Cartoon.Slab(band, color, 0.5)
-		slab.ZIndex = 3
+		-- v141: a glossy card in the biome's colour with sun rays behind the name
+		local slab = Cartoon.Card(band, color, { Name = "Slab", Size = UDim2.fromScale(1, 1), SliceScale = 0.5, ZIndex = 3 })
+		Cartoon.Burst(band, Cartoon.Lighten(color, 0.6), 300, { ImageTransparency = 0.6, ZIndex = 3 })
 		text(band, "NEW BIOME UNLOCKED!", 20, { Position = UDim2.fromOffset(0, 10), Size = UDim2.new(1, 0, 0, 24), ZIndex = 4 })
-		text(band, string.upper(Levels.BiomeName(o.Biome)), 46, { Position = UDim2.fromOffset(0, 34), Size = UDim2.new(1, 0, 0, 52), ZIndex = 4 })
+		text(band, string.upper(Levels.BiomeName(o.Biome)), 46, { FontFace = Cartoon.Title, Position = UDim2.fromOffset(0, 34), Size = UDim2.new(1, 0, 0, 52), ZIndex = 4 })
+		Cartoon.Shine(slab, 2.2, 24)
 		local bs = Instance.new("UIScale")
 		bs.Scale = 0
 		bs.Parent = band
@@ -343,8 +348,7 @@ local function showCard(o: CardOpts): number
 			tile.LayoutOrder = i
 			tile.ZIndex = 3
 			tile.Parent = row
-			local slab = Cartoon.Slab(tile, Color3.fromRGB(92, 78, 62), 0.4)
-			slab.ZIndex = 3
+			Cartoon.Card(tile, Color3.fromRGB(92, 78, 62), { Name = "Slab", Size = UDim2.fromScale(1, 1), SliceScale = 0.32, ZIndex = 3 })
 			local icon = LevelUI.ItemIcon(tile, id, 54)
 			icon.AnchorPoint = Vector2.new(0.5, 0)
 			icon.Position = UDim2.new(0.5, 0, 0, 8)

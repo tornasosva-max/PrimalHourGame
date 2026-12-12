@@ -63,9 +63,24 @@ local function uiBurst(at: UDim2, n: number)
 end
 
 local function pop(text: string, color: Color3, at: UDim2, size: number?)
-	local l = UIKit.Label({ Text = text, FontFace = Theme.Display, TextSize = size or 26, TextColor3 = color, TextXAlignment = Enum.TextXAlignment.Center, AnchorPoint = Vector2.new(0.5, 0.5), Position = at, Size = UDim2.fromOffset(360, 40), ZIndex = 22, TextStrokeTransparency = 0.2, Parent = gui })
+	-- v141: big cartoon letters with the ink outline
+	local l = UIKit.Label({ Text = text, FontFace = Theme.Title or Theme.Display, TextSize = size or 26, TextColor3 = color, TextStrokeColor3 = UIKit.INK, TextStrokeTransparency = 0, TextXAlignment = Enum.TextXAlignment.Center, AnchorPoint = Vector2.new(0.5, 0.5), Position = at, Size = UDim2.fromOffset(360, 44), ZIndex = 22, Parent = gui })
 	TweenService:Create(l, TweenInfo.new(0.8, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), { Position = at - UDim2.fromOffset(0, 50), TextTransparency = 1, TextStrokeTransparency = 1 }):Play()
 	Debris:AddItem(l, 0.85)
+end
+
+-- fade a target (its pictures, frames and outlines) in `t` seconds
+local function fadeTarget(target: GuiObject, t: number, size: number)
+	TweenService:Create(target, TweenInfo.new(t), { Size = UDim2.fromOffset(size, size) }):Play()
+	for _, d in target:GetDescendants() do
+		if d:IsA("ImageLabel") then
+			TweenService:Create(d, TweenInfo.new(t), { ImageTransparency = 1 }):Play()
+		elseif d:IsA("UIStroke") then
+			TweenService:Create(d, TweenInfo.new(t), { Transparency = 1 }):Play()
+		elseif d:IsA("GuiObject") then
+			TweenService:Create(d, TweenInfo.new(t), { BackgroundTransparency = 1 }):Play()
+		end
+	end
 end
 
 -- 3D: shake the crystals of the deposit at `pos` and throw chips
@@ -195,13 +210,8 @@ local function hit(s)
 	local at = t.Position
 	uiBurst(at, 10)
 	local fast = (os.clock() - s.ShownAt) < RING_TIME * 0.45
-	pop(if fast then "CRACK!" else "HIT", if fast then Color3.fromRGB(255, 235, 160) else AMBER, at, if fast then 28 else 22)
-	TweenService:Create(t, TweenInfo.new(0.12), { Size = UDim2.fromOffset(110, 110), BackgroundTransparency = 1 }):Play()
-	for _, d in t:GetDescendants() do
-		if d:IsA("GuiObject") then
-			TweenService:Create(d, TweenInfo.new(0.12), { BackgroundTransparency = 1 }):Play()
-		end
-	end
+	pop(if fast then "CRACK!" else "HIT!", if fast then Color3.fromRGB(255, 235, 160) else AMBER, at, if fast then 30 else 24)
+	fadeTarget(t, 0.12, 120)
 	Debris:AddItem(t, 0.15)
 	task.delay(0.28, function()
 		if not s.Done then
@@ -223,25 +233,28 @@ function spawnTarget(s)
 		end
 	end
 	s.Last = Vector2.new(x, y)
+	-- v141: a shiny amber gem on a soft glow, with a gold ring closing in on it
+	local Cartoon = require(UI.Cartoon)
 	local t = Instance.new("TextButton")
 	t.Text = ""
 	t.AutoButtonColor = false
+	t.BackgroundTransparency = 1
 	t.AnchorPoint = Vector2.new(0.5, 0.5)
 	t.Position = UDim2.fromScale(x, y)
 	t.Size = UDim2.fromOffset(10, 10)
-	t.BackgroundColor3 = AMBER
 	t.ZIndex = 15
 	t.Parent = gui
-	circle(t)
-	local stroke = UIKit.Stroke(t, Color3.fromRGB(255, 240, 190), 3, 0)
-	local core = frame({ AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromScale(0.45, 0.45), BackgroundColor3 = Color3.fromRGB(255, 235, 170), ZIndex = 16, Parent = t })
-	circle(core)
-	-- the closing ring: click before it reaches the target
+	local glow = Cartoon.Glow(t, Color3.fromRGB(255, 200, 90), 0, { Size = UDim2.fromScale(1.9, 1.9), ImageTransparency = 0.25, ZIndex = 14 })
+	glow.Interactable = false
+	local gem = Cartoon.Icon(t, "Amber", 0, { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromScale(1, 1), ZIndex = 16 })
+	gem.Interactable = false
+	-- the closing ring: click before it reaches the gem
 	local ring = frame({ AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromScale(2.6, 2.6), BackgroundTransparency = 1, ZIndex = 14, Parent = t })
 	circle(ring)
-	UIKit.Stroke(ring, AMBER, 3, 0.1)
-	TweenService:Create(t, TweenInfo.new(0.16, Enum.EasingStyle.Back), { Size = UDim2.fromOffset(78, 78) }):Play()
-	TweenService:Create(ring, TweenInfo.new(RING_TIME, Enum.EasingStyle.Linear), { Size = UDim2.fromScale(1, 1) }):Play()
+	local stroke = UIKit.Stroke(ring, Color3.fromRGB(255, 215, 80), 5, 0)
+	ring.Interactable = false
+	TweenService:Create(t, TweenInfo.new(0.16, Enum.EasingStyle.Back), { Size = UDim2.fromOffset(84, 84) }):Play()
+	TweenService:Create(ring, TweenInfo.new(RING_TIME, Enum.EasingStyle.Linear), { Size = UDim2.fromScale(1.05, 1.05) }):Play()
 	s.Target = t
 	s.ShownAt = os.clock()
 	t.Activated:Connect(function()
@@ -251,11 +264,11 @@ function spawnTarget(s)
 	end)
 	task.delay(RING_TIME, function()
 		if s.Target == t and not s.Done then
-			-- too slow: the target fizzles and another pops up
+			-- too slow: the gem fizzles and another pops up
 			s.Target = nil
 			s.Misses += 1
 			stroke.Color = Theme.Danger
-			TweenService:Create(t, TweenInfo.new(0.2), { Size = UDim2.fromOffset(20, 20), BackgroundTransparency = 1 }):Play()
+			fadeTarget(t, 0.2, 20)
 			Debris:AddItem(t, 0.25)
 			sfx("Warning", 1.4, nil, 0.5)
 			task.delay(0.3, function()
@@ -272,15 +285,36 @@ local function start(token: string, needed: number, pos: Vector3)
 		endSession(false)
 	end
 	State.SetMouseFree("AmberMine", true)
-	local header = UIKit.Panel({ AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, -120), Size = UDim2.fromOffset(380, 74), Parent = gui })
-	UIKit.Stroke(header, AMBER, 2, 0.1)
-	UIKit.Label({ Text = "MINE THE AMBER", FontFace = Theme.Display, TextSize = 20, TextColor3 = AMBER, TextXAlignment = Enum.TextXAlignment.Center, Position = UDim2.fromOffset(0, 8), Size = UDim2.new(1, 0, 0, 22), Parent = header })
-	UIKit.Label({ Text = "Click the amber before the ring closes. Every click is a swing.", TextSize = 11, TextColor3 = Theme.TextDim, TextXAlignment = Enum.TextXAlignment.Center, Position = UDim2.fromOffset(0, 30), Size = UDim2.new(1, 0, 0, 14), Parent = header })
-	local track = frame({ Position = UDim2.fromOffset(20, 52), Size = UDim2.new(1, -40, 0, 10), BackgroundColor3 = Theme.PanelLight, Parent = header })
-	local fill = frame({ Size = UDim2.fromScale(1, 1), BackgroundColor3 = AMBER, Parent = track })
-	UIKit.Label({ Text = "DEPOSIT", TextSize = 9, TextColor3 = Theme.Panel, Position = UDim2.fromOffset(4, 0), Size = UDim2.new(1, 0, 1, 0), ZIndex = 3, Parent = track })
+	-- v141: an amber cartoon card with the instructions and the deposit's crack bar
+	local Cartoon = require(UI.Cartoon)
+	local header = Cartoon.Card(gui, Color3.fromRGB(230, 140, 30), {
+		Name = "AmberHeader",
+		AnchorPoint = Vector2.new(0.5, 0),
+		Position = UDim2.new(0.5, 0, 0, -120),
+		Size = UDim2.fromOffset(400, 96),
+		SliceScale = 0.36,
+		ZIndex = 2,
+	})
+	Cartoon.Icon(header, "Amber", 56, { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0, 18, 0, 14), Rotation = -12, ZIndex = 4 })
+	Cartoon.TitleText(header, "TAP THE AMBER!", 24, { TextXAlignment = Enum.TextXAlignment.Center, Position = UDim2.fromOffset(0, 8), Size = UDim2.new(1, 0, 0, 28), ZIndex = 3 })
+	Cartoon.BodyText(header, if UserInputService.TouchEnabled and not UserInputService.KeyboardEnabled then "Tap each gem before the gold ring closes!" else "Click each gem before the gold ring closes! (or press Space)", 13, {
+		TextXAlignment = Enum.TextXAlignment.Center,
+		TextColor3 = Color3.new(1, 1, 1),
+		TextStrokeColor3 = UIKit.INK,
+		TextStrokeTransparency = 0.45,
+		Position = UDim2.fromOffset(16, 36),
+		Size = UDim2.new(1, -32, 0, 18),
+		ZIndex = 3,
+	})
+	local bar, setFill = Cartoon.Bar(header, Color3.fromRGB(255, 220, 90), {
+		Position = UDim2.fromOffset(20, 60),
+		Size = UDim2.new(1, -40, 0, 22),
+		ZIndex = 3,
+	})
+	setFill(1)
+	Cartoon.Text(bar, "DEPOSIT", 12, { TextXAlignment = Enum.TextXAlignment.Center, Size = UDim2.fromScale(1, 1), ZIndex = 5 })
 	TweenService:Create(header, TweenInfo.new(0.3, Enum.EasingStyle.Back), { Position = UDim2.new(0.5, 0, 0, 150) }):Play()
-	local s = { Token = token, Needed = needed, Pos = pos, Header = header, Fill = fill, Clicks = 0, Misses = 0, Done = false, Target = nil, ShownAt = 0, Last = nil }
+	local s = { Token = token, Needed = needed, Pos = pos, Header = header, Clicks = 0, Misses = 0, Done = false, Target = nil, ShownAt = 0, Last = nil }
 	session = s
 	-- the deposit's integrity bar follows the server's crack progress
 	local depositModel
@@ -296,7 +330,7 @@ local function start(token: string, needed: number, pos: Vector3)
 				return
 			end
 			local k = depositModel:GetAttribute("MineProgress") or 0
-			TweenService:Create(fill, TweenInfo.new(0.15), { Size = UDim2.fromScale(math.clamp(1 - k, 0, 1), 1) }):Play()
+			setFill(1 - k)
 		end)
 	end
 	-- keyboard / gamepad: Space or A hits the current target too

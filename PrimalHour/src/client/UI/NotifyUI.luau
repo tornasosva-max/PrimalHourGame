@@ -18,80 +18,103 @@ local gui: ScreenGui
 local toastStack: Frame
 local chipLayer: Frame
 
-local KIND_COLORS = {
-	Info = Theme.Text,
-	Warning = Color3.fromRGB(255, 200, 60),
-	Danger = Theme.Danger,
-	Drop = Theme.Accent,
-	Reward = Theme.Accent,
-	Material = Color3.fromRGB(150, 230, 255), -- crafting materials (v92)
-	RareDrop = Color3.fromRGB(255, 80, 90), -- boss weapon drops
-}
-
 local function fx(name: string)
 	pcall(function()
 		require(script.Parent.Parent.Controllers.SfxController).Fx(name)
 	end)
 end
 
--- Big centre banner for mythic boss drops.
+-- v141 cartoon toasts: a glossy pill tinted by kind, a little picture on the left, bold white text
+-- with the ink outline. One pop-in tween and one fade-out tween each (nothing per frame).
+local KIND_LOOK = {
+	Info = { Color3.fromRGB(86, 67, 57), "Info" },
+	Warning = { Color3.fromRGB(235, 140, 40), "Warning" },
+	Danger = { Color3.fromRGB(215, 60, 55), "Warning" },
+	Drop = { Color3.fromRGB(230, 165, 30), "Gift" },
+	Reward = { Color3.fromRGB(230, 165, 30), "Gift" },
+	Material = { Color3.fromRGB(55, 140, 220), "Sparkle" },
+	RareDrop = { Color3.fromRGB(225, 60, 120), "Sparkle" },
+}
+
+local function fadeOut(root: GuiObject, t: number)
+	for _, d in root:GetDescendants() do
+		if d:IsA("TextLabel") then
+			TweenService:Create(d, TweenInfo.new(t), { TextTransparency = 1, TextStrokeTransparency = 1 }):Play()
+		elseif d:IsA("ImageLabel") then
+			TweenService:Create(d, TweenInfo.new(t), { ImageTransparency = 1 }):Play()
+		end
+	end
+	if root:IsA("ImageLabel") then
+		TweenService:Create(root, TweenInfo.new(t), { ImageTransparency = 1 }):Play()
+	end
+end
+
+-- Big centre banner for mythic boss drops: a pink card on gold sun rays with a RARE! sticker.
 local function rareBanner(text: string)
-	local frame = UIKit.Panel({
-		AnchorPoint = Vector2.new(0.5, 0.5),
-		Position = UDim2.fromScale(0.5, 0.32),
-		Size = UDim2.fromOffset(560, 70),
-		BackgroundTransparency = 0.1,
-		Parent = gui,
+	local Cartoon = require(script.Parent.Cartoon)
+	local holder = Instance.new("Frame")
+	holder.BackgroundTransparency = 1
+	holder.AnchorPoint = Vector2.new(0.5, 0.5)
+	holder.Position = UDim2.fromScale(0.5, 0.32)
+	holder.Size = UDim2.fromOffset(560, 78)
+	holder.Parent = gui
+	Cartoon.Burst(holder, Color3.fromRGB(255, 210, 90), 420, { ImageTransparency = 0.4 })
+	local card = Cartoon.Card(holder, Color3.fromRGB(225, 60, 120), { Size = UDim2.fromScale(1, 1), SliceScale = 0.4, ZIndex = 2 })
+	local title = Cartoon.TitleText(card, text, 26, {
+		TextXAlignment = Enum.TextXAlignment.Center,
+		TextColor3 = Color3.fromRGB(255, 235, 150),
+		Position = UDim2.fromOffset(54, 10),
+		Size = UDim2.new(1, -72, 1, -22),
+		TextScaled = true,
+		ZIndex = 3,
 	})
-	local stroke = UIKit.Stroke(frame, KIND_COLORS.RareDrop, 3, 0)
-	local grad = Instance.new("UIGradient")
-	grad.Color = ColorSequence.new(Color3.fromRGB(120, 20, 30), Color3.fromRGB(30, 10, 14))
-	grad.Rotation = 90
-	grad.Parent = frame
-	UIKit.Label({ Text = text, TextSize = 24, FontFace = Theme.Display, TextColor3 = Color3.fromRGB(255, 225, 200), TextXAlignment = Enum.TextXAlignment.Center, TextScaled = true, Size = UDim2.new(1, -24, 1, -16), Position = UDim2.fromOffset(12, 8), Parent = frame })
+	local cap = Instance.new("UITextSizeConstraint")
+	cap.MaxTextSize = 26
+	cap.Parent = title
+	Cartoon.Sticker(holder, "RARE!", Cartoon.GOLD, 74, { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromOffset(14, 12), ZIndex = 6 })
+	Cartoon.Shine(card, 1.6, 16)
 	local scale = Instance.new("UIScale")
 	scale.Scale = 0.2
-	scale.Parent = frame
+	scale.Parent = holder
 	TweenService:Create(scale, TweenInfo.new(0.45, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = 1 }):Play()
-	task.spawn(function()
-		for _ = 1, 8 do
-			TweenService:Create(stroke, TweenInfo.new(0.25), { Color = Color3.fromRGB(255, 220, 90) }):Play()
-			task.wait(0.3)
-			TweenService:Create(stroke, TweenInfo.new(0.25), { Color = KIND_COLORS.RareDrop }):Play()
-			task.wait(0.3)
-		end
-		TweenService:Create(scale, TweenInfo.new(0.3), { Scale = 0 }):Play()
+	task.delay(4.6, function()
+		TweenService:Create(scale, TweenInfo.new(0.3, Enum.EasingStyle.Back, Enum.EasingDirection.In), { Scale = 0 }):Play()
 		task.wait(0.32)
-		frame:Destroy()
+		holder:Destroy()
 	end)
 end
 
 function NotifyUI.Toast(text: string, kind: string?)
-	local color = KIND_COLORS[kind or "Info"] or Theme.Text
-	local frame = UIKit.Panel({
-		Size = UDim2.fromOffset(0, 34),
+	local Cartoon = require(script.Parent.Cartoon)
+	local look = KIND_LOOK[kind or "Info"] or KIND_LOOK.Info
+	local frame = Cartoon.Card(toastStack, look[1], {
+		Name = "Toast",
+		Size = UDim2.fromOffset(0, 40),
 		AutomaticSize = Enum.AutomaticSize.X,
-		BackgroundTransparency = 0.15,
-		Parent = toastStack,
+		SliceScale = 0.28,
 	})
-	UIKit.Stroke(frame, color, 1.2, 0.3)
 	local pad = Instance.new("UIPadding")
-	pad.PaddingLeft = UDim.new(0, 14)
-	pad.PaddingRight = UDim.new(0, 14)
+	pad.PaddingLeft = UDim.new(0, 8)
+	pad.PaddingRight = UDim.new(0, 16)
 	pad.Parent = frame
-	local label = UIKit.Label({
-		Text = text,
-		TextColor3 = color,
-		TextSize = 15,
+	local list = Instance.new("UIListLayout")
+	list.FillDirection = Enum.FillDirection.Horizontal
+	list.VerticalAlignment = Enum.VerticalAlignment.Center
+	list.Padding = UDim.new(0, 6)
+	list.SortOrder = Enum.SortOrder.LayoutOrder
+	list.Parent = frame
+	Cartoon.Icon(frame, look[2], 28, { LayoutOrder = 1 })
+	Cartoon.Text(frame, text, 16, {
+		LayoutOrder = 2,
 		AutomaticSize = Enum.AutomaticSize.X,
-		Size = UDim2.fromScale(0, 1),
-		Parent = frame,
+		Size = UDim2.fromOffset(0, 24),
 	})
-	label.TextTransparency = 1
-	TweenService:Create(label, TweenInfo.new(0.25), { TextTransparency = 0 }):Play()
+	local scale = Instance.new("UIScale")
+	scale.Scale = 0.6
+	scale.Parent = frame
+	TweenService:Create(scale, TweenInfo.new(0.25, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = 1 }):Play()
 	task.delay(4, function()
-		TweenService:Create(label, TweenInfo.new(0.4), { TextTransparency = 1 }):Play()
-		TweenService:Create(frame, TweenInfo.new(0.4), { BackgroundTransparency = 1 }):Play()
+		fadeOut(frame, 0.4)
 		task.wait(0.45)
 		frame:Destroy()
 	end)

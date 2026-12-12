@@ -1,11 +1,13 @@
--- StoreApp: game passes, Credit / Amber / Fossil packs, server-wide products, redeem
--- codes and the Like + Join reward.
---
--- Layout (in the tablet's design units; the tablet scales to the screen):
---   * Featured banner: Chronos VIP, with a spinning crown and its perks
---   * Game passes: big cards, each with a 3D picture, ribbon, perk list and a shine sweep
---   * Packs: coin stacks / amber clusters / fossil shards that grow with the pack size
---   * Server-wide boosts, redeem codes, group reward
+-- StoreApp (v141): the Robux store, rebuilt in the cartoon style and made the most eye-catching
+-- screen in the game.
+--   * Tab row (PASSES / CREDITS / AMBER / SERVER / FREE): tap = scroll to that part; the tab of the
+--     part you're looking at gets a white marker
+--   * Hero: Chronos VIP on a gold card with sun rays, a spinning 3D crown, perks and a big Robux button
+--   * Game passes: glossy colour cards with a 3D picture, a ribbon, perks and a Robux button
+--   * Credit / Amber / Fossil packs: pictures that grow with the pack, bonus stickers, BEST VALUE
+--   * Server-wide boosts, redeem codes and the Like + Join reward
+-- The returned app has Focus(section): the wallet "+" buttons and the Codes stand use it.
+-- Prices show the Robux symbol (utf8 0xE002, drawn by every Roblox font).
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -13,6 +15,7 @@ local TweenService = game:GetService("TweenService")
 
 local Shared = ReplicatedStorage.Shared
 local Products = require(Shared.Config.Products)
+local Icons = require(Shared.Config.Icons)
 local ItemModels = require(Shared.Modules.ItemModels)
 
 local UI = script.Parent.Parent
@@ -20,17 +23,32 @@ local Controllers = UI.Parent.Controllers
 local ClientData = require(Controllers.ClientData)
 local UIKit = require(UI.UIKit)
 local ShopKit = require(UI.ShopKit)
-local Theme = UIKit.Theme
+local Cartoon = require(UI.Cartoon)
 
 local player = Players.LocalPlayer
 
 local StoreApp = {}
 
-local GOLD = Color3.fromRGB(255, 196, 60)
-local AMBER = Color3.fromRGB(255, 150, 40)
-local WIDTH = 776 -- scroll content width in design units
+local ROBUX = utf8.char(0xE002)
+local INK = Cartoon.INK
+local GOLD = Color3.fromRGB(255, 192, 40)
+local AMBER = Color3.fromRGB(245, 135, 30)
+local FOSSIL = Color3.fromRGB(95, 165, 225)
+local BUY = Color3.fromRGB(70, 205, 80)
+local OWNED = Color3.fromRGB(150, 150, 150)
+local W = 760 -- content width inside the scroll list (design units)
+local X0 = 4
 
 type PassInfo = { Perks: { string }, Ribbon: string?, Color: Color3, Model: () -> Model }
+
+local function comma(n: number): string
+	local s = tostring(math.floor(n))
+	return (s:reverse():gsub("(%d%d%d)", "%1,"):reverse():gsub("^,", ""))
+end
+
+local function price(robux: number): string
+	return `{ROBUX} {robux}`
+end
 
 -- 3D pictures ----------------------------------------------------------------------------------------
 
@@ -61,50 +79,15 @@ end
 
 local function crown(): Model
 	local m = newModel()
-	part(m, Vector3.new(1.2, 4, 4), CFrame.Angles(0, 0, math.rad(90)), GOLD, Enum.Material.Foil, Enum.PartType.Cylinder)
+	local gold = Color3.fromRGB(255, 196, 60)
+	part(m, Vector3.new(1.2, 4, 4), CFrame.Angles(0, 0, math.rad(90)), gold, Enum.Material.Foil, Enum.PartType.Cylinder)
 	part(m, Vector3.new(1.25, 3.4, 3.4), CFrame.new(0, 0.05, 0) * CFrame.Angles(0, 0, math.rad(90)), Color3.fromRGB(120, 20, 30), Enum.Material.Fabric, Enum.PartType.Cylinder)
 	for i = 1, 5 do
 		local a = i / 5 * math.pi * 2
 		local cf = CFrame.new(math.cos(a) * 1.75, 1.2, math.sin(a) * 1.75) * CFrame.Angles(0, -a + math.pi / 2, 0)
-		part(m, Vector3.new(0.35, 1.6, 0.9), cf, GOLD, Enum.Material.Foil)
+		part(m, Vector3.new(0.35, 1.6, 0.9), cf, gold, Enum.Material.Foil)
 		part(m, Vector3.one * 0.45, cf * CFrame.new(0, 1, 0), Color3.fromRGB(255, 240, 200), Enum.Material.Neon, Enum.PartType.Ball)
 		part(m, Vector3.one * 0.4, CFrame.new(math.cos(a + 0.6) * 2.02, 0, math.sin(a + 0.6) * 2.02), if i % 2 == 0 then Color3.fromRGB(60, 160, 255) else Color3.fromRGB(230, 40, 60), Enum.Material.Glass, Enum.PartType.Ball)
-	end
-	return m
-end
-
-local function coins(stacks: number, height: number): Model
-	local m = newModel()
-	for s = 1, stacks do
-		local a = (s - 1) / math.max(1, stacks) * math.pi * 2
-		local r = if stacks == 1 then 0 else 1.3
-		local h = height - (s - 1) % 3
-		for i = 1, math.max(2, h) do
-			part(m, Vector3.new(0.25, 1.8, 1.8), CFrame.new(math.cos(a) * r, i * 0.27, math.sin(a) * r) * CFrame.Angles(0, i * 0.3, math.rad(90)), GOLD, Enum.Material.Foil, Enum.PartType.Cylinder)
-		end
-	end
-	return m
-end
-
-local function amberCluster(n: number): Model
-	local m = newModel()
-	part(m, Vector3.new(3, 0.8, 3), CFrame.new(0, -0.3, 0), Color3.fromRGB(90, 70, 50), Enum.Material.Slate)
-	for i = 1, n do
-		local a = i / n * math.pi * 2
-		local r = if i == 1 then 0 else 0.9
-		local h = 1.4 + (i % 3) * 0.6
-		part(m, Vector3.new(0.6, h, 0.6), CFrame.new(math.cos(a) * r, h / 2, math.sin(a) * r) * CFrame.Angles(math.cos(a) * 0.35, 0, math.sin(a) * 0.35), AMBER, Enum.Material.Neon)
-	end
-	return m
-end
-
-local function shards(n: number): Model
-	local m = newModel()
-	for i = 1, n do
-		local a = i / n * math.pi * 2
-		local cf = CFrame.new(math.cos(a) * 0.9, 0.6 + (i % 2) * 0.4, math.sin(a) * 0.9) * CFrame.Angles(math.random() * 2, a, math.random())
-		part(m, Vector3.new(0.5, 1.4, 0.35), cf, Color3.fromRGB(226, 218, 196), Enum.Material.Limestone)
-		part(m, Vector3.new(0.52, 0.2, 0.37), cf * CFrame.new(0, 0.4, 0), Color3.fromRGB(110, 200, 255), Enum.Material.Neon)
 	end
 	return m
 end
@@ -156,16 +139,7 @@ local function blueprint(): Model
 	for i = -3, 3 do
 		part(m, Vector3.new(4.6, 0.12, 0.04), CFrame.Angles(math.rad(-20), 0, 0) * CFrame.new(0, 0.01, i * 0.45), Color3.fromRGB(200, 225, 255), Enum.Material.Neon)
 	end
-	local gun = item("BigGameExpress")
-	return combine({ { m, CFrame.new() }, { gun, CFrame.new(0, 0.7, 0) * CFrame.Angles(0, math.rad(90), 0) } })
-end
-
-local function moon(): Model
-	local m = newModel()
-	part(m, Vector3.one * 4, CFrame.new(), Color3.fromRGB(200, 30, 30), Enum.Material.Neon, Enum.PartType.Ball)
-	part(m, Vector3.one * 0.9, CFrame.new(1, 0.8, -1.6), Color3.fromRGB(120, 10, 10), Enum.Material.SmoothPlastic, Enum.PartType.Ball)
-	part(m, Vector3.one * 0.6, CFrame.new(-0.8, -0.6, -1.75), Color3.fromRGB(120, 10, 10), Enum.Material.SmoothPlastic, Enum.PartType.Ball)
-	return m
+	return combine({ { m, CFrame.new() }, { item("BigGameExpress"), CFrame.new(0, 0.7, 0) * CFrame.Angles(0, math.rad(90), 0) } })
 end
 
 local PASSES: { [string]: PassInfo } = {
@@ -174,30 +148,30 @@ local PASSES: { [string]: PassInfo } = {
 		Ribbon = "MOST POPULAR", Color = GOLD, Model = crown,
 	},
 	DoubleHunt = {
-		Perks = { "2× Credits from every kill", "Stacks with VIP" },
-		Ribbon = "BEST FOR GRINDING", Color = Color3.fromRGB(255, 90, 60),
+		Perks = { "2x Credits from every kill", "Stacks with VIP" },
+		Ribbon = "BEST FOR GRINDING", Color = Color3.fromRGB(240, 80, 60),
 		Model = function()
 			return combine({ { item("VolcanicRepeater"), CFrame.Angles(0, 0, math.rad(25)) }, { item("TranqRifle"), CFrame.new(0, 0, 0.6) * CFrame.Angles(0, 0, math.rad(-25)) } })
 		end,
 	},
 	AmberMagnet = {
-		Perks = { "+50% Amber from every source", "Upgrade weapons twice as fast" },
-		Color = AMBER, Model = magnet,
+		Perks = { "+50% Amber from everything", "Upgrade weapons twice as fast" },
+		Color = Color3.fromRGB(240, 140, 35), Model = magnet,
 	},
 	BlueprintArchive = {
 		Perks = { "Buy any weapon right away", "No blueprint hunting needed" },
-		Ribbon = "BEST DEAL", Color = Color3.fromRGB(90, 170, 255), Model = blueprint,
+		Ribbon = "BEST DEAL", Color = Color3.fromRGB(70, 150, 240), Model = blueprint,
 	},
 	PetCompanionPlus = {
 		Perks = { "A second pet slot", "Two dinos fight beside you" },
-		Color = Color3.fromRGB(120, 220, 120),
+		Color = Color3.fromRGB(40, 180, 160),
 		Model = function()
 			return combine({ { raptor(), CFrame.new(-1.6, 0, 0) }, { raptor(), CFrame.new(1.6, 0, 1) * CFrame.Angles(0, 0.4, 0) } })
 		end,
 	},
 	ExtraLoadouts = {
 		Perks = { "3 more saved loadouts", "Swap kits in one click" },
-		Color = Color3.fromRGB(200, 140, 255),
+		Color = Color3.fromRGB(160, 100, 235),
 		Model = function()
 			return combine({
 				{ item("Machete"), CFrame.new(-1, 0, 0) * CFrame.Angles(0, 0, math.rad(30)) },
@@ -209,324 +183,461 @@ local PASSES: { [string]: PassInfo } = {
 }
 local PASS_ORDER = { "DoubleHunt", "AmberMagnet", "BlueprintArchive", "PetCompanionPlus", "ExtraLoadouts" }
 
-local PRODUCT_ROWS = {
-	{ Title = "CREDITS", Color = GOLD, Keys = { "Credits1", "Credits2", "Credits3", "Credits4", "Credits5" } },
-	{ Title = "AMBER & FOSSIL SHARDS", Color = AMBER, Keys = { "Amber1", "Amber2", "Fossil1", "Fossil2" } },
+-- pack pictures (flat cartoon icons: crisp, and free to draw): { icon, size, dx, dy } layers
+local PACK_ART = {
+	Credits1 = { { "Coin", 74, 0, 4 } },
+	Credits2 = { { "CoinStack", 84, 0, 2 } },
+	Credits3 = { { "CoinStack", 80, -16, 6 }, { "CoinStack", 70, 22, 10 } },
+	Credits4 = { { "Chest", 92, 0, 2 } },
+	Credits5 = { { "CoinStack", 62, -34, 12 }, { "CoinStack", 62, 34, 12 }, { "Chest", 92, 0, -2 } },
+	Amber1 = { { "Amber", 76, 0, 4 } },
+	Amber2 = { { "Amber", 62, -24, 10 }, { "Amber", 62, 24, 10 }, { "Amber", 74, 0, -4 } },
+	Fossil1 = { { "!Shard", 76, 0, 4 } },
+	Fossil2 = { { "!Shard", 60, -26, 10 }, { "!Shard", 60, 26, 10 }, { "!Fossil", 72, 0, -4 } },
 }
+
+local PACK_ROWS = {
+	{ Id = "Credits", Title = "CREDITS", Color = GOLD, Keys = { "Credits1", "Credits2", "Credits3", "Credits4", "Credits5" }, Note = "Bigger packs = more bonus Credits" },
+	{ Id = "Amber", Title = "AMBER & FOSSILS", Color = AMBER, Keys = { "Amber1", "Amber2", "Fossil1", "Fossil2" }, Note = "Upgrade weapons and unlock rare gear" },
+}
+
 local SERVER_ITEMS = {
-	ServerBoost = { Title = "SERVER BOOST", Text = "×1.5 Credits for EVERYONE in the server for 30 minutes", Color = GOLD, Model = function()
-		return coins(5, 5)
-	end },
-	SummonBloodMoon = { Title = "SUMMON BLOOD MOON", Text = "Trigger a Blood Moon right now: deadlier night, bigger rewards", Color = Color3.fromRGB(230, 40, 40), Model = moon },
+	ServerBoost = { Title = "SERVER BOOST", Text = "x1.5 Credits for EVERYONE in the server for 30 minutes!", Color = Color3.fromRGB(240, 170, 30), Icon = "Lightning" },
+	SummonBloodMoon = { Title = "SUMMON BLOOD MOON", Text = "Start a Blood Moon right now: scarier night, bigger rewards!", Color = Color3.fromRGB(215, 45, 55), Icon = "RedMoon" },
 }
 
 -- Building blocks --------------------------------------------------------------------------------------
 
 local scroll: ScrollingFrame
-local passButtons: { [string]: TextButton } = {}
+local passButtons: { [string]: { Button: ImageButton, Label: TextLabel, Check: ImageLabel } } = {}
+local sectionY: { [string]: number } = {}
+local tabMarks: { [string]: GuiObject } = {}
+local TAB_ORDER = { "Passes", "Credits", "Amber", "Server", "Free" }
+local pendingFocus: string? = nil
 
-local function shine(parent: GuiObject)
-	local sweep = Instance.new("Frame")
-	sweep.BackgroundColor3 = Color3.new(1, 1, 1)
-	sweep.BorderSizePixel = 0
-	sweep.Size = UDim2.fromScale(1, 1)
-	sweep.ZIndex = 6
-	sweep.Active = false
-	sweep.Parent = parent
-	local g = Instance.new("UIGradient")
-	g.Rotation = 20
-	g.Transparency = NumberSequence.new({
-		NumberSequenceKeypoint.new(0, 1),
-		NumberSequenceKeypoint.new(0.45, 1),
-		NumberSequenceKeypoint.new(0.5, 0.82),
-		NumberSequenceKeypoint.new(0.55, 1),
-		NumberSequenceKeypoint.new(1, 1),
-	})
-	g.Offset = Vector2.new(-1, 0)
-	g.Parent = sweep
-	task.spawn(function()
-		while sweep.Parent do
-			g.Offset = Vector2.new(-1, 0)
-			local t = TweenService:Create(g, TweenInfo.new(1.4, Enum.EasingStyle.Quad), { Offset = Vector2.new(1, 0) })
-			t:Play()
-			task.wait(1.4 + 2.5 + math.random() * 2)
-		end
-	end)
+local function card(x: number, y: number, w: number, h: number, color: Color3, onClick: (() -> ())?): ImageButton
+	local c = Cartoon.Card(scroll, color, { Position = UDim2.fromOffset(x, y), Size = UDim2.fromOffset(w, h), SliceScale = 0.5 }, true) :: any
+	Cartoon.Bouncy(c, if w > 400 then 1.008 else 1.02, 0.985)
+	if onClick then
+		c.Activated:Connect(onClick)
+	end
+	return c
 end
 
-local function cardFrame(parent: Instance, x: number, y: number, w: number, h: number, color: Color3): (TextButton, UIStroke)
-	local c = Instance.new("TextButton")
-	c.Text = ""
-	c.AutoButtonColor = false
-	c.BackgroundColor3 = Color3.new(1, 1, 1) -- the gradient sets the colours
-	c.Position = UDim2.fromOffset(x, y)
-	c.Size = UDim2.fromOffset(w, h)
-	c.ClipsDescendants = true
-	c.Parent = parent
-	UIKit.Corner(c, 12)
-	local g = Instance.new("UIGradient")
-	g.Color = ColorSequence.new({
-		ColorSequenceKeypoint.new(0, color:Lerp(Color3.new(0, 0, 0), 0.55)),
-		ColorSequenceKeypoint.new(0.55, Color3.fromRGB(34, 36, 30)),
-		ColorSequenceKeypoint.new(1, Color3.fromRGB(24, 26, 22)),
-	})
-	g.Rotation = 90
-	g.Parent = c
-	local stroke = UIKit.Stroke(c, color, 2.5, 0.25)
-	ShopKit.HoverLift(c, stroke, 0.25)
-	return c, stroke
-end
-
-local function art(parent: Instance, pos: UDim2, size: UDim2, model: Model, zoom: number?): Frame
+-- a dark picture window inside a card, with sun rays behind whatever goes in it
+local function well(parent: Instance, x: number, y: number, w: number, h: number, color: Color3, rays: boolean?): Frame
 	local f = Instance.new("Frame")
-	f.BackgroundTransparency = 1
-	f.Position = pos
-	f.Size = size
+	f.Name = "Art"
+	f.BackgroundColor3 = color:Lerp(Color3.fromRGB(30, 20, 14), 0.62)
+	f.Position = UDim2.fromOffset(x, y)
+	f.Size = UDim2.fromOffset(w, h)
+	f.ClipsDescendants = true
 	f.Parent = parent
-	ShopKit.Preview(f, model, zoom or 0.68)
+	UIKit.Corner(f, 14)
+	local s = Instance.new("UIStroke")
+	s.Color = INK
+	s.Thickness = 2.5
+	s.Parent = f
+	local g = Instance.new("UIGradient")
+	g.Rotation = 90
+	g.Color = ColorSequence.new(Color3.fromRGB(255, 255, 255), Color3.fromRGB(150, 150, 150))
+	g.Parent = f
+	if rays ~= false then
+		-- sized to the short side so the rays never poke past the rounded corners
+		Cartoon.Burst(f, Cartoon.Lighten(color, 0.35), math.min(w, h) * 1.25, { ImageTransparency = 0.55, ZIndex = 1 })
+	end
 	return f
 end
 
-local function ribbon(parent: Instance, text: string, color: Color3)
-	local r = UIKit.Label({ Text = text, FontFace = Theme.Display, TextSize = 11, TextColor3 = Color3.fromRGB(24, 20, 12), TextXAlignment = Enum.TextXAlignment.Center, BackgroundTransparency = 0, BackgroundColor3 = color, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(1, -38, 0, 22), Size = UDim2.fromOffset(170, 20), Rotation = 35, ZIndex = 7, Parent = parent })
-	r:SetAttribute("NoFit", true)
+local function preview(parent: Instance, model: Model, zoom: number?)
+	local holder = Instance.new("Frame")
+	holder.BackgroundTransparency = 1
+	holder.Size = UDim2.fromScale(1, 1)
+	holder.ZIndex = 2
+	holder.Parent = parent
+	ShopKit.Preview(holder, model, zoom or 0.7)
 end
 
-local function priceButton(parent: Instance, text: string, pos: UDim2, size: UDim2): TextButton
-	local b = Instance.new("TextButton")
-	b.Name = "Price"
-	b.Text = text
-	b.FontFace = Theme.Display
-	b.TextSize = 18
-	b.TextColor3 = Color3.fromRGB(24, 20, 12)
-	b.BackgroundColor3 = Color3.fromRGB(80, 220, 110)
-	b.Position = pos
-	b.Size = size
-	b.ZIndex = 5
-	b.Parent = parent
-	UIKit.Corner(b, 8)
-	local g = Instance.new("UIGradient")
-	g.Color = ColorSequence.new(Color3.fromRGB(255, 255, 255), Color3.fromRGB(170, 200, 170))
-	g.Rotation = 90
-	g.Parent = b
-	UIKit.Stroke(b, Color3.fromRGB(20, 60, 30), 1.5, 0.3)
-	return b
-end
-
-local function perksList(parent: Instance, perks: { string }, x: number, y: number, w: number, size: number?)
-	for i, perk in perks do
-		UIKit.Label({ Text = "✓", FontFace = Theme.Display, TextSize = size or 14, TextColor3 = Color3.fromRGB(120, 230, 140), Position = UDim2.fromOffset(x, y + (i - 1) * ((size or 14) + 8)), Size = UDim2.fromOffset(18, (size or 14) + 4), ZIndex = 4, Parent = parent })
-		UIKit.Label({ Text = perk, FontFace = Theme.MonoRegular, TextSize = size or 14, TextColor3 = Theme.Text, TextWrapped = true, Position = UDim2.fromOffset(x + 20, y + (i - 1) * ((size or 14) + 8)), Size = UDim2.fromOffset(w - 20, (size or 14) + 4), ZIndex = 4, Parent = parent })
+local function iconArt(parent: Instance, layers: { any })
+	for i, l in layers do
+		local name = l[1]
+		local img: ImageLabel
+		if string.sub(name, 1, 1) == "!" then
+			img = Instance.new("ImageLabel")
+			img.BackgroundTransparency = 1
+			img.Size = UDim2.fromOffset(l[2], l[2])
+			Icons.ItemImage(img, string.sub(name, 2))
+			img.Parent = parent
+		else
+			img = Cartoon.Icon(parent, name, l[2])
+		end
+		img.AnchorPoint = Vector2.new(0.5, 0.5)
+		img.Position = UDim2.new(0.5, l[3], 0.5, l[4])
+		img.ZIndex = 2 + i
 	end
+end
+
+local function priceButton(parent: Instance, text: string, x: number, y: number, w: number, h: number, color: Color3?): (ImageButton, TextLabel)
+	local b, l = Cartoon.GlossButton({
+		Parent = parent,
+		Name = "Price",
+		Text = text,
+		Color = color or BUY,
+		Position = UDim2.fromOffset(x, y),
+		Size = UDim2.fromOffset(w, h),
+		TextSize = math.floor(h * 0.5),
+		ZIndex = 4,
+	})
+	return b, l
+end
+
+local function perks(parent: Instance, list: { string }, x: number, y: number, w: number, size: number)
+	for i, text in list do
+		local row = y + (i - 1) * (size + 10)
+		Cartoon.Icon(parent, "Check", size + 6, { Position = UDim2.fromOffset(x, row - 3), ZIndex = 4 })
+		Cartoon.BodyText(parent, text, size, {
+			Position = UDim2.fromOffset(x + size + 12, row),
+			Size = UDim2.fromOffset(w - size - 12, size + 4),
+			TextColor3 = Color3.new(1, 1, 1),
+			TextStrokeColor3 = INK,
+			TextStrokeTransparency = 0.3,
+			TextWrapped = false,
+			TextScaled = true,
+			ZIndex = 4,
+		})
+	end
+end
+
+local function header(y: number, id: string, title: string, color: Color3, note: string?): number
+	sectionY[id] = y
+	Cartoon.Ribbon(scroll, title, color, { Position = UDim2.fromOffset(X0, y), Size = UDim2.fromOffset(300, 46), ZIndex = 3 })
+	if note then
+		Cartoon.BodyText(scroll, note, 15, {
+			Position = UDim2.fromOffset(X0 + 312, y + 12),
+			Size = UDim2.fromOffset(W - 312, 20),
+			TextColor3 = Cartoon.Lighten(color, 0.55),
+			TextStrokeColor3 = INK,
+			TextStrokeTransparency = 0.5,
+		})
+	end
+	return y + 62
+end
+
+local function setOwned(entry, owned: boolean, robux: number)
+	entry.Button.ImageColor3 = if owned then OWNED else BUY
+	entry.Label.Text = if owned then "OWNED" else price(robux)
+	entry.Check.Visible = owned
+	-- owned: the text moves over to make room for the tick on the left
+	local x = if owned then entry.Check.Size.X.Offset + 12 else 4
+	entry.Label.Position = UDim2.new(0, x, 0.5, -2)
+	entry.Label.Size = UDim2.new(1, -x - 4, 0, entry.Label.Size.Y.Offset)
 end
 
 local function refreshPasses()
-	for key, b in passButtons do
-		local owned = player:GetAttribute("Pass_" .. key) == true
-		b.Text = if owned then "✓ OWNED" else `R$ {Products.GamePasses[key].Robux}`
-		b.AutoButtonColor = not owned
-		b.BackgroundColor3 = if owned then Color3.fromRGB(70, 74, 66) else Color3.fromRGB(80, 220, 110)
-		b.TextColor3 = if owned then Color3.fromRGB(150, 255, 170) else Color3.fromRGB(24, 20, 12)
+	for key, entry in passButtons do
+		setOwned(entry, player:GetAttribute("Pass_" .. key) == true, Products.GamePasses[key].Robux)
 	end
 end
 
-local function sectionHeader(y: number, text: string, color: Color3): number
-	UIKit.Label({ Text = text, FontFace = Theme.Display, TextSize = 20, TextColor3 = color, Position = UDim2.fromOffset(2, y), Size = UDim2.new(1, 0, 0, 24), Parent = scroll })
-	local rule = Instance.new("Frame")
-	rule.BorderSizePixel = 0
-	rule.BackgroundColor3 = color
-	rule.BackgroundTransparency = 0.5
-	rule.Position = UDim2.fromOffset(2, y + 28)
-	rule.Size = UDim2.new(1, -6, 0, 2)
-	rule.Parent = scroll
-	return y + 40
+local function passButton(key: string, parent: Instance, x: number, y: number, w: number, h: number)
+	local b, l = priceButton(parent, "", x, y, w, h)
+	local check = Cartoon.Icon(b, "Check", math.floor(h * 0.62), { AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0, 10, 0.5, -1), ZIndex = 6, Visible = false })
+	passButtons[key] = { Button = b, Label = l, Check = check }
+	b.Activated:Connect(function()
+		if player:GetAttribute("Pass_" .. key) ~= true then
+			ShopKit.Invoke("Store", "Prompt", "Pass", key)
+		end
+	end)
+	player:GetAttributeChangedSignal("Pass_" .. key):Connect(refreshPasses)
 end
 
-local function grantAmount(def): (string, string)
-	local k, v = next(def.Grant)
-	local names = { Credits = "CREDITS", Amber = "AMBER", FossilShards = "FOSSIL SHARDS" }
-	local s = tostring(v)
-	if v >= 1000 then
-		s = string.format("%d,%03d", v // 1000, v % 1000)
+local function buyPass(key: string)
+	return function()
+		if player:GetAttribute("Pass_" .. key) ~= true then
+			ShopKit.Invoke("Store", "Prompt", "Pass", key)
+		end
 	end
-	return s, names[k] or k
+end
+
+local function buyProduct(key: string)
+	return function()
+		ShopKit.Invoke("Store", "Prompt", "Product", key)
+	end
+end
+
+-- CanvasPosition is in screen pixels, so it shrinks with the tablet's UIScale on small screens:
+-- design units -> screen pixels
+local function canvasScale(): number
+	local design = scroll.CanvasSize.Y.Offset
+	local real = scroll.AbsoluteCanvasSize.Y
+	return if design > 0 and real > 0 then real / design else 1
+end
+
+-- which tab gets the marker for the current scroll position
+local function markTab()
+	if not scroll then
+		return
+	end
+	local at = scroll.CanvasPosition.Y / canvasScale() + 90
+	local current = TAB_ORDER[1]
+	for _, id in TAB_ORDER do
+		if sectionY[id] and sectionY[id] <= at then
+			current = id
+		end
+	end
+	for id, mark in tabMarks do
+		mark.Visible = id == current
+	end
+end
+
+function StoreApp.Focus(section: string)
+	if not scroll then
+		pendingFocus = section
+		return
+	end
+	local y = sectionY[section]
+	if not y then
+		return
+	end
+	task.spawn(function()
+		-- right after the first Build the canvas has no on-screen size yet: give it a frame or two
+		for _ = 1, 10 do
+			if scroll.AbsoluteCanvasSize.Y > 0 then
+				break
+			end
+			task.wait()
+		end
+		local target = math.max(0, (y - 8) * canvasScale())
+		TweenService:Create(scroll, TweenInfo.new(0.35, Enum.EasingStyle.Quad), { CanvasPosition = Vector2.new(0, target) }):Play()
+	end)
 end
 
 -- Build ----------------------------------------------------------------------------------------------------
 
 function StoreApp.Build(container: Frame)
-	UIKit.Label({ Text = "SUPPLY STORE", FontFace = Theme.Display, TextSize = 24, TextColor3 = Theme.Accent, Position = UDim2.fromOffset(14, 6), Size = UDim2.new(0.5, 0, 0, 30), Parent = container })
-	UIKit.Label({ Text = "Support the expedition and gear up faster", FontFace = Theme.MonoRegular, TextSize = 13, TextColor3 = Theme.TextDim, TextXAlignment = Enum.TextXAlignment.Right, AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -18, 0, 14), Size = UDim2.new(0.5, 0, 0, 18), Parent = container })
+	-- tab row
+	local tabs = {
+		{ "Passes", "PASSES", "Crown", Color3.fromRGB(150, 90, 230) },
+		{ "Credits", "CREDITS", "CoinStack", Color3.fromRGB(235, 165, 25) },
+		{ "Amber", "AMBER", "Amber", AMBER },
+		{ "Server", "BOOSTS", "Lightning", Color3.fromRGB(225, 60, 60) },
+		{ "Free", "FREE", "Gift", Color3.fromRGB(55, 150, 240) },
+	}
+	local tw, gap = 146, 8
+	local tx = math.floor((796 - (#tabs * tw + (#tabs - 1) * gap)) / 2)
+	for i, t in tabs do
+		local b = Cartoon.GlossButton({
+			Parent = container,
+			Name = "Tab" .. t[1],
+			Text = t[2],
+			Icon = t[3],
+			Color = t[4],
+			Position = UDim2.fromOffset(tx + (i - 1) * (tw + gap), 6),
+			Size = UDim2.fromOffset(tw, 44),
+			TextSize = 17,
+			ZIndex = 3,
+		})
+		b.Activated:Connect(function()
+			StoreApp.Focus(t[1])
+		end)
+		local mark = Instance.new("Frame")
+		mark.Name = "Mark"
+		mark.BackgroundColor3 = Color3.new(1, 1, 1)
+		mark.AnchorPoint = Vector2.new(0.5, 0)
+		mark.Position = UDim2.new(0.5, 0, 1, 3)
+		mark.Size = UDim2.fromOffset(56, 5)
+		mark.Visible = i == 1
+		mark.Parent = b
+		UIKit.Corner(mark, 3)
+		tabMarks[t[1]] = mark
+	end
+
 	scroll = Instance.new("ScrollingFrame")
+	scroll.Name = "List"
 	scroll.BackgroundTransparency = 1
 	scroll.BorderSizePixel = 0
-	scroll.ScrollBarThickness = 6
-	scroll.ScrollBarImageColor3 = Theme.Accent
-	scroll.Position = UDim2.fromOffset(14, 44)
-	scroll.Size = UDim2.new(1, -20, 1, -50)
+	scroll.ScrollBarThickness = 8
+	scroll.ScrollBarImageColor3 = Color3.fromRGB(255, 200, 80)
+	scroll.VerticalScrollBarInset = Enum.ScrollBarInset.ScrollBar
+	scroll.Position = UDim2.fromOffset(12, 62)
+	scroll.Size = UDim2.new(1, -20, 1, -66)
 	scroll.Parent = container
 
-	local y = 0
+	local y = 10
 
-	-- Featured: Chronos VIP ---------------------------------------------------------------------------------
+	-- HERO: Chronos VIP ----------------------------------------------------------------------------------
 	do
 		local key = "ChronosVIP"
 		local info = PASSES[key]
-		local def = Products.GamePasses[key]
-		local c = cardFrame(scroll, 0, y, WIDTH - 10, 190, GOLD)
-		art(c, UDim2.fromOffset(10, 10), UDim2.fromOffset(230, 170), info.Model(), 0.9)
-		UIKit.Label({ Text = "FEATURED PASS", FontFace = Theme.Mono, TextSize = 12, TextColor3 = GOLD, Position = UDim2.fromOffset(256, 16), Size = UDim2.fromOffset(300, 16), ZIndex = 4, Parent = c })
-		UIKit.Label({ Text = string.upper(def.Name), FontFace = Theme.Display, TextSize = 32, TextColor3 = Color3.fromRGB(255, 236, 170), Position = UDim2.fromOffset(254, 34), Size = UDim2.fromOffset(420, 40), ZIndex = 4, Parent = c })
-		perksList(c, info.Perks, 258, 84, 300, 15)
-		local b = priceButton(c, "", UDim2.new(1, -196, 1, -64), UDim2.fromOffset(180, 48))
-		b.TextSize = 22
-		passButtons[key] = b
-		b.Activated:Connect(function()
-			ShopKit.Invoke("Store", "Prompt", "Pass", key)
-		end)
-		c.Activated:Connect(function()
-			ShopKit.Invoke("Store", "Prompt", "Pass", key)
-		end)
-		ribbon(c, info.Ribbon :: string, GOLD)
-		shine(c)
-		player:GetAttributeChangedSignal("Pass_" .. key):Connect(refreshPasses)
-		y += 190 + 18
+		sectionY.Passes = 0
+		local c = card(X0, y + 14, W, 214, GOLD, buyPass(key))
+		local art = well(c, 14, 14, 250, 186, Color3.fromRGB(255, 170, 30))
+		preview(art, info.Model(), 0.85)
+		Cartoon.Icon(art, "Sparkle", 40, { Position = UDim2.fromOffset(8, 8), ZIndex = 5 })
+		Cartoon.TitleText(c, "CHRONOS VIP", 44, { Position = UDim2.fromOffset(282, 16), Size = UDim2.fromOffset(330, 48), ZIndex = 4 })
+		perks(c, info.Perks, 284, 72, 340, 17)
+		passButton(key, c, W - 236, 150, 220, 50)
+		Cartoon.Sticker(c, "MOST POPULAR", Cartoon.PINK, 104, { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(1, -54, 0, 44), Rotation = 12 })
+		Cartoon.Shine(c, 3.5, 28)
+		y += 14 + 214 + 22
 	end
 
-	-- Game passes --------------------------------------------------------------------------------------------
-	y = sectionHeader(y, "GAME PASSES", Color3.fromRGB(255, 210, 90))
-	local cols = 3
-	local gap = 14
-	local w = math.floor((WIDTH - 10 - gap * (cols - 1)) / cols)
-	local h = 300
+	-- GAME PASSES ------------------------------------------------------------------------------------------
+	y = header(y, "PassesList", "GAME PASSES", Color3.fromRGB(150, 90, 230), "Buy once, keep forever!")
+	local cols, gap2 = 3, 12
+	local cw = math.floor((W - gap2 * (cols - 1)) / cols)
+	local ch = 318
+	y += 12 -- room for the ribbons that sit on top of the cards
 	for i, key in PASS_ORDER do
 		local info = PASSES[key]
 		local def = Products.GamePasses[key]
 		local col, row = (i - 1) % cols, (i - 1) // cols
-		-- centre a short last row
 		local inRow = math.min(cols, #PASS_ORDER - row * cols)
-		local rowOffset = math.floor((cols - inRow) * (w + gap) / 2)
-		local c = cardFrame(scroll, rowOffset + col * (w + gap), y + row * (h + gap), w, h, info.Color)
-		art(c, UDim2.fromOffset(8, 8), UDim2.new(1, -16, 0, 130), info.Model())
-		UIKit.Label({ Text = string.upper(def.Name), FontFace = Theme.Display, TextSize = 19, TextColor3 = info.Color:Lerp(Color3.new(1, 1, 1), 0.3), TextWrapped = true, Position = UDim2.fromOffset(14, 142), Size = UDim2.new(1, -28, 0, 44), ZIndex = 4, Parent = c })
-		perksList(c, info.Perks, 14, 190, w - 28, 13)
-		local b = priceButton(c, "", UDim2.new(0, 12, 1, -52), UDim2.new(1, -24, 0, 40))
-		passButtons[key] = b
-		b.Activated:Connect(function()
-			ShopKit.Invoke("Store", "Prompt", "Pass", key)
-		end)
-		c.Activated:Connect(function()
-			ShopKit.Invoke("Store", "Prompt", "Pass", key)
-		end)
+		local rowOffset = math.floor((cols - inRow) * (cw + gap2) / 2)
+		local cx, cy = X0 + rowOffset + col * (cw + gap2), y + row * (ch + 30)
+		local c = card(cx, cy, cw, ch, info.Color, buyPass(key))
+		local art = well(c, 12, 14, cw - 24, 138, info.Color)
+		preview(art, info.Model())
+		local name = Cartoon.Text(c, string.upper(def.Name), 20, {
+			TextXAlignment = Enum.TextXAlignment.Center,
+			TextWrapped = true,
+			Position = UDim2.fromOffset(10, 158),
+			Size = UDim2.new(1, -20, 0, 46),
+			TextScaled = true,
+			ZIndex = 4,
+		})
+		local cap = Instance.new("UITextSizeConstraint")
+		cap.MaxTextSize = 21
+		cap.Parent = name
+		perks(c, info.Perks, 14, 208, cw - 28, 14)
+		passButton(key, c, 12, ch - 62, cw - 24, 50)
 		if info.Ribbon then
-			ribbon(c, info.Ribbon, info.Color)
+			Cartoon.Ribbon(c, info.Ribbon, Cartoon.Lighten(info.Color, 0.1):Lerp(Cartoon.PINK, 0.35), {
+				AnchorPoint = Vector2.new(0.5, 0.5),
+				Position = UDim2.new(0.5, 0, 0, 0),
+				Size = UDim2.fromOffset(math.floor(cw * 0.92), 36),
+				ZIndex = 7,
+			})
 		end
-		shine(c)
-		player:GetAttributeChangedSignal("Pass_" .. key):Connect(refreshPasses)
+		Cartoon.Shine(c, 5 + i * 0.4, 24)
 	end
 	refreshPasses()
-	y += math.ceil(#PASS_ORDER / cols) * (h + gap) + 8
+	y += math.ceil(#PASS_ORDER / cols) * (ch + 30) + 6
 
-	-- Packs ------------------------------------------------------------------------------------------------------
-	for _, rowDef in PRODUCT_ROWS do
-		y = sectionHeader(y, rowDef.Title, rowDef.Color)
+	-- PACKS -------------------------------------------------------------------------------------------------
+	for _, rowDef in PACK_ROWS do
+		y = header(y, rowDef.Id, rowDef.Title, rowDef.Color, rowDef.Note)
 		local n = #rowDef.Keys
-		local pcols = math.max(4, n)
-		local pw = math.floor((WIDTH - 10 - gap * (pcols - 1)) / pcols)
-		local ph = 224
+		local pgap = 10
+		local pw = math.floor((W - pgap * (n - 1)) / n)
+		local ph = 250
 		for i, key in rowDef.Keys do
 			local def = Products.DevProducts[key]
-			local amount, unit = grantAmount(def)
-			local k = next(def.Grant)
-			local color = if k == "Credits" then GOLD elseif k == "Amber" then AMBER else Color3.fromRGB(120, 200, 255)
-			local c = cardFrame(scroll, (i - 1) * (pw + gap), y, pw, ph, color)
-			local model = if k == "Credits" then coins(math.min(5, i), 2 + i * 2) elseif k == "Amber" then amberCluster(if i == 1 then 4 else 8) else shards(if key == "Fossil1" then 4 else 9)
-			art(c, UDim2.fromOffset(6, 6), UDim2.new(1, -12, 0, 104), model)
-			UIKit.Label({ Text = amount, FontFace = Theme.Display, TextSize = 26, TextColor3 = color:Lerp(Color3.new(1, 1, 1), 0.2), TextXAlignment = Enum.TextXAlignment.Center, Position = UDim2.fromOffset(4, 112), Size = UDim2.new(1, -8, 0, 30), ZIndex = 4, Parent = c })
-			UIKit.Label({ Text = unit, FontFace = Theme.Mono, TextSize = 12, TextColor3 = Theme.TextDim, TextXAlignment = Enum.TextXAlignment.Center, Position = UDim2.fromOffset(4, 142), Size = UDim2.new(1, -8, 0, 16), ZIndex = 4, Parent = c })
+			local kind, amount = next(def.Grant)
+			local color = if kind == "Credits" then Color3.fromRGB(235, 170, 30) elseif kind == "Amber" then AMBER else FOSSIL
+			local best = def.BestValue == true
+			local c = card(X0 + (i - 1) * (pw + pgap), y + 14, pw, ph, if best then Color3.fromRGB(255, 205, 50) else color, buyProduct(key))
+			local art = well(c, 10, 12, pw - 20, 112, color)
+			iconArt(art, PACK_ART[key] or { { "Coin", 70, 0, 0 } })
+			Cartoon.Text(c, comma(amount), 28, {
+				TextXAlignment = Enum.TextXAlignment.Center,
+				Position = UDim2.fromOffset(4, 128),
+				Size = UDim2.new(1, -8, 0, 30),
+				TextScaled = true,
+				ZIndex = 4,
+			})
+			Cartoon.BodyText(c, if kind == "Credits" then "CREDITS" elseif kind == "Amber" then "AMBER" else "FOSSIL SHARDS", 14, {
+				TextXAlignment = Enum.TextXAlignment.Center,
+				Position = UDim2.fromOffset(4, 158),
+				Size = UDim2.new(1, -8, 0, 18),
+				TextColor3 = Color3.new(1, 1, 1),
+				TextStrokeColor3 = INK,
+				TextStrokeTransparency = 0.35,
+				ZIndex = 4,
+			})
+			priceButton(c, price(def.Robux), 10, ph - 60, pw - 20, 48).Activated:Connect(buyProduct(key))
 			if def.Badge then
-				local badge = UIKit.Label({ Text = if def.BestValue then `BEST VALUE {def.Badge}` else `{def.Badge} BONUS`, FontFace = Theme.Mono, TextSize = 11, TextColor3 = Color3.fromRGB(20, 30, 16), TextXAlignment = Enum.TextXAlignment.Center, BackgroundTransparency = 0, BackgroundColor3 = if def.BestValue then GOLD else Color3.fromRGB(120, 220, 110), AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 8), Size = UDim2.fromOffset(if def.BestValue then 136 else 96, 18), ZIndex = 6, Parent = c })
-				UIKit.Corner(badge, 9)
+				Cartoon.Sticker(c, `{def.Badge} MORE`, Color3.fromRGB(90, 210, 90), 66, { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(1, -28, 0, if best then 54 else 30), Rotation = 12 })
 			end
-			local b = priceButton(c, `R$ {def.Robux}`, UDim2.new(0, 10, 1, -50), UDim2.new(1, -20, 0, 38))
-			local function buy()
-				ShopKit.Invoke("Store", "Prompt", "Product", key)
-			end
-			b.Activated:Connect(buy)
-			c.Activated:Connect(buy)
-			if def.BestValue then
-				shine(c)
+			if best then
+				Cartoon.Ribbon(c, "BEST VALUE!", Cartoon.PINK, { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0.5, 0, 0, 0), Size = UDim2.fromOffset(pw + 14, 34), ZIndex = 9 })
+				Cartoon.Shine(c, 2.8, 24)
 			end
 		end
-		y += ph + 18
+		y += ph + 34
 	end
 
-	-- Server-wide -----------------------------------------------------------------------------------------------
-	y = sectionHeader(y, "FOR THE WHOLE SERVER", Color3.fromRGB(255, 120, 90))
-	local sw = math.floor((WIDTH - 10 - gap) / 2)
-	local i = 0
-	for _, key in { "ServerBoost", "SummonBloodMoon" } do
+	-- SERVER-WIDE -------------------------------------------------------------------------------------------
+	y = header(y, "Server", "BOOSTS FOR ALL", Color3.fromRGB(225, 60, 60), "Everyone in the server gets it - they'll love you!")
+	local sw = math.floor((W - 12) / 2)
+	for i, key in { "ServerBoost", "SummonBloodMoon" } do
 		local s = SERVER_ITEMS[key]
 		local def = Products.DevProducts[key]
-		local c = cardFrame(scroll, i * (sw + gap), y, sw, 150, s.Color)
-		art(c, UDim2.fromOffset(6, 6), UDim2.fromOffset(130, 138), s.Model())
-		UIKit.Label({ Text = s.Title, FontFace = Theme.Display, TextSize = 19, TextColor3 = s.Color:Lerp(Color3.new(1, 1, 1), 0.3), Position = UDim2.fromOffset(144, 14), Size = UDim2.new(1, -156, 0, 24), ZIndex = 4, Parent = c })
-		UIKit.Label({ Text = s.Text, FontFace = Theme.MonoRegular, TextSize = 13, TextColor3 = Theme.Text, TextWrapped = true, TextYAlignment = Enum.TextYAlignment.Top, Position = UDim2.fromOffset(144, 44), Size = UDim2.new(1, -156, 0, 52), ZIndex = 4, Parent = c })
-		local b = priceButton(c, `R$ {def.Robux}`, UDim2.new(0, 144, 1, -50), UDim2.new(1, -156, 0, 38))
-		local function buy()
-			ShopKit.Invoke("Store", "Prompt", "Product", key)
-		end
-		b.Activated:Connect(buy)
-		c.Activated:Connect(buy)
-		i += 1
+		local c = card(X0 + (i - 1) * (sw + 12), y + 6, sw, 168, s.Color, buyProduct(key))
+		local art = well(c, 12, 12, 132, 144, s.Color)
+		iconArt(art, { { s.Icon, 100, 0, 0 } })
+		Cartoon.Text(c, s.Title, 21, { Position = UDim2.fromOffset(156, 14), Size = UDim2.new(1, -168, 0, 26), TextScaled = true, ZIndex = 4 })
+		Cartoon.BodyText(c, s.Text, 15, {
+			Position = UDim2.fromOffset(156, 44),
+			Size = UDim2.new(1, -168, 0, 56),
+			TextColor3 = Color3.new(1, 1, 1),
+			TextStrokeColor3 = INK,
+			TextStrokeTransparency = 0.35,
+			TextYAlignment = Enum.TextYAlignment.Top,
+			ZIndex = 4,
+		})
+		priceButton(c, price(def.Robux), 156, 108, sw - 170, 48).Activated:Connect(buyProduct(key))
 	end
-	y += 150 + 18
+	y += 168 + 30
 
-	-- Codes + group reward ------------------------------------------------------------------------------------
-	y = sectionHeader(y, "REDEEM A CODE", Theme.Accent)
+	-- FREE STUFF: codes + group reward ----------------------------------------------------------------------
+	y = header(y, "Free", "FREE STUFF", Color3.fromRGB(55, 150, 240), "Codes and a gift for joining the group")
+	local paper = Cartoon.Card(scroll, Color3.fromRGB(255, 246, 226), { Position = UDim2.fromOffset(X0, y + 4), Size = UDim2.fromOffset(330, 58), SliceScale = 0.35 })
+	Cartoon.Icon(paper, "Ticket", 40, { Position = UDim2.fromOffset(10, 8), ZIndex = 3 })
 	local box = Instance.new("TextBox")
-	box.PlaceholderText = "ENTER CODE"
+	box.Name = "Code"
+	box.BackgroundTransparency = 1
+	box.PlaceholderText = "TYPE A CODE"
 	box.Text = ""
 	box.ClearTextOnFocus = false
-	box.FontFace = Theme.Mono
-	box.TextSize = 18
-	box.TextColor3 = Theme.Text
-	box.PlaceholderColor3 = Theme.TextDim
-	box.BackgroundColor3 = Color3.fromRGB(30, 33, 28)
-	box.Position = UDim2.fromOffset(0, y)
-	box.Size = UDim2.fromOffset(300, 44)
-	box.Parent = scroll
-	UIKit.Corner(box, 8)
-	UIKit.Stroke(box, Theme.Accent, 1.5, 0.4)
-	local redeem = Instance.new("TextButton")
-	redeem.Text = "REDEEM"
-	redeem.FontFace = Theme.Display
-	redeem.TextSize = 17
-	redeem.BackgroundColor3 = Theme.Accent
-	redeem.TextColor3 = Theme.Panel
-	redeem.Position = UDim2.fromOffset(310, y)
-	redeem.Size = UDim2.fromOffset(130, 44)
-	redeem.Parent = scroll
-	UIKit.Corner(redeem, 8)
+	box.FontFace = Cartoon.Body
+	box.TextSize = 22
+	box.TextColor3 = Color3.fromRGB(60, 40, 30)
+	box.PlaceholderColor3 = Color3.fromRGB(170, 150, 130)
+	box.TextXAlignment = Enum.TextXAlignment.Left
+	box.Position = UDim2.fromOffset(58, 6)
+	box.Size = UDim2.new(1, -68, 1, -14)
+	box.ZIndex = 3
+	box.Parent = paper
+	local redeem = Cartoon.GlossButton({
+		Parent = scroll,
+		Name = "Redeem",
+		Text = "REDEEM",
+		Color = Color3.fromRGB(250, 140, 30),
+		Position = UDim2.fromOffset(X0 + 340, y + 4),
+		Size = UDim2.fromOffset(150, 58),
+		TextSize = 22,
+	})
 	redeem.Activated:Connect(function()
 		local res = ShopKit.Invoke("Store", "Redeem", box.Text)
 		if res.Ok then
 			box.Text = ""
 		end
 	end)
-	local group = Instance.new("TextButton")
-	group.FontFace = Theme.Display
-	group.TextSize = 15
-	group.BackgroundColor3 = Color3.fromRGB(60, 120, 200)
-	group.TextColor3 = Theme.Text
-	group.Position = UDim2.fromOffset(452, y)
-	group.Size = UDim2.fromOffset(WIDTH - 462, 44)
-	group.Parent = scroll
-	UIKit.Corner(group, 8)
+	local group, groupLabel = Cartoon.GlossButton({
+		Parent = scroll,
+		Name = "Group",
+		Text = "",
+		Icon = "ThumbsUp",
+		Color = Color3.fromRGB(55, 150, 240),
+		Position = UDim2.fromOffset(X0 + 500, y + 4),
+		Size = UDim2.fromOffset(W - 500, 58),
+		TextSize = 17,
+	})
 	local function refreshGroup()
 		local claimed = ClientData.Get("GroupRewardClaimed") == true
-		group.Text = if claimed then "GROUP REWARD CLAIMED ✓" else `LIKE + JOIN GROUP: {Products.GroupReward.Credits} CR`
-		group.AutoButtonColor = not claimed
+		groupLabel.Text = if claimed then "GROUP GIFT CLAIMED" else `LIKE + JOIN: {comma(Products.GroupReward.Credits)} CR`
+		group.ImageColor3 = if claimed then OWNED else Color3.fromRGB(55, 150, 240)
 	end
 	refreshGroup()
 	ClientData.Changed:Connect(function(k)
@@ -537,8 +648,23 @@ function StoreApp.Build(container: Frame)
 	group.Activated:Connect(function()
 		ShopKit.Invoke("Store", "ClaimGroup")
 	end)
-	y += 60
+	y += 58 + 28
+
 	scroll.CanvasSize = UDim2.fromOffset(0, y)
+	scroll:GetPropertyChangedSignal("CanvasPosition"):Connect(markTab)
+	if pendingFocus then
+		local f = pendingFocus
+		pendingFocus = nil
+		task.defer(StoreApp.Focus, f)
+	end
+end
+
+local function onOpen()
+	-- every visit starts at the top (the VIP card), unless a "+" button asked for a section
+	if scroll and not pendingFocus then
+		scroll.CanvasPosition = Vector2.zero
+		markTab()
+	end
 end
 
 return {
@@ -546,4 +672,6 @@ return {
 	Title = "Store",
 	Order = 9,
 	Build = StoreApp.Build,
+	OnOpen = onOpen,
+	Focus = StoreApp.Focus,
 }

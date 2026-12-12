@@ -17,7 +17,10 @@ local Controllers = UI.Parent.Controllers
 local ClientData = require(Controllers.ClientData)
 local UIKit = require(UI.UIKit)
 local ShopKit = require(UI.ShopKit)
+local Cartoon = require(UI.Cartoon)
 local Theme = UIKit.Theme
+local CLAY = Color3.fromRGB(86, 67, 57)
+local LEAF = Color3.fromRGB(160, 235, 120) -- the Nursery's heading colour
 
 local player = Players.LocalPlayer
 
@@ -29,7 +32,7 @@ for _, e in Nursery.Eggs do
 end
 
 local GREEN = Color3.fromRGB(120, 200, 80)
-local CARD = Color3.fromRGB(38, 44, 34)
+local CARD = Color3.fromRGB(56, 39, 32)
 
 local root: Frame
 local scroll: ScrollingFrame
@@ -86,34 +89,39 @@ local function label(parent: Instance, text: string, size: number, color: Color3
 	return l
 end
 
-local function button(parent: Instance, text: string, color: Color3, enabled: boolean, onClick: () -> ()): TextButton
-	local b = Instance.new("TextButton")
-	b.Text = text
-	b.FontFace = Theme.Display
-	b.TextSize = 13
-	b.TextColor3 = if enabled then Color3.fromRGB(24, 22, 16) else Theme.TextDim
-	b.BackgroundColor3 = if enabled then color else Color3.fromRGB(60, 62, 56)
-	b.AutoButtonColor = enabled
-	b.Size = UDim2.new(1, 0, 0, 30)
-	b.Parent = parent
-	UIKit.Corner(b, 7)
+-- v141: a glossy cartoon button (grey when it can't be pressed). Returns the button and its text.
+local function button(parent: Instance, text: string, color: Color3, enabled: boolean, onClick: () -> ()): (ImageButton, TextLabel)
+	local b, l = Cartoon.GlossButton({
+		Parent = parent,
+		Text = text,
+		Color = if enabled then color else Color3.fromRGB(128, 114, 106),
+		Size = UDim2.new(1, 0, 0, 34),
+		TextSize = 14,
+	})
 	if enabled then
 		b.Activated:Connect(onClick)
 	end
-	return b
+	return b, l
 end
 
+-- v141: a chunky ink-outlined bar with a glossy fill
 local function bar(parent: Instance, frac: number, color: Color3, height: number?): (Frame, Frame)
 	local back = Instance.new("Frame")
-	back.BackgroundColor3 = Color3.fromRGB(20, 22, 18)
+	back.BackgroundColor3 = Color3.fromRGB(40, 30, 27)
 	back.Size = UDim2.new(1, 0, 0, height or 12)
 	back.Parent = parent
-	UIKit.Corner(back, 6)
+	UIKit.Corner(back, 8)
+	UIKit.Stroke(back, UIKit.INK, 2, 0)
 	local fill = Instance.new("Frame")
 	fill.BackgroundColor3 = color
+	fill.BorderSizePixel = 0
 	fill.Size = UDim2.fromScale(math.clamp(frac, 0, 1), 1)
 	fill.Parent = back
-	UIKit.Corner(fill, 6)
+	UIKit.Corner(fill, 8)
+	local g = Instance.new("UIGradient")
+	g.Rotation = 90
+	g.Color = ColorSequence.new(Color3.new(1, 1, 1), Color3.fromRGB(190, 175, 165))
+	g.Parent = fill
 	return back, fill
 end
 
@@ -136,7 +144,7 @@ local function eggIcon(parent: Instance, color: Color3, size: number): Frame
 	local c = Instance.new("UICorner")
 	c.CornerRadius = UDim.new(0.5, 0)
 	c.Parent = e
-	UIKit.Stroke(e, color:Lerp(Color3.new(0, 0, 0), 0.4), 2, 0)
+	UIKit.Stroke(e, UIKit.INK, 2.5, 0)
 	local g = Instance.new("UIGradient")
 	g.Rotation = 90
 	g.Color = ColorSequence.new(Color3.new(1, 1, 1), Color3.fromRGB(170, 170, 160))
@@ -164,9 +172,9 @@ end
 -- The 5-step path ---------------------------------------------------------------------------------------
 
 local STEPS = {
-	{ "1", "GET AN EGG", "Buy one below (or find one in a free crate)" },
+	{ "1", "GET AN EGG", "Buy one below or win one in a crate" },
 	{ "2", "HATCH IT", "Wait for the timer, then press HATCH" },
-	{ "3", "HUNT TOGETHER", "It follows you and bites what hunts you" },
+	{ "3", "HUNT TOGETHER", "It follows you and bites dinos" },
 	{ "4", "FEED DAILY", "Feed it once a day for big XP" },
 	{ "5", "RAISE AN ALPHA", "Lv 15 = ALPHA: huge and fierce!" },
 }
@@ -213,30 +221,27 @@ local function renderPath(n)
 	for i, step in STEPS do
 		local done = i < current
 		local active = i == current
-		local chip = Instance.new("Frame")
-		chip.LayoutOrder = i
-		chip.Size = UDim2.new(1 / #STEPS, -5, 1, 0)
-		chip.BackgroundColor3 = if active then Theme.Accent elseif done then Color3.fromRGB(60, 110, 50) else Color3.fromRGB(44, 48, 40)
-		chip.Parent = pathBar
-		UIKit.Corner(chip, 8)
+		-- v141: glossy step chips (gold = the step you're on, green = done). The old endless pulse loop
+		-- is gone: the gold chip gets a shine sweep that only runs while it's on screen.
+		local chip = Cartoon.Card(pathBar, if active then Color3.fromRGB(255, 186, 50) elseif done then Color3.fromRGB(70, 150, 60) else Color3.fromRGB(78, 62, 54), {
+			Name = "Step" .. i,
+			LayoutOrder = i,
+			Size = UDim2.new(1 / #STEPS, -5, 1, 0),
+			SliceScale = 0.22,
+		})
 		if active then
-			local stroke = UIKit.Stroke(chip, Color3.fromRGB(255, 230, 150), 2.5, 0)
-			task.spawn(function()
-				while stroke.Parent do
-					TweenService:Create(stroke, TweenInfo.new(0.6), { Transparency = 0.7 }):Play()
-					task.wait(0.6)
-					if not stroke.Parent then
-						break
-					end
-					TweenService:Create(stroke, TweenInfo.new(0.6), { Transparency = 0 }):Play()
-					task.wait(0.6)
-				end
-			end)
+			Cartoon.Shine(chip, 3, 10)
 		end
-		local textColor = if active then Color3.fromRGB(28, 22, 14) else Theme.Text
-		UIKit.Label({ Text = if done then "✓" else step[1], FontFace = Theme.Display, TextSize = 20, TextColor3 = if done then Color3.fromRGB(170, 255, 150) else textColor, TextXAlignment = Enum.TextXAlignment.Center, Position = UDim2.fromOffset(4, 0), Size = UDim2.new(0, 22, 1, 0), Parent = chip })
-		UIKit.Label({ Text = step[2], FontFace = Theme.Display, TextSize = 12, TextColor3 = textColor, TextWrapped = true, Position = UDim2.fromOffset(28, 4), Size = UDim2.new(1, -32, 0, 16), Parent = chip })
-		UIKit.Label({ Text = step[3], FontFace = Theme.MonoRegular, TextSize = 10, TextColor3 = if active then Color3.fromRGB(50, 36, 20) else Theme.TextDim, TextWrapped = true, TextYAlignment = Enum.TextYAlignment.Top, Position = UDim2.fromOffset(28, 20), Size = UDim2.new(1, -32, 1, -22), Parent = chip })
+		if done then
+			Cartoon.Icon(chip, "Check", 24, { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0, 17, 0.5, 0) })
+		else
+			Cartoon.TitleText(chip, step[1], 24, { TextXAlignment = Enum.TextXAlignment.Center, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0, 17, 0.5, 1), Size = UDim2.fromOffset(24, 28) })
+		end
+		local stepName = Cartoon.Text(chip, step[2], 12, { TextScaled = true, Position = UDim2.fromOffset(32, 5), Size = UDim2.new(1, -36, 0, 15) })
+		local cap = Instance.new("UITextSizeConstraint")
+		cap.MaxTextSize = 12
+		cap.Parent = stepName
+		Cartoon.BodyText(chip, step[3], 10, { TextColor3 = if active then Color3.fromRGB(70, 42, 12) else Color3.fromRGB(235, 220, 200), TextYAlignment = Enum.TextYAlignment.Top, Position = UDim2.fromOffset(32, 21), Size = UDim2.new(1, -36, 1, -23) })
 	end
 end
 
@@ -246,11 +251,11 @@ local function section(title: string, order: number, hint: string?)
 	local h = Instance.new("Frame")
 	h.BackgroundTransparency = 1
 	h.LayoutOrder = order
-	h.Size = UDim2.new(1, -8, 0, 24)
+	h.Size = UDim2.new(1, -8, 0, 28)
 	h.Parent = scroll
-	UIKit.Label({ Text = title, FontFace = Theme.Display, TextSize = 16, TextColor3 = GREEN, Size = UDim2.new(0.5, 0, 1, 0), Parent = h })
+	Cartoon.TitleText(h, title, 20, { TextColor3 = LEAF, Size = UDim2.new(0.5, 0, 1, 0) })
 	if hint then
-		UIKit.Label({ Text = hint, FontFace = Theme.MonoRegular, TextSize = 11, TextColor3 = Theme.TextDim, TextXAlignment = Enum.TextXAlignment.Right, Position = UDim2.fromScale(0.35, 0), Size = UDim2.new(0.65, 0, 1, 0), Parent = h })
+		Cartoon.BodyText(h, hint, 12, { TextColor3 = Color3.fromRGB(225, 205, 185), TextWrapped = false, TextXAlignment = Enum.TextXAlignment.Right, Position = UDim2.fromScale(0.35, 0), Size = UDim2.new(0.65, 0, 1, 0) })
 	end
 end
 
@@ -263,27 +268,32 @@ local function petCard(id: string, pet, isOut: boolean, order: number)
 	local nextStage = Nursery.Stages[stageIndex + 1]
 	local rarityColor = Items.RarityColors[egg.Rarity] or Theme.TextDim
 
-	local card = Instance.new("Frame")
-	card.LayoutOrder = order
-	card.Size = UDim2.new(1, -8, 0, 172)
-	card.BackgroundColor3 = CARD
-	card.Parent = scroll
-	UIKit.Corner(card, 10)
-	UIKit.Stroke(card, if isOut then GREEN else rarityColor, 2, if isOut then 0 else 0.4)
+	-- v141: a glossy clay card (green-tinted while it follows you)
+	local card = Cartoon.Card(scroll, if isOut then CLAY:Lerp(Cartoon.GREEN, 0.3) else CLAY, {
+		Name = "Pet_" .. id,
+		LayoutOrder = order,
+		Size = UDim2.new(1, -8, 0, 176),
+		SliceScale = 0.32,
+	})
 
 	-- 3D preview at the size it is now (shown against the adult size, so it visibly grows)
 	local art = Instance.new("Frame")
-	art.Position = UDim2.fromOffset(8, 8)
+	art.Position = UDim2.fromOffset(10, 10)
 	art.Size = UDim2.fromOffset(156, 156)
-	art.BackgroundColor3 = rarityColor:Lerp(Color3.new(0, 0, 0), 0.6)
+	art.BackgroundColor3 = rarityColor:Lerp(Color3.new(0, 0, 0), 0.45)
 	art.ClipsDescendants = true
 	art.Parent = card
-	UIKit.Corner(art, 8)
+	UIKit.Corner(art, 12)
+	UIKit.Stroke(art, UIKit.INK, 2.5, 0)
+	local artGrad = Instance.new("UIGradient")
+	artGrad.Rotation = 90
+	artGrad.Color = ColorSequence.new(Color3.new(1, 1, 1), Color3.fromRGB(120, 110, 105))
+	artGrad.Parent = art
 	local ok, model = pcall(DinoBuilder.Build, pet.Species, egg.Size * stage.Size)
 	ShopKit.Preview(art, if ok then model else nil, 1 / stage.Size * 0.75)
 	if isOut then
-		local tag = UIKit.Label({ Text = "FOLLOWING YOU", FontFace = Theme.Mono, TextSize = 10, TextColor3 = Color3.fromRGB(20, 30, 14), TextXAlignment = Enum.TextXAlignment.Center, BackgroundTransparency = 0, BackgroundColor3 = GREEN, Position = UDim2.fromOffset(6, 6), Size = UDim2.fromOffset(100, 16), ZIndex = 3, Parent = art })
-		UIKit.Corner(tag, 4)
+		local tag = Cartoon.Card(art, Cartoon.GREEN, { Position = UDim2.fromOffset(6, 6), Size = UDim2.fromOffset(114, 21), SliceScale = 0.14, ZIndex = 3 })
+		Cartoon.Text(tag, "FOLLOWING YOU", 11, { TextXAlignment = Enum.TextXAlignment.Center, Size = UDim2.fromScale(1, 1), ZIndex = 4 })
 	end
 
 	-- info column
@@ -293,8 +303,8 @@ local function petCard(id: string, pet, isOut: boolean, order: number)
 	info.Size = UDim2.new(1, -176 - 150, 1, -16)
 	info.Parent = card
 	vlist(info, 5)
-	local title = label(info, `{string.upper(egg.Name)}   LV {pet.Level}`, 20, rarityColor:Lerp(Color3.new(1, 1, 1), 0.3), { FontFace = Theme.Display, LayoutOrder = 1 })
-	title.Size = UDim2.new(1, 0, 0, 22)
+	local title = label(info, `{string.upper(egg.Name)}   LV {pet.Level}`, 22, rarityColor:Lerp(Color3.new(1, 1, 1), 0.35), { FontFace = Theme.Title, TextStrokeColor3 = UIKit.INK, TextStrokeTransparency = 0, LayoutOrder = 1 })
+	title.Size = UDim2.new(1, 0, 0, 24)
 
 	-- growth stepper: the four stages, the one it's in now lit up
 	local stepper = Instance.new("Frame")
@@ -308,14 +318,13 @@ local function petCard(id: string, pet, isOut: boolean, order: number)
 	sl.Parent = stepper
 	for i, s in Nursery.Stages do
 		local reached = i <= stageIndex
-		local pill = Instance.new("Frame")
-		pill.Size = UDim2.new(1 / #Nursery.Stages, -3, 1, 0)
-		pill.BackgroundColor3 = if i == stageIndex then Theme.Accent elseif reached then Color3.fromRGB(70, 120, 55) else Color3.fromRGB(46, 50, 42)
-		pill.Parent = stepper
-		UIKit.Corner(pill, 6)
-		local dark = i == stageIndex
-		UIKit.Label({ Text = string.upper(s.Name), FontFace = Theme.Display, TextSize = 11, TextColor3 = if dark then Color3.fromRGB(28, 22, 14) else (if reached then Theme.Text else Theme.TextDim), TextXAlignment = Enum.TextXAlignment.Center, Position = UDim2.fromOffset(0, 2), Size = UDim2.new(1, 0, 0, 14), Parent = pill })
-		UIKit.Label({ Text = `Lv {s.Level}`, FontFace = Theme.MonoRegular, TextSize = 10, TextColor3 = if dark then Color3.fromRGB(60, 40, 20) else Theme.TextDim, TextXAlignment = Enum.TextXAlignment.Center, Position = UDim2.fromOffset(0, 17), Size = UDim2.new(1, 0, 0, 13), Parent = pill })
+		local pill = Cartoon.Card(stepper, if i == stageIndex then Color3.fromRGB(255, 186, 50) elseif reached then Color3.fromRGB(70, 150, 60) else Color3.fromRGB(78, 62, 54), {
+			Size = UDim2.new(1 / #Nursery.Stages, -3, 1, 0),
+			SliceScale = 0.16,
+		})
+		local current = i == stageIndex
+		Cartoon.Text(pill, string.upper(s.Name), 11, { TextColor3 = if reached then Color3.new(1, 1, 1) else Color3.fromRGB(200, 185, 170), TextXAlignment = Enum.TextXAlignment.Center, Position = UDim2.fromOffset(0, 3), Size = UDim2.new(1, 0, 0, 14) })
+		Cartoon.BodyText(pill, `Lv {s.Level}`, 10, { TextColor3 = if current then Color3.fromRGB(70, 42, 12) else Color3.fromRGB(225, 210, 190), TextXAlignment = Enum.TextXAlignment.Center, Position = UDim2.fromOffset(0, 17), Size = UDim2.new(1, 0, 0, 13) })
 	end
 
 	-- XP bar
@@ -324,10 +333,10 @@ local function petCard(id: string, pet, isOut: boolean, order: number)
 	local xpRow = Instance.new("Frame")
 	xpRow.BackgroundTransparency = 1
 	xpRow.LayoutOrder = 3
-	xpRow.Size = UDim2.new(1, 0, 0, 16)
+	xpRow.Size = UDim2.new(1, 0, 0, 18)
 	xpRow.Parent = info
-	local back = bar(xpRow, if maxed then 1 else pet.XP / need, Color3.fromRGB(90, 190, 255), 16)
-	UIKit.Label({ Text = if maxed then "MAX LEVEL" else `XP {math.floor(pet.XP)} / {need}  to Lv {pet.Level + 1}`, FontFace = Theme.Mono, TextSize = 11, TextXAlignment = Enum.TextXAlignment.Center, Size = UDim2.fromScale(1, 1), ZIndex = 3, Parent = back })
+	local back = bar(xpRow, if maxed then 1 else pet.XP / need, Color3.fromRGB(90, 190, 255), 18)
+	Cartoon.Text(back, if maxed then "MAX LEVEL" else `XP {math.floor(pet.XP)} / {need}  to Lv {pet.Level + 1}`, 11, { TextXAlignment = Enum.TextXAlignment.Center, Size = UDim2.fromScale(1, 1), ZIndex = 3 })
 
 	-- what's next + stats
 	local nextText = if nextStage
@@ -345,41 +354,40 @@ local function petCard(id: string, pet, isOut: boolean, order: number)
 	col.Size = UDim2.new(0, 130, 1, -28)
 	col.Parent = card
 	vlist(col, 8)
-	button(col, if isOut then "SEND TO REST" else "BRING ALONG", if isOut then Color3.fromRGB(180, 180, 170) else GREEN, true, function()
+	button(col, if isOut then "SEND TO REST" else "BRING ALONG", if isOut then Cartoon.BLUE else Cartoon.GREEN, true, function()
 		invoke("Toggle", id)
 	end)
 	local fedAt = pet.LastFed + Nursery.XP.FeedHours * 3600
 	local feedXP = Nursery.XP.Feed + Nursery.XP.FeedPerLevel * pet.Level
 	local hungry = now() >= fedAt
-	local feed = button(col, if hungry then `FEED  +{feedXP} XP` else "FULL", Color3.fromRGB(255, 190, 70), hungry and not maxed, function()
+	local feed, feedText = button(col, if hungry then `FEED  +{feedXP} XP` else "FULL", Color3.fromRGB(255, 170, 40), hungry and not maxed, function()
 		invoke("Feed", id)
 	end)
 	if not hungry then
 		table.insert(timers, function()
 			local left = fedAt - now()
-			feed.Text = if left > 0 then `HUNGRY IN {duration(left)}` else "FEED (reopen)"
+			feedText.Text = if left > 0 then `HUNGRY IN {duration(left)}` else "FEED (reopen)"
 		end)
 	end
 	if hungry and not maxed then
-		local pulse = UIKit.Stroke(feed, Color3.new(1, 1, 1), 2, 0)
-		TweenService:Create(pulse, TweenInfo.new(0.7, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut, -1, true), { Transparency = 0.8 }):Play()
+		Cartoon.Shine(feed, 2.5, 10) -- v141: a shine sweep (only while on screen) instead of an endless pulse
 	end
 	label(col, "XP from: fights, kills, time out together, feeding.", 10, Theme.TextDim, { FontFace = Theme.MonoRegular, TextWrapped = true, Size = UDim2.new(1, 0, 0, 40) })
 end
 
 local function nestCard(parent: Instance, index: number, nest, order: number)
-	local card = Instance.new("Frame")
-	card.LayoutOrder = order
-	card.Size = UDim2.new(0.5, -6, 1, 0)
-	card.BackgroundColor3 = CARD
-	card.Parent = parent
-	UIKit.Corner(card, 10)
+	local card = Cartoon.Card(parent, CLAY, { Name = "Nest" .. index, LayoutOrder = order, Size = UDim2.new(0.5, -6, 1, 0), SliceScale = 0.3 })
 	local art = Instance.new("Frame")
-	art.BackgroundColor3 = Color3.fromRGB(70, 56, 36) -- straw
-	art.Position = UDim2.fromOffset(8, 8)
+	art.BackgroundColor3 = Color3.fromRGB(150, 112, 58) -- straw
+	art.Position = UDim2.fromOffset(10, 10)
 	art.Size = UDim2.fromOffset(84, 84)
 	art.Parent = card
 	UIKit.Corner(art, 42)
+	UIKit.Stroke(art, UIKit.INK, 2.5, 0)
+	local straw = Instance.new("UIGradient")
+	straw.Rotation = 90
+	straw.Color = ColorSequence.new(Color3.fromRGB(255, 235, 190), Color3.fromRGB(140, 110, 80))
+	straw.Parent = art
 	local info = Instance.new("Frame")
 	info.BackgroundTransparency = 1
 	info.Position = UDim2.fromOffset(102, 8)
@@ -388,8 +396,8 @@ local function nestCard(parent: Instance, index: number, nest, order: number)
 	vlist(info, 4)
 	local egg = nest.Species and EGG[nest.Species]
 	if not egg then
-		UIKit.Stroke(card, Theme.TextDim, 1.5, 0.6)
-		label(info, `NEST {index}: EMPTY`, 15, Theme.TextDim, { FontFace = Theme.Display, LayoutOrder = 1 })
+		card.ImageColor3 = Color3.fromRGB(78, 64, 57)
+		label(info, `NEST {index}: EMPTY`, 15, Color3.fromRGB(215, 200, 185), { FontFace = Theme.Display, TextStrokeColor3 = UIKit.INK, TextStrokeTransparency = 0, LayoutOrder = 1 })
 		label(info, "Buy an egg below and it goes straight in here.", 11, Theme.TextDim, { FontFace = Theme.MonoRegular, TextWrapped = true, Size = UDim2.new(1, 0, 0, 30), LayoutOrder = 2 })
 		return
 	end
@@ -397,8 +405,11 @@ local function nestCard(parent: Instance, index: number, nest, order: number)
 	local total = egg.HatchMinutes * 60
 	local hatchAt = nest.HatchAt or 0
 	local ready = now() >= hatchAt
-	UIKit.Stroke(card, if ready then Theme.Accent else egg.Color, 2, if ready then 0 else 0.4)
-	label(info, `{string.upper(egg.Name)} EGG`, 15, egg.Color:Lerp(Color3.new(1, 1, 1), 0.3), { FontFace = Theme.Display, LayoutOrder = 1 })
+	if ready then
+		card.ImageColor3 = Color3.fromRGB(170, 120, 40)
+		Cartoon.Shine(card, 3, 12)
+	end
+	label(info, `{string.upper(egg.Name)} EGG`, 15, egg.Color:Lerp(Color3.new(1, 1, 1), 0.35), { FontFace = Theme.Display, TextStrokeColor3 = UIKit.INK, TextStrokeTransparency = 0, LayoutOrder = 1 })
 	local status = label(info, "", 12, Theme.Text, { FontFace = Theme.Mono, LayoutOrder = 2 })
 	local barRow = Instance.new("Frame")
 	barRow.BackgroundTransparency = 1
@@ -406,7 +417,7 @@ local function nestCard(parent: Instance, index: number, nest, order: number)
 	barRow.Size = UDim2.new(1, 0, 0, 12)
 	barRow.Parent = info
 	local _, fill = bar(barRow, 0, Theme.Accent, 12)
-	local hatchBtn = button(info, "HATCH!", Theme.Accent, true, function()
+	local hatchBtn = button(info, "HATCH!", Cartoon.GOLD, true, function()
 		invoke("Hatch", index)
 	end)
 	hatchBtn.LayoutOrder = 4
@@ -464,8 +475,9 @@ local function render()
 		petCard(id, n.Pets[id], table.find(out, id) ~= nil, 10 + i)
 	end
 	if #ids == 0 then
-		local empty = UIKit.Label({ Text = "No dinos yet! Get an egg below, let it hatch, and it'll fight by your side.", FontFace = Theme.Mono, TextSize = 13, TextColor3 = Theme.TextDim, TextWrapped = true, LayoutOrder = 11, Size = UDim2.new(1, -8, 0, 40), Parent = scroll })
-		empty.TextXAlignment = Enum.TextXAlignment.Center
+		local empty = Cartoon.Card(scroll, CLAY, { Name = "Empty", LayoutOrder = 11, Size = UDim2.new(1, -8, 0, 66), SliceScale = 0.3 })
+		Cartoon.Icon(empty, "Egg", 46, { AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0, 14, 0.5, 0) })
+		Cartoon.Text(empty, "No dinos yet! Get an egg below, let it hatch, and it'll fight by your side.", 15, { TextWrapped = true, Position = UDim2.fromOffset(72, 0), Size = UDim2.new(1, -86, 1, 0) })
 	end
 
 	-- nests
@@ -473,7 +485,7 @@ local function render()
 	local nests = Instance.new("Frame")
 	nests.BackgroundTransparency = 1
 	nests.LayoutOrder = 101
-	nests.Size = UDim2.new(1, -8, 0, 100)
+	nests.Size = UDim2.new(1, -8, 0, 112)
 	nests.Parent = scroll
 	local nl = Instance.new("UIListLayout")
 	nl.FillDirection = Enum.FillDirection.Horizontal
@@ -529,21 +541,22 @@ end
 
 function NurseryApp.Build(container: Frame)
 	root = container
-	UIKit.Label({ Text = "DINO NURSERY", FontFace = Theme.Display, TextSize = 20, TextColor3 = GREEN, Position = UDim2.fromOffset(14, 8), Size = UDim2.new(0.4, 0, 0, 24), Parent = container })
-	slotsLabel = UIKit.Label({ Text = "", FontFace = Theme.Mono, TextSize = 12, TextColor3 = Theme.TextDim, TextXAlignment = Enum.TextXAlignment.Right, AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -14, 0, 12), Size = UDim2.new(0.6, 0, 0, 18), Parent = container })
+	Cartoon.TitleText(container, "DINO NURSERY", 24, { TextColor3 = LEAF, Position = UDim2.fromOffset(14, 6), Size = UDim2.new(0.4, 0, 0, 28) })
+	slotsLabel = Cartoon.Text(container, "", 13, { TextColor3 = Color3.fromRGB(235, 220, 200), TextXAlignment = Enum.TextXAlignment.Right, AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -14, 0, 12), Size = UDim2.new(0.6, 0, 0, 18) })
 	pathBar = Instance.new("Frame")
 	pathBar.BackgroundTransparency = 1
 	pathBar.Position = UDim2.fromOffset(12, 38)
-	pathBar.Size = UDim2.new(1, -24, 0, 52)
+	pathBar.Size = UDim2.new(1, -24, 0, 56)
 	pathBar.Parent = container
 	scroll = Instance.new("ScrollingFrame")
 	scroll.BackgroundTransparency = 1
 	scroll.BorderSizePixel = 0
 	scroll.ScrollBarThickness = 6
+	scroll.ScrollBarImageColor3 = Color3.fromRGB(255, 205, 80)
 	scroll.AutomaticCanvasSize = Enum.AutomaticSize.Y
 	scroll.CanvasSize = UDim2.new()
-	scroll.Position = UDim2.fromOffset(12, 98)
-	scroll.Size = UDim2.new(1, -20, 1, -106)
+	scroll.Position = UDim2.fromOffset(12, 102)
+	scroll.Size = UDim2.new(1, -20, 1, -110)
 	scroll.Parent = container
 	vlist(scroll, 8)
 	render()

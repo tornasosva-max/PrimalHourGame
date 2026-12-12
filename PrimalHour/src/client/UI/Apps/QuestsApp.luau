@@ -15,7 +15,25 @@ local Controllers = UI.Parent.Controllers
 local ClientData = require(Controllers.ClientData)
 local UIKit = require(UI.UIKit)
 local ShopKit = require(UI.ShopKit)
+local Cartoon = require(UI.Cartoon)
 local Theme = UIKit.Theme
+local CLAY = Color3.fromRGB(86, 67, 57)
+local GOLD_TEXT = Color3.fromRGB(255, 214, 110)
+
+-- a section heading in the cartoon title letters
+local function heading(parent: Instance, text: string, y: number, color: Color3?, width: number?)
+	return UIKit.Label({
+		Text = text,
+		FontFace = Theme.Title,
+		TextSize = 17,
+		TextColor3 = color or GOLD_TEXT,
+		TextStrokeColor3 = UIKit.INK,
+		TextStrokeTransparency = 0,
+		Position = UDim2.fromOffset(0, y),
+		Size = UDim2.new(width or 1, 0, 0, 19),
+		Parent = parent,
+	})
+end
 
 local QuestsApp = {}
 
@@ -39,51 +57,41 @@ local function rewardText(r): string
 	return table.concat(parts, " + ")
 end
 
+-- v141: chunky glossy bars, glossy buttons and clay cards (the Store's look)
 local function bar(parent: Instance, y: number, frac: number, color: Color3)
-	local back = Instance.new("Frame")
-	back.BackgroundColor3 = Color3.fromRGB(40, 42, 38)
-	back.Position = UDim2.new(0, 10, 0, y)
-	back.Size = UDim2.new(1, -130, 0, 8)
-	back.Parent = parent
-	UIKit.Corner(back, 4)
-	local fill = Instance.new("Frame")
-	fill.BackgroundColor3 = color
-	fill.Size = UDim2.fromScale(math.clamp(frac, 0, 1), 1)
-	fill.Parent = back
-	UIKit.Corner(fill, 4)
+	local _, set = Cartoon.Bar(parent, color, {
+		Position = UDim2.new(0, 10, 0, y - 3),
+		Size = UDim2.new(1, -136, 0, 13),
+	})
+	set(frac)
 end
 
-local function button(parent: Instance, text: string, enabled: boolean, onClick)
-	local b = Instance.new("TextButton")
-	b.FontFace = Theme.Mono
-	b.TextSize = 11
-	b.Text = text
-	b.AnchorPoint = Vector2.new(1, 0.5)
-	b.Position = UDim2.new(1, -10, 0.5, 0)
-	b.Size = UDim2.fromOffset(100, 26)
-	b.BackgroundColor3 = if enabled then Theme.Accent else Color3.fromRGB(60, 62, 56)
-	b.TextColor3 = if enabled then Theme.Panel else Theme.TextDim
-	b.AutoButtonColor = enabled
-	b.Parent = parent
-	UIKit.Corner(b, 5)
-	if enabled then
+local function button(parent: Instance, text: string, enabled: boolean, onClick: (() -> ())?)
+	local b = Cartoon.GlossButton({
+		Parent = parent,
+		Text = text,
+		Color = if enabled then Cartoon.GREEN else Color3.fromRGB(128, 114, 106),
+		AnchorPoint = Vector2.new(1, 0.5),
+		Position = UDim2.new(1, -8, 0.5, 0),
+		Size = UDim2.fromOffset(112, 32),
+		TextSize = 13,
+	})
+	if enabled and onClick then
 		b.Activated:Connect(onClick)
 	end
 end
 
-local function row(y: number, height: number): Frame
-	local f = Instance.new("Frame")
-	f.BackgroundColor3 = Theme.PanelLight
-	f.Position = UDim2.fromOffset(0, y)
-	f.Size = UDim2.new(1, 0, 0, height)
-	f.Parent = left
-	UIKit.Corner(f, 6)
-	return f
+local function row(y: number, height: number): ImageLabel
+	return Cartoon.Card(left, CLAY, {
+		Position = UDim2.fromOffset(0, y),
+		Size = UDim2.new(1, -8, 0, height),
+		SliceScale = 0.26,
+	})
 end
 
 -- v99 Boss Calendar: today's featured night boss (+ the next two days) and its daily bounty.
 local function renderCalendar(y: number): number
-	UIKit.Label({ Text = "BOSS CALENDAR", FontFace = Theme.Display, TextSize = 14, TextColor3 = Color3.fromRGB(255, 90, 70), Position = UDim2.fromOffset(0, y), Size = UDim2.new(0.5, 0, 0, 18), Parent = left })
+	heading(left, "BOSS CALENDAR", y, Color3.fromRGB(255, 120, 95), 0.5)
 	local changes = UIKit.Label({ Text = "", TextSize = 10, TextColor3 = Theme.TextDim, TextXAlignment = Enum.TextXAlignment.Right, Position = UDim2.new(0.4, 0, 0, y + 3), Size = UDim2.new(0.6, -4, 0, 14), Parent = left })
 	table.insert(tickers, function()
 		changes.Text = `new boss in {Calendar.Format(Calendar.DayEndsAt() - workspace:GetServerTimeNow())}`
@@ -100,15 +108,12 @@ local function renderCalendar(y: number): number
 	local x = 0
 	for i, label in { "TONIGHT", "TOMORROW", "IN 2 DAYS" } do
 		local def = NightBosses.List[Calendar.BossFor(day + i - 1)]
-		local f = Instance.new("Frame")
-		f.BackgroundColor3 = if i == 1 then Color3.fromRGB(70, 30, 28) else Theme.PanelLight
-		f.Position = UDim2.new(x, if i == 1 then 0 else 4, 0, 0)
-		f.Size = UDim2.new(widths[i], -4, 1, 0)
-		f.Parent = cards
-		UIKit.Corner(f, 6)
-		if i == 1 then
-			UIKit.Stroke(f, Color3.fromRGB(255, 90, 70), 2, 0)
-		end
+		-- v141: tonight's boss on a red glossy card, the next two on clay
+		local f = Cartoon.Card(cards, if i == 1 then Color3.fromRGB(170, 48, 42) else CLAY, {
+			Position = UDim2.new(x, if i == 1 then 0 else 4, 0, 0),
+			Size = UDim2.new(widths[i], -4, 1, 0),
+			SliceScale = 0.26,
+		})
 		x += widths[i]
 		UIKit.Label({ Text = label, TextSize = 10, TextColor3 = if i == 1 then Color3.fromRGB(255, 150, 120) else Theme.TextDim, Position = UDim2.fromOffset(8, 4), Size = UDim2.new(1, -16, 0, 12), Parent = f })
 		UIKit.Label({ Text = if def then string.upper(def.DisplayName) else "?", FontFace = Theme.Display, TextSize = if i == 1 then 14 else 11, TextColor3 = Theme.Text, TextWrapped = true, TextYAlignment = Enum.TextYAlignment.Top, Position = UDim2.fromOffset(8, 18), Size = UDim2.new(1, -16, 0, if i == 1 then 18 else 28), Parent = f })
@@ -127,7 +132,7 @@ local function renderLeft()
 	left:ClearAllChildren()
 	table.clear(tickers)
 	local y = renderCalendar(0)
-	UIKit.Label({ Text = "DAILY CONTRACTS", FontFace = Theme.Display, TextSize = 14, TextColor3 = Theme.Accent, Position = UDim2.fromOffset(0, y), Size = UDim2.new(1, 0, 0, 18), Parent = left })
+	UIKit.Label({ Text = "DAILY CONTRACTS", FontFace = Theme.Title, TextSize = 17, TextColor3 = Color3.fromRGB(255, 214, 110), TextStrokeColor3 = UIKit.INK, TextStrokeTransparency = 0, Position = UDim2.fromOffset(0, y), Size = UDim2.new(1, 0, 0, 18), Parent = left })
 	y += 22
 	local contracts = ClientData.Get("Contracts") or { List = {} }
 	for i, c in contracts.List or {} do
@@ -149,7 +154,7 @@ local function renderLeft()
 	end
 	y += 8
 	local w = ClientData.Get("Weekly") or { Step = 1, Progress = 0 }
-	UIKit.Label({ Text = string.upper(Quests.Weekly.Name), FontFace = Theme.Display, TextSize = 14, TextColor3 = Color3.fromRGB(255, 210, 90), Position = UDim2.fromOffset(0, y), Size = UDim2.new(1, 0, 0, 18), Parent = left })
+	heading(left, string.upper(Quests.Weekly.Name), y)
 	y += 22
 	for s, step in Quests.Weekly.Steps do
 		local f = row(y, 30)
@@ -199,7 +204,7 @@ local function renderRight()
 	right:ClearAllChildren()
 	-- v99 weekly boards (reset every Monday, top 10 win prizes)
 	local blue = Color3.fromRGB(140, 200, 255)
-	UIKit.Label({ Text = "THIS WEEK", FontFace = Theme.Display, TextSize = 14, TextColor3 = blue, Position = UDim2.fromOffset(0, 0), Size = UDim2.new(1, 0, 0, 18), Parent = right })
+	heading(right, "THIS WEEK", 0, blue)
 	local reset = UIKit.Label({ Text = "", TextSize = 10, TextColor3 = Theme.TextDim, Position = UDim2.fromOffset(0, 18), Size = UDim2.new(1, 0, 0, 12), Parent = right })
 	local function tickReset()
 		reset.Text = `resets in {Calendar.Format(Calendar.WeekEndsAt() - workspace:GetServerTimeNow())}`
@@ -230,7 +235,7 @@ local function renderRight()
 		y += 8
 	end
 	y += 6
-	UIKit.Label({ Text = "ALL-TIME", FontFace = Theme.Display, TextSize = 14, TextColor3 = Theme.Accent, Position = UDim2.fromOffset(0, y), Size = UDim2.new(1, 0, 0, 18), Parent = right })
+	UIKit.Label({ Text = "ALL-TIME", FontFace = Theme.Title, TextSize = 17, TextColor3 = Color3.fromRGB(255, 214, 110), TextStrokeColor3 = UIKit.INK, TextStrokeTransparency = 0, Position = UDim2.fromOffset(0, y), Size = UDim2.new(1, 0, 0, 18), Parent = right })
 	y += 22
 	for _, board in Quests.Leaderboards do
 		UIKit.Label({ Text = board.Title, TextSize = 11, TextColor3 = Color3.fromRGB(255, 210, 90), Position = UDim2.fromOffset(0, y), Size = UDim2.new(1, 0, 0, 14), Parent = right })
@@ -256,13 +261,14 @@ local function scroller(parent: Instance): ScrollingFrame
 	local s = Instance.new("ScrollingFrame")
 	s.BackgroundTransparency = 1
 	s.BorderSizePixel = 0
-	s.ScrollBarThickness = 4
+	s.ScrollBarThickness = 6
+	s.ScrollBarImageColor3 = Color3.fromRGB(255, 205, 80)
 	s.Parent = parent
 	return s
 end
 
 function QuestsApp.Build(container: Frame)
-	UIKit.Label({ Text = "CONTRACTS", FontFace = Theme.Display, TextSize = 20, TextColor3 = Theme.Accent, Position = UDim2.fromOffset(14, 8), Size = UDim2.new(0.4, 0, 0, 24), Parent = container })
+	UIKit.Label({ Text = "CONTRACTS", FontFace = Theme.Title, TextSize = 24, TextColor3 = Color3.fromRGB(255, 214, 110), TextStrokeColor3 = UIKit.INK, TextStrokeTransparency = 0, Position = UDim2.fromOffset(14, 6), Size = UDim2.new(0.4, 0, 0, 24), Parent = container })
 	left = scroller(container)
 	left.Position = UDim2.fromOffset(14, 40)
 	left.Size = UDim2.new(0.62, -20, 1, -50)

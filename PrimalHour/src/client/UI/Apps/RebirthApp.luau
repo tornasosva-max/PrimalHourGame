@@ -24,7 +24,9 @@ local Controllers = UI.Parent.Controllers
 local ClientData = require(Controllers.ClientData)
 local UIKit = require(UI.UIKit)
 local ShopKit = require(UI.ShopKit)
+local Cartoon = require(UI.Cartoon)
 local Theme = UIKit.Theme
+local SOFT = Color3.fromRGB(205, 218, 238) -- small text on the blue time-machine cards
 
 local player = Players.LocalPlayer
 local CYAN = Rebirth.Color
@@ -305,23 +307,25 @@ local function closeConfirm()
 end
 
 local function column(parent: Frame, x: number, header: string, color: Color3, lines: { string })
+	-- v141: each column is a glossy card tinted with its colour
+	Cartoon.Card(parent, color:Lerp(Color3.fromRGB(30, 36, 64), 0.72), {
+		Name = "ColumnCard",
+		Position = UDim2.new(x / 3, 6, 0, 70),
+		Size = UDim2.new(1 / 3, -12, 1, -148),
+		SliceScale = 0.3,
+		ZIndex = 21,
+	})
 	local col = Instance.new("ScrollingFrame")
-	col.BackgroundColor3 = Color3.fromRGB(14, 18, 36)
-	col.BackgroundTransparency = 0.2
+	col.BackgroundTransparency = 1
 	col.BorderSizePixel = 0
 	col.ScrollBarThickness = 4
+	col.ScrollBarImageColor3 = color
 	col.AutomaticCanvasSize = Enum.AutomaticSize.Y
 	col.CanvasSize = UDim2.new()
-	col.Position = UDim2.new(x / 3, 8, 0, 74)
-	col.Size = UDim2.new(1 / 3, -16, 1, -156)
-	col.ZIndex = 21
+	col.Position = UDim2.new(x / 3, 12, 0, 76)
+	col.Size = UDim2.new(1 / 3, -24, 1, -160)
+	col.ZIndex = 22
 	col.Parent = parent
-	corner(col, 10)
-	local stroke = Instance.new("UIStroke")
-	stroke.Color = color
-	stroke.Thickness = 2
-	stroke.Transparency = 0.2
-	stroke.Parent = col
 	local layout = Instance.new("UIListLayout")
 	layout.SortOrder = Enum.SortOrder.LayoutOrder
 	layout.Padding = UDim.new(0, 6)
@@ -332,18 +336,18 @@ local function column(parent: Frame, x: number, header: string, color: Color3, l
 	pad.PaddingRight = UDim.new(0, 10)
 	pad.PaddingBottom = UDim.new(0, 8)
 	pad.Parent = col
-	UIKit.Label({ Text = header, FontFace = Theme.Display, TextSize = 18, TextColor3 = color, LayoutOrder = 0, Size = UDim2.new(1, 0, 0, 22), ZIndex = 22, Parent = col })
+	Cartoon.TitleText(col, header, 20, { TextColor3 = color, LayoutOrder = 0, Size = UDim2.new(1, 0, 0, 24), ZIndex = 23 })
 	for i, line in lines do
 		UIKit.Label({
 			Text = "• " .. line,
 			FontFace = Theme.MonoRegular,
 			TextSize = 12,
-			TextColor3 = Theme.Text,
+			TextColor3 = Cartoon.CREAM,
 			TextWrapped = true,
 			AutomaticSize = Enum.AutomaticSize.Y,
 			LayoutOrder = i,
 			Size = UDim2.new(1, -4, 0, 14),
-			ZIndex = 22,
+			ZIndex = 23,
 			Parent = col,
 		})
 	end
@@ -365,8 +369,8 @@ local function openConfirm()
 	f.Active = true
 	f.Parent = root
 	confirm = f
-	UIKit.Label({ Text = `REBIRTH {n}?`, FontFace = Theme.Display, TextSize = 26, TextColor3 = CYAN, TextXAlignment = Enum.TextXAlignment.Center, Position = UDim2.fromOffset(0, 10), Size = UDim2.new(1, 0, 0, 30), ZIndex = 21, Parent = f })
-	UIKit.Label({ Text = "You go back to Explorer Level 1. This is exactly what happens:", TextSize = 13, TextColor3 = Theme.TextDim, TextXAlignment = Enum.TextXAlignment.Center, Position = UDim2.fromOffset(0, 44), Size = UDim2.new(1, 0, 0, 18), ZIndex = 21, Parent = f })
+	Cartoon.TitleText(f, `REBIRTH {n}?`, 32, { TextColor3 = CYAN, TextXAlignment = Enum.TextXAlignment.Center, Position = UDim2.fromOffset(0, 8), Size = UDim2.new(1, 0, 0, 36), ZIndex = 21 })
+	Cartoon.BodyText(f, "You go back to Explorer Level 1. This is exactly what happens:", 14, { TextColor3 = SOFT, TextXAlignment = Enum.TextXAlignment.Center, Position = UDim2.fromOffset(0, 46), Size = UDim2.new(1, 0, 0, 18), ZIndex = 21 })
 	local gain = {
 		string.format(Rebirth.Gain[1], Rebirth.TokensFor(n)),
 		string.format(Rebirth.Gain[2], math.floor(Rebirth.Bonus(n) * 100 + 0.5)),
@@ -376,41 +380,50 @@ local function openConfirm()
 	column(f, 1, "YOU LOSE", RED, Rebirth.Lose)
 	column(f, 2, "YOU GET", GOLD, gain)
 
-	local cancel = Instance.new("TextButton")
-	cancel.Text = "CANCEL"
-	cancel.FontFace = Theme.Display
-	cancel.TextSize = 18
-	cancel.TextColor3 = Theme.Text
-	cancel.BackgroundColor3 = Color3.fromRGB(70, 72, 84)
-	cancel.Position = UDim2.new(0, 16, 1, -70)
-	cancel.Size = UDim2.new(0, 170, 0, 54)
-	cancel.ZIndex = 21
-	cancel.Parent = f
-	corner(cancel, 10)
+	local cancel = Cartoon.GlossButton({
+		Parent = f,
+		Name = "Cancel",
+		Text = "CANCEL",
+		Color = Color3.fromRGB(120, 128, 150),
+		Position = UDim2.new(0, 16, 1, -72),
+		Size = UDim2.new(0, 170, 0, 58),
+		TextSize = 20,
+		ZIndex = 21,
+	})
 	cancel.Activated:Connect(closeConfirm)
 
+	-- (a plain button so the hold can be tracked; dressed as a chunky glossy pill)
 	local hold = Instance.new("TextButton")
 	hold.Text = ""
 	hold.AutoButtonColor = false
-	hold.BackgroundColor3 = Color3.fromRGB(16, 74, 100)
+	hold.BackgroundColor3 = Color3.fromRGB(30, 100, 140)
 	hold.ClipsDescendants = true
-	hold.Position = UDim2.new(0, 200, 1, -70)
-	hold.Size = UDim2.new(1, -216, 0, 54)
+	hold.Position = UDim2.new(0, 200, 1, -72)
+	hold.Size = UDim2.new(1, -216, 0, 58)
 	hold.ZIndex = 21
 	hold.Parent = f
-	corner(hold, 10)
+	corner(hold, 18)
 	local holdStroke = Instance.new("UIStroke")
-	holdStroke.Color = CYAN
-	holdStroke.Thickness = 2.5
+	holdStroke.Color = UIKit.INK
+	holdStroke.Thickness = 3
 	holdStroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
 	holdStroke.Parent = hold
+	local holdGrad = Instance.new("UIGradient")
+	holdGrad.Rotation = 90
+	holdGrad.Color = ColorSequence.new(Color3.new(1, 1, 1), Color3.fromRGB(170, 185, 200))
+	holdGrad.Parent = hold
 	local fill = Instance.new("Frame")
 	fill.BackgroundColor3 = CYAN
 	fill.BorderSizePixel = 0
 	fill.Size = UDim2.fromScale(0, 1)
 	fill.ZIndex = 22
 	fill.Parent = hold
-	local label = UIKit.Label({ Text = "HOLD TO REBIRTH", FontFace = Theme.Display, TextSize = 22, TextColor3 = Color3.new(1, 1, 1), TextStrokeColor3 = INK, TextStrokeTransparency = 0, TextXAlignment = Enum.TextXAlignment.Center, Size = UDim2.fromScale(1, 1), ZIndex = 23, Parent = hold })
+	corner(fill, 18)
+	local fillGrad = Instance.new("UIGradient")
+	fillGrad.Rotation = 90
+	fillGrad.Color = ColorSequence.new(Color3.new(1, 1, 1), Color3.fromRGB(180, 200, 215))
+	fillGrad.Parent = fill
+	local label = UIKit.Label({ Text = "HOLD TO REBIRTH", FontFace = Theme.Title, TextSize = 26, TextColor3 = Color3.new(1, 1, 1), TextStrokeColor3 = UIKit.INK, TextStrokeTransparency = 0, TextXAlignment = Enum.TextXAlignment.Center, Size = UDim2.fromScale(1, 1), ZIndex = 23, Parent = hold })
 
 	local holding, done, progress = false, false, 0
 	local holdInput: InputObject? = nil
@@ -479,82 +492,67 @@ local function renderStatus()
 	end
 	stopPulse()
 	status:ClearAllChildren()
-	corner(status, 12)
-	local edge = Instance.new("UIStroke")
-	edge.Color = CYAN
-	edge.Thickness = 2
-	edge.Transparency = 0.25
-	edge.Parent = status
 	local lv, n, t = level(), count(), tokens()
 	local title = Rebirth.Title(n)
 	local y = 12
 	local function text(s: string, size: number, color: Color3?, font: Font?, h: number?)
 		local height = h or (size + 4)
-		UIKit.Label({ Text = s, TextSize = size, FontFace = font or Theme.Mono, TextColor3 = color or Theme.Text, TextWrapped = true, TextYAlignment = Enum.TextYAlignment.Top, Position = UDim2.fromOffset(14, y), Size = UDim2.new(1, -28, 0, height), Parent = status })
+		UIKit.Label({ Text = s, TextSize = size, FontFace = font or Theme.Mono, TextColor3 = color or Color3.new(1, 1, 1), TextStrokeColor3 = UIKit.INK, TextStrokeTransparency = if size >= 15 then 0 else 1, TextWrapped = true, TextYAlignment = Enum.TextYAlignment.Top, Position = UDim2.fromOffset(18, y), Size = UDim2.new(1, -36, 0, height), Parent = status })
 		y += height + 6
 	end
-	text(if n > 0 then `★ REBIRTH {n}` else "NO REBIRTHS YET", 24, if title then title.Color else Theme.TextDim, Theme.Display, 30)
+	y += 4
+	text(if n > 0 then `★ REBIRTH {n}` else "NO REBIRTHS YET", 26, if title then title.Color else SOFT, Theme.Title, 32)
 	if title then
-		text(`{title.Name} RANK  ·  a star over your name`, 11, title.Color)
+		text(`{title.Name} RANK  ·  a star over your name`, 12, title.Color)
 	end
-	text(`REBIRTH TOKENS: {t}`, 17, GOLD, Theme.Display, 22)
+	text(`REBIRTH TOKENS: {t}`, 20, GOLD, Theme.Title, 24)
 	if n > 0 then
 		text(`+{pct(Rebirth.Bonus(n))} XP AND CREDITS FOR GOOD`, 12, GREEN)
 	else
 		text(`YOUR 1ST REBIRTH: +{pct(Rebirth.Bonus(1))} XP AND CREDITS FOR GOOD`, 12, GREEN, nil, 32)
 	end
-	text(`Rebirth gear power: {pct(Rebirth.PowerAt(lv))} at your level (full at Level {Rebirth.FullPowerLevel}).`, 11, Theme.TextDim, Theme.MonoRegular, 28)
+	text(`Rebirth gear power: {pct(Rebirth.PowerAt(lv))} at your level (full at Level {Rebirth.FullPowerLevel}).`, 12, SOFT, Theme.MonoRegular, 30)
 
 	-- Explorer Level bar up to the rebirth level
-	text(`EXPLORER LEVEL {lv} / {Rebirth.MinLevel}`, 13, Theme.Text)
+	text(`EXPLORER LEVEL {lv} / {Rebirth.MinLevel}`, 14, Color3.new(1, 1, 1), Theme.Display)
 	local bar = Instance.new("Frame")
-	bar.BackgroundColor3 = Color3.fromRGB(12, 14, 26)
+	bar.BackgroundColor3 = Color3.fromRGB(22, 26, 44)
 	bar.BorderSizePixel = 0
-	bar.Position = UDim2.fromOffset(14, y - 2)
-	bar.Size = UDim2.new(1, -28, 0, 12)
+	bar.Position = UDim2.fromOffset(18, y - 2)
+	bar.Size = UDim2.new(1, -36, 0, 15)
 	bar.Parent = status
-	corner(bar, 6)
+	corner(bar, 8)
+	UIKit.Stroke(bar, UIKit.INK, 2, 0)
 	local fill = Instance.new("Frame")
 	fill.BackgroundColor3 = if lv >= Rebirth.MinLevel then CYAN else GOLD
 	fill.BorderSizePixel = 0
 	fill.Size = UDim2.fromScale(math.clamp(lv / Rebirth.MinLevel, 0.03, 1), 1)
 	fill.Parent = bar
-	corner(fill, 6)
-	y += 18
+	corner(fill, 8)
+	local fillGrad = Instance.new("UIGradient")
+	fillGrad.Rotation = 90
+	fillGrad.Color = ColorSequence.new(Color3.new(1, 1, 1), Color3.fromRGB(190, 180, 170))
+	fillGrad.Parent = fill
+	y += 22
 
-	text("Rebirth sends you back to Level 1 with Rebirth Tokens and a bonus that never goes away. Tokens buy the gear on the right.", 11, Theme.TextDim, Theme.MonoRegular, 56)
+	text("Rebirth sends you back to Level 1 with Rebirth Tokens and a bonus that never goes away. Tokens buy the gear on the right.", 12, SOFT, Theme.MonoRegular, 60)
 
+	-- v141: a big glossy button with a shine sweep (only while it's on screen)
 	local ready = lv >= Rebirth.MinLevel
-	local button = Instance.new("TextButton")
-	button.Name = "RebirthButton"
-	button.Text = if ready then "REBIRTH!" else `REACH LEVEL {Rebirth.MinLevel}`
-	button.FontFace = Theme.Display
-	button.TextSize = if ready then 26 else 18
-	button.TextColor3 = if ready then INK else Theme.TextDim
-	button.BackgroundColor3 = if ready then CYAN else Color3.fromRGB(52, 56, 70)
-	button.AutoButtonColor = ready
-	button.AnchorPoint = Vector2.new(0, 1)
-	button.Position = UDim2.new(0, 14, 1, -14)
-	button.Size = UDim2.new(1, -28, 0, 58)
-	button.Parent = status
-	corner(button, 12)
+	local button = Cartoon.GlossButton({
+		Parent = status,
+		Name = "RebirthButton",
+		Text = if ready then "REBIRTH!" else `REACH LEVEL {Rebirth.MinLevel}`,
+		Color = if ready then CYAN else Color3.fromRGB(110, 118, 140),
+		AnchorPoint = Vector2.new(0, 1),
+		Position = UDim2.new(0, 14, 1, -14),
+		Size = UDim2.new(1, -28, 0, 64),
+		TextSize = if ready then 32 else 19,
+		Font = Theme.Title,
+	})
 	if ready then
-		local glow = Instance.new("UIStroke")
-		glow.Color = Color3.new(1, 1, 1)
-		glow.Thickness = 3
-		glow.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
-		glow.Parent = button
-		local grad = Instance.new("UIGradient")
-		grad.Color = ColorSequence.new(Color3.new(1, 1, 1), Color3.fromRGB(170, 200, 220))
-		grad.Rotation = 90
-		grad.Parent = button
+		Cartoon.Shine(button, 2.5, 14)
 		button.Activated:Connect(openConfirm)
-		-- a soft pulse while the app is on screen (stopped when it closes)
-		if showing() then
-			local p = TweenService:Create(glow, TweenInfo.new(0.8, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut, -1, true), { Transparency = 0.7 })
-			p:Play()
-			pulse = p
-		end
 	end
 end
 
@@ -628,16 +626,15 @@ end
 
 function RebirthApp.Build(container: Frame)
 	root = container
-	status = Instance.new("Frame")
-	status.Name = "Status"
-	status.BackgroundColor3 = DARK
-	status.BackgroundTransparency = 0.08
-	status.BorderSizePixel = 0
-	status.Position = UDim2.fromOffset(12, 12)
-	status.Size = UDim2.new(0.36, -18, 1, -24)
-	status.Parent = container
-	UIKit.Label({ Text = "REBIRTH SHOP", FontFace = Theme.Display, TextSize = 18, TextColor3 = CYAN, Position = UDim2.new(0.36, 8, 0, 10), Size = UDim2.new(0.64, -20, 0, 22), Parent = container })
-	UIKit.Label({ Text = "Only from rebirthing. It all grows stronger as you level up.", TextSize = 11, TextColor3 = Theme.TextDim, Position = UDim2.new(0.36, 8, 0, 32), Size = UDim2.new(0.64, -20, 0, 14), Parent = container })
+	-- v141: your rebirth status on a glossy deep-blue "time machine" card
+	status = Cartoon.Card(container, Color3.fromRGB(50, 84, 136), {
+		Name = "Status",
+		Position = UDim2.fromOffset(12, 12),
+		Size = UDim2.new(0.36, -18, 1, -24),
+		SliceScale = 0.4,
+	}) :: any
+	Cartoon.TitleText(container, "REBIRTH SHOP", 24, { TextColor3 = CYAN:Lerp(Color3.new(1, 1, 1), 0.25), Position = UDim2.new(0.36, 8, 0, 6), Size = UDim2.new(0.64, -20, 0, 28) })
+	Cartoon.BodyText(container, "Only from rebirthing. It all grows stronger as you level up.", 12, { TextColor3 = Color3.fromRGB(230, 210, 190), TextWrapped = false, Position = UDim2.new(0.36, 8, 0, 33), Size = UDim2.new(0.64, -20, 0, 15) })
 	grid = ShopKit.Grid(container, Vector2.new(138, 128))
 	grid.Position = UDim2.new(0.36, 0, 0, 52)
 	grid.Size = UDim2.new(0.64, -8, 1, -58)

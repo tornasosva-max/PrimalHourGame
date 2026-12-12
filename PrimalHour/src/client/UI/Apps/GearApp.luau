@@ -171,8 +171,8 @@ refreshStrip = function()
 		s.Name.TextColor3 = if info then (Items.RarityColors[info.Def.Rarity] or Theme.Text):Lerp(Color3.new(1, 1, 1), 0.3) else Theme.TextDim
 		s.Remove.Visible = info ~= nil
 		local picked = replaceSlot == i
-		s.Stroke.Color = if picked then Color3.fromRGB(255, 210, 60) else Color3.fromRGB(90, 95, 85)
-		s.Stroke.Thickness = if picked then 3 else 1.5
+		s.Stroke.Color = if picked then Color3.fromRGB(255, 210, 60) else UIKit.INK
+		s.Stroke.Thickness = if picked then 3.5 else 2.5
 	end
 	if hint then
 		hint.Text = if replaceSlot then `Now press SWAP on a gun above to put it in slot {replaceSlot}.`
@@ -181,7 +181,7 @@ refreshStrip = function()
 end
 
 function GearApp.Build(container: Frame)
-	UIKit.Label({ Text = "GEAR", FontFace = Theme.Display, TextSize = 20, TextColor3 = Theme.Accent, Position = UDim2.fromOffset(14, 8), Size = UDim2.new(0.5, 0, 0, 24), Parent = container })
+	UIKit.Label({ Text = "GEAR", FontFace = Theme.Title, TextSize = 24, TextColor3 = Color3.fromRGB(255, 214, 110), TextStrokeColor3 = UIKit.INK, TextStrokeTransparency = 0, Position = UDim2.fromOffset(14, 6), Size = UDim2.new(0.5, 0, 0, 24), Parent = container })
 
 	local Cartoon = require(UI.Cartoon)
 	local _, selectTab = Cartoon.TabRow(container, {
@@ -196,21 +196,23 @@ function GearApp.Build(container: Frame)
 
 	grid = ShopKit.Grid(container, Vector2.new(160, 150))
 	grid.Position = UDim2.fromOffset(10, 90)
-	grid.Size = UDim2.new(1, -20, 1, -200)
+	grid.Size = UDim2.new(1, -20, 1, -212)
 
 	-- the gun bar, as pictures
-	local strip = Instance.new("Frame")
-	strip.BackgroundTransparency = 1
-	strip.AnchorPoint = Vector2.new(0, 1)
-	strip.Position = UDim2.new(0, 14, 1, -8)
-	strip.Size = UDim2.new(1, -28, 0, 100)
-	strip.Parent = container
-	UIKit.Label({ Text = "YOUR GUN BAR", FontFace = Theme.Display, TextSize = 14, TextColor3 = Color3.fromRGB(130, 220, 120), Position = UDim2.fromOffset(0, 0), Size = UDim2.fromOffset(160, 18), Parent = strip })
-	hint = UIKit.Label({ Text = "", TextSize = 12, TextColor3 = Theme.TextDim, Position = UDim2.fromOffset(150, 0), Size = UDim2.new(1, -150, 0, 18), TextTruncate = Enum.TextTruncate.AtEnd, Parent = strip })
+	-- v141: the gun bar sits on a glossy clay card
+	local strip = Cartoon.Card(container, Color3.fromRGB(86, 67, 57), {
+		Name = "GunBar",
+		AnchorPoint = Vector2.new(0, 1),
+		Position = UDim2.new(0, 10, 1, -10),
+		Size = UDim2.new(1, -20, 0, 110),
+		SliceScale = 0.3,
+	})
+	Cartoon.TitleText(strip, "YOUR GUN BAR", 17, { TextColor3 = Color3.fromRGB(160, 235, 120), Position = UDim2.fromOffset(14, 6), Size = UDim2.fromOffset(170, 22) })
+	hint = Cartoon.BodyText(strip, "", 12, { TextColor3 = Color3.fromRGB(230, 210, 190), TextWrapped = false, Position = UDim2.fromOffset(180, 8), Size = UDim2.new(1, -194, 0, 18), TextTruncate = Enum.TextTruncate.AtEnd })
 	local row = Instance.new("Frame")
 	row.BackgroundTransparency = 1
-	row.Position = UDim2.fromOffset(0, 22)
-	row.Size = UDim2.new(1, 0, 0, 76)
+	row.Position = UDim2.fromOffset(12, 30)
+	row.Size = UDim2.new(1, -24, 0, 72)
 	row.Parent = strip
 	local rl = Instance.new("UIListLayout")
 	rl.FillDirection = Enum.FillDirection.Horizontal
@@ -220,34 +222,41 @@ function GearApp.Build(container: Frame)
 		local b = Instance.new("TextButton")
 		b.Text = ""
 		b.AutoButtonColor = false
-		b.BackgroundColor3 = Color3.fromRGB(34, 38, 32)
-		b.Size = UDim2.fromOffset(118, 76)
+		b.BackgroundColor3 = Color3.fromRGB(52, 40, 35)
+		b.Size = UDim2.fromOffset(118, 72)
 		b.LayoutOrder = i
 		b.Parent = row
-		UIKit.Corner(b, 8)
-		local stroke = UIKit.Stroke(b, Color3.fromRGB(90, 95, 85), 1.5, 0)
+		UIKit.Corner(b, 10)
+		local stroke = UIKit.Stroke(b, UIKit.INK, 2.5, 0)
+		local slotGrad = Instance.new("UIGradient")
+		slotGrad.Rotation = 90
+		slotGrad.Color = ColorSequence.new(Color3.fromRGB(255, 255, 255), Color3.fromRGB(150, 140, 135))
+		slotGrad.Parent = b
+		Cartoon.Bouncy(b, 1.05, 0.95)
 		local art = Instance.new("Frame")
 		art.BackgroundTransparency = 1
 		art.Position = UDim2.fromOffset(4, 4)
 		art.Size = UDim2.new(1, -8, 1, -24)
 		art.Parent = b
-		local key = UIKit.Label({ Text = tostring(i), FontFace = Theme.Display, TextSize = 14, TextColor3 = Color3.fromRGB(24, 22, 16), TextXAlignment = Enum.TextXAlignment.Center,
-			BackgroundTransparency = 0, BackgroundColor3 = Color3.fromRGB(130, 220, 120), Position = UDim2.fromOffset(4, 4), Size = UDim2.fromOffset(20, 20), ZIndex = 4, Parent = b })
-		UIKit.Corner(key, 10)
-		local name = UIKit.Label({ Text = "", TextSize = 11, FontFace = Theme.Mono, TextXAlignment = Enum.TextXAlignment.Center, TextTruncate = Enum.TextTruncate.AtEnd,
-			AnchorPoint = Vector2.new(0, 1), Position = UDim2.new(0, 4, 1, -3), Size = UDim2.new(1, -8, 0, 16), Parent = b })
+		local key = Cartoon.Text(b, tostring(i), 14, { TextXAlignment = Enum.TextXAlignment.Center,
+			BackgroundTransparency = 0, BackgroundColor3 = Cartoon.GREEN, Position = UDim2.fromOffset(5, 5), Size = UDim2.fromOffset(22, 22), ZIndex = 4 })
+		UIKit.Corner(key, 11)
+		UIKit.Stroke(key, UIKit.INK, 2, 0)
+		local name = Cartoon.Text(b, "", 11, { TextXAlignment = Enum.TextXAlignment.Center, TextTruncate = Enum.TextTruncate.AtEnd,
+			AnchorPoint = Vector2.new(0, 1), Position = UDim2.new(0, 4, 1, -3), Size = UDim2.new(1, -8, 0, 16), ZIndex = 4 })
 		local remove = Instance.new("TextButton")
-		remove.Text = "X"
-		remove.FontFace = Theme.Display
-		remove.TextSize = 13
-		remove.TextColor3 = Color3.new(1, 1, 1)
-		remove.BackgroundColor3 = Color3.fromRGB(190, 70, 60)
+		remove.Text = ""
+		remove.AutoButtonColor = false
+		remove.BackgroundColor3 = Cartoon.RED
 		remove.AnchorPoint = Vector2.new(1, 0)
 		remove.Position = UDim2.new(1, -4, 0, 4)
-		remove.Size = UDim2.fromOffset(22, 22)
+		remove.Size = UDim2.fromOffset(24, 24)
 		remove.ZIndex = 5
 		remove.Parent = b
-		UIKit.Corner(remove, 11)
+		UIKit.Corner(remove, 12)
+		UIKit.Stroke(remove, UIKit.INK, 2, 0)
+		Cartoon.Icon(remove, "Close", 14, { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), ZIndex = 6 })
+		Cartoon.Bouncy(remove, 1.15, 0.9)
 		local s = { Art = art, Name = name, Remove = remove, Stroke = stroke, Id = nil, Preview = nil }
 		slotFrames[i] = s
 		remove.Activated:Connect(function()

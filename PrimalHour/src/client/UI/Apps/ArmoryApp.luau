@@ -13,7 +13,12 @@ local Controllers = UI.Parent.Controllers
 local ClientData = require(Controllers.ClientData)
 local UIKit = require(UI.UIKit)
 local ShopKit = require(UI.ShopKit)
+local Cartoon = require(UI.Cartoon)
 local Theme = UIKit.Theme
+local CLAY = Color3.fromRGB(86, 67, 57)
+local GOLD_TEXT = Color3.fromRGB(255, 214, 110)
+local DIM = Color3.fromRGB(215, 195, 175)
+local STAT_NAMES = { Damage = "Damage", FireRate = "Fire rate", Magazine = "Magazine", Reload = "Reload", Range = "Range", Sedation = "Sedation", Pellets = "Pellets" }
 
 local ArmoryApp = {}
 
@@ -61,13 +66,28 @@ local function showDetail(id: string)
 	local order = 0
 	local function line(text: string, color: Color3?, size: number?, font: Font?)
 		order += 1
-		UIKit.Label({ Text = text, TextSize = size or 13, FontFace = font or Theme.MonoRegular, TextColor3 = color or Theme.Text, TextWrapped = true, LayoutOrder = order, Size = UDim2.new(1, 0, 0, (size or 13) + 2), AutomaticSize = Enum.AutomaticSize.Y, Parent = detail })
+		local s = size or 14
+		UIKit.Label({ Text = text, TextSize = s, FontFace = font or Theme.MonoRegular, TextColor3 = color or Cartoon.CREAM, TextStrokeColor3 = UIKit.INK, TextStrokeTransparency = if s >= 15 then 0 else 1, TextWrapped = true, LayoutOrder = order, Size = UDim2.new(1, -4, 0, s + 2), AutomaticSize = Enum.AutomaticSize.Y, Parent = detail })
 	end
-	line(string.upper(def.Name), Theme.Accent, 20, Theme.Display)
-	line(`{def.Category} · {def.Mode} · {def.Rarity}`, Theme.TextDim)
+	-- v141: each stat is a little dark bar with the number in gold
+	local function stat(name: string, value: string)
+		order += 1
+		local row = Instance.new("Frame")
+		row.Name = name
+		row.BackgroundColor3 = Color3.fromRGB(58, 45, 40)
+		row.Size = UDim2.new(1, -6, 0, 24)
+		row.LayoutOrder = order
+		row.Parent = detail
+		UIKit.Corner(row, 8)
+		UIKit.Stroke(row, UIKit.INK, 2, 0)
+		Cartoon.Text(row, string.upper(name), 12, { Position = UDim2.fromOffset(10, 0), Size = UDim2.new(0.6, -10, 1, 0) })
+		Cartoon.Text(row, value, 13, { TextColor3 = GOLD_TEXT, TextXAlignment = Enum.TextXAlignment.Right, Position = UDim2.new(0.6, 0, 0, 0), Size = UDim2.new(0.4, -10, 1, 0) })
+	end
+	line(string.upper(def.Name), GOLD_TEXT, 22, Theme.Title)
+	line(`{def.Category} · {def.Mode} · {def.Rarity}`, DIM, 13, Theme.Display)
 	line(def.Role)
 	if owned then
-		line(`TIER {Weapons.Upgrades.Tiers[tier]}  {string.rep("★", tier)}{string.rep("☆", 5 - tier)}`, Theme.Accent, 14, Theme.Mono)
+		line(`TIER {Weapons.Upgrades.Tiers[tier]}  {string.rep("★", tier)}{string.rep("☆", 5 - tier)}`, GOLD_TEXT, 16, Theme.Title)
 	end
 	local keys = { "Damage", "FireRate", "Magazine", "Reload", "Range", "Sedation", "Pellets" }
 	-- (rebirth weapons: the damage they do at your level right now)
@@ -75,10 +95,10 @@ local function showDetail(id: string)
 	for _, k in keys do
 		if stats[k] then
 			local v = if k == "Damage" then stats[k] * scale else stats[k]
-			line(`{k}: {math.floor(v * 10 + 0.5) / 10}`, Theme.Text)
+			stat(STAT_NAMES[k] or k, tostring(math.floor(v * 10 + 0.5) / 10))
 		end
 	end
-	line("TIER V: " .. def.TierV, if stats.TierV then Color3.fromRGB(110, 220, 140) else Theme.TextDim)
+	line("TIER V: " .. def.TierV, if stats.TierV then Color3.fromRGB(130, 235, 150) else DIM)
 	if def.BossDrop then
 		local chance = require(Shared.Config.Loot).Boss.WeaponChance * 100
 		line(`BOSS DROP: {chance}% from {def.BossDrop}`, Color3.fromRGB(255, 90, 100), 13, Theme.Mono)
@@ -87,7 +107,7 @@ local function showDetail(id: string)
 		line(`FISHING ONLY: {def.FishDrop}. Better rods = better odds.`, Color3.fromRGB(90, 200, 255), 13, Theme.Mono)
 	end
 	if def.MineDrop then
-		line("MINING ONLY: {def.MineDrop}. Or forge it at the Pickaxe Stand.", Color3.fromRGB(200, 140, 255), 13, Theme.Mono)
+		line(`MINING ONLY: {def.MineDrop}. Or forge it at the Pickaxe Stand.`, Color3.fromRGB(200, 140, 255), 13, Theme.Mono)
 	end
 	if def.Rebirth then
 		-- v139: rebirth weapons grow with your Explorer Level
@@ -100,7 +120,7 @@ local function showDetail(id: string)
 		line(if have then "BLUEPRINT: unlocked" else `BLUEPRINT: find the Field Log "{blueprintLog(id) or "?"}"`, if have then Color3.fromRGB(110, 220, 140) else Color3.fromRGB(120, 200, 255))
 	end
 	if owned and tier < 5 then
-		line(`NEXT TIER: {Weapons.Upgrades.AmberCost[tier + 1]} AMB + {fmt(Weapons.Upgrades.CreditCost[tier + 1])} CR`, Theme.Accent)
+		line(`NEXT TIER: {Weapons.Upgrades.AmberCost[tier + 1]} AMB + {fmt(Weapons.Upgrades.CreditCost[tier + 1])} CR`, GOLD_TEXT, 13, Theme.Display)
 	end
 end
 
@@ -187,10 +207,9 @@ local function render()
 end
 
 function ArmoryApp.Build(container: Frame)
-	UIKit.Label({ Text = "ARMORY", FontFace = Theme.Display, TextSize = 20, TextColor3 = Theme.Accent, Position = UDim2.fromOffset(14, 8), Size = UDim2.new(0.5, 0, 0, 24), Parent = container })
-	UIKit.Label({ Text = "Buy at an outpost terminal. Upgrades cost Amber.", TextSize = 12, TextColor3 = Theme.TextDim, TextXAlignment = Enum.TextXAlignment.Right, Position = UDim2.new(0.4, 0, 0, 12), Size = UDim2.new(0.6, -14, 0, 18), Parent = container })
+	UIKit.Label({ Text = "ARMORY", FontFace = Theme.Title, TextSize = 24, TextColor3 = Color3.fromRGB(255, 214, 110), TextStrokeColor3 = UIKit.INK, TextStrokeTransparency = 0, Position = UDim2.fromOffset(14, 6), Size = UDim2.new(0.5, 0, 0, 24), Parent = container })
+	Cartoon.BodyText(container, "Buy at an outpost terminal. Upgrades cost Amber.", 13, { TextColor3 = Color3.fromRGB(230, 210, 190), TextWrapped = false, TextXAlignment = Enum.TextXAlignment.Right, Position = UDim2.new(0.4, 0, 0, 12), Size = UDim2.new(0.6, -14, 0, 18) })
 	-- v94: big picture tabs so it's obvious what each group is
-	local Cartoon = require(UI.Cartoon)
 	local _, selectTab = Cartoon.TabRow(container, {
 		{ "All", "ALL", "All" },
 		{ "Guns", "GUNS", "Guns" },
@@ -206,11 +225,18 @@ function ArmoryApp.Build(container: Frame)
 	grid = ShopKit.Grid(container, Vector2.new(170, 150))
 	grid.Position = UDim2.fromOffset(10, 90)
 	grid.Size = UDim2.new(0.66, -10, 1, -100)
-	detail = Instance.new("Frame")
+	-- v141: the weapon's details on a glossy clay card (scrolls when the list is long)
+	local detailCard = Cartoon.Card(container, CLAY, { Name = "DetailCard", Position = UDim2.new(0.66, 4, 0, 90), Size = UDim2.new(0.34, -16, 1, -100), SliceScale = 0.35 })
+	detail = Instance.new("ScrollingFrame")
 	detail.BackgroundTransparency = 1
-	detail.Position = UDim2.new(0.66, 10, 0, 90)
-	detail.Size = UDim2.new(0.34, -24, 1, -100)
-	detail.Parent = container
+	detail.BorderSizePixel = 0
+	detail.ScrollBarThickness = 4
+	detail.ScrollBarImageColor3 = Color3.fromRGB(255, 205, 80)
+	detail.AutomaticCanvasSize = Enum.AutomaticSize.Y
+	detail.CanvasSize = UDim2.new()
+	detail.Position = UDim2.fromOffset(12, 12)
+	detail.Size = UDim2.new(1, -20, 1, -24)
+	detail.Parent = detailCard
 	selectTab(filter)
 	ClientData.Changed:Connect(function(key)
 		if key == "Weapons" or key == "Blueprints" then

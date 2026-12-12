@@ -127,7 +127,7 @@ end
 
 local function renderStrip()
 	for _, c in strip:GetChildren() do
-		if c:IsA("Frame") then
+		if c:IsA("GuiObject") then
 			c:Destroy()
 		end
 	end
@@ -135,19 +135,18 @@ local function renderStrip()
 	for i, mid in STRIP do
 		local def = Loot.Materials[mid]
 		local n = have[mid] or 0
-		local chip = Instance.new("Frame")
-		chip.Name = mid
-		chip.LayoutOrder = i
-		chip.BackgroundColor3 = Color3.fromRGB(38, 34, 28)
-		chip.BackgroundTransparency = if n > 0 then 0.05 else 0.4
-		chip.Size = UDim2.fromOffset(128, 40)
-		chip.Parent = strip
-		UIKit.Corner(chip, 10)
-		UIKit.Stroke(chip, Cartoon.INK, 2, 0)
+		-- v141: glossy clay chips (faded when you have none)
+		local chip = Cartoon.Card(strip, Color3.fromRGB(86, 67, 57), {
+			Name = mid,
+			LayoutOrder = i,
+			Size = UDim2.fromOffset(128, 42),
+			SliceScale = 0.2,
+			ImageTransparency = if n > 0 then 0 else 0.35,
+		})
 		local icon = materialIcon(chip, mid, 32)
-		icon.Position = UDim2.fromOffset(4, 4)
-		UIKit.Label({ Text = "x" .. n, FontFace = Theme.Display, TextSize = 17, TextColor3 = if n > 0 then Color3.new(1, 1, 1) else Theme.TextDim, TextStrokeColor3 = Cartoon.INK, TextStrokeTransparency = 0, Position = UDim2.fromOffset(40, 2), Size = UDim2.new(1, -44, 0, 20), Parent = chip })
-		UIKit.Label({ Text = def.Name, FontFace = Theme.MonoRegular, TextSize = 10, TextColor3 = Theme.TextDim, TextTruncate = Enum.TextTruncate.AtEnd, Position = UDim2.fromOffset(40, 22), Size = UDim2.new(1, -44, 0, 14), Parent = chip })
+		icon.Position = UDim2.fromOffset(5, 5)
+		Cartoon.Text(chip, "x" .. n, 17, { TextColor3 = if n > 0 then Color3.new(1, 1, 1) else Color3.fromRGB(190, 175, 160), Position = UDim2.fromOffset(42, 3), Size = UDim2.new(1, -46, 0, 20) })
+		Cartoon.BodyText(chip, def.Name, 10, { TextColor3 = Color3.fromRGB(225, 205, 185), TextWrapped = false, TextTruncate = Enum.TextTruncate.AtEnd, Position = UDim2.fromOffset(42, 23), Size = UDim2.new(1, -46, 0, 14) })
 	end
 end
 
@@ -162,23 +161,30 @@ local function renderDetail()
 	local order = 0
 	local function line(text: string, color: Color3?, size: number?, font: Font?)
 		order += 1
-		return UIKit.Label({ Text = text, TextSize = size or 13, FontFace = font or Theme.MonoRegular, TextColor3 = color or Theme.Text, TextWrapped = true, LayoutOrder = order, Size = UDim2.new(1, 0, 0, (size or 13) + 3), AutomaticSize = Enum.AutomaticSize.Y, Parent = detail })
+		local s = size or 13
+		return UIKit.Label({ Text = text, TextSize = s, FontFace = font or Theme.MonoRegular, TextColor3 = color or Cartoon.CREAM, TextStrokeColor3 = Cartoon.INK, TextStrokeTransparency = if s >= 15 then 0 else 1, TextWrapped = true, LayoutOrder = order, Size = UDim2.new(1, -4, 0, s + 3), AutomaticSize = Enum.AutomaticSize.Y, Parent = detail })
 	end
 	local function costRow(mid: string, need: number)
 		order += 1
 		local have = if mid == "Credits" then credits() else (mats()[mid] or 0)
 		local ok = have >= need
+		-- v141: each cost is a little dark bar, green when you have enough
 		local row = Instance.new("Frame")
-		row.BackgroundTransparency = 1
+		row.BackgroundColor3 = if ok then Color3.fromRGB(46, 70, 40) else Color3.fromRGB(58, 45, 40)
 		row.LayoutOrder = order
-		row.Size = UDim2.new(1, 0, 0, 30)
+		row.Size = UDim2.new(1, -6, 0, 32)
 		row.Parent = detail
+		UIKit.Corner(row, 9)
+		UIKit.Stroke(row, Cartoon.INK, 2, 0)
 		if mid ~= "Credits" then
-			materialIcon(row, mid, 28)
+			local ic = materialIcon(row, mid, 26)
+			ic.Position = UDim2.fromOffset(4, 3)
+		else
+			Cartoon.Icon(row, "Coin", 24, { Position = UDim2.fromOffset(5, 4) })
 		end
 		local name = if mid == "Credits" then "Credits" else Loot.Materials[mid].Name
-		UIKit.Label({ Text = `{name}`, FontFace = Theme.Mono, TextSize = 13, TextColor3 = Theme.Text, Position = UDim2.fromOffset(34, 0), Size = UDim2.new(1, -110, 1, 0), Parent = row })
-		UIKit.Label({ Text = `{if ok then "✓" else "X"} {have}/{need}`, FontFace = Theme.Display, TextSize = 15, TextColor3 = if ok then GOOD else BAD, TextXAlignment = Enum.TextXAlignment.Right, TextStrokeColor3 = Cartoon.INK, TextStrokeTransparency = 0.3, Position = UDim2.new(1, -76, 0, 0), Size = UDim2.fromOffset(72, 30), Parent = row })
+		Cartoon.Text(row, `{name}`, 13, { Position = UDim2.fromOffset(36, 0), Size = UDim2.new(1, -116, 1, 0), TextTruncate = Enum.TextTruncate.AtEnd })
+		Cartoon.Text(row, `{if ok then "✓" else "X"} {have}/{need}`, 15, { TextColor3 = if ok then GOOD else BAD, TextXAlignment = Enum.TextXAlignment.Right, Position = UDim2.new(1, -84, 0, 0), Size = UDim2.fromOffset(76, 32) })
 	end
 
 	local id = selected[tab]
@@ -188,12 +194,12 @@ local function renderDetail()
 		if not r or not item then
 			return
 		end
-		line(string.upper(item.Name), Items.RarityColors[item.Rarity or "Common"] or Theme.Accent, 19, Theme.Display)
+		line(string.upper(item.Name), (Items.RarityColors[item.Rarity or "Common"] or Theme.Accent):Lerp(Color3.new(1, 1, 1), 0.25), 21, Theme.Title)
 		line(`Makes {r.Gives or 1}  ·  you carry {(ClientData.Get("Consumables") or {})[id] or 0}/{item.MaxStack}`, GOOD, 13, Theme.Mono)
 		if item.Description then
 			line(item.Description, Theme.TextDim, 12)
 		end
-		line("YOU NEED", Theme.Accent, 13, Theme.Mono)
+		line("YOU NEED", Color3.fromRGB(255, 214, 110), 17, Theme.Title)
 		for _, mid in Loot.MaterialOrder do
 			if r.Cost[mid] then
 				costRow(mid, r.Cost[mid])
@@ -204,11 +210,11 @@ local function renderDetail()
 		if not def then
 			return
 		end
-		line(string.upper(def.Name), Items.RarityColors[def.Rarity or "Common"] or Theme.Accent, 19, Theme.Display)
+		line(string.upper(def.Name), (Items.RarityColors[def.Rarity or "Common"] or Theme.Accent):Lerp(Color3.new(1, 1, 1), 0.25), 21, Theme.Title)
 		local dr = if def.DR > 0 then `   -{math.floor(def.DR * 100 + 0.5)}% damage taken` else ""
 		line(`+{def.HP} MAX HP{dr}`, GOOD, 13, Theme.Mono)
 		line(def.Desc, Theme.TextDim, 12)
-		line("YOU NEED", Theme.Accent, 13, Theme.Mono)
+		line("YOU NEED", Color3.fromRGB(255, 214, 110), 17, Theme.Title)
 		for _, mid in Loot.MaterialOrder do
 			if def.Cost[mid] then
 				costRow(mid, def.Cost[mid])
@@ -325,7 +331,7 @@ local function renderAll()
 end
 
 function CraftingApp.Build(container: Frame)
-	UIKit.Label({ Text = "CRAFTING STATION", FontFace = Theme.Display, TextSize = 20, TextColor3 = Cartoon.Colors.Crafting:Lerp(Color3.new(1, 1, 1), 0.35), Position = UDim2.fromOffset(14, 8), Size = UDim2.new(0.45, 0, 0, 24), Parent = container })
+	Cartoon.TitleText(container, "CRAFTING STATION", 24, { TextColor3 = Cartoon.Colors.Crafting:Lerp(Color3.new(1, 1, 1), 0.45), Position = UDim2.fromOffset(14, 6), Size = UDim2.new(0.45, 0, 0, 28) })
 
 	statusPill = Instance.new("Frame")
 	statusPill.AnchorPoint = Vector2.new(1, 0)
@@ -363,22 +369,17 @@ function CraftingApp.Build(container: Frame)
 	grid.Position = UDim2.fromOffset(10, 136)
 	grid.Size = UDim2.new(0.64, -10, 1, -144)
 
-	local box = Instance.new("Frame")
-	box.BackgroundColor3 = Color3.fromRGB(24, 22, 34)
-	box.BackgroundTransparency = 0.15
-	box.Position = UDim2.new(0.64, 8, 0, 136)
-	box.Size = UDim2.new(0.36, -22, 1, -144)
-	box.Parent = container
-	UIKit.Corner(box, 10)
-	UIKit.Stroke(box, Cartoon.Colors.Crafting, 2, 0.2)
+	-- v141: the recipe sits on a glossy clay card
+	local box = Cartoon.Card(container, Color3.fromRGB(86, 67, 57), { Name = "RecipeCard", Position = UDim2.new(0.64, 4, 0, 136), Size = UDim2.new(0.36, -16, 1, -144), SliceScale = 0.35 })
 	detail = Instance.new("ScrollingFrame")
 	detail.BackgroundTransparency = 1
 	detail.BorderSizePixel = 0
-	detail.ScrollBarThickness = 3
+	detail.ScrollBarThickness = 4
+	detail.ScrollBarImageColor3 = Color3.fromRGB(255, 205, 80)
 	detail.AutomaticCanvasSize = Enum.AutomaticSize.Y
 	detail.CanvasSize = UDim2.new()
-	detail.Position = UDim2.fromOffset(10, 8)
-	detail.Size = UDim2.new(1, -16, 1, -14)
+	detail.Position = UDim2.fromOffset(12, 12)
+	detail.Size = UDim2.new(1, -20, 1, -24)
 	detail.Parent = box
 
 	atStation = nearStation()

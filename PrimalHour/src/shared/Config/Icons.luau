@@ -20,7 +20,16 @@ local Icons = {
 		Medallion = "rbxassetid://101748873017767", -- 128 round stone disc (icon backdrop), tinted
 		Claws = "rbxassetid://78974889968118", -- 128 three claw slashes
 		FernBig = "rbxassetid://85974171901255", -- 256 fern cluster with a bone
+		-- v141 cartoon panel kit (tools/paint_ui_v141.py): white/grey art, tint with ImageColor3
+		Card = "rbxassetid://85977653655454", -- 256 glossy plastic card, 9-slice (48,48,208,208)
+		Pill = "rbxassetid://88628316576065", -- 128x64 stadium bar, 9-slice (32,31,96,33)
+		Ribbon = "rbxassetid://105894090149616", -- 512x128 banner with tails, 9-slice (120,20,392,108)
+		Sticker = "rbxassetid://96653586502291", -- 256 starburst badge
+		Burst = "rbxassetid://103488649156290", -- 512 sunburst rays, fading out
+		Glow = "rbxassetid://121879433493269", -- 256 soft round glow
 	},
+	-- v141 second cartoon icon sheet (tools/paint_ui_v141.py), 8x4 grid of 128px icons
+	UISheet2 = "rbxassetid://71237841529008",
 }
 
 local UI_ORDER = { "Map", "Journal", "Armory", "Gear", "Garage", "Skills", "GeneLab", "Quests",
@@ -37,8 +46,25 @@ for alias, id in UI_ALIAS do
 	uiIndex[alias] = uiIndex[id]
 end
 
--- Points an ImageLabel at one cartoon UI icon (by name, e.g. "Armory", "Bone").
+-- v141 sheet 2: store, rewards and status icons
+local UI2_ORDER = { "Crown", "Gem", "Gift", "CoinStack", "Chest", "Lightning", "RedMoon", "Ticket",
+	"Sparkle", "TwoX", "Magnet", "Blueprint", "Paw", "Loadouts", "ThumbsUp", "Check",
+	"Close", "Clock", "Calendar", "Fire", "Skull", "Revive", "Bell", "Keyboard",
+	"Info", "Warning", "Hourglass", "Speaker", "DinoHead", "Target", "Rocket", "Trophy" }
+local ui2Index = {}
+for i, id in UI2_ORDER do
+	ui2Index[id] = i - 1
+end
+
+-- Points an ImageLabel at one cartoon UI icon (by name, e.g. "Armory", "Bone", "Crown").
 function Icons.UIImage(label: ImageLabel, name: string)
+	local i2 = if uiIndex[name] == nil then ui2Index[name] else nil
+	if i2 then
+		label.Image = Icons.UISheet2
+		label.ImageRectSize = Vector2.new(128, 128)
+		label.ImageRectOffset = Vector2.new((i2 % 8) * 128, math.floor(i2 / 8) * 128)
+		return
+	end
 	local i = uiIndex[name] or uiIndex.All
 	label.Image = Icons.UISheet
 	label.ImageRectSize = Vector2.new(128, 128)
@@ -46,7 +72,7 @@ function Icons.UIImage(label: ImageLabel, name: string)
 end
 
 function Icons.HasUI(name: string): boolean
-	return uiIndex[name] ~= nil
+	return uiIndex[name] ~= nil or ui2Index[name] ~= nil
 end
 
 -- Item pictures (v104, tools/paint_item_icons.py): one unique cartoon icon for everything you can
