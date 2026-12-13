@@ -94,10 +94,12 @@ function Lab.new(parent: Instance): Lab
 				end
 			end
 			if gap and y0 < gap[3] then
-				emit(x0, gap[1], y0, y1)
-				emit(gap[2], x1, y0, y1)
+				-- the ends tuck 0.05 into the door posts and the piece over the door starts just inside
+				-- the lintel, so no wall face lies exactly on a post or lintel face (no flicker)
+				emit(x0, gap[1] - 0.05, y0, y1)
+				emit(gap[2] + 0.05, x1, y0, y1)
 				if y1 > gap[3] then
-					emit(gap[1], gap[2], gap[3], y1)
+					emit(gap[1] - 0.05, gap[2] + 0.05, gap[3] + 0.05, y1)
 				end
 			else
 				emit(x0, x1, y0, y1)
@@ -146,8 +148,8 @@ function Lab.new(parent: Instance): Lab
 	end
 
 	-- Door (sliding halves hidden inside the wall when open) and the corridor behind it
-	B(V(-23.2, 0, -35.2), V(-22, 11.2, 0.6 - 34), { Name = "DoorPost", Color = DARK })
-	B(V(-14, 0, -35.2), V(-12.8, 11.2, 0.6 - 34), { Name = "DoorPost", Color = DARK })
+	B(V(-23.2, 0, -35.2), V(-22, 10, 0.6 - 34), { Name = "DoorPost", Color = DARK })
+	B(V(-14, 0, -35.2), V(-12.8, 10, 0.6 - 34), { Name = "DoorPost", Color = DARK })
 	B(V(-23.2, 10, -35.2), V(-12.8, 11.2, 0.6 - 34), { Name = "DoorLintel", Color = DARK })
 	B(V(-22, 10.35, -33.45), V(-14, 10.85, -33.35), { Name = "DoorStripe", Color = ORANGE, Material = NEON })
 	local sign = B(V(-21, 12, -33.9), V(-15, 14, -33.6), { Name = "DoorSign", Color = DARK })
@@ -172,11 +174,14 @@ function Lab.new(parent: Instance): Lab
 	B(V(-12.3, 0.6, -47.5), V(-12.1, 1, -35.5), { Name = "CorridorStrip", Color = CYAN, Material = NEON })
 	B(V(-20, 11.6, -45), V(-16, 12, -38), { Name = "CorridorLight", Color = LIGHT, Material = NEON })
 
-	-- Machine dais (two stepped octagon tiers) with hazard stripes along the front
+	-- Machine dais (two stepped octagon tiers) with hazard stripes along the front. Each tier is
+	-- a cross of boxes that only touch (overlapping boxes would share a flickering top face).
 	B(V(-13, 0, 9), V(13, 0.8, 27), { Name = "DaisLow", Color = METAL_D, Studs = true })
-	B(V(-9, 0, 5), V(9, 0.8, 31), { Name = "DaisLow", Color = METAL_D, Studs = true })
+	B(V(-9, 0, 5), V(9, 0.8, 9), { Name = "DaisLow", Color = METAL_D, Studs = true })
+	B(V(-9, 0, 27), V(9, 0.8, 31), { Name = "DaisLow", Color = METAL_D, Studs = true })
 	B(V(-10, 0.8, 11), V(10, 1.6, 25), { Name = "DaisHigh", Color = METAL, Studs = true })
-	B(V(-7, 0.8, 8), V(7, 1.6, 28), { Name = "DaisHigh", Color = METAL, Studs = true })
+	B(V(-7, 0.8, 8), V(7, 1.6, 11), { Name = "DaisHigh", Color = METAL, Studs = true })
+	B(V(-7, 0.8, 25), V(7, 1.6, 28), { Name = "DaisHigh", Color = METAL, Studs = true })
 	for i = 0, 11 do
 		local x0 = -9 + i * 1.5
 		B(V(x0, 0.8, 5.3), V(x0 + 1.5, 0.86, 6.6), { Name = "Hazard", Color = if i % 2 == 0 then HAZARD_Y else HAZARD_K })
@@ -242,8 +247,12 @@ function Lab.new(parent: Instance): Lab
 		B(V(-34, y - 0.5, 14), V(-26, y + 0.5, 22), { Name = "CoreBand", Color = DARK })
 	end
 	B(V(-32.5, 17, 15.5), V(-27.5, 18.5, 20.5), { Name = "CoreCap", Color = DARK, Studs = true })
+	local cables = 0
 	local function cable(a: Vector3, b: Vector3)
-		local pa, pb = F * a, F * b
+		-- each cable sits a hair higher than the last, so joined or crossing cables never share a top face
+		cables += 1
+		local lift = V(0, cables * 0.012, 0)
+		local pa, pb = F * (a + lift), F * (b + lift)
 		Kit.Beam(pa, pb, 0.7, 0.6, { Name = "Cable", Color = C(30, 32, 38), Parent = folder })
 		Kit.Beam(pa:Lerp(pb, 0.48), pa:Lerp(pb, 0.54), 1, 0.9, { Name = "Coupler", Color = ORANGE, Parent = folder })
 	end
@@ -292,7 +301,7 @@ function Lab.new(parent: Instance): Lab
 
 	-- Props: workbench, crates, whiteboard, logo
 	B(V(-35.8, 0, -22), V(-31, 3, -8), { Name = "Bench", Color = DARK })
-	B(V(-36, 3, -22.3), V(-30.6, 3.4, -7.7), { Name = "BenchTop", Color = METAL, Studs = true })
+	B(V(-35.6, 3, -22.3), V(-30.6, 3.4, -7.7), { Name = "BenchTop", Color = METAL, Studs = true })
 	for i = 0, 2 do
 		local z0 = -20 + i * 4
 		B(V(-34.4, 3.4, z0), V(-33.2, 4.8, z0 + 0.9), { Name = "Beaker", Color = CYAN, Material = NEON, Transparency = 0.35 })
@@ -306,7 +315,7 @@ function Lab.new(parent: Instance): Lab
 		B(V(x - 2.05, y + 1.6, z - 2.05), V(x + 2.05, y + 2.4, z + 2.05), { Name = "CrateBand", Color = if i == 2 then HAZARD_Y else ORANGE })
 	end
 	local board = B(V(35.6, 7, -24), V(35.9, 15, -10), { Name = "Whiteboard", Color = C(245, 246, 248) })
-	B(V(35.8, 6.6, -24.4), V(36, 15.4, -9.6), { Name = "WhiteboardFrame", Color = DARK })
+	B(V(35.75, 6.6, -24.4), V(36, 15.4, -9.6), { Name = "WhiteboardFrame", Color = DARK })
 	local wsg = Kit.Screen(board, Enum.NormalId.Left, 30)
 	Kit.Text(wsg, {
 		Text = "PROJECT PRIMAL HOUR\nT - 66,000,000 YRS\nDO NOT ENTER UNTIL STABLE!",

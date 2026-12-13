@@ -11,6 +11,7 @@ local Kit = require(script.Parent.Kit)
 local SWIRL = "rbxassetid://80370544387831"
 local RIM = "rbxassetid://137450631660961"
 local GLOW = "rbxassetid://121879433493269"
+local FACE_DEPTH = 0.3 -- swirl faces 0.15 either side of the plane, outside the 0.12-thick disc
 
 local Portal = {}
 Portal.__index = Portal
@@ -79,11 +80,12 @@ function Portal.new(cf: CFrame, radius: number, parent: Instance?): Portal
 		Parent = folder,
 	})
 
-	-- the face carries the swirl images on both sides (the canvas stretches with the part)
+	-- the face carries the swirl images on both sides (the canvas stretches with the part). It is
+	-- thicker than the disc so the swirls always draw just in front of it (no flicker between them).
 	self.Face = Kit.Part({
 		Name = "Face",
 		Transparency = 1,
-		Size = Vector3.new(1, 1, 0.05),
+		Size = Vector3.new(1, 1, FACE_DEPTH),
 		CFrame = cf,
 		Parent = folder,
 	})
@@ -179,7 +181,7 @@ function Portal.Step(self: Portal, dt: number)
 	self.Disc.Color = self.Color:Lerp(Color3.new(0, 0, 0), 0.45)
 	self.Disc.Transparency = 1 - (0.85 * flick)
 	local f = r * 2.7
-	self.Face.Size = Vector3.new(f, f, 0.05)
+	self.Face.Size = Vector3.new(f, f, FACE_DEPTH)
 	self.Face.CFrame = self.CF
 	self.MoteBox.Size = Vector3.new(r * 1.35, r * 1.35, 0.1)
 	self.MoteBox.CFrame = self.CF

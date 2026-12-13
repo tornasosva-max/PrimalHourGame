@@ -1,9 +1,13 @@
 -- Intro/Actor (v144): the player's own avatar as the CHRONOS scientist in the intro cutscene.
--- A local copy of the character (scripts and held items stripped) dressed in a lab coat and
--- goggles, with the starter pistol in a hip holster. The root is anchored and placed by the
--- director every frame; walk/run/idle use the avatar's own animations, and procedural poses are
--- blended over them after the Animator runs (PreSimulation), joint by joint. Arms that must touch
--- something exact (the lever knob, aiming) use an IKControl instead.
+-- A local copy of the character exactly as it looks in the game (scripts and held items stripped,
+-- no costume added, the saved avatar is never touched) with the starter pistol on the hip.
+-- The root is anchored and placed by the director every frame. ALL body movement is scripted here,
+-- no animation assets and no Animator: breathing, walk and run cycles driven by the distance
+-- actually travelled, named procedural poses blended on top, and a two-bone arm solver for exact
+-- reaches (the lever, the holster, aiming, grabbing the rex's jaw). Joints are only ever written
+-- through .Transform, so Motor6D and AnimationConstraint avatars both work.
+-- Seat(): sitting or lying with the hips at a pivot frame whose +Z is where the legs point (on the
+-- floor scrambling backwards, or held in the rex's jaws), so moving between those is one motion.
 -- R15 joint signs: +X shoulder swings the arm forward/up, +Z right shoulder = arm out (left: -Z),
 -- +X root/waist leans back, +X neck looks up, +Y neck turns left, +X hip = leg forward, knees bend -X.
 
@@ -32,16 +36,114 @@ local JOINTS = {
 	RK = { "RightLowerLeg", "RightKnee" },
 	LK = { "LeftLowerLeg", "LeftKnee" },
 }
-local ARM_JOINTS = { Right = { RS = true, RE = true, RW = true }, Left = { LS = true, LE = true, LW = true } }
+local JOINT_NAMES = { "Root", "Waist", "Neck", "RS", "LS", "RE", "LE", "RW", "LW", "RH", "LH", "RK", "LK" }
 
 local function A(x: number, y: number?, z: number?): CFrame
 	return CFrame.Angles(math.rad(x), math.rad(y or 0), math.rad(z or 0))
 end
 
--- poses: function(t) -> { joint = transform }
-local POSES: { [string]: (number) -> { [string]: CFrame } } = {
+local I = CFrame.identity
+local sin, cos, max, min, abs = math.sin, math.cos, math.max, math.min, math.abs
+
+-- a joint's two frames (Part1 = Part0 * C0 * Transform * C1:Inverse()), read-only
+local function jointFrames(j: Instance): (CFrame, CFrame)
+	if j:IsA("Motor6D") then
+		return j.C0, j.C1
+	end
+	local a0 = (j :: any).Attachment0 :: Attachment?
+	local a1 = (j :: any).Attachment1 :: Attachment?
+	return if a0 then a0.CFrame else I, if a1 then a1.CFrame else I
+end
+
+-- Locomotion (scripted cycles) ---------------------------------------------------------------------
+
+local function idlePose(t: number): { [string]: CFrame }
+	local b = sin(t * 1.8) -- breathing
+	local sway = sin(t * 0.45)
+	return {
+		Root = A(0, 0, 0.7 * sway),
+		Waist = A(1.4 * b, 1.2 * sway, 0),
+		Neck = A(-1 * b, -0.8 * sway, 0),
+		RS = A(1.6 * b, 0, 3),
+		LS = A(1.6 * b, 0, -3),
+		RE = A(7),
+		LE = A(7),
+		RW = I,
+		LW = I,
+		RH = A(0, 0, 1),
+		LH = A(0, 0, -1),
+		RK = A(-2),
+		LK = A(-2),
+	}
+end
+
+-- walk cycle: ph advances by pi per step; k = stride size 0..1
+local function walkPose(ph: number, k: number): { [string]: CFrame }
+	local s, c = sin(ph), cos(ph)
+	local hip = 20 + 12 * k
+	local arm = 16 + 12 * k
+	return {
+		Root = A(0, 0, 0),
+		Waist = A(-2, -6 * s, 0),
+		Neck = A(1, 5 * s, 0),
+		RS = A(-arm * s, 0, 4),
+		LS = A(arm * s, 0, -4),
+		RE = A(12 + 16 * max(0, -s)),
+		LE = A(12 + 16 * max(0, s)),
+		RW = I,
+		LW = I,
+		RH = A(hip * s),
+		LH = A(-hip * s),
+		RK = A(-(6 + 44 * max(0, c) ^ 1.4)),
+		LK = A(-(6 + 44 * max(0, -c) ^ 1.4)),
+	}
+end
+
+local function runPose(ph: number, k: number): { [string]: CFrame }
+	local s, c = sin(ph), cos(ph)
+	local hip = 36 + 12 * k
+	local arm = 44 + 14 * k
+	return {
+		Root = A(-6, 0, 0),
+		Waist = A(-9, -10 * s, 0),
+		Neck = A(10, 8 * s, 0),
+		RS = A(-arm * s, 0, 7),
+		LS = A(arm * s, 0, -7),
+		RE = A(82 + 12 * s),
+		LE = A(82 - 12 * s),
+		RW = I,
+		LW = I,
+		RH = A(hip * s + 6),
+		LH = A(-hip * s + 6),
+		RK = A(-(16 + 86 * max(0, c) ^ 1.2)),
+		LK = A(-(16 + 86 * max(0, -c) ^ 1.2)),
+	}
+end
+
+local function fallPose(t: number): { [string]: CFrame }
+	local s = sin(t * 11)
+	return {
+		Root = I,
+		Waist = A(4),
+		Neck = A(8),
+		RS = A(40 + 25 * s, 0, 38),
+		LS = A(40 - 25 * s, 0, -38),
+		RE = A(30),
+		LE = A(30),
+		RW = I,
+		LW = I,
+		RH = A(20 + 18 * s),
+		LH = A(10 - 18 * s),
+		RK = A(-35),
+		LK = A(-30),
+	}
+end
+
+-- Poses (blended over the locomotion; each reads its own clock t and the actor) -----------------
+
+local POSES: { [string]: (number, any) -> { [string]: CFrame } } = {
 	Shield = function(t)
-		local s = math.sin(t * 20) * 2
+		local s = sin(t * 20) * 2
 		return {
 			Root = A(6),
 			Waist = A(-12),
@@ -57,10 +159,15 @@ local POSES: { [string]: (number) -> { [string]: CFrame } } = {
 		}
 	end,
 	Look = function(t)
-		return { Neck = A(6, 38 * math.sin(t * 1.2)), Waist = A(0, 14 * math.sin(t * 1.2 - 0.5)) }
+		return { Neck = A(6, 38 * sin(t * 1.2)), Waist = A(0, 14 * sin(t * 1.2 - 0.5)) }
+	end,
+	-- a quick look over the right shoulder toward something behind
+	LookBack = function(t)
+		local k = min(1, t * 3)
+		return { Neck = A(4, -55 * k), Waist = A(-2, -25 * k), RS = A(-8, 0, 10), LS = A(10, 0, -8) }
 	end,
 	Fright = function(t)
-		local s = math.sin(t * 31) * 1.5
+		local s = sin(t * 31) * 1.5
 		return {
 			Root = A(14),
 			Waist = A(6 + s),
@@ -106,7 +213,7 @@ local POSES: { [string]: (number) -> { [string]: CFrame } } = {
 		}
 	end,
 	Kneel = function(t)
-		local b = math.sin(t * 5.5) * 4
+		local b = sin(t * 5.5) * 4
 		return {
 			Root = A(-28),
 			Waist = A(-12 + b),
@@ -122,7 +229,7 @@ local POSES: { [string]: (number) -> { [string]: CFrame } } = {
 		}
 	end,
 	Pant = function(t)
-		local b = math.sin(t * 5.5) * 4
+		local b = sin(t * 5.5) * 4
 		return {
 			Root = A(-26),
 			Waist = A(-10 + b),
@@ -137,26 +244,54 @@ local POSES: { [string]: (number) -> { [string]: CFrame } } = {
 			LK = A(-50),
 		}
 	end,
-	Dangle = function(t)
-		local k = math.sin(t * 8)
-		return {
-			Root = A(-6),
-			Neck = A(-12),
-			RS = A(150 + 14 * math.sin(t * 9), 0, 14),
-			RE = A(40),
-			LS = A(150 + 14 * math.sin(t * 9 + 2), 0, -14),
-			LE = A(40),
-			RH = A(26 * k),
-			RK = A(-28 - 22 * math.sin(t * 8 + 1)),
-			LH = A(-26 * k),
-			LK = A(-28 - 22 * math.sin(t * 8 + 2.4)),
-		}
-	end,
 	Draw = function(_t)
 		return { RS = A(-12, 0, 14), RE = A(34), RW = A(0) }
 	end,
+	-- sitting on the floor, leaning back on the hands, legs paddling: scrambling backwards
+	-- (Seat() sets the torso; the hips bend by the seat angle so the legs point along the seat)
+	Scoot = function(t, a)
+		local s = sin(t * 7) * a.Paddle
+		local sit = a.Sit
+		return {
+			Root = I,
+			Waist = A(-6),
+			Neck = A(-sit * 0.35 + 6),
+			RS = A(-42 + 12 * s, 0, 18),
+			RE = A(6),
+			LS = A(-42 - 12 * s, 0, -18),
+			LE = A(6),
+			RH = A(sit + 16 + 20 * s, 0, 6),
+			RK = A(-38 - 30 * s),
+			LH = A(sit + 16 - 20 * s, 0, -6),
+			LK = A(-38 + 30 * s),
+		}
+	end,
+	-- the body straight-ish along a Seat() pivot (legs along it, hips bent by a.Sit): leaping,
+	-- held in the jaws by the legs, hanging, dragged. a.HeldArms: 0 = arms reaching past the head,
+	-- clawing and flailing; 1 = arms braced in front (sitting up in the jaws, ready to draw).
+	-- a.Kick = how much the legs kick (0 when they are clamped in the jaws).
+	Held = function(t, a)
+		local sit = a.Sit
+		local braced = a.HeldArms
+		local reach = 1 - braced
+		local f1, f2 = sin(t * 9), sin(t * 8 + 1.7)
+		local kick = sin(t * 10) * 9 * a.Kick
+		return {
+			Root = I,
+			Waist = A(-6 * reach + 5 * reach * sin(t * 5) - 4 * braced, 6 * reach * sin(t * 3.3)),
+			Neck = A(26 * reach - 8 * braced, 12 * reach * sin(t * 2.6)),
+			RS = A(158 * reach + 40 * braced + 16 * f1 * reach, 0, 16 * reach + 14 * braced),
+			RE = A(16 * reach + 40 * braced + 14 * max(0, f2) * reach),
+			LS = A(158 * reach + 60 * braced - 16 * f1 * reach, 0, -16 * reach - 20 * braced),
+			LE = A(16 * reach + 46 * braced + 14 * max(0, -f2) * reach),
+			RH = A(sit + kick, 0, 3),
+			LH = A(sit - kick, 0, -3),
+			RK = A(-5 - abs(kick) * 0.8),
+			LK = A(-5 - abs(kick) * 0.5),
+		}
+	end,
 	CrawlBack = function(t)
-		local s = math.sin(t * 6.5)
+		local s = sin(t * 6.5)
 		return {
 			Neck = A(-22),
 			Waist = A(-8),
@@ -171,7 +306,7 @@ local POSES: { [string]: (number) -> { [string]: CFrame } } = {
 		}
 	end,
 	Lie = function(t)
-		local s = math.sin(t * 2) * 3
+		local s = sin(t * 2) * 3
 		return {
 			Neck = A(-10 + s),
 			RS = A(18, 0, 42),
@@ -214,12 +349,12 @@ local POSES: { [string]: (number) -> { [string]: CFrame } } = {
 	end,
 	Fall = function(t)
 		return {
-			RS = A(140 + 20 * math.sin(t * 12), 0, 40),
-			LS = A(140 + 20 * math.sin(t * 12 + 1), 0, -40),
+			RS = A(140 + 20 * sin(t * 12), 0, 40),
+			LS = A(140 + 20 * sin(t * 12 + 1), 0, -40),
 			RE = A(20),
 			LE = A(20),
-			RH = A(30 * math.sin(t * 10)),
-			LH = A(-30 * math.sin(t * 10)),
+			RH = A(30 * sin(t * 10)),
+			LH = A(-30 * sin(t * 10)),
 			RK = A(-40),
 			LK = A(-40),
 			Neck = A(-10),
@@ -231,11 +366,12 @@ local POSES: { [string]: (number) -> { [string]: CFrame } } = {
 	Pull = function(_t)
 		return { Root = A(6), Waist = A(-4, -14), LS = A(12, 0, -10), LE = A(20), Neck = A(-14, -8) }
 	end,
+	-- aiming from the jaws: steady the gun hand with the other one, chin down along the arm
 	Aim = function(_t)
-		return { Neck = A(30), Waist = A(8), LS = A(60, 0, -30), LE = A(70) }
+		return { Neck = A(-6, 10), Waist = A(4, -8), LS = A(70, 0, 22), LE = A(60) }
 	end,
 	Brace = function(t)
-		local s = math.sin(t * 14) * 2
+		local s = sin(t * 14) * 2
 		return {
 			Root = A(-8),
 			Waist = A(-6 + s),
@@ -248,30 +384,7 @@ local POSES: { [string]: (number) -> { [string]: CFrame } } = {
 	end,
 }
 
-local function anims(character: Model): { [string]: string }
-	local ids = {
-		Idle = "rbxassetid://507766388",
-		Walk = "rbxassetid://507777826",
-		Run = "rbxassetid://507767714",
-		Fall = "rbxassetid://507767968",
-	}
-	local animate = character:FindFirstChild("Animate")
-	if animate then
-		local function read(folder: string, name: string): string?
-			local f = animate:FindFirstChild(folder)
-			local a = f and (f:FindFirstChild(name) or f:FindFirstChildWhichIsA("Animation"))
-			if a and a:IsA("Animation") and a.AnimationId ~= "" then
-				return a.AnimationId
-			end
-			return nil
-		end
-		ids.Idle = read("idle", "Animation1") or ids.Idle
-		ids.Walk = read("walk", "WalkAnim") or ids.Walk
-		ids.Run = read("run", "RunAnim") or ids.Run
-		ids.Fall = read("fall", "FallAnim") or ids.Fall
-	end
-	return ids
-end
+-- Build --------------------------------------------------------------------------------------------
 
 local KEEP = {
 	BasePart = true,
@@ -309,7 +422,33 @@ local function keep(d: Instance): boolean
 	return false
 end
 
+-- the avatar's clothes and accessories arrive a moment after the character: wait for them
+local function waitForAppearance(player: Player, timeout: number)
+	local ok, loaded = pcall(function()
+		return player:HasAppearanceLoaded()
+	end)
+	if ok and loaded then
+		return
+	end
+	local done = false
+	local conn = player.CharacterAppearanceLoaded:Connect(function()
+		done = true
+	end)
+	local t0 = os.clock()
+	while not done and os.clock() - t0 < timeout do
+		local ok2, now = pcall(function()
+			return player:HasAppearanceLoaded()
+		end)
+		if ok2 and now then
+			break
+		end
+		task.wait(0.1)
+	end
+	conn:Disconnect()
+end
+
 function Actor.new(player: Player, parent: Instance): Actor?
+	waitForAppearance(player, 6)
 	local character = player.Character
 	local clone: Model? = nil
 	if character then
@@ -337,8 +476,7 @@ function Actor.new(player: Player, parent: Instance): Actor?
 	local self = setmetatable({}, Actor) :: any
 	local model = clone :: Model
 	model.Name = "IntroActor"
-	local ids = anims(character or model)
-	-- strip everything that is not body, clothes or accessories
+	-- strip everything that is not body, clothes or accessories (scripts, the game's held item...)
 	for _, d in model:GetDescendants() do
 		if d.Parent and not keep(d) then
 			d:Destroy()
@@ -388,13 +526,35 @@ function Actor.new(player: Player, parent: Instance): Actor?
 	end
 	hrp.Transparency = 1
 
+	-- the joints (Motor6D, or AnimationConstraint on upgraded R15 avatars): found by class, and only
+	-- ever driven through .Transform
 	self.Joints = {}
+	self.JC0 = {}
+	self.JC1 = {}
 	for name, path in JOINTS do
 		local part = model:FindFirstChild(path[1])
 		local j = part and part:FindFirstChild(path[2])
 		if j and (j:IsA("Motor6D") or j:IsA("AnimationConstraint")) then
 			self.Joints[name] = j
+			self.JC0[name], self.JC1[name] = jointFrames(j)
+			j.Transform = I
 		end
+	end
+	-- the hip pivot in root space (between the hip joints, rest pose), for Seat()
+	self.HipPivot = Vector3.new(0, -1, 0)
+	local C0, C1 = self.JC0, self.JC1
+	if C0.Root and C0.RH and C0.LH then
+		local lower = C0.Root * C1.Root:Inverse()
+		local pr = (lower * C0.RH).Position
+		local pl = (lower * C0.LH).Position
+		self.HipPivot = Vector3.new(0, (pr.Y + pl.Y) / 2, (pr.Z + pl.Z) / 2)
+	end
+	-- the grip point of each hand (IK reaches with it)
+	self.Grip = {}
+	for _, side in { "Right", "Left" } do
+		local hand = model:FindFirstChild(side .. "Hand")
+		local att = hand and hand:FindFirstChild(side .. "GripAttachment")
+		self.Grip[side] = if att and att:IsA("Attachment") then att.CFrame else I
 	end
 
 	self.CF = CFrame.new(0, 3000, 0) -- parked out of sight until the director places it
@@ -403,131 +563,35 @@ function Actor.new(player: Player, parent: Instance): Actor?
 	self.Visible = true
 	self.Clip = nil
 	self.Poses = {}
-	self.Weights = {}
 	self.IKs = {}
 	self.Steps = false
-	self._stepDist = 0
-	self._last = nil
+	self.Sit = 60
+	self.Paddle = 1
+	self.HeldArms = 0
+	self.Kick = 1
 	self._t = 0
-	self._written = {}
-	self._base = {}
+	self._phase = 0
+	self._speed = 0
+	self._last = nil
+	self._footIndex = 0
+	self._w = { Idle = 1, Walk = 0, Run = 0, Fall = 0 }
 	self._shown = {}
 
-	self:_dress()
 	self:_pistol()
 
-	-- animations
-	local animator = hum:FindFirstChildOfClass("Animator")
-	if not animator then
-		animator = Instance.new("Animator")
-		animator.Parent = hum
-	end
-	self.Animator = animator
-	self.Tracks = {}
-	model.Parent = parent
-	for name, id in ids do
-		local anim = Instance.new("Animation")
-		anim.AnimationId = id
-		local ok, track = pcall(function()
-			return (animator :: Animator):LoadAnimation(anim)
-		end)
-		if ok and track then
-			track.Looped = true
-			track.Priority = Enum.AnimationPriority.Core
-			track:Play(0, if name == "Idle" then 1 else 0.001, 1)
-			self.Tracks[name] = track
-			self.Weights[name] = if name == "Idle" then 1 else 0
+	-- no Animator: nothing but the script below ever moves this body
+	for _, d in model:GetDescendants() do
+		if d:IsA("Animator") then
+			d:Destroy()
 		end
 	end
+	model.Parent = parent
 	self:Step(0)
+	self:ApplyPoses()
 	return self
 end
 
--- Wardrobe ----------------------------------------------------------------------------------------------
-
-local COAT = Color3.fromRGB(238, 240, 244)
-local COAT_SHADE = Color3.fromRGB(206, 210, 218)
-local ORANGE = Color3.fromRGB(236, 120, 40)
-
-function Actor._attach(self: Actor, body: BasePart?, offset: CFrame, size: Vector3, color: Color3, name: string, material: Enum.Material?): Part?
-	if not body then
-		return nil
-	end
-	local p = Instance.new("Part")
-	p.Name = name
-	p.Size = size
-	p.Color = color
-	p.Material = material or Enum.Material.SmoothPlastic
-	p.TopSurface = Enum.SurfaceType.Smooth
-	p.BottomSurface = Enum.SurfaceType.Smooth
-	p.CanCollide = false
-	p.CanQuery = false
-	p.CanTouch = false
-	p.Massless = true
-	p.Anchored = false
-	p.CastShadow = true
-	p.CFrame = body.CFrame * offset
-	local w = Instance.new("Weld")
-	w.Part0 = body
-	w.Part1 = p
-	w.C0 = offset
-	w.Parent = p
-	p.Parent = self.Model
-	table.insert(self.Parts, p)
-	return p
-end
-
-function Actor._dress(self: Actor)
-	local m = self.Model
-	local V = Vector3.new
-	local ut = m:FindFirstChild("UpperTorso") :: BasePart?
-	local lt = m:FindFirstChild("LowerTorso") :: BasePart?
-	if ut then
-		local s = ut.Size
-		local t = 0.1
-		self:_attach(ut, CFrame.new(0, 0, s.Z / 2 + 0.04), V(s.X + 0.14, s.Y + 0.08, t), COAT, "CoatBack")
-		for _, side in { -1, 1 } do
-			self:_attach(ut, CFrame.new(side * (s.X / 2 + 0.05), 0, 0), V(t, s.Y + 0.08, s.Z + 0.1), COAT_SHADE, "CoatSide")
-			self:_attach(ut, CFrame.new(side * (s.X * 0.33), 0, -(s.Z / 2 + 0.04)), V(s.X * 0.36, s.Y + 0.08, t), COAT, "CoatFront")
-			-- lapels
-			self:_attach(ut, CFrame.new(side * (s.X * 0.17), s.Y * 0.32, -(s.Z / 2 + 0.08)) * CFrame.Angles(0, 0, math.rad(side * -24)), V(0.16, s.Y * 0.42, 0.06), COAT_SHADE, "Lapel")
-			self:_attach(ut, CFrame.new(side * (s.X * 0.36), s.Y / 2 + 0.02, 0), V(s.X * 0.3, 0.1, s.Z + 0.12), COAT, "CoatShoulder")
-		end
-		self:_attach(ut, CFrame.new(-s.X * 0.3, s.Y * 0.18, -(s.Z / 2 + 0.1)), V(0.32, 0.24, 0.04), ORANGE, "Badge", Enum.Material.Neon)
-		self:_attach(ut, CFrame.new(s.X * 0.32, s.Y * 0.12, -(s.Z / 2 + 0.1)), V(0.08, 0.36, 0.04), Color3.fromRGB(60, 120, 220), "Pen")
-	end
-	if lt then
-		local s = lt.Size
-		local tail = math.max(1.1, s.Y * 2.6)
-		local y = -tail / 2 + s.Y / 2
-		self:_attach(lt, CFrame.new(0, y, s.Z / 2 + 0.06), V(s.X + 0.16, tail, 0.1), COAT, "CoatTail")
-		for _, side in { -1, 1 } do
-			self:_attach(lt, CFrame.new(side * (s.X / 2 + 0.06), y, 0), V(0.1, tail, s.Z + 0.14), COAT_SHADE, "CoatTailSide")
-			self:_attach(lt, CFrame.new(side * (s.X * 0.33), y + tail * 0.12, -(s.Z / 2 + 0.06)), V(s.X * 0.36, tail * 0.76, 0.1), COAT, "CoatTailFront")
-		end
-	end
-	for _, name in { "RightUpperArm", "LeftUpperArm", "RightLowerArm", "LeftLowerArm" } do
-		local arm = m:FindFirstChild(name) :: BasePart?
-		if arm then
-			local s = arm.Size
-			local lower = string.find(name, "Lower") ~= nil
-			local h = if lower then s.Y * 0.8 else s.Y + 0.04
-			self:_attach(arm, CFrame.new(0, if lower then s.Y * 0.1 else 0, 0), V(s.X + 0.12, h, s.Z + 0.12), COAT, "Sleeve")
-		end
-	end
-	local head = m:FindFirstChild("Head") :: BasePart?
-	if head then
-		local s = head.Size
-		self:_attach(head, CFrame.new(0, s.Y * 0.24, 0), V(s.X + 0.08, 0.16, s.Z + 0.08), Color3.fromRGB(40, 40, 46), "GoggleStrap")
-		for _, side in { -1, 1 } do
-			local lens = self:_attach(head, CFrame.new(side * s.X * 0.2, s.Y * 0.27, -(s.Z / 2 + 0.06)), V(0.34, 0.28, 0.12), Color3.fromRGB(255, 170, 60), "GoggleLens", Enum.Material.Neon)
-			if lens then
-				lens.Transparency = 0.15
-			end
-			self:_attach(head, CFrame.new(side * s.X * 0.2, s.Y * 0.27, -(s.Z / 2 + 0.03)), V(0.42, 0.36, 0.1), Color3.fromRGB(40, 40, 46), "GoggleFrame")
-		end
-	end
-end
+-- The pistol (story prop: the starter pistol, worn on the right hip) -------------------------------
 
 function Actor._pistol(self: Actor)
 	local m = self.Model
@@ -537,9 +601,8 @@ function Actor._pistol(self: Actor)
 		return
 	end
 	local s = lt.Size
-	self.HolsterCF = CFrame.new(s.X / 2 + 0.24, -0.25, 0) * CFrame.Angles(math.rad(-90), 0, 0)
+	self.HolsterCF = CFrame.new(s.X / 2 + 0.18, -0.3, 0.05) * CFrame.Angles(math.rad(-90), 0, 0)
 	self.GripCF = CFrame.new(0, -0.35, 0) * CFrame.Angles(math.rad(-90), 0, 0)
-	self:_attach(lt, CFrame.new(s.X / 2 + 0.2, -0.5, 0), Vector3.new(0.45, 1.1, 0.7), Color3.fromRGB(110, 70, 40), "Holster")
 	local gun: Model? = nil
 	local ok, built = pcall(function()
 		local ItemModels = require(ReplicatedStorage.Shared.Modules.ItemModels)
@@ -600,7 +663,7 @@ function Actor._pistol(self: Actor)
 	self.Muzzle = gun:FindFirstChild("Muzzle", true)
 end
 
--- true = in the right hand, false = back in the holster
+-- true = in the right hand, false = back on the hip
 function Actor.Draw(self: Actor, inHand: boolean)
 	local m = self.Model
 	if not self.GunWeld then
@@ -613,6 +676,20 @@ function Actor.Draw(self: Actor, inHand: boolean)
 		self.GunWeld.Part0 = m:FindFirstChild("LowerTorso")
 		self.GunWeld.C0 = self.HolsterCF
 	end
+end
+
+function Actor.InHand(self: Actor): boolean
+	local w = self.GunWeld
+	return w ~= nil and w.Part0 ~= nil and w.Part0.Name == "RightHand"
+end
+
+-- where the holstered pistol sits (world)
+function Actor.HolsterPos(self: Actor): Vector3
+	local lt = self.Model:FindFirstChild("LowerTorso") :: BasePart?
+	if lt and self.HolsterCF then
+		return (lt.CFrame * self.HolsterCF).Position
+	end
+	return (self.CF * CFrame.new(1.1, -1.1, -0.2)).Position
 end
 
 function Actor.MuzzlePos(self: Actor): Vector3?
@@ -633,7 +710,7 @@ function Actor.Pose(self: Actor, name: string, w: number, rate: number?)
 		p = { W = 0, Target = 0, Rate = 6, T0 = self._t }
 		self.Poses[name] = p
 	end
-	if w > 0 and p.Target <= 0 then
+	if w > 0 and p.Target <= 0 and p.W <= 0.001 then
 		p.T0 = self._t
 	end
 	p.Target = w
@@ -646,45 +723,78 @@ function Actor.ClearPoses(self: Actor, rate: number?)
 	end
 end
 
--- reach an arm to a world point with IK (weight 0 releases it)
-function Actor.IK(self: Actor, side: string, target: Vector3?, weight: number)
+-- reach an arm's grip point to a world point (weight 0 releases it). Solved by script every frame
+-- in ApplyPoses (two-bone: shoulder swing + elbow bend, elbow pointed at `pole`, default down/out).
+function Actor.IK(self: Actor, side: string, target: Vector3?, weight: number, pole: Vector3?)
 	local ik = self.IKs[side]
 	if not ik then
-		local m = self.Model
-		local upper = m:FindFirstChild(side .. "UpperArm")
-		local hand = m:FindFirstChild(side .. "Hand")
-		if not upper or not hand then
-			return
-		end
-		local att = Instance.new("Attachment")
-		att.Name = "PH_IntroIK" .. side
-		att.Parent = workspace.Terrain
-		table.insert(Kit.Attachments, att)
-		local pole = Instance.new("Attachment")
-		pole.Name = "PH_IntroPole" .. side
-		pole.Parent = workspace.Terrain
-		table.insert(Kit.Attachments, pole)
-		local c = Instance.new("IKControl")
-		c.Name = "Intro" .. side
-		c.Type = Enum.IKControlType.Position
-		c.ChainRoot = upper
-		c.EndEffector = hand:FindFirstChild(side .. "GripAttachment") or hand
-		c.Target = att
-		c.Pole = pole
-		c.SmoothTime = 0.04
-		c.Weight = 0
-		c.Parent = self.Humanoid
-		ik = { Control = c, Target = att, Pole = pole, W = 0 }
+		ik = { Target = nil, W = 0, Pole = nil }
 		self.IKs[side] = ik
 	end
 	if target then
-		ik.Target.WorldPosition = target
+		ik.Target = target
 	end
-	ik.W = weight
-	ik.Control.Weight = weight
-	ik.Control.Enabled = weight > 0.001
-	local sideSign = if side == "Right" then 1 else -1
-	ik.Pole.WorldPosition = (self.HRP.CFrame * CFrame.new(sideSign * 2.5, -1.5, 1.5)).Position
+	ik.W = math.clamp(weight, 0, 1)
+	ik.Pole = pole
+end
+
+local ARM = {
+	Right = { "RS", "RE", "RW", 1 },
+	Left = { "LS", "LE", "LW", -1 },
+}
+
+-- shoulder and elbow transforms that put the grip on `target`; `posed` holds this frame's
+-- Root and Waist transforms (the torso is worked out from them, not read back from the parts)
+function Actor._solveArm(self: Actor, side: string, posed: { [string]: CFrame }, target: Vector3, pole: Vector3?): (CFrame?, CFrame?)
+	local names = ARM[side]
+	local C0, C1 = self.JC0, self.JC1
+	local s, e, w = names[1], names[2], names[3]
+	if not (C0[s] and C0[e] and C0[w] and C0.Root and C0.Waist) then
+		return nil, nil
+	end
+	local lower = self.HRP.CFrame * C0.Root * (posed.Root or I) * C1.Root:Inverse()
+	local upper = lower * C0.Waist * (posed.Waist or I) * C1.Waist:Inverse()
+	local frame = upper * C0[s]
+	local toElbow = C1[s]:Inverse() * C0[e]
+	local fromElbow = C1[e]:Inverse() * C0[w] * C1[w]:Inverse() * self.Grip[side]
+	local function handAt(bend: number): Vector3
+		return (toElbow * CFrame.Angles(bend, 0, 0) * fromElbow).Position
+	end
+	local tgt = frame:PointToObjectSpace(target)
+	local reachMax = handAt(0).Magnitude
+	local reachMin = handAt(math.rad(150)).Magnitude
+	local dist = math.clamp(tgt.Magnitude, reachMin + 0.01, reachMax - 0.01)
+	local lo, hi = 0, math.rad(150)
+	for _ = 1, 14 do
+		local mid = (lo + hi) / 2
+		if handAt(mid).Magnitude > dist then
+			lo = mid
+		else
+			hi = mid
+		end
+	end
+	local bend = (lo + hi) / 2
+	local hand = handAt(bend)
+	if hand.Magnitude < 1e-4 or tgt.Magnitude < 1e-4 then
+		return nil, nil
+	end
+	local a, b = hand.Unit, tgt.Unit
+	local axis = a:Cross(b)
+	local swing = I
+	if axis.Magnitude > 1e-6 then
+		swing = CFrame.fromAxisAngle(axis.Unit, math.acos(math.clamp(a:Dot(b), -1, 1)))
+	end
+	-- twist about the shoulder->target line so the elbow points at the pole
+	local poleW = pole or (self.CF * CFrame.new(names[4] * 2.5, -2, 1.5)).Position
+	local elbow = swing * toElbow.Position
+	local poleL = frame:PointToObjectSpace(poleW)
+	local ep = elbow - b * elbow:Dot(b)
+	local pp = poleL - b * poleL:Dot(b)
+	local twist = I
+	if ep.Magnitude > 1e-4 and pp.Magnitude > 1e-4 then
+		twist = CFrame.fromAxisAngle(b, math.atan2(ep:Cross(pp):Dot(b), ep:Dot(pp)))
+	end
+	return twist * swing, CFrame.Angles(bend, 0, 0)
 end
 
 function Actor.Hand(self: Actor, side: string): Vector3
@@ -702,43 +812,87 @@ function Actor.Stand(self: Actor, ground: Vector3, yaw: number, lift: number?): 
 	return CFrame.new(ground + Vector3.new(0, self.HipOffset + (lift or 0), 0)) * CFrame.fromEulerAnglesYXZ(0, yaw, 0)
 end
 
+-- Sit / lie with the hips at `pivot`: the legs point along pivot +Z, pivot +Y is "up" for the
+-- torso. sit = degrees the torso is raised from lying flat on its back (0) to upright (90).
+-- Pair it with the Scoot or Held pose (their hips bend by the same angle).
+function Actor.Seat(self: Actor, pivot: CFrame, sit: number)
+	self.Sit = sit
+	self.CF = self:SeatCF(pivot, sit)
+	self.Move = "None"
+end
+
+-- the root CFrame Seat() would give (without moving anything)
+function Actor.SeatCF(self: Actor, pivot: CFrame, sit: number): CFrame
+	-- lying flat: head toward pivot -Z, face toward pivot +Y
+	local lying = CFrame.fromMatrix(Vector3.zero, Vector3.new(-1, 0, 0), Vector3.new(0, 0, -1), Vector3.new(0, -1, 0))
+	return pivot * lying * CFrame.Angles(-math.rad(sit), 0, 0) * CFrame.new(-self.HipPivot)
+end
+
+-- the Seat() pivot (sit 0) of a straight body at root CFrame `cf` (standing: legs down, face front)
+function Actor.PivotFromCF(self: Actor, cf: CFrame): CFrame
+	local lying = CFrame.fromMatrix(Vector3.zero, Vector3.new(-1, 0, 0), Vector3.new(0, 0, -1), Vector3.new(0, -1, 0))
+	return cf * CFrame.new(self.HipPivot) * lying:Inverse()
+end
+
+-- the seat pivot for sitting on the ground at `ground` (world point), legs toward `toward`
+function Actor.FloorPivot(self: Actor, ground: Vector3, toward: Vector3, lift: number?): CFrame
+	local flat = Vector3.new(toward.X - ground.X, 0, toward.Z - ground.Z)
+	flat = if flat.Magnitude > 0.01 then flat.Unit else Vector3.new(0, 0, 1)
+	local hipUp = 0.55 + (lift or 0) -- the seat bones above the floor
+	return CFrame.lookAt(ground + Vector3.new(0, hipUp, 0), ground + Vector3.new(0, hipUp, 0) - flat)
+end
+
+-- Per frame ----------------------------------------------------------------------------------------
+
 function Actor.Step(self: Actor, dt: number)
 	self._t += dt
-	self.HRP.CFrame = self.CF
-	-- locomotion blend (Idle / Walk / Run / Fall / None)
-	local speedK = Kit.Speed
-	for name, track in self.Tracks do
-		local target = if self.Move == name then 1 else 0
-		local w = self.Weights[name] or 0
-		w += (target - w) * math.min(1, dt * 7)
-		self.Weights[name] = w
-		track:AdjustWeight(math.max(w, 0.001), 0)
-		if name == "Walk" then
-			track:AdjustSpeed(math.clamp(self.MoveSpeed / 11, 0.5, 1.6) * speedK)
-		elseif name == "Run" then
-			track:AdjustSpeed(math.clamp(self.MoveSpeed / 17, 0.6, 1.5) * speedK)
-		else
-			track:AdjustSpeed(speedK)
-		end
-	end
-	-- footsteps by distance walked
+	-- distance travelled drives the stride (feet keep pace with the ground)
 	local pos = self.CF.Position
-	if self._last and self.Steps and (self.Move == "Walk" or self.Move == "Run") then
-		local d = Vector3.new(pos.X - self._last.X, 0, pos.Z - self._last.Z).Magnitude
-		self._stepDist += d
-		local stride = if self.Move == "Run" then 6.5 else 4.2
-		if self._stepDist > stride then
-			self._stepDist = 0
-			Kit.Play("Step", { Vol = if self.Move == "Run" then 0.9 else 0.6, Pitch = 0.9 + math.random() * 0.2 })
+	local d = 0
+	local dir = 1
+	if self._last then
+		local flat = Vector3.new(pos.X - self._last.X, 0, pos.Z - self._last.Z)
+		d = flat.Magnitude
+		if d > 8 then
+			d = 0 -- a cut / teleport, not a step
+		elseif d > 1e-4 and flat:Dot(self.CF.LookVector) < -0.3 * d then
+			dir = -1 -- backing away: the stride runs backwards
 		end
 	end
 	self._last = pos
+	if dt > 0 then
+		self._speed += (d / dt - self._speed) * min(1, dt * 8)
+	end
+	local move = self.Move
+	local moving = move == "Walk" or move == "Run"
+	if moving then
+		local stepLen = if move == "Run" then math.clamp(self._speed * 0.3, 3, 6) else math.clamp(self._speed * 0.45, 1.5, 3.4)
+		local before = self._phase
+		self._phase += dir * d / stepLen * math.pi
+		-- footstep on each heel strike (the leg fully forward)
+		local strike = math.floor((self._phase - math.pi / 2) / math.pi)
+		local was = math.floor((before - math.pi / 2) / math.pi)
+		if strike ~= was and self.Steps then
+			Kit.Play("Step", { Vol = if move == "Run" then 0.9 else 0.55, Pitch = 0.9 + math.random() * 0.2 })
+		end
+	end
+	-- locomotion weights
+	for name, w in self._w do
+		local target = if move == name then 1 else 0
+		self._w[name] = w + (target - w) * min(1, dt * 7)
+	end
 	-- pose weights
 	for _, p in self.Poses do
-		local d = p.Target - p.W
+		local diff = p.Target - p.W
 		local stepW = p.Rate * dt
-		p.W = if math.abs(d) <= stepW then p.Target else p.W + math.sign(d) * stepW
+		p.W = if abs(diff) <= stepW then p.Target else p.W + math.sign(diff) * stepW
 	end
+	-- the body bobs with the stride
+	local walkK = self._w.Walk
+	local runK = self._w.Run
+	local s = sin(self._phase)
+	local bob = walkK * (0.05 - 0.12 * abs(s)) + runK * (0.1 - 0.22 * abs(s))
+	self.HRP.CFrame = self.CF * CFrame.new(0, bob, 0)
 	-- visibility / portal clipping
 	local clip = self.Clip
 	for _, p in self.Parts do
@@ -754,51 +908,63 @@ function Actor.Step(self: Actor, dt: number)
 	end
 end
 
--- called in PreSimulation, after the Animator wrote this frame's transforms
+-- writes every joint: scripted locomotion, the active poses on top, then the IK arms
 function Actor.ApplyPoses(self: Actor)
-	local skip = {}
-	for side, ik in self.IKs do
-		if ik.W > 0.05 then
-			for j in ARM_JOINTS[side] do
-				skip[j] = true
-			end
-		end
+	local t = self._t
+	local w = self._w
+	local speedK = math.clamp(self._speed / 14, 0, 1)
+	local layers = { { idlePose(t), w.Idle + (if self.Move == "None" then 1 else 0) } }
+	if w.Walk > 0.001 then
+		table.insert(layers, { walkPose(self._phase, speedK), w.Walk })
+	end
+	if w.Run > 0.001 then
+		table.insert(layers, { runPose(self._phase, speedK), w.Run })
+	end
+	if w.Fall > 0.001 then
+		table.insert(layers, { fallPose(t), w.Fall })
 	end
 	local active = {}
 	for name, p in self.Poses do
 		if p.W > 0.001 and POSES[name] then
-			table.insert(active, { Pose = POSES[name](self._t - p.T0), W = p.W })
+			table.insert(active, { Pose = POSES[name](t - p.T0, self), W = min(p.W, 1) })
 		end
 	end
-	for name, j in self.Joints do
-		local any = false
-		if not skip[name] then
-			for _, a in active do
-				if a.Pose[name] then
-					any = true
-					break
-				end
+	local posed: { [string]: CFrame } = {}
+	for _, name in JOINT_NAMES do
+		-- normalised blend of the locomotion layers
+		local cf = I
+		local acc = 0
+		for _, layer in layers do
+			local lw = layer[2]
+			if lw > 0.001 then
+				acc += lw
+				cf = cf:Lerp(layer[1][name] or I, lw / acc)
 			end
 		end
-		if any then
-			local cur = j.Transform
-			local base = cur
-			if self._written[name] and cur == self._written[name] then
-				base = self._base[name] or CFrame.identity -- the Animator left this joint alone
-			else
-				self._base[name] = cur
+		for _, a in active do
+			local target = a.Pose[name]
+			if target then
+				cf = cf:Lerp(target, a.W)
 			end
-			local final = base
-			for _, a in active do
-				local target = a.Pose[name]
-				if target then
-					final = final:Lerp(target, math.min(a.W, 1))
-				end
+		end
+		posed[name] = cf
+	end
+	-- arms reaching for exact points (lever, holster, aim, the rex's jaw)
+	for side, ik in self.IKs do
+		if ik.W > 0.001 and ik.Target then
+			local ok, sh, el = pcall(self._solveArm, self, side, posed, ik.Target, ik.Pole)
+			if ok and sh and el then
+				local names = ARM[side]
+				posed[names[1]] = posed[names[1]]:Lerp(sh, ik.W)
+				posed[names[2]] = posed[names[2]]:Lerp(el, ik.W)
+				posed[names[3]] = posed[names[3]]:Lerp(I, ik.W)
 			end
-			j.Transform = final
-			self._written[name] = final
-		else
-			self._written[name] = nil
+		end
+	end
+	for name, cf in posed do
+		local j = self.Joints[name]
+		if j then
+			j.Transform = cf
 		end
 	end
 end

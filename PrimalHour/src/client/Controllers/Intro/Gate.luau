@@ -135,6 +135,7 @@ end
 -- chunky ground cables from each pylon foot over the dais to the ring base
 function Gate._cables(self: Gate)
 	local rc = Gate.RC
+	self.CableRuns = {}
 	for _, s in { -1, 1 } do
 		local pts = {
 			Vector3.new(s * 18.6, 24.55, rc.Z - 1.5),
@@ -145,13 +146,14 @@ function Gate._cables(self: Gate)
 		for i = 1, #pts - 1 do
 			local part = Kit.Beam(pts[i], pts[i + 1], 0.8, 0.7, { Name = "IntroCable", Color = Color3.fromRGB(32, 34, 40), Parent = self.Folder })
 			table.insert(self.CableParts, part)
-			Kit.Beam(pts[i]:Lerp(pts[i + 1], 0.45), pts[i]:Lerp(pts[i + 1], 0.55), 1.1, 1, { Name = "IntroCoupler", Color = ORANGE, Parent = self.Folder })
+			-- the coupler only on the stretch in view (the first one runs inside the pylon's base)
+			if i == 3 then
+				Kit.Beam(pts[i]:Lerp(pts[i + 1], 0.45), pts[i]:Lerp(pts[i + 1], 0.55), 1.1, 1, { Name = "IntroCoupler", Color = ORANGE, Parent = self.Folder })
+			end
 		end
+		-- the stretch lying on the upper dais, in the open: where the little dinos chew (cable centre line)
+		self.CableRuns[s] = { pts[3], pts[4] }
 	end
-	self.ChewPoints = {
-		Vector3.new(-17.1, 24.9, rc.Z - 2),
-		Vector3.new(17.1, 24.9, rc.Z - 2),
-	}
 end
 
 -- t = seconds since the break started: pieces drop with a little bounce

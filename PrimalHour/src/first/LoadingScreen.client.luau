@@ -892,6 +892,9 @@ if waitAttr("IntroSeen", 4) == false then
 		gui.Enabled = false
 		local t0 = os.clock()
 		while player:GetAttribute("PH_IntroState") == "Playing" and os.clock() - t0 < 900 do
+			if player:GetAttribute("PH_IntroHold") ~= nil then
+				t0 = os.clock() -- a Studio review pause holds the intro clock: the safety net waits too
+			end
 			task.wait(0.1)
 		end
 		fader.BackgroundTransparency = 0

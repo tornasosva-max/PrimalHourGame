@@ -268,7 +268,8 @@ function IntroCutscene.Play(standalone: boolean)
 			Kit.Skipped = true
 		end)
 
-		-- run: the clock, the director and the poses tick in PreSimulation (after the Animator)
+		-- run: the clock, the director and the scripted poses tick in PreSimulation (the cutscene
+		-- figures have no Animator: every joint is written here)
 		local errored = false
 		local studio = RunService:IsStudio()
 		table.insert(conns, RunService.PreSimulation:Connect(function(dt)
@@ -311,6 +312,9 @@ function IntroCutscene.Play(standalone: boolean)
 				cam.CameraType = Enum.CameraType.Scriptable
 				cam.CFrame = cf * Kit.ShakeCF(dt)
 				cam.FieldOfView = fov or 60
+				-- the engine draws and details the world around Focus: keep it in front of the lens,
+				-- or the lab (far from the waiting character) is not drawn at all
+				cam.Focus = cf * CFrame.new(0, 0, -12)
 			end
 		end)
 		table.insert(restore, function()
