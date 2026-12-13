@@ -1465,6 +1465,20 @@ local function builderFor(handle: BasePart, model: Model): Builder
 	}
 end
 
+-- v143 Biome Arsenal: the 25 biome weapons live in their own file (the old DEFS above stay for props,
+-- rebirth looks and the world)
+require(script.Parent.WeaponModels)({
+	DEFS = DEFS,
+	box = box, wdg = wdg, glow = glow, rod = rod, drum = drum, knob = knob,
+	spike = spike, point = point, shard = shard, bore = bore,
+	stock = stock, grip = grip, pgrip = pgrip, mag = mag, scope = scope, rail = rail, muzzle = muzzle,
+	at = at, rx = rx, ry = ry, rz = rz,
+	GLASS = GLASS, NEON = NEON, SMOOTH = SMOOTH,
+	INK = INK, DARKG = DARKG, MIDG = MIDG, LIGHTG = LIGHTG, WHITE = WHITE,
+	WOOD = WOOD, WOODD = WOODD, WOODL = WOODL, GOLD = GOLD, BONE = BONE, LEATHER = LEATHER,
+	ORANGE = ORANGE, YELLOW = YELLOW, RED = RED, BRASS = BRASS,
+})
+
 -- the glowing rarity gem: a little diamond on both sides of a weapon
 local function addGem(id: string, pos: Vector3)
 	local w = (Weapons :: any).List[id]

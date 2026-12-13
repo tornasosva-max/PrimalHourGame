@@ -237,7 +237,7 @@ local themes = {}
 -- Weapons on a pegboard, pistols under glass on the counter, ammo crates at the sides.
 themes.Armory = function(m: Model, F: CFrame)
 	deco(m, "Pegboard", F * CFrame.new(0, 6.2, 4.2), Vector3.new(13.4, 8, 0.2), Color3.fromRGB(52, 56, 50), Enum.Material.DiamondPlate)
-	local guns = { "TranqRifle", "ScatterBlaster", "VolcanicRepeater", "ChronoRifle", "BigGameExpress", "HarpoonGun" }
+	local guns = { "ThornBow", "Blunderbuss", "JellyBeanBlaster", "DartStorm", "GlacierLance", "MoltenCoreRifle" }
 	-- two columns x three rows, each gun on its own pair of hooks with a price tag
 	for i, id in guns do
 		local col = (i - 1) % 2
@@ -254,8 +254,8 @@ themes.Armory = function(m: Model, F: CFrame)
 	-- glass case on the counter with two sidearms
 	deco(m, "CaseGlass", F * CFrame.new(2.2, 4.35, -2.9), Vector3.new(4.6, 0.9, 2.2), Color3.fromRGB(170, 200, 210), Enum.Material.Glass, { Transparency = 0.7 })
 	deco(m, "CaseFrame", F * CFrame.new(2.2, 4.83, -2.9), Vector3.new(4.7, 0.08, 2.3), STEEL, Enum.Material.Metal)
-	item(m, "SurveyPistol", F * CFrame.new(1.2, 4.05, -2.9) * CFrame.Angles(0, math.rad(90), math.rad(90)), 1.3)
-	item(m, "FlareRevolver", F * CFrame.new(3.2, 4.05, -2.9) * CFrame.Angles(0, math.rad(90), math.rad(90)), 1.3)
+	item(m, "BambooPopper", F * CFrame.new(1.2, 4.05, -2.9) * CFrame.Angles(0, math.rad(90), math.rad(90)), 1.3)
+	item(m, "GumballBouncer", F * CFrame.new(3.2, 4.05, -2.9) * CFrame.Angles(0, math.rad(90), math.rad(90)), 1.3)
 	-- ammo crates stacked beside the stand
 	for _, s in { -1, 1 } do
 		for k = 0, 2 do
@@ -460,8 +460,8 @@ themes.Skills = function(m: Model, F: CFrame)
 		Kit.Sign(banner, Enum.NormalId.Front, c[1], Color3.fromRGB(240, 236, 220), c[2])
 		deco(m, "BannerRod", F * CFrame.new(x, 9.75, 4.1), Vector3.new(3, 0.2, 0.2), STEEL, Enum.Material.Metal)
 	end
-	item(m, "Machete", F * CFrame.new(-1.8, 2.6, 3.9) * CFrame.Angles(0, math.rad(90), math.rad(40)), 1.6)
-	item(m, "ObsidianSpear", F * CFrame.new(1.8, 2.6, 3.9) * CFrame.Angles(0, math.rad(90), math.rad(-40)), 1.4)
+	item(m, "LeafbladeMachete", F * CFrame.new(-1.8, 2.6, 3.9) * CFrame.Angles(0, math.rad(90), math.rad(40)), 1.6)
+	item(m, "FrostbiteGreatsword", F * CFrame.new(1.8, 2.6, 3.9) * CFrame.Angles(0, math.rad(90), math.rad(-40)), 1.4)
 	-- training dummy at the side
 	local d = F * CFrame.new(6.4, 0, -2.2)
 	part(m, "DummyPost", d * CFrame.new(0, 2.6, 0), Vector3.new(0.4, 5.2, 0.4), WOOD, Enum.Material.Wood)

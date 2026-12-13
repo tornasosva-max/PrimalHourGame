@@ -11,12 +11,12 @@ return {
 
 	-- Owned items. Key = config id.
 	Weapons = {
-		SurveyPistol = { Tier = 1 },
+		BambooPopper = { Tier = 1 }, -- v143 starter (Config.Weapons)
 	},
 	Gadgets = {}, -- [id] = true
 	Consumables = {}, -- [id] = count
 	Blueprints = {}, -- [weaponId] = true
-	Hotbar = { "SurveyPistol", "", "", "", "" }, -- item ids per quick-bar slot ("" = empty)
+	Hotbar = { "BambooPopper", "", "", "", "" }, -- item ids per quick-bar slot ("" = empty)
 	UtilityBar = { "", "", "", "", "" }, -- v108 utility bar (heals, throwables, turrets, gadgets)
 	Loadouts = {}, -- array of { Name, Slots = { id x5 } } (Extra Loadout Slots pass)
 

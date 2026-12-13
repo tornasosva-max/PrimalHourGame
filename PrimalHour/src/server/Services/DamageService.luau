@@ -91,6 +91,10 @@ function DamageService.Apply(target: Model, amount: number, info: HitInfo): (num
 	if (target:GetAttribute("DizzyUntil") or 0) > now() then
 		mult *= 1.25
 	end
+	-- v143: frozen solid (Ice Age weapons) - the ice cracks open for +30%
+	if (target:GetAttribute("FrozenUntil") or 0) > now() then
+		mult *= 1.3
+	end
 	local dealt = amount * mult
 	local health = target:GetAttribute("Health") or 0
 	local newHealth = math.max(0, health - dealt)
@@ -221,6 +225,46 @@ function DamageService.Knockback(target: Model, from: Vector3, force: number)
 	target:SetAttribute("KnockbackAt", now())
 end
 
+-- v143 Chill (Ice Age weapons): frost builds up on a dino (attribute Chill 0..100) and slows it more and
+-- more. At 100 it FREEZES solid (rooted + stunned, +30% damage taken) and the frost resets. Frost melts
+-- away 18/s once nothing has chilled it for 1.5 s. Bosses fill up at half speed and thaw twice as fast.
+local chilled: { [Model]: boolean } = {}
+DamageService.Frozen = Signal.new() -- (target, player)
+
+function DamageService.Freeze(target: Model, seconds: number, player: Player?)
+	if not DamageService.IsAlive(target) then
+		return
+	end
+	local boss = target:GetAttribute("Boss") ~= nil
+	local secs = if boss then seconds * 0.5 else seconds
+	extend(target, "FrozenUntil", secs)
+	extend(target, "RootedUntil", secs)
+	extend(target, "StunnedUntil", secs)
+	target:SetAttribute("Chill", 0)
+	local _, size = target:GetBoundingBox()
+	Net.Get("ItemFx"):FireAllClients("Frozen", target:GetPivot().Position, { Model = target, Time = secs, Size = math.max(size.X, size.Y, size.Z) })
+	DamageService.Frozen:Fire(target, player)
+end
+
+function DamageService.Chill(target: Model, amount: number, player: Player?)
+	if not DamageService.IsAlive(target) or amount <= 0 then
+		return
+	end
+	if (target:GetAttribute("FrozenUntil") or 0) > now() then
+		return
+	end
+	local boss = target:GetAttribute("Boss") ~= nil
+	local c = (target:GetAttribute("Chill") or 0) + amount * (if boss then 0.5 else 1)
+	target:SetAttribute("ChillAt", now())
+	chilled[target] = true
+	if c >= 100 then
+		DamageService.Freeze(target, 2, player)
+		return
+	end
+	target:SetAttribute("Chill", c)
+	DamageService.Slow(target, 1 - c / 260, 1.6)
+end
+
 -- Area helper: all living targets within radius of a point.
 function DamageService.TargetsInRadius(position: Vector3, radius: number): { Model }
 	local out = {}
@@ -290,8 +334,24 @@ function DamageService.Init()
 			end
 			target:SetAttribute("Burning", active.Burn == true)
 			target:SetAttribute("Bleeding", active.Bleed == true)
+			if active.Poison or target:GetAttribute("Poisoning") then
+				target:SetAttribute("Poisoning", active.Poison == true)
+			end
 			if #list == 0 then
 				dots[target] = nil
+			end
+		end
+		-- v143 frost melts
+		for target in chilled do
+			local c = target:GetAttribute("Chill") or 0
+			if not target.Parent or c <= 0 then
+				chilled[target] = nil
+				if target.Parent then
+					target:SetAttribute("Chill", nil)
+				end
+			elseif t - (target:GetAttribute("ChillAt") or 0) > 1.5 then
+				local melt = 18 * step * (if target:GetAttribute("Boss") then 2 else 1)
+				target:SetAttribute("Chill", math.max(0, c - melt))
 			end
 		end
 	end)

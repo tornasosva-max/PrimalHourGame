@@ -149,7 +149,40 @@ local Audio = {
 			EpochRifle = { Id = "5319503743", Pitch = 1.2, Volume = 0.55, MaxSeconds = 0.35 },
 			DawnbreakerHammer = { Id = "86787215839515", Pitch = 0.8, Volume = 1, MaxSeconds = 1.4 },
 			FractureCannon = { Id = "70599989654197", Pitch = 1.25, Volume = 1, MaxSeconds = 2.5 },
+			-- v143 BIOME ARSENAL: every biome has its own sound family. Layer = a second sound on top.
+			-- jungle: pops, wood and buzzing
+			BambooPopper = { Id = "134633278315554", Pitch = 1.35, Volume = 0.7, MaxSeconds = 0.4 },
+			LeafbladeMachete = { Id = "7118966167", Pitch = 1.15, Volume = 0.8, MaxSeconds = 0.8 },
+			ThornBow = { Id = "9113612888", Pitch = 1.7, Volume = 0.6, MaxSeconds = 0.5 },
+			BeehiveLauncher = { Id = "9120809603", Pitch = 1.4, Volume = 0.7, MaxSeconds = 0.6, Layer = { Id = "93161411388250", Pitch = 1.1, Volume = 0.45, MaxSeconds = 1.2 } },
+			-- shipwreck: black powder, conch, iron
+			Blunderbuss = { Id = "132049253240174", Pitch = 1.45, Volume = 0.95, MaxSeconds = 1.3, Layer = { Id = "132711300701696", Pitch = 0.8, Volume = 0.6, MaxSeconds = 1 } },
+			LullabyConch = { Id = "9113888413", Pitch = 1.2, Volume = 0.7, MaxSeconds = 1.4, Restart = true },
+			AnchorSmasher = { Id = "86787215839515", Pitch = 0.75, Volume = 0.95, MaxSeconds = 1.2, Layer = { Id = "9125672562", Pitch = 0.9, Volume = 0.45, MaxSeconds = 0.8 } },
+			SkippingCannon = { Id = "125205557479599", Pitch = 1.1, Volume = 1, MaxSeconds = 1.6 },
+			SharkHarpoon = { Id = "94601065295612", Pitch = 0.9, Volume = 0.85, MaxSeconds = 1.6 },
+			-- candy: pops, squishes, boings
+			GumballBouncer = { Id = "132948338000932", Pitch = 1, Volume = 0.8, MaxSeconds = 0.5 },
+			LollipopHammer = { Id = "86787215839515", Pitch = 1.3, Volume = 0.85, MaxSeconds = 0.9 },
+			JellyBeanBlaster = { Id = "109359226723492", Pitch = 1.4, Volume = 0.5, MaxSeconds = 0.25 },
+			CandyBomb = { Id = "114084372675009", Pitch = 0.8, Volume = 0.9, MaxSeconds = 0.8 },
+			-- toy box: clicky plastic, springs and fireworks
+			DartStorm = { Id = "9117054401", Pitch = 1.8, Volume = 0.35, MaxSeconds = 0.15 },
+			SpringPunch = { Id = "111237552536869", Pitch = 0.9, Volume = 0.85, MaxSeconds = 0.8 },
+			BottleRocket = { Id = "126697483821683", Pitch = 1.2, Volume = 0.8, MaxSeconds = 1.5 },
+			WindUpWalker = { Id = "9120224646", Pitch = 1, Volume = 0.8, MaxSeconds = 1 },
+			-- ice age: glassy cracks and crunching snow
+			GlacierLance = { Id = "543280386", Pitch = 1.3, Volume = 0.8, MaxSeconds = 1, Layer = { Id = "118615484029122", Pitch = 1.5, Volume = 0.45, MaxSeconds = 1 } },
+			BlizzardCannon = { Id = "9119315072", Pitch = 1.3, Volume = 0.9, MaxSeconds = 1, Layer = { Id = "70599989654197", Pitch = 1.4, Volume = 0.55, MaxSeconds = 1.5 } },
+			FrostbiteGreatsword = { Id = "7118966167", Pitch = 0.8, Volume = 0.9, MaxSeconds = 1, Layer = { Id = "9114863539", Pitch = 1.3, Volume = 0.4, MaxSeconds = 0.6 } },
+			AuroraBeam = { Id = "9112823813", Pitch = 1.8, Volume = 0.35, MaxSeconds = 0.3, Restart = true },
+			-- magma: deep booms, roaring fire and rock
+			MoltenCoreRifle = { Id = "5319503743", Pitch = 0.85, Volume = 0.6, MaxSeconds = 0.45 },
+			VolcanoGreataxe = { Id = "86787215839515", Pitch = 0.65, Volume = 1, MaxSeconds = 1.4, Layer = { Id = "9118628381", Pitch = 0.9, Volume = 0.6, MaxSeconds = 1 } },
+			DragonsBreath = { Id = "9114463219", Pitch = 1, Volume = 0.6, MaxSeconds = 0.5, Restart = true },
+			MeteorMortar = { Id = "70599989654197", Pitch = 0.7, Volume = 1, MaxSeconds = 3 },
 			-- not player-held
+			JeepGun = { Id = "5319503743", Pitch = 1, Volume = 0.6, MaxSeconds = 0.45 }, -- the Ranger Jeep's mounted gun
 			AutoTurret = { Id = "5319503743", Pitch = 1.3, Volume = 0.4, MaxSeconds = 0.3 },
 			BaseTurret = { Id = "5319503743", Pitch = 1.15, Volume = 0.5, MaxSeconds = 0.35 }, -- outpost wall turrets
 		},
@@ -308,6 +341,19 @@ local Audio = {
 		Boom = { Id = "9114362625", Pitch = 0.7, Volume = 1, MaxSeconds = 1.2 }, -- deep sonic boom
 		Fizz = { Id = "9120009360", Pitch = 2.2, Volume = 0.5, MaxSeconds = 0.6 }, -- soda / sugar fizz
 		WindRush = { Id = "88113568272089", Volume = 0.6, MaxSeconds = 1.5 },
+
+		-- v143 Biome Arsenal weapon effects
+		SeedPop = { Id = "134633278315554", Pitch = 0.85, Volume = 0.9, MaxSeconds = 0.6 }, -- giant seed bursting
+		BeeBuzz = { Id = "93161411388250", Pitch = 1, Volume = 0.6, MaxSeconds = 2.5 }, -- angry swarm
+		Firework = { Id = "118238322532880", Pitch = 1, Volume = 0.9, MaxSeconds = 2 },
+		Confetti = { Id = "85683717759388", Pitch = 1, Volume = 0.7, MaxSeconds = 1.5 },
+		MeteorFall = { Id = "118217695193917", Pitch = 0.8, Volume = 0.9, MaxSeconds = 1.2 }, -- burning rock whoosh
+		Firebomb = { Id = "127421570919272", Pitch = 1, Volume = 1, MaxSeconds = 2 },
+		MetalClang = { Id = "9125672562", Pitch = 1, Volume = 0.7, MaxSeconds = 0.9 },
+		ArrowHit = { Id = "106904683521469", Pitch = 1, Volume = 0.7, MaxSeconds = 0.6 },
+		Splat = { Id = "123010080760049", Pitch = 1.2, Volume = 0.7, MaxSeconds = 0.8 }, -- jelly / honey splat
+		Avalanche = { Id = "9125366799", Pitch = 1.2, Volume = 0.6, MaxSeconds = 2 }, -- blizzard roar
+		WindUpKey = { Id = "9120220652", Pitch = 1, Volume = 0.8, MaxSeconds = 1 }, -- toy key ratchet
 	},
 
 	-- v132: every creature has its own voice (spotting you, its powers, hurt yelps, death cries) instead of

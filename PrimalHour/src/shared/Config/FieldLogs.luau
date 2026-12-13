@@ -21,8 +21,8 @@ local Logs = {
 		Text = "A Parasaurolophus herd walked right past the rover. They hummed to each other like tuning forks. I cried a little. Don't tell Rhee." },
 	{ Id = "FL_007", Biome = "Fernwood", Author = "Dr. Pell Varga", Title = "Clocktower?",
 		Text = "There's a clocktower in the jungle. Victorian. Rusted. It should not exist for sixty-five million years. Its hands run backward." },
-	{ Id = "FL_RaptorClaws", Biome = "Fernwood", Author = "Dr. Pell Varga", Title = "Claw Study, Specimen 4", Blueprint = "RaptorClaws",
-		Text = "Recovered a raptor sickle claw and bonded it to a work glove. With a servo in the wrist it punches like a pneumatic hammer. Schematic attached." },
+	{ Id = "FL_RaptorClaws", Biome = "Fernwood", Author = "Dr. Pell Varga", Title = "Angry Bees, Useful Bees", Blueprint = "BeehiveLauncher",
+		Text = "The jungle bees here are the size of grapes and they HATE dinos. Stuffed a hive in a bamboo launcher. Lob it, and the bees do the rest. Schematic attached." },
 	{ Id = "FL_009", Biome = "Fernwood", Author = "Ranger Tomas Iwu", Title = "Patrol Report 6",
 		Text = "Compies stripped a supply crate in under a minute. Recommend drones drop crates closer to camp. Crane refused. 'They'll learn to fetch.'" },
 	{ Id = "FL_010", Biome = "Fernwood", Author = "Dr. Saoirse Lin", Title = "Amber Glow",
@@ -33,8 +33,8 @@ local Logs = {
 	-- Shipwreck Bay (key Riverbend) -------------------------------------------------------
 	{ Id = "FL_012", Biome = "Riverbend", Author = "Ranger Tomas Iwu", Title = "The Galleon",
 		Text = "A whole pirate ship came through the rift and landed on the beach. Three masts, forty cannons, zero pirates. Something with fins lives in the hold now." },
-	{ Id = "FL_Bola", Biome = "Riverbend", Author = "Tech Marisol Rhee", Title = "Leg Tethers (Prototype)", Blueprint = "BolaLauncher",
-		Text = "Weighted cable launcher. Wraps a terror bird's legs in half a second; slows the big ones to a crawl. Built it from a ship's rope and a spring gun." },
+	{ Id = "FL_Bola", Biome = "Riverbend", Author = "Tech Marisol Rhee", Title = "Skipping Stones", Blueprint = "SkippingCannon",
+		Text = "Took a cannon off the galleon and sawed it down to carry. The balls skip along the sand like stones on water and blow up every time they land. Plans in the margin." },
 	{ Id = "FL_014", Biome = "Riverbend", Author = "Dr. Saoirse Lin", Title = "Message in a Bottle",
 		Text = "Found a bottle on the sand. The note inside is a treasure map of THIS bay, drawn 300 years ago. The X is next to our camp." },
 	{ Id = "FL_015", Biome = "Riverbend", Author = "Dr. Imani Okoro", Title = "The Lighthouse",
@@ -55,8 +55,8 @@ local Logs = {
 		Text = "Mutation rate correlates with distance from the gate and with nightfall. Here it doesn't make dinos bigger. It makes them sweeter. And meaner." },
 
 	-- Toy Box (key Redstone) ---------------------------------------------------------------
-	{ Id = "FL_Sonic", Biome = "Redstone", Author = "Dr. Saoirse Lin", Title = "They Hate the Tone", Blueprint = "SonicEmitter",
-		Text = "At 19 kilohertz the toy Pteranodons scatter and the wind-up raptors drop like dead batteries. I wired a field emitter. Cone pattern, short range, loud." },
+	{ Id = "FL_Sonic", Biome = "Redstone", Author = "Dr. Saoirse Lin", Title = "Wind-Up Volunteers", Blueprint = "WindUpWalker",
+		Text = "The wind-up soldiers here walk straight at whatever moves. So I packed one with fireworks and wound it up. It found the nearest raptor all by itself. Diagram attached." },
 	{ Id = "FL_023", Biome = "Redstone", Author = "Ranger Tomas Iwu", Title = "The Toy Castle",
 		Text = "There's a castle of building blocks taller than our gate. Pteranodons nest on the turrets. Took one egg for study. It was plastic. They followed me anyway." },
 	{ Id = "FL_024", Biome = "Redstone", Author = "Ranger Ama Osei", Title = "Train Tracks",
@@ -67,8 +67,8 @@ local Logs = {
 		Text = "The toy rocket is still broadcasting Team Kestrel's ID. Team Kestrel never made it to the Toy Box. Or they haven't yet." },
 
 	-- Ice Age (key Mirelight) ---------------------------------------------------------------
-	{ Id = "FL_Chrono", Biome = "Mirelight", Author = "Director Abel Crane", Title = "Residual Field Harvest", Blueprint = "ChronoRifle",
-		Text = "Concentrated residue slows local time when discharged. Weaponize it. A rifle that freezes a charging predator mid-stride sells itself." },
+	{ Id = "FL_Chrono", Biome = "Mirelight", Author = "Director Abel Crane", Title = "Bottled Northern Lights", Blueprint = "AuroraBeam",
+		Text = "The aurora over the ice is charged with rift energy. Caught some in a crystal and pointed it at a woolly rhino. The light jumped from beast to beast. Crane wants a hundred." },
 	{ Id = "FL_028", Biome = "Mirelight", Author = "Dr. Imani Okoro", Title = "The First Outpost",
 		Text = "Crane lied. We are not the first team. There's a frozen Chronos outpost under the ice with our logo on it. Older. Rusted. Same serial numbers." },
 	{ Id = "FL_029", Biome = "Mirelight", Author = "Ranger Ama Osei", Title = "Voices",
@@ -79,8 +79,8 @@ local Logs = {
 		Text = "There's a woolly Spinosaurus with a glowing lure under its jaw. It fishes through holes in the ice. So did Ranger Ekko. Don't follow the light." },
 
 	-- Magma Fields ----------------------------------------------------------------------
-	{ Id = "FL_AmberCannon", Biome = "Cinder", Author = "Dr. Imani Okoro", Title = "Resin Under Pressure", Blueprint = "AmberCannon",
-		Text = "Superheated amber fired as a slug encases its target, then fractures under thermal stress. Crude. Devastating. Plans attached." },
+	{ Id = "FL_AmberCannon", Biome = "Cinder", Author = "Dr. Imani Okoro", Title = "Calling Down the Sky", Blueprint = "MeteorMortar",
+		Text = "The rift above the volcano drops burning rocks wherever its energy lands. Built a mortar that fires a marker of that energy. Point it, and the sky does the rest. Plans attached." },
 	{ Id = "FL_033", Biome = "Cinder", Author = "Tech Marisol Rhee", Title = "Shelter 7",
 		Text = "Ash shelters 1 through 6 went silent one per night. I'm in 7. Something big is circling. The ash shows its footprints, bigger every lap." },
 	{ Id = "FL_034", Biome = "Cinder", Author = "Dr. Saoirse Lin", Title = "Caldera Readings",

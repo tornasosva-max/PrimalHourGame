@@ -1,118 +1,220 @@
--- Weapon catalogue. Costs are in Credits; Blueprint = Field Log id required.
+-- Weapon catalogue. Costs are in Credits; Blueprint = the weapon id a Field Log unlocks.
 -- Mode decides how WeaponService fires it:
 --   Melee      overlap box in front of the player
 --   Hitscan    instant ray (Pellets > 1 = shotgun spread)
 --   Projectile simulated shot (Speed studs/s, Gravity studs/s^2)
---   Cone       area cone in front (Sonic Emitter)
--- Effects (handled by DamageService/WeaponService): Burn, Bleed, Sedate, Stagger, Pin,
--- Knockback, Tether, Root, SlowField, Encase, Stun, Light, Patch, CutVines, Lunge, Recall.
+--   Cone       area cone in front
+-- Effects (handled by DamageService/WeaponService): Burn, Bleed, Poison, Sedate, Stagger, Knockback,
+-- Tether, Root, Slow, Chill, SlowField, Encase, Stun, Light, Patch, CutVines, Blast, Echo.
+--
+-- v143 BIOME ARSENAL: the shop weapons are sorted by biome. Every biome you open (Levels.Biomes) sells
+-- its own themed weapons, each with its own trick (Trick = the special mechanic WeaponPowers runs on the
+-- server and WeaponFx draws on the client), its own look, shot effect and sound. Later biomes = stronger.
+--   Biome      the biome it belongs to (Levels.BiomeOrder); the shop sorts and colours by it
+--   Trick      WeaponPowers mechanic id (Pop, LeafWave, Bow, Hive, Blunder, Lullaby, Skipper, Anchor,
+--              Ricochet, Flavors, Sticky, Lolly, SpinUp, Homing, Walker, Spring, Pierce, Blizzard, Beam,
+--              Frost, Molten, Flame, Fissure, Meteor)
+--   Anim       melee combo set (MeleeAnim): Blade (3 hits), Heavy (2 hits, two hands), Punch (3 hits)
+--   Trail      colour of melee swing trails / projectile trails
+-- Old shop weapons (v1-v142) were replaced; Renamed maps them to the new ones (DataService migrates saves).
 
 local Weapons = {
-	-- Melee ---------------------------------------------------------------------------------
-	Machete = {
-		Name = "Machete", Category = "Melee", Mode = "Melee", Rarity = "Common", Cost = 100, Short = "MCH",
-		Role = "Fast swings. Cuts through vines to open shortcuts.",
-		Stats = { Damage = 14, SwingTime = 0.35, Range = 7 },
+	-- JUNGLE (Fernwood, Level 1+): wood, leaves and bugs -------------------------------------------------
+	BambooPopper = {
+		Name = "Bamboo Popper", Category = "Ranged", Mode = "Hitscan", Rarity = "Common", Cost = 0, Starter = true, Short = "BMB",
+		Biome = "Fernwood", Trick = "Pop", Hold = "Pistol",
+		Role = "Spits hard jungle seeds. Every 5th shot is a GIANT seed that pops and hits every dino around it.",
+		Stats = { Damage = 13, FireRate = 3.6, Magazine = 15, Reload = 1.3, Range = 240, Spread = 0.6, Recoil = 1.1, PopEvery = 5, PopDamage = 28, PopRadius = 7 },
+		TierV = "Overgrowth: the giant seed sprouts a thorn patch that slows dinos.",
+	},
+	LeafbladeMachete = {
+		Name = "Leafblade Machete", Category = "Melee", Mode = "Melee", Rarity = "Common", Cost = 150, Short = "LFB",
+		Biome = "Fernwood", Trick = "LeafWave", Anim = "Blade", Trail = Color3.fromRGB(120, 230, 90),
+		Role = "Fast slashes that cut vines. Every 3rd slash throws a spinning LEAF WAVE that cuts through every dino in a line.",
+		Stats = { Damage = 16, SwingTime = 0.35, Range = 7, WaveDamage = 22, WaveRange = 34, WaveWidth = 7 },
 		Effects = { "CutVines" },
-		TierV = "Vinecutter: swings also stun Compsognathus.",
+		TierV = "Razor Leaves: leaf waves make dinos bleed.",
 	},
-	BoneClub = {
-		Name = "Bone Club", Category = "Melee", Mode = "Melee", Rarity = "Uncommon", Cost = 1800, Short = "CLB",
-		Role = "Heavy swing that staggers small dinos.",
-		Stats = { Damage = 38, SwingTime = 0.85, Range = 8, Stagger = 1.2 },
-		Effects = { "Stagger" },
-		TierV = "Bonebreaker: knocks small dinos down for 2 s.",
+	ThornBow = {
+		Name = "Thorn Bow", Category = "Ranged", Mode = "Projectile", Rarity = "Common", Cost = 900, Short = "BOW",
+		Biome = "Fernwood", Trick = "Bow", Hold = "Rifle",
+		Role = "HOLD to pull the string, LET GO to shoot. A full pull hits 3x harder and the arrow flies through up to 3 dinos.",
+		Stats = { Damage = 24, FullDamage = 75, ChargeTime = 0.9, FireRate = 1.6, Magazine = 12, Reload = 1.6, Range = 260, Speed = 280, Gravity = 22, Pierce = 3, Recoil = 2, WeakPointMultiplier = 2.25 },
+		TierV = "Thorn Volley: full-pull shots fire 3 arrows at once.",
 	},
-	ObsidianSpear = {
-		Name = "Obsidian Spear", Category = "Melee", Mode = "Melee", Rarity = "Rare", Cost = 6500, Short = "SPR",
-		Role = "Melee jabs. Hold [G] to throw, [G] again to recall. A charged throw pins small dinos.",
-		Stats = { Damage = 30, ThrowDamage = 55, SwingTime = 0.6, Range = 10, ThrowSpeed = 160, PinTime = 3 },
-		Effects = { "Throw", "Pin", "Recall" },
-		TierV = "Shatterpoint: the recalled spear hits everything on its way back.",
-	},
-	RaptorClaws = {
-		Name = "Raptor Claw Gauntlets", Category = "Melee", Mode = "Melee", Rarity = "Epic", Cost = 30000, Blueprint = "RaptorClaws", Short = "CLW",
-		Role = "Press [G] to lunge-dash. Every hit bleeds.",
-		Stats = { Damage = 22, SwingTime = 0.3, Range = 7, LungeDistance = 22, BleedDps = 6, BleedTime = 4 },
-		Effects = { "Bleed", "Lunge" },
-		TierV = "Pack Instinct: +8% damage per bleeding dino nearby.",
+	BeehiveLauncher = {
+		Name = "Beehive Launcher", Category = "Ranged", Mode = "Projectile", Rarity = "Common", Cost = 1800, Blueprint = "BeehiveLauncher", Short = "HIV",
+		Biome = "Fernwood", Trick = "Hive", Hold = "Rifle",
+		Role = "Lobs a beehive. It bursts into ANGRY BEES that chase the nearest dinos, sting them and poison them.",
+		Stats = { Damage = 20, FireRate = 0.9, Magazine = 3, Reload = 2.2, Range = 130, Speed = 105, Gravity = 70, Bees = 5, BeeDamage = 10, BeeRange = 28, PoisonDps = 5, PoisonTime = 4, Recoil = 3 },
+		TierV = "Queen Bee: every hive lets out 3 extra bees.",
 	},
 
-	-- Ranged --------------------------------------------------------------------------------
-	SurveyPistol = {
-		Name = "Survey Pistol", Category = "Ranged", Mode = "Hitscan", Rarity = "Common", Cost = 0, Starter = true, Short = "PST",
-		Role = "Basic sidearm.",
-		Stats = { Damage = 12, FireRate = 4, Magazine = 12, Reload = 1.4, Range = 250, Spread = 0.6, Recoil = 1.2 },
-		TierV = "Field Calibrated: weak-point hits refund 1 round.",
-	},
-	FlareRevolver = {
-		Name = "Flare Revolver", Category = "Ranged", Mode = "Hitscan", Rarity = "Common", Cost = 900, Short = "FLR",
-		Role = "Flares light the night, set targets on fire and mark them for teammates.",
-		Stats = { Damage = 18, FireRate = 1.5, Magazine = 6, Reload = 2.2, Range = 220, BurnDps = 5, BurnTime = 4, LightTime = 12, Spread = 0.5, Recoil = 3 },
-		Effects = { "Burn", "Light" },
-		TierV = "Signal Fire: hit dinos show on teammates' compass for 20 s.",
-	},
-	TranqRifle = {
-		Name = "Tranq Rifle", Category = "Ranged", Mode = "Hitscan", Rarity = "Uncommon", Cost = 3500, Short = "TRQ",
-		Role = "Builds sedation. A sleeping dino can be captured for 1.5x the kill payout.",
-		Stats = { Damage = 4, Sedation = 22, FireRate = 1, Magazine = 5, Reload = 2.6, Range = 300, Spread = 0.1, Recoil = 2 },
-		Effects = { "Sedate" },
-		TierV = "Deep Sleep: sedated dinos stay asleep 50% longer.",
-	},
-	HarpoonGun = {
-		Name = "Harpoon Gun", Category = "Ranged", Mode = "Projectile", Rarity = "Rare", Cost = 7500, Short = "HRP",
-		Role = "Tethers to what it hits. Hold [G] to reel small dinos in, or pull yourself to walls and cliffs.",
-		Stats = { Damage = 35, FireRate = 0.7, Magazine = 1, Reload = 1.8, Range = 90, Speed = 220, Gravity = 20, ReelSpeed = 45, Recoil = 4 },
-		Effects = { "Tether" },
-		TierV = "Anchor Line: tethered dinos are pinned for 4 s.",
-	},
-	ScatterBlaster = {
-		Name = "Scatter Blaster", Category = "Ranged", Mode = "Hitscan", Rarity = "Rare", Cost = 9000, Short = "SCT",
-		Role = "Close-range spread with knockback.",
-		Stats = { Damage = 9, Pellets = 8, Spread = 7, FireRate = 1.2, Magazine = 6, Reload = 2.8, Range = 45, Knockback = 40, Recoil = 6 },
+	-- SHIPWRECK BAY (Riverbend, Level 3+): pirate wood, brass and sea -----------------------------------
+	Blunderbuss = {
+		Name = "Pirate Blunderbuss", Category = "Ranged", Mode = "Hitscan", Rarity = "Uncommon", Cost = 2500, Short = "BLN",
+		Biome = "Riverbend", Trick = "Blunder", Hold = "Rifle",
+		Role = "A huge BOOM of scrap that knocks dinos flying. The kick throws YOU back too: shoot the ground to rocket-jump!",
+		Stats = { Damage = 8, Pellets = 10, Spread = 7.5, FireRate = 1.1, Magazine = 4, Reload = 2.4, Range = 46, Knockback = 45, SelfKnockback = 62, Recoil = 7 },
 		Effects = { "Knockback" },
-		TierV = "Bull Charge: knockback staggers Territorial dinos.",
+		TierV = "Powder Keg: point-blank blasts set dinos on fire.",
 	},
-	BolaLauncher = {
-		Name = "Bola Launcher", Category = "Ranged", Mode = "Projectile", Rarity = "Rare", Cost = 11000, Blueprint = "BolaLauncher", Short = "BOL",
-		Role = "Tangles legs: a long root on raptors, a slow on big dinos.",
-		Stats = { Damage = 6, FireRate = 0.8, Magazine = 3, Reload = 2.5, Range = 80, Speed = 120, Gravity = 60, RootTime = 4, BigSlow = 0.45, Recoil = 2 },
-		Effects = { "Root" },
-		TierV = "Double Bola: each shot fires two linked bolas.",
+	LullabyConch = {
+		Name = "Lullaby Conch", Category = "Ranged", Mode = "Cone", Rarity = "Uncommon", Cost = 3500, Short = "CNC",
+		Biome = "Riverbend", Trick = "Lullaby", Hold = "Pistol",
+		Role = "Blows a sleepy sea song. Every dino in front gets drowsy and slow. A dino that falls ASLEEP can be captured for 1.5x pay!",
+		Stats = { Damage = 6, Sedation = 17, ConeAngle = 34, FireRate = 1.4, Magazine = 6, Reload = 2.4, Range = 46, Slow = 0.7, Recoil = 1 },
+		Effects = { "Sedate" },
+		TierV = "Deep Sleep: sleeping dinos stay asleep 50% longer.",
 	},
-	VolcanicRepeater = {
-		Name = "Volcanic Repeater", Category = "Ranged", Mode = "Hitscan", Rarity = "Epic", Cost = 18000, Short = "VLC", Automatic = true,
-		Role = "Automatic rifle. Magma rounds leave burning patches.",
-		Stats = { Damage = 11, FireRate = 9, Magazine = 30, Reload = 2.1, Range = 260, PatchDps = 8, PatchTime = 3, Spread = 1.2, Recoil = 0.9 },
-		Effects = { "Patch" },
-		TierV = "Magma Core: every 10th round erupts in a 6-stud burst.",
+	AnchorSmasher = {
+		Name = "Anchor Smasher", Category = "Melee", Mode = "Melee", Rarity = "Uncommon", Cost = 4500, Short = "ANC",
+		Biome = "Riverbend", Trick = "Anchor", Anim = "Heavy", Trail = Color3.fromRGB(120, 210, 230), MeleeWidth = 12,
+		Role = "A ship's anchor on a chain. Big smashes knock dinos back, and the 2nd hit SPINS all the way round, hitting everything near you.",
+		Stats = { Damage = 36, SwingTime = 0.8, Range = 9, Knockback = 45, Stagger = 1, SpinRadius = 12 },
+		Effects = { "Knockback", "Stagger" },
+		TierV = "Undertow: the spin pulls dinos in before smashing them away.",
 	},
-	SonicEmitter = {
-		Name = "Sonic Emitter", Category = "Ranged", Mode = "Cone", Rarity = "Epic", Cost = 22000, Blueprint = "SonicEmitter", Short = "SNC",
-		Role = "Cone of sound that stuns and scares dinos. Strong against pterosaurs.",
-		Stats = { Damage = 15, ConeAngle = 40, FireRate = 0.6, Magazine = 4, Reload = 3, Range = 40, StunTime = 1.5, FlyerMultiplier = 2.5, Recoil = 2 },
-		Effects = { "Stun", "Scare" },
-		TierV = "Resonance: stunned dinos take +20% damage from all sources.",
+	SkippingCannon = {
+		Name = "Skipping Cannon", Category = "Ranged", Mode = "Projectile", Rarity = "Uncommon", Cost = 5500, Blueprint = "SkippingCannon", Short = "SKP",
+		Biome = "Riverbend", Trick = "Skipper", Hold = "Rifle",
+		Role = "A hand cannon. The cannonball SKIPS along the ground like a stone on water and blows up on every bounce.",
+		Stats = { Damage = 45, BlastDamage = 32, BlastRadius = 8, Bounces = 3, FireRate = 0.7, Magazine = 3, Reload = 2.6, Range = 170, Speed = 120, Gravity = 60, Recoil = 6 },
+		TierV = "Broadside: one more bounce, and every boom is bigger.",
 	},
-	ChronoRifle = {
-		Name = "Chrono Rifle", Category = "Ranged", Mode = "Hitscan", Rarity = "Legendary", Cost = 45000, Blueprint = "ChronoRifle", Short = "CHR",
-		Role = "Shots slow time in a small bubble around the target.",
-		Stats = { Damage = 40, FireRate = 1.2, Magazine = 8, Reload = 2.4, Range = 320, BubbleRadius = 10, SlowFactor = 0.4, BubbleTime = 3, Spread = 0.1, Recoil = 3 },
-		Effects = { "SlowField" },
-		TierV = "Paradox: bubbles also slow dino projectiles and spit.",
+	SharkHarpoon = {
+		Name = "Shark Harpoon", Category = "Ranged", Mode = "Projectile", Rarity = "Uncommon", Cost = 6500, Short = "SHK",
+		Biome = "Riverbend", Trick = "Tether", Hold = "Rifle", Alt = "REEL",
+		Role = "Fires a toothy harpoon on a rope. Hold [Q] to REEL small dinos in, or zip yourself to walls and cliffs.",
+		Stats = { Damage = 42, FireRate = 0.8, Magazine = 1, Reload = 1.5, Range = 100, Speed = 240, Gravity = 18, ReelSpeed = 48, BleedDps = 6, BleedTime = 3, Recoil = 4 },
+		Effects = { "Tether", "Bleed" },
+		TierV = "Anchor Line: hooked dinos can't move for 4 s.",
 	},
-	BigGameExpress = {
-		Name = "Big Game Express", Category = "Ranged", Mode = "Hitscan", Rarity = "Legendary", Cost = 60000, Short = "EXP",
-		Role = "Huge single shots with a big weak-point multiplier, built for Apex dinos.",
-		Stats = { Damage = 260, FireRate = 0.5, Magazine = 2, Reload = 3.5, Range = 400, WeakPointMultiplier = 3, Spread = 0.05, Recoil = 10 },
-		TierV = "Trophy Load: Apex weak-point hits stagger the boss.",
+
+	-- CANDY LAND (TarPits, Level 6+): sugar, jelly and gumballs ------------------------------------------
+	GumballBouncer = {
+		Name = "Gumball Bouncer", Category = "Ranged", Mode = "Hitscan", Rarity = "Rare", Cost = 8000, Short = "GUM",
+		Biome = "TarPits", Trick = "Ricochet", Hold = "Pistol",
+		Role = "Shoots super-bouncy gumballs. Each one BOUNCES off the dino it hits into up to 3 more dinos.",
+		Stats = { Damage = 30, FireRate = 2.4, Magazine = 12, Reload = 1.9, Range = 220, Spread = 0.5, Recoil = 2, Ricochet = 3, RicochetRange = 24, Falloff = 0.8 },
+		TierV = "Jawbreaker: bounces don't get weaker.",
 	},
-	AmberCannon = {
-		Name = "Amber Cannon", Category = "Ranged", Mode = "Projectile", Rarity = "Legendary", Cost = 120000, AmberCost = 400, Blueprint = "AmberCannon", Short = "AMB",
-		Role = "Encases a dino in amber, then shatters for burst damage.",
-		Stats = { Damage = 120, ShatterDamage = 400, FireRate = 0.25, Magazine = 1, Reload = 4, Range = 150, Speed = 90, Gravity = 40, EncaseTime = 3, Recoil = 8 },
-		Effects = { "Encase" },
-		TierV = "Fossilize: shattering a kill drops +1 Fossil Shard.",
+	LollipopHammer = {
+		Name = "Lollipop Hammer", Category = "Melee", Mode = "Melee", Rarity = "Rare", Cost = 9500, Short = "LOL",
+		Biome = "TarPits", Trick = "Lolly", Anim = "Blade", Trail = Color3.fromRGB(255, 120, 200), MeleeWidth = 11,
+		Role = "Every hit gives you a SUGAR RUSH (run faster). The 3rd hit is a giant BONK that knocks dinos dizzy.",
+		Stats = { Damage = 42, SwingTime = 0.6, Range = 9, StunTime = 1.6, RushSpeed = 1.3, RushTime = 2.5 },
+		TierV = "Sweet Tooth: every BONK heals you 15 HP.",
+	},
+	JellyBeanBlaster = {
+		Name = "Jelly Bean Blaster", Category = "Ranged", Mode = "Hitscan", Rarity = "Rare", Cost = 11000, Short = "JLY", Automatic = true,
+		Biome = "TarPits", Trick = "Flavors", Hold = "Rifle",
+		Role = "Sprays jelly beans. Every flavour does something: RED burns, GREEN poisons, BLUE slows, YELLOW zaps a 2nd dino, PURPLE hits extra hard.",
+		Stats = { Damage = 9, FireRate = 8.5, Magazine = 40, Reload = 2, Range = 200, Spread = 1.4, Recoil = 0.6 },
+		TierV = "Sugar High: every 15th bean is a RAINBOW bean that does all five.",
+	},
+	CandyBomb = {
+		Name = "Candy Bomb Launcher", Category = "Ranged", Mode = "Projectile", Rarity = "Rare", Cost = 13000, Short = "BOM",
+		Biome = "TarPits", Trick = "Sticky", Hold = "Rifle",
+		Role = "Fires a sticky candy bomb. It STICKS to what it hits, then explodes and throws out 4 little jelly bombs.",
+		Stats = { Damage = 10, BlastDamage = 95, BlastRadius = 10, Bomblets = 4, BombletDamage = 28, FuseTime = 1.2, FireRate = 0.8, Magazine = 2, Reload = 2.4, Range = 150, Speed = 130, Gravity = 45, Recoil = 5 },
+		TierV = "Party Pack: 3 more jelly bombs.",
+	},
+
+	-- TOY BOX (Redstone, Level 10+): plastic, foam darts and wind-up toys --------------------------------
+	DartStorm = {
+		Name = "Dart Storm", Category = "Ranged", Mode = "Hitscan", Rarity = "Epic", Cost = 16000, Short = "DRT", Automatic = true,
+		Biome = "Redstone", Trick = "SpinUp", Hold = "Rifle",
+		Role = "A toy minigun full of foam darts. Hold fire: the barrels SPIN UP and it shoots faster and faster.",
+		Stats = { Damage = 9, FireRate = 16, StartRate = 4, SpinTime = 1.3, Magazine = 90, Reload = 2.8, Range = 200, Spread = 1.7, Recoil = 0.35 },
+		TierV = "Overdrive: spins up twice as fast.",
+	},
+	SpringPunch = {
+		Name = "Spring Punch", Category = "Melee", Mode = "Melee", Rarity = "Epic", Cost = 15000, Short = "PCH",
+		Biome = "Redstone", Trick = "Spring", Anim = "Punch", Trail = Color3.fromRGB(255, 70, 70), MeleeWidth = 5,
+		Role = "A boxing glove on a giant spring. Punches reach really far and send dinos FLYING.",
+		Stats = { Damage = 60, SwingTime = 0.7, Range = 17, Knockback = 85, Stagger = 1 },
+		Effects = { "Knockback", "Stagger" },
+		TierV = "Haymaker: every 3rd punch stuns the dino for 1 s.",
+	},
+	BottleRocket = {
+		Name = "Bottle Rocket Launcher", Category = "Ranged", Mode = "Projectile", Rarity = "Epic", Cost = 20000, Short = "RKT",
+		Biome = "Redstone", Trick = "Homing", Hold = "Rifle",
+		Role = "Fires fizzing toy rockets that FOLLOW the dino you aim at and burst into confetti fireworks.",
+		Stats = { Damage = 70, BlastDamage = 50, BlastRadius = 9, Turn = 3, FireRate = 0.9, Magazine = 4, Reload = 2.6, Range = 230, Speed = 95, Gravity = 0, Recoil = 4 },
+		TierV = "Grand Finale: every blast throws out 3 mini fireworks.",
+	},
+	WindUpWalker = {
+		Name = "Wind-Up Walker", Category = "Ranged", Mode = "Projectile", Rarity = "Epic", Cost = 24000, Blueprint = "WindUpWalker", Short = "WND",
+		Biome = "Redstone", Trick = "Walker", Hold = "Rifle",
+		Role = "Launches a wind-up toy robot. It marches to the nearest dino, hugs it and goes KABOOM.",
+		Stats = { Damage = 0, BlastDamage = 170, BlastRadius = 11, StunTime = 1, WalkSpeed = 16, WalkTime = 7, FireRate = 0.5, Magazine = 2, Reload = 3, Range = 70, Speed = 70, Gravity = 60, Recoil = 3 },
+		TierV = "Twin Pack: each shot sends out 2 walkers.",
+	},
+
+	-- ICE AGE (Mirelight, Level 15+): ice, snow and the northern lights ----------------------------------
+	-- Chill: hits build up frost on a dino (DamageService.Chill). At 100 it FREEZES solid for 2 s and
+	-- frozen dinos take +30% damage.
+	GlacierLance = {
+		Name = "Glacier Lance", Category = "Ranged", Mode = "Hitscan", Rarity = "Legendary", Cost = 28000, Short = "GLC",
+		Biome = "Mirelight", Trick = "Pierce", Hold = "Rifle",
+		Role = "An ice sniper. Each shot is a frozen rail that goes THROUGH up to 5 dinos in a line and chills them.",
+		Stats = { Damage = 88, FireRate = 1.4, Magazine = 6, Reload = 2.2, Range = 360, Pierce = 5, Chill = 30, Spread = 0.05, Recoil = 5, WeakPointMultiplier = 2.5 },
+		TierV = "Permafrost: shots chill twice as much.",
+	},
+	BlizzardCannon = {
+		Name = "Blizzard Cannon", Category = "Ranged", Mode = "Projectile", Rarity = "Legendary", Cost = 34000, Short = "BLZ",
+		Biome = "Mirelight", Trick = "Blizzard", Hold = "Rifle",
+		Role = "Fires a giant snowball that bursts into a BLIZZARD. Dinos inside are slowed, chilled and frozen.",
+		Stats = { Damage = 70, BlastDamage = 45, BlastRadius = 9, StormRadius = 11, StormTime = 6, StormDps = 18, StormChill = 16, FireRate = 0.7, Magazine = 3, Reload = 2.6, Range = 180, Speed = 110, Gravity = 50, Recoil = 6 },
+		TierV = "Whiteout: the blizzard lasts twice as long.",
+	},
+	FrostbiteGreatsword = {
+		Name = "Frostbite Greatsword", Category = "Melee", Mode = "Melee", Rarity = "Legendary", Cost = 30000, Short = "FRS",
+		Biome = "Mirelight", Trick = "Frost", Anim = "Blade", Trail = Color3.fromRGB(150, 230, 255), MeleeWidth = 12,
+		Role = "Every slash chills. The 3rd slash slams down a ring of ICE SPIKES that freezes dinos solid.",
+		Stats = { Damage = 72, SwingTime = 0.55, Range = 11, Chill = 34, SpikeRadius = 11 },
+		TierV = "Shatter: hitting a frozen dino shatters the ice for big damage around it.",
+	},
+	AuroraBeam = {
+		Name = "Aurora Beam", Category = "Ranged", Mode = "Hitscan", Rarity = "Legendary", Cost = 42000, Blueprint = "AuroraBeam", Short = "AUR", Automatic = true,
+		Biome = "Mirelight", Trick = "Beam", Hold = "Rifle",
+		Role = "Hold fire for a beam of northern lights. It JUMPS to 2 more dinos, and gets stronger the longer it stays on one.",
+		Stats = { Damage = 12, FireRate = 10, Magazine = 60, Reload = 2.4, Range = 95, Chain = 2, ChainRange = 16, ChainDamage = 0.5, RampMax = 1.7, RampTime = 2, Chill = 3, Spread = 0, Recoil = 0.1 },
+		TierV = "Solar Wind: the beam jumps to 2 more dinos.",
+	},
+
+	-- MAGMA FIELDS (Cinder, Level 20+): lava, obsidian and fire -------------------------------------------
+	MoltenCoreRifle = {
+		Name = "Molten Core Rifle", Category = "Ranged", Mode = "Hitscan", Rarity = "Mythic", Cost = 50000, Short = "MLT", Automatic = true,
+		Biome = "Cinder", Trick = "Molten", Hold = "Rifle",
+		Role = "Automatic lava rounds that burn. Any dino it finishes off ERUPTS and blasts the dinos next to it.",
+		Stats = { Damage = 17, FireRate = 9, Magazine = 36, Reload = 2, Range = 280, Spread = 0.9, Recoil = 0.7, BurnDps = 6, BurnTime = 2, EruptDamage = 85, EruptRadius = 11 },
+		Effects = { "Burn" },
+		TierV = "Chain Reaction: eruptions leave lava on the ground.",
+	},
+	VolcanoGreataxe = {
+		Name = "Volcano Greataxe", Category = "Melee", Mode = "Melee", Rarity = "Mythic", Cost = 55000, Short = "VAX",
+		Biome = "Cinder", Trick = "Fissure", Anim = "Heavy", Trail = Color3.fromRGB(255, 120, 40), MeleeWidth = 12,
+		Role = "Every chop SPLITS THE GROUND: a line of lava eruptions races forward. The 2nd chop sends a giant one.",
+		Stats = { Damage = 95, SwingTime = 0.75, Range = 11, BurnDps = 12, BurnTime = 3, FissureDamage = 38, FissureLength = 26, FissureRadius = 5 },
+		Effects = { "Burn" },
+		TierV = "Rift: the eruptions leave burning ground.",
+	},
+	DragonsBreath = {
+		Name = "Dragon's Breath", Category = "Ranged", Mode = "Cone", Rarity = "Mythic", Cost = 60000, Short = "DRG", Automatic = true,
+		Biome = "Cinder", Trick = "Flame", Hold = "Rifle",
+		Role = "Hold fire to breathe a river of DRAGON FIRE. Burns every dino in front and sets the ground on fire.",
+		Stats = { Damage = 15, ConeAngle = 34, FireRate = 10, Magazine = 50, Reload = 2.6, Range = 28, BurnDps = 10, BurnTime = 3, PatchDps = 16, PatchTime = 3, Recoil = 0.15 },
+		Effects = { "Burn" },
+		TierV = "Inferno: the fire on the ground spreads twice as wide.",
+	},
+	MeteorMortar = {
+		Name = "Meteor Mortar", Category = "Ranged", Mode = "Projectile", Rarity = "Mythic", Cost = 95000, AmberCost = 300, Blueprint = "MeteorMortar", Short = "MTR",
+		Biome = "Cinder", Trick = "Meteor", Hold = "Rifle",
+		Role = "Lobs a burning rock that calls down a METEOR SHOWER on that spot.",
+		Stats = { Damage = 60, Meteors = 6, MeteorDamage = 78, MeteorRadius = 7, ShowerRadius = 12, ShowerTime = 1.6, BurnDps = 10, BurnTime = 3, FireRate = 0.35, Magazine = 2, Reload = 3.2, Range = 200, Speed = 100, Gravity = 55, Recoil = 8 },
+		TierV = "Extinction Event: 4 more meteors and a giant one at the end.",
 	},
 
 	-- Boss drops (v92, rebalanced v93): never sold. Low chance from night bosses
@@ -300,7 +402,12 @@ local function StatsFor(id: string, tier: number?)
 	local bonus = Upgrades.Bonus[math.clamp(tier or 1, 1, 5)]
 	local out = table.clone(def.Stats)
 	if bonus.Damage then
-		out.Damage = out.Damage * (1 + bonus.Damage)
+		-- every damage number grows with the tier (Damage, BlastDamage, BeeDamage, MeteorDamage, ...)
+		for k, v in out do
+			if type(v) == "number" and string.sub(k, -6) == "Damage" and k ~= "ChainDamage" then
+				out[k] = v * (1 + bonus.Damage)
+			end
+		end
 	end
 	if bonus.Magazine and out.Magazine then
 		out.Magazine = math.max(out.Magazine, math.floor(out.Magazine * (1 + bonus.Magazine) + 0.5))
@@ -312,8 +419,72 @@ local function StatsFor(id: string, tier: number?)
 	return out
 end
 
+-- v143: the old shop weapons and what a save that had them gets instead (DataService migrates the
+-- Weapons table, both quick bars, loadouts and blueprints once; the upgrade tier is kept).
+local Renamed = {
+	SurveyPistol = "BambooPopper",
+	Machete = "LeafbladeMachete",
+	FlareRevolver = "ThornBow",
+	BoneClub = "AnchorSmasher",
+	TranqRifle = "LullabyConch",
+	HarpoonGun = "SharkHarpoon",
+	ObsidianSpear = "LollipopHammer",
+	ScatterBlaster = "Blunderbuss",
+	BolaLauncher = "CandyBomb",
+	VolcanicRepeater = "MoltenCoreRifle",
+	SonicEmitter = "BottleRocket",
+	RaptorClaws = "FrostbiteGreatsword",
+	ChronoRifle = "AuroraBeam",
+	BigGameExpress = "DragonsBreath",
+	AmberCannon = "MeteorMortar",
+}
+-- old blueprint (keyed by the old weapon) -> the weapon that Field Log unlocks now
+local RenamedBlueprints = {
+	RaptorClaws = "BeehiveLauncher",
+	BolaLauncher = "SkippingCannon",
+	SonicEmitter = "WindUpWalker",
+	ChronoRifle = "AuroraBeam",
+	AmberCannon = "MeteorMortar",
+}
+
+-- The shop order: biome by biome, cheapest first (ArmoryApp, Stands).
+local BiomeOrder = { "Fernwood", "Riverbend", "TarPits", "Redstone", "Mirelight", "Cinder" }
+local ShopOrder = {}
+do
+	local list = {}
+	for id, def in Weapons do
+		if def.Biome then
+			table.insert(list, id)
+		end
+	end
+	table.sort(list, function(a, b)
+		local da, db = Weapons[a], Weapons[b]
+		local ba, bb = table.find(BiomeOrder, da.Biome) or 9, table.find(BiomeOrder, db.Biome) or 9
+		if ba ~= bb then
+			return ba < bb
+		end
+		return (da.Cost or 0) < (db.Cost or 0)
+	end)
+	ShopOrder = list
+end
+
+-- What the shop calls each biome's weapons
+local BiomeLabels = {
+	Fernwood = "JUNGLE",
+	Riverbend = "SHIPWRECK",
+	TarPits = "CANDY",
+	Redstone = "TOY BOX",
+	Mirelight = "ICE AGE",
+	Cinder = "MAGMA",
+}
+
 return {
 	List = Weapons,
+	Renamed = Renamed,
+	RenamedBlueprints = RenamedBlueprints,
+	ShopOrder = ShopOrder,
+	BiomeOrder = BiomeOrder,
+	BiomeLabels = BiomeLabels,
 	Upgrades = Upgrades,
 	WeakPoints = WeakPoints,
 	WeakPointCreditBonus = WeakPointCreditBonus,

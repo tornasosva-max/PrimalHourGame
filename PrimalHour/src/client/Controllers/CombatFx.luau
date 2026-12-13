@@ -10,6 +10,7 @@ local TweenService = game:GetService("TweenService")
 
 local Net = require(ReplicatedStorage.Shared.Modules.Net)
 local Vfx = require(script.Parent.Vfx)
+local WeaponFx = require(script.Parent.WeaponFx) -- v143 biome weapon looks
 
 local T = Vfx.Tex
 local WHITE = Color3.new(1, 1, 1)
@@ -189,9 +190,12 @@ function CombatFx.IsCrystal(weaponId: string?): boolean
 end
 
 -- hit: the local raycast result when we have it (own shots); otherwise the end point is probed
-function CombatFx.Tracer(from: Vector3, to: Vector3, weaponId: string?, hit: RaycastResult?)
+function CombatFx.Tracer(from: Vector3, to: Vector3, weaponId: string?, hit: RaycastResult?, seed: number?)
 	local length = (to - from).Magnitude
 	if length < 0.5 then
+		return
+	end
+	if WeaponFx.Tracer(from, to, weaponId, hit, seed) then
 		return
 	end
 	local water = WATER_GUNS[weaponId or ""]
@@ -213,13 +217,16 @@ function CombatFx.Tracer(from: Vector3, to: Vector3, weaponId: string?, hit: Ray
 end
 
 -- direction: where the shot goes (defaults to the camera's look)
-function CombatFx.MuzzleFlash(position: Vector3, color: Color3?, direction: Vector3?, weaponId: string?)
+function CombatFx.MuzzleFlash(position: Vector3, color: Color3?, direction: Vector3?, weaponId: string?, charge: number?)
 	local dir = direction
 	if not dir or dir.Magnitude < 1e-3 then
 		local cam = workspace.CurrentCamera
 		dir = if cam then cam.CFrame.LookVector else Vector3.new(0, 0, -1)
 	end
 	local d = (dir :: Vector3).Unit
+	if WeaponFx.Muzzle(position, d, weaponId, charge) then
+		return
+	end
 	local water = WATER_GUNS[weaponId or ""]
 	if water then
 		Vfx.Emit("Droplets", Vfx.Axis(position, d), 4, { Scale = 0.5 + water.Width * 0.4, Spread = 18, Color = water.Color:Lerp(WHITE, 0.4) })
@@ -243,7 +250,10 @@ local PROJECTILE_LOOKS = {
 	FractureCannon = { Size = Vector3.new(1.4, 1.4, 1.4), Color = Color3.fromRGB(70, 235, 255), Ball = true, Trail = Color3.fromRGB(150, 245, 255), Glow = true }, -- v139
 }
 
-function CombatFx.Projectile(weaponId: string, origin: Vector3, velocity: Vector3, gravity: number, lifetime: number)
+function CombatFx.Projectile(weaponId: string, origin: Vector3, velocity: Vector3, gravity: number, lifetime: number, opts: any?)
+	if WeaponFx.Projectile(weaponId, origin, velocity, gravity, lifetime, opts) then
+		return
+	end
 	local look = PROJECTILE_LOOKS[weaponId] or { Size = Vector3.new(0.5, 0.5, 1), Color = Color3.new(1, 1, 1), Trail = Color3.new(1, 1, 1) }
 	local p = fxPart({ Size = look.Size, Color = look.Color, Material = if look.Ball then Enum.Material.Glass else Enum.Material.Metal })
 	if look.Ball then
@@ -573,6 +583,9 @@ end
 
 function CombatFx.Item(kind: string, position: Vector3, data)
 	data = data or {}
+	if WeaponFx.Item(kind, position, data) then
+		return
+	end
 	if kind == "Grapple" then
 		local who = data.Player
 		if typeof(who) == "Instance" and who ~= Players.LocalPlayer and who:IsA("Player") and who.Character and typeof(data.To) == "Vector3" then
@@ -816,14 +829,20 @@ function CombatFx.Init()
 		local first = ends[1]
 		if typeof(first) == "Vector3" then
 			CombatFx.MuzzleFlash(muzzle, nil, first - muzzle, weaponId)
+		elseif WeaponFx.Has(weaponId) and character then
+			-- v143 cone weapons (flamethrower, conch): no end points, blow it the way they face
+			local hrp = character:FindFirstChild("HumanoidRootPart") :: BasePart?
+			if hrp then
+				CombatFx.MuzzleFlash(muzzle, nil, hrp.CFrame.LookVector, weaponId)
+			end
 		end
 		for _, to in ends do
 			CombatFx.Tracer(muzzle, to, weaponId)
 		end
 		require(script.Parent.SfxController).Gunshot(weaponId, muzzle, character)
 	end)
-	Net.Get("ProjectileFx").OnClientEvent:Connect(function(weaponId, origin, velocity, gravity, lifetime, shooter)
-		CombatFx.Projectile(weaponId, origin, velocity, gravity, lifetime)
+	Net.Get("ProjectileFx").OnClientEvent:Connect(function(weaponId, origin, velocity, gravity, lifetime, shooter, opts)
+		CombatFx.Projectile(weaponId, origin, velocity, gravity, lifetime, opts)
 		if typeof(origin) == "Vector3" and typeof(velocity) == "Vector3" and shooter ~= Players.LocalPlayer then
 			CombatFx.MuzzleFlash(origin, PROJECTILE_LOOKS[weaponId] and PROJECTILE_LOOKS[weaponId].Trail, velocity, weaponId)
 		end

@@ -7,6 +7,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Shared = ReplicatedStorage.Shared
 local Weapons = require(Shared.Config.Weapons)
 local FieldLogs = require(Shared.Config.FieldLogs)
+local Levels = require(Shared.Config.Levels)
 
 local UI = script.Parent.Parent
 local Controllers = UI.Parent.Controllers
@@ -18,24 +19,26 @@ local Theme = UIKit.Theme
 local CLAY = Color3.fromRGB(86, 67, 57)
 local GOLD_TEXT = Color3.fromRGB(255, 214, 110)
 local DIM = Color3.fromRGB(215, 195, 175)
-local STAT_NAMES = { Damage = "Damage", FireRate = "Fire rate", Magazine = "Magazine", Reload = "Reload", Range = "Range", Sedation = "Sedation", Pellets = "Pellets" }
+local STAT_NAMES = { Damage = "Damage", BlastDamage = "Blast damage", FireRate = "Fire rate", Magazine = "Magazine", Reload = "Reload", Range = "Range", Sedation = "Sedation", Pellets = "Pellets" }
 
 local ArmoryApp = {}
 
-local ORDER = {
-	"SurveyPistol", "Machete", "FlareRevolver", "BoneClub", "TranqRifle", "ObsidianSpear", "HarpoonGun",
-	"ScatterBlaster", "BolaLauncher", "VolcanicRepeater", "SonicEmitter", "RaptorClaws", "ChronoRifle", "BigGameExpress", "AmberCannon",
+-- v143 Biome Arsenal: the shop weapons come biome by biome (Config.Weapons.ShopOrder), then the drops
+local ORDER = table.clone(Weapons.ShopOrder)
+for _, id in {
 	-- boss drops (v92)
 	"TyrantCleaver", "QuakeMaul", "EmberLance", "ShadowfangSMG", "Tidebreaker",
 	-- fishing drops (v107)
 	"ReefRepeater", "RiptideRifle", "LeviathanRailgun",
 	-- mining drops (v113)
 	"GeodeCarbine", "PrismScatter", "SunstoneSaber", "VoidheartRailgun",
-}
+} do
+	table.insert(ORDER, id)
+end
 
 local grid: ScrollingFrame
 local detail: Frame
-local selected = "SurveyPistol"
+local selected = "BambooPopper"
 local filter = "All" -- v94 tabs: All / Guns / Melee / Boss
 
 local function blueprintLog(weaponId: string): string?
@@ -85,11 +88,15 @@ local function showDetail(id: string)
 	end
 	line(string.upper(def.Name), GOLD_TEXT, 22, Theme.Title)
 	line(`{def.Category} · {def.Mode} · {def.Rarity}`, DIM, 13, Theme.Display)
+	if def.Biome then
+		local gate = Levels.GateFor(id)
+		line(`{Weapons.BiomeLabels[def.Biome] or Levels.BiomeName(def.Biome)} WEAPON` .. (if gate > 1 then ` · LEVEL {gate}` else ""), Levels.BiomeColors[def.Biome] or DIM, 15, Theme.Title)
+	end
 	line(def.Role)
 	if owned then
 		line(`TIER {Weapons.Upgrades.Tiers[tier]}  {string.rep("★", tier)}{string.rep("☆", 5 - tier)}`, GOLD_TEXT, 16, Theme.Title)
 	end
-	local keys = { "Damage", "FireRate", "Magazine", "Reload", "Range", "Sedation", "Pellets" }
+	local keys = { "Damage", "BlastDamage", "FireRate", "Magazine", "Reload", "Range", "Sedation", "Pellets" }
 	-- (rebirth weapons: the damage they do at your level right now)
 	local scale = if def.Rebirth then require(Shared.Config.Rebirth).PowerAt(Players.LocalPlayer:GetAttribute("ExplorerLevel") or 1) else 1
 	for _, k in keys do
@@ -175,6 +182,8 @@ local function render()
 			buttonText, enabled = "FISHING CATCH ONLY", false
 		elseif def.MineDrop then
 			buttonText, enabled = "MINE OR FORGE IT", false
+		elseif Levels.GateFor(id) > (Players.LocalPlayer:GetAttribute("ExplorerLevel") or 1) then
+			buttonText, enabled = `REACH LEVEL {Levels.GateFor(id)}`, false
 		elseif locked then
 			buttonText, enabled = "BLUEPRINT NEEDED", false
 		else
@@ -190,7 +199,7 @@ local function render()
 		ShopKit.Card(grid, {
 			Id = id,
 			Title = string.upper(def.Name),
-			Subtitle = if owned then `Tier {Weapons.Upgrades.Tiers[owned.Tier or 1]}` else def.Category,
+			Subtitle = if owned then `Tier {Weapons.Upgrades.Tiers[owned.Tier or 1]}` elseif def.Biome then `{Weapons.BiomeLabels[def.Biome] or ""} {if def.Category == "Melee" then "MELEE" else "WEAPON"}` else def.Category,
 			Rarity = def.Rarity,
 			Model = ShopKit.ItemModel(id),
 			ButtonText = buttonText,
@@ -244,7 +253,9 @@ function ArmoryApp.Build(container: Frame)
 		end
 	end)
 	Players.LocalPlayer:GetAttributeChangedSignal("ExplorerLevel"):Connect(function()
-		if detail and detail.Parent then
+		if grid and grid.Parent then
+			render() -- (level-locked weapons open up)
+		elseif detail and detail.Parent then
 			showDetail(selected)
 		end
 	end)

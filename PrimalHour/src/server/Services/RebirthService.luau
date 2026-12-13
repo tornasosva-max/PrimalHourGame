@@ -296,7 +296,7 @@ local function wipe(player: Player, data)
 			kept[id] = entry
 		end
 	end
-	kept.SurveyPistol = { Tier = 1 }
+	kept.BambooPopper = { Tier = 1 }
 	data.Weapons = kept
 	for _, item in Rebirth.Items do
 		if item.Kind == "Weapon" and r.Items[item.Id] and not kept[item.Id] then
@@ -312,8 +312,8 @@ local function wipe(player: Player, data)
 			data.Hotbar[i] = ""
 		end
 	end
-	if not table.find(data.Hotbar, "SurveyPistol") and data.Hotbar[1] == "" then
-		data.Hotbar[1] = "SurveyPistol"
+	if not table.find(data.Hotbar, "BambooPopper") and data.Hotbar[1] == "" then
+		data.Hotbar[1] = "BambooPopper"
 	end
 	for _, loadout in data.Loadouts or {} do
 		if type(loadout) == "table" and type(loadout.Slots) == "table" then

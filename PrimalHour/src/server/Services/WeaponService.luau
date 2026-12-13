@@ -21,6 +21,7 @@ local Services = ServerScriptService.Server.Services
 local DataService = require(Services.DataService)
 local DamageService = require(Services.DamageService)
 local RewardService = require(Services.RewardService)
+local WeaponPowers = require(Services.WeaponPowers) -- v143 biome weapon tricks
 
 local WeaponService = {}
 WeaponService.Fired = Signal.new() -- (player, weaponId, origin) -- dino hearing in Phase 5
@@ -34,7 +35,7 @@ type Session = {
 	LastFire: { [string]: number },
 	ShotCount: number,
 	SpearOut: boolean,
-	Tether: { Rope: Beam, A0: Attachment, Anchor: Instance, Target: Model?, Until: number, Reeling: boolean, Warned: boolean }?,
+	Tether: { Rope: Beam, A0: Attachment, Anchor: Instance, Target: Model?, Until: number, Reeling: boolean, Warned: boolean, WeaponId: string? }?,
 	DamageMultiplier: number, -- perks (Phase 7)
 	NextShotMultiplier: number?,
 	Combo: number?,
@@ -414,7 +415,7 @@ end
 local function onHitTarget(player: Player, weaponId: string, stats, target: Model, zone: string, position: Vector3, origin: Vector3)
 	local def = Weapons.List[weaponId]
 	local info = { Player = player, Weapon = weaponId, Zone = zone, Kind = def.Mode, WeakMultiplier = stats.WeakPointMultiplier }
-	local damage = stats.Damage * damageMult(player, weaponId, target, zone)
+	local damage = stats.Damage * damageMult(player, weaponId, target, zone) * WeaponPowers.PreHit(player, weaponId, def, stats, target)
 	local dealt, killed, weak = DamageService.Apply(target, damage, info)
 	local size = target:GetAttribute("Size") or 5
 	for _, effect in def.Effects or {} do
@@ -473,11 +474,14 @@ local function onHitTarget(player: Player, weaponId: string, stats, target: Mode
 			hum.Health = math.min(hum.MaxHealth, hum.Health + dealt * stats.LifeSteal)
 		end
 	end
-	if weak and (weaponId == "SurveyPistol" or weaponId == "ParadoxPistol") and stats.TierV then
+	if weak and weaponId == "ParadoxPistol" and stats.TierV then
 		local s = getSession(player)
 		s.Ammo[weaponId] = math.min(stats.Magazine, (s.Ammo[weaponId] or 0) + 1)
 	end
 	confirm(player, position, dealt, weak, killed)
+	if def.Trick and (dealt or 0) > 0 then
+		WeaponPowers.OnHit(player, weaponId, def, stats, target, zone, position, origin, dealt, killed)
+	end
 	return dealt, killed
 end
 
@@ -561,6 +565,7 @@ local function fireHitscan(player: Player, weaponId: string, stats, origin: Vect
 			onHitAnything(player, weaponId, stats, hitPos)
 		end
 	end
+	WeaponPowers.AfterShot(player, weaponId, Weapons.List[weaponId], stats, ends)
 	-- Tell everyone else to draw the tracer(s).
 	for _, other in Players:GetPlayers() do
 		if other ~= player then
@@ -602,7 +607,8 @@ local function swing(player: Player, weaponId: string, stats)
 	-- combo bookkeeping (replicated so everyone sees the right swing animation)
 	local s = getSession(player)
 	local nowT = os.clock()
-	local combos = if weaponId == "BoneClub" then 2 else 3
+	local heavy = def.Anim == "Heavy" or weaponId == "BoneClub"
+	local combos = if heavy then 2 else 3
 	s.Combo = if s.ComboWeapon == weaponId and nowT - (s.ComboAt or 0) < 1.1 then (s.Combo or 0) % combos + 1 else 1
 	s.ComboWeapon, s.ComboAt = weaponId, nowT
 	local character = player.Character :: Model
@@ -613,7 +619,11 @@ local function swing(player: Player, weaponId: string, stats)
 	local width = if def.MeleeWidth then def.MeleeWidth elseif weaponId == "BoneClub" then 10 elseif weaponId == "ObsidianSpear" then 4 elseif weaponId == "RaptorClaws" then 7 else 8
 	if s.Combo == combos then
 		stats = table.clone(stats)
-		stats.Damage *= if weaponId == "BoneClub" then 1.25 else 1.3
+		stats.Damage *= if heavy then 1.25 else 1.3
+	end
+	-- v143 biome melee tricks (leaf waves, anchor spins, ice spikes, lava fissures ...)
+	if def.Trick and WeaponPowers.Swing(player, weaponId, def, stats, s.Combo, combos, root) then
+		return
 	end
 	local cf = root.CFrame * CFrame.new(0, 0.5, -range / 2)
 	for target, hit in overlapTargets(cf, Vector3.new(width, 7, range), player) do
@@ -720,7 +730,7 @@ local function makeTether(player: Player, position: Vector3, hitPart: BasePart?,
 	rope.LightInfluence = 0.6
 	rope.Parent = root
 	local s = getSession(player)
-	s.Tether = { Rope = rope, A0 = a0, Anchor = anchorInst, Target = target, Until = os.clock() + 8, Reeling = false, Warned = false }
+	s.Tether = { Rope = rope, A0 = a0, Anchor = anchorInst, Target = target, Until = os.clock() + 8, Reeling = false, Warned = false, WeaponId = s.ItemId }
 	if not target then
 		-- a wall / cliff: the client pulls itself there while [G] is held
 		player.Character:SetAttribute("TetherAt", position)
@@ -772,7 +782,7 @@ local function launch(player: Player, weaponId: string, stats, origin: Vector3, 
 					end
 				end
 				Net.Get("ItemFx"):FireAllClients("SpearStuck", hitPos, { Direction = velocity.Unit })
-			elseif weaponId == "HarpoonGun" then
+			elseif weaponId == "HarpoonGun" or Weapons.List[weaponId].Trick == "Tether" then
 				if target then
 					onHitTarget(player, weaponId, stats, target, zone, hitPos, origin)
 				end
@@ -828,6 +838,7 @@ local function onFire(player: Player, origin: any, dir: any, seed: any, charge: 
 	local stats = statsOf(player, weaponId :: string)
 	local def = info.Def
 	local now = os.clock()
+	local sinceLast = now - (s.LastFire[weaponId] or 0)
 	local interval = if def.Mode == "Melee" then stats.SwingTime else 1 / stats.FireRate
 	if now - (s.LastFire[weaponId] or 0) < interval * 0.85 then
 		return
@@ -847,8 +858,11 @@ local function onFire(player: Player, origin: any, dir: any, seed: any, charge: 
 	dir = (dir :: Vector3).Unit
 	seed = if type(seed) == "number" then seed else 0
 	charge = if type(charge) == "number" then math.clamp(charge, 0, 1) else 0
+	charge = WeaponPowers.ClampCharge(def, stats, charge, sinceLast)
 
-	if def.Mode == "Melee" then
+	if def.Trick and def.Mode ~= "Melee" and WeaponPowers.Fire(player, weaponId :: string, def, stats, origin, dir, seed, charge) then
+		-- the trick fired the whole shot
+	elseif def.Mode == "Melee" then
 		if weaponId == "ObsidianSpear" and s.SpearOut then
 			return
 		end
@@ -1070,6 +1084,14 @@ end
 -- Init -----------------------------------------------------------------------------------------------------------
 
 function WeaponService.Init()
+	WeaponPowers.Bind({
+		onHitTarget = onHitTarget,
+		confirm = confirm,
+		damageMult = damageMult,
+		statsOf = statsOf,
+		rayParams = rayParams,
+		flyerAssist = flyerAssist,
+	})
 	Net.OnServerEvent("EquipSlot", 10, 10, WeaponService.EquipSlot)
 	Net.OnServerEvent("Fire", 14, 14, onFire)
 	Net.OnServerEvent("Reload", 3, 3, WeaponService.Reload)
@@ -1153,7 +1175,7 @@ function WeaponService.Init()
 							local flat = Vector3.new(to.X, 0, to.Z)
 							local dist = flat.Magnitude
 							if dist > 5 then
-								local stats = statsOf(player, "HarpoonGun")
+								local stats = statsOf(player, t.WeaponId or "SharkHarpoon")
 								local stepLen = math.min(stats.ReelSpeed * 0.6 * dt, dist - 5)
 								DamageService.Root(target, 0.3)
 								target:PivotTo(target:GetPivot() + flat.Unit * stepLen)

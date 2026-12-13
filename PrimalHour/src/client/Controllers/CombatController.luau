@@ -3,6 +3,8 @@
 --  R / X(gamepad): reload                      G / Y(gamepad): weapon alt action
 --     Spear: hold G to charge, release to throw; G again to recall
 --     Claws: G = lunge dash      Harpoon: hold G = reel in, double-tap G = cut the line
+--  v143 Biome Arsenal: bows draw while fire is held and shoot on release; the Dart Storm spins up;
+--  the Blunderbuss kicks you backwards (aim down for a blunder-jump).
 --  Night-Vision Goggles and Grapple Hook run locally; everything else asks the server.
 
 local ContextActionService = game:GetService("ContextActionService")
@@ -40,6 +42,10 @@ local altDownAt: number? = nil
 local lastAltTap = 0
 local nvg = { On = false, Battery = Gadgets.NightVision.Battery, Effect = nil :: ColorCorrectionEffect? }
 local gadgetCooldown: { [string]: number } = {}
+local spinAt: number? = nil -- v143 Dart Storm: when the barrels started spinning
+local drawAt: number? = nil -- v143 Thorn Bow: when the string was pulled back
+local drawId: string? = nil
+local rushToken = 0
 
 -- Helpers -----------------------------------------------------------------------------------------
 
@@ -415,10 +421,16 @@ end
 
 -- Firing -------------------------------------------------------------------------------------------------
 
-local function fireWeapon(id: string, def)
+local function fireWeapon(id: string, def, charge: number?)
 	local stats = Weapons.StatsFor(id, ((ClientData.Get("Weapons") or {})[id] or {}).Tier)
 	local now = os.clock()
 	local interval = if def.Mode == "Melee" then stats.SwingTime else 1 / stats.FireRate
+	if def.Trick == "SpinUp" then
+		-- barrels spin up: slow at first, full speed after SpinTime (Tier V twice as fast)
+		local spinTime = stats.SpinTime * (if stats.TierV then 0.5 else 1)
+		local k = if spinAt then math.clamp((now - spinAt) / spinTime, 0, 1) else 0
+		interval = 1 / (stats.StartRate + (stats.FireRate - stats.StartRate) * k)
+	end
 	if now - (lastFire[id] or 0) < interval then
 		return
 	end
@@ -442,21 +454,37 @@ local function fireWeapon(id: string, def)
 	local origin = h.Position
 	local dir = (target - origin).Unit
 	local seed = math.random(1, 2 ^ 30)
-	Net.Get("Fire"):FireServer(origin, dir, seed, 0)
+	Net.Get("Fire"):FireServer(origin, dir, seed, charge or 0)
+	if def.Trick == "Blunder" then
+		-- the Blunderbuss kicks you backwards: aim at your feet for a blunder-jump
+		local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart") :: BasePart?
+		if root then
+			local push = -dir * (stats.SelfKnockback or 50)
+			local v = root.AssemblyLinearVelocity
+			root.AssemblyLinearVelocity = Vector3.new(v.X + push.X * 0.7, math.min(55, math.max(v.Y, 0) + math.max(push.Y, 0) * 0.9 + 6), v.Z + push.Z * 0.7)
+		end
+	end
 
 	-- local feedback (sound plays instantly here; the server tells everyone else)
 	require(script.Parent.SfxController).Gunshot(id, muzzlePosition() or origin, player.Character)
 	if def.Mode == "Melee" then
 		swingUntil = now + 0.25
 		local combo = MeleeAnim.LocalSwing(id)
-		require(script.Parent.SfxController).Fx("MeleeWhoosh", h, 1, 0.9 + combo * 0.08 + (if id == "BoneClub" then -0.25 elseif id == "RaptorClaws" then 0.2 else 0))
+		require(script.Parent.SfxController).Fx("MeleeWhoosh", h, 1, 0.9 + combo * 0.08 + (if def.Anim == "Heavy" or id == "BoneClub" then -0.25 elseif def.Anim == "Punch" or id == "RaptorClaws" then 0.2 else 0))
 	else
 		CameraController.AddRecoil(stats.Recoil or 1)
 		recoilKick = math.min(0.35, recoilKick + (stats.Recoil or 1) * 0.05)
 		CameraShake.AddTrauma(math.min(0.25, (stats.Recoil or 1) * 0.03))
 		local muzzle = muzzlePosition() or origin
-		CombatFx.MuzzleFlash(muzzle, nil, dir, id)
-		if def.Mode == "Hitscan" then
+		CombatFx.MuzzleFlash(muzzle, nil, dir, id, charge)
+		if def.Trick == "Beam" then
+			-- the aurora beam is drawn here at once; the server adds the jumps between dinos
+			local params = RaycastParams.new()
+			params.FilterType = Enum.RaycastFilterType.Exclude
+			params.FilterDescendantsInstances = { player.Character, workspace.CurrentCamera }
+			local hit = workspace:Raycast(origin, dir * stats.Range, params)
+			CombatFx.Tracer(muzzle, if hit then hit.Position else origin + dir * stats.Range, id, hit, seed)
+		elseif def.Mode == "Hitscan" then
 			-- draw local tracers with the same seed the server uses
 			local rng = Random.new(seed)
 			local params = RaycastParams.new()
@@ -470,8 +498,16 @@ local function fireWeapon(id: string, def)
 					local r = math.rad(stats.Spread) * math.sqrt(rng:NextNumber())
 					d = (cf * CFrame.Angles(math.sin(a2) * r, math.cos(a2) * r, 0)).LookVector
 				end
+				if def.Trick == "Pierce" then
+					-- the lance flies straight through dinos
+					local list = { player.Character, workspace.CurrentCamera }
+					for _, m in game:GetService("CollectionService"):GetTagged("Damageable") do
+						table.insert(list, m)
+					end
+					params.FilterDescendantsInstances = list
+				end
 				local hit = workspace:Raycast(origin, d * stats.Range, params)
-				CombatFx.Tracer(muzzle, if hit then hit.Position else origin + d * stats.Range, id, hit)
+				CombatFx.Tracer(muzzle, if hit then hit.Position else origin + d * stats.Range, id, hit, seed)
 			end
 		end
 	end
@@ -540,6 +576,24 @@ local function useCurrent()
 		return
 	end
 	if info.Kind == "Weapon" then
+		if info.Def.Trick == "Bow" then
+			-- start drawing the bow (fires on release, see PH_Fire)
+			local a = ammo[id]
+			if not drawAt and a and a.Ammo > 0 and os.clock() >= a.ReloadUntil then
+				local stats = Weapons.StatsFor(id, ((ClientData.Get("Weapons") or {})[id] or {}).Tier)
+				if os.clock() - (lastFire[id] or 0) >= 1 / stats.FireRate then
+					drawAt, drawId = os.clock(), id
+					require(Controllers.Parent.UI.Reticle).Progress("Draw", stats.ChargeTime, "DRAWING")
+					local h = head()
+					if h then
+						require(script.Parent.SfxController).Fx("WindUp", h, 0.6, 1.6)
+					end
+				end
+			elseif a and a.Ammo <= 0 and os.clock() >= a.ReloadUntil then
+				Net.Get("Reload"):FireServer()
+			end
+			return
+		end
 		fireWeapon(id, info.Def)
 	elseif info.Kind == "Gadget" then
 		if info.Def.Passive then
@@ -571,7 +625,8 @@ local function pullToTether()
 	if not root or character:GetAttribute("TetherAt") == nil or root:FindFirstChild("PH_ReelPull") then
 		return
 	end
-	local speed = math.min(Weapons.List.HarpoonGun.Stats.ReelSpeed or 45, 50)
+	local held = Weapons.List[currentItem() or ""]
+	local speed = math.min(if held and held.Stats.ReelSpeed then held.Stats.ReelSpeed else 45, 50)
 	local att = Instance.new("Attachment")
 	att.Name = "PH_ReelPull"
 	att.Parent = root
@@ -611,7 +666,8 @@ local function onAlt(_, inputState)
 	end
 	if inputState == Enum.UserInputState.Begin then
 		altDownAt = os.clock()
-		if id == "HarpoonGun" then
+		local reel = id == "HarpoonGun" or (Weapons.List[id] and Weapons.List[id].Alt == "REEL")
+		if reel then
 			if os.clock() - lastAltTap < 0.3 then
 				Net.Get("WeaponAlt"):FireServer("Release")
 			else
@@ -637,7 +693,7 @@ local function onAlt(_, inputState)
 			altDownAt = nil
 		end
 	elseif inputState == Enum.UserInputState.End then
-		if id == "HarpoonGun" then
+		if id == "HarpoonGun" or (Weapons.List[id] and Weapons.List[id].Alt == "REEL") then
 			reelHeld = false
 			Net.Get("WeaponAlt"):FireServer("ReelStop")
 		elseif id == "ObsidianSpear" and altDownAt and player.Character and player.Character:FindFirstChild("HeldItem") then
@@ -745,7 +801,17 @@ function CombatController.Init()
 		end
 	end)
 	Net.Get("ItemFx").OnClientEvent:Connect(function(kind, _, data)
-		if kind == "Adrenaline" then
+		if kind == "SugarRush" then
+			-- v143 Lollipop Hammer: a sugar rush makes you faster for a moment
+			rushToken += 1
+			local token = rushToken
+			MovementController.SpeedMultiplier = math.max(MovementController.SpeedMultiplier or 1, data.Multiplier or 1.3)
+			task.delay(data.Duration or 2.5, function()
+				if rushToken == token and not MovementController.InfiniteStamina then
+					MovementController.SpeedMultiplier = 1
+				end
+			end)
+		elseif kind == "Adrenaline" then
 			MovementController.InfiniteStamina = true
 			MovementController.SpeedMultiplier = data.Multiplier or 1.2
 			task.delay(data.Duration or 12, function()
@@ -791,9 +857,29 @@ function CombatController.Init()
 	Actions.Bind("PH_Fire", function(_, inputState)
 		if inputState == Enum.UserInputState.Begin then
 			firing = true
+			spinAt = os.clock()
+			local id, info = currentItem()
+			if info and info.Kind == "Weapon" and info.Def.Trick == "SpinUp" then
+				local h = head()
+				if h then
+					require(script.Parent.SfxController).Fx("Whirr", h, 0.8, 1.2)
+				end
+			end
 			useCurrent()
 		elseif inputState == Enum.UserInputState.End or inputState == Enum.UserInputState.Cancel then
 			firing = false
+			spinAt = nil
+			if drawAt then
+				-- let the arrow fly
+				local id, info = currentItem()
+				local started, which = drawAt, drawId
+				drawAt, drawId = nil, nil
+				require(Controllers.Parent.UI.Reticle).CancelProgress("Draw")
+				if id and id == which and info and canAct() and inputState == Enum.UserInputState.End then
+					local stats = Weapons.StatsFor(id, ((ClientData.Get("Weapons") or {})[id] or {}).Tier)
+					fireWeapon(id, info.Def, math.clamp((os.clock() - started) / stats.ChargeTime, 0, 1))
+				end
+			end
 		end
 		return Enum.ContextActionResult.Pass
 	end, true, Enum.UserInputType.MouseButton1, Enum.KeyCode.ButtonR2)

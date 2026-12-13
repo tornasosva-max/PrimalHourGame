@@ -71,6 +71,7 @@ local function onPlayerAdded(player: Player)
 
 	profile:AddUserId(player.UserId) -- GDPR
 	profile:Reconcile()
+	DataService.MigrateWeapons(profile.Data)
 
 	profile.OnSessionEnd:Connect(function()
 		profiles[player] = nil
@@ -116,6 +117,63 @@ local function onPlayerRemoving(player: Player)
 	if waiters then
 		for _, thread in waiters do
 			task.spawn(thread, nil)
+		end
+	end
+end
+
+-- v143 Biome Arsenal: the old shop weapons became new biome weapons (Config.Weapons.Renamed). A save
+-- that still has an old id gets the new weapon at the same upgrade tier (the higher one if two old guns
+-- turn into the same new one); quick bars, loadouts and Field Log blueprints are moved over too. Runs on
+-- every load, does nothing once a save holds no old ids.
+function DataService.MigrateWeapons(data)
+	local WeaponsConfig = require(Shared.Config.Weapons)
+	local renamed = WeaponsConfig.Renamed
+	local function remap(id)
+		return if type(id) == "string" and renamed[id] then renamed[id] else id
+	end
+	if type(data.Weapons) == "table" then
+		for old, new in renamed do
+			local entry = data.Weapons[old]
+			if entry ~= nil then
+				data.Weapons[old] = nil
+				local tier = if type(entry) == "table" then entry.Tier or 1 else 1
+				local have = data.Weapons[new]
+				data.Weapons[new] = { Tier = math.max(tier, if type(have) == "table" then have.Tier or 1 else 0) }
+			end
+		end
+		-- the starter is always yours
+		if data.Weapons.BambooPopper == nil then
+			data.Weapons.BambooPopper = { Tier = 1 }
+		end
+	end
+	local function remapBar(bar)
+		if type(bar) ~= "table" then
+			return
+		end
+		for i, id in bar do
+			bar[i] = remap(id)
+		end
+		-- two old guns that became one new gun: keep the first slot only
+		local seen = {}
+		for i, id in bar do
+			if id ~= "" and seen[id] then
+				bar[i] = ""
+			end
+			seen[id] = true
+		end
+	end
+	remapBar(data.Hotbar)
+	for _, loadout in (type(data.Loadouts) == "table" and data.Loadouts) or {} do
+		if type(loadout) == "table" then
+			remapBar(loadout.Slots)
+		end
+	end
+	if type(data.Blueprints) == "table" then
+		for old, new in WeaponsConfig.RenamedBlueprints do
+			if data.Blueprints[old] then
+				data.Blueprints[old] = nil
+				data.Blueprints[new] = true
+			end
 		end
 	end
 end

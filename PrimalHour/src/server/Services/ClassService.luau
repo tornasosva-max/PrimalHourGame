@@ -268,8 +268,8 @@ end
 
 -- Hooks into other systems -------------------------------------------------------------------------------
 
-local SCOPED = { TranqRifle = true, ChronoRifle = true, BigGameExpress = true }
-local FIRE = { FlareRevolver = true, VolcanicRepeater = true }
+local SCOPED = { ThornBow = true, GlacierLance = true, AuroraBeam = true } -- v143 biome weapons
+local FIRE = { MoltenCoreRifle = true, DragonsBreath = true, VolcanoGreataxe = true, MeteorMortar = true }
 
 local function weaponDamageMult(player: Player, weaponId: string, target: Model?, zone: string?): number
 	local m = 1 + ClassService.GetStat(player, "WeaponDamage")

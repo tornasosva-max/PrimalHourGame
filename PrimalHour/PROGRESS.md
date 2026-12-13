@@ -2322,3 +2322,38 @@ the page opens and removed when the tablet closes.
 - Screenshots are in `PrimalHour/screenshots/v142`.
 
 Place saved (version 321).
+
+## v143 - Biome Arsenal (all-new weapons that level up with you)
+
+Every shop weapon was replaced by 25 new ones, sorted by biome. Each biome you unlock sells its own
+themed weapons, and each weapon has its OWN mechanic (not just more damage), its own model, shot effect
+and sound. Later biomes = higher rarity and stronger.
+
+| Biome (level) | Weapons (unlock level) |
+|---|---|
+| Jungle / Fernwood (1) | Bamboo Popper (starter, every 5th shot a popping seed), Leafblade Machete (leaf wave finisher), Thorn Bow (hold to draw, full draw pierces) L2, Beehive Launcher (homing poison bees) L2 + blueprint |
+| Shipwreck / Riverbend (3) | Pirate Blunderbuss (knockback, rocket-jump kick) L3, Lullaby Conch (sleepy cone, slows) L3, Anchor Smasher (spin finisher) L4, Skipping Cannon (bouncing cannonball) L4 + blueprint, Shark Harpoon (reel) L5 |
+| Candy / TarPits (6) | Gumball Bouncer (ricochet) L6, Lollipop Hammer (BONK stun + sugar rush speed) L6, Jelly Bean Blaster (random flavours: fire/ice/zap/poison/purple crit) L7, Candy Bomb (sticky bomb + bomblets) L8 |
+| Toy Box / Redstone (10) | Dart Storm (spin-up minigun) L10, Spring Punch (boxing glove, haymaker) L11, Bottle Rocket (homing firework + confetti) L12, Wind-Up Walker (tin robot walks to a dino and blows up) L13 + blueprint |
+| Ice Age / Mirelight (15) | Glacier Lance (piercing ice rail, chill) L15, Blizzard Cannon (snow storm zone) L16, Frostbite Greatsword (ice spikes, FREEZE + shatter) L17, Aurora Beam (ramping chain beam) L18 + blueprint |
+| Magma / Cinder (20) | Molten Core Rifle (kills erupt) L20, Volcano Greataxe (lava fissure) L21, Dragon's Breath (flame cone + burning ground) L22, Meteor Mortar (meteor shower) L24 + blueprint |
+
+How it works
+- `shared/Config/Weapons.luau`: new fields Biome, Trick, Anim (Blade/Heavy/Punch), Trail; `ShopOrder`,
+  `BiomeLabels`, `Renamed` (old -> new) and `RenamedBlueprints`. StatsFor scales every *Damage stat.
+- `server/Services/WeaponPowers.luau` (new): every Trick (Fire / AfterShot / Swing / PreHit / OnHit /
+  OnKill, its own projectile sim with homing, bounce, pierce). WeaponService calls it.
+- `server/Services/DamageService.luau`: Chill (fills to a FREEZE), Freeze (x1.3 damage taken, bosses half).
+- `client/Controllers/WeaponFx.luau` (new): per-weapon tracers, muzzles, projectiles and every ItemFx
+  (bees, notes, gumballs, robot, ice block, aurora, meteors, eruptions...). No lights (mobile rule).
+- `shared/Modules/WeaponModels.luau` (new): the 25 blocky models, registered from ItemModels.
+- Sounds: `Audio.Sfx.Weapons` per weapon, some with a 2nd `Layer` sound; new Audio.Fx entries.
+- MeleeAnim: Punch combo set; trails use def.Trail. CombatController: bow draw, spin-up, self-kick.
+- Levels.Unlocks gate the new weapons; the 5 blueprint Field Logs give the new blueprint weapons.
+- Armory: biome-by-biome order, biome line + level on the detail card, "REACH LEVEL n" button.
+- Old saves: `DataService.MigrateWeapons` swaps old weapons (keeps the best tier), hotbar, loadouts and
+  blueprints to the new ids, and makes sure the Bamboo Popper is owned.
+- Outpost stands now show the new weapons (patched in the saved place; Stands.luau for rebuilds).
+- Debug: `Loadout <BiomeKey>` (Fernwood, Riverbend, TarPits, Redstone, Mirelight, Cinder) = that
+  biome's weapons on the hotbar.
+- Tested in a playtest: all 25 weapons fire and hit the training target, no errors. Place v324.

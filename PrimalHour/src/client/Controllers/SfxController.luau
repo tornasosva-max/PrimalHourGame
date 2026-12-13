@@ -139,6 +139,10 @@ function SfxController.Gunshot(weaponId: string?, position: Vector3, source: Ins
 		return -- not configured: silent
 	end
 	local id = if w.Id ~= "" then w.Id else Sfx.Gunshot
+	if w.Layer and w.Layer.Id ~= "" then
+		-- v143: a second sound on top (honey buzz on the hive, metal clang on the anchor ...)
+		SfxController.PlayAt(w.Layer.Id, position, w.Layer.Volume, w.Layer.Pitch, 300, w.Layer.MaxSeconds)
+	end
 	if not w.Restart then
 		SfxController.PlayAt(id, position, w.Volume, w.Pitch, 400, w.MaxSeconds)
 		return

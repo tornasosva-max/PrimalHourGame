@@ -463,7 +463,7 @@ local function context(): string
 	return "Ranger"
 end
 
-local ALT_NAMES = { HarpoonGun = "REEL", RaptorClaws = "LUNGE", ObsidianSpear = "SPEAR" }
+local ALT_NAMES = { SharkHarpoon = "REEL" }
 
 local function activeItemId(): string?
 	local item = State.Hotbar and State.Hotbar[State.ActiveSlot]

@@ -675,8 +675,8 @@ function VehicleController.Init()
 				local aim = if aimHit then aimHit.Position else cam.Position + cam.LookVector * def.Gun.Range
 				local dir = (aim - origin).Unit
 				Net.Get("VehicleFire"):FireServer(origin, dir)
-				CombatFx.MuzzleFlash(origin, nil, dir, "VolcanicRepeater")
-				CombatFx.Tracer(origin, aim, "VolcanicRepeater", aimHit)
+				CombatFx.MuzzleFlash(origin, nil, dir, "JeepGun")
+				CombatFx.Tracer(origin, aim, "JeepGun", aimHit)
 				CameraController.AddRecoil(0.6)
 			end
 		end

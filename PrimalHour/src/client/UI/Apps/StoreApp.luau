@@ -139,7 +139,7 @@ local function blueprint(): Model
 	for i = -3, 3 do
 		part(m, Vector3.new(4.6, 0.12, 0.04), CFrame.Angles(math.rad(-20), 0, 0) * CFrame.new(0, 0.01, i * 0.45), Color3.fromRGB(200, 225, 255), Enum.Material.Neon)
 	end
-	return combine({ { m, CFrame.new() }, { item("BigGameExpress"), CFrame.new(0, 0.7, 0) * CFrame.Angles(0, math.rad(90), 0) } })
+	return combine({ { m, CFrame.new() }, { item("GlacierLance"), CFrame.new(0, 0.7, 0) * CFrame.Angles(0, math.rad(90), 0) } })
 end
 
 local PASSES: { [string]: PassInfo } = {
@@ -151,7 +151,7 @@ local PASSES: { [string]: PassInfo } = {
 		Perks = { "2x Credits from every kill", "Stacks with VIP" },
 		Ribbon = "BEST FOR GRINDING", Color = Color3.fromRGB(240, 80, 60),
 		Model = function()
-			return combine({ { item("VolcanicRepeater"), CFrame.Angles(0, 0, math.rad(25)) }, { item("TranqRifle"), CFrame.new(0, 0, 0.6) * CFrame.Angles(0, 0, math.rad(-25)) } })
+			return combine({ { item("MoltenCoreRifle"), CFrame.Angles(0, 0, math.rad(25)) }, { item("AuroraBeam"), CFrame.new(0, 0, 0.6) * CFrame.Angles(0, 0, math.rad(-25)) } })
 		end,
 	},
 	AmberMagnet = {
@@ -174,9 +174,9 @@ local PASSES: { [string]: PassInfo } = {
 		Color = Color3.fromRGB(160, 100, 235),
 		Model = function()
 			return combine({
-				{ item("Machete"), CFrame.new(-1, 0, 0) * CFrame.Angles(0, 0, math.rad(30)) },
-				{ item("FlareRevolver"), CFrame.new(0, 0.3, 0.5) },
-				{ item("ObsidianSpear"), CFrame.new(1, 0, -0.5) * CFrame.Angles(0, 0, math.rad(-30)) },
+				{ item("LeafbladeMachete"), CFrame.new(-1, 0, 0) * CFrame.Angles(0, 0, math.rad(30)) },
+				{ item("BambooPopper"), CFrame.new(0, 0.3, 0.5) },
+				{ item("LollipopHammer"), CFrame.new(1, 0, -0.5) * CFrame.Angles(0, 0, math.rad(-30)) },
 			})
 		end,
 	},

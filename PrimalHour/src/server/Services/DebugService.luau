@@ -230,12 +230,25 @@ local commands: { [string]: (Player, any) -> () } = {
 	end,
 	Loadout = function(player, name)
 		local loadouts = {
-			Guns = { "SurveyPistol", "VolcanicRepeater", "ScatterBlaster", "BigGameExpress", "ChronoRifle" },
-			Special = { "TranqRifle", "HarpoonGun", "BolaLauncher", "AmberCannon", "SonicEmitter" },
-			Melee = { "Machete", "BoneClub", "ObsidianSpear", "RaptorClaws", "FlareRevolver" },
+			Guns = { "BambooPopper", "ThornBow", "Blunderbuss", "JellyBeanBlaster", "DartStorm", "GlacierLance", "MoltenCoreRifle" },
+			Special = { "BeehiveLauncher", "LullabyConch", "SkippingCannon", "SharkHarpoon", "GumballBouncer", "CandyBomb", "BottleRocket", "WindUpWalker", "BlizzardCannon", "AuroraBeam", "DragonsBreath", "MeteorMortar" },
+			Melee = { "LeafbladeMachete", "AnchorSmasher", "LollipopHammer", "SpringPunch", "FrostbiteGreatsword", "VolcanoGreataxe" },
 			Gadgets = { "MotionScanner", "GrappleHook", "NightVision", "MedSyringe", "AutoTurret" },
 			Throwables = { "Flashbang", "SmokeBomb", "TarGrenade", "TripwireSnare", "FencePost" },
 		}
+		-- v143: one loadout per biome ("Fernwood", "Riverbend", ... = that biome's weapons)
+		if type(name) == "string" and not loadouts[name] then
+			local Weapons = require(Shared.Config.Weapons)
+			local list = {}
+			for _, id in Weapons.ShopOrder do
+				if Weapons.List[id].Biome == name then
+					table.insert(list, id)
+				end
+			end
+			if #list > 0 then
+				loadouts[name] = list
+			end
+		end
 		if loadouts[name] then
 			require(Services.WeaponService).SetHotbar(player, loadouts[name])
 		end

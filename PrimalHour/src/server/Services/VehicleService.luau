@@ -389,7 +389,7 @@ local function onVehicleFire(player: Player, origin: any, direction: any)
 			Net.Get("HitConfirm"):FireClient(player, to, math.floor(dealt), weak, killed)
 		end
 	end
-	Net.Get("ShotFx"):FireAllClients(nil, "VolcanicRepeater", origin, { to })
+	Net.Get("ShotFx"):FireAllClients(nil, "JeepGun", origin, { to })
 end
 
 -- Hauler capture bonus (hooked into HuntService payouts)
