@@ -68,6 +68,7 @@ local DEFINITIONS = {
 	QuickUse = "Event", -- c->s ("Throw" | "Heal", aimPosition)
 	SaveSettings = "Event", -- c->s ({ [settingKey] = value }) Settings app
 	Tutorial = "Event", -- c->s ("Skip" | "Opened", appId | "Restart"); s->c ("StepDone", step)
+	Intro = "Event", -- v144 c->s: "Start" | "Done" (the opening cutscene; IntroService)
 	Journey = "Event", -- v138 c->s ("Skip") an optional step; s->c ("StepDone", chapter, step, reward) | ("ChapterDone", chapter, bonus)
 	Rebirth = "Function", -- v138 c->s ("Rebirth" | "Buy", itemId | "Equip", itemId) -> { Ok, Message }
 	GrappleFx = "Event", -- c->s (target, pullTime) relayed to the other players as ItemFx "Grapple"

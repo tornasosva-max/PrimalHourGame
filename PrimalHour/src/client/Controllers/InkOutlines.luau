@@ -102,6 +102,14 @@ local function update()
 	if not cam then
 		return
 	end
+	-- v144: the opening cutscene's puppets carry their own outlines; nothing else shows meanwhile
+	if player:GetAttribute("PH_IntroState") == "Playing" then
+		for model, h in outlines do
+			h:Destroy()
+			outlines[model] = nil
+		end
+		return
+	end
 	local camPos = cam.CFrame.Position
 	local near = {}
 	local function consider(model: Model, range: number, mine: boolean, weight: number)

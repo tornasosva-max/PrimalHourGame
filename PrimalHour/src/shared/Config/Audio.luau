@@ -438,4 +438,58 @@ local Audio = {
 	},
 }
 
+-- v144: the opening cutscene (Controllers/IntroCutscene). Music = true plays on the cutscene's
+-- music group (ducked in slow motion). All ids are Roblox / APM library sounds.
+Audio.Intro = {
+	-- lab
+	LabHum = { Id = "9112823813", Volume = 0.35 },
+	LabMusic = { Id = "1838405554", Volume = 0.45, Music = true }, -- "Watching and Waiting"
+	Door = { Id = "9116799448", Volume = 0.7, Pitch = 0.9 },
+	Lever = { Id = "9120094991", Volume = 0.9 },
+	Click = { Id = "9120094991", Volume = 0.6, Pitch = 1.7 },
+	PowerUp = { Id = "9125446911", Volume = 0.8 },
+	CoilZap = { Id = "9116275998", Volume = 0.6 },
+	Zap1 = { Id = "9116276051", Volume = 0.7 },
+	Zap2 = { Id = "9116277954", Volume = 0.8 },
+	Charge = { Id = "1837831943", Volume = 0.7 },
+	PortalHum = { Id = "9119845261", Volume = 0.5 },
+	Warp = { Id = "9040280833", Volume = 0.9 },
+	WarpOut = { Id = "9040285219", Volume = 0.9 },
+	Rush = { Id = "119573908217733", Volume = 0.7 },
+	Whoosh = { Id = "5789211405", Volume = 0.7 },
+	-- prehistoric
+	Jungle = { Id = "9114892930", Volume = 0.55 },
+	DangerMusic = { Id = "1839295059", Volume = 0.5, Music = true }, -- "Growing Danger"
+	ChaseMusic = { Id = "1839653785", Volume = 0.55, Music = true }, -- "Suspenseful Chase"
+	SinisterMusic = { Id = "1837107302", Volume = 0.5, Music = true }, -- "Sinister Thoughts"
+	Raptor1 = { Id = "9125474229", Volume = 0.8 },
+	Raptor2 = { Id = "9125474505", Volume = 0.8 },
+	Raptor3 = { Id = "9125474511", Volume = 0.9 },
+	Compy1 = { Id = "9125473039", Volume = 0.6, Pitch = 1.3 },
+	Compy2 = { Id = "9113991277", Volume = 0.6, Pitch = 1.4 },
+	Heartbeat = { Id = "9043365842", Volume = 0.8 },
+	Roar = { Id = "89654743385917", Volume = 1 },
+	Boom = { Id = "9114362625", Volume = 0.8 },
+	Rumble = { Id = "9114223511", Volume = 0.7 },
+	Presence = { Id = "9112775898", Volume = 0.8 },
+	BigStep = { Id = "9114078861", Volume = 0.9 },
+	Bite = { Id = "9125466705", Volume = 1 },
+	Thud = { Id = "9125404769", Volume = 0.8 },
+	TimeStop = { Id = "91185928326622", Volume = 0.9, Pitch = 0.6 },
+	Pistol = { Id = "134633278315554", Volume = 0.9, Pitch = 1.2 },
+	Step = { Id = "74732964293646", Volume = 0.45 },
+	-- malfunction
+	GenDown = { Id = "79370982847210", Volume = 0.9 },
+	PowerDown = { Id = "118112255053318", Volume = 0.8 },
+	ElecDown = { Id = "135847326073354", Volume = 0.8 },
+	Creak = { Id = "9125666044", Volume = 1 },
+	MetalHit = { Id = "9116684901", Volume = 1 },
+	-- title + captions
+	Tick = { Id = "4940109913", Volume = 0.7 },
+	Type = { Id = "2111554497", Volume = 0.12, Pitch = 1.8 },
+	TrailerHit = { Id = "1842491883", Volume = 1, Music = true }, -- "Trailer Hit 1"
+	AnnihilationHit = { Id = "1835341617", Volume = 0.8, Music = true },
+	MayhemHit = { Id = "9039938025", Volume = 0.7, Music = true },
+}
+
 return Audio

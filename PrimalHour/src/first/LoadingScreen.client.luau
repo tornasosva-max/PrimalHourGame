@@ -223,6 +223,20 @@ logo.Parent = stage
 local logoScale = Instance.new("UIScale")
 logoScale.Scale = 2.2
 logoScale.Parent = logo
+-- v144: the new, more serious title (TitleCard, also the end of the opening cutscene) takes the
+-- painted logo's place. The old logo stays hidden so nothing that animated it has to change.
+logo.Visible = false
+local TitleCard = require(script.Parent:WaitForChild("TitleCard"))
+local titleHolder = Instance.new("Frame")
+titleHolder.Name = "TitleHolder"
+titleHolder.BackgroundTransparency = 1
+titleHolder.AnchorPoint = Vector2.new(0.5, 0.5)
+titleHolder.Position = UDim2.fromOffset(500, 196)
+titleHolder.Size = UDim2.fromOffset(760, 330)
+titleHolder.ZIndex = 6
+titleHolder.Parent = stage
+local title = TitleCard.new(titleHolder, { ZIndex = 6 })
+title:SetScale(0.76)
 
 local kicker = Instance.new("TextLabel")
 kicker.BackgroundColor3 = Color3.fromRGB(30, 16, 10)
@@ -253,6 +267,7 @@ subtitle.ZIndex = 6
 subtitle.TextTransparency = 1
 subtitle.Parent = stage
 local subStroke = stroke(subtitle, 3.5, INK, 1)
+subtitle.Visible = false -- v144: the title card carries its own line ("SURVIVE THE UNKNOWN")
 
 -- progress: status line, stone slab with an amber bar, scrolling stripes, footprint at the tip
 local status = Instance.new("TextLabel")
@@ -477,12 +492,10 @@ local layoutConn = workspace.CurrentCamera and workspace.CurrentCamera:GetProper
 -- the title entrance: logo slams in, the rays and the glow bloom, the lines fade up
 task.spawn(function()
 	task.wait(0.4)
-	TweenService:Create(logo, TweenInfo.new(0.35), { ImageTransparency = 0 }):Play()
-	TweenService:Create(logoScale, TweenInfo.new(0.7, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = 1 }):Play()
-	task.wait(0.45)
-	TweenService:Create(kicker, TweenInfo.new(0.5), { TextTransparency = 0, BackgroundTransparency = 0.3 }):Play()
-	TweenService:Create(subtitle, TweenInfo.new(0.6), { TextTransparency = 0 }):Play()
-	TweenService:Create(subStroke, TweenInfo.new(0.6), { Transparency = 0 }):Play()
+	task.delay(0.45, function()
+		TweenService:Create(kicker, TweenInfo.new(0.5), { TextTransparency = 0, BackgroundTransparency = 0.3 }):Play()
+	end)
+	title:PlayIntro() -- the letters slam in, claw marks, then the subtitle (silent here)
 end)
 
 -- tips: slide out, swap, slide in
@@ -510,7 +523,7 @@ local wanted: { [ScreenGui]: boolean } = {}
 local loading = true
 local forcing = false
 local function hide(g: Instance)
-	if not loading or not g:IsA("ScreenGui") or g == gui or wanted[g] ~= nil then
+	if not loading or not g:IsA("ScreenGui") or g == gui or g.Name == "PH_Intro" or wanted[g] ~= nil then
 		return
 	end
 	wanted[g] = g.Enabled
@@ -837,6 +850,7 @@ deploy.Active = false
 TweenService:Create(deployScale, TweenInfo.new(0.12), { Scale = 0.88 }):Play()
 TweenService:Create(logoScale, TweenInfo.new(0.5, Enum.EasingStyle.Back, Enum.EasingDirection.In), { Scale = 1.5 }):Play()
 TweenService:Create(logo, TweenInfo.new(0.5), { ImageTransparency = 1 }):Play()
+title:FadeOut(0.45)
 local black = TweenService:Create(fader, TweenInfo.new(0.5), { BackgroundTransparency = 0 })
 fader.ZIndex = 50
 black:Play()
@@ -856,6 +870,34 @@ for _, child in root:GetChildren() do
 	if child ~= fader then
 		child.Visible = false
 	end
+end
+title:Destroy()
+
+-- v144: the opening cutscene plays now, once per player (Controllers/IntroCutscene). The screen
+-- stays black and steps aside while it runs (the rest of the UI stays hidden), then finishes here.
+local function waitAttr(name: string, timeout: number, want: any?): any
+	local t0 = os.clock()
+	while os.clock() - t0 < timeout do
+		local v = player:GetAttribute(name)
+		if (want == nil and v ~= nil) or (want ~= nil and v == want) then
+			return v
+		end
+		task.wait(0.1)
+	end
+	return player:GetAttribute(name)
+end
+if waitAttr("IntroSeen", 4) == false then
+	player:SetAttribute("PH_IntroPlay", true)
+	if waitAttr("PH_IntroState", 15, "Playing") == "Playing" then
+		gui.Enabled = false
+		local t0 = os.clock()
+		while player:GetAttribute("PH_IntroState") == "Playing" and os.clock() - t0 < 900 do
+			task.wait(0.1)
+		end
+		fader.BackgroundTransparency = 0
+		gui.Enabled = true
+	end
+	player:SetAttribute("PH_IntroPlay", nil)
 end
 loading = false
 guiConn:Disconnect()

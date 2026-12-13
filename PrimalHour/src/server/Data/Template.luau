@@ -90,6 +90,7 @@ return {
 	},
 
 	Tutorial = 0, -- first-session guide step (0 = not started, 6 = done; TutorialService)
+	IntroSeen = false, -- v144: watched (or skipped) the opening cutscene (IntroService)
 
 	-- v138 Explorer Level (Config.Levels, LevelService): one level for the whole account
 	Explorer = {

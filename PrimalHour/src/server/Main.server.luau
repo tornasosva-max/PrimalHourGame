@@ -56,6 +56,7 @@ local ORDER = {
 	"MonetizationService",
 	"AntiExploitService",
 	"AdminService",
+	"IntroService",
 	"DebugService",
 }
 

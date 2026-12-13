@@ -830,6 +830,7 @@ end
 
 local function timeGate(parent: Instance, c: Vector3)
 	local m = Kit.Model("TimeGate", parent)
+	m.ModelStreamingMode = Enum.ModelStreamingMode.Persistent -- v144: the opening cutscene copies it on the client
 	disc(m, c, 22, Y, Y + 1.2, { STONE_DARK[1] }, "Dais")
 	disc(m, c, 15, Y + 1.2, Y + 2.4, { STONE[1], STONE[4] }, "Dais")
 	local top = Y + 2.4

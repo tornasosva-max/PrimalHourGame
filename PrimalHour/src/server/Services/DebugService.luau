@@ -606,6 +606,10 @@ local commands: { [string]: (Player, any) -> () } = {
 			player:SetAttribute("DebugRebirth", game:GetService("HttpService"):JSONEncode(data.Rebirth))
 		end
 	end,
+	-- v144: play the opening cutscene again
+	ResetIntro = function(player)
+		require(script.Parent.IntroService).Reset(player)
+	end,
 }
 
 function DebugService.Init()
