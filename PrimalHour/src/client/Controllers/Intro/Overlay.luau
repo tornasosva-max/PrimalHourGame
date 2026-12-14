@@ -55,8 +55,7 @@ function Overlay.new(playerGui: PlayerGui): Overlay
 	local gui = Instance.new("ScreenGui")
 	gui.Name = "PH_Intro"
 	gui.DisplayOrder = 1100
-	gui.IgnoreGuiInset = true
-	gui.ResetOnSpawn = false
+	gui.IgnoreGuiInset = true	gui.ResetOnSpawn = false
 	gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
 	self.Gui = gui
 

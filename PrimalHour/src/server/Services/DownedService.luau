@@ -130,6 +130,9 @@ local function down(player: Player)
 		prompt.MaxActivationDistance = 9
 		prompt.RequiresLineOfSight = false
 		prompt.KeyboardKeyCode = Enum.KeyCode.E
+		-- v149: the downed player's own client hides it (CargoUI hides prompts with your OwnerId) -
+		-- they used to see "Revive" with their own name on it
+		prompt:SetAttribute("OwnerId", player.UserId)
 		prompt.Parent = root
 		prompt.Triggered:Connect(function(reviver)
 			if reviver ~= player and not DownedService.IsDowned(reviver) then

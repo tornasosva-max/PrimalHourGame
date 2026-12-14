@@ -253,7 +253,7 @@ function CargoUI.Init()
 		pill.AnchorPoint = Vector2.new(0, 0)
 		local function fit()
 			local h = workspace.CurrentCamera.ViewportSize.Y
-			pillBase = 0.56 * math.clamp(h / 340, 1, 1.6)
+			pillBase = 0.42 * math.clamp(h / 340, 1, 1.6) -- (v149: was 0.56, still too big on phones)
 			pillScale.Scale = pillBase
 		end
 		fit()

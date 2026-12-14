@@ -185,6 +185,8 @@ local function nameCard(name: string, sub: string, color: Color3)
 	local gui = Instance.new("ScreenGui")
 	gui.Name = "PH_ElderIntro"
 	gui.IgnoreGuiInset = true
+	gui.ScreenInsets = Enum.ScreenInsets.None -- (v149: letterbox bars to the real screen edges)
+	gui.ClipToDeviceSafeArea = false
 	gui.DisplayOrder = 60
 	gui.ResetOnSpawn = false
 	gui.Parent = player:WaitForChild("PlayerGui")

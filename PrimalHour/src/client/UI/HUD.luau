@@ -1616,7 +1616,7 @@ function HUD.Init()
 			wallet.frame.Position = UDim2.new(1, -8 / s, 0, (top - 2) / s)
 			walletLayout.HorizontalAlignment = Enum.HorizontalAlignment.Right
 			walletScale.Scale = if vp.X / s < 1300 then 0.6 else 0.75
-			quickScale.Scale = 0.67 -- (v112) keeps the slots the same tap size after the HUD shrink
+			quickScale.Scale = 0.56 -- (v112: 0.67; v149: a bit smaller, it took a tenth of the screen height)
 			squad.frame.AnchorPoint = Vector2.new(0, 0)
 			squad.frame.Position = UDim2.fromOffset(8 / s, (top + 150) / s) -- under the backpack
 			-- kill feed: bottom-center, just above the loadout bar (between the stick and the buttons)

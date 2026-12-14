@@ -619,10 +619,31 @@ function AdminPanel.Init()
 	edge.Parent = gui
 	UIKit.Corner(edge, 6)
 	if require(script.Parent.Parent.Controllers.Device).IsMobile() then
-		-- phones: the right edge belongs to the action buttons; sit in the top strip instead
-		edge.AnchorPoint = Vector2.new(0, 0)
-		edge.Position = UDim2.fromOffset(140, 8)
+		-- phones: the right edge belongs to the action buttons; sit in the top strip instead.
+		-- v149: right after Roblox's own buttons (GuiService.TopbarInset = the free part of the top
+		-- bar; a fixed x sat under the chat button on real phones). Its own gui laid out like the
+		-- camera's viewport (DeviceSafeInsets + IgnoreGuiInset), the space TopbarInset is given in.
+		local tabGui = Instance.new("ScreenGui")
+		tabGui.Name = "PH_AdminTab"
+		tabGui.ResetOnSpawn = false
+		tabGui.DisplayOrder = gui.DisplayOrder
+		tabGui.IgnoreGuiInset = true
+		tabGui.ScreenInsets = Enum.ScreenInsets.DeviceSafeInsets
+		tabGui.Parent = gui.Parent
+		edge.Parent = tabGui
+		edge.AnchorPoint = Vector2.new(0, 0.5)
 		edge.Size = UDim2.fromOffset(56, 28)
+		local GuiService = game:GetService("GuiService")
+		local function place()
+			local ti = GuiService.TopbarInset
+			if ti.Width > 0 then
+				edge.Position = UDim2.fromOffset(ti.Min.X + 4, ti.Min.Y + ti.Height / 2)
+			else
+				edge.Position = UDim2.fromOffset(140, 22)
+			end
+		end
+		place()
+		GuiService:GetPropertyChangedSignal("TopbarInset"):Connect(place)
 	end
 
 	local function setOpen(open: boolean)

@@ -16,6 +16,7 @@ local UI = Client.UI
 local ORDER = {
 	Controllers.ClientData,
 	UI.TextFit,
+	UI.FullBleed,
 	Controllers.AudioController,
 	Controllers.SfxController,
 	Controllers.GameSfxController,

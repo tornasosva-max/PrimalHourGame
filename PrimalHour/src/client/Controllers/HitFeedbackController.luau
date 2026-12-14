@@ -135,6 +135,8 @@ function HitFeedbackController.Init()
 	gui = Instance.new("ScreenGui")
 	gui.Name = "PH_HitFX"
 	gui.IgnoreGuiInset = true
+	gui.ScreenInsets = Enum.ScreenInsets.None -- (v149: the red edges reach the real screen edges)
+	gui.ClipToDeviceSafeArea = false
 	gui.ResetOnSpawn = false
 	gui.DisplayOrder = 55
 	gui.Parent = player:WaitForChild("PlayerGui")

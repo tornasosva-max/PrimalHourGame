@@ -48,6 +48,10 @@ local function buildGui()
 	local gui = Instance.new("ScreenGui")
 	gui.Name = "PH_LowHealth"
 	gui.IgnoreGuiInset = true
+	-- v149: right out to the real screen edges (it stopped at the phone's safe area, leaving a
+	-- dark box with bright strips down the sides)
+	gui.ScreenInsets = Enum.ScreenInsets.None
+	gui.ClipToDeviceSafeArea = false
 	gui.ResetOnSpawn = false
 	gui.DisplayOrder = 5
 	gui.Parent = player:WaitForChild("PlayerGui")

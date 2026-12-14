@@ -2611,3 +2611,28 @@ fallback) and while the intro plays (`PH_IntroState`), then fade in over 4 s; hi
 rects above; midday + evening sun; night moon 11 deg; a Blood Moon rolled - red texture + glow; a roof
 edge cutting the Blood Moon in half; clouds from the ground and from a mountain; no script errors.
 Not covered: a real phone (frame rate with the clouds), the Dino / Drive ring layouts.
+## v149 - Downed tint edge to edge, own revive prompt hidden, smaller bag + quick bar, ADMIN tab
+
+**Full-screen tints reach the real screen edges (`client/UI/FullBleed.luau`, new).** On notched phones
+every ScreenGui lays out inside the safe area and clips to it, so the red DOWNED tint (and the menu /
+popup backdrops) stopped short, leaving bright strips down both sides. FullBleed watches PlayerGui: a
+frame straight in a ScreenGui that is full-screen (1x1 scale at 0,0) gets, once it shows a colour or
+an image, the gui's `ClipToDeviceSafeArea` off, stretched out to the real edges (measured with a
+`ScreenInsets.None` probe gui) and a UIPadding of the same amount so its contents don't move.
+Transparent containers (the HUD root etc.) are left alone. The low-health red edges
+(`LowHealthController`), the hit flash (`HitFeedbackController`) and the Elder intro letterbox
+(`ElderFx`) are now `ScreenInsets.None` too - the low-health edges were the "dark box" in the middle
+of the downed screen. (The intro cutscene keeps its insets: its HOLD TO SKIP sits in the corner.)
+
+**Your own revive prompt.** The downed player saw "Revive" with their own name on it. The prompt now
+carries `OwnerId`, and CargoUI already hides prompts with your OwnerId on your screen.
+
+**Phones: smaller bag panel + quick bar.** Backpack pill 0.56 -> 0.42 base scale (`CargoUI`), quick
+bar 0.67 -> 0.56 (`HUD`).
+
+**ADMIN tab** (phones) sits right after Roblox's own buttons, from `GuiService.TopbarInset` in a
+DeviceSafeInsets gui (it was at a fixed x, under the chat button on real phones).
+
+**Tested (Studio, iPhone 17 Pro sim):** downed screen tinted edge to edge (also the KNOCKED OUT
+screen), own revive prompt disabled, ADMIN tab just right of the Roblox buttons, no overlaps between
+HUD / buttons (rect check), no script errors.
