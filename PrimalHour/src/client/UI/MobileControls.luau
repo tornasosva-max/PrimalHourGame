@@ -20,6 +20,7 @@ local State = require(Controllers.State)
 local Device = require(Controllers.Device)
 local UIKit = require(UI.UIKit)
 local Theme = UIKit.Theme
+local Items = require(ReplicatedStorage.Shared.Modules.Items)
 
 local player = Players.LocalPlayer
 
@@ -58,8 +59,8 @@ local DEFS = {
 	Aim = { Label = "AIM", Color = C.Aim },
 	Reload = { Label = "RELOAD", Color = C.Reload },
 	Sprint = { Label = "SPRINT", Color = C.Sprint },
-	Heal = { Label = "HEAL", Color = C.Heal },
-	Throw = { Label = "THROW", Color = C.Throw },
+	-- (v147: no separate HEAL / THROW buttons any more: FIRE becomes HEAL / THROW / PLACE when you
+	-- hold a medkit, grenade or trap in the quick bar)
 	Alt = { Label = "ALT", Color = C.Alt },
 	Ult = { Label = "ULT", Color = C.Ult },
 	Jump = { Label = "JUMP", Color = C.Jump },
@@ -80,53 +81,52 @@ local DEFS = {
 	Store = { Label = "STORE", Color = C.Store, Kind = "Pill" }, -- v141: the Robux store, first in the strip
 }
 
--- Layouts: offsets from the JUMP button's centre (bottom-right), in phone pixels ----------------------------
--- { id, dx, dy, diameter }
+-- Layouts (v147) ----------------------------------------------------------------------------------------
+-- One tidy shape for every mode, in phone pixels from the JUMP button's centre (bottom-right corner):
+--   * Corner: JUMP / EXIT in the corner.
+--   * Main: the big FIRE / BITE / HORN button up and to the left of it.
+--   * Ring: the small buttons on ONE circle around Main, evenly spaced. Only the buttons that are
+--     showing take a slot, packed from the bottom-left round over the top, so the ring never has a
+--     hole in it (ALT only shows on the harpoon, ULT only with a class ultimate...).
+--   * Outer: rare extras (CAPTURE, EVOLVE) on a wider circle, clear of the ring.
+-- { id, diameter }
+
+local MAIN_POS = Vector2.new(-104, -22)
+local MAIN_D = 86
+local RING_R = MAIN_D / 2 + 27 + 9 -- (the largest ring button is 54: every gap is at least 9 px)
+local RING_START = 200 -- degrees (maths angle, 0 = right, 90 = up): just below level on the left
+local RING_STEP = 42
+local OUTER_R = 150
 
 local LAYOUTS = {
-	-- Even arc: the small buttons sit on a ring (r = 86) around FIRE / BITE at (-100, -10),
-	-- every gap at least 4 px; HEAL / ULT / CAPTURE form an outer row that never touches the ring.
 	Ranger = {
-		{ "Jump", 0, 0, 64 },
-		{ "Fire", -100, -10, 84 },
-		{ "Reload", -181, 19, 48 },
-		{ "Aim", -180, -42, 50 },
-		{ "Alt", -143, -84, 48 },
-		{ "Throw", -92, -96, 48 },
-		{ "Sprint", -45, -76, 50 },
-		{ "Heal", 8, -88, 46 },
-		{ "Ult", -20, -150, 54 },
-		{ "Capture", -190, -120, 56 },
+		Corner = { "Jump", 64 },
+		Main = { "Fire", MAIN_D },
+		Ring = { { "Reload", 50 }, { "Aim", 52 }, { "Alt", 50 }, { "Sprint", 52 }, { "Ult", 54 } },
+		Outer = { { "Capture", 56, 125 } }, -- { id, diameter, angle }
 	},
 	Passenger = {
-		{ "Jump", 0, 0, 62 }, -- EXIT
-		{ "Fire", -100, -10, 84 },
-		{ "Reload", -181, 19, 48 },
-		{ "Aim", -180, -42, 50 },
-		{ "Throw", -92, -96, 48 },
-		{ "Heal", 8, -88, 46 },
+		Corner = { "Jump", 62 }, -- EXIT
+		Main = { "Fire", MAIN_D },
+		Ring = { { "Reload", 50 }, { "Aim", 52 } },
 	},
 	Dino = {
-		{ "Jump", 0, 0, 64 },
-		{ "Bite", -100, -10, 86 },
-		{ "A1", -189, 14, 56 },
-		{ "A2", -175, -63, 56 },
-		{ "A3", -116, -101, 56 },
-		{ "Sprint", -51, -80, 50 }, -- becomes DOWN while flying
-		{ "Side", 12, -92, 46 },
-		{ "Evolve", -60, -160, 46 },
+		Corner = { "Jump", 64 },
+		Main = { "Bite", MAIN_D },
+		Ring = { { "A1", 54 }, { "A2", 54 }, { "A3", 54 }, { "Sprint", 52 }, { "Side", 50 } }, -- (SPRINT becomes DOWN while flying)
+		Outer = { { "Evolve", 50, 110 } },
 	},
 	Drive = {
-		{ "Jump", 0, 0, 62 }, -- EXIT
-		{ "Horn", -96, -6, 64 },
-		{ "Flip", -42, -96, 58 },
+		Corner = { "Jump", 62 }, -- EXIT
+		Main = { "Horn", 70 },
+		Ring = { { "Flip", 54 } },
 	},
 	Gunner = {
-		{ "Jump", 0, 0, 62 }, -- EXIT
-		{ "Fire", -98, -14, 86 },
+		Corner = { "Jump", 62 }, -- EXIT
+		Main = { "Fire", MAIN_D },
 	},
 	Downed = {
-		{ "GiveUp", -70, -24, 84 },
+		Main = { "GiveUp", 84 },
 	},
 }
 
@@ -197,8 +197,6 @@ local ACTIONS = {
 		down = function() State.MobileDown = true end,
 		up = function() State.MobileDown = false end,
 	},
-	Heal = { down = function(input) callAction("PH_Heal", Enum.UserInputState.Begin, input) end },
-	Throw = { down = function(input) callAction("PH_Throw", Enum.UserInputState.Begin, input) end },
 	Ult = { down = function(input) callAction("PH_Ultimate", Enum.UserInputState.Begin, input) end },
 	Jump = {
 		down = function()
@@ -464,10 +462,18 @@ local function context(): string
 end
 
 local ALT_NAMES = { SharkHarpoon = "REEL" }
+local GADGET_VERBS = { Pickaxe = "MINE", FishingRod = "CAST", GrappleHook = "GRAPPLE", NightVision = "GOGGLES" }
 
 local function activeItemId(): string?
 	local item = State.Hotbar and State.Hotbar[State.ActiveSlot]
 	return item and item.Id
+end
+
+-- v147: AIM / RELOAD only for guns (a bandage, grenade or gadget in hand has no use for them)
+local function holdingGun(): boolean
+	local itemId = activeItemId()
+	local item = if itemId then Items.Get(itemId) else nil
+	return item == nil or (item.Kind ~= "Consumable" and item.Kind ~= "Gadget")
 end
 
 -- per-frame: what each visible button says (and whether it shows at all)
@@ -476,28 +482,54 @@ local function refresh(b, ctx: string): boolean
 	local label, sub, lit, dim, cdFrac = DEFS[id].Label, "", false, false, 0
 	if id == "Fire" then
 		local info = State.WeaponInfo
+		local color = b.Color
+		local itemId = activeItemId()
+		local item = if itemId then Items.Get(itemId) else nil
 		if ctx == "Gunner" then
 			label, sub = "GUN", "HOLD"
 		elseif not info then
 			label, sub = "USE", ""
+		elseif item and item.Kind == "Consumable" then
+			-- v147: the big button turns into what the held item does (no separate HEAL / THROW buttons)
+			local def = item.Def
+			if def.Heal then
+				label, color = "HEAL", C.Heal
+			elseif def.Thrown then
+				label, color = "THROW", C.Throw
+			elseif def.Placed then
+				label, color = "PLACE", C.Map
+			else
+				label, color = "USE", C.Sprint
+			end
+			sub = `x{info.Ammo or 0}`
+			dim = (info.Ammo or 0) <= 0
+		elseif item and item.Kind == "Gadget" then
+			label = GADGET_VERBS[itemId :: string] or "USE"
+			color = C.Aim
 		elseif info.Melee then
 			label = "SWING"
 		elseif info.Ammo then
 			label = "FIRE"
-			sub = if info.Reserve then `{info.Ammo}/{info.Reserve}` else tostring(info.Ammo)
+			sub = if State.Reloading then "RELOAD" elseif info.Reserve then `{info.Ammo}/{info.Reserve}` else tostring(info.Ammo)
 			dim = info.Ammo <= 0
 		else
 			label = "USE"
 		end
+		if b.WashColor ~= color then
+			b.WashColor = color
+			b.Wash.BackgroundColor3 = color
+			b.Body.BackgroundColor3 = color:Lerp(Color3.new(0, 0, 0), 0.55)
+			b.Sub.TextColor3 = color:Lerp(Color3.new(1, 1, 1), 0.6)
+		end
 	elseif id == "Aim" then
 		lit = State.Aiming
 		sub = if State.Aiming then "ON" else ""
-		if not State.WeaponInfo or State.WeaponInfo.Melee then
+		if not State.WeaponInfo or State.WeaponInfo.Melee or not holdingGun() then
 			return false
 		end
 	elseif id == "Reload" then
 		local info = State.WeaponInfo
-		if not info or info.Melee or not info.Ammo then
+		if not info or info.Melee or not info.Ammo or not holdingGun() then
 			return false
 		end
 		lit = info.MaxAmmo ~= nil and info.Ammo <= math.ceil(info.MaxAmmo * 0.25)
@@ -585,10 +617,6 @@ local function refresh(b, ctx: string): boolean
 		lit = State.MobileCapture
 	elseif id == "GiveUp" then
 		sub = "HOLD"
-	elseif id == "Heal" then
-		sub = "MEDKIT"
-	elseif id == "Throw" then
-		sub = "GRENADE"
 	elseif id == "Photo" then
 		if ctx == "Dino" or ctx == "Drive" then
 			return false
@@ -662,15 +690,36 @@ local function step()
 
 	local want: { [string]: boolean } = {}
 	local layout = LAYOUTS[ctx]
+	local function put(id: string, d: number, at: Vector2)
+		local b = buttons[id]
+		if b and refresh(b, ctx) then
+			want[id] = true
+			b.Holder.Position = UDim2.fromOffset(math.floor(jx + at.X * s + 0.5), math.floor(jy + at.Y * s + 0.5))
+			b.Holder.Size = UDim2.fromOffset(math.floor(d * s + 0.5), math.floor(d * s + 0.5))
+		end
+	end
+	local function polar(r: number, deg: number): Vector2
+		local a = math.rad(deg)
+		return MAIN_POS + Vector2.new(math.cos(a) * r, -math.sin(a) * r)
+	end
 	if layout then
-		for _, entry in layout do
-			local id, dx, dy, d = entry[1], entry[2], entry[3], entry[4]
-			local b = buttons[id]
+		if layout.Corner then
+			put(layout.Corner[1], layout.Corner[2], Vector2.zero)
+		end
+		if layout.Main then
+			put(layout.Main[1], layout.Main[2], MAIN_POS)
+		end
+		-- the ring: only showing buttons take a slot, so it stays evenly spaced
+		local slot = 0
+		for _, entry in layout.Ring or {} do
+			local b = buttons[entry[1]]
 			if b and refresh(b, ctx) then
-				want[id] = true
-				b.Holder.Position = UDim2.fromOffset(jx + dx * s, jy + dy * s)
-				b.Holder.Size = UDim2.fromOffset(d * s, d * s)
+				put(entry[1], entry[2], polar(RING_R, RING_START - slot * RING_STEP))
+				slot += 1
 			end
+		end
+		for _, entry in layout.Outer or {} do
+			put(entry[1], entry[2], polar(OUTER_R, entry[3]))
 		end
 	end
 	-- top-right pills (not while downed: nothing to open). v141: STORE is first, wider and gold,

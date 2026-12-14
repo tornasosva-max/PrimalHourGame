@@ -30,6 +30,8 @@ local CameraShake = require(Controllers.CameraShake)
 local MovementController = require(Controllers.MovementController)
 local CombatFx = require(Controllers.CombatFx)
 local MeleeAnim = require(Controllers.MeleeAnim)
+local AimAssist = require(Controllers.AimAssist) -- v147: touch players get a gentle aim assist
+local Device = require(Controllers.Device)
 
 local player = Players.LocalPlayer
 
@@ -451,6 +453,9 @@ local function fireWeapon(id: string, def, charge: number?)
 	end
 	local range = stats.Range or 100
 	local target = aimPoint(range)
+	if def.Mode ~= "Melee" then
+		target = AimAssist.ShotTarget(target, range) -- (phones / tablets only)
+	end
 	local origin = h.Position
 	local dir = (target - origin).Unit
 	local seed = math.random(1, 2 ^ 30)
@@ -709,6 +714,32 @@ local function onAlt(_, inputState)
 	return Enum.ContextActionResult.Sink
 end
 
+-- Auto reload (v147) ------------------------------------------------------------------------------------
+-- An empty gun reloads by itself (also one you switch to empty), on every device. On phones / tablets a
+-- gun that isn't full also tops itself up after a short rest, so kids never have to think about RELOAD.
+local lastReloadAsk = 0
+local IDLE_TOPUP = 1.6 -- seconds after your last shot
+local function autoReload()
+	local now = os.clock()
+	if now - lastReloadAsk < 0.8 or firing or drawAt or not canAct() then
+		return
+	end
+	local id, info = currentItem()
+	if not id or not info or info.Kind ~= "Weapon" or info.Def.Mode == "Melee" then
+		return
+	end
+	local a = ammo[id]
+	if not a or not a.Magazine or now < a.ReloadUntil or a.Ammo >= a.Magazine then
+		return
+	end
+	local empty = a.Ammo <= 0
+	local rested = Device.IsMobile() and now - (lastFire[id] or 0) > IDLE_TOPUP
+	if empty or rested then
+		lastReloadAsk = now
+		Net.Get("Reload"):FireServer()
+	end
+end
+
 -- Night vision ---------------------------------------------------------------------------------------------
 
 local function updateNightVision(dt: number)
@@ -912,12 +943,9 @@ function CombatController.Init()
 			return Enum.ContextActionResult.Sink
 		end
 	end
-	Actions.Bind("PH_Throw", quick("Throw"), true, Enum.KeyCode.G, Enum.KeyCode.DPadLeft)
-	ContextActionService:SetTitle("PH_Throw", "Throw")
-	ContextActionService:SetPosition("PH_Throw", UDim2.new(1, -320, 1, -150))
-	Actions.Bind("PH_Heal", quick("Heal"), true, Enum.KeyCode.H)
-	ContextActionService:SetTitle("PH_Heal", "Heal")
-	ContextActionService:SetPosition("PH_Heal", UDim2.new(1, -320, 1, -230))
+	-- (keys / pad only: v147 phones use the big FIRE button, which turns into HEAL / THROW)
+	Actions.Bind("PH_Throw", quick("Throw"), false, Enum.KeyCode.G, Enum.KeyCode.DPadLeft)
+	Actions.Bind("PH_Heal", quick("Heal"), false, Enum.KeyCode.H)
 
 	-- PreSimulation runs after the Animator has written this frame's joint transforms.
 	RunService.PreSimulation:Connect(poseCharacters)
@@ -930,7 +958,16 @@ function CombatController.Init()
 			if info and info.Kind == "Weapon" and info.Def.Automatic then
 				useCurrent()
 			end
+			-- v147 aim assist (touch): the view glides toward the dino you're shooting at
+			if id and info and info.Kind == "Weapon" and info.Def.Mode ~= "Melee" and canAct() then
+				local stats = Weapons.StatsFor(id, ((ClientData.Get("Weapons") or {})[id] or {}).Tier)
+				local dYaw, dPitch = AimAssist.Glide(dt, stats.Range or 100)
+				if dYaw then
+					CameraController.Nudge(dYaw, dPitch)
+				end
+			end
 		end
+		autoReload()
 	end)
 
 	-- Mining / digging / throwing / healing / placing: put the weapon away so it doesn't fight the

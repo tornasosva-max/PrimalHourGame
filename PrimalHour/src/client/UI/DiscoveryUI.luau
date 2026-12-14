@@ -45,6 +45,11 @@ local function showLandmarkCard(def, granted)
 		SliceScale = 0.42,
 	})
 	local fit = math.clamp(workspace.CurrentCamera.ViewportSize.Y / 800, 0.55, 1)
+	if require(script.Parent.Parent.Controllers.Device).IsMobile() then
+		-- v147 phones: smaller, low on the screen just above the quick bar (not over the view)
+		fit = math.clamp(workspace.CurrentCamera.ViewportSize.Y / 900, 0.36, 0.55)
+		card.Position = UDim2.new(0.5, 0, 1, -66)
+	end
 	Cartoon.Ribbon(card, "NEW PLACE FOUND!", Color3.fromRGB(245, 175, 35), {
 		AnchorPoint = Vector2.new(0.5, 0.5),
 		Position = UDim2.new(0.5, 0, 0, 0),

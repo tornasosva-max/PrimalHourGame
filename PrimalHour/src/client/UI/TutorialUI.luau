@@ -584,6 +584,10 @@ end
 local mode: string? = nil -- "Tutorial" | "Journey" (v138)
 local accent = ORANGE
 local journeyHidden = false -- HIDE pressed (this session)
+local expandUntil = 0 -- v147 phones: the full card shows until then, otherwise the one-line strip
+local compactShown: boolean? = nil
+local applyCompact: (boolean?) -> () -- (below)
+local lastHint = 0
 local journeyBlocked = false -- the "you're ready" card is still up
 
 local function buildTracker()
@@ -597,11 +601,12 @@ local function buildTracker()
 		local vp = workspace.CurrentCamera.ViewportSize
 		if touch() then
 			-- phones: tucked right under the compass (HUD scale = vp.Y / 560), clear of the stats
-			-- (left), the buttons (right) and the crosshair (center)
+			-- (left), the buttons (right) and the crosshair (center). v147: a one-line strip most of
+			-- the time (see applyCompact), so this scale reads well without covering the view.
 			local hudScale = math.clamp(vp.Y / 560, 0.6, 1)
 			tracker.AnchorPoint = Vector2.new(0.5, 0)
 			tracker.Position = UDim2.new(0.5, 0, 0, math.floor(4 + 30 * hudScale + 6))
-			scale.Scale = math.clamp(vp.Y / 680, 0.5, 1)
+			scale.Scale = math.clamp(vp.Y / 620, 0.55, 0.9)
 		else
 			tracker.AnchorPoint = Vector2.new(0, 0)
 			tracker.Position = UDim2.fromOffset(18, 70)
@@ -656,6 +661,7 @@ local function buildTracker()
 	titleFit.MaxTextSize = 21
 	titleFit.MinTextSize = 12
 	titleFit.Parent = refs.title
+	refs.titleFit = titleFit
 	refs.hint = UIKit.Label({
 		Text = "",
 		FontFace = Theme.Body,
@@ -742,6 +748,15 @@ local function buildTracker()
 		Net.Get("Journey"):FireServer("Skip")
 	end)
 	refs.skipStep = skipStep
+	-- v147 phones: tapping the strip opens the full card (the hint) for a few seconds
+	local tap = Instance.new("TextButton")
+	tap.Name = "Tap"
+	tap.Text = ""
+	tap.BackgroundTransparency = 1
+	tap.Size = UDim2.fromScale(1, 1)
+	tap.ZIndex = 1
+	tap.Parent = tracker
+	refs.tap = tap
 	tracker.Visible = false
 end
 
@@ -841,9 +856,10 @@ local function burst(text: string, sub: string?)
 	holder.Size = UDim2.fromOffset(640, 100)
 	holder.Parent = gui
 	local pop = Instance.new("UIScale")
-	pop.Scale = 0.55
+	local size = if touch() then 0.55 else 1 -- v147: smaller on phones, it sits over the crosshair
+	pop.Scale = 0.55 * size
 	pop.Parent = holder
-	TweenService:Create(pop, TweenInfo.new(0.3, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = 1 }):Play()
+	TweenService:Create(pop, TweenInfo.new(0.3, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = size }):Play()
 	Cartoon.Burst(holder, Color3.fromRGB(255, 205, 90), 300, { Position = UDim2.fromOffset(320, 30), ImageTransparency = 0.45 })
 	Cartoon.TitleText(holder, text, 48, {
 		TextXAlignment = Enum.TextXAlignment.Center,
@@ -1086,6 +1102,61 @@ local function setLook(kind: string?)
 			pip.Visible = true
 		end
 	end
+	compactShown = nil -- (re-apply the phone strip on the next frame)
+end
+
+-- v147 phones: the tracker is a one-line strip (goal + distance) so it never covers the view. It opens
+-- into the full card (the how-to hint, step pips) for a few seconds when a new goal starts or when you
+-- tap it, then folds back up.
+local EXPAND_SECONDS = 6
+local function expandFor(seconds: number)
+	expandUntil = os.clock() + seconds
+end
+applyCompact = function(force: boolean?)
+	local compact = touch() and os.clock() >= expandUntil
+	if compact == compactShown and not force then
+		if compact then
+			-- (render() turns the pips / level bar back on every half second)
+			refs.xpBack.Visible = false
+			for _, pip in refs.pips do
+				pip.Visible = false
+			end
+		end
+		return
+	end
+	compactShown = compact
+	local journey = mode == "Journey"
+	if compact then
+		tracker.Size = UDim2.fromOffset(410, 50)
+		refs.hint.Visible = false
+		refs.xpBack.Visible = false
+		for _, pip in refs.pips do
+			pip.Visible = false
+		end
+		refs.title.Position = UDim2.fromOffset(14, 14)
+		refs.title.Size = UDim2.new(1, -112, 0, 28)
+		refs.titleFit.MinTextSize = 9
+		refs.distance.AnchorPoint = Vector2.new(1, 0.5)
+		refs.distance.Position = UDim2.new(1, -12, 0, 29)
+		refs.distance.Size = UDim2.fromOffset(88, 18)
+		refs.distance.TextSize = 15
+	else
+		refs.titleFit.MinTextSize = 12
+		tracker.Size = UDim2.fromOffset(360, if journey then 134 else 118)
+		refs.hint.Visible = true
+		refs.title.Position = UDim2.fromOffset(14, 18)
+		refs.title.Size = UDim2.new(1, -28, 0, 26)
+		refs.distance.AnchorPoint = Vector2.new(1, 1)
+		refs.distance.Position = UDim2.new(1, -14, 1, -11)
+		refs.distance.Size = UDim2.fromOffset(120, 14)
+		refs.distance.TextSize = 12
+		if not journey then
+			for _, pip in refs.pips do
+				pip.Visible = true
+			end
+		end
+		lastHint = 0 -- (render now: the Journey pips / level bar come back)
+	end
 end
 
 local function showTracker(on: boolean)
@@ -1217,9 +1288,23 @@ local function renderJourney()
 	refs.skipStep.Visible = def.Optional == true
 end
 
+local lastGoalKey = ""
+local function newGoal(key: string)
+	-- v147 phones: a new goal opens the full card for a moment so the hint gets read
+	-- (only once you can see it: not behind the welcome card or a menu)
+	if key ~= lastGoalKey and tracker.Visible then
+		lastGoalKey = key
+		if touch() then
+			expandFor(EXPAND_SECONDS)
+		end
+	end
+end
+
 function render()
 	if mode == "Journey" then
 		renderJourney()
+		local c, s = journeyState()
+		newGoal(`J{c}.{s}`)
 		return
 	end
 	local s = step()
@@ -1227,6 +1312,7 @@ function render()
 	if not def then
 		return
 	end
+	newGoal(`T{s}`)
 	refs.stepLabel.Text = `TUTORIAL  ·  STEP {s}/{#STEPS}`
 	refs.title.Text = def.Title
 	refs.hint.Text = def.Hint()
@@ -1243,7 +1329,6 @@ local function currentDef(): any
 	return STEPS[step()]
 end
 
-local lastHint = 0
 local MODAL_IGNORE = { Downed = true, AltHeld = true, AdminPanel = true, DebugPanel = true, TutorialCard = true }
 local function update()
 	-- a menu / minigame owns the screen: tuck the tracker away so it never covers its buttons
@@ -1259,6 +1344,7 @@ local function update()
 		return
 	end
 	tracker.Visible = trackerOn and not modal
+	applyCompact()
 	-- v111 phones: sit right under the compass, measured live (the old fixed guess covered the
 	-- compass and the day dial on short screens)
 	if touch() then
@@ -1340,9 +1426,21 @@ local function update()
 		end
 		dir = dir.Unit
 		local center = vp / 2
-		local margin = 70
-		local k = math.min((center.X - margin) / math.max(math.abs(dir.X), 1e-3), (center.Y - margin) / math.max(math.abs(dir.Y), 1e-3))
-		local p = center + dir * k
+		local p
+		if touch() then
+			-- v147 phones: the arrow circles the crosshair (the screen edges are full of buttons)
+			local r = math.floor(math.min(vp.Y * 0.22, 110))
+			p = center + dir * r
+			if not edgeArrow:FindFirstChildOfClass("UIScale") then
+				local s = Instance.new("UIScale")
+				s.Scale = 0.7
+				s.Parent = edgeArrow
+			end
+		else
+			local margin = 70
+			local k = math.min((center.X - margin) / math.max(math.abs(dir.X), 1e-3), (center.Y - margin) / math.max(math.abs(dir.Y), 1e-3))
+			p = center + dir * k
+		end
 		edgeArrow.Position = UDim2.fromOffset(p.X, p.Y)
 		refs.edgeInner.Rotation = math.deg(math.atan2(dir.Y, dir.X))
 	end
@@ -1359,6 +1457,11 @@ function TutorialUI.Init()
 	buildWaypoint()
 	buildPill(function()
 		hideJourney(false)
+	end)
+	refs.tap.Activated:Connect(function()
+		if touch() then
+			expandFor(if os.clock() < expandUntil then 0 else EXPAND_SECONDS)
+		end
 	end)
 	-- SKIP during the tutorial, HIDE on the Journey
 	refs.skip.Activated:Connect(function()

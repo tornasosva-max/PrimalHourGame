@@ -375,6 +375,12 @@ function CameraController.AddLook(delta: Vector2)
 	targetPitch = math.clamp(targetPitch - delta.Y * Cfg.TouchSensitivity * aimMul, math.rad(Cfg.PitchMin), math.rad(Cfg.PitchMax))
 end
 
+-- v147 aim assist: turn the view by a small amount (radians), on top of the player's own input.
+function CameraController.Nudge(dYaw: number, dPitch: number)
+	targetYaw += dYaw
+	targetPitch = math.clamp(targetPitch + dPitch, math.rad(Cfg.PitchMin), math.rad(Cfg.PitchMax))
+end
+
 -- v113: swing the view round to look along `dir` (flat), e.g. at an ore vein you start mining.
 -- Takes the short way round; the normal smoothing makes it a glide, not a snap.
 function CameraController.LookToward(dir: Vector3, pitchDegrees: number?)

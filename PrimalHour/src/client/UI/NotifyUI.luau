@@ -76,7 +76,13 @@ local function rareBanner(text: string)
 	local scale = Instance.new("UIScale")
 	scale.Scale = 0.2
 	scale.Parent = holder
-	TweenService:Create(scale, TweenInfo.new(0.45, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = 1 }):Play()
+	local size = 1
+	if require(script.Parent.Parent.Controllers.Device).IsMobile() then
+		-- v147 phones: smaller and up top, clear of the crosshair
+		size = 0.55
+		holder.Position = UDim2.fromScale(0.5, 0.22)
+	end
+	TweenService:Create(scale, TweenInfo.new(0.45, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = size }):Play()
 	task.delay(4.6, function()
 		TweenService:Create(scale, TweenInfo.new(0.3, Enum.EasingStyle.Back, Enum.EasingDirection.In), { Scale = 0 }):Play()
 		task.wait(0.32)
@@ -191,18 +197,48 @@ function NotifyUI.Init()
 	layout.HorizontalAlignment = Enum.HorizontalAlignment.Center
 	layout.Padding = UDim.new(0, 6)
 	layout.Parent = toastStack
-	-- v111 phones: y=190 landed on the FISH pill / hotbar of a short screen. Sit just under the
-	-- crosshair instead, a bit smaller.
+	-- v147 phones: toasts used to pop up right under the crosshair, in the middle of the fight. Now
+	-- they sit at the top, just under the Journey strip (or the compass when that's hidden), small,
+	-- and only the newest two show.
 	if require(script.Parent.Parent.Controllers.Device).IsMobile() then
 		local toastScale = Instance.new("UIScale")
 		toastScale.Parent = toastStack
-		local function place()
-			local h = workspace.CurrentCamera.ViewportSize.Y - game:GetService("GuiService"):GetGuiInset().Y
-			toastScale.Scale = math.clamp(h / 430, 0.65, 1)
-			toastStack.Position = UDim2.new(0.5, 0, 0, math.floor(h * 0.47))
+		local GuiService = game:GetService("GuiService")
+		-- (AbsolutePosition is measured from below the top bar in every ScreenGui, the same space
+		-- this gui's offsets use, so no inset maths is needed)
+		local function topLane(): number
+			local pg = Players.LocalPlayer:FindFirstChild("PlayerGui")
+			local bottom = 0
+			for _, path in { { "PH_Tutorial", "Tracker" }, { "PH_Tutorial", "JourneyPill" }, { "PH_HUD", "Root", "Compass" } } do
+				local node: Instance? = pg
+				for _, name in path do
+					node = node and node:FindFirstChild(name)
+				end
+				if node and node:IsA("GuiObject") and node.Visible and node.AbsoluteSize.Y > 0 then
+					bottom = math.max(bottom, node.AbsolutePosition.Y + node.AbsoluteSize.Y)
+				end
+			end
+			return if bottom > 0 then bottom + 6 else 70
 		end
-		place()
-		workspace.CurrentCamera:GetPropertyChangedSignal("ViewportSize"):Connect(place)
+		task.spawn(function()
+			while gui.Parent do
+				local h = workspace.CurrentCamera.ViewportSize.Y - GuiService:GetGuiInset().Y
+				toastScale.Scale = math.clamp(h / 520, 0.55, 0.85)
+				toastStack.Position = UDim2.new(0.5, 0, 0, math.floor(topLane()))
+				task.wait(0.2)
+			end
+		end)
+		toastStack.ChildAdded:Connect(function()
+			local toasts = {}
+			for _, c in toastStack:GetChildren() do
+				if c:IsA("GuiObject") then
+					table.insert(toasts, c)
+				end
+			end
+			for i = 1, #toasts - 2 do -- (oldest first: children keep their add order)
+				toasts[i]:Destroy()
+			end
+		end)
 	end
 
 	chipLayer = Instance.new("Frame")

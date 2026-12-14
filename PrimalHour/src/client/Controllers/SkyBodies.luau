@@ -11,8 +11,15 @@
 --     trail of afterglows along their path, so the move reads clearly.
 -- No lights, no particles; ~30 GUI objects. Hidden underground (caves) and below the horizon.
 -- Roblox's own sun and moon discs are switched off on this client (Sky angular size 0; stars stay).
+--
+-- v147: drawn on a screen layer (a ScreenGui under the HUD) at the point where the sky direction lands
+-- on screen, instead of as BillboardGuis 700 studs out. The billboards sat in FRONT of the far
+-- mountains (so the sun showed through them) and the Atmosphere fogged the moon to a grey smudge.
+-- Now nothing fogs them, and a few rays from the camera toward each body (centre + 4 round the disc's
+-- edge, a few times a second) fade it out behind hills, mountains, trees and buildings.
 
 local Lighting = game:GetService("Lighting")
+local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Clock = require(ReplicatedStorage.Shared.Modules.DayNightClock)
@@ -20,12 +27,8 @@ local T = require(ReplicatedStorage.Shared.Config.VfxTextures)
 
 local SkyBodies = {}
 
--- studs out along the sky direction. Not too far: the Atmosphere fogs anything far out grey, and at
--- ~700 studs the bodies stay crisp while hills, trees and buildings nearby still hide them.
-local DIST = 700
-local SUN_BRIGHT = 2.2 -- BillboardGui.Brightness (>1 so the bloom gives them a real glow)
-local MOON_BRIGHT = 7 -- (night exposure is very low, so the moon needs a lot more to glow)
-local BLOOD_BRIGHT = 9
+local RAY_LEN = 6000 -- studs: past the farthest mountains
+local OCCLUDE_EVERY = 0.08 -- seconds between occlusion checks
 local SUN_DEG = 7.5 -- disc angular size (Roblox's stock sun disc looks ~2 deg)
 local MOON_DEG = 8.5
 local GUI_RATIO = 4.4 -- each gui is this x its disc (room for glow and rays)
@@ -70,38 +73,75 @@ end
 type Layer = { Inst: GuiObject | UIStroke, Prop: string, Base: number }
 
 type Body = {
-	Part: Part,
-	Gui: BillboardGui,
+	Gui: Frame, -- the body's square on the sky layer (all its pieces are sized as a share of it)
 	Layers: { [string]: Layer },
 	Parts: { [string]: any },
 	Alpha: number,
+	Vis: number, -- 0..1 how much of it is not hidden behind the world (smoothed)
+	VisWant: number,
+	CheckAt: number,
 }
 
-local function newPart(name: string): Part
-	local p = Instance.new("Part")
-	p.Name = name
-	p.Anchored = true
-	p.CanCollide = false
-	p.CanQuery = false
-	p.CanTouch = false
-	p.CastShadow = false
-	p.Transparency = 1
-	p.Size = Vector3.one
-	p.Parent = workspace.CurrentCamera
-	return p
+local layerGui: ScreenGui
+
+local function newGui(name: string, z: number): Frame
+	local g = Instance.new("Frame")
+	g.Name = name
+	g.AnchorPoint = Vector2.new(0.5, 0.5)
+	g.BackgroundTransparency = 1
+	g.BorderSizePixel = 0
+	g.Visible = false
+	g.ZIndex = z
+	g.Parent = layerGui
+	return g
 end
 
-local function newGui(part: Part): BillboardGui
-	local g = Instance.new("BillboardGui")
-	g.Name = "Sky"
-	g.Adornee = part
-	g.LightInfluence = 0
-	g.AlwaysOnTop = false -- hills, trees and buildings still hide it
-	g.ResetOnSpawn = false
-	g.MaxDistance = math.huge
-	g.Enabled = false
-	g.Parent = part
-	return g
+local function newBody(name: string, z: number): Body
+	return { Gui = newGui(name, z), Layers = {}, Parts = {}, Alpha = 1, Vis = 1, VisWant = 1, CheckAt = 0 }
+end
+
+-- Occlusion: how much of a disc at `dir` (deg wide) the world hides, from a few rays.
+local rayParams = RaycastParams.new()
+rayParams.FilterType = Enum.RaycastFilterType.Exclude
+rayParams.IgnoreWater = true
+local function clearRay(origin: Vector3, dir: Vector3): boolean
+	local ignore: { Instance } = { workspace.CurrentCamera }
+	local character = Players.LocalPlayer.Character
+	if character then
+		table.insert(ignore, character)
+	end
+	rayParams.FilterDescendantsInstances = ignore
+	local from = origin
+	local left = RAY_LEN
+	for _ = 1, 4 do
+		local hit = workspace:Raycast(from, dir * left, rayParams)
+		if not hit then
+			return true
+		end
+		local inst = hit.Instance
+		-- see-through things (glass, force fields, invisible walls, leaves' soft edges) don't hide it
+		if inst:IsA("BasePart") and not inst:IsA("Terrain") and inst.Transparency >= 0.6 then
+			rayParams:AddToFilter(inst)
+			left -= hit.Distance
+			from = hit.Position
+		else
+			return false
+		end
+	end
+	return true
+end
+
+local function visibleShare(origin: Vector3, dir: Vector3, deg: number): number
+	local look = CFrame.lookAt(Vector3.zero, dir)
+	local r = math.rad(deg) * 0.3
+	local clear = 0
+	local samples = { CFrame.identity, CFrame.Angles(r, 0, 0), CFrame.Angles(-r, 0, 0), CFrame.Angles(0, r, 0), CFrame.Angles(0, -r, 0) }
+	for _, off in samples do
+		if clearRay(origin, (look * off).LookVector) then
+			clear += 1
+		end
+	end
+	return clear / #samples
 end
 
 local function centered(inst: GuiObject, size: number, z: number)
@@ -158,9 +198,8 @@ end
 -- SUN ------------------------------------------------------------------------------------------------
 
 local function buildSun(): Body
-	local part = newPart("PH_Sun")
-	local gui = newGui(part)
-	local body: Body = { Part = part, Gui = gui, Layers = {}, Parts = {}, Alpha = 1 }
+	local body = newBody("PH_Sun", 2)
+	local gui = body.Gui
 	local P = body.Parts
 
 	P.HaloOuter = image(gui, T.Glow, 1, Color3.fromRGB(255, 196, 110), 1)
@@ -224,9 +263,8 @@ end
 local CRATERS = { { 0.33, 0.36, 0.24 }, { 0.64, 0.28, 0.15 }, { 0.58, 0.64, 0.27 }, { 0.27, 0.7, 0.13 }, { 0.76, 0.5, 0.1 }, { 0.45, 0.16, 0.08 } }
 
 local function buildMoon(): Body
-	local part = newPart("PH_Moon")
-	local gui = newGui(part)
-	local body: Body = { Part = part, Gui = gui, Layers = {}, Parts = {}, Alpha = 1 }
+	local body = newBody("PH_Moon", 2)
+	local gui = body.Gui
 	local P = body.Parts
 
 	P.Haze = image(gui, T.Glow, 1, Color3.fromRGB(120, 150, 230), 1) -- wide soft glow (red on a Blood Moon)
@@ -269,17 +307,15 @@ end
 
 -- TRAILS ---------------------------------------------------------------------------------------------
 
-type Ghost = { Part: Part, Gui: BillboardGui, Glow: ImageLabel, Dot: Frame }
+type Ghost = { Gui: Frame, Glow: ImageLabel, Dot: Frame, Vis: number, CheckAt: number }
 
-local function buildTrail(color: Color3, core: Color3, bright: number): { Ghost }
+local function buildTrail(color: Color3, core: Color3): { Ghost }
 	local list = {}
 	for k = 1, TRAIL do
-		local part = newPart("PH_SkyTrail")
-		local gui = newGui(part)
-		gui.Brightness = bright
+		local gui = newGui("PH_SkyTrail", 1)
 		local glow = image(gui, T.Glow, 1, color, 1)
 		local dot = circle(gui, 0.55, core, 2) -- (gui = 1.7x the disc, so this ghost is ~the disc)
-		table.insert(list, { Part = part, Gui = gui, Glow = glow, Dot = dot })
+		table.insert(list, { Gui = gui, Glow = glow, Dot = dot, Vis = 1, CheckAt = 0 })
 	end
 	return list
 end
@@ -301,13 +337,46 @@ local function applyLayers(body: Body, alpha: number)
 	end
 end
 
--- (low in the sky the haze is thickest, so a low body is drawn nearer - same size on screen)
-local function place(body: Body, camPos: Vector3, dir: Vector3, deg: number, scale: number, low: number)
-	local dist = DIST - 380 * low
-	local disc = 2 * dist * math.tan(math.rad(deg) / 2) * scale
-	local size = disc * GUI_RATIO
-	body.Gui.Size = UDim2.fromScale(size, size)
-	body.Part.CFrame = CFrame.new(camPos + dir * dist)
+-- Where a sky direction lands on screen, and how many pixels `deg` of sky is there.
+-- Returns nil when it's behind the camera.
+local function project(dir: Vector3, deg: number): (Vector2?, number)
+	local cam = workspace.CurrentCamera
+	local camPos = cam.CFrame.Position
+	if cam.CFrame.LookVector:Dot(dir) < -0.2 then
+		return nil, 0
+	end
+	local p, inFront = cam:WorldToViewportPoint(camPos + dir * 1000)
+	if not inFront or p.Z <= 0 then
+		return nil, 0
+	end
+	local px = cam.ViewportSize.Y * math.tan(math.rad(deg) / 2) / math.tan(math.rad(cam.FieldOfView) / 2)
+	return Vector2.new(p.X, p.Y), px
+end
+
+-- Puts a body on the sky layer. Returns false when it's off screen (behind you).
+local function place(gui: Frame, dir: Vector3, deg: number, scale: number, ratio: number): boolean
+	local at, px = project(dir, deg)
+	if not at then
+		return false
+	end
+	local size = math.max(2, px * scale * ratio)
+	local vp = workspace.CurrentCamera.ViewportSize
+	if at.X < -size or at.Y < -size or at.X > vp.X + size or at.Y > vp.Y + size then
+		return false
+	end
+	gui.Position = UDim2.fromOffset(at.X, at.Y)
+	gui.Size = UDim2.fromOffset(size, size)
+	return true
+end
+
+-- smoothed share of the body the world doesn't hide (rays a few times a second)
+local function occlusion(body: Body, camPos: Vector3, dir: Vector3, deg: number, dt: number, now: number): number
+	if now >= body.CheckAt then
+		body.CheckAt = now + OCCLUDE_EVERY
+		body.VisWant = visibleShare(camPos, dir, deg)
+	end
+	body.Vis += (body.VisWant - body.Vis) * math.min(1, dt * 12)
+	return body.Vis * body.Vis -- (squared: just a sliver peeking past an edge stays a faint glint)
 end
 
 local function hideStock()
@@ -321,32 +390,42 @@ end
 function SkyBodies.Init()
 	pcall(fitBasis)
 	hideStock()
+	layerGui = Instance.new("ScreenGui")
+	layerGui.Name = "PH_Sky"
+	layerGui.ResetOnSpawn = false
+	layerGui.IgnoreGuiInset = true
+	-- (DeviceSafeInsets + IgnoreGuiInset = the camera's viewport exactly, so WorldToViewportPoint lines
+	-- up. ScreenInsets.None spans the notch too and put the sun ~60 px off on an iPhone)
+	layerGui.ScreenInsets = Enum.ScreenInsets.DeviceSafeInsets
+	layerGui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
+	layerGui.DisplayOrder = -50 -- under every HUD / menu
+	layerGui.Parent = Players.LocalPlayer:WaitForChild("PlayerGui")
 	sun = buildSun()
 	moon = buildMoon()
-	sunTrail = buildTrail(Color3.fromRGB(255, 190, 90), Color3.fromRGB(255, 236, 160), SUN_BRIGHT)
-	moonTrail = buildTrail(Color3.fromRGB(170, 196, 255), Color3.fromRGB(236, 242, 255), MOON_BRIGHT)
+	sunTrail = buildTrail(Color3.fromRGB(255, 190, 90), Color3.fromRGB(255, 236, 160))
+	moonTrail = buildTrail(Color3.fromRGB(170, 196, 255), Color3.fromRGB(236, 242, 255))
 end
 
 -- afterglows strung out behind the body along its path (`back` = clock hours between them)
 local function updateTrail(list: { Ghost }, camPos: Vector3, clockNow: number, back: number, isMoon: boolean, deg: number, strength: number, color: Color3?, core: Color3?)
+	local now = os.clock()
 	for k, g in list do
 		if strength <= 0.01 then
-			g.Gui.Enabled = false
+			g.Gui.Visible = false
 			continue
 		end
 		local clock = clockNow - k * back
 		local dir = if isMoon then moonDirAt(clock) else sunDirAt(clock)
 		local horizon = math.clamp((dir.Y + 0.06) / 0.1, 0, 1)
 		local fade = 1 - (k - 1) / TRAIL
-		local a = strength * fade * horizon
-		g.Gui.Enabled = a > 0.01
-		if a > 0.01 then
-			-- (a little farther out than the body, so the body always draws on top of its trail)
-			local dist = DIST - 380 * (1 - smooth01((dir.Y - 0.02) / 0.32)) + 8 * k
-			local disc = 2 * dist * math.tan(math.rad(deg) / 2) * (1 - k * 0.06)
-			local size = disc * 1.7
-			g.Gui.Size = UDim2.fromScale(size, size)
-			g.Part.CFrame = CFrame.new(camPos + dir * dist)
+		if now >= g.CheckAt and horizon > 0 then
+			g.CheckAt = now + OCCLUDE_EVERY * 2
+			g.Vis = if clearRay(camPos, dir) then 1 else 0
+		end
+		local a = strength * fade * horizon * g.Vis
+		local shown = a > 0.01 and place(g.Gui, dir, deg, 1 - k * 0.06, 1.7)
+		g.Gui.Visible = shown
+		if shown then
 			g.Glow.ImageTransparency = 1 - 0.75 * a
 			g.Dot.BackgroundTransparency = 1 - 0.55 * a * fade
 			if color then
@@ -382,11 +461,12 @@ function SkyBodies.Update(dt: number, camPos: Vector3, cycleTime: number, blood:
 	local sd = Lighting:GetSunDirection()
 	local sunUp = math.clamp((sd.Y + 0.06) / 0.1, 0, 1)
 	local sunAlpha = sunUp * open * (1 - haze)
-	sun.Gui.Enabled = sunAlpha > 0.01
-	if sun.Gui.Enabled then
-		local low = 1 - smooth01((sd.Y - 0.02) / 0.32) -- 1 on the horizon, 0 when high
-		place(sun, camPos, sd, SUN_DEG, 1 + 0.22 * low, low)
-		sun.Gui.Brightness = SUN_BRIGHT + 1.3 * low
+	if sunAlpha > 0.01 then
+		sunAlpha *= occlusion(sun, camPos, sd, SUN_DEG, dt, now) -- (behind a mountain / building: gone)
+	end
+	local low = 1 - smooth01((sd.Y - 0.02) / 0.32) -- 1 on the horizon, 0 when high
+	sun.Gui.Visible = sunAlpha > 0.01 and place(sun.Gui, sd, SUN_DEG, 1 + 0.22 * low, GUI_RATIO)
+	if sun.Gui.Visible then
 		local P = sun.Parts
 		if math.abs(low - sunColorKey) > 0.004 then -- (colours only change with the sun's height)
 			sunColorKey = low
@@ -414,13 +494,14 @@ function SkyBodies.Update(dt: number, camPos: Vector3, cycleTime: number, blood:
 	-- MOON (and Blood Moon)
 	local md = Lighting:GetMoonDirection()
 	local moonUp = math.clamp((md.Y + 0.06) / 0.1, 0, 1)
-	local moonAlpha = moonUp * open * (1 - haze * 0.8)
-	moon.Gui.Enabled = moonAlpha > 0.01
+	local moonAlpha = moonUp * open * (1 - haze * 0.5)
+	if moonAlpha > 0.01 then
+		moonAlpha *= occlusion(moon, camPos, md, MOON_DEG, dt, now)
+	end
 	local w = smooth01(blood)
-	if moon.Gui.Enabled then
-		local low = 1 - smooth01((md.Y - 0.02) / 0.32)
-		place(moon, camPos, md, MOON_DEG, 1 + 0.15 * low + 0.25 * w, low)
-		moon.Gui.Brightness = MOON_BRIGHT + (BLOOD_BRIGHT - MOON_BRIGHT) * w
+	local moonLow = 1 - smooth01((md.Y - 0.02) / 0.32)
+	moon.Gui.Visible = moonAlpha > 0.01 and place(moon.Gui, md, MOON_DEG, 1 + 0.15 * moonLow + 0.25 * w, GUI_RATIO)
+	if moon.Gui.Visible then
 		local P = moon.Parts
 		local pulse = 0.5 + 0.5 * math.sin(t * 1.6)
 		if math.abs(w - moonColorKey) > 0.004 then -- (colours only change with the Blood Moon)

@@ -21,7 +21,7 @@ local BiomeBannerUI = {}
 
 local SETTLE = 0.8 -- seconds you must stay in the new biome before the banner shows
 local REPEAT = 25 -- don't show the same biome again within this many seconds
-local HOLD = 3.6
+local HOLD = 3.6 -- (2.6 on phones)
 
 local gui: ScreenGui
 local current: Frame? = nil
@@ -37,6 +37,9 @@ local function show(id: string)
 	end
 	local color = def.MapColor or Theme.Accent
 	local fit = math.clamp(workspace.CurrentCamera.ViewportSize.X / 1100, 0.6, 1)
+	-- v147 phones: a slim name strip low on the screen, above the quick bar (it used to cover half
+	-- the view up top): no description line, and a lot smaller
+	local mobile = require(script.Parent.Parent.Controllers.Device).IsMobile()
 
 	local card = Instance.new("Frame")
 	card.Name = "BiomeBanner"
@@ -44,6 +47,12 @@ local function show(id: string)
 	card.AnchorPoint = Vector2.new(0.5, 0)
 	card.Position = UDim2.new(0.5, 0, 0, 96)
 	card.Size = UDim2.fromOffset(560, 120)
+	if mobile then
+		fit = math.clamp(workspace.CurrentCamera.ViewportSize.Y / 900, 0.36, 0.55)
+		card.AnchorPoint = Vector2.new(0.5, 1)
+		card.Position = UDim2.new(0.5, 0, 1, -70)
+		card.Size = UDim2.fromOffset(560, 80)
+	end
 	card.Parent = gui
 	current = card
 
@@ -89,15 +98,18 @@ local function show(id: string)
 	local title = Cartoon.TitleText(card, string.upper(def.DisplayName), 40, {
 		Name = "Title",
 		TextXAlignment = Enum.TextXAlignment.Center,
-		Position = UDim2.fromOffset(126, 22),
-		Size = UDim2.new(1, -144, 0, 46),
+		Position = UDim2.fromOffset(126, if mobile then 20 else 22),
+		Size = UDim2.new(1, -144, 0, if mobile then 50 else 46),
 		TextScaled = true,
 		ZIndex = 4,
 	})
 	local cap = Instance.new("UITextSizeConstraint")
-	cap.MaxTextSize = 40
+	cap.MaxTextSize = if mobile then 46 else 40
 	cap.Parent = title
-	Cartoon.BodyText(card, def.Description or "", 17, {
+	if mobile then
+		medal.Size = UDim2.fromOffset(104, 104)
+	end
+	local desc = Cartoon.BodyText(card, def.Description or "", 17, {
 		Name = "Description",
 		TextXAlignment = Enum.TextXAlignment.Center,
 		TextYAlignment = Enum.TextYAlignment.Top,
@@ -108,6 +120,7 @@ local function show(id: string)
 		Size = UDim2.new(1, -144, 0, 42),
 		ZIndex = 4,
 	})
+	desc.Visible = not mobile
 	Cartoon.Shine(slab, 2.6, 26) -- (gone with the banner)
 
 	-- pop in, wobble the emoji, hold, then slide away
@@ -117,11 +130,15 @@ local function show(id: string)
 	TweenService:Create(scale, TweenInfo.new(0.45, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = fit }):Play()
 	medal.Rotation = -25
 	TweenService:Create(medal, TweenInfo.new(0.9, Enum.EasingStyle.Elastic, Enum.EasingDirection.Out), { Rotation = 0 }):Play()
-	task.delay(HOLD, function()
+	task.delay(if mobile then HOLD - 1 else HOLD, function()
 		if current ~= card then
 			return
 		end
-		TweenService:Create(card, TweenInfo.new(0.4, Enum.EasingStyle.Back, Enum.EasingDirection.In), { Position = UDim2.new(0.5, 0, 0, -160) }):Play()
+		if mobile then
+			TweenService:Create(scale, TweenInfo.new(0.3, Enum.EasingStyle.Back, Enum.EasingDirection.In), { Scale = 0 }):Play()
+		else
+			TweenService:Create(card, TweenInfo.new(0.4, Enum.EasingStyle.Back, Enum.EasingDirection.In), { Position = UDim2.new(0.5, 0, 0, -160) }):Play()
+		end
 		task.wait(0.45)
 		if current == card then
 			current = nil

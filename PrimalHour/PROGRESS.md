@@ -2526,3 +2526,52 @@ and fades in thick weather.
 ~28 deg/s; screenshots of every hold (dawn sunrise, day sun, dusk sun behind the town roofs, night
 moon), mid-sweep with the comet trail, and the Blood Moon after 50 s; trail values sampled through a
 whole sweep; no script errors. Not covered: a real phone.
+
+
+## v147 - Phone pass: one smart FIRE button, auto reload, aim assist, tidy UI, visible moon
+
+The owner tried the game on a phone: buttons off-centre, notifications in the middle of the screen,
+the Journey card and the "now entering" banner covering half the view, hard to hit dinos, no moon,
+and the sun showing through mountains.
+
+**Buttons (`client/UI/MobileControls.luau`).** The HEAL and THROW buttons are gone. The big FIRE button
+now changes with what you hold: HEAL (bandage/syringe, pink, shows x count), THROW (grenades),
+PLACE (bait), the gadget's verb (MINE / CAST / GRAPPLE / GOGGLES), SWING for melee, FIRE for guns
+(sub text shows ammo, or RELOAD while reloading). AIM and RELOAD hide when you are not holding a gun.
+New tidy layout: JUMP in the corner, the big button, then the small buttons packed evenly on one ring
+around it (only visible ones take a place), Capture / Evolve on an outer ring. Each mode (Ranger,
+Passenger, Dino, Drive, Gunner, Downed) has its own list. G / H keys still heal / throw on PC (no
+on-screen buttons for them any more).
+
+**Auto reload (`CombatController`).** Empty mag: reloads by itself. On phones it also tops up a
+part-empty mag after 1.6 s without shooting.
+
+**Aim assist (`client/Controllers/AimAssist.luau`, new, phones only).** A shot fired within 3 deg of a
+dino's body goes in; out to 8 deg it bends part of the way (less the further off), so a real miss
+still misses. While FIRE is held the view drifts gently toward that dino (max 22 deg/s, uses
+`CameraController.Nudge`). Only dinos you can hurt and can see (no pets, allies, player dinos; walls
+and bushes block it). Tested: 3.3 deg off the body = hit with assist (miss without), 5.8 deg off = still
+a miss.
+
+**Journey card (`TutorialUI`).** On touch it is a slim one-line strip (goal + distance) at the top. It
+opens fully for 6 s when a new goal appears (only once the card is actually on screen), and a tap
+opens/closes it. Smaller edge arrow (circles the crosshair) and completion pop.
+
+**Notifications (`NotifyUI`).** On phones toasts sit at the top just under the Journey strip (or the
+compass), smaller, newest 2 only. The rare-item banner is half size and up high.
+
+**Banners.** "Now entering <area>" (`BiomeBannerUI`) on phones: a slim name strip just above the quick
+bar, no description, shorter hold. The landmark-found card (`DiscoveryUI`) also small and low.
+
+**Sun and moon (`SkyBodies`).** Now drawn on a screen layer under the HUD (ScreenGui `PH_Sky`,
+DeviceSafeInsets + IgnoreGuiInset so it lines up with the camera; ScreenInsets.None was ~60 px off on
+an iPhone) instead of BillboardGuis 700 studs out, which sat in front of far mountains and got fogged
+grey. Rays from the camera (centre + 4 round the edge, ~12 times a second, out to 6000 studs, see-through
+parts ignored) fade a body out behind mountains, hills and buildings. `Config.DayNight.SkyHold.Night`
+21.0 -> 19.8, so the moon is ~24 deg up instead of ~40 (it was above the top of the screen).
+
+**Tested (Studio, Device Simulator iPhone 17 Pro, then iPhone 7 and Galaxy A06):** layout on all three,
+HEAL x10 with a bandage, auto reload after a burst, aim-assist numbers above, Journey strip compact /
+6 s expand / tap, toast under the strip, Fernwood banner above the quick bar, moon visible at night,
+sun hidden behind a cliff and in the right spot in open sky, no script errors. Not covered: a real
+phone; the Dino / Drive / Gunner button rings were only checked in code.

@@ -114,7 +114,8 @@ local DayNight = {
 		Dawn = 6.5, -- sun just over the eastern hills (~7 deg)
 		Day = 14.8, -- sun high in the west-south sky (~42 deg), nice long-ish shadows
 		Dusk = 17.5, -- sun sinking on the western horizon (~7 deg)
-		Night = 21.0, -- sun gone, the moon up in the east (~40 deg)
+		Night = 19.8, -- sun gone, the moon up in the east (~24 deg). v147: was 21.0 (~40 deg), above the
+		-- top of the screen for a normal camera, so nobody ever saw the moon
 	},
 	SkyMove = {
 		Base = 3, -- seconds for the move: Base + PerHour x hours travelled, clamped to Min..Max
