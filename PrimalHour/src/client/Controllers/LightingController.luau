@@ -1,5 +1,6 @@
 -- LightingController: renders the day/night cycle locally from the server clock.
---  * Lighting.ClockTime every frame (smooth sun/moon movement)
+--  * Lighting.ClockTime every frame (v146: held per phase, swept to the next spot at a phase change)
+--  * our own sun / moon / Blood Moon in the sky (SkyBodies)
 --  * Atmosphere / ColorCorrection / Bloom / SunRays blended between phase presets
 --  * Blood Moon override that fades in over the night
 --  * per-biome weather overlay + camera-following particles (rain, ash, fireflies)
@@ -29,12 +30,10 @@ local sunRays: SunRaysEffect
 
 local bloodWeight = 0 -- 0..1, moves at a steady rate toward the Blood Moon flag (eased when used)
 -- v145 Blood Moon: the moon itself turns deep red over ~45 s at nightfall and back over ~30 s after.
--- A copy of the sky's own moon texture, tinted red, is drawn exactly over the real moon (same
--- direction, same angular size) with a faint red halo. One BillboardGui, no lights.
+-- v146: the sun, moon and Blood Moon are our own (SkyBodies), drawn where the sky lights from.
 local BLOOD_RISE = DayNight.BloodMoon.BlendSeconds or 45
 local BLOOD_FALL = 30
-local MOON_DIST = 1500
-local moonFx: { Part: Part, Gui: BillboardGui, Moon: ImageLabel, Halo: ImageLabel }? = nil
+local SkyBodies = require(Controllers.SkyBodies)
 local function smooth01(x: number): number
 	x = math.clamp(x, 0, 1)
 	return x * x * (3 - 2 * x)
@@ -526,70 +525,6 @@ local function buildParticles()
 	fx.BiomeFX = biomeFx
 end
 
-local function buildMoonTint()
-	local sky = Lighting:FindFirstChildOfClass("Sky")
-	local p = Instance.new("Part")
-	p.Name = "PH_BloodMoon"
-	p.Anchored = true
-	p.CanCollide = false
-	p.CanQuery = false
-	p.CanTouch = false
-	p.CastShadow = false
-	p.Transparency = 1
-	p.Size = Vector3.one
-	p.Parent = workspace.CurrentCamera
-	local gui = Instance.new("BillboardGui")
-	gui.Name = "MoonTint"
-	gui.Adornee = p
-	gui.LightInfluence = 0
-	gui.AlwaysOnTop = false -- hills and trees still hide it, like the real moon
-	gui.Enabled = false
-	gui.Parent = p
-	local halo = Instance.new("ImageLabel")
-	halo.Name = "Halo"
-	halo.BackgroundTransparency = 1
-	halo.Image = GLOW
-	halo.ImageColor3 = Color3.fromRGB(200, 34, 26)
-	halo.ImageTransparency = 1
-	halo.AnchorPoint = Vector2.new(0.5, 0.5)
-	halo.Position = UDim2.fromScale(0.5, 0.5)
-	halo.Size = UDim2.fromScale(1, 1)
-	halo.Parent = gui
-	local moon = Instance.new("ImageLabel")
-	moon.Name = "Moon"
-	moon.BackgroundTransparency = 1
-	moon.Image = if sky and sky.MoonTextureId ~= "" then sky.MoonTextureId else GLOW
-	moon.ImageColor3 = Color3.fromRGB(196, 28, 22)
-	moon.ImageTransparency = 1
-	moon.AnchorPoint = Vector2.new(0.5, 0.5)
-	moon.Position = UDim2.fromScale(0.5, 0.5)
-	moon.Size = UDim2.fromScale(1 / 2.6, 1 / 2.6) -- the gui is 2.6x the moon (room for the halo)
-	moon.ZIndex = 2
-	moon.Parent = gui
-	moonFx = { Part = p, Gui = gui, Moon = moon, Halo = halo }
-end
-
--- every frame: keep the red moon on the real one; `w` 0..1 is how far the Blood Moon has come
-local function updateMoonTint(camPos: Vector3, w: number)
-	local fx = moonFx
-	if not fx then
-		return
-	end
-	local dir = Lighting:GetMoonDirection()
-	local show = w > 0.002 and dir.Y > -0.05 and caveWeight < 0.5
-	fx.Gui.Enabled = show
-	if not show then
-		return
-	end
-	local sky = Lighting:FindFirstChildOfClass("Sky")
-	local angular = if sky then sky.MoonAngularSize else 11
-	local diameter = 2 * MOON_DIST * math.tan(math.rad(angular) / 2)
-	fx.Gui.Size = UDim2.fromScale(diameter * 2.6, diameter * 2.6)
-	fx.Part.CFrame = CFrame.new(camPos + dir * MOON_DIST)
-	fx.Moon.ImageTransparency = 1 - 0.88 * w -- the moon turns deep red
-	fx.Halo.ImageTransparency = 1 - 0.32 * w -- a soft red glow around it, never blinding
-end
-
 -- Update -------------------------------------------------------------------------------
 
 local function apply(preset: { [string]: any })
@@ -657,7 +592,7 @@ local function update(dt: number)
 	local myRoot = me and me:FindFirstChild("HumanoidRootPart") :: BasePart?
 	fx.GroundVol.CFrame = CFrame.new(if myRoot then myRoot.Position - Vector3.new(0, 2.5, 0) else cameraPos - Vector3.new(0, 8, 0))
 	fx.Party.CFrame = CFrame.new(cameraPos + Vector3.new(0, 24, 0))
-	updateMoonTint(cameraPos, LightingController.BloodMoonAmount or 0)
+	SkyBodies.Update(dt, cameraPos, cycleTime, LightingController.BloodMoonAmount or 0, caveWeight)
 	-- v123 blizzard: the wind swings slowly round and gusts; the wall of snow sits upwind of the
 	-- camera, so it blows past (and into) you
 	do
@@ -808,7 +743,7 @@ function LightingController.Init()
 	grade.Enabled, bloom.Enabled, sunRays.Enabled = true, true, true
 
 	buildParticles()
-	buildMoonTint()
+	SkyBodies.Init()
 	RunService.RenderStepped:Connect(update)
 end
 

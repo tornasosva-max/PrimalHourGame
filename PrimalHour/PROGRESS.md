@@ -2490,3 +2490,39 @@ show distinct poses (Thorn Volley head to the sky, Jungle Stampede crouch); outl
 distance; Blood Moon blend sampled over 45 s (no steps), red moon visible, scene readable. Not
 covered: a real phone (only design-unit text checks in the small Studio window), MicroProfiler
 captures (frame-time monitors used instead).
+
+## v146 - Our own sun, moon and Blood Moon; the sky sweeps at each phase change
+
+**The sky holds still, then sweeps.** The sun and moon no longer drift with the clock. Each phase
+holds one spot (`Config.DayNight.SkyHold`: Dawn = sun just over the eastern hills, Day = sun high in
+the west, Dusk = sun sinking on the western horizon, Night = moon 40 deg up in the east), so shadows
+stay still through a phase. When the next phase starts, the sky sweeps to the new spot in one clear,
+eased glide (5-10 s depending on how far: `SkyMove`), with a small settle past the spot at the end.
+Night to Dawn: the moon arcs across and sets in the west while the sun comes up in the east.
+Dusk to Night: the sun drops below the horizon while the moon rises. The lighting preset (sky colour,
+fog, ambient, grading) now blends per phase, from the old phase's preset over the sweep (x1.6), so
+the whole scene changes together. It is all computed from server time
+(`DayNightClock.GetSky` / `GetClockTime` / `GetPresetBlend`), so everyone sees the same sweep at the
+same moment. `Keyframes` is gone from the config.
+
+**Our own sun, moon and Blood Moon.** `client/Controllers/SkyBodies.luau` (new) replaces Roblox's
+small stock discs (the Sky's sun/moon angular size is set to 0 on the client; stars stay). Each body
+is one BillboardGui 700 studs out along the real sun/moon direction, so it sits exactly where the
+light comes from, and nearby hills, trees and buildings still hide it:
+- SUN: layered warm glow, 12 chunky cartoon rays with ink edges that slowly turn, an ink-outlined
+  gradient disc with a rim and shine. Near the horizon it grows, deepens to orange-red and is drawn
+  nearer and brighter, so the haze doesn't wash it out.
+- MOON: 8.5 deg, a pale gradient disc with craters, soft shading, ink outline, blue halo and glow.
+- BLOOD MOON: the moon turns deep red with `BloodMoonAmount` (craters darken, it grows a little),
+  with a breathing red glow and a slowly turning red corona ring. This replaces v145's tinted copy
+  of the stock moon (PH_BloodMoon).
+- During a sweep the rays spin up, and both bodies leave a short comet trail of 8 afterglows along
+  their path.
+It adds no lights and no particles: about 180 GUI objects and ~0.035 ms per frame. Colours are only
+rewritten when the sun's height or the Blood Moon amount changes. Everything is hidden underground
+and fades in thick weather.
+
+**Tested (Studio playtest):** sweep timings Dawn 9.6 s / Day 8.8 s / Dusk 5.0 s / Night 5.4 s, top speed
+~28 deg/s; screenshots of every hold (dawn sunrise, day sun, dusk sun behind the town roofs, night
+moon), mid-sweep with the comet trail, and the Blood Moon after 50 s; trail values sampled through a
+whole sweep; no script errors. Not covered: a real phone.

@@ -105,16 +105,23 @@ local DayNight = {
 		},
 	},
 
-	-- Lighting keyframes along the cycle: { phase, progress inside phase (0..1), preset }.
-	-- Lighting is blended between consecutive keyframes, so transitions are always smooth.
-	Keyframes = {
-		{ "Dawn", 0.0, "Night" },
-		{ "Dawn", 0.55, "Dawn" },
-		{ "Day", 0.12, "Day" },
-		{ "Day", 0.9, "Day" },
-		{ "Dusk", 0.45, "Dusk" },
-		{ "Night", 0.12, "Night" },
-		{ "Night", 1.0, "Night" },
+	-- v146 sky: the sun and moon HOLD one spot for a whole phase and, when the next phase begins, sweep
+	-- across the sky to its spot in one clear, eased glide (with a little settle at the end). The
+	-- lighting preset (sky colour, fog, ambient, grading) blends over the same moment, so the whole
+	-- scene changes together. ClockTime hours (sun: 6 = east horizon, 12 = high, 18 = west horizon;
+	-- the moon is always opposite the sun, so at 21 it hangs 40 deg up in the east).
+	SkyHold = {
+		Dawn = 6.5, -- sun just over the eastern hills (~7 deg)
+		Day = 14.8, -- sun high in the west-south sky (~42 deg), nice long-ish shadows
+		Dusk = 17.5, -- sun sinking on the western horizon (~7 deg)
+		Night = 21.0, -- sun gone, the moon up in the east (~40 deg)
+	},
+	SkyMove = {
+		Base = 3, -- seconds for the move: Base + PerHour x hours travelled, clamped to Min..Max
+		PerHour = 0.7,
+		Min = 5,
+		Max = 10,
+		LightStretch = 1.6, -- the lighting blend lasts this x the move (it starts with the move)
 	},
 
 	-- Ambient particles that follow the camera (Phase 2 adds per-biome placement).

@@ -44,16 +44,24 @@ do
 	end
 end
 
--- Keyframes converted to absolute cycle seconds, sorted.
-local keyframes = {}
-for _, k in Config.Keyframes do
-	local phase = byName[k[1]]
-	assert(phase, `[DayNightClock] Keyframe references unknown phase {k[1]}`)
-	table.insert(keyframes, { Time = phase.Start + phase.Duration * k[2], Preset = k[3] })
+-- v146 sky moves: each phase holds the sun/moon at Config.SkyHold[phase] and, at the start of the
+-- phase, moves there from the previous phase's spot (always forwards through the day).
+local SkyMove = Config.SkyMove
+local moves = {} -- [phase index] = { From, To, Seconds, LightSeconds }
+do
+	local n = #layout
+	for i, p in layout do
+		local prev = layout[(i - 2) % n + 1]
+		local from = Config.SkyHold[prev.Name] or prev.ClockEnd
+		local to = Config.SkyHold[p.Name] or p.ClockEnd
+		while to <= from do
+			to += 24
+		end
+		local seconds = math.clamp(SkyMove.Base + (to - from) * SkyMove.PerHour, SkyMove.Min, SkyMove.Max)
+		seconds = math.min(seconds, p.Duration * 0.4)
+		moves[i] = { From = from, To = to, Seconds = seconds, LightSeconds = math.min(seconds * SkyMove.LightStretch, p.Duration * 0.6) }
+	end
 end
-table.sort(keyframes, function(a, b)
-	return a.Time < b.Time
-end)
 
 Clock.TotalSeconds = totalSeconds
 Clock.Layout = layout
@@ -101,66 +109,59 @@ function Clock.GetPhaseInfo(cycleTime: number): PhaseInfo
 	error("unreachable")
 end
 
--- v145: the sun and moon no longer change speed with a jolt at each phase change. Each phase used
--- to map ClockTime linearly at its own rate (Dawn 2 h in 3 min, Day 10.5 h in 10 min...), so the
--- sun's speed jumped at every boundary. Now ClockTime follows a smooth (C1) Hermite curve through
--- the same phase start/end times; the speed at a boundary is the average of the two phases' rates,
--- so every phase still starts and ends at exactly the same ClockTime as before.
-local rates = {} -- clock hours per second at the START of each phase
-do
-	local n = #layout
-	local function rateOf(p): number
-		return (p.ClockEnd - p.ClockStart) / p.Duration
+-- v146: the sun and moon hold still through a phase, then sweep to the next spot (see
+-- Config.SkyHold / SkyMove). The sweep glides in and out (sine ease, top speed ~1.9x the average,
+-- so you can follow it), drifts a touch past the spot and settles back, like a cartoon move.
+local MAIN = 0.84 -- share of the sweep spent getting there; the rest is the settle
+local function easeMove(x: number, span: number): number
+	x = math.clamp(x, 0, 1)
+	local over = math.min(0.035, 0.3 / math.max(span, 0.01)) -- overshoot, as a share of the span
+	if x < MAIN then
+		return (1 + over) * (1 - math.cos(math.pi * x / MAIN)) / 2
 	end
-	for i, p in layout do
-		local prev = layout[(i - 2) % n + 1]
-		rates[i] = (rateOf(prev) + rateOf(p)) / 2
-	end
+	return 1 + over * (1 + math.cos(math.pi * (x - MAIN) / (1 - MAIN))) / 2
 end
 
--- Lighting.ClockTime for a cycle time (smooth inside and across phases).
+export type SkyState = {
+	Clock: number, -- Lighting.ClockTime (0..24)
+	Moving: boolean, -- the sky is sweeping to a new spot right now
+	Move: number, -- 0..1 through the sweep (1 when holding)
+	Speed: number, -- clock hours per second right now (for trails)
+}
+
+-- Where the sky is at a cycle time: held, or part-way through a phase-change sweep.
+function Clock.GetSky(cycleTime: number): SkyState
+	local info = Clock.GetPhaseInfo(cycleTime)
+	local mv = moves[info.Index]
+	local into = info.Progress * layout[info.Index].Duration
+	if into >= mv.Seconds then
+		return { Clock = mv.To % 24, Moving = false, Move = 1, Speed = 0 }
+	end
+	local x = into / mv.Seconds
+	local span = mv.To - mv.From
+	local a, b = math.max(x - 0.02, 0), math.min(x + 0.02, 1)
+	local speed = (easeMove(b, span) - easeMove(a, span)) / (b - a) * span / mv.Seconds
+	return { Clock = (mv.From + span * easeMove(x, span)) % 24, Moving = true, Move = x, Speed = speed }
+end
+
+-- Lighting.ClockTime for a cycle time.
 function Clock.GetClockTime(cycleTime: number): number
+	return Clock.GetSky(cycleTime).Clock
+end
+
+-- The two lighting presets to blend and the blend alpha (smoothstepped). v146: each phase has its own
+-- preset; the blend from the previous phase's runs over the sky sweep at the start of the phase.
+function Clock.GetPresetBlend(cycleTime: number): (string, string, number)
 	local info = Clock.GetPhaseInfo(cycleTime)
 	local i = info.Index
-	local phase = layout[i]
-	local t = info.Progress
-	local d = phase.Duration
-	local m0 = rates[i] * d
-	local m1 = rates[i % #layout + 1] * d
-	local t2, t3 = t * t, t * t * t
-	local h00 = 2 * t3 - 3 * t2 + 1
-	local h10 = t3 - 2 * t2 + t
-	local h01 = -2 * t3 + 3 * t2
-	local h11 = t3 - t2
-	local clock = h00 * phase.ClockStart + h10 * m0 + h01 * phase.ClockEnd + h11 * m1
-	return clock % 24
+	local prev = layout[(i - 2) % #layout + 1]
+	local into = info.Progress * layout[i].Duration
+	local alpha = math.clamp(into / moves[i].LightSeconds, 0, 1)
+	alpha = alpha * alpha * (3 - 2 * alpha)
+	return prev.Name, info.Name, alpha
 end
 
--- The two lighting presets to blend and the blend alpha (smoothstepped).
-function Clock.GetPresetBlend(cycleTime: number): (string, string, number)
-	local count = #keyframes
-	for i = 1, count do
-		local a = keyframes[i]
-		local b = keyframes[i % count + 1]
-		local aTime = a.Time
-		local bTime = if i == count then b.Time + totalSeconds else b.Time
-		local t = cycleTime
-		if i == count and t < aTime then
-			t += totalSeconds -- wrapped past midnight of the cycle
-		end
-		if t >= aTime and t < bTime then
-			local alpha = (t - aTime) / math.max(bTime - aTime, 1e-3)
-			alpha = alpha * alpha * (3 - 2 * alpha)
-			return a.Preset, b.Preset, alpha
-		end
-	end
-	-- cycleTime before the first keyframe: blend from the last one, wrapping.
-	local last, first = keyframes[count], keyframes[1]
-	local span = first.Time + totalSeconds - last.Time
-	local alpha = (cycleTime + totalSeconds - last.Time) / span
-	alpha = alpha * alpha * (3 - 2 * alpha)
-	return last.Preset, first.Preset, alpha
-end
+Clock.Moves = moves
 
 -- Epoch that puts the clock at (phaseName, progress) at server time `now`.
 function Clock.EpochFor(phaseName: string, progress: number, now: number?): number
