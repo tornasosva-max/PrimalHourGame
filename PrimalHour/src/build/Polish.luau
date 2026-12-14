@@ -17,6 +17,27 @@ local PLANE_Q = 0.02 -- plane distance bucket size
 local SAME = 0.015 -- two faces closer than this are in the same plane
 local TILE = 32 -- in-plane spatial hash cell
 
+-- v145: the last step of EVERY builder that changes the world, not only WorldBuilder.BuildAsync.
+-- Partial rebuilds (bridges, ground chunks, amber/fossil nodes) used to skip it, which is how 239
+-- flickering face pairs and unmerged lights got into the saved place. Both passes are idempotent.
+function Polish.FinishWorld(): number
+	local world = workspace:FindFirstChild("World")
+	local land = workspace:FindFirstChild("Landscape")
+	local roots = {}
+	if world then
+		table.insert(roots, world)
+	end
+	if land then
+		table.insert(roots, land)
+	end
+	if #roots == 0 then
+		return 0
+	end
+	local fixes = Polish.FixZFighting(roots, if land then { land } else nil)
+	require(script.Parent.LightBudget).Apply(roots)
+	return fixes
+end
+
 function Polish.RegisterGroups()
 	for _, g in { "Vehicles", "Props" } do
 		pcall(function()

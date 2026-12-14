@@ -56,11 +56,8 @@ render = function()
 	if not grid then
 		return
 	end
-	for _, c in grid:GetChildren() do
-		if c:IsA("GuiButton") then
-			c:Destroy()
-		end
-	end
+	-- v145: cards update in place (no rebuild, the list keeps its scroll spot)
+	ShopKit.BeginCards(grid)
 	local data = ClientData.Data or {}
 	if tab == "Gadgets" then
 		for i, id in GADGET_ORDER do
@@ -69,7 +66,7 @@ render = function()
 			local slot = owned and Loadout.SlotOf(id)
 			ShopKit.Card(grid, {
 				Id = id, Title = string.upper(def.Name), Subtitle = def.Description, Rarity = def.Rarity,
-				Model = ShopKit.ItemModel(id), Owned = owned, LayoutOrder = i,
+				Model = function() return ShopKit.ItemModel(id) end, Owned = owned, LayoutOrder = i,
 				ButtonText = if not owned then `BUY  {def.Cost} CR` elseif def.Passive then "WORKS ON ITS OWN" elseif slot then `ON UTILITY BAR · KEY {keyOf(slot)}` else "EQUIP",
 				ButtonEnabled = not owned or (not def.Passive and not slot),
 				OnClick = function()
@@ -91,7 +88,7 @@ render = function()
 			ShopKit.Card(grid, {
 				Id = id, Title = string.upper(def.Name),
 				Subtitle = if slot then `Carrying {count}/{def.MaxStack} · on utility bar, key {keyOf(slot)}` else `Carrying {count}/{def.MaxStack}`,
-				Rarity = def.Rarity, Model = ShopKit.ItemModel(id), Owned = count > 0, LayoutOrder = i,
+				Rarity = def.Rarity, Model = function() return ShopKit.ItemModel(id) end, Owned = count > 0, LayoutOrder = i,
 				ButtonText = if count < def.MaxStack then `BUY 1  {def.Cost} CR` else "FULL",
 				ButtonEnabled = count < def.MaxStack,
 				OnClick = function()
@@ -107,7 +104,7 @@ render = function()
 			local has = owned[id] == true
 			ShopKit.Card(grid, {
 				Id = id, Title = string.upper(def.Name), Subtitle = `{def.Amber} Amber · {def.Fossils} fossils`, Rarity = def.Rarity,
-				Model = BackpackBuilder.Build(id), Owned = has, LayoutOrder = i,
+				Model = function() return BackpackBuilder.Build(id) end, Owned = has, LayoutOrder = i,
 				ButtonText = if wearing == id then "WEARING" elseif has then "WEAR" else `BUY  {def.Cost} CR`,
 				ButtonEnabled = wearing ~= id,
 				OnClick = function()
@@ -135,7 +132,7 @@ render = function()
 			local slot = Loadout.SlotOf(id)
 			ShopKit.Card(grid, {
 				Id = id, Title = string.upper(info.Def.Name), Subtitle = info.Def.Category, Rarity = info.Def.Rarity,
-				Model = ShopKit.ItemModel(id), Owned = true, LayoutOrder = i,
+				Model = function() return ShopKit.ItemModel(id) end, Owned = true, LayoutOrder = i,
 				ButtonText = if slot then `ON YOUR BAR · KEY {slot}` elseif replaceSlot then `SWAP INTO SLOT {replaceSlot}` else "EQUIP",
 				ButtonEnabled = slot == nil,
 				OnClick = function()
@@ -147,6 +144,7 @@ render = function()
 			})
 		end
 	end
+	ShopKit.EndCards(grid)
 end
 
 -- The gun-bar strip ------------------------------------------------------------------------------------
@@ -190,6 +188,9 @@ function GearApp.Build(container: Frame)
 		{ "Consumables", "HEALS & BOMBS", "Consumables" },
 		{ "Backpacks", "BACKPACKS", "Backpacks" },
 	}, function(id)
+		if tab ~= id and grid then
+			grid.CanvasPosition = Vector2.zero -- a new tab starts at the top
+		end
 		tab = id
 		render()
 	end, { Position = UDim2.fromOffset(16, 38), Width = 168, Height = 36 })
@@ -280,6 +281,11 @@ function GearApp.Build(container: Frame)
 	selectTab(tab)
 	refreshStrip()
 	ClientData.Changed:Connect(function(key)
+		-- v145: nothing is redrawn while the app is closed (OnOpen redraws); equipping a gun from the
+		-- hotbar used to rebuild every card here in the background
+		if not require(UI.Tablet).Showing("Gear") then
+			return
+		end
 		if key == "Hotbar" or key == "UtilityBar" then
 			refreshStrip()
 			render()

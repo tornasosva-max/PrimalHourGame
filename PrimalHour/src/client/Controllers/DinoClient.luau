@@ -25,6 +25,7 @@ local MovementController = require(Controllers.MovementController)
 local SettingsController = require(Controllers.SettingsController)
 local UIKit = require(Controllers.Parent.UI.UIKit)
 local Vfx = require(Controllers.Vfx)
+local BossAnims = require(Controllers.BossAnims) -- v145: each boss's own animation layer
 local T = require(Shared.Config.VfxTextures)
 
 local player = Players.LocalPlayer
@@ -262,6 +263,11 @@ local function register(model: Instance)
 		e.Parent = att
 		a.Dust, a.DustAtt = e, att
 	end
+	-- v145: bosses (night bosses, Apex dinos) get their own idle/walk/attack/reaction/power layer
+	a.Boss = BossAnims.ProfileFor(model)
+	model:GetAttributeChangedSignal("Boss"):Connect(function()
+		a.Boss = BossAnims.ProfileFor(model)
+	end)
 	anims[model] = a
 	buildTag(a)
 end
@@ -401,7 +407,8 @@ local function addAura(model: Model, root: BasePart, size: number, kind: string,
 	local light = Instance.new("PointLight")
 	light.Color = color
 	light.Range = size * 1.2
-	light.Brightness = if kind == "Fire" then 2 else 1
+	light.Brightness = if kind == "Fire" then 1.2 else 0.8 -- v145 light budget (was 2 / 1)
+	light.Shadows = false
 	light.Parent = att
 end
 
@@ -496,6 +503,11 @@ local function animate(a: Anim, dt: number)
 	local roarSince = t - (model:GetAttribute("RoarAt") or -10)
 	local attacking = attackSince < ATTACK_T[#ATTACK_T]
 	local roaring = roarSince < 1.6
+	-- v145: a boss's signature power plays its own pose (BossAnims) instead of the shared rear-up roar
+	local bossCast: string? = if a.Boss and not model:GetAttribute("Dead") then BossAnims.CastNow(model, t) else nil
+	if bossCast and bossCast ~= "Roar" then
+		roaring = false
+	end
 
 	-- v117 idle life: when a dino stands around with nobody close, it sniffs, shakes, yawns or stretches
 	local idleKind, idleK, idleSince = nil, 0, 0
@@ -653,6 +665,9 @@ local function animate(a: Anim, dt: number)
 	local abilityKind = model:GetAttribute("AbilityKind")
 	local abilitySince = t - (model:GetAttribute("AbilityAt") or -10)
 	local abilityDur = math.max(model:GetAttribute("AbilityDuration") or 0.8, 0.6)
+	if bossCast then
+		abilityKind = "BossCast" -- (no shared pose; BossAnims.Layer poses it below)
+	end
 	-- wild dino / boss moves use the same poses (server sets SweepAt / StompAt)
 	local sweepSince = t - (model:GetAttribute("SweepAt") or -10)
 	local stompSince = t - (model:GetAttribute("StompAt") or -10)
@@ -957,6 +972,16 @@ local function animate(a: Anim, dt: number)
 		setT(a, "WingR", CFrame.Angles(0, -fold, flap))
 	end
 
+	-- v145: the boss's own character on top of the shared pose
+	if a.Boss and not dead then
+		BossAnims.Layer(a, {
+			Dt = dt, Clock = clock, Size = size, Run = run, Swing = swing, Phase = a.Phase, Moving = moving,
+			Flyer = flyer, Attacking = attacking, AttackSince = attackSince,
+			Cast = bossCast, CastSince = abilitySince, CastDur = abilityDur,
+			Busy = asleep or stunned or stagK > 0 or idleKind ~= nil,
+		})
+	end
+
 	-- v122 themes: the Toy dinos' wind-up key turns (faster when they run); Woolly dinos breathe frost
 	if a.Motors.WindKey then
 		setT(a, "WindKey", CFrame.Angles(0, if dead then 0 else clock * (2 + run * 7), 0))
@@ -1112,12 +1137,12 @@ local function onItemFx(kind: string, position: Vector3, data)
 			local light = Instance.new("PointLight")
 			light.Color = tint or Color3.fromRGB(255, 140, 50)
 			light.Range = math.min(range, 40)
-			light.Brightness = 3
+			light.Brightness = 1.6 -- v145: was 3 (+-1.5 flicker): a white-out on top of the flame sprites
 			light.Shadows = false
 			light.Parent = att
 			local dur = data.Duration or 1.5
 			Vfx.Animate(dur, function(k)
-				light.Brightness = 2.5 + math.noise(k * dur * 9, 0.7) * 1.5
+				light.Brightness = 1.5 + math.noise(k * dur * 9, 0.7) * 0.5
 			end)
 			task.delay(dur, function()
 				for _, e in loops do

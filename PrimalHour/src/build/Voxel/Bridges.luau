@@ -300,6 +300,7 @@ function Bridges.Build(): { [string]: any }
 		report.bridges += 1
 	end
 	folder.Parent = land
+	report.zfixes = require(script.Parent.Parent.Polish).FinishWorld() -- (v145) no flicker / light stacks
 	return report
 end
 

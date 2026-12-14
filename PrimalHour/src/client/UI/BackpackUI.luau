@@ -333,9 +333,18 @@ redraw = function()
 	if not panel or not panel.Visible then
 		return
 	end
+	-- v145: tiles are updated in place. Only a tile whose look changed (picked, count, bar slot...) is
+	-- rebuilt; the rest stay, so equipping no longer rebuilds the whole bag or scrolls it to the top.
+	local keepScroll = grid.CanvasPosition
+	local old: { [string]: GuiObject } = {}
 	for _, c in grid:GetChildren() do
 		if c:IsA("GuiObject") then
-			c:Destroy()
+			local key = c:GetAttribute("EntryKey")
+			if key and not old[key] then
+				old[key] = c
+			else
+				c:Destroy()
+			end
 		end
 	end
 	local list = entries(tab)
@@ -350,12 +359,27 @@ redraw = function()
 		selected = found and found.Id
 	end
 	for i, e in list do
+		local key = `{tab}:{e.Kind or ""}:{e.Id}`
+		local slotNow = (e.Kind == "Gun" or e.Kind == "Utility") and barSlot(e.Id)
+		local showing = e.Kind == "Fish" and player.Character and player.Character:GetAttribute("FlexFish") == e.Id
+		local sig = `{e.Name}|{e.Rarity or ""}|{e.Count or ""}|{slotNow or 0}|{showing == true}|{e.Id == selected}`
+		local prev = old[key]
+		if prev then
+			old[key] = nil
+			if prev:GetAttribute("EntrySig") == sig then
+				prev.LayoutOrder = i
+				continue
+			end
+			prev:Destroy()
+		end
 		local color = RARITY_COLOR[e.Rarity] or LEATHER
 		local tile = Instance.new("TextButton")
 		tile.Text = ""
 		tile.AutoButtonColor = false
 		tile.BackgroundTransparency = 1
 		tile.LayoutOrder = i
+		tile:SetAttribute("EntryKey", key)
+		tile:SetAttribute("EntrySig", sig)
 		tile.Parent = grid
 		-- v141: glossy cards (the picked one is bright with a gold ring)
 		local slab = Cartoon.Card(tile, if e.Id == selected then Cartoon.Lighten(color, 0.12) else CLAY:Lerp(color, 0.35), {
@@ -405,6 +429,10 @@ redraw = function()
 			redraw()
 		end)
 	end
+	for _, c in old do
+		c:Destroy() -- entries that are gone
+	end
+	grid.CanvasPosition = keepScroll
 	drawDetail(found)
 end
 
@@ -535,6 +563,9 @@ local function build()
 	}, function(id)
 		if id ~= tab then
 			selected = nil
+			if grid then
+				grid.CanvasPosition = Vector2.zero -- (v145) a new tab starts at the top
+			end
 		end
 		tab = id
 		redraw()

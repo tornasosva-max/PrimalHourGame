@@ -172,11 +172,11 @@ local function onFx(kind: string, position: Vector3, data)
 			local light = Instance.new("PointLight")
 			light.Color = Color3.fromRGB(255, 130, 40)
 			light.Range = math.min(r * 1.8, 40)
-			light.Brightness = 2
+			light.Brightness = 1.3 -- v145 light budget (was 2, flickering up to 2.8)
 			light.Shadows = false
 			light.Parent = root
 			Vfx.Animate(dur, function(k)
-				light.Brightness = (1.8 + math.noise(k * dur * 5, 0.1) * 1) * (1 - math.max(0, k - 0.9) / 0.1)
+				light.Brightness = (1.2 + math.noise(k * dur * 5, 0.1) * 0.4) * (1 - math.max(0, k - 0.9) / 0.1)
 			end)
 			task.delay(dur, function()
 				for _, att in spots do

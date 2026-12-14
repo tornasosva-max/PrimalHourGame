@@ -231,6 +231,12 @@ function Tablet.IsOpen(): boolean
 	return isOpen
 end
 
+-- v145: is this app on screen right now? Apps skip data-change redraws while hidden (they redraw in
+-- OnOpen), so a kill or an equip never rebuilds a closed shop's cards in the background.
+function Tablet.Showing(appId: string): boolean
+	return isOpen and currentApp == appId
+end
+
 function Tablet.RegisterApp(app: App)
 	apps[app.Id] = app
 	table.insert(appOrder, app)

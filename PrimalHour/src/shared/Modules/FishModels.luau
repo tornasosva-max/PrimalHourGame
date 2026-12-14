@@ -286,12 +286,7 @@ function FishModels.Build(id: string): Model
 	end
 
 	if look.Neon and core then
-		local glow = Instance.new("PointLight")
-		glow.Color = body
-		glow.Range = 8
-		glow.Brightness = 1.2
-		glow.Shadows = false
-		glow.Parent = core
+		require(script.Parent.ItemGlow).Light(core, body, "Gear") -- (v145 shared item glow)
 	end
 	return model
 end

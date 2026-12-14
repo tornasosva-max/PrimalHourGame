@@ -433,25 +433,70 @@ end
 
 -- lights ---------------------------------------------------------------------------------------------
 
-local activeLights = 0
+-- v145 light budget: effect flashes used to stack (14 lights at up to Brightness 12 / Range 60 in a
+-- fight = a white-out). Now a flash near a live one re-uses it (re-lit, never brighter than the cap),
+-- at most MAX_LIGHTS live at once, and no single flash goes over MAX_BRIGHT / MAX_RANGE.
+local MAX_LIGHTS = 8
+local MAX_BRIGHT = 2.4
+local MAX_RANGE = 40
+local MERGE = 12 -- studs: flashes closer than this share one light
+type FxLight = { Pos: Vector3, Light: PointLight, Att: Attachment, Peak: number, T0: number, D: number }
+local liveLights: { FxLight } = {}
+local lightLoop: RBXScriptConnection? = nil
+
+local function stepLights()
+	local now = os.clock()
+	for i = #liveLights, 1, -1 do
+		local L = liveLights[i]
+		local k = (now - L.T0) / L.D
+		if k >= 1 or not L.Att.Parent then
+			L.Att:Destroy()
+			table.remove(liveLights, i)
+		else
+			L.Light.Brightness = L.Peak * (1 - k) * (1 - k)
+		end
+	end
+	if #liveLights == 0 and lightLoop then
+		lightLoop:Disconnect()
+		lightLoop = nil
+	end
+end
+
 function Vfx.Light(pos: Vector3, color: Color3, brightness: number, range: number, seconds: number)
-	if activeLights >= 14 or lod(pos) < 0.6 then
+	if lod(pos) < 0.6 then
 		return
 	end
-	activeLights += 1
+	brightness = math.min(brightness, MAX_BRIGHT)
+	range = math.min(range, MAX_RANGE)
+	seconds = math.max(seconds, 0.05)
+	local now = os.clock()
+	for _, L in liveLights do
+		if (L.Pos - pos).Magnitude < MERGE then
+			-- re-light the one already there instead of adding a second light on the same spot
+			local k = math.clamp((now - L.T0) / L.D, 0, 1)
+			local current = L.Peak * (1 - k) * (1 - k)
+			L.Peak = math.min(MAX_BRIGHT, math.max(current, brightness))
+			L.T0, L.D = now, math.max(seconds, L.D * (1 - k))
+			L.Light.Range = math.max(L.Light.Range, range)
+			L.Light.Color = L.Light.Color:Lerp(color, 0.5)
+			L.Light.Brightness = L.Peak
+			return
+		end
+	end
+	if #liveLights >= MAX_LIGHTS then
+		return
+	end
 	local a = attachAt(pos)
 	local l = Instance.new("PointLight")
 	l.Color = color
 	l.Brightness = brightness
-	l.Range = math.min(range, 60)
+	l.Range = range
 	l.Shadows = false
 	l.Parent = a
-	Vfx.Animate(seconds, function(k)
-		l.Brightness = brightness * (1 - k) * (1 - k)
-	end, function()
-		activeLights -= 1
-		a:Destroy()
-	end)
+	table.insert(liveLights, { Pos = pos, Light = l, Att = a, Peak = brightness, T0 = now, D = seconds })
+	if not lightLoop then
+		lightLoop = RunService.Heartbeat:Connect(stepLights)
+	end
 end
 
 -- beams ----------------------------------------------------------------------------------------------
@@ -939,12 +984,12 @@ function Vfx.FireArea(pos: Vector3, radius: number, duration: number, color: Col
 	local la = attachAt(pos + Vector3.new(0, 2, 0))
 	local light = Instance.new("PointLight")
 	light.Color = color or Color3.fromRGB(255, 130, 40)
-	light.Range = math.min(radius * 2.5, 40)
-	light.Brightness = 2
+	light.Range = math.min(radius * 2.5, 32)
+	light.Brightness = 1.3 -- v145 light budget (was 2)
 	light.Shadows = false
 	light.Parent = la
 	Vfx.Animate(duration, function(k)
-		light.Brightness = (1.6 + math.noise(k * duration * 6, 0.5) * 1.2) * (1 - math.max(0, k - 0.85) / 0.15)
+		light.Brightness = (1.1 + math.noise(k * duration * 6, 0.5) * 0.4) * (1 - math.max(0, k - 0.85) / 0.15)
 	end)
 	task.delay(duration, function()
 		for _, a in attachments do

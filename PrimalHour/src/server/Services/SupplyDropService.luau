@@ -144,11 +144,7 @@ local function buildCrate(): (Model, BasePart, Model)
 	part(m, "Antenna", Vector3.new(0.15, 2.2, 0.15), CFrame.new(W / 2 - 0.5, H + 1.3, W / 2 - 0.5), Color3.fromRGB(40, 40, 40))
 	local beacon = part(m, "Beacon", Vector3.new(0.7, 0.7, 0.7), CFrame.new(W / 2 - 0.5, H + 2.5, W / 2 - 0.5), Color3.fromRGB(255, 60, 40), Enum.Material.Neon)
 	beacon.Shape = Enum.PartType.Ball
-	local light = Instance.new("PointLight")
-	light.Color = Color3.fromRGB(255, 80, 40)
-	light.Range = 26
-	light.Brightness = 3
-	light.Parent = beacon
+	require(Shared.Modules.ItemGlow).Light(beacon, Color3.fromRGB(255, 80, 40), "Beacon") -- (v145 shared item glow)
 
 	-- parachute: eight striped panels round a cap, cords down to the lid corners
 	local chute = Instance.new("Model")

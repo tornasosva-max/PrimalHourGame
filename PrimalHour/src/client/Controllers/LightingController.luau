@@ -27,7 +27,18 @@ local grade: ColorCorrectionEffect
 local bloom: BloomEffect
 local sunRays: SunRaysEffect
 
-local bloodWeight = 0 -- 0..1, smoothed
+local bloodWeight = 0 -- 0..1, moves at a steady rate toward the Blood Moon flag (eased when used)
+-- v145 Blood Moon: the moon itself turns deep red over ~45 s at nightfall and back over ~30 s after.
+-- A copy of the sky's own moon texture, tinted red, is drawn exactly over the real moon (same
+-- direction, same angular size) with a faint red halo. One BillboardGui, no lights.
+local BLOOD_RISE = DayNight.BloodMoon.BlendSeconds or 45
+local BLOOD_FALL = 30
+local MOON_DIST = 1500
+local moonFx: { Part: Part, Gui: BillboardGui, Moon: ImageLabel, Halo: ImageLabel }? = nil
+local function smooth01(x: number): number
+	x = math.clamp(x, 0, 1)
+	return x * x * (3 - 2 * x)
+end
 -- v113 Deep Mines: inside the cave the sky is gone. Dim ambient, short spooky fog and strong
 -- bloom so the ore veins, crystals and lanterns glow.
 local Mining = require(Shared.Config.Mining)
@@ -48,7 +59,8 @@ local CAVE = {
 	-- down and the cave uses plain black distance fog instead - see apply())
 	Atmosphere = { Density = 0, Offset = 0, Color = Color3.fromRGB(10, 9, 14), Decay = Color3.fromRGB(4, 4, 6), Glare = 0, Haze = 0 },
 	ColorCorrection = { Brightness = -0.02, Contrast = 0.2, Saturation = -0.05, TintColor = Color3.fromRGB(228, 222, 240) },
-	Bloom = { Intensity = 1.4, Size = 34, Threshold = 0.78 },
+	-- v145: was 1.4 / 34 / 0.78 - every crystal, ore vein and lantern washed the tunnel white
+	Bloom = { Intensity = 0.7, Size = 24, Threshold = 1.2 },
 	SunRays = { Intensity = 0, Spread = 0.3 },
 }
 local weather = { Density = 0, Haze = 0, Saturation = 0 } -- smoothed overlay
@@ -514,6 +526,70 @@ local function buildParticles()
 	fx.BiomeFX = biomeFx
 end
 
+local function buildMoonTint()
+	local sky = Lighting:FindFirstChildOfClass("Sky")
+	local p = Instance.new("Part")
+	p.Name = "PH_BloodMoon"
+	p.Anchored = true
+	p.CanCollide = false
+	p.CanQuery = false
+	p.CanTouch = false
+	p.CastShadow = false
+	p.Transparency = 1
+	p.Size = Vector3.one
+	p.Parent = workspace.CurrentCamera
+	local gui = Instance.new("BillboardGui")
+	gui.Name = "MoonTint"
+	gui.Adornee = p
+	gui.LightInfluence = 0
+	gui.AlwaysOnTop = false -- hills and trees still hide it, like the real moon
+	gui.Enabled = false
+	gui.Parent = p
+	local halo = Instance.new("ImageLabel")
+	halo.Name = "Halo"
+	halo.BackgroundTransparency = 1
+	halo.Image = GLOW
+	halo.ImageColor3 = Color3.fromRGB(200, 34, 26)
+	halo.ImageTransparency = 1
+	halo.AnchorPoint = Vector2.new(0.5, 0.5)
+	halo.Position = UDim2.fromScale(0.5, 0.5)
+	halo.Size = UDim2.fromScale(1, 1)
+	halo.Parent = gui
+	local moon = Instance.new("ImageLabel")
+	moon.Name = "Moon"
+	moon.BackgroundTransparency = 1
+	moon.Image = if sky and sky.MoonTextureId ~= "" then sky.MoonTextureId else GLOW
+	moon.ImageColor3 = Color3.fromRGB(196, 28, 22)
+	moon.ImageTransparency = 1
+	moon.AnchorPoint = Vector2.new(0.5, 0.5)
+	moon.Position = UDim2.fromScale(0.5, 0.5)
+	moon.Size = UDim2.fromScale(1 / 2.6, 1 / 2.6) -- the gui is 2.6x the moon (room for the halo)
+	moon.ZIndex = 2
+	moon.Parent = gui
+	moonFx = { Part = p, Gui = gui, Moon = moon, Halo = halo }
+end
+
+-- every frame: keep the red moon on the real one; `w` 0..1 is how far the Blood Moon has come
+local function updateMoonTint(camPos: Vector3, w: number)
+	local fx = moonFx
+	if not fx then
+		return
+	end
+	local dir = Lighting:GetMoonDirection()
+	local show = w > 0.002 and dir.Y > -0.05 and caveWeight < 0.5
+	fx.Gui.Enabled = show
+	if not show then
+		return
+	end
+	local sky = Lighting:FindFirstChildOfClass("Sky")
+	local angular = if sky then sky.MoonAngularSize else 11
+	local diameter = 2 * MOON_DIST * math.tan(math.rad(angular) / 2)
+	fx.Gui.Size = UDim2.fromScale(diameter * 2.6, diameter * 2.6)
+	fx.Part.CFrame = CFrame.new(camPos + dir * MOON_DIST)
+	fx.Moon.ImageTransparency = 1 - 0.88 * w -- the moon turns deep red
+	fx.Halo.ImageTransparency = 1 - 0.32 * w -- a soft red glow around it, never blinding
+end
+
 -- Update -------------------------------------------------------------------------------
 
 local function apply(preset: { [string]: any })
@@ -568,6 +644,7 @@ local function currentWeather(): string
 end
 
 local accumulator = 0
+local fireflyK = 0
 local function update(dt: number)
 	local cycleTime = Clock.GetCycleTime()
 	Lighting.ClockTime = Clock.GetClockTime(cycleTime)
@@ -580,6 +657,7 @@ local function update(dt: number)
 	local myRoot = me and me:FindFirstChild("HumanoidRootPart") :: BasePart?
 	fx.GroundVol.CFrame = CFrame.new(if myRoot then myRoot.Position - Vector3.new(0, 2.5, 0) else cameraPos - Vector3.new(0, 8, 0))
 	fx.Party.CFrame = CFrame.new(cameraPos + Vector3.new(0, 24, 0))
+	updateMoonTint(cameraPos, LightingController.BloodMoonAmount or 0)
 	-- v123 blizzard: the wind swings slowly round and gusts; the wall of snow sits upwind of the
 	-- camera, so it blows past (and into) you
 	do
@@ -604,11 +682,17 @@ local function update(dt: number)
 	local fromName, toName, t = Clock.GetPresetBlend(cycleTime)
 	local preset = blend(Presets[fromName], Presets[toName], t)
 
-	-- Blood Moon replaces whatever part of the blend is "Night".
+	-- Blood Moon replaces whatever part of the blend is "Night". v145: it comes in at a steady pace
+	-- (eased at both ends) instead of an exponential jump in the first seconds, and leaves the same way.
 	local nightness = (fromName == "Night" and 1 - t or 0) + (toName == "Night" and t or 0)
 	local bloodTarget = if Clock.IsBloodMoon() then 1 else 0
-	bloodWeight += (bloodTarget - bloodWeight) * math.min(1, step / DayNight.BloodMoon.BlendSeconds * 3)
-	local bloodAmount = bloodWeight * nightness
+	if bloodTarget > bloodWeight then
+		bloodWeight = math.min(bloodTarget, bloodWeight + step / BLOOD_RISE)
+	else
+		bloodWeight = math.max(bloodTarget, bloodWeight - step / BLOOD_FALL)
+	end
+	local bloodAmount = smooth01(bloodWeight) * nightness
+	LightingController.BloodMoonAmount = bloodAmount
 	if bloodAmount > 0.001 then
 		preset = blend(preset, Presets.BloodMoon, bloodAmount)
 	end
@@ -683,7 +767,10 @@ local function update(dt: number)
 		AudioController.SetWind(windy)
 	end
 	local fly = (ATMOS[State.Biome or ""] or {}).Fireflies or 1
-	fx.Fireflies.Rate = if open and DayNight.Fireflies.Phases[info.Name] then DayNight.Fireflies.Rate * fly else 0
+	-- (v145: fades in and out over ~20 s instead of switching on at the phase change)
+	local flyTarget = if open and DayNight.Fireflies.Phases[info.Name] then 1 else 0
+	fireflyK += (flyTarget - fireflyK) * math.min(1, step / 7)
+	fx.Fireflies.Rate = DayNight.Fireflies.Rate * fly * fireflyK
 	fx.Fog.Rate = 3 * atmos.Fog
 	fx.Heat.Rate = 22 * atmos.Heat
 	local confettiRate = if open then 24 * atmos.Confetti else 0
@@ -721,6 +808,7 @@ function LightingController.Init()
 	grade.Enabled, bloom.Enabled, sunRays.Enabled = true, true, true
 
 	buildParticles()
+	buildMoonTint()
 	RunService.RenderStepped:Connect(update)
 end
 

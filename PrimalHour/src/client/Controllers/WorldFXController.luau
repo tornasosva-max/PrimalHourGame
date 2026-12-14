@@ -62,7 +62,7 @@ function WorldFXController.Init()
 				cap.Transparency = 0.75 - 0.55 * glow + pulse * glow
 				local light = cap:FindFirstChildOfClass("PointLight")
 				if light then
-					light.Brightness = 1.6 * glow
+					light.Brightness = 0.9 * glow -- v145 light budget (was 1.6: whole fungus groves flared)
 				end
 			end
 		end
@@ -92,13 +92,31 @@ function WorldFXController.Init()
 			end
 		end
 
-		-- Time gate flicker
+		-- Time gate flicker (v145: 0.9..1.5 instead of 1..4, which strobed the whole yard)
 		for _, core in CollectionService:GetTagged("TimeGateCore") do
 			if core:IsA("BasePart") then
 				core.Transparency = 0.3 + math.random() * 0.5
 				local light = core:FindFirstChildOfClass("PointLight")
 				if light then
-					light.Brightness = 1 + math.random() * 3
+					light.Brightness = 0.9 + math.random() * 0.6
+				end
+			end
+		end
+
+		-- v145 campfires and torches: a soft living flicker around their own brightness (set by
+		-- Build.LightBudget, attribute BaseBrightness); only the ones near the camera are touched
+		local cam = workspace.CurrentCamera
+		local camPos = cam and cam.CFrame.Position
+		if camPos then
+			for _, light in CollectionService:GetTagged("FlickerLight") do
+				local part = light.Parent
+				if light:IsA("Light") and part and part:IsA("BasePart") and (part.Position - camPos).Magnitude < 160 then
+					local base = light:GetAttribute("BaseBrightness") or light.Brightness
+					if not light:GetAttribute("BaseBrightness") then
+						light:SetAttribute("BaseBrightness", base)
+					end
+					local n = math.noise(t * 2.3, part.Position.X * 0.05, part.Position.Z * 0.05)
+					light.Brightness = base * (0.9 + 0.12 * n)
 				end
 			end
 		end

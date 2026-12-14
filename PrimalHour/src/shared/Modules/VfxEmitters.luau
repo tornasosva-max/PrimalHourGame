@@ -140,7 +140,7 @@ function VfxEmitters.Fire(parent: Instance, size: number, color: Color3?, opts: 
 		Rotation = NR(-15, 15),
 		RotSpeed = NR(-20, 20),
 		LightEmission = if tint then 1 else 0.75,
-		Brightness = if tint then 2 else 1.7,
+		Brightness = if tint then 1.3 else 1.2, -- v145 (was 2 / 1.7: fires read as white blobs at night)
 		ZOffset = 0.2,
 	})
 	flame.Parent = h
@@ -160,7 +160,7 @@ function VfxEmitters.Fire(parent: Instance, size: number, color: Color3?, opts: 
 		Transparency = NS(0, 0.2, 0.7, 0.35, 1, 1),
 		Rotation = NR(-30, 30),
 		LightEmission = if tint then 1 else 0.75,
-		Brightness = if tint then 2 else 1.6,
+		Brightness = if tint then 1.2 else 1.1,
 		ZOffset = 0.1,
 	})
 	base.Parent = h
@@ -176,7 +176,7 @@ function VfxEmitters.Fire(parent: Instance, size: number, color: Color3?, opts: 
 		Size = NS(0, 1.3 * s, 1, 1.6 * s),
 		Transparency = NS(0, 0.75, 0.5, 0.6, 1, 1),
 		LightEmission = 1,
-		Brightness = 1.5,
+		Brightness = 1,
 		ZOffset = -0.3,
 	})
 	glow.Parent = h
@@ -195,7 +195,7 @@ function VfxEmitters.Fire(parent: Instance, size: number, color: Color3?, opts: 
 			Size = NS(0, math.clamp(0.12 * s, 0.1, 0.4), 0.7, math.clamp(0.1 * s, 0.08, 0.35), 1, 0),
 			Transparency = NS(0, 0, 0.7, 0.2, 1, 1),
 			LightEmission = 1,
-			Brightness = 3,
+			Brightness = 2,
 			ZOffset = 0.5,
 		})
 		embers.Parent = h
@@ -252,7 +252,7 @@ function VfxEmitters.Embers(parent: Instance, size: number, color: Color3?, opts
 		Size = NS(0, 0.18 * s, 0.7, 0.14 * s, 1, 0),
 		Transparency = NS(0, 0, 0.7, 0.25, 1, 1),
 		LightEmission = 1,
-		Brightness = 3,
+		Brightness = 2,
 	})
 	e.Parent = h
 	return e
@@ -274,7 +274,7 @@ function VfxEmitters.Sparkle(parent: Instance, size: number, color: Color3?, opt
 		Rotation = NR(-25, 25),
 		RotSpeed = NR(-60, 60),
 		LightEmission = 0.75,
-		Brightness = 3.5,
+		Brightness = 2.2,
 		ZOffset = 0.5,
 	})
 	e.Parent = h
@@ -299,7 +299,7 @@ function VfxEmitters.Sparks(parent: Instance, size: number, color: Color3?, opts
 		Size = NS(0, 0.22 * s, 1, 0),
 		Squash = NS(0, 2.2, 1, 1.2),
 		LightEmission = 1,
-		Brightness = 3,
+		Brightness = 2.2,
 	})
 	e.Parent = h
 	return e
@@ -321,7 +321,7 @@ function VfxEmitters.Motes(parent: Instance, size: number, color: Color3?, opts:
 		Size = NS(0, 0, 0.2, 0.25 * s, 0.8, 0.2 * s, 1, 0),
 		Transparency = NS(0, 1, 0.2, if glow then 0.15 else 0.4, 0.8, if glow then 0.3 else 0.55, 1, 1),
 		LightEmission = if glow then 1 else 0.3,
-		Brightness = if glow then 2.5 else 1,
+		Brightness = if glow then 1.8 else 1,
 		LightInfluence = if glow then 0 else 0.6,
 		RotSpeed = NR(-30, 30),
 	})
@@ -344,7 +344,7 @@ function VfxEmitters.Glow(parent: Instance, size: number, color: Color3?, opts: 
 		Size = NS(0, s, 1, s * 1.15),
 		Transparency = NS(0, 0.6, 0.5, 0.5, 1, 1),
 		LightEmission = 1,
-		Brightness = 2,
+		Brightness = 1.2, -- v145 (was 2: lamp halos on top of a Neon lamp and its light)
 		ZOffset = 0.3,
 	})
 	e.Parent = h

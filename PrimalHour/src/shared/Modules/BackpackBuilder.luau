@@ -126,11 +126,7 @@ function BackpackBuilder.Build(id: string): Model
 		for k = 0, 3 do
 			p("CoreRing", Vector3.new(0.6, 0.09, 0.09), ring * CFrame.Angles(0, 0, k * math.pi / 2) * CFrame.new(0, 0.3, 0), METAL)
 		end
-		local light = Instance.new("PointLight")
-		light.Color = accent
-		light.Range = 8
-		light.Brightness = 1
-		light.Parent = core
+		require(script.Parent.ItemGlow).Light(core, accent, "Gear") -- (v145 shared item glow)
 	end
 	BlockKit.Ink(model)
 	return model

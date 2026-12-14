@@ -132,11 +132,7 @@ local function showDetail(id: string)
 end
 
 local function render()
-	for _, c in grid:GetChildren() do
-		if c:IsA("GuiButton") then
-			c:Destroy()
-		end
-	end
+	ShopKit.BeginCards(grid) -- v145: cards update in place, the list keeps its scroll spot
 	local weapons = ClientData.Get("Weapons") or {}
 	local blueprints = ClientData.Get("Blueprints") or {}
 	local firstShown
@@ -201,7 +197,7 @@ local function render()
 			Title = string.upper(def.Name),
 			Subtitle = if owned then `Tier {Weapons.Upgrades.Tiers[owned.Tier or 1]}` elseif def.Biome then `{Weapons.BiomeLabels[def.Biome] or ""} {if def.Category == "Melee" then "MELEE" else "WEAPON"}` else def.Category,
 			Rarity = def.Rarity,
-			Model = ShopKit.ItemModel(id),
+			Model = function() return ShopKit.ItemModel(id) end,
 			ButtonText = buttonText,
 			ButtonEnabled = enabled,
 			Owned = owned ~= nil,
@@ -212,6 +208,7 @@ local function render()
 			end,
 		})
 	end
+	ShopKit.EndCards(grid)
 	showDetail(if shown[selected] then selected else (firstShown or selected))
 end
 
@@ -248,11 +245,15 @@ function ArmoryApp.Build(container: Frame)
 	detail.Parent = detailCard
 	selectTab(filter)
 	ClientData.Changed:Connect(function(key)
-		if key == "Weapons" or key == "Blueprints" then
+		-- v145: redraw only while on screen (OnOpen catches up)
+		if (key == "Weapons" or key == "Blueprints") and require(UI.Tablet).Showing("Armory") then
 			render()
 		end
 	end)
 	Players.LocalPlayer:GetAttributeChangedSignal("ExplorerLevel"):Connect(function()
+		if not require(UI.Tablet).Showing("Armory") then
+			return
+		end
 		if grid and grid.Parent then
 			render() -- (level-locked weapons open up)
 		elseif detail and detail.Parent then
@@ -266,4 +267,9 @@ return {
 	Title = "Armory",
 	Order = 3,
 	Build = ArmoryApp.Build,
+	OnOpen = function()
+		if grid then
+			render()
+		end
+	end,
 }

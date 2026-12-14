@@ -27,14 +27,19 @@ local function fit(obj: Instance)
 		constraint = Instance.new("UITextSizeConstraint")
 		constraint.Parent = label
 	end
-	constraint.MaxTextSize = math.max(1, math.floor(label.TextSize))
-	constraint.MinTextSize = math.min(MIN_SIZE, constraint.MaxTextSize)
-	label.TextScaled = true
-	-- scripts that change TextSize later still get their size
-	label:GetPropertyChangedSignal("TextSize"):Connect(function()
+	-- v145: the constraint works in SCREEN pixels (after UIScale), so on a small/phone screen a
+	-- scaled-down 12-px box is only ~7 px tall and a fixed 8-px minimum pushed the text out of it.
+	-- The minimum now never exceeds the label's real height, so the text always stays inside.
+	local function update()
 		constraint.MaxTextSize = math.max(1, math.floor(label.TextSize))
-		constraint.MinTextSize = math.min(MIN_SIZE, constraint.MaxTextSize)
-	end)
+		local h = math.floor(label.AbsoluteSize.Y)
+		constraint.MinTextSize = math.clamp(if h > 0 then h else MIN_SIZE, 1, math.min(MIN_SIZE, constraint.MaxTextSize))
+	end
+	update()
+	label.TextScaled = true
+	-- scripts that change TextSize later still get their size; a resize/UIScale change re-fits
+	label:GetPropertyChangedSignal("TextSize"):Connect(update)
+	label:GetPropertyChangedSignal("AbsoluteSize"):Connect(update)
 end
 
 function TextFit.Init()

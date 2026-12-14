@@ -1093,11 +1093,7 @@ DEFS.VoidPick = {
 		end
 		local core = knob(0.5, at(0, 0, PICK_Z - 0.38), void, NEON)
 		sparkleOn(core, void, 8)
-		local l = Instance.new("PointLight")
-		l.Color = void
-		l.Range = 8
-		l.Brightness = 1
-		l.Parent = core
+		require(script.Parent.ItemGlow).Light(core, void, "Gear") -- (v145 shared item glow)
 	end,
 }
 

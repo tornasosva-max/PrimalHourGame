@@ -123,11 +123,7 @@ local function renderCustom()
 end
 
 local function render()
-	for _, c in grid:GetChildren() do
-		if c:IsA("GuiButton") then
-			c:Destroy()
-		end
-	end
+	ShopKit.BeginCards(grid) -- v145: cards update in place, the list keeps its scroll spot
 	local owned = ClientData.Get("Vehicles") or {}
 	for i, id in ORDER do
 		local def = Vehicles.List[id]
@@ -137,7 +133,8 @@ local function render()
 			Title = string.upper(def.Name),
 			Subtitle = if def.Seats > 0 then `{def.Seats} seat(s) · {def.Terrain}` else "Gadget-vehicle",
 			Rarity = def.Rarity,
-			Model = previewModel(id, mine and mine.Paint, mine and mine.Stripe),
+			Model = function() return previewModel(id, mine and mine.Paint, mine and mine.Stripe) end,
+			Key = if mine then `{mine.Paint or ""}/{mine.Stripe or ""}` else "",
 			Owned = mine ~= nil,
 			LayoutOrder = i,
 			ButtonText = if mine then (if id == "Wingsuit" then "EQUIPPED" else "DEPLOY") else `BUY  {fmt(def.Cost)} CR`,
@@ -155,6 +152,7 @@ local function render()
 			end,
 		})
 	end
+	ShopKit.EndCards(grid)
 	renderCustom()
 end
 
@@ -172,7 +170,7 @@ function GarageApp.Build(container: Frame)
 	custom.Parent = customCard
 	render()
 	ClientData.Changed:Connect(function(key)
-		if key == "Vehicles" then
+		if key == "Vehicles" and require(UI.Tablet).Showing("Garage") then -- (v145: only while on screen)
 			render()
 		end
 	end)
@@ -183,4 +181,9 @@ return {
 	Title = "Garage",
 	Order = 5,
 	Build = GarageApp.Build,
+	OnOpen = function()
+		if grid then
+			render()
+		end
+	end,
 }

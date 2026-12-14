@@ -156,8 +156,9 @@ local function buildHead(ctx: Ctx, attachTo: BasePart, at: CFrame, len: number, 
 		weld(jaw, lure)
 		local light = Instance.new("PointLight")
 		light.Color = L.Accent
-		light.Range = 30
-		light.Brightness = 3
+		light.Range = 24
+		light.Brightness = 1.4 -- v145 light budget (was 3 / 30)
+		light.Shadows = false
 		light.Parent = lure
 	end
 	return skull
@@ -455,6 +456,9 @@ local function fromTemplate(species: string, def: any, s: number, theme: string?
 	model:SetAttribute("Form", def.Form)
 	model:SetAttribute("HipHeight", (template:GetAttribute("HipHeight") or base * 0.6) * f)
 	model:SetAttribute("Theme", theme)
+	-- v145: every blocky model gets the cartoon outline (the themed Ice_/Toy_/Candy_/Pirate_ variants
+	-- were made without the attribute, so dinos in those biomes had none)
+	model:SetAttribute("Outline", true)
 	model:SetAttribute("AnimStyle", def.AnimStyle) -- v135 biome creatures: a themed walk (DinoClient)
 	-- flyers: thin wings are hard to hit, so they get the same generous hitbox as the procedural build
 	if def.Form == "Flyer" and not model:FindFirstChild("Hitbox") then

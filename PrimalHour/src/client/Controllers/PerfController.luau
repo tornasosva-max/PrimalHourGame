@@ -8,8 +8,11 @@ local UserInputService = game:GetService("UserInputService")
 
 local PerfController = {}
 
-local DECOR = { GlowFungus = true, LavaGlow = true }
-local lights: { [Light]: boolean } = {}
+-- v145: the Deep Mines too (~1,000 crystal / ore / lantern lights, the biggest light count in the place)
+local DECOR = { GlowFungus = true, LavaGlow = true, Mines = true }
+-- light -> its nearest Model (ore veins switch their lights off with a "Depleted" attribute, which
+-- this LOD must not undo)
+local lights: { [Light]: Instance | boolean } = {}
 
 local function isDecor(light: Instance): boolean
 	local node = light.Parent
@@ -24,7 +27,7 @@ end
 
 local function track(inst: Instance)
 	if inst:IsA("Light") and isDecor(inst) then
-		lights[inst] = true
+		lights[inst] = inst:FindFirstAncestorWhichIsA("Model") or true
 	end
 end
 
@@ -58,10 +61,11 @@ function PerfController.Run()
 			local cam = workspace.CurrentCamera
 			local pos = cam and cam.CFrame.Position
 			if pos then
-				for light in lights do
+				for light, model in lights do
 					local part = light.Parent
 					if part and part:IsA("BasePart") then
-						light.Enabled = (part.Position - pos).Magnitude < radius
+						local depleted = typeof(model) == "Instance" and model:GetAttribute("Depleted") == true
+						light.Enabled = not depleted and (part.Position - pos).Magnitude < radius
 					end
 				end
 			end

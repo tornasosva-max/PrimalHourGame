@@ -543,6 +543,10 @@ function WorldBuilder.BuildAsync()
 	local props = Polish.TagProps(world)
 	world:SetAttribute("ZFixes", fixes)
 	world:SetAttribute("Props", props)
+	-- v145: one light per spot, every light and glow particle capped (no stacked white-outs)
+	progress("Lights")
+	local lights = require(script.Parent.LightBudget).Apply(if land then { world, land } else { world })
+	world:SetAttribute("LightsMerged", lights.Merged)
 	progress("Done")
 end
 
@@ -576,6 +580,7 @@ function WorldBuilder.RebuildNodes()
 	end
 	local MaterialSkins = require(game:GetService("ReplicatedStorage").Shared.Modules.MaterialSkins)
 	MaterialSkins.TintParts(nodes)
+	require(script.Parent.Polish).FinishWorld() -- (v145) no flicker / light stacks
 	return n
 end
 

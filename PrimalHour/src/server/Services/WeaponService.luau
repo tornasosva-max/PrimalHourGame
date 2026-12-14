@@ -382,11 +382,10 @@ local function flareLight(position: Vector3, seconds: number)
 	p.Material = Enum.Material.Neon
 	p.Color = Color3.fromRGB(255, 120, 90)
 	p.CFrame = CFrame.new(position + Vector3.new(0, 0.3, 0))
-	local l = Instance.new("PointLight")
-	l.Color = Color3.fromRGB(255, 110, 70)
-	l.Range = 40
-	l.Brightness = 4
-	l.Parent = p
+	-- (v145) a flare lights up the ground round it, but no longer flashbangs (was 40 range / 4 brightness)
+	local l = require(Shared.Modules.ItemGlow).Light(p, Color3.fromRGB(255, 110, 70), "Beacon")
+	l.Range = 32
+	l.Brightness = 2
 	-- A sputtering red signal flare: tinted flame, hot glow, spitting sparks and a red smoke trail.
 	local red = Color3.fromRGB(255, 70, 45)
 	local fx = VfxEmitters.Fire(p, 1.1, red, { Tint = true, NoSmoke = true })

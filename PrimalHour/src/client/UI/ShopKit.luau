@@ -63,7 +63,7 @@ export type CardOptions = {
 	Title: string,
 	Subtitle: string?,
 	Rarity: string?,
-	Model: Model?,
+	Model: (Model | () -> Model?)?, -- v145: may be a function, so a reused card never builds a model
 	Price: string?,
 	ButtonText: string?,
 	ButtonEnabled: boolean?,
@@ -71,6 +71,7 @@ export type CardOptions = {
 	LayoutOrder: number?,
 	OnClick: (() -> ())?,
 	OnSelect: (() -> ())?,
+	Key: string?, -- v145: extra state that changes the card's look (e.g. a car's paint)
 }
 
 -- Hover: the card lifts a little and its border lights up.
@@ -141,10 +142,81 @@ end
 local CLAY = Color3.fromRGB(86, 67, 57)
 local OFF = Color3.fromRGB(120, 108, 100)
 
+-- v145: card grids are updated in place instead of rebuilt.
+--   ShopKit.BeginCards(grid)  -- before an app's render loop (instead of destroying every card)
+--   ShopKit.Card(grid, ...)   -- for each card: a card whose look did not change is KEPT as it is
+--   ShopKit.EndCards(grid)    -- removes the cards that are no longer listed, keeps the scroll spot
+-- Before, every EQUIP / buy destroyed and rebuilt every card (each with a 3D model and its ink
+-- copies): a ~1 s hitch with many items, and the emptied grid snapped the list back to the top.
+local pending: { [Instance]: { Stale: { [Instance]: boolean }, Canvas: Vector2 } } = {}
+local handlers: { [Instance]: { OnClick: (() -> ())?, OnSelect: (() -> ())? } } = setmetatable({}, { __mode = "k" }) :: any
+
+local function signature(o: CardOptions, lockedAt: number?): string
+	return table.concat({
+		o.Title, o.Subtitle or "", o.Rarity or "", o.ButtonText or "", o.Price or "",
+		tostring(o.ButtonEnabled ~= false), tostring(o.Owned == true), tostring(lockedAt or 0),
+		tostring(o.OnClick ~= nil), tostring(o.OnSelect ~= nil), o.Key or "",
+	}, "|")
+end
+
+function ShopKit.BeginCards(grid: Instance)
+	local stale = {}
+	for _, c in grid:GetChildren() do
+		if c:IsA("GuiObject") and c:GetAttribute("CardSig") ~= nil then
+			stale[c] = true
+		elseif c:IsA("GuiButton") then
+			c:Destroy() -- (cards from before v145 / not made by ShopKit.Card)
+		end
+	end
+	pending[grid] = { Stale = stale, Canvas = if grid:IsA("ScrollingFrame") then grid.CanvasPosition else Vector2.zero }
+end
+
+function ShopKit.EndCards(grid: Instance)
+	local p = pending[grid]
+	pending[grid] = nil
+	if not p then
+		return
+	end
+	for c in p.Stale do
+		c:Destroy()
+	end
+	if grid:IsA("ScrollingFrame") then
+		-- the list keeps its place (clamped once the layout has sized the canvas)
+		local want = p.Canvas
+		grid.CanvasPosition = want
+		task.defer(function()
+			if grid.Parent then
+				local maxY = math.max(0, grid.AbsoluteCanvasSize.Y - grid.AbsoluteWindowSize.Y)
+				grid.CanvasPosition = Vector2.new(want.X, math.min(want.Y, maxY))
+			end
+		end)
+	end
+end
+
 function ShopKit.Card(parent: Instance, o: CardOptions): Frame
 	local Cartoon = require(UI.Cartoon)
 	-- v138: gear above your Explorer Level shows the level it opens at (Config.Levels.Gates)
 	local lockedAt = if o.Owned then nil else ShopKit.LockedUntil(o.Id)
+	local sig = signature(o, lockedAt)
+	local batch = pending[parent]
+	if batch then
+		local old = parent:FindFirstChild(o.Id)
+		if old and batch.Stale[old] and old:GetAttribute("CardSig") == sig then
+			-- unchanged: keep the card (and its spinning model) exactly where it is
+			batch.Stale[old] = nil
+			;(old :: GuiObject).LayoutOrder = o.LayoutOrder or 0
+			local h = handlers[old]
+			if h then
+				h.OnClick = if lockedAt then nil else o.OnClick
+				h.OnSelect = o.OnSelect
+			end
+			return old :: any
+		end
+	end
+	if type(o.Model) == "function" then
+		o = table.clone(o)
+		o.Model = (o.Model :: any)()
+	end
 	if lockedAt then
 		o = table.clone(o)
 		o.ButtonEnabled = false
@@ -247,12 +319,28 @@ function ShopKit.Card(parent: Instance, o: CardOptions): Frame
 		Size = UDim2.new(1, -16, 0, 34),
 		TextSize = 16,
 	})
+	-- the handlers go through `handlers`, so a card kept by a later render runs that render's callbacks
+	handlers[card] = { OnClick = o.OnClick, OnSelect = o.OnSelect }
+	card.Destroying:Connect(function()
+		handlers[card] = nil
+	end)
 	if o.OnClick and enabled then
-		button.Activated:Connect(o.OnClick)
+		button.Activated:Connect(function()
+			local h = handlers[card]
+			if h and h.OnClick then
+				h.OnClick()
+			end
+		end)
 	end
 	if o.OnSelect then
-		card.Activated:Connect(o.OnSelect)
+		card.Activated:Connect(function()
+			local h = handlers[card]
+			if h and h.OnSelect then
+				h.OnSelect()
+			end
+		end)
 	end
+	card:SetAttribute("CardSig", sig)
 	return card :: any
 end
 

@@ -36,6 +36,23 @@ local function refreshDevice()
 	end
 end
 
+local Lighting = game:GetService("Lighting")
+local TweenService = game:GetService("TweenService")
+
+-- v145: outlines fade from FADE_START of their reach to nothing at its end
+local FADE_START = 0.55
+
+-- roughly how far you can see through the current fog: the Atmosphere's density (day ~0.27 ->
+-- ~440 studs, night/Blood Moon ~0.45 -> ~270) and Lighting.FogEnd (caves use 160)
+local function visibility(): number
+	local v = 2000
+	local atmo = Lighting:FindFirstChildOfClass("Atmosphere")
+	if atmo and atmo.Density > 0.01 then
+		v = math.clamp(120 / atmo.Density, 140, 2000)
+	end
+	return math.min(v, Lighting.FogEnd)
+end
+
 local player = Players.LocalPlayer
 local outlines: { [Model]: Highlight } = {}
 local sizes: { [Model]: number } = {} -- how big each tagged model is (bigger = outlined from further away)
@@ -111,7 +128,9 @@ local function update()
 		return
 	end
 	local camPos = cam.CFrame.Position
+	local vis = visibility()
 	local near = {}
+	local fade: { [Model]: number } = {}
 	local function consider(model: Model, range: number, mine: boolean, weight: number)
 		if not model:IsDescendantOf(workspace) then
 			return -- previews inside ViewportFrames use ViewportInk instead
@@ -121,8 +140,12 @@ local function update()
 			return
 		end
 		local d = (pivot.Position - camPos).Magnitude
-		if mine or d < range * rangeScale then
+		-- v145: the outline ends where the fog/haze hides the model, so no crisp black shape floats in
+		-- the fog; it fades out over the last part of that distance instead of popping
+		local far = math.min(range * rangeScale, vis)
+		if mine or d < far then
 			table.insert(near, { Model = model, Score = if mine then d - 10000 else d * weight })
+			fade[model] = if mine then 0 else math.clamp((d - far * FADE_START) / (far * (1 - FADE_START)), 0, 1)
 		end
 	end
 	for _, m in CollectionService:GetTagged("Dino") do
@@ -150,16 +173,21 @@ local function update()
 		end
 	end
 	for model in keep do
-		if not outlines[model] then
-			local h = Instance.new("Highlight")
+		local target = fade[model] or 0
+		local h = outlines[model]
+		if not h then
+			h = Instance.new("Highlight")
 			h.Name = NAME
 			h.FillTransparency = 1
 			h.OutlineColor = Color3.new(0, 0, 0)
-			h.OutlineTransparency = 0
-			h.DepthMode = Enum.HighlightDepthMode.Occluded
+			h.OutlineTransparency = 1 -- fades in (no pop when a dino walks into range)
+			h.DepthMode = Enum.HighlightDepthMode.Occluded -- never drawn through scenery
 			h.Adornee = model
 			h.Parent = cam
 			outlines[model] = h
+		end
+		if math.abs(h.OutlineTransparency - target) > 0.02 then
+			TweenService:Create(h, TweenInfo.new(every, Enum.EasingStyle.Linear), { OutlineTransparency = target }):Play()
 		end
 	end
 end

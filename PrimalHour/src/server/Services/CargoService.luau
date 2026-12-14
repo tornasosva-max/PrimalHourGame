@@ -305,11 +305,7 @@ local function dropSatchel(position: Vector3, c: Cargo, ownerName: string, owner
 	amber.Transparency = 0.15
 	local glow = piece("Glow", Vector3.new(0.3, 0.3, 0.3), CFrame.new(0, 1.2, 0), Color3.fromRGB(255, 160, 40), Enum.Material.Neon)
 	glow.Transparency = 1 -- the light and sparkles come off the bag itself, nothing hangs in the air
-	local light = Instance.new("PointLight")
-	light.Color = Color3.fromRGB(255, 160, 40)
-	light.Range = 14
-	light.Brightness = 2
-	light.Parent = glow
+	require(Shared.Modules.ItemGlow).Light(glow, Color3.fromRGB(255, 160, 40), "Beacon") -- (v145 shared item glow)
 	-- amber sparkles drifting up off the bag so other Rangers can spot it
 	local amberGold = Color3.fromRGB(255, 190, 80)
 	local rise = VfxEmitters.Sparkle(glow, 0.9, amberGold, { Rate = 1.6 })

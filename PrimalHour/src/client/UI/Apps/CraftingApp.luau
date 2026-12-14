@@ -237,11 +237,7 @@ local function select(id: string)
 end
 
 local function renderGrid()
-	for _, c in grid:GetChildren() do
-		if c:IsA("GuiButton") then
-			c:Destroy()
-		end
-	end
+	ShopKit.BeginCards(grid) -- v145: cards update in place, the list keeps its scroll spot
 	if tab == "Kits" then
 		local carried = ClientData.Get("Consumables") or {}
 		for i, id in Loot.RecipeOrder do
@@ -259,7 +255,7 @@ local function renderGrid()
 				Title = string.upper(item.Name),
 				Subtitle = costText(r.Cost),
 				Rarity = item.Rarity,
-				Model = ShopKit.ItemModel(id),
+				Model = function() return ShopKit.ItemModel(id) end,
 				ButtonText = text,
 				ButtonEnabled = afford and not full and atStation,
 				Owned = have > 0,
@@ -306,7 +302,7 @@ local function renderGrid()
 				Title = string.upper(def.Name),
 				Subtitle = `+{def.HP} HP · {def.Tier} armour`,
 				Rarity = def.Rarity,
-				Model = ArmorModels.Build(id),
+				Model = function() return ArmorModels.Build(id) end,
 				ButtonText = text,
 				ButtonEnabled = enabled,
 				Owned = owned == true,
@@ -318,6 +314,7 @@ local function renderGrid()
 			})
 		end
 	end
+	ShopKit.EndCards(grid)
 end
 
 local function renderAll()
@@ -386,7 +383,8 @@ function CraftingApp.Build(container: Frame)
 	selectTab(tab)
 	renderAll()
 	ClientData.Changed:Connect(function(key)
-		if key == "Materials" or key == "Armor" or key == "Consumables" then
+		-- v145: redraw only while on screen (OnOpen catches up)
+		if (key == "Materials" or key == "Armor" or key == "Consumables") and require(UI.Tablet).Showing("Crafting") then
 			renderAll()
 		end
 	end)

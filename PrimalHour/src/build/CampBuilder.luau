@@ -34,7 +34,7 @@ end
 local function lantern(parent: Instance, pos: Vector3)
 	Part({ Name = "LanternPole", Size = Vector3.new(0.6, 9, 0.6), CFrame = CFrame.new(pos + Vector3.new(0, 4.5, 0)), Color = WOOD_DARK, Material = Enum.Material.Wood, Parent = parent })
 	local glass = Part({ Name = "Lantern", Size = Vector3.new(1.2, 1.6, 1.2), CFrame = CFrame.new(pos + Vector3.new(0, 9.4, 0)), Color = WARM, Material = Enum.Material.Neon, CanCollide = false, Parent = parent })
-	light(glass, 22, 1.5)
+	light(glass, 20, 1.1)
 	VfxEmitters.Glow(glass, 3.2, WARM, { Rate = 0.6 }) -- soft halo around the lamp
 end
 
@@ -193,7 +193,7 @@ local function buildCamp(parent: Instance, biome: string, def)
 	local flame = Part({ Name = "Flame", Size = Vector3.new(2, 0.4, 2), CFrame = CFrame.new(c + Vector3.new(-9, 1.2, 5)), Transparency = 1, CanCollide = false, Parent = m })
 	CampBuilder.Campfire(m, c + Vector3.new(-9, 0.8, 5))
 	VfxEmitters.Fire(flame, 1.6, nil, { Volume = true }) -- the campfire: flames, embers and a thin smoke trail
-	light(flame, 24, 2, Color3.fromRGB(255, 150, 60))
+	light(flame, 20, 1.15, Color3.fromRGB(255, 150, 74)) -- v145: warm, not a floodlight (was 24 / 2)
 	for i = 1, 3 do
 		local a = i / 3 * math.pi * 2
 		Part({ Name = "Bench", Size = Vector3.new(5, 1, 1.4), CFrame = CFrame.new(c + Vector3.new(-9 + math.cos(a) * 5, 0.9, 5 + math.sin(a) * 5)) * CFrame.Angles(0, -a + math.pi / 2, 0), Color = WOOD, Material = Enum.Material.Wood, Parent = m })

@@ -127,11 +127,7 @@ function DeployModels.Turret(at: CFrame): Model
 	makePart(head, "Visor", Vector3.new(1.0, 0.34, 0.08), h * CFrame.new(0, 0.86, -0.96), INK)
 	local eye = makePart(head, "Eye", Vector3.new(0.42, 0.24, 0.1), h * CFrame.new(0, 0.86, -0.99), Color3.fromRGB(255, 50, 40), Enum.Material.Neon)
 	eye.CastShadow = false
-	local light = Instance.new("PointLight")
-	light.Color = Color3.fromRGB(255, 60, 40)
-	light.Range = 8
-	light.Brightness = 1.2
-	light.Parent = eye
+	require(script.Parent.ItemGlow).Light(eye, Color3.fromRGB(255, 60, 40), "Gear") -- (v145 shared item glow)
 	for _, x in { -0.7, 0.7 } do
 		makePart(head, "Warn", Vector3.new(0.24, 0.3, 0.22), h * CFrame.new(x, 1.16, -0.84), YELLOW)
 	end
@@ -219,12 +215,8 @@ function DeployModels.ShockRod(at: CFrame): Model
 		g.CastShadow = false
 		return g
 	end, 1.05, orb.CFrame, Color3.fromRGB(180, 240, 255), Enum.Material.Glass)
-	local light = Instance.new("PointLight")
-	light.Name = "Glow"
-	light.Color = Color3.fromRGB(110, 220, 255)
-	light.Range = 14
-	light.Brightness = 1.5
-	light.Parent = orb
+	-- (v145 shared item glow; the coil is a tall tower, so it gets the farther Beacon halo)
+	require(script.Parent.ItemGlow).Light(orb, Color3.fromRGB(110, 220, 255), "Beacon").Name = "Glow"
 	local arc = Instance.new("Attachment")
 	arc.Name = "ArcTop"
 	arc.Parent = orb

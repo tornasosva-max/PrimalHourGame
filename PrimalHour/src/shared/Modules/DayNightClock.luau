@@ -101,11 +101,38 @@ function Clock.GetPhaseInfo(cycleTime: number): PhaseInfo
 	error("unreachable")
 end
 
--- Lighting.ClockTime for a cycle time (linear inside each phase).
+-- v145: the sun and moon no longer change speed with a jolt at each phase change. Each phase used
+-- to map ClockTime linearly at its own rate (Dawn 2 h in 3 min, Day 10.5 h in 10 min...), so the
+-- sun's speed jumped at every boundary. Now ClockTime follows a smooth (C1) Hermite curve through
+-- the same phase start/end times; the speed at a boundary is the average of the two phases' rates,
+-- so every phase still starts and ends at exactly the same ClockTime as before.
+local rates = {} -- clock hours per second at the START of each phase
+do
+	local n = #layout
+	local function rateOf(p): number
+		return (p.ClockEnd - p.ClockStart) / p.Duration
+	end
+	for i, p in layout do
+		local prev = layout[(i - 2) % n + 1]
+		rates[i] = (rateOf(prev) + rateOf(p)) / 2
+	end
+end
+
+-- Lighting.ClockTime for a cycle time (smooth inside and across phases).
 function Clock.GetClockTime(cycleTime: number): number
 	local info = Clock.GetPhaseInfo(cycleTime)
-	local phase = layout[info.Index]
-	local clock = phase.ClockStart + (phase.ClockEnd - phase.ClockStart) * info.Progress
+	local i = info.Index
+	local phase = layout[i]
+	local t = info.Progress
+	local d = phase.Duration
+	local m0 = rates[i] * d
+	local m1 = rates[i % #layout + 1] * d
+	local t2, t3 = t * t, t * t * t
+	local h00 = 2 * t3 - 3 * t2 + 1
+	local h10 = t3 - 2 * t2 + t
+	local h01 = -2 * t3 + 3 * t2
+	local h11 = t3 - t2
+	local clock = h00 * phase.ClockStart + h10 * m0 + h01 * phase.ClockEnd + h11 * m1
 	return clock % 24
 end
 

@@ -539,6 +539,7 @@ function Ground.BuildAsync(): number
 		end
 	end
 	folder:SetAttribute("Blocks", total)
+	require(script.Parent.Parent.Polish).FinishWorld() -- (v145) no flicker / light stacks
 	return total
 end
 
@@ -556,6 +557,7 @@ function Ground.RebuildAt(x: number, z: number): number
 	chunk.Name = name
 	local n = buildChunk(ci, cj, chunk)
 	chunk.Parent = folder
+	require(script.Parent.Parent.Polish).FinishWorld() -- (v145) no flicker / light stacks
 	return n
 end
 
@@ -612,6 +614,9 @@ function Ground.RebuildChangedAsync(area: { number }?, dryRun: boolean?): { stri
 			end
 			task.wait()
 		end
+	end
+	if #changed > 0 and not dryRun then
+		require(script.Parent.Parent.Polish).FinishWorld() -- (v145) no flicker / light stacks
 	end
 	return changed
 end

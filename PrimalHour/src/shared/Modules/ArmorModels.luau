@@ -120,11 +120,7 @@ function ArmorModels.Build(id: string): Model?
 		end
 		local gem = part("Gem", Vector3.new(0.36, 0.36, 0.4), CFrame.new(0, 0.38, -0.82) * CFrame.Angles(0, 0, math.rad(45)), trim, Enum.Material.Neon)
 		part("GemRim", Vector3.new(0.56, 0.56, 0.08), CFrame.new(0, 0.38, -0.78) * CFrame.Angles(0, 0, math.rad(45)), INK)
-		local light = Instance.new("PointLight")
-		light.Color = trim
-		light.Range = 7
-		light.Brightness = 0.9
-		light.Parent = gem
+		require(script.Parent.ItemGlow).Light(gem, trim, "Gear") -- (v145 shared item glow)
 		-- glowing trim lines down the sides
 		for _, side in { -1, 1 } do
 			part("Glow", Vector3.new(0.08, 1.1, 0.08), CFrame.new(side * 0.95, 0.15, -0.6), trim, Enum.Material.Neon)

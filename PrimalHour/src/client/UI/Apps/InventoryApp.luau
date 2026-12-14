@@ -132,15 +132,23 @@ local function materialTile(id: string, order: number)
 	})
 end
 
+local shownCounts: { [string]: number } = {}
 local function renderMaterials()
-	for _, c in matGrid:GetChildren() do
-		if c:IsA("GuiObject") then
-			c:Destroy()
+	-- v145: only tiles whose count changed are rebuilt (the list keeps its scroll spot)
+	local keep = matGrid.CanvasPosition
+	local have = mats()
+	for i, id in Loot.MaterialOrder do
+		local n = have[id] or 0
+		local tile = matGrid:FindFirstChild(id)
+		if not tile or shownCounts[id] ~= n then
+			if tile then
+				tile:Destroy()
+			end
+			materialTile(id, i)
+			shownCounts[id] = n
 		end
 	end
-	for i, id in Loot.MaterialOrder do
-		materialTile(id, i)
-	end
+	matGrid.CanvasPosition = keep
 end
 
 -- Recipe panel -------------------------------------------------------------------------------------------
@@ -196,11 +204,8 @@ end
 -- Armour cards -------------------------------------------------------------------------------------------
 
 local function renderArmor()
-	for _, c in armorGrid:GetChildren() do
-		if c:IsA("GuiButton") then
-			c:Destroy()
-		end
-	end
+	-- v145: cards update in place (equipping no longer rebuilds every card or scrolls to the top)
+	ShopKit.BeginCards(armorGrid)
 	local a = armor()
 	local equipped = a.Equipped or ""
 	-- v139: rebirth armour you own comes first (it's never crafted)
@@ -252,7 +257,7 @@ local function renderArmor()
 			Title = string.upper(def.Name),
 			Subtitle = `+{hp} HP{dr}\n{def.Tier} armour`,
 			Rarity = def.Rarity,
-			Model = ArmorModels.Build(id),
+			Model = function() return ArmorModels.Build(id) end,
 			ButtonText = buttonText,
 			ButtonEnabled = enabled,
 			Owned = owned == true,
@@ -264,6 +269,7 @@ local function renderArmor()
 			end,
 		})
 	end
+	ShopKit.EndCards(armorGrid)
 	local def = Loot.Armor[equipped]
 	equippedLabel.Text = if def then `WEARING: {string.upper(def.Name)}  (+{(armorStats(def))} HP)` else "WEARING: NO ARMOUR"
 end
@@ -325,7 +331,9 @@ function InventoryApp.Build(container: Frame)
 
 	renderAll()
 	ClientData.Changed:Connect(function(key)
-		if key == "Materials" or key == "Armor" then
+		-- v145: only while on screen (OnOpen redraws) - every kill that dropped a material used to
+		-- rebuild all the armour cards (3D models) behind the closed tablet
+		if (key == "Materials" or key == "Armor") and require(UI.Tablet).Showing("Inventory") then
 			renderAll()
 		end
 	end)

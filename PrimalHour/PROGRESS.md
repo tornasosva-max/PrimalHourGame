@@ -2414,3 +2414,79 @@ How it works
   portal blinks.
 - Tested in a playtest: the whole cutscene, the door from several angles while opening and closing,
   every changed shot, the hand-off into the game (HUD + tutorial), no errors. Place v346.
+
+## v145 - Fix & polish pass: lighting, UI, lag, Z-fighting, boss animations, outlines, glows
+
+**Lighting (no more flashbang).** Root cause: the place had 1492 lights (≈1100 in the mines), 119 pairs
+closer than 6 studs, campfire/lantern lights at 2 brightness, glow particles at 3-3.5 brightness, and a
+night Exposure of +0.4 with Bloom 1.2 / threshold 0.85 (caves 1.4 / 0.78) - everything stacked into
+white hot spots.
+- `build/LightBudget.luau` (new, runs at the end of WorldBuilder.BuildAsync and Polish.FinishWorld):
+  merges PointLights closer than 9 studs into one (range/brightness capped), caps every light at
+  1.4 brightness / 36 range, turns off light shadows, gives fire lights (Flame/Torch/Coals/Brazier...)
+  a warm 255,150,74 at <= 1.15 and tags them "FlickerLight", and caps glow emitters (VfxFlame 1.3,
+  Embers 2, Sparkle/Sparks 2.2, Glow 1.2 ...). Dynamic lights (bioluminescence, beacons, time gates)
+  are skipped. Applied to the saved place: 1492 -> 1330 lights (162 merged, 469 clamped); a second
+  run changes nothing.
+- `CampBuilder` campfire 20 / 1.15 warm, lanterns 20 / 1.1. `VfxEmitters` flame/ember/spark/glow
+  brightness lowered. `WorldFXController`: soft per-light flicker for FlickerLight lights near the
+  camera; bioluminescence and time-gate lights toned down. `PerfController` treats the Mines as decor
+  and honours ore veins' Depleted flag.
+- Runtime lights: `Vfx.Light` keeps at most 8 flash lights, re-uses a live light near the same spot
+  instead of stacking another, one Heartbeat fades them all; ground fire, dino status/breath,
+  ultimate and glow-lure lights lowered.
+- Post: Night Exposure 0.15 (was 0.4), Bloom per phase ~0.35-0.6 with thresholds 1.5-2 (was
+  1.2 / 0.85), caves Bloom 0.7 / threshold 1.2.
+
+**Day/night + Blood Moon.** `DayNightClock` ClockTime is now a cubic Hermite per phase (same start and
+end times, continuous rate - no speed kinks at dawn/dusk). Fireflies fade in/out. Blood Moon blends in
+over 45 s and out over 30 s (smoothstep), deep-red ambient/atmosphere at comfortable exposure, and a
+red tint on the real moon: `LightingController` puts a BillboardGui on the moon's direction
+(PH_BloodMoon, follows Lighting:GetMoonDirection, hidden in caves/below the horizon). Same epoch
+attributes as before, so it stays in sync for everyone.
+
+**UI.**
+- Equip lag + scroll resets: every app rebuilt ALL its cards (each a 3D ViewportFrame model + ink
+  copies) on every ClientData change, even while the tablet was closed - equipping a gun or a kill
+  that dropped a material rebuilt Gear/Inventory/Crafting/Armory/Garage behind the scenes (Gear twice),
+  and emptying the grid threw the list back to the top. Now `ShopKit.BeginCards / Card / EndCards`
+  keep every card whose look did not change (signature attribute CardSig; models built lazily, only
+  for new cards; kept cards run the latest click callbacks), remove stale ones and keep the
+  CanvasPosition. `Tablet.Showing(app)`: closed apps skip redraws (OnOpen catches up). The BAG
+  (`BackpackUI`) and the materials grid are keyed the same way; changing tabs still starts at the top.
+- Text: `TextFit`'s minimum size is now capped at the label's real (UIScale'd) height - on small/phone
+  screens a fixed 8-px minimum pushed text out of ~7-px boxes.
+
+**Z-fighting.** `Polish.FinishWorld()` (new) = FixZFighting(World + Landscape) + LightBudget. Partial
+rebuild tools never re-ran the polish - Bridges.Build, Ground.BuildAsync / RebuildAt /
+RebuildChangedAsync and WorldBuilder.RebuildNodes now end with it. The saved place had 239 coplanar
+face pairs left; fixed (re-scan: 0). Runtime-built geometry scanned in a playtest: 0.
+
+**Boss animations.** `client/Controllers/BossAnims.luau` (new) layers each boss's own character on top
+of DinoClient's pose (Motor6D Transforms only - AI, hitboxes and timings untouched): a signature idle
+(Rex prowl, Gummy jiggle, Wind-Up tick, Mammoth shiver, Volcano smoulder, Trike pawing...), its own
+stride (weight, swagger, crouch, bounce), heavier attack wind-up/follow-through, its own hit reaction
+(snarl, shrug, jelly wobble, clank, flicker) and a one-off thrash when ENRAGED. Every boss power used
+to play the same rear-up roar; now announce()'s power name picks a pose: Slam, SkyCast, Breath,
+Charge, Guard, Spin, Summon or Roar, driven by the same AbilityAt/BossPowerAt timestamps.
+
+**Outlines.** The themed dino models (Ice_/Toy_/Candy_/Pirate_, 25 of them) had no Outline attribute,
+so dinos in those biomes had no cartoon outline - `DinoBuilder` now flags every template build.
+`InkOutlines` fades each outline out over the last 45% of its reach, and the reach is capped by the
+fog (Atmosphere density / FogEnd), so no crisp black shapes float in fog; outlines fade in instead of
+popping; DepthMode stays Occluded (never through scenery).
+
+**Item glows.** `shared/Modules/ItemGlow.luau` (new): one light per glowing item part, two presets -
+Gear (8 range / 1 brightness) for held, worn and placed gear and Beacon (20 / 1.4) for pickups and
+the tesla coil; no shadows. Used by ItemModels (void pick), ArmorModels (boss armour gem),
+BackpackBuilder (Chronos vault), DeployModels (turret eye, tesla coil), FishModels, SupplyDrop beacon
+(was 26 / 3), Cargo bag (was 14 / 2) and the signal flare (was 40 / 4, now 32 / 2).
+
+**Tested (Studio playtest):** no script errors; equip from the BAG with the list scrolled - scroll kept,
+3 of 43 tiles rebuilt; frame time across equips avg 27 ms / max 72 ms and around dino kills max 58 ms
+(Studio window baseline ~26 ms, no ~1 s spikes); ShopKit reconcile 41/43 cards kept, scroll kept;
+fight with the night boss + raptor/gallimimus packs + weapon swaps avg 32 ms / p99 114 ms; boss powers
+show distinct poses (Thorn Volley head to the sky, Jungle Stampede crouch); outline fade values by
+distance; Blood Moon blend sampled over 45 s (no steps), red moon visible, scene readable. Not
+covered: a real phone (only design-unit text checks in the small Studio window), MicroProfiler
+captures (frame-time monitors used instead).
