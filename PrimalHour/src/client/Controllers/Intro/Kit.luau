@@ -487,10 +487,21 @@ local BURSTS: { [string]: (ParticleEmitter) -> () } = {
 		e.Color = ColorSequence.new(Color3.fromRGB(255, 226, 150))
 		e.LightEmission = 1
 		e.Brightness = 4
-		e.Size = seq(1.6, 0.3)
+		e.Size = seq(2.4, 0.4)
 		e.Transparency = seq(0, 1)
 		e.Speed = NumberRange.new(0, 0)
-		e.Lifetime = NumberRange.new(0.09, 0.09)
+		e.Lifetime = NumberRange.new(0.11, 0.11)
+	end,
+	-- where the shot lands: a hot white-gold pop
+	Hit = function(e)
+		e.Texture = VfxTextures.Glow
+		e.Color = ColorSequence.new(Color3.fromRGB(255, 252, 230), Color3.fromRGB(255, 196, 110))
+		e.LightEmission = 1
+		e.Brightness = 3.5
+		e.Size = seq(2.6, 0.5)
+		e.Transparency = seq(0, 1)
+		e.Speed = NumberRange.new(0, 0)
+		e.Lifetime = NumberRange.new(0.14, 0.14)
 	end,
 	Debris = function(e)
 		e.Texture = VfxTextures.Debris
@@ -530,6 +541,22 @@ function Kit.Burst(kind: string, pos: Vector3, count: number)
 	end
 	b.Att.WorldPosition = pos
 	b.E:Emit(count)
+end
+
+-- a bullet streak from a to b that fades in a blink (one Neon part for a fifth of a second, no light)
+function Kit.Tracer(a: Vector3, b: Vector3)
+	if Kit.Skipped or (b - a).Magnitude < 0.2 then
+		return
+	end
+	local p = Kit.Beam(a, b, 0.16, 0.16, { Color = Color3.fromRGB(255, 240, 200), Material = Enum.Material.Neon })
+	local fade = TweenService:Create(p, TweenInfo.new(0.2, Enum.EasingStyle.Quad, Enum.EasingDirection.In), {
+		Transparency = 1,
+		Size = Vector3.new(0.05, 0.05, p.Size.Z),
+	})
+	fade:Play()
+	task.delay(0.25, function()
+		p:Destroy()
+	end)
 end
 
 -- Cleanup --------------------------------------------------------------------------------------------

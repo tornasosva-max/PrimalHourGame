@@ -2357,3 +2357,60 @@ How it works
 - Debug: `Loadout <BiomeKey>` (Fernwood, Riverbend, TarPits, Redstone, Mirelight, Cinder) = that
   biome's weapons on the hotbar.
 - Tested in a playtest: all 25 weapons fire and hit the training target, no errors. Place v324.
+
+## v144 - Opening cutscene (time lab, raptors, the rex, stranded)
+
+New players now get a ~72 second opening cutscene before the game: a CHRONOS scientist (your own
+avatar, "DR. <your name>") opens a time portal, is spotted by a raptor pack 66 million years ago, runs
+back to the lab and is dragged back through by a T. rex. One pistol shot on the nose scares the rex off,
+compies chew the gate's cables, the gate breaks and you're stranded: PRIMAL HOUR. It plays once per
+player (hold Space / B / the button to skip) and hands straight over to the game and the "WELCOME,
+RANGER" tutorial. All of it is scripted (no animation assets, none of the game's dino animations), built
+on the client and cheap for mobile: no lights, no post effects, Lighting untouched.
+
+The scenes (`Intro/Director`, one clock, S1..S7 start at 0 / 9 / 17.5 / 29.6 / 40.1 / 48.1 / 59.1 s)
+- S1 the lab: CHRONOS and the machine first, the scientist walks in through the sliding door and pulls
+  the lever (one push-in from the front: the face and the red knob in frame).
+- S2 the machine powers up (coils, pylons, screens), the portal opens, the scientist steps through.
+- S3 the outpost 66 million years ago: exploring, then the pack notices them: the leader's shriek, a
+  stinger, the music turns to danger, a gasp and a heartbeat, the scientist spins to face the pack, a
+  quick reaction cut, then the run and the dive back into the gate with a raptor leaping after.
+- S4 back in the lab: a giant rex head (head and neck only) pushes through the portal, roars and
+  catches the scientist by the legs as they leap away.
+- S5 the same instant at the outpost: the rex at the gate, only its head and neck in the portal, yanks
+  its catch out (same pose, place and size across the cut) and shakes it. Slow motion: the scientist
+  twists up in the jaws, draws and fires (muzzle flash, tracer, hit burst on the nose, the bang on the
+  flash). The rex yelps, throws its head back and lets go, cringes (head ducked, little arms up, teeth
+  chattering, tail clamped, trembling), backs off, turns tail and runs off with a scared look back.
+- S6 the malfunction: compies chew the cables, the portal flickers and collapses, the ring breaks,
+  "TIME GATE OFFLINE".
+- S7 alone at the broken gate, pull back, black, the PRIMAL HOUR title.
+
+How it works
+- `client/Controllers/IntroCutscene.luau` (new): plays it once (IntroSeen), hides other players, turns
+  controls off, binds the camera (RenderStep "PH_IntroCamera"), skip, hand-off with the loading screen
+  (PH_IntroPlay / PH_IntroState), restores everything at the end.
+- `client/Controllers/Intro/` (new): Director (scenes, camera shots, sound beats), Kit (clock, easing,
+  sounds, bursts, tracer, shake), Lab (the CHRONOS time lab: door, lever, coils, screens), Gate (a local
+  copy of the outpost Time Gate that breaks onto the real wreckage), Portal (the swirl disc), Puppet
+  (posable copies of the game's dino models, not tagged Dino), Moves (scripted dino behaviours: idle,
+  sniff, alert, stalk, roar, chew, cower, flee...), Actor (a local copy of your avatar; the saved avatar
+  is never touched), Overlay (bars, fades, captions, name card, skip hint).
+- `server/Services/IntroService.luau` (new): the IntroSeen flag in the save (`Data/Template.luau`),
+  mirrored to a player attribute; the character is kept safe (SafeUntil) while it plays.
+- `first/TitleCard.luau` (new): the new PRIMAL HOUR title (cast metal letters, a clock O, claw marks)
+  on the loading screen and at the end of the cutscene. `first/LoadingScreen.client.luau` holds on
+  black while the cutscene plays.
+- `shared/Config/Audio.luau`: Audio.Intro (lab hum and music, lever, coils, portal, raptors, roars,
+  pistol, gasp, danger and chase music...).
+- Debug: `ResetIntro` plays it again. Player attributes PH_IntroRate / PH_IntroHold speed up, slow or
+  freeze the clock for reviews (PH_IntroT shows it).
+- Fix passes: camera shots, the compies and the loading-screen hand-off; then ~2 min cut to ~72 s
+  (shorter shots, fewer cuts, CHRONOS and the machine in the first shot); the lab door flicker fixed
+  (the halves slide as whole pieces, the stripe stops short of their edges, no visible coplanar faces
+  left in the lab); a clearly visible shot; the rex only ever shows its head and neck in the portal
+  and keeps its pose across the cut; one grab carried straight through (no drop-and-pickup); a real
+  fear reaction; the portal kept out of every shot's way; a sudden S3 notice; no random one-frame
+  portal blinks.
+- Tested in a playtest: the whole cutscene, the door from several angles while opening and closing,
+  every changed shot, the hand-off into the game (HUD + tutorial), no errors. Place v346.

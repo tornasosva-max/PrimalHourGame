@@ -158,7 +158,8 @@ function Lab.new(parent: Instance): Lab
 	for side = -1, 1, 2 do
 		local x0 = if side < 0 then -22 else -18
 		local main = B(V(x0, 0, -34.6), V(x0 + 4, 10, -34.1), { Name = "DoorHalf", Color = C(214, 218, 226) })
-		local stripe = B(V(x0, 4.5, -34.65), V(x0 + 4, 5.3, -34.05), { Name = "DoorHalfStripe", Color = ORANGE })
+		-- (the stripe stops 0.03 short of the half's edges: flush end faces flickered on the sliding edge)
+		local stripe = B(V(x0 + 0.03, 4.5, -34.65), V(x0 + 3.97, 5.3, -34.05), { Name = "DoorHalfStripe", Color = ORANGE })
 		local window = B(V(x0 + 1, 6.4, -34.65), V(x0 + 3, 8.6, -34.05), { Name = "DoorWindow", Color = C(30, 40, 56) })
 		for _, part in { main, stripe, window } do
 			table.insert(self.DoorParts, { Part = part, Base = part.CFrame, Dir = side })
@@ -395,9 +396,11 @@ local function setGlow(part: BasePart, on: boolean, onColor: Color3, offColor: C
 end
 
 function Lab.Step(self: Lab, dt: number)
-	-- door halves slide sideways into the wall
+	-- door halves slide sideways into the wall. 4.4, not 4: at 4 the open halves' end faces stopped
+	-- exactly on the door posts' inner faces (same plane, same facing) and flickered; at 4.4 they
+	-- tuck 0.4 inside the posts, out of sight from every angle
 	for _, d in self.DoorParts do
-		d.Part.CFrame = d.Base * CFrame.new(d.Dir * 4 * self.Door, 0, 0)
+		d.Part.CFrame = d.Base * CFrame.new(d.Dir * 4.4 * self.Door, 0, 0)
 	end
 	-- lever
 	local pivot = self.F * CFrame.new(Lab.LEVER_PIVOT) * CFrame.Angles(self.Lever, 0, 0)

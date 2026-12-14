@@ -305,13 +305,16 @@ function Puppet.Step(self: Puppet, dt: number)
 	local pos = self.CF.Position
 	local _, yawNow = self.CF:ToEulerAnglesYXZ()
 	if self._lastPos then
-		local d = Vector3.new(pos.X - self._lastPos.X, 0, pos.Z - self._lastPos.Z).Magnitude
+		local flat = Vector3.new(pos.X - self._lastPos.X, 0, pos.Z - self._lastPos.Z)
+		local d = flat.Magnitude
+		-- backing away: the stride runs backwards (the feet step back, not moonwalk)
+		local dir = if d > 1e-4 and flat:Dot(self.CF.LookVector) < -0.3 * d then -1 else 1
 		if self._lastYaw then
 			local dy = math.abs((yawNow - self._lastYaw + math.pi) % (math.pi * 2) - math.pi)
 			d += dy * self.Hip * 0.45
 		end
 		if d < self.Hip * 3 then
-			self.Phase += d / math.max(self.Stride, 0.1) * math.pi
+			self.Phase += dir * d / math.max(self.Stride, 0.1) * math.pi
 		end
 	end
 	self._lastPos = pos

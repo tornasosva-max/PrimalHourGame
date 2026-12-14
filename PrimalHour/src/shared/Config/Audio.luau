@@ -478,6 +478,7 @@ Audio.Intro = {
 	TimeStop = { Id = "91185928326622", Volume = 0.9, Pitch = 0.6 },
 	Pistol = { Id = "134633278315554", Volume = 0.9, Pitch = 1.2 },
 	Step = { Id = "74732964293646", Volume = 0.45 },
+	Gasp = { Id = "9125572759", Volume = 0.9 }, -- v144: frightened gasp (Pro Sound Effects) when the pack spots them
 	-- malfunction
 	GenDown = { Id = "79370982847210", Volume = 0.9 },
 	PowerDown = { Id = "118112255053318", Volume = 0.8 },

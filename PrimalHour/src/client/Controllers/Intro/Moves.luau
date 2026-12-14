@@ -174,6 +174,44 @@ function Moves.Chew(p: any, t: number, seed: number, last: number?): (boolean, n
 	return bit, cycle
 end
 
+-- scared (v144): cringing away from the threat, nothing like the low, head-forward, jaw-open stalk
+-- or the roar: the body leans back, the head ducks with the chin tucked in (the snout points at the
+-- ground, not at the threat; the eyes stay on it through the yaw LookAt left), the jaw clamped shut
+-- with the teeth chattering, the head trembling, the little arms held up in front of the chest and
+-- the tail clamped down. Goes on top of the pose already written; k = 0..1 strength
+function Moves.Cower(p: any, t: number, k: number)
+	k = clamp(k, 0, 1)
+	local function to(field: string, v: number)
+		p[field] = p[field] + (v - p[field]) * k
+	end
+	to("Lean", -0.06)
+	to("Roll", sin(t * 9) * 0.05)
+	to("NeckPitch", -0.12)
+	to("HeadPitch", -0.42 + sin(t * 21) * 0.05)
+	p.HeadYaw += sin(t * 13) * 0.12 * k
+	to("HeadRoll", sin(t * 17 + 1) * 0.08)
+	to("Jaw", 0.03 + 0.07 * max(0, sin(t * 40)))
+	to("TailLift", -0.55)
+	to("TailSway", 0.25)
+	to("ArmReach", 0.4 + sin(t * 23) * 0.06)
+end
+
+-- running away scared: low and fast, head down and tucked, tail low, a scrambling roll; `look`
+-- (0..1) turns the head back over the shoulder for a frightened glance
+function Moves.Flee(p: any, t: number, look: number)
+	p.Lean = 0.2
+	p.Roll = sin(t * 9) * 0.05
+	p.NeckPitch = -0.28 + sin(t * 18) * 0.03
+	p.HeadPitch = 0.12
+	p.NeckYaw = look * 0.45
+	p.HeadYaw = look * 0.35
+	p.HeadRoll = 0
+	p.Jaw = 0.2
+	p.TailLift = -0.45
+	p.TailSway = 0.5
+	p.ArmReach = -0.15
+end
+
 -- running flat out: body level, head low and forward, tail straight back
 function Moves.Run(p: any, t: number)
 	p.Lean = 0.12

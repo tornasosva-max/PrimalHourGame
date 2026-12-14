@@ -157,7 +157,9 @@ function Portal.Step(self: Portal, dt: number)
 	if self.Flicker > 0 then
 		local n = math.noise(os.clock() * 9, self._noise)
 		flick = 1 - self.Flicker * math.clamp(0.5 + n * 1.6, 0, 1)
-		if math.random() < self.Flicker * 0.08 then
+		-- whole-frame dropouts only while it is meant to look unstable: at the low "calm" flicker a rare
+		-- single blank frame just read as a rendering glitch
+		if self.Flicker >= 0.2 and math.random() < self.Flicker * 0.08 then
 			flick = 0.1
 		end
 	end
