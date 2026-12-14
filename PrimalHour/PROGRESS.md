@@ -2575,3 +2575,39 @@ HEAL x10 with a bandage, auto reload after a burst, aim-assist numbers above, Jo
 6 s expand / tap, toast under the strip, Fernwood banner above the quick bar, moon visible at night,
 sun hidden behind a cliff and in the right spot in open sky, no script errors. Not covered: a real
 phone; the Dino / Drive / Gunner button rings were only checked in code.
+## v148 - Sky that sits behind things, Blood Moon, 3D block clouds, SPRINT off the quick bar
+
+**SPRINT over UTILITY (`MobileControls`).** On wide phones the first ring slot (bottom-left of FIRE /
+USE) sat on top of the quick bar's UTILITY (flip) button; with a melee weapon that slot is SPRINT.
+The ring now measures the quick bar (`PH_HUD.Root.QuickBar` + its BAG / UTILITY buttons, re-read 4x a
+second) and starts at the first angle where the button clears it by 6 px. The rest are spread up to
+where the full ring would end, so nothing reaches round into JUMP; if that squeezes them the ring
+gets a little wider so buttons never touch. Tested on iPhone 17 Pro: gun = RELOAD 9 px clear of
+UTILITY, melee = SPRINT beside USE.
+
+**Sun / moon behind things, cut not faded (`SkyBodies`, rewritten).** The discs are back in the Sky
+object's sun and moon slots, with our own textures (`tools/sky_textures.py` -> `assets/sky/*.png`,
+uploaded as Images: sun 73130914012674, moon 107949470517561, blood moon 101842468828250). The engine
+draws those behind everything, so a roof, a mountain or your own character covers exactly the part
+in front of it (half behind a roof = half shown) and fog never greys them. Sky textures are ADDED to
+the sky colour, so they are light on black: the sun is white-hot at midday, gold with chunky rays at
+dawn / dusk. Angular size = wanted disc size / the disc's share of the texture (sun 0.36, moon 0.62).
+The client sets them every frame only when they change (and again if the Sky is ever replaced); the
+place's Sky keeps the stock textures for Edit mode.
+* Moon 8.5 -> 11 deg, a bit bigger low in the sky.
+* Blood Moon: past half way in, the moon swaps to the red texture, grows 22% and gets a soft red glow
+  that breathes on the screen layer (hidden when something is in front). It was there before, just
+  rare: `Config.DayNight.BloodMoon.Chance` = 1 in 6 nights (admin / debug "BloodMoon" forces one).
+* The screen-layer discs / rays / craters are gone; only the sweep trails and the blood glow remain.
+
+**Clouds (`client/Controllers/SkyClouds.luau`, new).** 22 (phones) / 34 chunky block clouds, client
+only: a slab on a 4-stud grid, 2-5 boxy puffs on top, a shaded underside, sometimes a side lump.
+Y 430-580 (above the highest peak, 338), over +-2600 studs, drifting 7 studs/s and wrapping. No
+collisions / queries / touches / shadows; one BulkMoveTo 20x a second. They stay out of the world
+until the loading screen's flyover is over (`LoadingScreen` sets player attribute `PH_Loaded`; 2 min
+fallback) and while the intro plays (`PH_IntroState`), then fade in over 4 s; hidden in caves.
+
+**Tested (Studio, iPhone 17 Pro sim):** no clouds during the loading flyover, in after it; button
+rects above; midday + evening sun; night moon 11 deg; a Blood Moon rolled - red texture + glow; a roof
+edge cutting the Blood Moon in half; clouds from the ground and from a mountain; no script errors.
+Not covered: a real phone (frame rate with the clouds), the Dino / Drive ring layouts.

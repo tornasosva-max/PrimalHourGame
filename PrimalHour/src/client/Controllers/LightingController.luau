@@ -34,6 +34,7 @@ local bloodWeight = 0 -- 0..1, moves at a steady rate toward the Blood Moon flag
 local BLOOD_RISE = DayNight.BloodMoon.BlendSeconds or 45
 local BLOOD_FALL = 30
 local SkyBodies = require(Controllers.SkyBodies)
+local SkyClouds = require(Controllers.SkyClouds)
 local function smooth01(x: number): number
 	x = math.clamp(x, 0, 1)
 	return x * x * (3 - 2 * x)
@@ -593,6 +594,7 @@ local function update(dt: number)
 	fx.GroundVol.CFrame = CFrame.new(if myRoot then myRoot.Position - Vector3.new(0, 2.5, 0) else cameraPos - Vector3.new(0, 8, 0))
 	fx.Party.CFrame = CFrame.new(cameraPos + Vector3.new(0, 24, 0))
 	SkyBodies.Update(dt, cameraPos, cycleTime, LightingController.BloodMoonAmount or 0, caveWeight)
+	SkyClouds.Update(dt, caveWeight)
 	-- v123 blizzard: the wind swings slowly round and gusts; the wall of snow sits upwind of the
 	-- camera, so it blows past (and into) you
 	do
@@ -744,6 +746,7 @@ function LightingController.Init()
 
 	buildParticles()
 	SkyBodies.Init()
+	SkyClouds.Init()
 	RunService.RenderStepped:Connect(update)
 end
 

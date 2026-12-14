@@ -858,6 +858,7 @@ task.wait(0.55)
 fader.BackgroundTransparency = 0
 flying = false
 RunService:UnbindFromRenderStep("PH_LoadingCamera")
+player:SetAttribute("PH_Loaded", true) -- (v148: SkyClouds waits for this, the flyover is done)
 ContextActionService:UnbindAction("PH_LoadingSink")
 animConn:Disconnect()
 camera.FieldOfView = 70

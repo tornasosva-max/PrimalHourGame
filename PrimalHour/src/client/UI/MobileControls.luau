@@ -469,6 +469,36 @@ local function activeItemId(): string?
 	return item and item.Id
 end
 
+-- v148: the quick bar's box (slots + BAG + UTILITY buttons), in this gui's pixels, so the ring of small
+-- buttons can keep clear of it. Re-measured a few times a second.
+local barRect: { Min: Vector2, Max: Vector2 }? = nil
+local barMeasuredAt = -1
+local function quickBarRect(): { Min: Vector2, Max: Vector2 }?
+	local now = os.clock()
+	if now - barMeasuredAt < 0.25 then
+		return barRect
+	end
+	barMeasuredAt = now
+	barRect = nil
+	local pg = player:FindFirstChild("PlayerGui")
+	local hud = pg and pg:FindFirstChild("PH_HUD")
+	local root = hud and hud:FindFirstChild("Root")
+	local bar = root and root:FindFirstChild("QuickBar")
+	if not (bar and bar:IsA("GuiObject") and bar.Visible and hud.Enabled) then
+		return nil
+	end
+	local lo, hi = bar.AbsolutePosition, bar.AbsolutePosition + bar.AbsoluteSize
+	for _, d in bar:GetChildren() do
+		if d:IsA("GuiObject") and d.Visible and d.AbsoluteSize.X > 0 then
+			lo = lo:Min(d.AbsolutePosition)
+			hi = hi:Max(d.AbsolutePosition + d.AbsoluteSize)
+		end
+	end
+	local origin = gui.AbsolutePosition
+	barRect = { Min = lo - origin, Max = hi - origin }
+	return barRect
+end
+
 -- v147: AIM / RELOAD only for guns (a bandage, grenade or gadget in hand has no use for them)
 local function holdingGun(): boolean
 	local itemId = activeItemId()
@@ -709,13 +739,44 @@ local function step()
 		if layout.Main then
 			put(layout.Main[1], layout.Main[2], MAIN_POS)
 		end
-		-- the ring: only showing buttons take a slot, so it stays evenly spaced
-		local slot = 0
+		-- the ring: only showing buttons take a slot, so it stays evenly spaced. v148: a slot that would
+		-- sit on the quick bar (its UTILITY / BAG buttons reach under the ring on wide phones) is skipped.
+		local bar = quickBarRect()
+		local function onBar(at: Vector2, d: number): boolean
+			if not bar then
+				return false
+			end
+			local cx, cy = jx + at.X * s, jy + at.Y * s
+			local r = d * s / 2 + 6
+			local nx = math.clamp(cx, bar.Min.X, bar.Max.X)
+			local ny = math.clamp(cy, bar.Min.Y, bar.Max.Y)
+			return (cx - nx) ^ 2 + (cy - ny) ^ 2 < r * r
+		end
+		local shown = {}
+		local biggest = 0
 		for _, entry in layout.Ring or {} do
 			local b = buttons[entry[1]]
 			if b and refresh(b, ctx) then
-				put(entry[1], entry[2], polar(RING_R, RING_START - slot * RING_STEP))
-				slot += 1
+				table.insert(shown, entry)
+				biggest = math.max(biggest, entry[2])
+			end
+		end
+		if #shown > 0 then
+			-- first angle (from the bottom-left, turning up) where the first button clears the bar
+			local start = RING_START
+			while start > RING_START - 60 and onBar(polar(RING_R, start), shown[1][2]) do
+				start -= 2
+			end
+			-- spread the rest evenly up to the last spot the full ring would use, so nothing reaches
+			-- round into JUMP; if that squeezes them, push the ring out a little so they never touch
+			local last = RING_START - 4 * RING_STEP
+			local step = if #shown > 1 then math.min(RING_STEP, (start - last) / (#shown - 1)) else RING_STEP
+			local r = RING_R
+			if step < RING_STEP then
+				r = math.max(RING_R, (biggest + 8) / (2 * math.sin(math.rad(step) / 2)))
+			end
+			for k, entry in shown do
+				put(entry[1], entry[2], polar(r, start - (k - 1) * step))
 			end
 		end
 		for _, entry in layout.Outer or {} do
