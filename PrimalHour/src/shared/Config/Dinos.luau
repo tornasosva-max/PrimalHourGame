@@ -22,7 +22,8 @@ local Dinos = {
 	Parasaurolophus = {
 		Danger = "Docile", Diet = "Herbivore", Health = 160, Payout = 12, Size = 9, Group = "Herd", GroupSize = { 3, 5 },
 		Times = { "Dawn", "Day", "Dusk" }, Biomes = { "Fernwood", "Riverbend" },
-		Speed = { Walk = 8, Run = 24 }, Damage = 0, Sight = 70,
+		-- (v152: it fights back now, a slow crest headbutt, instead of only ever running)
+		Speed = { Walk = 8, Run = 24 }, Damage = 8, AttackRange = 7, AttackCooldown = 2.2, Sight = 70,
 		Form = "Biped", Look = { Primary = C(120, 140, 90), Secondary = C(210, 200, 160), Accent = C(200, 90, 50), Crest = "Tube", Neck = 0.9 },
 		Description = "Herds that hum to each other through hollow crests.",
 	},

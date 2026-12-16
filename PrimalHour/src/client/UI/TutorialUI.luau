@@ -330,6 +330,68 @@ local function wildDino(biome: string?): Instance?
 	return best
 end
 
+-- v152 the capture goal walks you through it, one small step at a time (the game used to say "capture
+-- a dino" and never what to capture it WITH):
+--   1 get the Lullaby Conch (marker: the Armory)   2 hold it   3 play it at a dino until it falls asleep
+--   4 a dino is asleep: run over and hold [E] / CAPTURE on it
+local SLEEP_WEAPON = "LullabyConch"
+local SLEEP_COST = require(ReplicatedStorage.Shared.Config.Weapons).List[SLEEP_WEAPON].Cost
+
+local function sleepingDino(): Instance?
+	local r = root()
+	local best, bestD = nil, 160
+	local t = workspace:GetServerTimeNow()
+	for _, m in CollectionService:GetTagged("Dino") do
+		if m:IsA("Model") and m.PrimaryPart and m:GetAttribute("Capturable") and (m:GetAttribute("SleepingUntil") or 0) > t
+			and not m:GetAttribute("Dead") and not m:GetAttribute("Ally") then
+			local d = if r then (m.PrimaryPart.Position - r.Position).Magnitude else 0
+			if d < bestD then
+				best, bestD = m, d
+			end
+		end
+	end
+	return best
+end
+
+-- an easy dino to sing to sleep: the nearest one that isn't a boss / Apex, small and gentle ones first
+local function sleepyTarget(): Instance?
+	local r = root()
+	local best, bestScore = nil, math.huge
+	for _, m in CollectionService:GetTagged("Dino") do
+		if m:IsA("Model") and m.PrimaryPart and not m:GetAttribute("PlayerDino") and not m:GetAttribute("Ally") and not m:GetAttribute("Dead")
+			and m:GetAttribute("BossPayout") == nil and not m:GetAttribute("Boss") and m:GetAttribute("Danger") ~= "Apex"
+			and (m:GetAttribute("Health") or 0) > 0 then
+			local d = if r then (m.PrimaryPart.Position - r.Position).Magnitude else 0
+			local score = d * (1 + ((m:GetAttribute("SedationResist") or 1) - 1) * 0.5)
+			if score < bestScore then
+				best, bestScore = m, score
+			end
+		end
+	end
+	return best
+end
+
+local function captureStage(): number
+	if sleepingDino() then
+		return 4
+	end
+	if not (ClientData.Get("Weapons") or {})[SLEEP_WEAPON] then
+		return 1
+	end
+	local item = State.Hotbar and State.Hotbar[State.ActiveSlot]
+	if not item or item.Id ~= SLEEP_WEAPON then
+		return 2
+	end
+	return 3
+end
+
+local CAPTURE_HINTS = {
+	`First get the LULLABY CONCH at the Armory ({SLEEP_COST} Credits). Its sleepy song puts dinos to sleep!`,
+	"Step 1 of 3: Hold your LULLABY CONCH (the pink shell). Pick it on your gun bar, or add it from your BAG.",
+	"Step 2 of 3: Aim at a dino and play the Conch again and again until its SLEEP bar is full.",
+	"Step 3 of 3: It's ASLEEP! Run to it and HOLD [E] next to it to capture it. Hurry, it wakes up soon!",
+}
+
 local function caveEntrance(caveId: string?): Vector3?
 	if caveId then
 		local c = MiningConfig.CaveById[caveId]
@@ -408,7 +470,15 @@ end
 -- What the marker points at: a position, a model (followed every frame) or nil (nothing to walk to).
 local function journeyTarget(def): any
 	local k = def.Kind
-	if k == "Kill" or k == "Capture" then
+	if k == "Capture" then
+		local stage = captureStage()
+		if stage == 1 then
+			return armoryTarget()
+		elseif stage == 4 then
+			return sleepingDino()
+		end
+		return sleepyTarget()
+	elseif k == "Kill" then
 		if def.Biome and player:GetAttribute("Biome") ~= def.Biome then
 			return biomeTarget(def.Biome)
 		end
@@ -467,7 +537,8 @@ local function journeyLabel(def): string
 	elseif k == "Kill" then
 		return "HUNT"
 	elseif k == "Capture" then
-		return "CAPTURE"
+		local stage = captureStage()
+		return if stage == 1 then "ARMORY" elseif stage == 4 then "CAPTURE IT!" else "SING TO SLEEP"
 	elseif k == "Mine" then
 		return "ORE"
 	elseif k == "Fish" then
@@ -1277,6 +1348,26 @@ local function renderJourney()
 		hint ..= ` Tip: {tip}`
 	elseif def.Kind == "Night" and isNight() then
 		hint = "It's night! Survive until dawn: stay inside the base walls, or hunt for x1.75 XP."
+	elseif def.Kind == "Capture" then
+		local stage = captureStage()
+		hint = CAPTURE_HINTS[stage]
+		if stage == 2 then
+			for i, item in State.Hotbar or {} do
+				if item and item.Id == SLEEP_WEAPON then
+					hint = `Step 1 of 3: Hold your LULLABY CONCH (the pink shell): {key(`press [{i}]`, `tap slot {i}`)} on your gun bar.`
+					break
+				end
+			end
+		end
+		if touch() then
+			hint = (string.gsub(hint, "HOLD %[E%] next to it", "HOLD the CAPTURE button"))
+		end
+		if stage == 1 then
+			local need = SLEEP_COST - (player:GetAttribute("Credits") or 0)
+			if need > 0 then
+				hint ..= ` You need {need} more Credits: hunt dinos to earn them.`
+			end
+		end
 	end
 	refs.hint.Text = hint
 	refs.xpBack.Visible = isLevel
@@ -1304,7 +1395,9 @@ function render()
 	if mode == "Journey" then
 		renderJourney()
 		local c, s = journeyState()
-		newGoal(`J{c}.{s}`)
+		local def = c and JourneyConfig.Step(c, s)
+		-- (the capture goal's card pops open again at each of its little steps)
+		newGoal(if def and def.Kind == "Capture" then `J{c}.{s}.{captureStage()}` else `J{c}.{s}`)
 		return
 	end
 	local s = step()

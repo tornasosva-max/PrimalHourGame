@@ -243,6 +243,11 @@ local function speedFactor(d: Dino): number
 		end
 	end
 	f *= d.Model:GetAttribute("SpeedMult") or 1
+	-- v152: a sleepy dino (Lullaby Conch) gets slower and slower: half speed just before it drops
+	local sedation = d.Model:GetAttribute("Sedation") or 0
+	if sedation > 0 and not d.Model:GetAttribute("Boss") then
+		f *= 1 - 0.5 * math.clamp(sedation / 100, 0, 1)
+	end
 	return f
 end
 
@@ -1201,12 +1206,21 @@ local function wander(d: Dino)
 	end
 end
 
-local function flee(d: Dino, from: Vector3)
+local function flee(d: Dino, from: Vector3, speed: number?)
 	local away = flat(d.Root.Position - from)
 	if away.Magnitude < 0.1 then
 		away = Vector3.new(1, 0, 0)
 	end
-	moveTo(d, d.Root.Position + away.Unit * 40, d.Def.Speed.Run)
+	moveTo(d, d.Root.Position + away.Unit * 40, speed or d.Def.Speed.Run)
+end
+
+-- v152 "they just run away": a running dino now runs a bit slower than you sprint (27), gives up
+-- after a few seconds and stops to catch its breath, and the bigger gentle ones turn round and fight.
+local FLEE_CAP = 18 -- studs/s (a Gallimimus used to bolt at 34; you sprint at 27)
+local FLEE_BURST = 3.5 -- seconds of running before it gets tired
+local TIRED_TIME = 3.5 -- seconds it stands panting (a free shot / a free song)
+local function fleeSpeed(d: Dino): number
+	return math.min(d.Def.Speed.Run, FLEE_CAP)
 end
 
 -- Stampede: when one herd member is hurt, the whole herd flees.
@@ -1415,16 +1429,19 @@ local function think(d: Dino)
 				d.LastSeenTarget = os.clock()
 			end
 		end
-		if d.State == "Charge" or d.State == "Flee" then
-			d.StateSince = os.clock() -- keep charging / running while the hits keep coming
+		if d.State == "Charge" then
+			d.StateSince = os.clock() -- keep charging while the hits keep coming
+			-- (v152: not running any more - a runner gets tired after a few seconds even under fire)
 		end
 	end
 
 	-- v131 day creatures and night creatures: day dinos head home when night falls, night dinos at dawn
 	-- (bosses, cave dinos, summoned minions and enraged egg parents stay; bosses leave at dawn on their own)
 	local phase = DayNightService.GetPhase()
+	-- (v152: not in the middle of a fight - it used to run off and vanish while you were hunting it)
 	if d.State ~= "Retreat" and (phase == "Night" or phase == "Dawn") and not table.find(d.Def.Times, phase)
 		and d.Def.Danger ~= "Apex" and not d.Def.Cave and not d.Enraged and not model:GetAttribute("Boss") and not model:GetAttribute("Minion")
+		and not provoked and (model:GetAttribute("Sedation") or 0) <= 0
 	then
 		d.Target = nil
 		setState(d, "Retreat")
@@ -1471,32 +1488,84 @@ local function think(d: Dino)
 
 	if danger == "Docile" then
 		local seen = perceive(d)
-		if hurtRecently or (seen and charRoot(seen) and (charRoot(seen).Position - d.Root.Position).Magnitude < 25) then
+		local sleepy = (model:GetAttribute("Sedation") or 0) >= 50
+		-- v152: the big gentle ones (a parasaur) stand their ground when hurt and fight back for a bit
+		local brave = (d.Def.Damage or 0) > 0 and (model:GetAttribute("Size") or d.Def.Size) >= 8
+		local near = seen and charRoot(seen) and (charRoot(seen).Position - d.Root.Position).Magnitude < 12
+		if hurtRecently and d.State ~= "Flee" and d.State ~= "Tired" and d.State ~= "Defend" then
 			d.Target = d.Target or seen
-			if d.State ~= "Flee" then
+			if brave and not sleepy then
+				setState(d, "Defend")
+				if special(d, "DefendRoar", 10) then
+					model:SetAttribute("RoarAt", now()) -- (a bellow so you know it's coming for you)
+				end
+			else
 				setState(d, "Flee")
 				alertGroup(d, "Flee", d.Target)
 			end
+		elseif near and d.State ~= "Flee" and d.State ~= "Tired" and d.State ~= "Defend" and d.State ~= "Shy" then
+			-- (v152: someone walking up only makes it trot off a little, it doesn't bolt any more)
+			d.Target = d.Target or seen
+			setState(d, "Shy")
 		end
-		if d.State == "Flee" then
-			local r = d.Target and charRoot(d.Target)
+		local r = d.Target and charRoot(d.Target)
+		local dist = if r then (r.Position - d.Root.Position).Magnitude else math.huge
+		if d.State == "Defend" then
+			if not r or not validTarget(d.Target :: Player, d) or os.clock() - d.StateSince > 7 then
+				setState(d, "Tired")
+				return
+			end
+			if CreatureMoves.Think(creatureApi, d, d.Target :: Player, dist) then
+				return
+			end
+			if dist > standOff(d) then
+				moveTo(d, r.Position, math.min(chaseSpeed(d, r), FLEE_CAP))
+			else
+				stop(d)
+				face(d, r.Position)
+			end
+			tryAttack(d, d.Target :: Player)
+			return
+		elseif d.State == "Shy" then
+			if r then
+				flee(d, r.Position, d.Def.Speed.Walk)
+			end
+			if os.clock() - d.StateSince > 2 or dist > 20 then
+				setState(d, "Wander")
+			end
+			return
+		elseif d.State == "Tired" then
+			-- out of breath: stands still for a moment (the client shows it panting, head down)
+			stop(d)
+			model:SetAttribute("Grazing", true)
+			if os.clock() - d.StateSince > TIRED_TIME then
+				model:SetAttribute("Grazing", false)
+				if hurtAt > now() - TIRED_TIME then
+					setState(d, if brave and not sleepy then "Defend" else "Flee")
+				else
+					d.Target = nil
+					setState(d, "Wander")
+					d.Home = d.Root.Position
+				end
+			end
+			return
+		elseif d.State == "Flee" then
 			-- v132: even the gentle ones fight back - a parasaur honks you away, a gallimimus kicks sand in your eyes
-			if r and validTarget(d.Target :: Player, d) and CreatureMoves.Think(creatureApi, d, d.Target :: Player, (r.Position - d.Root.Position).Magnitude) then
+			if r and validTarget(d.Target :: Player, d) and CreatureMoves.Think(creatureApi, d, d.Target :: Player, dist) then
 				return
 			end
 			-- a docile dino that can kick lashes out at anyone who gets right on top of it
-			if r and (d.Def.Damage or 0) > 0 and (r.Position - d.Root.Position).Magnitude < d.Def.AttackRange + 3 and tryAttack(d, d.Target :: Player) then
+			if r and (d.Def.Damage or 0) > 0 and dist < d.Def.AttackRange + 3 and tryAttack(d, d.Target :: Player) then
 				local away = flat(d.Root.Position - r.Position)
 				if away.Magnitude > 0.1 then
-					burstTo(d, d.Root.Position + away.Unit * 10, d.Def.Speed.Run * 1.3, 0.5)
+					burstTo(d, d.Root.Position + away.Unit * 10, fleeSpeed(d) * 1.3, 0.5)
 				end
 				return
 			end
-			flee(d, if r then r.Position else d.Root.Position + d.Root.CFrame.LookVector)
-			if os.clock() - d.StateSince > 7 then
-				d.Target = nil
-				setState(d, "Wander")
-				d.Home = d.Root.Position
+			-- too sleepy to run: it only stumbles off at a walk
+			flee(d, if r then r.Position else d.Root.Position + d.Root.CFrame.LookVector, if sleepy then d.Def.Speed.Walk else fleeSpeed(d))
+			if os.clock() - d.StateSince > FLEE_BURST then
+				setState(d, "Tired")
 			end
 		else
 			wander(d)
@@ -1607,10 +1676,11 @@ local function think(d: Dino)
 		setState(d, "Return")
 		return
 	end
-	-- Predators (not mutants/apex) break off when badly hurt
-	if danger == "Predator" and model:GetAttribute("Health") / model:GetAttribute("MaxHealth") < 0.2 then
+	-- Predators (not mutants/apex) break off when badly hurt. v152: only at the very end (12%, was 20%),
+	-- and they limp away at a walk, so you can still finish the fight instead of chasing it across the map
+	if danger == "Predator" and model:GetAttribute("Health") / model:GetAttribute("MaxHealth") < 0.12 then
 		setState(d, "Flee")
-		flee(d, r.Position)
+		flee(d, r.Position, d.Def.Speed.Walk * 1.3)
 		return
 	end
 

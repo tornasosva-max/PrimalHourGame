@@ -338,7 +338,10 @@ FIRE.Lullaby = function(player, weaponId, def, stats, origin, dir)
 	local half = math.rad(stats.ConeAngle / 2)
 	for _, target in DamageService.TargetsInRadius(origin, stats.Range) do
 		local to = posOf(target) - origin
-		if to.Magnitude > 0.1 and math.acos(math.clamp(to.Unit:Dot(dir), -1, 1)) <= half then
+		-- v152: up close the narrow cone missed a dino right in front of you (the muzzle sits off to the
+		-- side), so anything near and roughly ahead always hears the song
+		local near = to.Magnitude < 12 + sizeOf(target) * 0.6 and to.Magnitude > 0.1 and to.Unit:Dot(dir) > 0.35
+		if near or (to.Magnitude > 0.1 and math.acos(math.clamp(to.Unit:Dot(dir), -1, 1)) <= half) then
 			local _, killed = hit(player, weaponId, target, stats.Damage, "Sedate")
 			if not killed then
 				DamageService.Sedate(target, stats.Sedation * (1 + (player:GetAttribute("PerkSedationPower") or 0)), player, stats.TierV)

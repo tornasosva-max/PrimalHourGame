@@ -8,7 +8,7 @@
 --
 -- Goal kinds:
 --   Kill      { Count, Biome?, Species?, Night? }  hunt dinos (Biome = where you are when it drops)
---   Capture   { Count }                            tranquilise a dino and capture it
+--   Capture   { Count }                            sing a dino to sleep (Lullaby Conch) and capture it
 --   Mine      { Count, Cave? }                     ore veins broken (Cave = inside that cave)
 --   Fish      { Count, Zone? }                     fish caught (Zone "Lava" = at the Lava Dock)
 --   Fossil    { Count }                            fossils dug up
@@ -75,7 +75,7 @@ Journey.Chapters = {
 			{ Kind = "Fossil", Count = 1, Title = "DIG UP A FOSSIL",
 				Hint = "Fossil sites are bones poking out of the ground. Press [E] and brush carefully!" },
 			{ Kind = "Capture", Count = 1, Title = "CAPTURE A DINO",
-				Hint = "Buy a Tranq Rifle at the Armory. Put a dino to sleep, then press [E] on it to capture it." },
+				Hint = "Buy the Lullaby Conch at the Armory. Play it at a dino until it falls asleep, then hold [E] next to it to capture it." },
 			{ Kind = "Cave", Id = "BonepitCaverns", Title = "EXPLORE GUMDROP CAVERNS",
 				Hint = "A sweet cave on the east coast, full of Amethyst." },
 			{ Kind = "Level", Level = 10, Title = "REACH LEVEL 10",

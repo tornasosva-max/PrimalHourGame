@@ -2680,3 +2680,26 @@ turns with you (gear model PrimaryPart set so its pivot follows); `ViewportInk` 
 its black copy.
 **Tested (Studio):** all 8 sets on a lineup with outlines, Wrangler / Beastmaster / Chronoshifter on
 a real avatar in game (outline on), picker shows the outline copy (no welds); no script errors.
+## v152 - Capturing made crystal clear + dinos fight instead of just running
+The capture goal never said WHAT captures a dino, and gentle dinos bolted faster than you can sprint.
+- **Capture guide (client/UI/TutorialUI.luau):** the Journey "CAPTURE A DINO" card now walks you through it
+  live, one stage at a time (`captureStage()`), with its own hint and marker each:
+  get the Lullaby Conch (marker: ARMORY, says how many Credits you still need) -> "Hold your LULLABY CONCH:
+  press [n]" (the real gun-bar slot) -> "Aim at a dino and play the Conch until its SLEEP bar is full"
+  (marker: the nearest easy dino) -> "It's ASLEEP! HOLD [E] / the CAPTURE button" (marker: the sleeping
+  dino). The card pops open again at every stage on phones.
+- **Free Conch (server/Services/JourneyService.luau):** reaching the capture goal gives you a Lullaby Conch
+  if you don't own one (toast + pickup card, it lands on the gun bar). No more 3,500 Credit wall at Level 6.
+- **Sleep you can see (client/Controllers/DinoClient.luau):** nametag gets a blue SLEEP bar while the Conch
+  works ("SLEEPY n%"), then a big yellow "ASLEEP! CAPTURE IT  12s" countdown. Sleepy / sleeping dinos always
+  show their tag (not hidden behind ferns).
+- **Conch up close (server/Services/WeaponPowers.luau):** anything near and roughly in front hears the song
+  (the narrow cone used to miss a dino right in front of you).
+- **Dinos (server/Services/DinoService.luau):** gentle dinos run at most 18 studs/s (you sprint 27) for 3.5 s,
+  then stand TIRED (panting, 3.5 s); hits no longer keep them running forever. Walking up only makes them
+  trot off a little ("Shy"), they don't stampede. A sleepy dino (50%+) only stumbles off at a walk, and the
+  Conch slows dinos more the sleepier they get (down to half speed). Big gentle dinos (Parasaurolophus,
+  now Damage 8) turn and DEFEND for 7 s (honk + headbutt) instead of fleeing. Hurt predators only break
+  off at 12% HP and limp away at a walk. Day dinos no longer head home mid-fight at night.
+- Texts: Journey hint, Wrangler class/perks/ult, Ranger + "scoped rifles" perks (now "long-range weapons"),
+  the Triceratops quest, loading tip and Journal no longer mention tranq rifles / darts.

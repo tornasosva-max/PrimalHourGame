@@ -318,7 +318,8 @@ local function onSlept(target: Model, sedatedBy: Player?)
 	end
 	target:SetAttribute("Capturable", true)
 	if sedatedBy then
-		RewardService.Toast(sedatedBy, `{d.Def.DisplayName} is asleep. Hold E next to it to capture.`, "Reward")
+		-- (one sentence: phones show only the first one)
+		RewardService.Toast(sedatedBy, `{target:GetAttribute("DisplayName") or d.Def.DisplayName} is ASLEEP! Run over and hold E (or CAPTURE) to catch it`, "Reward")
 	end
 end
 

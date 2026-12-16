@@ -50,7 +50,7 @@ local BODY = Font.new("rbxasset://fonts/families/FredokaOne.json")
 
 local TIPS = {
 	{ "Amber", "Your backpack only holds so much Amber. When it's full, sell it at a trader." },
-	{ "Egg", "Tranquilize a dino and capture it alive for a bigger payout than a kill." },
+	{ "Egg", "Play the Lullaby Conch at a dino until it falls asleep, then capture it for 1.5x the Credits of a kill." },
 	{ "Bone", "Nights pay more, and the Blood Moon pays the most. Everything hunts you then!" },
 	{ "Leaf", "Hit the glowing weak points for heavy bonus damage." },
 	{ "Ammonite", "Each class has its own skill tree. Spend your points in the tablet." },

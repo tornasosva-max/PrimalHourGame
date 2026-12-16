@@ -170,6 +170,17 @@ function settle(player: Player, data)
 	local j = state(data)
 	local c, s = j.Chapter, j.Step
 	local def = Journey.Step(c, s)
+	-- v152: the capture goal hands you the tool for it. Kids got stuck here: "capture a dino" with
+	-- nothing that captures and a 3,500 Credit price tag. The Lullaby Conch lands on your gun bar.
+	if def and def.Kind == "Capture" then
+		data.Weapons = data.Weapons or {}
+		if data.Weapons.LullabyConch == nil then
+			data.Weapons.LullabyConch = { Tier = 1 }
+			DataService.Replicate(player, "Weapons")
+			Net.Get("Notify"):FireClient(player, { Kind = "Pickup", Items = { { "LullabyConch", 1 } }, Sub = "A gift for your Journey", Text = "Lullaby Conch" })
+			RewardService.Toast(player, "FREE: a Lullaby Conch! Its song puts dinos to sleep so you can capture them", "Reward")
+		end
+	end
 	if def and satisfied(player, data, def) then
 		task.delay(0.6, function()
 			-- a row of finished goals pops one by one, not all in the same frame

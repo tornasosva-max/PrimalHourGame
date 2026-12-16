@@ -8,7 +8,7 @@
 --   Mine {Ore?}  Perfect  Guardian  Cave   (v116 caves)
 
 local DailyPool = {
-	{ Type = "Capture", Species = "Triceratops", Need = 2, Text = "Tranq and capture 2 Triceratops", Reward = { Credits = 900, Amber = 20 } },
+	{ Type = "Capture", Species = "Triceratops", Need = 2, Text = "Sing 2 Triceratops to sleep and capture them", Reward = { Credits = 900, Amber = 20 } },
 	{ Type = "Capture", Need = 3, Text = "Capture any 3 dinos", Reward = { Credits = 700, Amber = 15 } },
 	{ Type = "Kill", Species = "Velociraptor", Need = 6, Text = "Hunt 6 Velociraptors", Reward = { Credits = 800, Amber = 15 } },
 	{ Type = "Kill", Night = true, Need = 5, Text = "Kill 5 dinos at night", Reward = { Credits = 1100, Amber = 25 } },

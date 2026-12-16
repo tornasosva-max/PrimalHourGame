@@ -88,7 +88,7 @@ local function showDetail(species: string)
 	end
 	if not known then
 		line("UNIDENTIFIED", DIM, 24, Theme.Title)
-		line(if e and e.Seen then "Sighted. Scan, photograph [P], tranq or kill one to log it." else "Not yet observed.", DIM)
+		line(if e and e.Seen then "Sighted. Scan, photograph [P], capture or kill one to log it." else "Not yet observed.", DIM)
 		return
 	end
 	line(string.upper(def.DisplayName), danger.Color:Lerp(Color3.new(1, 1, 1), 0.2), 24, Theme.Title)

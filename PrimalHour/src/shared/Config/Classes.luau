@@ -25,7 +25,7 @@ local Classes = {
 		Description = "Balanced all-rounder.",
 		Branches = {
 			{ Name = "Marksman", Nodes = {
-				node("SteadyBreath", "Steady Breath", "ScopedDamage", 0.05, "+5/10/15% damage with scoped rifles (Tranq, Chrono, Express)."),
+				node("SteadyBreath", "Steady Breath", "ScopedDamage", 0.05, "+5/10/15% damage with long-range weapons (Thorn Bow, Glacier Lance, Aurora Beam)."),
 				node("Bullseye", "Bullseye", "WeakPointDamage", 0.06, "+6/12/18% weak-point damage."),
 				node("BountyHunter", "Bounty Hunter", "KillCredits", 0.05, "+5/10/15% Credits from kills."),
 				ult("EagleEye", "Eagle Eye", "WeakSight", 90, "Highlights weak points on every dino in view for 10 s; weak-point hits deal +30%.", { Duration = 10, Bonus = 0.3 }),
@@ -72,7 +72,7 @@ local Classes = {
 
 	Wrangler = {
 		Name = "Wrangler", Tier = "Specialist", Cost = 5000, Icon = "W",
-		Description = "Tranqs and captures. Tames sedated small dinos as temporary pets.",
+		Description = "Sings dinos to sleep with the Lullaby Conch and captures them. Tames sleeping small dinos as temporary pets.",
 		Branches = {
 			{ Name = "Herd Master", Nodes = {
 				node("CalmVoice", "Calm Voice", "Stealth", 0.08, "Herbivores and territorials notice you 8/16/24% later."),
@@ -81,10 +81,10 @@ local Classes = {
 				ult("Stampede", "Stampede", "Stampede", 150, "Call a Parasaurolophus herd that tramples through dinos ahead of you.", { Count = 5, Damage = 150, Length = 120 }),
 			} },
 			{ Name = "Tranquilist", Nodes = {
-				node("HeavyDose", "Heavy Dose", "SedationPower", 0.12, "+12/24/36% sedation per dart."),
-				node("FastHands", "Fast Hands", "ScopedDamage", 0.05, "+5/10/15% damage with scoped rifles."),
+				node("HeavyDose", "Heavy Dose", "SedationPower", 0.12, "+12/24/36% sleepiness from every Lullaby Conch song."),
+				node("FastHands", "Fast Hands", "ScopedDamage", 0.05, "+5/10/15% damage with long-range weapons."),
 				node("DeepSleep", "Dream Catcher", "CaptureCredits", 0.06, "+6/12/18% Credits from captures."),
-				ult("SleepMist", "Sleep Mist", "SedationBurst", 120, "A tranquilizer cloud: dinos within 25 studs get +80 sedation.", { Radius = 25, Amount = 80 }),
+				ult("SleepMist", "Sleep Mist", "SedationBurst", 120, "A sleepy cloud: dinos within 25 studs get +80 sleepiness (almost asleep!).", { Radius = 25, Amount = 80 }),
 			} },
 			{ Name = "Tamer", Nodes = {
 				node("Tame", "Tame", "PetDamage", 0.1, "Capturing a small dino also tames it as a pet for 3 minutes. Pets +10/20/30% damage.", "Tame"),
@@ -176,7 +176,7 @@ local Classes = {
 		Branches = {
 			{ Name = "Trophy", Nodes = {
 				node("BigGame", "Big Game", "ApexDamage", 0.1, "+10/20/30% damage to Apex dinos."),
-				node("HeavyCaliber", "Heavy Caliber", "ScopedDamage", 0.08, "+8/16/24% damage with scoped rifles."),
+				node("HeavyCaliber", "Heavy Caliber", "ScopedDamage", 0.08, "+8/16/24% damage with long-range weapons."),
 				node("Taxidermist", "Taxidermist", "KillCredits", 0.08, "+8/16/24% Credits from kills."),
 				ult("TrophyShot", "Trophy Shot", "TrophyShot", 120, "Your next shot within 15 s deals triple weak-point damage.", { Duration = 15, Multiplier = 3 }),
 			} },
@@ -272,7 +272,7 @@ local Progression = {
 -- lines { icon stat, title, small line } that sum up what the class does. Gear is in Modules.ClassGear.
 local Showcase = {
 	Ranger = { Tagline = "READY FOR ANYTHING", Blurb = "A bit of everything. Great to start with.", Color = Color3.fromRGB(85, 175, 80), Perks = {
-		{ "ScopedDamage", "SHARP SHOOTER", "scoped rifles hit harder" },
+		{ "ScopedDamage", "SHARP SHOOTER", "long-range weapons hit harder" },
 		{ "MaxHealth", "TOUGH", "more health, slow healing" },
 		{ "SprintSpeed", "QUICK FEET", "sprint faster for longer" },
 	} },

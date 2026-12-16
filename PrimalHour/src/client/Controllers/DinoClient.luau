@@ -129,6 +129,25 @@ local function buildTag(a: Anim)
 	bar.Size = UDim2.fromScale(1, 1)
 	bar.Parent = track
 	UIKit.Label({ Name = "Status", Text = "", TextSize = 10, TextColor3 = Color3.fromRGB(150, 210, 255), TextStrokeTransparency = 0.5, Position = UDim2.fromOffset(16, 25), Size = UDim2.new(1, -16, 0, 12), Parent = gui })
+	-- v152: a SLEEP bar (fills as the Lullaby Conch works) and a big "ASLEEP! CAPTURE IT" line, so a
+	-- kid can see the capture coming instead of reading a tiny percentage
+	gui.Size += UDim2.fromOffset(0, 26)
+	local sleepTrack = Instance.new("Frame")
+	sleepTrack.Name = "SleepTrack"
+	sleepTrack.BackgroundColor3 = Color3.fromRGB(26, 34, 60)
+	sleepTrack.BorderSizePixel = 0
+	sleepTrack.Position = UDim2.fromOffset(16, 39)
+	sleepTrack.Size = UDim2.new(1, -16, 0, 7)
+	sleepTrack.Visible = false
+	sleepTrack.Parent = gui
+	local sleepFill = Instance.new("Frame")
+	sleepFill.Name = "Fill"
+	sleepFill.BackgroundColor3 = Color3.fromRGB(130, 170, 255)
+	sleepFill.BorderSizePixel = 0
+	sleepFill.Size = UDim2.fromScale(0, 1)
+	sleepFill.Parent = sleepTrack
+	UIKit.Label({ Name = "Big", Text = "", TextSize = 15, TextColor3 = Color3.fromRGB(255, 232, 110), TextStrokeTransparency = 0,
+		Position = UDim2.fromOffset(0, 46), Size = UDim2.new(1, 0, 0, 18), TextXAlignment = Enum.TextXAlignment.Center, Parent = gui })
 	a.Tag = gui
 	a.Bar = bar
 end
@@ -156,16 +175,32 @@ local function updateTag(a: Anim)
 	a.Bar.Size = UDim2.fromScale(math.clamp(hp / max, 0, 1), 1)
 	local t = now()
 	local status = ""
-	if (model:GetAttribute("SleepingUntil") or 0) > t then
-		status = "ASLEEP - CAPTURE"
-	elseif (model:GetAttribute("Sedation") or 0) > 0 then
-		status = `SEDATION {math.floor(model:GetAttribute("Sedation"))}%`
+	local big = ""
+	local sleepUntil = model:GetAttribute("SleepingUntil") or 0
+	local sedation = model:GetAttribute("Sedation") or 0
+	if sleepUntil > t then
+		status = "ZZZ... ASLEEP"
+		big = if model:GetAttribute("Capturable") then `ASLEEP! CAPTURE IT  {math.ceil(sleepUntil - t)}s` else "ASLEEP"
+	elseif sedation > 0 then
+		status = `SLEEPY {math.floor(sedation)}%`
 	elseif model:GetAttribute("Enraged") then
 		status = "ENRAGED"
 	end
 	local statusLabel = a.Tag:FindFirstChild("Status") :: TextLabel?
 	if statusLabel then
 		statusLabel.Text = status
+	end
+	local bigLabel = a.Tag:FindFirstChild("Big") :: TextLabel?
+	if bigLabel then
+		bigLabel.Text = big
+	end
+	local sleepTrack = a.Tag:FindFirstChild("SleepTrack") :: Frame?
+	if sleepTrack then
+		sleepTrack.Visible = sedation > 0 and sleepUntil <= t
+		local fill = sleepTrack:FindFirstChild("Fill") :: Frame?
+		if fill then
+			fill.Size = UDim2.fromScale(math.clamp(sedation / 100, 0, 1), 1)
+		end
 	end
 	local showTags = SettingsController.Get("DinoTags") ~= false or model:GetAttribute("Boss") ~= nil
 	-- v114: no x-ray nametags. A dino behind a wall / rock / cave rock keeps its tag hidden
@@ -188,7 +223,9 @@ local function updateTag(a: Anim)
 		end
 		(a :: any).Occluded = not visible
 	end
-	local occluded = (a :: any).Occluded and not CollectionService:HasTag(model, "PingedDino")
+	-- v152: a sleepy / sleeping dino always shows its tag (the SLEEP bar and "CAPTURE IT" must never hide
+	-- behind a fern while you're trying to catch it)
+	local occluded = (a :: any).Occluded and not CollectionService:HasTag(model, "PingedDino") and sedation <= 0 and sleepUntil <= t
 	a.Tag.Enabled = showTags and not occluded and not model:GetAttribute("Dead") and not (a.Stealth and not CollectionService:HasTag(model, "PingedDino"))
 end
 
