@@ -2657,3 +2657,26 @@ the middle, big pickup rows. Phones only:
 **Tested (Studio, iPhone 17 Pro sim):** rank-up + streak + pickups + bag-full + kill feed fired
 together: one toast, one small title in the middle, 2 small rows top right, no kill feed, Journey
 card right under the dial; no script errors.
+## v151 - Class gear redrawn + black outline
+
+The owner said the class accessories looked bad. `Shared/Modules/ClassGear` redraws all 8 sets
+bigger and chunkier, in the blocky cartoon style: stacked-block domes with a lighter top and a darker
+trim, "pixel round" crossed boxes instead of cylinders (new local builders box / round / drum / ring
+/ dome).
+* Field Medic: white cap with a big red cross + red band, head mirror, red-cross armband, first-aid kit.
+* Wrangler: tall pinched cowboy hat, curled brim, gold buckle, red neck bandana, rope lasso rings.
+* Paleo-Engineer: round hard hat with ridge, glowing headlamp, goggles, big red-handled wrench + pouch.
+* Tracker: floppy bucket hat with a drooping brim, orange/yellow feather, face bandana with a knot,
+  blocky binoculars.
+* Pyro-Vulcanist: welding helmet, glowing visor slit, big neon flame crest, red fuel tank.
+* Apex Hunter: tall pith helmet with a front peak, bone trophy teeth on the band, hunting knife.
+* Chronoshifter: brass goggles with glowing lenses, gold clock halo with cyan gems and a floating
+  hourglass, gold pocket watch.
+* Beastmaster: dino-skull helmet (snout, eye holes, nostrils, teeth, curved horns, back spikes),
+  claw charm + fur pouch.
+**Black outline:** the gear model is tagged `Ink`, so `InkOutlines` draws it (your own gear always;
+other players' in range). The class picker (`ClassPicker`) adds a `ViewportInk` copy of the gear that
+turns with you (gear model PrimaryPart set so its pivot follows); `ViewportInk` now strips welds from
+its black copy.
+**Tested (Studio):** all 8 sets on a lineup with outlines, Wrangler / Beastmaster / Chronoshifter on
+a real avatar in game (outline on), picker shows the outline copy (no welds); no script errors.

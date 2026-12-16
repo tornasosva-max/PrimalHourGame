@@ -26,6 +26,7 @@ local ClientData = require(UI.Parent.Controllers.ClientData)
 local UIKit = require(UI.UIKit)
 local ShopKit = require(UI.ShopKit)
 local Cartoon = require(UI.Cartoon)
+local ViewportInk = require(UI.ViewportInk)
 
 local ClassPicker = {}
 local player = Players.LocalPlayer
@@ -189,13 +190,39 @@ local function cloneMe(): Model?
 	return copy
 end
 
+-- v151: the black cartoon outline round the class gear (Highlights don't draw in ViewportFrames, so
+-- ViewportInk puts a black copy behind it that turns with it)
+local gearInk: { Model } = {}
+local function gearModel(): Model?
+	local g = dummy and dummy:FindFirstChild("PH_ClassGear")
+	return if g and g:IsA("Model") and g.PrimaryPart then g else nil
+end
+local function clearInk()
+	for _, c in gearInk do
+		c:Destroy()
+	end
+	gearInk = {}
+end
+local function inkGear()
+	clearInk()
+	local g = gearModel()
+	if g and vp then
+		gearInk = ViewportInk.Add(vp, g, 2)
+	end
+end
+
 local function place(a: number)
 	if dummy then
 		dummy:PivotTo(CFrame.new(0, footY, 0) * CFrame.Angles(0, a, 0))
+		local g = gearModel()
+		if g and #gearInk > 0 then
+			ViewportInk.Sync(g, gearInk)
+		end
 	end
 end
 
 local function makeDummy()
+	clearInk()
 	if dummy then
 		dummy:Destroy()
 		dummy = nil
@@ -519,6 +546,7 @@ select = function(id: string, quiet: boolean?)
 		if not ok then
 			warn("[ClassPicker] gear:", err)
 		end
+		inkGear()
 	end
 	if changed and not quiet then
 		spin()
@@ -735,6 +763,7 @@ function ClassPicker.Hide()
 		spinConn:Disconnect()
 		spinConn = nil
 	end
+	clearInk()
 	if dummy then
 		dummy:Destroy()
 		dummy = nil

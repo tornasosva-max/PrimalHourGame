@@ -16,6 +16,8 @@ local function strip(x: Instance): boolean
 	return x:IsA("ParticleEmitter") or x:IsA("Light") or x:IsA("Highlight") or x:IsA("Decal") or x:IsA("Texture")
 		or x:IsA("SurfaceGui") or x:IsA("BillboardGui") or x:IsA("Beam") or x:IsA("Trail") or x:IsA("Sparkles")
 		or x:IsA("Fire") or x:IsA("Smoke")
+		-- (v151: welds too - the class gear is welded to the character, and the copy must not be)
+		or x:IsA("JointInstance") or x:IsA("WeldConstraint")
 end
 
 function ViewportInk.Add(vp: ViewportFrame, model: Model, px: number?): { Model }
