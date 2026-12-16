@@ -344,7 +344,7 @@ local function showCard(o: CardOpts): number
 		layout.Padding = UDim.new(0, 8)
 		layout.SortOrder = Enum.SortOrder.LayoutOrder
 		layout.Parent = row
-		local shown = math.min(#items, 6)
+		local shown = math.min(#items, 4) -- (v153: 4 big pictures read better than 6 small ones)
 		for i = 1, shown do
 			local id = items[i]
 			local tile = Instance.new("Frame")
@@ -379,20 +379,12 @@ local function showCard(o: CardOpts): number
 			end)
 		end
 		y += 120
-		if #items > shown then
-			text(holder, `+{#items - shown} MORE`, 15, {
-				TextColor3 = GOLD,
-				AnchorPoint = Vector2.new(0.5, 0),
-				Position = UDim2.new(0.5, 0, 0, y),
-				Size = UDim2.fromOffset(200, 18),
-				ZIndex = 4,
-			})
-			y += 22
-		end
 	end
 
-	if o.Features and #o.Features > 0 then
-		local line = text(holder, "ALSO NEW:  " .. table.concat(o.Features, "  ·  "), 17, {
+	-- v153: the "ALSO NEW: a · b · c · d..." line only when there are no gear pictures, and short
+	if o.Features and #o.Features > 0 and #items == 0 then
+		local few = { o.Features[1], o.Features[2] }
+		local line = text(holder, "NEW:  " .. table.concat(few, "  ·  "), 17, {
 			TextWrapped = true,
 			AnchorPoint = Vector2.new(0.5, 0),
 			Position = UDim2.new(0.5, 0, 0, y),
@@ -436,6 +428,8 @@ local function pump()
 	running = true
 	task.spawn(function()
 		while #queue > 0 do
+			-- v153: not on top of the daily prize / tutorial card / tablet (waits up to 20 s, then shows anyway)
+			require(script.Parent.Popups).WaitTurn("Level", 0.3, 20)
 			local show = table.remove(queue, 1)
 			local ok, hold = pcall(show)
 			if not ok then

@@ -48,6 +48,7 @@ local spinAt: number? = nil -- v143 Dart Storm: when the barrels started spinnin
 local drawAt: number? = nil -- v143 Thorn Bow: when the string was pulled back
 local drawId: string? = nil
 local rushToken = 0
+local lastReloadAsk = 0
 
 -- Helpers -----------------------------------------------------------------------------------------
 
@@ -439,7 +440,9 @@ local function fireWeapon(id: string, def, charge: number?)
 	local a = ammo[id]
 	if def.Mode ~= "Melee" then
 		if not a or a.Ammo <= 0 or now < a.ReloadUntil then
-			if a and a.Ammo <= 0 and now >= a.ReloadUntil then
+			-- (v153: held fire asks every frame, so ask the server to reload at most twice a second)
+			if a and a.Ammo <= 0 and now >= a.ReloadUntil and now - lastReloadAsk > 0.5 then
+				lastReloadAsk = now
 				Net.Get("Reload"):FireServer()
 			end
 			return
@@ -830,6 +833,12 @@ function CombatController.Init()
 		if typeof(position) == "Vector3" and type(damage) == "number" and damage > 0 then
 			Reticle.DamageNumber(position, damage, weak == true, killed == true)
 		end
+		-- v153: a kill (or a crit) gives a little camera thump so it feels like a big moment
+		if killed then
+			CameraController.FovPunch(5)
+		elseif weak then
+			CameraController.FovPunch(2)
+		end
 	end)
 	Net.Get("ItemFx").OnClientEvent:Connect(function(kind, _, data)
 		if kind == "SugarRush" then
@@ -952,10 +961,12 @@ function CombatController.Init()
 	RunService.RenderStepped:Connect(function(dt)
 		updateNightVision(dt)
 		recoilKick *= math.exp(-dt * 12)
-		-- automatic weapons keep firing while held
+		-- automatic weapons keep firing while held. v153: so does every other gun (at its own fire rate):
+		-- kids hold the button down and thought click-to-fire weapons like the Lullaby Conch were broken.
+		-- (not the bow: holding it is how you draw it)
 		if firing then
 			local id, info = currentItem()
-			if info and info.Kind == "Weapon" and info.Def.Automatic then
+			if info and info.Kind == "Weapon" and info.Def.Trick ~= "Bow" then
 				useCurrent()
 			end
 			-- v147 aim assist (touch): the view glides toward the dino you're shooting at

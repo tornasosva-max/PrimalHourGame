@@ -493,6 +493,8 @@ local function animate(a: Anim, dt: number)
 		if (a.LastHealth - hp) / maxHp > 0.12 or (model:GetAttribute("LastHitWeak") and (a.LastHealth - hp) / maxHp > 0.06) then
 			a.StumbleAt = clock
 		end
+		-- v153: and it flashes white for a blink, so every hit lands visibly
+		require(script.Parent.InkOutlines).Flash(model, a.HitBig / 2)
 	end
 	a.LastHealth = hp
 	local hitK = math.clamp(1 - (clock - a.HitAt) / 0.4, 0, 1)

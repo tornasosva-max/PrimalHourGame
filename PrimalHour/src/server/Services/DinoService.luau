@@ -2402,11 +2402,12 @@ local function spawnLoop()
 				for _, d in dinos do
 					-- (pets, bosses and retreating dinos don't count against the wild ones near you)
 					if not d.Owner and d.State ~= "Retreat" and not d.Model:GetAttribute("Boss") and (d.Root.Position - root.Position).Magnitude < 320 then
-						near += 1
+						-- (v153: tiny ones like a Compy flock count as half, so one flock doesn't fill your area)
+						near += if (d.Def.Size or 5) < 3 then 0.5 else 1
 					end
 				end
-				if near < SpawnTables.MaxDinosPerPlayer then
-					spawnGroupNear(player, SpawnTables.MaxDinosPerPlayer - near)
+				if near < SpawnTables.MaxDinosPerPlayer - 0.5 then
+					spawnGroupNear(player, math.floor(SpawnTables.MaxDinosPerPlayer - near))
 					total = count()
 				end
 			end

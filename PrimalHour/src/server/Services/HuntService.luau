@@ -273,6 +273,36 @@ end
 
 -- Capture -----------------------------------------------------------------------------------------------
 
+-- v153 capture eggs (see capture()). Themed look-alikes ("Pirate_Gallimimus") count as the plain kind.
+local EGG_CHANCE = { Common = 0.12, Rare = 0.06, Epic = 0.03, Legendary = 0.01 }
+function HuntService.CaptureEgg(player: Player, species: string, firstCatch: boolean)
+	local Nursery = require(Shared.Config.Nursery)
+	local base = string.match(species, "^%a+_(%a+)$") or species
+	local egg
+	for _, e in Nursery.Eggs do
+		if e.Species == base then
+			egg = e
+		end
+	end
+	if not egg then
+		return
+	end
+	if not firstCatch and math.random() > (EGG_CHANCE[egg.Rarity] or 0.05) then
+		return
+	end
+	local open = require(Services.LevelService).CheckFeature(player, "Nursery", "The Dino Nursery")
+	if not open then
+		return
+	end
+	local NurseryService = require(Services.NurseryService)
+	if NurseryService.GiveEgg(player, base) then
+		NurseryService.Publish(player)
+		Net.Get("Notify"):FireClient(player, { Kind = "RareDrop", Text = `{string.upper(egg.Name)} EGG! It's in your Dino Nursery (PETS): hatch it and raise your own!`, Rarity = egg.Rarity })
+	else
+		RewardService.Toast(player, `It left an egg, but your nests are full! Hatch an egg in PETS to make room`, "Reward")
+	end
+end
+
 local function capture(target: Model, player: Player)
 	local d = DinoService.Get(target)
 	if not d or d.Dead or (target:GetAttribute("SleepingUntil") or 0) < workspace:GetServerTimeNow() then
@@ -286,12 +316,19 @@ local function capture(target: Model, player: Player)
 	local credits = math.floor(def.Payout * powerBonus * DinosConfig.CaptureMultiplier * payoutMult(player, species, "Capture"))
 	RewardService.Grant(player, { Credits = credits }, "Capture", { Text = `CAPTURED: {def.DisplayName}` })
 	ProgressionService.AddXP(player, math.floor(credits * DinosConfig.XPPerCredit), "Capture")
+	local firstCatch = false
 	journal(player, species, function(e)
+		firstCatch = (e.Tranqs or 0) == 0
 		e.Tranqs += 1
 	end)
 	local data = DataService.GetData(player)
 	if data then
 		data.Stats.Captures += 1
+	end
+	-- v153: a capture can leave its EGG for your Dino Nursery (hatch it, raise it as your pet).
+	-- Your first catch of each kind always does; after that it's a small lucky chance.
+	if not d.Owner and not target:GetAttribute("Minion") then
+		task.spawn(HuntService.CaptureEgg, player, species, firstCatch)
 	end
 	-- a live capture gives a clean sample: 3x the DNA of a kill
 	if not d.Owner and not target:GetAttribute("Minion") then

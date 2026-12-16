@@ -1257,6 +1257,31 @@ end
 local launchFrame: Frame
 local launchScale: UIScale
 local launchDeco: Frame
+
+-- v153: only ONE red dot on the column at a time (the most useful one), so a dot means "tap me next"
+-- instead of being wallpaper. The free crate first, then the daily prize, then pets.
+local DOT_ORDER = { Crate = 1, Quests = 2, Nursery = 3 }
+local dotFrames: { [string]: Frame } = {}
+local dotWanted: { [string]: boolean } = {}
+local function showDots()
+	local best, bestRank = nil, math.huge
+	for app, want in dotWanted do
+		local rank = DOT_ORDER[app] or 9
+		if want and rank < bestRank then
+			best, bestRank = app, rank
+		end
+	end
+	for app, dot in dotFrames do
+		dot.Visible = app == best
+	end
+end
+local function wantDot(app: string, want: boolean)
+	if dotWanted[app] ~= want then
+		dotWanted[app] = want
+		showDots()
+	end
+end
+
 local function buildLaunch()
 	local Icons = require(ReplicatedStorage.Shared.Config.Icons)
 	local frame = Instance.new("Frame")
@@ -1318,8 +1343,10 @@ local function buildLaunch()
 			dot.Parent = tile
 			UIKit.Corner(dot, 8)
 			UIKit.Stroke(dot, Color3.new(1, 1, 1), 2, 0)
+			dot.Visible = false
+			dotFrames[entry.App] = dot
 			local function refresh()
-				dot.Visible = player:GetAttribute(entry.Dot) == true
+				wantDot(entry.App, player:GetAttribute(entry.Dot) == true)
 			end
 			refresh()
 			player:GetAttributeChangedSignal(entry.Dot):Connect(refresh)
@@ -1341,13 +1368,15 @@ local function buildLaunch()
 			dot.Parent = tile
 			UIKit.Corner(dot, 8)
 			UIKit.Stroke(dot, Color3.new(1, 1, 1), 2, 0)
+			dot.Visible = false
+			dotFrames.Crate = dot
 			task.spawn(function()
 				local t = 0
 				while tile.Parent do
 					local at = player:GetAttribute("CrateReadyAt")
 					local left = if type(at) == "number" then at - workspace:GetServerTimeNow() else math.huge
 					local ready = left <= 0
-					dot.Visible = ready
+					wantDot("Crate", ready)
 					if text then
 						if ready then
 							text.Text = "FREE!"

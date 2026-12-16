@@ -6,7 +6,7 @@
 -- Used by the spawner in Phase 5.
 
 return {
-	MaxDinosPerPlayer = 6,
+	MaxDinosPerPlayer = 8, -- (v153: was 6, and one Compy flock filled it: the valley felt empty)
 	MaxDinosServer = 60,
 	Biomes = {
 		Fernwood = {

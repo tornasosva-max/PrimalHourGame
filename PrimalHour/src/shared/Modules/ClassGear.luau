@@ -336,13 +336,15 @@ local function anchorOf(character: Model, at: string): (BasePart?, CFrame)
 			return arm, C(0, y, 0)
 		end
 	elseif at == "Hip" then
+		-- v153: back-right of the hips, turned toward the back (it sat right under the arm and was hidden)
+		local turn = CFrame.Angles(0, math.rad(-42), 0)
 		local lower = character:FindFirstChild("LowerTorso")
 		if lower and lower:IsA("BasePart") then
-			return lower, C(lower.Size.X / 2, 0, 0)
+			return lower, C(lower.Size.X / 2 - 0.12, 0, lower.Size.Z / 2 - 0.05) * turn
 		end
 		local torso = character:FindFirstChild("Torso")
 		if torso and torso:IsA("BasePart") then
-			return torso, C(torso.Size.X / 2, -torso.Size.Y / 2 + 0.2, 0)
+			return torso, C(torso.Size.X / 2 - 0.12, -torso.Size.Y / 2 + 0.2, torso.Size.Z / 2 - 0.05) * turn
 		end
 	end
 	return nil, CFrame.identity

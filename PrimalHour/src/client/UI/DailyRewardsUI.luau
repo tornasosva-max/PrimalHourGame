@@ -335,15 +335,11 @@ function DailyRewardsUI.Init()
 		end
 		-- new Rangers do the tutorial first; the prize pops up once it's finished
 		task.wait(2)
-		local waited = false
 		while (player:GetAttribute("TutorialStep") or 99) < 8 do -- 8 = tutorial done
-			waited = true
 			task.wait(1)
 		end
-		if waited then
-			task.wait(12) -- let the "you're ready" card finish first
-		end
-		task.wait(1.5)
+		-- v153: and only once nothing else is on screen (the "you're ready" card, a level-up, the tablet)
+		require(script.Parent.Popups).WaitTurn("Daily", 2.5)
 		local t = 0
 		while player:GetAttribute("StreakClaimable") == nil and t < 20 do
 			t += task.wait(0.5)

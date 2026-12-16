@@ -102,12 +102,15 @@ local function showDetail(species: string)
 	line("RANGE: " .. table.concat(biomeNames, ", "), DIM)
 	line("WEAK POINTS: " .. weakPointsText(def), GOLD_TEXT)
 	line(`PAYOUT: {def.Payout} CR (night x1.75, capture x{DinosConfig.CaptureMultiplier})`, DIM)
+	-- v153: your catches (a catch can leave an egg for the Nursery)
+	line(`CAUGHT: {e.Tranqs or 0}    HUNTED: {e.Kills or 0}`, Color3.fromRGB(150, 210, 255), 15, Theme.Display)
 	line(" ", nil, 6)
 	line("RESEARCH", GOLD_TEXT, 17, Theme.Title)
 	for _, m in DinosConfig.Milestones do
 		local have = (e[m.Stat] or 0)
 		local done = e.Milestones and e.Milestones[m.Id]
-		line(`{if done then "★" else "☆"} {m.Stat} {math.min(have, m.Need)}/{m.Need}   +{m.Shards} Fossil Shards`, if done then Color3.fromRGB(130, 235, 150) else Cartoon.CREAM)
+		local what = ({ Tranqs = "Caught", Kills = "Hunted" } :: any)[m.Stat] or m.Stat
+		line(`{if done then "★" else "☆"} {what} {math.min(have, m.Need)}/{m.Need}   +{m.Shards} Fossil Shards`, if done then Color3.fromRGB(130, 235, 150) else Cartoon.CREAM)
 	end
 end
 

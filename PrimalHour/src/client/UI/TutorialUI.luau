@@ -1275,10 +1275,11 @@ local function hideJourney(hidden: boolean)
 end
 
 local function welcome()
-	card("WELCOME, RANGER", "You're stranded in a valley full of dinosaurs. Here's the whole game in 3 steps:", {
-		{ "HUNT", "Shoot dinosaurs to earn Credits. Bigger dinos pay more." },
-		{ "SELL & CRAFT", "Sell amber and fossils at the base. Turn Scrap from dinos into gear at the Crafting Station." },
-		{ "UPGRADE & EVOLVE", "Buy better weapons, then collect DNA and become a dinosaur yourself!" },
+	-- (v153: a few big words per box; kids don't read paragraphs)
+	card("WELCOME, RANGER", "You're stuck in a valley full of dinosaurs!", {
+		{ "HUNT", "Shoot dinos. Earn Credits!" },
+		{ "SELL & CRAFT", "Sell amber at the base. Craft cool gear." },
+		{ "UPGRADE & EVOLVE", "Buy better weapons. Become a dino!" },
 	}, "LET'S GO", function()
 		showTracker(true)
 	end, "skip the tutorial", function()
@@ -1292,15 +1293,12 @@ local function finished()
 	burst("TRAINING COMPLETE", "+500 Credits")
 	sfx("LevelUp")
 	task.delay(2.2, function()
-		-- wait until the tablet is closed so the card isn't hidden / in the way
-		while State.TabletOpen do
-			task.wait(0.3)
-		end
-		task.wait(0.4)
-		card("YOU'RE READY", "That's the loop. Now follow your Journey and level up:", {
-			{ "FOLLOW THE JOURNEY", "Your next goal is always in the corner, with a marker. Every goal pays XP and Credits!" },
-			{ "LEVEL UP", "Everything gives Explorer XP. New levels open new biomes and new gear in the shops." },
-			{ "NIGHT FALLS", "Night brings bigger dinos and x1.75 XP. A boss rises: team up and take it down!" },
+		-- wait until the tablet is closed and the level-up card is gone (v153: one card at a time)
+		require(script.Parent.Popups).WaitTurn("Welcome", 0.6, 30)
+		card("YOU'RE READY", "Now follow your Journey!", {
+			{ "FOLLOW THE JOURNEY", "Your next goal is in the corner. Follow the arrow!" },
+			{ "LEVEL UP", "New levels open new places and new gear." },
+			{ "NIGHT FALLS", "Big dinos and a boss come out. Team up!" },
 		}, "LET'S GO", function()
 			journeyBlocked = false
 			showJourney()

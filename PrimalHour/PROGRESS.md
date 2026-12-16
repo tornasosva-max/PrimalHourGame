@@ -2703,3 +2703,24 @@ The capture goal never said WHAT captures a dino, and gentle dinos bolted faster
   off at 12% HP and limp away at a walk. Day dinos no longer head home mid-fight at night.
 - Texts: Journey hint, Wrangler class/perks/ult, Ranger + "scoped rifles" perks (now "long-range weapons"),
   the Triceratops quest, loading tip and Journal no longer mention tranq rifles / darts.
+## v153 - Polish pass ("Do 1-9")
+1. **Pop-up queue** - new `client/UI/Popups.luau`: `Popups.Busy(except)` / `Popups.WaitTurn(except, calm, maxWait)`.
+   Daily Rewards, the tutorial "You're Ready" card, level-up cards and the Controls card now wait their turn
+   (intro, loading, tablet, downed, crate, evolve, Field Log all count as "busy"). No more pile-ups on join.
+2. **Overlap + dots** - ControlsUI measures the Backpack pill and scales itself into the space below it
+   (0.45-1x); if it can't fit it hides. HUD side buttons show ONE red dot at a time (Crate > Quests > Nursery).
+3. **Hold to fire** - every weapon except bows repeats while the button is held (was only Automatic ones),
+   so the Lullaby Conch / shotguns / launchers fire on hold. Reload requests throttled to 2/s.
+4. **Phone check** - Device Simulator (Samsung Galaxy A06): HUD clean, 3 outlines, no errors. ~150 particle
+   emitters are on across the map (geysers, camps, spore pods); the engine culls off-screen ones. A real-phone
+   test is still needed.
+5. **Shorter text** - welcome / ready / level cards (max 4 item tiles, no "+N more"), longest Journey hints.
+6. **Captures matter** - `HuntService.CaptureEgg`: first capture of each species that has a Nursery egg gives
+   its egg (then 12/6/3/1% by rarity); needs the Nursery (Level 5); full nests -> a toast. Journal shows
+   CAUGHT / HUNTED counts and milestones say "Caught"/"Hunted".
+7. **Fuller world** - MaxDinosPerPlayer 6 -> 8; tiny dinos (Size < 3) count as half.
+8. **Fight feel** - `InkOutlines.Flash(model, strength)`: dinos flash white when hit (reuses the outline
+   Highlight, free). Kill = FOV thump 5, crit = 2. (Damage numbers / hit markers / flinch already existed.)
+9. **Small fixes** - ClassGear hip items moved to the back-right of the hips, turned 42 deg (visible from the
+   game camera, not under the arm). Biome unlocks give a NEW PLACE GIFT of 250 x level Credits (Riverbend 750,
+   Tar Pits 1500, Redstone 2500...) because biome gear cost more than players had saved.

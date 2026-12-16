@@ -161,6 +161,13 @@ local function onLevelUp(player: Player, data, old: number, new: number)
 		if u and u.Biome then
 			Net.Get("Feed"):FireAllClients({ Text = `{player.DisplayName} unlocked {string.upper(Levels.BiomeName(u.Biome))}!`, Color = GOLD })
 			LevelService.BiomeUnlocked:Fire(player, u.Biome)
+			-- v153: a "new place" gift so the new area's gear is in reach (it cost more than players
+			-- had saved by then: Tar Pits' cheapest gun is 8,000 at Level 6)
+			task.delay(4, function()
+				if player.Parent then
+					require(Services.RewardService).Grant(player, { Credits = 250 * l }, "NewBiome", { TimeOfDay = false, Text = `NEW PLACE GIFT: {Levels.BiomeName(u.Biome)}` })
+				end
+			end)
 		end
 	end
 	if new >= Levels.Max then

@@ -192,6 +192,26 @@ local function update()
 	end
 end
 
+-- v153: a quick white flash when a dino gets hit (reuses its outline Highlight, so it costs nothing
+-- extra; dinos without an outline right now just skip the flash)
+local flashToken: { [Model]: number } = {}
+function InkOutlines.Flash(model: Model, strength: number?)
+	local h = outlines[model]
+	if not h or not h.Parent then
+		return
+	end
+	local token = (flashToken[model] or 0) + 1
+	flashToken[model] = token
+	h.FillColor = Color3.new(1, 1, 1)
+	h.FillTransparency = 1 - 0.55 * math.clamp(strength or 1, 0.3, 1)
+	TweenService:Create(h, TweenInfo.new(0.14, Enum.EasingStyle.Quad), { FillTransparency = 1 }):Play()
+	task.delay(0.2, function()
+		if flashToken[model] == token then
+			flashToken[model] = nil
+		end
+	end)
+end
+
 function InkOutlines.Init()
 	watchHighlights(workspace)
 	task.spawn(function()

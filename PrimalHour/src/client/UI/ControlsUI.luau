@@ -82,6 +82,7 @@ local moreLabel: TextLabel
 local cardScale: UIScale
 local currentSet = nil
 local expanded = false
+local tooSmall = false -- v153: no room between the backpack card and the weapon card
 
 local function seated(): boolean
 	local c = player.Character
@@ -105,8 +106,23 @@ local function fit()
 		return
 	end
 	local vp = workspace.CurrentCamera.ViewportSize
-	local room = vp.Y - 172 - 160 -- weapon card + ultimate meter below, backpack pill above
-	cardScale.Scale = math.clamp(room / math.max(card.Size.Y.Offset, 1), 0.55, 1)
+	-- v153: measure the real gap under the backpack card (it used to assume 160 px and overlapped it
+	-- on smaller screens); if the gap is tiny the card simply hides until there's room
+	local top = 160
+	local cargo = player.PlayerGui:FindFirstChild("PH_Cargo")
+	local pill = cargo and cargo:FindFirstChild("BackpackPill") :: GuiObject?
+	if pill and pill.Visible and pill.AbsoluteSize.Y > 0 then
+		top = pill.AbsolutePosition.Y + pill.AbsoluteSize.Y + 8
+	end
+	-- (both cards live in ScreenGuis under the top bar, so measure in that space)
+	local height = if gui and gui.AbsoluteSize.Y > 0 then gui.AbsoluteSize.Y else vp.Y
+	local room = height - 172 - top -- weapon card + ultimate meter below, backpack card above
+	local scale = room / math.max(card.Size.Y.Offset, 1)
+	cardScale.Scale = math.clamp(scale, 0.45, 1)
+	tooSmall = scale < 0.45
+	if tooSmall and card.Visible then
+		card.Visible = false
+	end
 end
 
 local function render()
@@ -153,6 +169,8 @@ end
 local function setShown(shown: boolean, animate: boolean?)
 	-- phones / tablets have no keys: the labelled touch buttons explain themselves instead
 	gui.Enabled = not require(Controllers.Device).IsMobile()
+	fit()
+	shown = shown and not tooSmall
 	card.Visible = true
 	-- sits above the weapon card + Ultimate meter (taller since v96)
 	local target = if shown then UDim2.new(1, -16, 1, -172) else UDim2.new(1, 250, 1, -172)
@@ -257,6 +275,8 @@ function ControlsUI.Init()
 		while not player:GetAttribute("PH_Loaded") do
 			task.wait(0.5)
 		end
+		-- v153: after the welcome card / daily prize, not at the same time
+		require(UI.Popups).WaitTurn(nil, 1, 40)
 		setShown(SettingsController.Get("ShowControls") ~= false, true)
 	end)
 	SettingsController.Changed:Connect(function(key, value)
@@ -276,6 +296,12 @@ function ControlsUI.Init()
 			task.wait(0.5)
 			render()
 			gui.Enabled = not require(Controllers.Device).IsMobile()
+			-- (v153: the backpack card can move / resize: hide or bring the card back to match)
+			local was = tooSmall
+			fit()
+			if was and not tooSmall and player:GetAttribute("PH_Loaded") and SettingsController.Get("ShowControls") ~= false then
+				setShown(true, true)
+			end
 		end
 	end)
 	UserInputService.LastInputTypeChanged:Connect(render)
