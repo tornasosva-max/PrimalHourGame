@@ -140,6 +140,20 @@ end
 
 local current: Frame? = nil
 
+-- v150 phones: the big titles were drawn full size (a 900 px slam on a 400 px tall screen) and the
+-- streak pop sat on top of the Journey card. On phones every title is about half size and they share
+-- ONE spot in the middle of the screen (below the Journey card, above the quick bar): a new one
+-- replaces the old one instead of piling up.
+local MOBILE = require(Controllers.Device).IsMobile()
+local MID = 0.52 -- phones: the one shared spot (scale Y)
+local function popFit(): number
+	if not MOBILE then
+		return 1
+	end
+	return math.clamp(workspace.CurrentCamera.ViewportSize.Y / 760, 0.42, 0.62)
+end
+local streakPop: Frame? = nil
+
 -- v141 cartoon text: the title font (Luckiest Guy), a thick ink outline and a white -> colour shine.
 local function bigWords(parent: Instance, text: string, size: number, color: Color3, props: { [string]: any }): (TextLabel, UIStroke)
 	local l = Cartoon.TitleText(parent, text, size, props)
@@ -182,16 +196,22 @@ local function slamTitle(caption: string, title: string, sub: string?, color: Co
 	if current then
 		current:Destroy()
 	end
+	if MOBILE and streakPop then
+		streakPop:Destroy()
+		streakPop = nil
+	end
+	local fit = popFit()
+	local y = if MOBILE then MID else 0.42
 	local holder = Instance.new("Frame")
 	holder.BackgroundTransparency = 1
 	holder.AnchorPoint = Vector2.new(0.5, 0.5)
-	holder.Position = UDim2.fromScale(0.5, 0.42)
+	holder.Position = UDim2.fromScale(0.5, y)
 	holder.Size = UDim2.fromOffset(900, 200)
 	holder.ZIndex = 5
 	holder.Parent = gui
 	current = holder
 	local scale = Instance.new("UIScale")
-	scale.Scale = 2.4
+	scale.Scale = 2.4 * fit
 	scale.Parent = holder
 
 	Cartoon.Burst(holder, color, 520, { Position = UDim2.fromScale(0.5, 0.52), ImageTransparency = 0.5, ZIndex = 5 })
@@ -225,13 +245,13 @@ local function slamTitle(caption: string, title: string, sub: string?, color: Co
 	end
 
 	-- slam in, then one throb of the outline (no per-frame loop)
-	TweenService:Create(scale, TweenInfo.new(0.32, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = 1 }):Play()
+	TweenService:Create(scale, TweenInfo.new(0.32, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = fit }):Play()
 	TweenService:Create(s, TweenInfo.new(0.35, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut, 1, true, 0.3), { Thickness = s.Thickness + 2 }):Play()
 	task.delay(hold, function()
 		if not holder.Parent then
 			return
 		end
-		fadeAway(holder, 0.35, UDim2.fromScale(0.5, 0.34))
+		fadeAway(holder, 0.35, UDim2.fromScale(0.5, y - 0.06))
 	end)
 end
 
@@ -304,7 +324,6 @@ local STREAKS = {
 	{ "ULTRA KILL!", Color3.fromRGB(230, 80, 255) },
 	{ "UNSTOPPABLE!", Color3.fromRGB(90, 220, 255) },
 }
-local streakPop: Frame? = nil
 
 local function onKillStreak(data)
 	local count = math.max(tonumber(data.Count) or 2, 2)
@@ -323,16 +342,22 @@ local function onKillStreak(data)
 	if streakPop then
 		streakPop:Destroy()
 	end
+	-- phones: a big title (rank up, ultimate) already in the middle wins; the sound still plays
+	if MOBILE and current and current.Parent then
+		return
+	end
+	local fit = popFit()
+	local y = if MOBILE then MID else 0.27
 	local holder = Instance.new("Frame")
 	holder.BackgroundTransparency = 1
 	holder.AnchorPoint = Vector2.new(0.5, 0.5)
-	holder.Position = UDim2.fromScale(0.5, 0.27)
+	holder.Position = UDim2.fromScale(0.5, y)
 	holder.Size = UDim2.fromOffset(560, 96)
 	holder.ZIndex = 9
 	holder.Parent = gui
 	streakPop = holder
 	local scale = Instance.new("UIScale")
-	scale.Scale = 2.2
+	scale.Scale = 2.2 * fit
 	scale.Parent = holder
 
 	local tilt = math.random(-4, 4)
@@ -362,7 +387,7 @@ local function onKillStreak(data)
 		ZIndex = 11,
 	})
 
-	TweenService:Create(scale, TweenInfo.new(0.28, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = 1 }):Play()
+	TweenService:Create(scale, TweenInfo.new(0.28, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = fit }):Play()
 	fovPunch(4 + math.min(count, 6))
 	shake(0.15 + math.min(count, 6) * 0.04)
 	if count >= 3 then
@@ -372,7 +397,7 @@ local function onKillStreak(data)
 		if streakPop ~= holder then
 			return
 		end
-		fadeAway(holder, 0.3, UDim2.fromScale(0.5, 0.22))
+		fadeAway(holder, 0.3, UDim2.fromScale(0.5, y - 0.05))
 	end)
 end
 
@@ -420,7 +445,7 @@ local function onCharge()
 		local sc = Instance.new("UIScale")
 		sc.Scale = 0.3
 		sc.Parent = pop
-		TweenService:Create(sc, TweenInfo.new(0.4, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = 1 }):Play()
+		TweenService:Create(sc, TweenInfo.new(0.4, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = if MOBILE then 0.7 else 1 }):Play()
 		task.delay(1.8, function()
 			for _, d in pop:GetDescendants() do
 				if d:IsA("TextLabel") then

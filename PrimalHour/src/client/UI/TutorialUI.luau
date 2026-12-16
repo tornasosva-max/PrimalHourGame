@@ -1351,9 +1351,13 @@ local function update()
 		local hud = player.PlayerGui:FindFirstChild("PH_HUD")
 		local hudRoot = hud and hud:FindFirstChild("Root")
 		local compass = hudRoot and hudRoot:FindFirstChild("Compass")
-		if compass and compass:IsA("GuiObject") and compass.Visible and compass.AbsoluteSize.Y > 0 then
+		-- v150: phones hide the compass, so the card sits right under the day dial
+		local phase = player.PlayerGui:FindFirstChild("PH_Phase")
+		local dial = phase and phase:FindFirstChild("PhaseDial")
+		local above = if compass and compass:IsA("GuiObject") and compass.Visible then compass else dial
+		if above and above:IsA("GuiObject") and above.AbsoluteSize.Y > 0 then
 			local inset = game:GetService("GuiService"):GetGuiInset().Y
-			tracker.Position = UDim2.new(0.5, 0, 0, math.floor(compass.AbsolutePosition.Y + compass.AbsoluteSize.Y + inset + 4))
+			tracker.Position = UDim2.new(0.5, 0, 0, math.floor(above.AbsolutePosition.Y + above.AbsoluteSize.Y + inset + 4))
 		end
 	else
 		-- PC: to the right of the MAP / SKILLS / GEAR button column so it never hides the top icon

@@ -2636,3 +2636,24 @@ DeviceSafeInsets gui (it was at a fixed x, under the chat button on real phones)
 **Tested (Studio, iPhone 17 Pro sim):** downed screen tinted edge to edge (also the KNOCKED OUT
 screen), own revive prompt disabled, ADMIN tab just right of the Roblox buttons, no overlaps between
 HUD / buttons (rect check), no script errors.
+## v150 - Phone screen decluttered (one thing at a time, smaller pop-ups)
+
+The owner's phone (same screen as the iPhone 17 Pro sim) showed everything piled on top of each
+other: CLASS RANK UP over the Journey card, the streak pop behind it, two toasts, kill feed lines in
+the middle, big pickup rows. Phones only:
+* **Compass hidden** (`HUD`). The top middle is now just the day dial and the Journey card right under
+  it (`TutorialUI` follows the dial when the compass is hidden). The Journey arrow round the
+  crosshair and the MAP show the way.
+* **No kill feed** (`HUD.FeedEntry` returns on phones): it repeated the "+75 Credits" pickup row.
+* **Big titles half size, one shared spot** (`UltimateUI`): CLASS RANK UP / ULTIMATE / DOUBLE KILL
+  scale to ~0.53 (vpY/760, 0.42-0.62) at 52% height (under the Journey card, over the quick bar).
+  A new one replaces the old; a streak doesn't show over a rank-up (its sound still plays).
+  ULTIMATE READY 0.7.
+* **Level-up card** (`LevelUI`) smaller (vpY/800, 0.4-0.6) and lower (56%).
+* **Toasts** (`NotifyUI`): newest ONE only, a bit smaller, 3 s, first sentence only
+  ("BACKPACK FULL! (Field Satchel)").
+* **Pickup rows** (`PickupFeedUI`): 2 rows, smaller (vpY/900, 0.42-0.62), no subtitle line.
+
+**Tested (Studio, iPhone 17 Pro sim):** rank-up + streak + pickups + bag-full + kill feed fired
+together: one toast, one small title in the middle, 2 small rows top right, no kill feed, Journey
+card right under the dial; no script errors.

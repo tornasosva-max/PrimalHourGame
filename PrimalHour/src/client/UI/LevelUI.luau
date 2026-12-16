@@ -82,7 +82,12 @@ end
 local function viewportFit(): number
 	local cam = workspace.CurrentCamera
 	local v = if cam then cam.ViewportSize else Vector2.new(1280, 720)
-	return math.clamp(math.min(v.X / 760, v.Y / 600), 0.42, 1)
+	local fit = math.clamp(math.min(v.X / 760, v.Y / 600), 0.42, 1)
+	-- v150 phones: a size smaller (the card filled the middle of the screen)
+	if require(Controllers.Device).IsMobile() then
+		fit = math.clamp(v.Y / 800, 0.4, 0.6)
+	end
+	return fit
 end
 
 -- Items ----------------------------------------------------------------------------------------------
@@ -202,7 +207,7 @@ type CardOpts = {
 }
 
 local function fadeOut(holder: Frame)
-	tween(holder, 0.4, { Position = UDim2.fromScale(0.5, 0.36) }, Enum.EasingStyle.Quad, Enum.EasingDirection.In)
+	tween(holder, 0.4, { Position = holder.Position - UDim2.fromScale(0, 0.06) }, Enum.EasingStyle.Quad, Enum.EasingDirection.In)
 	for _, d in holder:GetDescendants() do
 		if d:IsA("TextLabel") then
 			tween(d, 0.35, { TextTransparency = 1, TextStrokeTransparency = 1 })
@@ -223,7 +228,8 @@ local function showCard(o: CardOpts): number
 	holder.Name = "LevelCard"
 	holder.BackgroundTransparency = 1
 	holder.AnchorPoint = Vector2.new(0.5, 0.5)
-	holder.Position = UDim2.fromScale(0.5, 0.42)
+	-- (phones: lower, so it sits under the Journey card instead of over it)
+	holder.Position = UDim2.fromScale(0.5, if require(Controllers.Device).IsMobile() then 0.56 else 0.42)
 	holder.Size = UDim2.fromOffset(W, 200)
 	holder.ZIndex = 2
 	holder.Parent = gui

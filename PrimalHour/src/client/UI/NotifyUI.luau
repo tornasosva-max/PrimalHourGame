@@ -16,6 +16,7 @@ local NotifyUI = {}
 
 local gui: ScreenGui
 local toastStack: Frame
+local MOBILE = require(script.Parent.Parent.Controllers.Device).IsMobile()
 local chipLayer: Frame
 
 local function fx(name: string)
@@ -93,6 +94,14 @@ end
 function NotifyUI.Toast(text: string, kind: string?)
 	local Cartoon = require(script.Parent.Cartoon)
 	local look = KIND_LOOK[kind or "Info"] or KIND_LOOK.Info
+	if MOBILE then
+		-- v150 phones: first sentence only ("BACKPACK FULL! (Field Satchel)" - the how-to part made
+		-- a strip across the whole screen)
+		local cut = string.find(text, "%. ")
+		if cut and cut >= 8 then
+			text = string.sub(text, 1, cut - 1)
+		end
+	end
 	local frame = Cartoon.Card(toastStack, look[1], {
 		Name = "Toast",
 		Size = UDim2.fromOffset(0, 40),
@@ -119,7 +128,7 @@ function NotifyUI.Toast(text: string, kind: string?)
 	scale.Scale = 0.6
 	scale.Parent = frame
 	TweenService:Create(scale, TweenInfo.new(0.25, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = 1 }):Play()
-	task.delay(4, function()
+	task.delay(if MOBILE then 3 else 4, function()
 		fadeOut(frame, 0.4)
 		task.wait(0.45)
 		frame:Destroy()
@@ -223,7 +232,7 @@ function NotifyUI.Init()
 		task.spawn(function()
 			while gui.Parent do
 				local h = workspace.CurrentCamera.ViewportSize.Y - GuiService:GetGuiInset().Y
-				toastScale.Scale = math.clamp(h / 520, 0.55, 0.85)
+				toastScale.Scale = math.clamp(h / 600, 0.5, 0.75) -- (v150: a bit smaller)
 				toastStack.Position = UDim2.new(0.5, 0, 0, math.floor(topLane()))
 				task.wait(0.2)
 			end
@@ -235,7 +244,7 @@ function NotifyUI.Init()
 					table.insert(toasts, c)
 				end
 			end
-			for i = 1, #toasts - 2 do -- (oldest first: children keep their add order)
+			for i = 1, #toasts - 1 do -- (oldest first: children keep their add order; v150: newest ONE only)
 				toasts[i]:Destroy()
 			end
 		end)

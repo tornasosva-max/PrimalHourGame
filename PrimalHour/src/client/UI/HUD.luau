@@ -1485,6 +1485,11 @@ local function buildFeed()
 end
 
 function HUD.FeedEntry(text: string, color: Color3?)
+	-- v150 phones: no kill feed. It sat in the middle of the screen and only repeated what the
+	-- "+75 Credits" pickup toast already says.
+	if HUD.Mobile then
+		return
+	end
 	-- v141: chunky clay pills with ink-outlined text
 	local entry = UIKit.Panel({ Size = UDim2.fromOffset(0, 28), AutomaticSize = Enum.AutomaticSize.X, BackgroundTransparency = 0.15, Parent = feedFrame })
 	UIKit.Corner(entry, 14)
@@ -1612,6 +1617,9 @@ function HUD.Init()
 			COMPASS_W = 300
 			compass.strip.Size = UDim2.fromOffset(COMPASS_W, 30)
 			compass.strip.Position = UDim2.new(0.5, 0, 0, top / s)
+			-- v150: no compass on phones (the top middle was dial + compass + Journey card stacked;
+			-- the Journey arrow round the crosshair and the MAP already show the way)
+			compass.strip.Visible = false
 			wallet.frame.AnchorPoint = Vector2.new(1, 0)
 			wallet.frame.Position = UDim2.new(1, -8 / s, 0, (top - 2) / s)
 			walletLayout.HorizontalAlignment = Enum.HorizontalAlignment.Right
@@ -1628,6 +1636,7 @@ function HUD.Init()
 			vitals.frame.AnchorPoint = Vector2.new(0, 1)
 			vitals.frame.Position = UDim2.new(0, 18, 1, -18)
 			COMPASS_W = 460
+			compass.strip.Visible = true
 			compass.strip.Size = UDim2.fromOffset(COMPASS_W, 30)
 			compass.strip.Position = UDim2.new(0.5, 0, 0, 114)
 			wallet.frame.AnchorPoint = Vector2.new(0.5, 1)

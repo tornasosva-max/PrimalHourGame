@@ -232,6 +232,9 @@ function PickupFeedUI.Add(id: string, amount: number, subtitle: string?)
 		return
 	end
 	amount = math.floor(amount + 0.5)
+	if MAX_ROWS <= 2 then
+		subtitle = nil -- (phones: one line per row)
+	end
 	local row = rows[id]
 	if row and not row.Gone then
 		row.Amount += amount
@@ -289,9 +292,10 @@ function PickupFeedUI.Init()
 		local vpY = workspace.CurrentCamera.ViewportSize.Y
 		if mobile then
 			-- v111 phones: the right side at mid-height is the FIRE / AIM / SPRINT cluster, so the
-			-- feed lives top-right under the money strip instead: smaller, and only 3 rows
-			MAX_ROWS = 3
-			fit.Scale = math.clamp(vpY / 700, 0.5, 0.8)
+			-- feed lives top-right under the money strip instead: smaller, and only 3 rows.
+			-- v150: 2 rows, smaller again, and one line each (no "Crafting material" subtitle)
+			MAX_ROWS = 2
+			fit.Scale = math.clamp(vpY / 900, 0.42, 0.62)
 			list.Position = UDim2.new(1, -8, 0, 32)
 		else
 			MAX_ROWS = 6
