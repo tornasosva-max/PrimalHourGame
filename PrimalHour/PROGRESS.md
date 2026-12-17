@@ -2882,3 +2882,45 @@ no sync, no playtest, no place save. Test everything below as soon as Studio rec
 - **Journey**: new step "BECOME A DINO!" (Kind Dino) in the Jungle after "HUNT 3 JUNGLE DINOS", with a live 3-stage hint (get DNA / sequence / inject) and marker. Optional "PLAY AS A GUMMY DINO" in Candy Land. Inserting steps shifts players already past them in those chapters by one step. data.DinoTried added to the Template.
 - Welcome card's third box is now "BECOME A DINO!"; the controls card says photos give DNA.
 - Still to do from the big list: fishing / mining purpose, hand-built voxel caves + voxel ores / fish + ore icons, phone UI declutter (dino HUD, backpack card over buttons, ADMIN over STORE).
+### v158 PUBLISHED (2026-12-17)
+- The user said "Publish it". Published from Studio (File > Publish).
+### v159 — Random voxel caves, fishing & mining with a purpose, phone UI tidy-up (place version 407)
+- **Random voxel caves (build/CaveBuilder rewritten).** Caves are no longer carved Roblox terrain. Each cave is a
+  maze of studded voxel blocks (floor, stepped ceiling, three wall bands, ledges; greedy-meshed, ~7k blocks a cave,
+  ~13k for Magma) in World.CaveRock.<id>, coloured per theme. `CaveBuilder.Generate(cave, seed)` builds a NEW maze
+  from a seed: layout, chambers, ore veins, decor, dino spawns, deep lift spot and the map string (cave folder
+  attributes Map + Seed). The entrance sleeve / Pickaxe Stand live in an "Entrance" folder and are kept.
+  `CaveBuilder.Build(world)` only builds the outside if the stand is missing. ClearTerrain removes the old terrain caves.
+- **A new layout every server start:** MiningService.Init calls Generate for every cave with a random seed
+  (~50-80 s in the background; the saved layout is used until then). `MiningService.CavesReady` turns true after;
+  console prints "[MiningService] 6 caves rolled". Explored map tiles reset per layout (m.ExploredSeed); CaveMapUI
+  rebuilds when the Map attribute changes. GroundFilter / DinoService cave ground include World.CaveRock.
+- **Ore veins** are voxel crystal clusters. **Ore icons:** the MINE tag shows the ore's picture (ItemMedal), and every
+  vein within 60 studs gets a small ORE BUBBLE (billboard picture of its ore; hidden while broken or while aimed at).
+- **GEODES (Config.Mining GeodeChance / GeodeMax 25 / GeodePrizes / GeodeOre):** breaking a vein sometimes drops a geode
+  (rarer ore = more often; "GEODE!" bonus). Pickaxe Stand > SELL ORE has a GEODES row: CRACK! opens one with a shake +
+  pop reveal (Credits / Amber / ore you can mine / Fossil Shards / Amber JACKPOT / rare GeodeCarbine). Server
+  `Mining` remote "Crack" (needs the stand).
+- **Fish sizes + GOLDEN fish (Config.Fishing):** every fish rolls a Size (0.65-1.3, sometimes a TROPHY 1.4-1.9) and a
+  weight in kg (Kg x Size^3). TROPHY pays a bonus on the spot; ~1 in 40 is GOLDEN (gold model, pays Amber + extra,
+  server feed). FishModels.Build(id, { Size, Golden }) + Fishing.ModelScale (a minnow is small, a sturgeon huge).
+- **Catch card:** the real 3D fish spins in the medal at its size (gold if golden), with the size word + kg, and tags
+  GOLDEN / NEW IN YOUR FISH BOOK / NEW RECORD / TROPHY BONUS.
+- **FISH BOOK** (Fishing Hut tab, was FISH LOG): every new species pays (BookReward by rarity), your best kg per fish,
+  a crown for a golden one, and milestones at 5 / 10 / 15 kinds (Credits + Amber). Profile Fishing.Book[id] = { Kg, Gold }.
+- **DAILY ORDERS** (new Config.Orders, server/Services/OrderService, client/UI/OrdersKit): an ORDERS tab at the Fishing
+  Hut and the Pickaxe Stand. Three orders a day per board (EASY / MEDIUM / HARD: "bring 4 Mud Skippers"), the same on
+  server and client (from UserId + day + what you could reach that day). Pays Credits (1.6x the sell price) + Amber
+  (6 / 14 / 30) and +400 CR +20 Amber for all three. Remotes: Fishing / Mining "Orders" (make today's) and "Order" i
+  (hand in; at the hut / stand). Stored as Fishing.Orders / Mining.Orders = { Day, Ctx, Done = {"1".."3"}, Bonus }.
+  A harder order of the same ore always asks for more.
+- **Phone UI:** the dino card is now a small readable card at the top-left (name, level, HEALTH / STAMINA / HUNGER / XP,
+  TURN HUMAN inside it; the ability list / side chip are left out on phones, the round buttons already have them);
+  TURN HUMAN used to sit under the backpack pill and the ADMIN tab. While you're a dino the backpack pill (unless it
+  has cargo) and the Ranger tutorial tracker are hidden. The loading screen and the intro letterbox bars now reach the
+  real screen edges on notched phones (ScreenInsets None; intro words keep a margin). Checked on the iPhone 17 Pro
+  simulator: ADMIN no longer covers STORE and the backpack pill no longer covers buttons.
+- **Debug commands:** FishCatch ("Id" or { Id, Size, Golden }: lands a fish and shows its card) and GiveGeodes (n).
+- Dev tool: game.ServerStorage.PH_Patch (applies git-diff hunks to a script's Source with a hash + compile check).
+- Tested in play: all 6 caves roll on start, every lift + dino spawn stands on a floor block, ore orders pay with
+  the bonus, geodes crack, fish card + golden/trophy tags, dino card on a phone, TURN HUMAN works.

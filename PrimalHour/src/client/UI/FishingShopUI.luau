@@ -3,7 +3,9 @@
 --   SELL FISH  every fish in your bucket, its price, SELL / SELL ALL
 --   RODS       buy the Reed Rod, craft better rods from fishing materials, equip any rod you own,
 --              with each rod's luck and its chance of a rare / legendary / mythic gun
---   FISH LOG   every fish in the valley; the ones you haven't caught yet are dark shadows
+--   FISH BOOK  every fish in the valley; the ones you haven't caught yet are dark shadows. v159: your
+--              biggest of each (kg), a gold star for a GOLDEN one, and the next species bonus
+--   ORDERS     v159 daily orders (OrdersKit)
 -- Server side: FishingService (Fishing remote, Buy / Craft / Equip / Sell need you at the hut).
 
 local Players = game:GetService("Players")
@@ -23,6 +25,7 @@ local State = require(Controllers.State)
 local Cartoon = require(UI.Cartoon)
 local ShopKit = require(UI.ShopKit)
 local UIKit = require(UI.UIKit)
+local OrdersKit = require(UI.OrdersKit)
 local Theme = UIKit.Theme
 
 local player = Players.LocalPlayer
@@ -299,9 +302,21 @@ local function drawLog()
 			kinds += 1
 		end
 	end
-	local top = row(0, 46, Color3.fromRGB(50, 140, 95))
-	txt(top, `FISH LOG  {kinds} / {all}`, 18, { Position = UDim2.fromOffset(14, 0), Size = UDim2.new(0.5, 0, 1, 0), ZIndex = 3 })
-	small(top, `{f.Total or 0} catches in total`, 13, { AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -14, 0, 0), Size = UDim2.new(0.5, -14, 1, 0), ZIndex = 3, TextXAlignment = Enum.TextXAlignment.Right })
+	local top = row(0, 62, Color3.fromRGB(50, 140, 95))
+	txt(top, `FISH BOOK  {kinds} / {all}`, 18, { Position = UDim2.fromOffset(14, 4), Size = UDim2.new(0.5, 0, 0, 26), ZIndex = 3 })
+	small(top, `{f.Total or 0} catches in total`, 13, { AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -14, 0, 4), Size = UDim2.new(0.5, -14, 0, 26), ZIndex = 3, TextXAlignment = Enum.TextXAlignment.Right })
+	-- v159: every new kind pays; the next big bonus
+	local nextMs
+	for _, ms in Fishing.BookMilestones do
+		if kinds < ms.At then
+			nextMs = ms
+			break
+		end
+	end
+	small(top, if nextMs then `Every new kind pays a reward! Catch {nextMs.At - kinds} more kinds for +{nextMs.Credits} CR and +{nextMs.Amber} Amber.`
+		else "You caught every kind! Now go for GOLDEN ones and TROPHY sizes.", 13,
+		{ Position = UDim2.fromOffset(14, 32), Size = UDim2.new(1, -28, 0, 24), ZIndex = 3, TextColor3 = Color3.fromRGB(255, 235, 160) })
+	local book = f.Book or {}
 
 	local grid = Instance.new("Frame")
 	grid.BackgroundTransparency = 1
@@ -334,13 +349,24 @@ local function drawLog()
 			icon.ImageTransparency = 0.25
 		end
 		txt(tile, if known then def.Name else "???", 13, { TextXAlignment = Enum.TextXAlignment.Center, Position = UDim2.fromOffset(4, 84), Size = UDim2.new(1, -8, 0, 18), ZIndex = 3, TextColor3 = if known then Cartoon.Lighten(color, 0.4) else Color3.fromRGB(200, 200, 200) })
-		small(tile, if known then `{def.Rarity} · caught {n}` else `{def.Rarity} · {def.Zone}`, 11, { TextXAlignment = Enum.TextXAlignment.Center, Position = UDim2.fromOffset(4, 104), Size = UDim2.new(1, -8, 0, 28), ZIndex = 3 })
+		local page = book[id]
+		local best = if type(page) == "table" and (page.Kg or 0) > 0 then `best {Fishing.KgText(page.Kg)}` else `caught {n}`
+		local reward = Fishing.BookReward[def.Rarity]
+		small(tile, if known then `{def.Rarity} · {best}` else `{def.Rarity} · {def.Zone}` .. (if reward then ` · +{reward.Credits} CR` else ""), 11,
+			{ TextXAlignment = Enum.TextXAlignment.Center, Position = UDim2.fromOffset(4, 104), Size = UDim2.new(1, -8, 0, 28), ZIndex = 3 })
+		if type(page) == "table" and page.Gold then
+			Cartoon.Icon(tile, "Crown", 26, { Position = UDim2.fromOffset(6, 6), ZIndex = 5 }) -- (caught a GOLDEN one)
+		end
 	end
 end
 
 -- Panel -----------------------------------------------------------------------------------------------
 
-local DRAW = { FishSell = drawSell, FishRods = drawRods, FishLog = drawLog }
+local function drawOrders()
+	OrdersKit.Draw("Fish", "Fishing", { Row = row, Button = actionButton })
+end
+
+local DRAW = { FishSell = drawSell, FishRods = drawRods, FishLog = drawLog, FishOrders = drawOrders }
 
 local function redraw()
 	if not panel or not panel.Visible then
@@ -422,7 +448,7 @@ local function build()
 	medal.ZIndex = 6
 	medal:FindFirstChild("Icon").ZIndex = 7
 	Cartoon.TitleText(panel, "FISHING HUT", 32, { Position = UDim2.fromOffset(80, 8), Size = UDim2.new(1, -300, 0, 38), ZIndex = 3 })
-	Cartoon.BodyText(panel, "Sell your catch, get better rods, fill your fish log.", 14, { Position = UDim2.fromOffset(82, 42), Size = UDim2.new(1, -300, 0, 18), ZIndex = 3, TextWrapped = false, TextColor3 = Color3.fromRGB(215, 240, 250), TextStrokeColor3 = Cartoon.INK, TextStrokeTransparency = 0.5 })
+	Cartoon.BodyText(panel, "Sell your catch, do daily orders, fill your Fish Book.", 14, { Position = UDim2.fromOffset(82, 42), Size = UDim2.new(1, -300, 0, 18), ZIndex = 3, TextWrapped = false, TextColor3 = Color3.fromRGB(215, 240, 250), TextStrokeColor3 = Cartoon.INK, TextStrokeTransparency = 0.5 })
 
 	local coin = Instance.new("Frame")
 	coin.BackgroundTransparency = 1
@@ -450,11 +476,12 @@ local function build()
 	local _, sel = Cartoon.TabRow(panel, {
 		{ "FishSell", "SELL FISH", "Coin" },
 		{ "FishRods", "RODS", "Crafting" },
-		{ "FishLog", "FISH LOG", "Journal" },
+		{ "FishOrders", "ORDERS", "Amber" },
+		{ "FishLog", "FISH BOOK", "Journal" },
 	}, function(id)
 		tab = id
 		redraw()
-	end, { Position = UDim2.fromOffset(84, 64), Size = UDim2.new(1, -100, 0, 44), Width = 170, Height = 38 })
+	end, { Position = UDim2.fromOffset(84, 64), Size = UDim2.new(1, -100, 0, 44), Width = 158, Height = 38 })
 	selectTab = sel
 
 	body = Instance.new("ScrollingFrame")

@@ -55,7 +55,9 @@ function Overlay.new(playerGui: PlayerGui): Overlay
 	local gui = Instance.new("ScreenGui")
 	gui.Name = "PH_Intro"
 	gui.DisplayOrder = 1100
-	gui.IgnoreGuiInset = true	gui.ResetOnSpawn = false
+	gui.IgnoreGuiInset = true
+	gui.ScreenInsets = Enum.ScreenInsets.None -- (v159: the black bars reach the real screen edges on phones)
+	gui.ResetOnSpawn = false
 	gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
 	self.Gui = gui
 
@@ -76,6 +78,10 @@ function Overlay.new(playerGui: PlayerGui): Overlay
 	local phone = math.min(vp.X, vp.Y) < 500
 	local bar = if phone then 0.08 else 0.1
 	self.BarSize = bar
+	-- v159: the bars run to the real screen edges (ScreenInsets None), so on phones the words keep clear
+	-- of the notch / rounded corners
+	local edge = if phone then 0.09 else 0.05
+	self.Edge = edge
 	self.Top = frame(gui, { Name = "BarTop", Size = UDim2.fromScale(1, bar), ZIndex = 10 })
 	self.Bottom = frame(gui, { Name = "BarBottom", Size = UDim2.fromScale(1, bar), Position = UDim2.fromScale(0, 1 - bar), ZIndex = 10 })
 
@@ -84,7 +90,7 @@ function Overlay.new(playerGui: PlayerGui): Overlay
 		Name = "Caption",
 		BackgroundTransparency = 1,
 		Size = UDim2.fromScale(0.6, 0.1),
-		Position = UDim2.new(0.05, 0, 1 - bar - 0.13, 0),
+		Position = UDim2.new(edge, 0, 1 - bar - 0.13, 0),
 		ZIndex = 12,
 	})
 	self.Line1 = label(cap, { Name = "Line1", Size = UDim2.fromScale(1, 0.5), ZIndex = 12, Text = "" })
@@ -133,7 +139,7 @@ function Overlay.new(playerGui: PlayerGui): Overlay
 	skip.BackgroundTransparency = 0.35
 	skip.Size = UDim2.new(0, 190, 0.7, 0)
 	skip.AnchorPoint = Vector2.new(1, 0.5)
-	skip.Position = UDim2.new(1, -18, 0.5, 0)
+	skip.Position = UDim2.new(1, if phone then -72 else -18, 0.5, 0)
 	skip.ZIndex = 13
 	skip.Parent = self.Bottom
 	local corner = Instance.new("UICorner")
@@ -264,7 +270,7 @@ function Overlay.NameCard(self: Overlay, name: string, sub: string, hold: number
 		self.CardName.Text = name
 		self.CardSub.Text = sub
 		self.Card.Position = UDim2.new(-0.5, 0, 1 - bar - 0.17, 0)
-		tween(self.Card, 0.55, { Position = UDim2.new(0.05, 0, 1 - bar - 0.17, 0) }, Enum.EasingStyle.Quart)
+		tween(self.Card, 0.55, { Position = UDim2.new(self.Edge or 0.05, 0, 1 - bar - 0.17, 0) }, Enum.EasingStyle.Quart)
 		Kit.Play("Whoosh", { Vol = 0.35, Pitch = 1.4 })
 		task.wait(0.55 + hold)
 		if self.Card.Parent then

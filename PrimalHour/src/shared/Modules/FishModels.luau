@@ -7,6 +7,8 @@
 -- wedge snout, big square eyes, a shark-fin dorsal and a forked tail. Every fish has one thing of its
 -- own (gar spots, armour plates, eel wiggle, puffer spikes, glowing stripes...). About 15-20 parts.
 -- ItemModels.Build tags it for the black cartoon outline.
+-- v159: every species has its own size (Fishing.ModelScale: a minnow is tiny, a sturgeon huge), and a
+-- catch can be built at its rolled Size and GOLDEN: Build(id, { Size = 1.3, Golden = true }).
 
 local Fishing = require(script.Parent.Parent.Config.Fishing)
 
@@ -49,7 +51,32 @@ local function rx(d: number): CFrame
 	return CFrame.Angles(math.rad(d), 0, 0)
 end
 
-function FishModels.Build(id: string): Model
+local GOLD = Color3.fromRGB(255, 196, 46)
+
+local buildFish: (string) -> Model
+
+function FishModels.Build(id: string, opts: { Size: number?, Golden: boolean? }?): Model
+	local model = buildFish(id)
+	local scale = (Fishing.ModelScale[id] or 1) * (if opts and opts.Size then math.clamp(opts.Size, 0.5, 2) else 1)
+	if opts and opts.Golden then
+		for _, p in model:GetDescendants() do
+			if p:IsA("BasePart") and p.Transparency < 1 then
+				local c = p.Color
+				local dark = c.R + c.G + c.B < 0.4 -- (eyes and mouths stay dark)
+				if not dark then
+					p.Color = c:Lerp(GOLD, 0.75)
+					p.Reflectance = 0.25
+				end
+			end
+		end
+	end
+	if math.abs(scale - 1) > 0.01 then
+		model:ScaleTo(scale)
+	end
+	return model
+end
+
+buildFish = function(id: string): Model
 	local def = Fishing.Fish[id]
 	local model = Instance.new("Model")
 	model.Name = id

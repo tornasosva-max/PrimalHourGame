@@ -235,6 +235,20 @@ Mining.Ores = {
 }
 Mining.OreOrder = { "Ironstone", "Jade", "Sapphire", "Amethyst", "Sunstone", "Voidcrystal" }
 
+-- v159 GEODES: now and then a vein you break drops a GEODE (rarer ore = more often). Take it to a
+-- Pickaxe Stand and crack it open for a random prize (profile Mining.Geodes = how many you carry).
+Mining.GeodeChance = { Ironstone = 0.05, Jade = 0.06, Sapphire = 0.08, Amethyst = 0.1, Sunstone = 0.12, Voidcrystal = 0.16 }
+Mining.GeodeMax = 25 -- you can carry this many
+Mining.GeodePrizes = {
+	{ Kind = "Credits", Weight = 42, Min = 80, Max = 260 },
+	{ Kind = "Amber", Weight = 24, Min = 4, Max = 12 },
+	{ Kind = "Ore", Weight = 18 },
+	{ Kind = "FossilShards", Weight = 10, Min = 3, Max = 8 },
+	{ Kind = "Jackpot", Weight = 5, Min = 25, Max = 50 }, -- a big pile of Amber
+	{ Kind = "Weapon", Weight = 1, Id = "GeodeCarbine", Shards = 30 }, -- (Shards if you already have it)
+}
+Mining.GeodeOre = { { "IronOre", 4, 8 }, { "JadeShard", 3, 6 }, { "Sapphire", 2, 4 }, { "Amethyst", 1, 3 }, { "Sunstone", 1, 2 } }
+
 -- Which ores grow at a given maze depth (0 = the entrance, 1 = the deepest point): each cave's Bands.
 Mining.DepthBands = Mining.CaveById.MagmaDepths.Bands
 

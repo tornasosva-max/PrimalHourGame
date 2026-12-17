@@ -1654,6 +1654,11 @@ local MODAL_IGNORE = { Downed = true, AltHeld = true, AdminPanel = true, DebugPa
 local function update()
 	-- a menu / minigame owns the screen: tuck the tracker away so it never covers its buttons
 	local modal = State.TabletOpen or State.Downed or State.MouseFreeExcept(MODAL_IGNORE)
+	-- v159: the Ranger steps mean nothing while you're a dino: tuck it away until you turn back
+	local ch = player.Character
+	if ch and ch:GetAttribute("IsDino") == true then
+		modal = true
+	end
 	local daily = player.PlayerGui:FindFirstChild("PH_DailySupply")
 	if daily and daily:IsA("ScreenGui") and daily.Enabled then
 		modal = true -- (the Daily Supply window doesn't take the mouse, but it is a full-screen window)

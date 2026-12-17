@@ -189,7 +189,7 @@ local function caveHasOre(cave, oreId: string): boolean
 end
 
 -- rolls a fresh ore for a vein spot and builds it in place of `model`; returns the new vein
-local function rerollVein(model: Model): Model?
+local function rerollVein(model: Model, mustBeLucky: boolean?): Model?
 	local cb = builder()
 	local cave = Mining.CaveById[model:GetAttribute("Cave") or ""]
 	local base = model.PrimaryPart
@@ -203,7 +203,7 @@ local function rerollVein(model: Model): Model?
 	depth = math.clamp(depth + rng:NextNumber(-0.1, 0.15), 0, 1)
 	local oreId = cb.PickOre(cave.Bands, depth, rng)
 	local lucky = false
-	if rng:NextNumber() < LUCKY_CHANCE then
+	if mustBeLucky or rng:NextNumber() < LUCKY_CHANCE then
 		local i = table.find(Mining.OreOrder, oreId)
 		local up = i and Mining.OreOrder[i + 1]
 		if up and caveHasOre(cave, up) then
@@ -248,14 +248,18 @@ local function regrow(model: Model, wait: number)
 	end)
 end
 
--- at server start: every spot gets a fresh roll, and some start empty
+-- at server start (v159: right after the caves were rebuilt with a new maze and freshly rolled ore):
+-- a few veins come up LUCKY (one ore better), and some start empty
 local function shuffleCaves()
 	for i, m in CollectionService:GetTagged("OreNode") do
 		if i % 8 == 0 then
-			task.wait() -- (spread over many frames: hundreds of veins get rebuilt)
+			task.wait() -- (spread over many frames: hundreds of veins)
 		end
 		if m:IsA("Model") and m.Parent and not m:GetAttribute("BeingMined") then
-			local fresh = rerollVein(m) or m
+			local fresh = m
+			if rng:NextNumber() < LUCKY_CHANCE then
+				fresh = rerollVein(m, true) or m
+			end
 			if rng:NextNumber() < EMPTY_CHANCE then
 				setDepleted(fresh, true)
 				local ore = Mining.Ores[fresh:GetAttribute("OreId")]
@@ -388,6 +392,14 @@ local function finish(player: Player, data, s: Session)
 	end
 	m.Mined[s.Ore] = (m.Mined[s.Ore] or 0) + 1
 	m.Total += 1
+	-- v159: a GEODE now and then (crack it at a Pickaxe Stand)
+	m.Geodes = m.Geodes or 0
+	local geode = false
+	if m.Geodes < Mining.GeodeMax and rng:NextNumber() < (Mining.GeodeChance[s.Ore] or 0.05) then
+		m.Geodes += 1
+		geode = true
+		table.insert(bonus, "GEODE!")
+	end
 	DataService.Replicate(player, "Mining")
 	local gotWeapon = false
 	if found then
@@ -397,6 +409,7 @@ local function finish(player: Player, data, s: Session)
 		Token = s.Token, Ore = s.Ore, Material = mat, Amount = kept, Bonus = bonus,
 		Pouch = pouchCount(m), PouchCap = pouchCap(m, player),
 		Weapon = if gotWeapon then found else nil, Combo = s.BestCombo, Flawless = s.Perfects == s.Strikes,
+		Geode = geode,
 	})
 	-- v117: the "dig out" pose (PlayerPoseController): pick raised high over the broken vein
 	if player.Character then
@@ -603,6 +616,74 @@ local function pay(player: Player, data, cost: { [string]: number }, reason: str
 	end
 	DataService.Replicate(player, "Materials")
 	return true
+end
+
+-- v159 GEODES: crack one open at the stand for a random prize (Mining.GeodePrizes)
+actions.Crack = function(player: Player, data)
+	if not atStand(player) then
+		return result(false, "Crack geodes at a Pickaxe Stand.")
+	end
+	local m = miningData(data)
+	if (m.Geodes or 0) <= 0 then
+		return result(false, "No geodes! Break ore veins in the caves to find some.")
+	end
+	m.Geodes -= 1
+	local total = 0
+	for _, p in Mining.GeodePrizes do
+		total += p.Weight
+	end
+	local roll = rng:NextNumber() * total
+	local prize = Mining.GeodePrizes[1]
+	for _, p in Mining.GeodePrizes do
+		roll -= p.Weight
+		if roll <= 0 then
+			prize = p
+			break
+		end
+	end
+	local out = { Kind = prize.Kind }
+	if prize.Kind == "Credits" or prize.Kind == "Amber" or prize.Kind == "FossilShards" or prize.Kind == "Jackpot" then
+		local kind = if prize.Kind == "Jackpot" then "Amber" else prize.Kind
+		local n = rng:NextInteger(prize.Min, prize.Max)
+		out.Currency, out.Amount = kind, n
+		RewardService.Grant(player, { [kind] = n }, "Geode", { TimeOfDay = false, Exact = true, Silent = true })
+	elseif prize.Kind == "Ore" then
+		local best = 1
+		for _, oid in Mining.OreOrder do
+			local power = Mining.Ores[oid].Power
+			for id in m.Pickaxes do
+				local p = Mining.Pickaxes[id]
+				if p and p.Power and p.Power >= power then
+					best = math.max(best, table.find(Mining.OreOrder, oid) or 1)
+				end
+			end
+		end
+		local row = Mining.GeodeOre[rng:NextInteger(1, math.min(best + 1, #Mining.GeodeOre))]
+		local n = rng:NextInteger(row[2], row[3])
+		out.Item, out.Amount = row[1], n
+		require(Services.LootService).AddMaterials(player, { [row[1]] = n }, "Geode")
+	else
+		out.Item = prize.Id
+		out.New = grantWeapon(player, data, prize.Id, "FIND")
+	end
+	DataService.Replicate(player, "Mining")
+	return result(true, "", { Prize = out, Left = m.Geodes })
+end
+
+-- v159 DAILY ORDERS (Config.Orders, OrderService)
+actions.Orders = function(player: Player, data)
+	miningData(data)
+	local rec = require(Services.OrderService).Today(player, data, "Ore")
+	return result(true, "", { Day = rec.Day })
+end
+
+actions.Order = function(player: Player, data, index)
+	if not atStand(player) then
+		return result(false, "Hand in orders at a Pickaxe Stand.")
+	end
+	miningData(data)
+	data.Materials = data.Materials or {}
+	return require(Services.OrderService).Turn(player, data, "Ore", index)
 end
 
 actions.Buy = function(player: Player, data, pickId)
@@ -1100,7 +1181,8 @@ local function computeLift(cave): Vector3?
 	end
 	local params = RaycastParams.new()
 	params.FilterType = Enum.RaycastFilterType.Include
-	params.FilterDescendantsInstances = { workspace.Terrain, f :: Instance }
+	local rock = workspace:FindFirstChild("World") and workspace.World:FindFirstChild("CaveRock")
+	params.FilterDescendantsInstances = if rock then { rock } else { workspace.Terrain, f :: Instance }
 	local hit = workspace:Raycast(Vector3.new(best.X, cave.Floor + 20, best.Z), Vector3.new(0, -60, 0), params)
 	return Vector3.new(best.X, if hit then hit.Position.Y else cave.Floor, best.Z)
 end
@@ -1249,6 +1331,18 @@ end
 local function markExplored(player: Player, m, cave, pos: Vector3): boolean
 	local cells = cave.Cols * cave.Rows
 	local s = m.Explored[cave.Id]
+	-- v159: a new server = a new maze, so the map you drew of the old one is wiped
+	local f = caveFolder(cave.Id)
+	local seed = f and f:GetAttribute("Seed")
+	local reset = false
+	if seed then
+		m.ExploredSeed = if type(m.ExploredSeed) == "table" then m.ExploredSeed else {}
+		if m.ExploredSeed[cave.Id] ~= seed then
+			m.ExploredSeed[cave.Id] = seed
+			s = nil
+			reset = true
+		end
+	end
 	if type(s) ~= "string" or #s ~= cells then
 		s = string.rep("0", cells)
 	end
@@ -1274,7 +1368,7 @@ local function markExplored(player: Player, m, cave, pos: Vector3): boolean
 	elseif m.Explored[cave.Id] ~= s then
 		m.Explored[cave.Id] = s
 	end
-	return changed
+	return changed or reset
 end
 
 -- v116 Crystal Bloom: every so often one cave's ore blooms (faster regrowth + bonus ore) ---------------------
@@ -1591,9 +1685,24 @@ function MiningService.Init()
 	end)
 	task.spawn(guardianLoop)
 	task.spawn(lairEntryLoop)
-	task.spawn(shuffleCaves) -- v156 cave RNG
-	-- v116: deep lifts, the bloom timer, the Hall of Elders and trophy badges
-	task.defer(function()
+	-- v159 RANDOM CAVES: every server builds a brand-new maze in every cave (block walls, chambers, ore,
+	-- crystals, dino spawns, the Elder's lair), then the veins get their lucky / empty rolls, then the lifts
+	task.spawn(function()
+		local cb = builder()
+		if cb and cb.Generate then
+			local started = os.clock()
+			for _, cave in Mining.Caves do
+				local seed = rng:NextInteger(1, 999999)
+				local ok, err = pcall(cb.Generate, cave, seed)
+				if not ok then
+					warn("[MiningService] cave", cave.Id, "kept its old layout:", err)
+				end
+			end
+			print(string.format("[MiningService] %d caves rolled in %.1f s", #Mining.Caves, os.clock() - started))
+		end
+		MiningService.CavesReady = true
+		shuffleCaves() -- v156 cave RNG
+		-- v116: deep lifts, the bloom timer, the Hall of Elders and trophy badges
 		for _, cave in Mining.Caves do
 			local ok, spot = pcall(computeLift, cave)
 			if ok and spot then

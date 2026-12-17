@@ -16,6 +16,7 @@ local UserInputService = game:GetService("UserInputService")
 
 local Shared = ReplicatedStorage.Shared
 local Fishing = require(Shared.Config.Fishing)
+local FishModels = require(Shared.Modules.FishModels)
 local Icons = require(Shared.Config.Icons)
 local Loot = require(Shared.Config.Loot)
 local Net = require(Shared.Modules.Net)
@@ -278,31 +279,85 @@ local function catchCard(c)
 	card.BackgroundTransparency = 1
 	card.AnchorPoint = Vector2.new(0.5, 0.5)
 	card.Position = UDim2.fromScale(0.5, 0.33)
-	card.Size = UDim2.fromOffset(420, 150)
+	card.Size = UDim2.fromOffset(440, 170)
 	card.Parent = gui
 	local scale = Instance.new("UIScale")
 	scale.Scale = 0.2
 	scale.Parent = card
 	TweenService:Create(scale, TweenInfo.new(0.45, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = popScale() }):Play()
 	-- v141: a glossy card in the catch's rarity colour, sun rays behind the picture and a shine
-	local slab = Cartoon.Card(card, cardTone(color), { Name = "Slab", AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, 0, 0.5, 0), Size = UDim2.new(1, -60, 0, 120), SliceScale = 0.5 })
+	local slab = Cartoon.Card(card, cardTone(color), { Name = "Slab", AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, 0, 0.5, 0), Size = UDim2.new(1, -60, 0, 146), SliceScale = 0.5 })
 	Cartoon.Burst(card, color:Lerp(Color3.new(1, 1, 1), 0.5), 210, { Position = UDim2.new(0, 60, 0.5, 0), ImageTransparency = 0.45 })
 	Cartoon.Shine(slab, 2.4, 26)
-	local medal, icon = Cartoon.ItemMedal(card, 140, color, c.Id)
+	local medal, icon = Cartoon.ItemMedal(card, 140, if c.Golden then Color3.fromRGB(255, 200, 50) else color, c.Id)
 	medal.AnchorPoint = Vector2.new(0, 0.5)
 	medal.Position = UDim2.new(0, -10, 0.5, 0)
 	TweenService:Create(icon, TweenInfo.new(0.6, Enum.EasingStyle.Elastic, Enum.EasingDirection.Out), { Rotation = 0 }):Play()
 	icon.Rotation = -40
-	Cartoon.Text(card, "YOU CAUGHT", 16, { Position = UDim2.fromOffset(140, 26), Size = UDim2.new(1, -150, 0, 18), TextXAlignment = Enum.TextXAlignment.Left, TextColor3 = Color3.fromRGB(255, 240, 200), ZIndex = 3 })
+	-- v159: a fish shows up as itself: the real 3D fish turning in the medal, at the size it came up
+	if c.Kind == "Fish" and FishModels.Has(c.Id) then
+		icon.Visible = false
+		local vp = Instance.new("ViewportFrame")
+		vp.BackgroundTransparency = 1
+		vp.AnchorPoint = Vector2.new(0.5, 0.5)
+		vp.Position = UDim2.fromScale(0.5, 0.5)
+		vp.Size = UDim2.fromScale(1.15, 1.15)
+		vp.ZIndex = (icon.ZIndex or 3) + 1
+		vp.Ambient = Color3.fromRGB(170, 170, 170)
+		vp.LightColor = Color3.fromRGB(255, 255, 255)
+		vp.LightDirection = Vector3.new(-1, -1.4, -0.6)
+		vp.Parent = medal
+		local model = FishModels.Build(c.Id, { Size = c.Size, Golden = c.Golden })
+		model.Parent = vp
+		local cam = Instance.new("Camera")
+		cam.FieldOfView = 30
+		cam.Parent = vp
+		vp.CurrentCamera = cam
+		local cf, ext = model:GetBoundingBox()
+		-- (a fixed-ish frame, so a tiny minnow looks small and a trophy sturgeon fills the medal)
+		local reach = math.max(ext.Magnitude, 3.2) * 1.05
+		local centre = cf.Position
+		local spin = 0
+		local conn
+		conn = RunService.RenderStepped:Connect(function(dt)
+			if not vp.Parent then
+				conn:Disconnect()
+				return
+			end
+			spin += dt * 1.1
+			local dir = Vector3.new(math.cos(spin), 0.35, math.sin(spin)).Unit
+			cam.CFrame = CFrame.lookAt(centre + dir * reach * 1.9, centre)
+		end)
+	end
+	Cartoon.Text(card, "YOU CAUGHT", 16, { Position = UDim2.fromOffset(140, 20), Size = UDim2.new(1, -150, 0, 18), TextXAlignment = Enum.TextXAlignment.Left, TextColor3 = Color3.fromRGB(255, 240, 200), ZIndex = 3 })
 	local amount = if (c.Amount or 1) > 1 then ` x{c.Amount}` else ""
-	Cartoon.Text(card, string.upper(c.Name or c.Id) .. amount, 30, { FontFace = Cartoon.Title, Position = UDim2.fromOffset(140, 44), Size = UDim2.new(1, -150, 0, 36), TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 3 })
+	Cartoon.Text(card, string.upper(c.Name or c.Id) .. amount, 30, { FontFace = Cartoon.Title, Position = UDim2.fromOffset(140, 38), Size = UDim2.new(1, -150, 0, 36), TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 3 })
 	local sub
 	if c.Kind == "Fish" then
 		local def = Fishing.Fish[c.Id]
-		sub = if def.Rarity == "Junk" then `Junk... sells for {def.Price} CR` else `{string.upper(def.Rarity)}  ·  sells for {def.Price} CR`
-		local caught = (fishing().Caught or {})[c.Id] or 0
-		if caught <= 1 and def.Rarity ~= "Junk" then
-			sub = "NEW FISH!  ·  " .. sub
+		-- v159: its weight and size, GOLDEN / TROPHY / NEW / RECORD
+		local bits = {}
+		if c.Kg then
+			local word = Fishing.SizeWord(c.Size or 1)
+			table.insert(bits, (if word ~= "" then word .. " " else "") .. Fishing.KgText(c.Kg))
+		end
+		table.insert(bits, if def.Rarity == "Junk" then `junk, sells for {def.Price} CR` else `{string.upper(def.Rarity)} · sells for {def.Price} CR`)
+		sub = table.concat(bits, "  ·  ")
+		local tags = {}
+		if c.Golden then
+			table.insert(tags, "GOLDEN FISH! +AMBER")
+		end
+		if c.NewSpecies then
+			table.insert(tags, `NEW IN YOUR FISH BOOK! +{c.NewSpecies.Credits or 0} CR`)
+		elseif c.Record then
+			table.insert(tags, "NEW RECORD! Your biggest one yet")
+		end
+		if c.Trophy then
+			table.insert(tags, `TROPHY BONUS +{c.Trophy} CR`)
+		end
+		if #tags > 0 then
+			local tag = Cartoon.Text(card, table.concat(tags, "   "), 15, { FontFace = Cartoon.Title, Position = UDim2.fromOffset(140, 124), Size = UDim2.new(1, -156, 0, 22), TextXAlignment = Enum.TextXAlignment.Left, TextColor3 = Color3.fromRGB(255, 220, 90), ZIndex = 3 })
+			tag.TextScaled = true
 		end
 	elseif c.Kind == "Material" then
 		local m = Loot.Materials[c.Id]
@@ -312,7 +367,7 @@ local function catchCard(c)
 	else
 		sub = "Sunken treasure! Credits inside!"
 	end
-	Cartoon.Text(card, sub, 15, { Position = UDim2.fromOffset(140, 84), Size = UDim2.new(1, -150, 0, 34), TextWrapped = true, TextXAlignment = Enum.TextXAlignment.Left, TextYAlignment = Enum.TextYAlignment.Top, ZIndex = 3 })
+	Cartoon.Text(card, sub, 15, { Position = UDim2.fromOffset(140, 78), Size = UDim2.new(1, -150, 0, 34), TextWrapped = true, TextXAlignment = Enum.TextXAlignment.Left, TextYAlignment = Enum.TextYAlignment.Top, ZIndex = 3 })
 	uiBurst(gui, UDim2.fromScale(0.5, 0.33), { color, Color3.fromRGB(255, 255, 255), Color3.fromRGB(255, 230, 90) }, if c.Rarity == "Mythic" or c.Rarity == "Legendary" then 60 else 24, 260)
 	if c.Rarity == "Mythic" or c.Rarity == "Legendary" or c.Rarity == "Epic" or c.Kind == "Gun" then
 		sfx("RareDrop", 1, 1)
@@ -848,6 +903,8 @@ function FishingUI.Init()
 	Net.Get("FishingEvent").OnClientEvent:Connect(function(kind, data)
 		if kind == "Bite" and state == "Fishing" then
 			showBite(data)
+		elseif kind == "Preview" and type(data) == "table" then
+			catchCard(data) -- (debug FishCatch, v159)
 		elseif kind == "Escaped" then
 			if state == "Bite" then
 				clearBite()

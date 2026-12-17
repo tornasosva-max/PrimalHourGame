@@ -106,7 +106,8 @@ end
 -- v113 cave dinos: the floor just under a point inside the Deep Mines (the mountain is above them,
 -- so the usual sky-down ray would land on the summit).
 local function caveGround(x: number, z: number, fromY: number): number?
-	groundParams.FilterDescendantsInstances = { workspace.Terrain }
+	-- (v159: the cave floors are blocks in workspace.World.CaveRock; GroundFilter lists them)
+	groundParams.FilterDescendantsInstances = GroundFilter.List()
 	local hit = workspace:Raycast(Vector3.new(x, fromY + 8, z), Vector3.new(0, -40, 0), groundParams)
 	return if hit then hit.Position.Y else nil
 end
@@ -426,7 +427,7 @@ local function steer(d: Dino, dir: Vector3, len: number): Vector3?
 	local origin = Vector3.new(pos.X, math.max(ground + math.clamp(hip * 0.45, 1.6, 9), pos.Y - hip + 1.6), pos.Z)
 	local filter = worldFolders()
 	if cave then
-		table.insert(filter, workspace.Terrain) -- the maze walls are terrain
+		table.insert(filter, workspace.Terrain) -- (old terrain mazes; v159 block walls are in World.CaveRock)
 	end
 	obstacleParams.FilterDescendantsInstances = filter
 	local reach = radius + len + 1

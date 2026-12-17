@@ -38,6 +38,59 @@ Fishing.FishOrder = {
 	"EmberMinnow", "CinderEel", "MagmaPuffer", "ObsidianPike", "PhoenixKoi", "MeltedHelmet",
 }
 
+-- v159 SIZES, GOLDEN FISH and the FISH BOOK ---------------------------------------------------------
+-- Every fish comes up a different size: Size 0.6 (tiny) .. 1.9 (a TROPHY). Kg = the species' normal
+-- weight x Size^3 (twice as long = eight times as heavy). A TROPHY pays a bonus on the spot.
+-- About 1 in 40 fish (more with a lucky rod) is GOLDEN: it shines gold and pays Amber right away.
+-- The Fish Book (profile Fishing.Book[id] = { Kg, Gold }) pays for every new species and remembers
+-- your biggest one of each; every few species there's a big bonus.
+Fishing.Kg = {
+	PebbleMinnow = 0.3, MudSkipper = 0.9, SpottedGar = 5, Armorfish = 7, Coelacanth = 45, GlowgillEel = 12,
+	Dunkleosteus = 320, TitanSturgeon = 700, SoggyBoot = 1.2,
+	EmberMinnow = 0.4, CinderEel = 9, MagmaPuffer = 4, ObsidianPike = 140, PhoenixKoi = 95, MeltedHelmet = 2.5,
+}
+-- how big the 3D fish is compared to the others (FishModels), so a minnow looks tiny and a sturgeon huge
+Fishing.ModelScale = {
+	PebbleMinnow = 0.75, MudSkipper = 0.95, SpottedGar = 1.05, Armorfish = 1, Coelacanth = 1, GlowgillEel = 0.95,
+	Dunkleosteus = 1.05, TitanSturgeon = 1.15, EmberMinnow = 0.8, CinderEel = 0.95, MagmaPuffer = 0.9,
+	ObsidianPike = 1, PhoenixKoi = 1,
+}
+Fishing.Trophy = 1.4 -- Size this big or more = TROPHY
+Fishing.TrophyPay = 1.5 -- TROPHY bonus = Price x Size x this (Credits)
+Fishing.GoldenChance = 0.025 -- x sqrt(rod luck)
+Fishing.GoldenAmber = { Common = 6, Uncommon = 10, Rare = 18, Epic = 35, Legendary = 80 }
+Fishing.GoldenPay = 3 -- and Price x this in Credits
+Fishing.BookReward = {
+	Junk = { Credits = 25 }, Common = { Credits = 60 }, Uncommon = { Credits = 150, Amber = 4 },
+	Rare = { Credits = 400, Amber = 12 }, Epic = { Credits = 1200, Amber = 35 }, Legendary = { Credits = 4000, Amber = 100 },
+}
+Fishing.BookMilestones = {
+	{ At = 5, Credits = 1000, Amber = 25 },
+	{ At = 10, Credits = 3000, Amber = 60 },
+	{ At = 15, Credits = 10000, Amber = 150 },
+}
+
+-- A random size: mostly 0.65..1.3, now and then a TROPHY (1.4..1.9)
+function Fishing.RollSize(rng: Random, luck: number?): number
+	if rng:NextNumber() < 0.06 * math.sqrt(luck or 1) then
+		return 1.4 + rng:NextNumber() ^ 1.5 * 0.5
+	end
+	return 0.65 + rng:NextNumber() ^ 1.4 * 0.65
+end
+
+function Fishing.KgOf(id: string, size: number): number
+	local kg = (Fishing.Kg[id] or 1) * size ^ 3
+	return if kg >= 10 then math.floor(kg + 0.5) else math.floor(kg * 10 + 0.5) / 10
+end
+
+function Fishing.SizeWord(size: number): string
+	return if size >= Fishing.Trophy then "TROPHY" elseif size >= 1.15 then "BIG" elseif size < 0.8 then "TINY" else ""
+end
+
+function Fishing.KgText(kg: number): string
+	return if kg >= 10 then `{math.floor(kg + 0.5)} kg` else string.format("%.1f kg", kg)
+end
+
 -- What can come up on the line. Weights are % per catch with a Luck 1 rod.
 -- Luck multiplies the rare rows (Treasure, BossMaterial, guns) and boosts rare fish.
 Fishing.Catch = {

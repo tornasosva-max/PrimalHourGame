@@ -220,6 +220,20 @@ local commands: { [string]: (Player, any) -> () } = {
 			DataService.Replicate(player, "Fishing")
 		end
 	end,
+	FishCatch = function(player, args)
+		-- v159: land a fish now: args = "Coelacanth" or { Id, Size, Golden }
+		local a = if type(args) == "table" then args else { Id = args }
+		require(Services.FishingService).DebugCatch(player, a.Id, tonumber(a.Size), a.Golden == true)
+	end,
+	GiveGeodes = function(player, n)
+		-- v159: geodes to crack at a Pickaxe Stand
+		local data = DataService.GetData(player)
+		if data then
+			data.Mining = data.Mining or {}
+			data.Mining.Geodes = (data.Mining.Geodes or 0) + (tonumber(n) or 5)
+			DataService.Replicate(player, "Mining")
+		end
+	end,
 	GivePickaxe = function(player, pickId)
 		-- v113: own + equip a pickaxe (no id = the best one)
 		require(ServerScriptService.Server.Services.MiningService).GivePickaxe(player, if type(pickId) == "string" then pickId else "VoidPick")

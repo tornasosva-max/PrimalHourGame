@@ -364,6 +364,12 @@ function CargoUI.Init()
 	for _, attr in { "CargoAmber", "CargoFossils", "CargoShards", "PackAmber", "PackFossils" } do
 		player:GetAttributeChangedSignal(attr):Connect(refreshPill)
 	end	refreshPill()
+	-- v159: it's a Ranger thing: a dino doesn't see the backpack (unless there's still cargo in it)
+	game:GetService("RunService").Heartbeat:Connect(function()
+		local ch = player.Character
+		local k = cargo()
+		pill.Visible = not (ch and ch:GetAttribute("IsDino") == true) or k.Amber > 0 or k.Fossils > 0 or k.Shards > 0
+	end)
 
 	ProximityPromptService.PromptTriggered:Connect(function(prompt)
 		local node = prompt.Parent

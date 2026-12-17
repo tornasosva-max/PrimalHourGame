@@ -3,7 +3,8 @@
 --              ores each pick can break and its crystal-weapon luck
 --   FORGE      craft the crystal weapons (hard!), or hope for a lucky drop from a vein
 --   KITS       turn ore into fence posts, flashbangs, syringes, adrenaline and turrets
---   SELL ORE   sell mining materials for Credits
+--   SELL ORE   sell mining materials for Credits. v159: CRACK the geodes you found in the veins
+--   ORDERS     v159 daily orders (OrdersKit)
 -- Server side: MiningService (Mining remote: Buy / Craft / Equip / Forge / Kit / Sell need the stand).
 
 local Players = game:GetService("Players")
@@ -25,6 +26,7 @@ local State = require(Controllers.State)
 local Cartoon = require(UI.Cartoon)
 local ShopKit = require(UI.ShopKit)
 local UIKit = require(UI.UIKit)
+local OrdersKit = require(UI.OrdersKit)
 
 local player = Players.LocalPlayer
 
@@ -320,8 +322,72 @@ end
 
 -- SELL ---------------------------------------------------------------------------------------------------
 
+-- v159 GEODES: crack one and watch it pop open
+local function crackReveal(prize, left: number)
+	local card = Instance.new("Frame")
+	card.BackgroundTransparency = 1
+	card.AnchorPoint = Vector2.new(0.5, 0.5)
+	card.Position = UDim2.fromScale(0.5, 0.5)
+	card.Size = UDim2.fromOffset(360, 250)
+	card.ZIndex = 20
+	card.Parent = panel
+	Cartoon.Card(card, Color3.fromRGB(120, 70, 170), { Name = "Slab", Size = UDim2.fromScale(1, 1), SliceScale = 0.4, ZIndex = 20 })
+	local medal, icon = Cartoon.ItemMedal(card, 120, Color3.fromRGB(165, 70, 240), "Amethyst")
+	medal.AnchorPoint = Vector2.new(0.5, 0)
+	medal.Position = UDim2.new(0.5, 0, 0, 16)
+	medal.ZIndex = 21
+	icon.ZIndex = 22
+	local title = Cartoon.Text(card, "CRACKING...", 24, { FontFace = Cartoon.Title, Position = UDim2.fromOffset(10, 146), Size = UDim2.new(1, -20, 0, 32), ZIndex = 22, TextXAlignment = Enum.TextXAlignment.Center })
+	local sub = Cartoon.Text(card, "", 16, { Position = UDim2.fromOffset(10, 182), Size = UDim2.new(1, -20, 0, 50), ZIndex = 22, TextWrapped = true, TextXAlignment = Enum.TextXAlignment.Center })
+	-- shake, then pop
+	for k = 1, 8 do
+		medal.Rotation = if k % 2 == 0 then 8 else -8
+		task.wait(0.06)
+	end
+	medal.Rotation = 0
+	local text, item, color = "", nil, Color3.fromRGB(255, 220, 90)
+	if prize.Currency == "Credits" then
+		text, item = `+{prize.Amount} CREDITS`, "Coin"
+	elseif prize.Currency == "Amber" then
+		text, item = (if prize.Kind == "Jackpot" then "JACKPOT! " else "") .. `+{prize.Amount} AMBER`, "Amber"
+		color = Color3.fromRGB(255, 170, 40)
+	elseif prize.Currency == "FossilShards" then
+		text, item = `+{prize.Amount} FOSSIL SHARDS`, "Shard"
+	elseif prize.Item and Weapons.List[prize.Item] then
+		text, item = if prize.New then `{string.upper(Weapons.List[prize.Item].Name)}!` else "A CRYSTAL GUN! (you had it: Shards)", prize.Item
+		color = Color3.fromRGB(255, 120, 220)
+	elseif prize.Item then
+		local m = Loot.Materials[prize.Item]
+		text, item = `+{prize.Amount} {string.upper(m and m.Name or prize.Item)}`, prize.Item
+	end
+	icon:Destroy()
+	local pic = Cartoon.Icon(medal, item or "Sparkle", 84, { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), ZIndex = 22 })
+	pic.Size = UDim2.fromOffset(20, 20)
+	TweenService:Create(pic, TweenInfo.new(0.45, Enum.EasingStyle.Back), { Size = UDim2.fromOffset(84, 84) }):Play()
+	title.Text = text
+	title.TextColor3 = color
+	sub.Text = if left > 0 then `{left} geode{if left == 1 then "" else "s"} left` else "No geodes left. Break more veins!"
+	task.delay(2.2, function()
+		card:Destroy()
+	end)
+end
+
 local function drawSell()
 	local mats = ClientData.Get("Materials") or {}
+	-- v159: geodes first (the fun part)
+	local geodes = miningData().Geodes or 0
+	local g = row(-1, 70, Color3.fromRGB(120, 70, 170))
+	local gm = Cartoon.ItemMedal(g, 56, Color3.fromRGB(165, 70, 240), "Amethyst")
+	gm.Position = UDim2.fromOffset(8, 7)
+	txt(g, `GEODES  x{geodes}`, 18, { Position = UDim2.fromOffset(74, 8), Size = UDim2.new(1, -260, 0, 24), ZIndex = 3 })
+	small(g, if geodes > 0 then "Crack one open: Credits, Amber, ore... or a crystal gun!" else "Broken veins sometimes drop a geode. Rarer ore = more geodes.", 12,
+		{ Position = UDim2.fromOffset(74, 34), Size = UDim2.new(1, -260, 0, 30), ZIndex = 3 })
+	actionButton(g, "CRACK!", PURPLE, geodes > 0, function()
+		local res = call("Crack")
+		if res and res.Ok and res.Prize then
+			crackReveal(res.Prize, res.Left or 0)
+		end
+	end)
 	local info = row(0, 46, Color3.fromRGB(200, 150, 40))
 	small(info, "Sell ore you don't need. Keep enough for pickaxes, armour (Gear > Crafting) and the forge!", 13,
 		{ Position = UDim2.fromOffset(14, 0), Size = UDim2.new(1, -28, 1, 0), ZIndex = 3, TextXAlignment = Enum.TextXAlignment.Center })
@@ -436,7 +502,11 @@ end
 
 -- Panel --------------------------------------------------------------------------------------------------
 
-local DRAW = { MinePicks = drawPicks, MineForge = drawForge, MineKits = drawKits, MineSell = drawSell, MineGear = drawGear }
+local function drawOrders()
+	OrdersKit.Draw("Ore", "Mining", { Row = row, Button = actionButton })
+end
+
+local DRAW = { MinePicks = drawPicks, MineForge = drawForge, MineKits = drawKits, MineSell = drawSell, MineGear = drawGear, MineOrders = drawOrders }
 
 local function redraw()
 	if not panel or not panel.Visible then
@@ -515,7 +585,7 @@ local function build()
 	medal.ZIndex = 6
 	medal:FindFirstChild("Icon").ZIndex = 7
 	Cartoon.TitleText(panel, "PICKAXE STAND", 32, { Position = UDim2.fromOffset(80, 8), Size = UDim2.new(1, -300, 0, 38), ZIndex = 3 })
-	Cartoon.BodyText(panel, "Better picks, crystal weapons, ore kits and an ore buyer.", 14, { Position = UDim2.fromOffset(82, 42), Size = UDim2.new(1, -300, 0, 18), ZIndex = 3, TextWrapped = false, TextColor3 = Color3.fromRGB(235, 222, 252), TextStrokeColor3 = Cartoon.INK, TextStrokeTransparency = 0.5 })
+	Cartoon.BodyText(panel, "Better picks, crystal weapons, geodes and daily orders.", 14, { Position = UDim2.fromOffset(82, 42), Size = UDim2.new(1, -300, 0, 18), ZIndex = 3, TextWrapped = false, TextColor3 = Color3.fromRGB(235, 222, 252), TextStrokeColor3 = Cartoon.INK, TextStrokeTransparency = 0.5 })
 
 	local coin = Instance.new("Frame")
 	coin.BackgroundTransparency = 1
@@ -545,11 +615,12 @@ local function build()
 		{ "MineForge", "FORGE", "Weapons" },
 		{ "MineKits", "KITS", "Consumables" },
 		{ "MineSell", "SELL ORE", "Coin" },
+		{ "MineOrders", "ORDERS", "Amber" },
 		{ "MineGear", "GEAR", "Backpacks" },
 	}, function(id)
 		tab = id
 		redraw()
-	end, { Position = UDim2.fromOffset(84, 64), Size = UDim2.new(1, -100, 0, 44), Width = 128, Height = 38 })
+	end, { Position = UDim2.fromOffset(84, 64), Size = UDim2.new(1, -100, 0, 44), Width = 112, Height = 38 })
 	selectTab = sel
 
 	body = Instance.new("ScrollingFrame")

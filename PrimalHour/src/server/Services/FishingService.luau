@@ -122,18 +122,77 @@ local function grant(player: Player, data, catch)
 	local f = fishingData(data)
 	f.Total += 1
 	if catch.Kind == "Fish" then
+		local def = Fishing.Fish[catch.Id]
+		local wasCaught = (f.Caught[catch.Id] or 0) > 0
 		f.Fish[catch.Id] = (f.Fish[catch.Id] or 0) + 1
 		f.Caught[catch.Id] = (f.Caught[catch.Id] or 0) + 1
+		-- v159: its size, the Fish Book page, a TROPHY / GOLDEN bonus
+		local size = catch.Size or 1
+		local kg = Fishing.KgOf(catch.Id, size)
+		catch.Kg = kg
+		f.Book = if type(f.Book) == "table" then f.Book else {}
+		local page = f.Book[catch.Id]
+		if type(page) ~= "table" then
+			page = { Kg = 0 }
+			f.Book[catch.Id] = page
+		end
+		if page.Kg > 0 and kg > page.Kg then
+			catch.Record = true
+		end
+		page.Kg = math.max(page.Kg, kg)
+		local credits, amber = 0, 0
+		local why = {}
+		if not wasCaught then
+			local r = Fishing.BookReward[def.Rarity] or Fishing.BookReward.Common
+			credits += r.Credits or 0
+			amber += r.Amber or 0
+			catch.NewSpecies = { Credits = r.Credits, Amber = r.Amber }
+			table.insert(why, "new in your Fish Book")
+		end
+		if size >= Fishing.Trophy and def.Rarity ~= "Junk" then
+			local bonus = math.floor(def.Price * size * Fishing.TrophyPay + 0.5)
+			credits += bonus
+			catch.Trophy = bonus
+			table.insert(why, "TROPHY size")
+		end
+		if catch.Golden then
+			page.Gold = true
+			local a = Fishing.GoldenAmber[def.Rarity] or 6
+			amber += a
+			credits += def.Price * Fishing.GoldenPay
+			table.insert(why, "GOLDEN")
+			Net.Get("Feed"):FireAllClients({ Text = `{player.DisplayName} caught a GOLDEN {string.upper(def.Name)}!`, Color = Color3.fromRGB(255, 210, 80) })
+		end
 		DataService.Replicate(player, "Fishing")
-		local def = Fishing.Fish[catch.Id]
 		Net.Get("Notify"):FireClient(player, {
 			Kind = "Pickup",
 			Items = { { catch.Id, 1 } },
-			Sub = if def.Rarity == "Junk" then "Junk! Sells for a tiny bit" else "In your fish bag",
+			Sub = if def.Rarity == "Junk" then "Junk! Sells for a tiny bit" else `{Fishing.KgText(kg)} · in your fish bag`,
 			Text = `+1 {def.Name}`,
 		})
-		if def.Rarity == "Legendary" then
-			Net.Get("Feed"):FireAllClients({ Text = `{player.DisplayName} caught a {string.upper(def.Name)}!`, Color = Color3.fromRGB(255, 210, 80) })
+		if credits > 0 or amber > 0 then
+			RewardService.Grant(player, { Credits = credits, Amber = if amber > 0 then amber else nil }, "Fishing", { TimeOfDay = false, Exact = true, Text = string.upper(table.concat(why, " + ")) })
+		end
+		-- Fish Book milestones (every few species)
+		local kinds = 0
+		for _, n in f.Caught do
+			if n > 0 then
+				kinds += 1
+			end
+		end
+		f.BookMs = f.BookMs or 0
+		for i, ms in Fishing.BookMilestones do
+			if i > f.BookMs and kinds >= ms.At then
+				f.BookMs = i
+				task.delay(1.5, function()
+					if player.Parent then
+						RewardService.Grant(player, { Credits = ms.Credits, Amber = ms.Amber }, "Fishing", { TimeOfDay = false, Exact = true, Text = `FISH BOOK: {ms.At} KINDS CAUGHT!` })
+					end
+				end)
+			end
+		end
+		if def.Rarity == "Legendary" and not catch.Golden then
+			Net.Get("Feed"):FireAllClients({ Text = `{player.DisplayName} caught a {string.upper(def.Name)} ({Fishing.KgText(kg)})!`, Color = Color3.fromRGB(255, 210, 80) })
 		end
 	elseif catch.Kind == "Material" then
 		DataService.Replicate(player, "Fishing")
@@ -297,7 +356,11 @@ actions.Land = function(player: Player, data)
 		elseif catch.Kind == "Material" then (Loot.Materials[catch.Id] and Loot.Materials[catch.Id].Name or catch.Id)
 		elseif catch.Kind == "Gun" then Weapons.List[catch.Id].Name
 		else "Sunken Treasure"
-	return result(true, "Caught!", { Catch = { Kind = catch.Kind, Id = catch.Id, Amount = catch.Amount, Rarity = catch.Rarity, Name = name, Zone = s.Zone } })
+	return result(true, "Caught!", { Catch = {
+		Kind = catch.Kind, Id = catch.Id, Amount = catch.Amount, Rarity = catch.Rarity, Name = name, Zone = s.Zone,
+		-- v159
+		Size = catch.Size, Kg = catch.Kg, Golden = catch.Golden, Trophy = catch.Trophy, NewSpecies = catch.NewSpecies, Record = catch.Record,
+	} })
 end
 
 actions.Lose = function(player: Player)
@@ -467,6 +530,19 @@ actions.Flex = function(player: Player, data, id)
 	return result(true, `Showing off your {def.Name}!`)
 end
 
+-- v159 DAILY ORDERS (Config.Orders, OrderService) -------------------------------------------------------
+actions.Orders = function(player: Player, data)
+	local rec = require(Services.OrderService).Today(player, data, "Fish")
+	return result(true, "", { Day = rec.Day })
+end
+
+actions.Order = function(player: Player, data, index)
+	if not atHut(player) then
+		return result(false, HUT_MSG)
+	end
+	return require(Services.OrderService).Turn(player, data, "Fish", index)
+end
+
 -- Ticking ----------------------------------------------------------------------------------------------
 
 local function tick()
@@ -494,6 +570,11 @@ local function tick()
 		if s.Phase == "Waiting" and t >= s.BiteAt then
 			local rod = rodOf(player, s.Rod)
 			s.Catch = Fishing.Roll(s.Zone, rod and rod.Luck or 1, rng)
+			if s.Catch.Kind == "Fish" then -- v159: how big, and is it golden?
+				local luck = rod and rod.Luck or 1
+				s.Catch.Size = Fishing.RollSize(rng, luck)
+				s.Catch.Golden = s.Catch.Rarity ~= "Junk" and rng:NextNumber() < Fishing.GoldenChance * math.sqrt(luck)
+			end
 			s.Phase = "Bite"
 			s.BiteAt = t
 			setPhase(player, "Bite")
@@ -533,6 +614,23 @@ function FishingService.GiveRod(player: Player, rodId: string): boolean
 	f.Rod = rodId
 	DataService.Replicate(player, "Fishing")
 	return true
+end
+
+-- Admin / debug (v159): land a fish right away (no minigame), pay it out for real and show its catch card.
+function FishingService.DebugCatch(player: Player, id: string?, size: number?, golden: boolean?)
+	local data = DataService.GetData(player)
+	local fishId = if id and Fishing.Fish[id] then id else Fishing.FishOrder[rng:NextInteger(1, #Fishing.FishOrder)]
+	if not data then
+		return
+	end
+	fishingData(data)
+	local def = Fishing.Fish[fishId]
+	local catch = { Kind = "Fish", Id = fishId, Amount = 1, Rarity = def.Rarity, Size = size or Fishing.RollSize(rng, 1), Golden = golden == true, Zone = def.Zone }
+	grant(player, data, catch)
+	Net.Get("FishingEvent"):FireClient(player, "Preview", {
+		Kind = "Fish", Id = fishId, Amount = 1, Rarity = def.Rarity, Name = def.Name, Zone = def.Zone,
+		Size = catch.Size, Kg = catch.Kg, Golden = catch.Golden, Trophy = catch.Trophy, NewSpecies = catch.NewSpecies, Record = catch.Record,
+	})
 end
 
 return FishingService

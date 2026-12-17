@@ -53,7 +53,7 @@ local depthText: TextLabel
 
 type Built = {
 	Cave: any, Cell: number, Cols: number, Rows: number, Tiles: { [number]: { GuiObject } }, Ores: { [Model]: Frame },
-	Saved: string?, Lair: Vector2?, Exit: Vector2,
+	Saved: string?, Lair: Vector2?, Exit: Vector2, Src: string?,
 }
 local built: Built? = nil
 local explored: { [string]: { [number]: boolean } } = {}
@@ -140,7 +140,8 @@ local function build(cave): Built?
 	local cols, nrows = cave.Cols, #rows
 	local cell = CELL_PX
 	canvas.Size = UDim2.fromOffset(cols * cell, nrows * cell)
-	local b: Built = { Cave = cave, Cell = cell, Cols = cols, Rows = nrows, Tiles = {}, Ores = {}, Exit = Vector2.zero }
+	local b: Built = { Cave = cave, Cell = cell, Cols = cols, Rows = nrows, Tiles = {}, Ores = {}, Exit = Vector2.zero, Src = (folder :: Instance):GetAttribute("Map") }
+	explored[cave.Id] = nil -- (v159: a new maze every server; the server sends what you've seen of this one)
 	-- each piece is drawn twice: a wider glowing "wall" behind, the dark stone floor on top
 	local glow = cave.Crystal
 	local floorCol = Color3.fromRGB(54, 50, 56):Lerp(cave.Crystal, 0.1)
@@ -205,6 +206,13 @@ local function reveal(b: Built, fi: number, fj: number)
 	local saved = ((ClientData.Get("Mining") or {}).Explored or {})[b.Cave.Id]
 	if type(saved) == "string" and saved ~= b.Saved then
 		b.Saved = saved
+		-- (v159: the server wipes the saved map when the maze is new, so forget and hide what it forgot)
+		table.clear(mem)
+		for _, parts in b.Tiles do
+			for _, part in parts do
+				part.Visible = false
+			end
+		end
 		for idx = 1, #saved do
 			if string.byte(saved, idx) == 49 then
 				mem[idx] = true
@@ -311,7 +319,9 @@ local function update()
 		holder.Visible = false
 		return
 	end
-	if not built or built.Cave ~= cave then
+	local mines = workspace:FindFirstChild("World") and workspace.World:FindFirstChild("Mines")
+	local src = mines and mines:FindFirstChild(cave.Id) and mines[cave.Id]:GetAttribute("Map")
+	if not built or built.Cave ~= cave or built.Src ~= src then
 		built = build(cave)
 	end
 	local b = built

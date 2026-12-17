@@ -11,6 +11,12 @@ function GroundFilter.List(): { Instance }
 	if land then
 		table.insert(list, land)
 	end
+	-- v159: the cave mazes are blocks too (Build.CaveBuilder: World.CaveRock)
+	local world = workspace:FindFirstChild("World")
+	local rock = world and world:FindFirstChild("CaveRock")
+	if rock then
+		table.insert(list, rock)
+	end
 	return list
 end
 
@@ -23,7 +29,12 @@ function GroundFilter.IsGround(inst: Instance?): boolean
 		return true
 	end
 	local land = workspace:FindFirstChild("Landscape")
-	return land ~= nil and inst:IsDescendantOf(land)
+	if land ~= nil and inst:IsDescendantOf(land) then
+		return true
+	end
+	local world = workspace:FindFirstChild("World")
+	local rock = world and world:FindFirstChild("CaveRock")
+	return rock ~= nil and inst:IsDescendantOf(rock)
 end
 
 return GroundFilter

@@ -90,6 +90,7 @@ end
 local gui = Instance.new("ScreenGui")
 gui.Name = "PH_Loading"
 gui.IgnoreGuiInset = true
+gui.ScreenInsets = Enum.ScreenInsets.None -- (v159: bars + shading reach the real screen edges on phones; the content is centred)
 gui.ResetOnSpawn = false
 gui.DisplayOrder = 1000
 gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling

@@ -803,13 +803,75 @@ function MiningUI.Init()
 	hl.Parent = workspace.CurrentCamera
 	local tag = Instance.new("BillboardGui")
 	tag.Name = "PH_MineTag"
-	tag.Size = UDim2.fromOffset(150, 34)
-	tag.StudsOffsetWorldSpace = Vector3.new(0, 4.2, 0)
+	tag.Size = UDim2.fromOffset(230, 46)
+	tag.StudsOffsetWorldSpace = Vector3.new(0, 4.6, 0)
 	tag.AlwaysOnTop = true
 	tag.Enabled = false
 	tag.Parent = player:WaitForChild("PlayerGui")
-	local tagText = Cartoon.Text(tag, "", 16, { TextXAlignment = Enum.TextXAlignment.Center, Size = UDim2.fromScale(1, 1) })
+	-- v159: the ore's picture next to its name
+	local tagMedal: ImageLabel? = nil
+	local tagText = Cartoon.Text(tag, "", 16, { TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromOffset(50, 0), Size = UDim2.new(1, -50, 1, 0) })
+
+	-- v159 ORE BUBBLES: every vein near you shows a little picture of its ore, so you can tell them apart
+	-- from across the tunnel (hidden while it's broken)
 	local shownFor: Model? = nil
+	local bubbles: { [Model]: BillboardGui } = {}
+	local function bubbleFor(m: Model): BillboardGui?
+		local ore = Mining.Ores[m:GetAttribute("OreId") or ""]
+		if not ore or not m.PrimaryPart then
+			return nil
+		end
+		local b = bubbles[m]
+		if b and b:GetAttribute("Ore") ~= m:GetAttribute("OreId") then
+			b:Destroy()
+			b = nil
+		end
+		if not b then
+			b = Instance.new("BillboardGui")
+			b.Name = "PH_OreBubble"
+			b.Size = UDim2.fromOffset(40, 40)
+			b.StudsOffsetWorldSpace = Vector3.new(0, 7.5, 0)
+			b.MaxDistance = 70
+			b.LightInfluence = 0
+			b:SetAttribute("Ore", m:GetAttribute("OreId"))
+			local medal = Cartoon.ItemMedal(b, 40, ore.Glow, ore.Drop[1])
+			medal.Position = UDim2.fromOffset(0, 0)
+			b.Adornee = m.PrimaryPart
+			b.Parent = player:WaitForChild("PlayerGui")
+			bubbles[m] = b
+		end
+		return b
+	end
+	local bubbleAcc = 0
+	RunService.Heartbeat:Connect(function(dt)
+		bubbleAcc += dt
+		if bubbleAcc < 0.5 then
+			return
+		end
+		bubbleAcc = 0
+		local c = player.Character
+		local root = c and c:FindFirstChild("HumanoidRootPart") :: BasePart?
+		local near: { [Model]: boolean } = {}
+		if root then
+			for _, m in CollectionService:GetTagged("OreNode") do
+				if m:IsA("Model") and m.PrimaryPart and m.Parent and not m:GetAttribute("Depleted") then
+					if (m.PrimaryPart.Position - root.Position).Magnitude < 60 then
+						local b = bubbleFor(m)
+						if b then
+							near[m] = true
+							b.Enabled = m ~= shownFor -- (the big MINE tag takes over on the one you aim at)
+						end
+					end
+				end
+			end
+		end
+		for m, b in bubbles do
+			if not near[m] then
+				b:Destroy()
+				bubbles[m] = nil
+			end
+		end
+	end)
 	local acc = 0
 	RunService.Heartbeat:Connect(function(dt)
 		acc += dt
@@ -830,6 +892,15 @@ function MiningUI.Init()
 				hl.FillColor = glow
 				tag.Adornee = target.PrimaryPart
 				tagText.Text = (if Device.IsMobile() then "TAP: MINE " else "CLICK: MINE ") .. string.upper(ore and ore.Name or "ORE")
+				if tagMedal then
+					tagMedal:Destroy()
+					tagMedal = nil
+				end
+				if ore then
+					local medal = Cartoon.ItemMedal(tag, 44, glow, ore.Drop[1])
+					medal.Position = UDim2.fromOffset(0, 1)
+					tagMedal = medal
+				end
 				tagText.TextColor3 = glow:Lerp(Color3.new(1, 1, 1), 0.45)
 			end
 			hl.Enabled = target ~= nil

@@ -308,8 +308,10 @@ end
 local MAGENTA = Color3.fromRGB(220, 50, 200)
 
 local function bar(parent: Instance, y: number, label: string, color: Color3): (Frame, TextLabel)
-	UIKit.Label({ Text = label, TextSize = 10, TextColor3 = Theme.TextDim, Position = UDim2.fromOffset(12, y - 2), Size = UDim2.fromOffset(62, 12), Parent = parent })
+	local name = UIKit.Label({ Text = label, TextSize = 10, TextColor3 = Theme.TextDim, Position = UDim2.fromOffset(12, y - 2), Size = UDim2.fromOffset(62, 12), Parent = parent })
 	local track = Instance.new("Frame")
+	hud.bars = hud.bars or {}
+	table.insert(hud.bars, { Name = name, Track = track, Y = y })
 	track.BackgroundColor3 = Theme.PanelLight
 	track.BorderSizePixel = 0
 	track.Position = UDim2.fromOffset(76, y)
@@ -338,21 +340,51 @@ local function buildHud()
 	local scale = Instance.new("UIScale")
 	scale.Parent = panel
 	local Device = require(Controllers.Device)
+	-- v159 phones: a small, readable card at the top-left: name + level, the four bars and TURN HUMAN.
+	-- (The abilities, side and EVOLVE already have their own round buttons on the right, so the card
+	-- doesn't list them again; the old full panel shrunk to half size and the text was unreadable.)
 	local function rescale()
 		local vp = workspace.CurrentCamera.ViewportSize
-		if Device.IsMobile() then
-			-- phones: top-left, out of the way of the thumb buttons (bottom-right) and the stick
+		local mobile = Device.IsMobile()
+		hud.compact = mobile
+		if mobile then
 			panel.AnchorPoint = Vector2.new(0, 0)
 			panel.Position = UDim2.fromOffset(8, 4)
-			scale.Scale = math.clamp(vp.Y / 700, 0.5, 0.9)
+			panel.Size = UDim2.fromOffset(230, 132)
+			scale.Scale = math.clamp(vp.Y / 430, 0.7, 1)
 		else
 			panel.AnchorPoint = Vector2.new(1, 1)
 			panel.Position = UDim2.new(1, -18, 1, -18)
+			panel.Size = UDim2.fromOffset(330, 262)
 			scale.Scale = math.clamp(math.min(vp.X / 1280, vp.Y / 800), 0.65, 1.1)
+		end
+		if hud.human then
+			hud.chip.Visible = not mobile
+			hud.footer.Visible = not mobile
+			for i = 0, 3 do
+				hud.rows[i].Frame.Visible = not mobile
+			end
+			for k, b in hud.bars or {} do
+				local y = if mobile then 32 + (k - 1) * 16 else b.Y
+				b.Name.Position = UDim2.fromOffset(12, y - 2)
+				b.Track.Position = UDim2.fromOffset(76, y)
+			end
+			-- TURN HUMAN: inside the card on phones (under it, the backpack pill / ADMIN tab covered it)
+			local h = hud.human :: TextButton
+			if mobile then
+				h.AnchorPoint = Vector2.new(0, 1)
+				h.Position = UDim2.new(0, 12, 1, -8)
+				h.Size = UDim2.new(1, -24, 0, 26)
+			else
+				h.AnchorPoint = Vector2.new(1, 1)
+				h.Position = UDim2.new(1, 0, 0, -6)
+				h.Size = UDim2.fromOffset(150, 28)
+			end
 		end
 	end
 	rescale()
 	workspace.CurrentCamera:GetPropertyChangedSignal("ViewportSize"):Connect(rescale)
+	hud.rescale = rescale
 	hud.title = UIKit.Label({ Text = "", FontFace = Theme.Display, TextSize = 16, TextColor3 = MAGENTA, Position = UDim2.fromOffset(12, 8), Size = UDim2.new(1, -90, 0, 20), TextTruncate = Enum.TextTruncate.AtEnd, Parent = panel })
 	hud.level = UIKit.Label({ Text = "", FontFace = Theme.Mono, TextSize = 13, TextColor3 = Theme.Text, TextXAlignment = Enum.TextXAlignment.Right, AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -12, 0, 10), Size = UDim2.fromOffset(80, 18), Parent = panel })
 	-- side chip
@@ -415,6 +447,7 @@ local function buildHud()
 	-- hit feedback under the crosshair
 	hud.pop = UIKit.Label({ Text = "", FontFace = Theme.Display, TextSize = 22, TextXAlignment = Enum.TextXAlignment.Center, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.58), Size = UDim2.fromOffset(420, 30), TextStrokeTransparency = 0.3, TextTransparency = 1, TextStrokeColor3 = Color3.new(0, 0, 0), Parent = gui })
 	hud.gui = gui
+	rescale() -- (again, now that every part exists)
 end
 
 local function abilityCooldown(sp: string, slot: number): number
@@ -441,9 +474,9 @@ local function updateHud()
 	hud.chip.BackgroundColor3 = sideCfg.Color:Lerp(Color3.new(0, 0, 0), 0.55)
 	local mobile = require(Controllers.Device).IsMobile()
 	hud.human.Text = if mobile then "TURN HUMAN" else "TURN HUMAN  [H]"
-	-- phones: the panel sits at the top-left, so the button goes underneath it
-	hud.human.AnchorPoint = if mobile then Vector2.new(0, 0) else Vector2.new(1, 1)
-	hud.human.Position = if mobile then UDim2.new(0, 0, 1, 6) else UDim2.new(1, 0, 0, -6)
+	if mobile ~= hud.compact then
+		hud.rescale()
+	end
 	local sideKey = if mobile then "SIDE button:" else "[G]"
 	hud.chipText.Text = if side == "Good" then `GUARDIAN · protects Rangers   {sideKey} go Rogue` else `ROGUE · hunts Rangers   {sideKey} go Guardian`
 	hud.chipText.TextColor3 = sideCfg.Color:Lerp(Color3.new(1, 1, 1), 0.5)
@@ -474,6 +507,9 @@ local function updateHud()
 		row.Cd.Size = UDim2.fromScale(if left > 0 then math.clamp(left / abilityCooldown(sp, i), 0, 1) else 0, 1)
 	end
 	local pts = player:GetAttribute("DinoPoints") or 0
+	if mobile and pts > 0 then
+		hud.level.Text ..= `  +{pts}!` -- (stat points to spend: tap EVOLVE)
+	end
 	local evo = if mobile then "TAP EVOLVE" else "[P] EVOLVE"
 	hud.footer.Text = if pts > 0 then `{evo} · {pts} STAT POINT{if pts == 1 then "" else "S"}!` else (if mobile then "TAP EVOLVE TO SPEND POINTS" else "[P] EVOLVE · SHIFT SPRINT")
 	hud.footer.TextColor3 = if pts > 0 then Theme.Accent else Theme.TextDim
