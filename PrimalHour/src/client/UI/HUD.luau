@@ -1201,7 +1201,8 @@ local LAUNCH = {
 	{ App = "Inventory", Label = "ITEMS", Key = "I", Icon = "DamageReduction" },
 	{ App = "Quests", Label = "QUESTS", Key = "T", Icon = "CaptureCredits", Dot = "StreakClaimable" },
 	{ App = "Nursery", Label = "PETS", Key = "T", Icon = "PetDamage", Dot = "NurseryDot" },
-	{ App = "Crate", Label = "CRATE", Key = "T", Icon = "AmberYield", Crate = true },
+	-- (v154: FREE REWARDS: the playtime gifts + the 4-hour crate in one window)
+	{ App = "Crate", Label = "GIFTS", Key = "T", Icon = "AmberYield", Crate = true, UiIcon = "Gift" },
 }
 
 -- Opens the Robux store, optionally scrolled to a part of it ("Credits", "Amber", "Free"...).
@@ -1312,7 +1313,7 @@ local function buildLaunch()
 			Parent = frame,
 			Name = entry.App,
 			Text = entry.Label,
-			Icon = if Icons.HasUI(entry.App) then entry.App else nil,
+			Icon = entry.UiIcon or (if Icons.HasUI(entry.App) then entry.App else nil),
 			Color = Cartoon.Colors[entry.App],
 			LayoutOrder = i,
 			Size = UDim2.fromOffset(62, 62),
@@ -1373,8 +1374,8 @@ local function buildLaunch()
 			task.spawn(function()
 				local t = 0
 				while tile.Parent do
-					local at = player:GetAttribute("CrateReadyAt")
-					local left = if type(at) == "number" then at - workspace:GetServerTimeNow() else math.huge
+					-- (v154: the next free thing: a playtime gift or the crate)
+					local left = require(script.Parent.RetentionUI).NextLeft()
 					local ready = left <= 0
 					wantDot("Crate", ready)
 					if text then

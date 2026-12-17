@@ -72,7 +72,6 @@ local ORDER = {
 	UI.Tablet,
 	UI.DailyRewardsUI,
 	UI.RetentionUI,
-	UI.PlayGiftUI,
 	UI.Lang,
 	UI.ControlsUI,
 	UI.MobileControls,

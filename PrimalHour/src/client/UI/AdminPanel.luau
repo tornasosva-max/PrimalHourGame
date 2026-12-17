@@ -619,10 +619,8 @@ function AdminPanel.Init()
 	edge.Parent = gui
 	UIKit.Corner(edge, 6)
 	if require(script.Parent.Parent.Controllers.Device).IsMobile() then
-		-- phones: the right edge belongs to the action buttons; sit in the top strip instead.
-		-- v149: right after Roblox's own buttons (GuiService.TopbarInset = the free part of the top
-		-- bar; a fixed x sat under the chat button on real phones). Its own gui laid out like the
-		-- camera's viewport (DeviceSafeInsets + IgnoreGuiInset), the space TopbarInset is given in.
+		-- phones: the right edge belongs to the action buttons, so the tab gets its own gui
+		-- (DeviceSafeInsets + IgnoreGuiInset, clear of notches) on the left edge.
 		local tabGui = Instance.new("ScreenGui")
 		tabGui.Name = "PH_AdminTab"
 		tabGui.ResetOnSpawn = false
@@ -633,17 +631,9 @@ function AdminPanel.Init()
 		edge.Parent = tabGui
 		edge.AnchorPoint = Vector2.new(0, 0.5)
 		edge.Size = UDim2.fromOffset(56, 28)
-		local GuiService = game:GetService("GuiService")
-		local function place()
-			local ti = GuiService.TopbarInset
-			if ti.Width > 0 then
-				edge.Position = UDim2.fromOffset(ti.Min.X + 4, ti.Min.Y + ti.Height / 2)
-			else
-				edge.Position = UDim2.fromOffset(140, 22)
-			end
-		end
-		place()
-		GuiService:GetPropertyChangedSignal("TopbarInset"):Connect(place)
+		-- v154: the top strip next to the day dial now has the GIFTS button, so the tab moves to the
+		-- left edge, under the backpack card (above where the thumbstick sits)
+		edge.Position = UDim2.new(0, 12, 0.5, 22)
 	end
 
 	local function setOpen(open: boolean)

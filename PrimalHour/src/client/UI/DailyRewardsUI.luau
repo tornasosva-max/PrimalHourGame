@@ -15,6 +15,7 @@ local Quests = require(Shared.Config.Quests)
 local UI = script.Parent
 local ShopKit = require(UI.ShopKit)
 local Cartoon = require(UI.Cartoon)
+local State = require(UI.Parent.Controllers.State)
 
 local player = Players.LocalPlayer
 
@@ -310,6 +311,7 @@ function DailyRewardsUI.Open()
 	end
 	render()
 	gui.Enabled = true
+	State.SetMouseFree("DailyRewards", true) -- (v154: so PC players can click CLAIM)
 	Cartoon.PopIn(window)
 end
 
@@ -317,6 +319,7 @@ function DailyRewardsUI.Close()
 	if gui then
 		gui.Enabled = false
 	end
+	State.SetMouseFree("DailyRewards", false)
 end
 
 function DailyRewardsUI.Init()

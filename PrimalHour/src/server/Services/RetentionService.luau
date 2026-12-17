@@ -176,6 +176,13 @@ end
 
 local function publishGift(player: Player, data)
 	local g = giftState(data)
+	-- (v154 rewards window: every gift's timer = GiftStart + its minutes; GiftClaimed = gifts opened today)
+	player:SetAttribute("GiftClaimed", g.Claimed)
+	local start = workspace:GetServerTimeNow() - g.Seconds
+	local oldStart = player:GetAttribute("GiftStart")
+	if type(oldStart) ~= "number" or math.abs(oldStart - start) > 2 then
+		player:SetAttribute("GiftStart", start)
+	end
 	local nextGift = Quests.PlayGifts[g.Claimed + 1]
 	if not nextGift then
 		player:SetAttribute("GiftIndex", nil)
@@ -201,7 +208,7 @@ local function claimGift(player: Player)
 	if not gift then
 		return result(false, "That's every gift for today! Come back tomorrow.")
 	end
-	if g.Seconds < gift.Minutes * 60 then
+	if g.Seconds < gift.Minutes * 60 - 6 then -- (time is counted in 5 s steps)
 		return result(false, "Not yet! Keep playing.")
 	end
 	g.Claimed += 1
@@ -223,9 +230,9 @@ local function giftLoop()
 		task.wait(STEP)
 		for _, player in Players:GetPlayers() do
 			local data = DataService.GetData(player)
-			if data and player.Character then
+			if data then
 				local g = giftState(data)
-				if Quests.PlayGifts[g.Claimed + 1] then
+				if player.Character and Quests.PlayGifts[g.Claimed + 1] then
 					g.Seconds += STEP
 				end
 				publishGift(player, data)

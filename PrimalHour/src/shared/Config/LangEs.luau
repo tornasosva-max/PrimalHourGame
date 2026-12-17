@@ -262,6 +262,20 @@ local Exact = {
 	["BIG PRIZE"] = "GRAN PREMIO",
 	["Come back every day! Miss a day and you start again at day 1."] = "¡Vuelve cada día! Si faltas un día, empiezas otra vez en el día 1.",
 	["FREE CRATE!"] = "¡CAJA GRATIS!",
+	["FREE CRATE"] = "CAJA GRATIS",
+	["FREE REWARDS!"] = "¡PREMIOS GRATIS!",
+	["Keep playing to open every gift! New gifts every day."] = "¡Sigue jugando para abrir todos los regalos! Regalos nuevos cada día.",
+	["PLAYTIME GIFTS"] = "REGALOS POR JUGAR",
+	["GIFTS"] = "REGALOS",
+	["CLAIM!"] = "¡ABRIR!",
+	["BIG!"] = "¡GRANDE!",
+	["1 HOUR"] = "1 HORA",
+	["Opening..."] = "Abriendo...",
+	["A free crate every 4 hours, even while you're away!"] = "¡Una caja gratis cada 4 horas, aunque no estés jugando!",
+	["You already opened this one!"] = "¡Ya abriste este!",
+	["Keep playing! This gift opens when its timer runs out."] = "¡Sigue jugando! Este regalo se abre cuando acabe su tiempo.",
+	["Your FREE CRATE is ready! Tap GIFTS on the left."] = "¡Tu CAJA GRATIS está lista! Toca REGALOS a la izquierda.",
+	["Your FREE CRATE is ready! Tap GIFTS at the top."] = "¡Tu CAJA GRATIS está lista! Toca REGALOS arriba.",
 	["OPEN IT!"] = "¡ÁBRELA!",
 	["MAYBE AN EGG!"] = "¡QUIZÁ UN HUEVO!",
 	["Your free crate is ready!"] = "¡Tu caja gratis está lista!",
@@ -398,6 +412,21 @@ local function Patterns(T: (string) -> string, Up: (string) -> string)
 		end },
 		{ "^A GIFT is ready! Tap the gift at the top%. %((%d+/%d+)%)$", function(n)
 			return `¡Hay un REGALO listo! Toca el regalo de arriba. ({n})`
+		end },
+		{ "^A GIFT is ready! Tap GIFTS on the left%. %((%d+/%d+)%)$", function(n)
+			return `¡Hay un REGALO listo! Toca REGALOS a la izquierda. ({n})`
+		end },
+		{ "^A GIFT is ready! Tap GIFTS at the top%. %((%d+/%d+)%)$", function(n)
+			return `¡Hay un REGALO listo! Toca REGALOS arriba. ({n})`
+		end },
+		{ "^(%d+) MIN$", function(n)
+			return `{n} MIN`
+		end },
+		{ "^Played today: (%d+) min$", function(n)
+			return `Hoy jugaste: {n} min`
+		end },
+		{ "^%+(%d+) (%u+)$", function(n, kind)
+			return `+{n} {T(kind)}`
 		end },
 		{ "^GIFT (%d+/%d+)$", function(n)
 			return `REGALO {n}`

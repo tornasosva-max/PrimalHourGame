@@ -2749,3 +2749,21 @@ The capture goal never said WHAT captures a dino, and gentle dinos bolted faster
   each UTC day. PC: chip right of the dial; phones: left of it. Debug: "GiftTime 300" sets today's seconds.
 - Tested in Play (PC + Galaxy A06 sim): gift 1 claim (100 -> 200 CR), Spanish HUD/Journey/death screen,
   bag drop + pick-up, campfire heal (61 -> 100) and dawn bonus (100 -> 140), 0 errors.
+## v154b - FREE REWARDS window (playtime gifts + the 4-hour crate together)
+- The small gift chip next to the day dial is gone (client/UI/PlayGiftUI deleted). Both free rewards now
+  live in ONE window, RetentionUI "FREE REWARDS!", opened by the left-column tile (renamed CRATE -> GIFTS,
+  gift picture; its label counts down to whichever free thing is next and says FREE! + red dot when one is ready).
+- Top: PLAYTIME GIFTS ribbon, "Played today: N min", and a row of 8 gift boxes (5/10/15/25/35/50/60/90 min)
+  with each prize. States: opened (dim + green check), READY (green, spinning sun rays, wiggling box,
+  CLAIM!), next (orange, filling timer bar), later (brown, countdown). Tap a ready box: it shakes, bursts,
+  "+100 CREDITS" floats up, the check stamps on. A box that isn't ready only says "keep playing".
+- Bottom: the FREE CRATE (every 4 h): chest on rays, timer, OPEN IT!, rewards pop out in a grid.
+- RetentionService publishes GiftStart (server time; played today = now - GiftStart) and GiftClaimed; the
+  claim allows 6 s slack (time counts in 5 s steps).
+- Phones: the side column is hidden there, so a GIFTS button sits left of the day dial (countdown / green
+  FREE!). The owner's ADMIN tab on phones moved to the left edge under the backpack card.
+- Fixed (old bug): the crate window and the Daily Rewards window never freed the mouse, so PC players
+  (mouse locked to the crosshair) couldn't click OPEN IT / CLAIM. Both call State.SetMouseFree now.
+- Toasts say where to tap ("on the left" on PC, "at the top" on phones); Spanish lines added to LangEs.
+- Tested: PC gift claim (+100 CR), not-ready box doesn't claim, crate open (+574 CR, +6 Amber, +3 Shards),
+  mouse free while open and locked again after; phone sim layout; 0 errors.

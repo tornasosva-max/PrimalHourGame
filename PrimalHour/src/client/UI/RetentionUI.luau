@@ -1,8 +1,13 @@
--- RetentionUI (v99): the free supply crate pop-up (HUD "CRATE" tile). Every Quests.FreeCrate.Hours of
--- real time you can open one: it shakes, bursts open and the rewards fly out one by one.
--- Player attribute CrateReadyAt (unix time, set by RetentionService) says when the next one is ready.
--- v141: cartoon look: a gold stone window, a big treasure chest on sun rays, a glossy OPEN IT! button
--- and each reward on its own little card with its picture.
+-- RetentionUI (v99): the FREE REWARDS pop-up (HUD "GIFTS" tile).
+-- v154: one window for both free rewards:
+--  * PLAYTIME GIFTS on top: a row of 8 gift boxes (Quests.PlayGifts) that open as you play today.
+--    The box you're working towards fills up with a countdown; a ready box glows green on sun rays,
+--    wiggles and says CLAIM!; tap it and it bursts open, the prize floats up and a check stamps on.
+--    Player attributes (RetentionService): GiftStart (server time; played today = now - GiftStart)
+--    and GiftClaimed (gifts opened today).
+--  * FREE CRATE below: every Quests.FreeCrate.Hours of real time (attribute CrateReadyAt): the chest
+--    shakes, bursts open and its rewards pop out one by one.
+-- RetentionUI.NextLeft() tells the HUD tile how long until the next free thing (<= 0: one is ready).
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -17,6 +22,7 @@ local Controllers = UI.Parent.Controllers
 local NotifyUI = require(UI.NotifyUI)
 local Cartoon = require(UI.Cartoon)
 local Sfx = require(Controllers.SfxController)
+local State = require(Controllers.State)
 
 local player = Players.LocalPlayer
 
@@ -31,11 +37,28 @@ local KIND_COLORS = {
 	Egg = Color3.fromRGB(150, 235, 110),
 }
 local KIND_ICONS = { Credits = "CoinStack", Amber = "Amber", FossilShards = "Shard", Egg = "Egg" }
+local KIND_NAMES = { Credits = "CREDITS", Amber = "AMBER", FossilShards = "SHARDS" }
 
-local W, H = 440, 440
+-- gift box looks
+local LOOK = {
+	Done = Color3.fromRGB(70, 62, 58),
+	Ready = Color3.fromRGB(70, 190, 80),
+	Next = Color3.fromRGB(235, 150, 40),
+	Later = Color3.fromRGB(110, 80, 64),
+}
+
+local GIFTS = Quests.PlayGifts
+local W, H = 780, 520
+local TILE_W, TILE_H = 84, 162
 
 local gui: ScreenGui
 local panel: Frame
+local body: Frame
+local playedText: TextLabel
+
+-- crate
+local CHEST = 112
+local CHEST_X, CHEST_Y = 86, 84
 local crate: ImageLabel
 local rays: ImageLabel
 local status: TextLabel
@@ -43,14 +66,50 @@ local openBtn: ImageButton
 local rewardList: Frame
 local busy = false
 
-local function readyAt(): number?
+-- gifts
+type Tile = {
+	Card: ImageButton,
+	Scale: UIScale,
+	Rays: ImageLabel,
+	Box: ImageLabel,
+	Check: ImageLabel,
+	Bar: ImageLabel,
+	SetBar: (number) -> (),
+	BarText: TextLabel,
+	State: string,
+}
+local tiles: { Tile } = {}
+local giftBusy = false
+
+---------------------------------------------------------------------------------------------------
+-- time
+
+local function crateLeft(): number
 	local at = player:GetAttribute("CrateReadyAt")
-	return if type(at) == "number" then at else nil
+	return if type(at) == "number" then at - workspace:GetServerTimeNow() else math.huge
 end
 
-local function left(): number
-	local at = readyAt()
-	return if at then at - workspace:GetServerTimeNow() else math.huge
+-- (seconds played today, gifts opened today) or nil before the profile loads
+local function giftClock(): (number?, number?)
+	local start, claimed = player:GetAttribute("GiftStart"), player:GetAttribute("GiftClaimed")
+	if type(start) ~= "number" or type(claimed) ~= "number" then
+		return nil, nil
+	end
+	return math.max(0, workspace:GetServerTimeNow() - start), claimed
+end
+
+local function giftLeft(): number
+	local played, claimed = giftClock()
+	if not played or not claimed then
+		return math.huge
+	end
+	local g = GIFTS[claimed + 1]
+	return if g then g.Minutes * 60 - played else math.huge
+end
+
+-- How long until the next free thing (a gift or the crate); <= 0 means one is ready right now.
+function RetentionUI.NextLeft(): number
+	return math.min(crateLeft(), giftLeft())
 end
 
 local function duration(sec: number): string
@@ -58,42 +117,298 @@ local function duration(sec: number): string
 	return string.format("%dh %02dm %02ds", sec // 3600, (sec % 3600) // 60, sec % 60)
 end
 
-local CRATE_Y = 92
-
-local function buildCrate(parent: Instance)
-	rays = Cartoon.Burst(parent, GOLD, 210, { Position = UDim2.new(0.5, 0, 0, CRATE_Y), ImageTransparency = 0.55, ZIndex = 3 })
-	crate = Cartoon.Icon(parent, "Chest", 140, {
-		Name = "Chest",
-		AnchorPoint = Vector2.new(0.5, 0.5),
-		Position = UDim2.new(0.5, 0, 0, CRATE_Y),
-		ZIndex = 4,
-	})
+local function clock(sec: number): string
+	sec = math.max(0, math.ceil(sec))
+	if sec >= 3600 then
+		return string.format("%d:%02d:%02d", sec // 3600, (sec % 3600) // 60, sec % 60)
+	end
+	return string.format("%d:%02d", sec // 60, sec % 60)
 end
+
+local function minutesLabel(m: number): string
+	return if m == 60 then "1 HOUR" else `{m} MIN`
+end
+
+---------------------------------------------------------------------------------------------------
+-- playtime gifts
+
+-- the gift's prizes, biggest first
+local function prizes(gift): { { Kind: string, Amount: number } }
+	local list = {}
+	for _, kind in { "Credits", "Amber", "FossilShards" } do
+		if gift[kind] then
+			table.insert(list, { Kind = kind, Amount = gift[kind] })
+		end
+	end
+	return list
+end
+
+local function buildTile(parent: Instance, i: number, gift): Tile
+	local card = Cartoon.Card(parent, LOOK.Later, {
+		Name = `Gift{i}`,
+		LayoutOrder = i,
+		Size = UDim2.fromOffset(TILE_W, TILE_H),
+		SliceScale = 0.28,
+		ZIndex = 4,
+	}, true) :: any
+	local scale = Instance.new("UIScale")
+	scale.Parent = card
+	Cartoon.Text(card, minutesLabel(gift.Minutes), 14, {
+		Name = "When",
+		TextXAlignment = Enum.TextXAlignment.Center,
+		Position = UDim2.fromOffset(4, 5),
+		Size = UDim2.new(1, -8, 0, 18),
+		TextScaled = true,
+		ZIndex = 6,
+	})
+	local burst = Cartoon.Burst(card, Color3.fromRGB(255, 250, 170), 120, {
+		Name = "Rays",
+		Position = UDim2.new(0.5, 0, 0, 58),
+		ImageTransparency = 0.25,
+		ZIndex = 5,
+	})
+	burst.Visible = false
+	local box = Cartoon.Icon(card, "Gift", 60, {
+		Name = "Box",
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.new(0.5, 0, 0, 58),
+		ZIndex = 6,
+	})
+	-- the prizes: the main one big, a second one small under it
+	local list = prizes(gift)
+	for k, p in list do
+		local y = if k == 1 then 92 else 114
+		local h = if k == 1 then 22 else 16
+		local row = Instance.new("Frame")
+		row.BackgroundTransparency = 1
+		row.Position = UDim2.fromOffset(4, y)
+		row.Size = UDim2.new(1, -8, 0, h)
+		row.ZIndex = 6
+		row.Parent = card
+		local layout = Instance.new("UIListLayout")
+		layout.FillDirection = Enum.FillDirection.Horizontal
+		layout.HorizontalAlignment = Enum.HorizontalAlignment.Center
+		layout.VerticalAlignment = Enum.VerticalAlignment.Center
+		layout.Padding = UDim.new(0, 2)
+		layout.Parent = row
+		Cartoon.Icon(row, KIND_ICONS[p.Kind], h + 2, { LayoutOrder = 1, ZIndex = 7 })
+		local amount = Cartoon.Text(row, (if k == 1 then "" else "+") .. tostring(p.Amount), h - 2, {
+			LayoutOrder = 2,
+			TextColor3 = KIND_COLORS[p.Kind],
+			AutomaticSize = Enum.AutomaticSize.X,
+			Size = UDim2.fromOffset(0, h),
+			ZIndex = 7,
+		})
+		amount:SetAttribute("NoFit", true)
+	end
+	local bar, setBar = Cartoon.Bar(card, GOLD, {
+		Name = "Timer",
+		AnchorPoint = Vector2.new(0.5, 1),
+		Position = UDim2.new(0.5, 0, 1, -7),
+		Size = UDim2.new(1, -10, 0, 24),
+		ZIndex = 6,
+	})
+	local barText = Cartoon.Text(bar, "", 14, {
+		TextXAlignment = Enum.TextXAlignment.Center,
+		Size = UDim2.fromScale(1, 1),
+		TextScaled = true,
+		ZIndex = 8,
+	})
+	local check = Cartoon.Icon(card, "Check", 50, {
+		Name = "Check",
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.new(0.5, 10, 0, 66),
+		Rotation = -10,
+		ZIndex = 9,
+	})
+	check.Visible = false
+	if i == #GIFTS then
+		Cartoon.Sticker(card, "BIG!", Cartoon.PINK, 40, {
+			AnchorPoint = Vector2.new(0.5, 0.5),
+			Position = UDim2.new(1, -4, 0, 40),
+			Rotation = 14,
+			ZIndex = 10,
+		})
+	end
+	local tile: Tile = {
+		Card = card,
+		Scale = scale,
+		Rays = burst,
+		Box = box,
+		Check = check,
+		Bar = bar,
+		SetBar = setBar,
+		BarText = barText,
+		State = "",
+	}
+	card.Activated:Connect(function()
+		task.spawn(RetentionUI.ClaimGift, i)
+	end)
+	return tile
+end
+
+local function setState(tile: Tile, state: string)
+	if tile.State == state then
+		return
+	end
+	tile.State = state
+	tile.Card.ImageColor3 = LOOK[state]
+	tile.Rays.Visible = state == "Ready"
+	tile.Check.Visible = state == "Done"
+	tile.Box.ImageTransparency = if state == "Done" then 0.55 else 0
+	tile.Box.Rotation = 0
+	tile.Bar.Visible = state ~= "Done"
+	tile.Scale.Scale = if state == "Next" or state == "Ready" then 1.06 else 1
+	if state == "Ready" then
+		tile.SetBar(1)
+		tile.BarText.Text = "CLAIM!"
+	end
+end
+
+local function refreshGifts()
+	local played, claimed = giftClock()
+	if not played or not claimed then
+		playedText.Text = ""
+		return
+	end
+	playedText.Text = `Played today: {math.floor(played / 60)} min`
+	local nextShown = false
+	for i, tile in tiles do
+		local need = GIFTS[i].Minutes * 60
+		if i <= claimed then
+			setState(tile, "Done")
+		elseif played >= need - 6 then
+			setState(tile, "Ready")
+		else
+			setState(tile, if nextShown then "Later" else "Next")
+			nextShown = true
+			tile.SetBar(played / need)
+			tile.BarText.Text = clock(need - played)
+		end
+	end
+end
+
+-- a prize line floating up from a gift box
+local function floatUp(from: GuiObject, text: string, color: Color3, delay: number)
+	task.delay(delay, function()
+		if not gui.Enabled then
+			return
+		end
+		local at = from.AbsolutePosition + from.AbsoluteSize / 2 - body.AbsolutePosition
+		local fit = panel:FindFirstChild("Fit") :: UIScale?
+		local s = if fit then fit.Scale else 1
+		local l = Cartoon.TitleText(body, text, 22, {
+			AnchorPoint = Vector2.new(0.5, 0.5),
+			Position = UDim2.fromOffset(at.X / s, at.Y / s),
+			Size = UDim2.fromOffset(220, 30),
+			TextColor3 = color,
+			TextXAlignment = Enum.TextXAlignment.Center,
+			ZIndex = 20,
+		})
+		l:SetAttribute("NoFit", true)
+		TweenService:Create(l, TweenInfo.new(1.3, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
+			Position = UDim2.fromOffset(at.X / s, at.Y / s - 90),
+			TextTransparency = 1,
+			TextStrokeTransparency = 1,
+		}):Play()
+		task.delay(1.4, function()
+			l:Destroy()
+		end)
+	end)
+end
+
+function RetentionUI.ClaimGift(i: number?)
+	local played, claimed = giftClock()
+	if giftBusy or not played or not claimed then
+		return
+	end
+	local index = claimed + 1
+	local gift = GIFTS[index]
+	if not gift then
+		NotifyUI.Toast("That's every gift for today! Come back tomorrow.", "Info")
+		return
+	end
+	if i and i <= claimed then
+		NotifyUI.Toast("You already opened this one!", "Info")
+		return
+	end
+	-- (a box that isn't ready yet only says so; a ready one opens the gifts in order)
+	local tapped = GIFTS[i or index] or gift
+	if played < gift.Minutes * 60 - 6 or played < tapped.Minutes * 60 - 6 then
+		NotifyUI.Toast("Keep playing! This gift opens when its timer runs out.", "Info")
+		local t = tiles[i or index]
+		if t then
+			t.Card.Rotation = 4
+			TweenService:Create(t.Card, TweenInfo.new(0.4, Enum.EasingStyle.Elastic), { Rotation = 0 }):Play()
+		end
+		return
+	end
+	giftBusy = true
+	local tile = tiles[index]
+	-- shake harder and harder
+	for k = 1, 7 do
+		tile.Box.Rotation = (if k % 2 == 0 then -1 else 1) * (4 + k * 2)
+		task.wait(0.05)
+	end
+	tile.Box.Rotation = 0
+	local ok, res = pcall(function()
+		return Net.Get("Retention"):InvokeServer("ClaimGift")
+	end)
+	if not ok or type(res) ~= "table" or not res.Ok then
+		giftBusy = false
+		NotifyUI.Toast(if ok and type(res) == "table" and res.Message then res.Message else "Connection hiccup. Try again.", "Warning")
+		return
+	end
+	-- pop! the box jumps, the rays flare, the prizes float up and the check stamps on
+	Sfx.Fx("RareDrop", nil, 1, 1.05)
+	tile.Box.Size = UDim2.fromOffset(86, 86)
+	TweenService:Create(tile.Box, TweenInfo.new(0.35, Enum.EasingStyle.Back), { Size = UDim2.fromOffset(60, 60) }):Play()
+	tile.Rays.Size = UDim2.fromOffset(170, 170)
+	tile.Rays.ImageTransparency = 0
+	TweenService:Create(tile.Rays, TweenInfo.new(0.5), { Size = UDim2.fromOffset(120, 120), ImageTransparency = 0.25 }):Play()
+	for k, p in prizes(gift) do
+		floatUp(tile.Card, `+{p.Amount} {KIND_NAMES[p.Kind]}`, KIND_COLORS[p.Kind], (k - 1) * 0.3)
+	end
+	task.wait(0.4)
+	player:SetAttribute("GiftClaimed", index) -- (the server sets it too; this just stamps it now)
+	refreshGifts()
+	tile.Check.Size = UDim2.fromOffset(90, 90)
+	TweenService:Create(tile.Check, TweenInfo.new(0.3, Enum.EasingStyle.Back), { Size = UDim2.fromOffset(50, 50) }):Play()
+	Sfx.Fx("Reward", nil, 1, 1.2)
+	giftBusy = false
+end
+
+---------------------------------------------------------------------------------------------------
+-- free crate
 
 local function resetCrate()
 	crate.Rotation = 0
 	crate.Visible = true
-	crate.Size = UDim2.fromOffset(140, 140)
-	crate.Position = UDim2.new(0.5, 0, 0, CRATE_Y)
+	crate.Size = UDim2.fromOffset(CHEST, CHEST)
+	crate.Position = UDim2.fromOffset(CHEST_X, CHEST_Y)
 	crate.ImageTransparency = 0
 	rays.ImageTransparency = 0.55
 	rays.Rotation = 0
-	rays.Size = UDim2.fromOffset(210, 210)
+	rays.Size = UDim2.fromOffset(170, 170)
 end
 
-local function refresh()
+local function clearRewards()
+	for _, c in rewardList:GetChildren() do
+		if c:IsA("GuiObject") then
+			c:Destroy()
+		end
+	end
+end
+
+local function refreshCrate()
 	if busy then
 		return
 	end
-	local l = left()
+	local l = crateLeft()
 	if l <= 0 then
 		if #rewardList:GetChildren() > 1 then
 			-- a new crate came in while the pop-up was open: clear the old rewards, close the chest
-			for _, c in rewardList:GetChildren() do
-				if c:IsA("GuiObject") then
-					c:Destroy()
-				end
-			end
+			clearRewards()
 			resetCrate()
 		end
 		status.Text = "Your free crate is ready!"
@@ -112,20 +427,19 @@ local function addReward(line, i: number)
 	local row = Cartoon.Card(rewardList, if rare then Color3.fromRGB(95, 170, 60) else Color3.fromRGB(86, 67, 57), {
 		Name = "Reward",
 		LayoutOrder = i,
-		Size = UDim2.new(1, 0, 0, if rare then 38 else 30),
 		SliceScale = 0.22,
-		ZIndex = 4,
-	})
-	Cartoon.Icon(row, KIND_ICONS[line.Kind] or "Gift", if rare then 34 else 28, { AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0, 6, 0.5, 0), ZIndex = 5 })
-	local text = Cartoon.Text(row, (if rare then "WOW! " else "+ ") .. line.Text, if rare then 17 else 15, {
-		TextColor3 = if rare then Color3.fromRGB(255, 250, 200) else color,
-		Position = UDim2.fromOffset(if rare then 46 else 40, 0),
-		Size = UDim2.new(1, if rare then -54 else -48, 1, 0),
-		TextScaled = true,
 		ZIndex = 5,
 	})
+	Cartoon.Icon(row, KIND_ICONS[line.Kind] or "Gift", 26, { AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0, 4, 0.5, 0), ZIndex = 6 })
+	local text = Cartoon.Text(row, (if rare then "WOW! " else "+ ") .. line.Text, 15, {
+		TextColor3 = if rare then Color3.fromRGB(255, 250, 200) else color,
+		Position = UDim2.fromOffset(34, 0),
+		Size = UDim2.new(1, -40, 1, 0),
+		TextScaled = true,
+		ZIndex = 6,
+	})
 	local cap = Instance.new("UITextSizeConstraint")
-	cap.MaxTextSize = if rare then 17 else 15
+	cap.MaxTextSize = 15
 	cap.Parent = text
 	local scale = Instance.new("UIScale")
 	scale.Scale = 1.8
@@ -137,8 +451,8 @@ local function addReward(line, i: number)
 	Sfx.Fx(if rare then "RareDrop" else "Reward", nil, 1, 1 + i * 0.06)
 end
 
-local function open()
-	if busy or left() > 0 then
+local function openCrate()
+	if busy or crateLeft() > 0 then
 		return
 	end
 	busy = true
@@ -156,12 +470,12 @@ local function open()
 	if not ok or type(res) ~= "table" or not res.Ok then
 		busy = false
 		NotifyUI.Toast(if ok and type(res) == "table" and res.Message then res.Message else "Connection hiccup. Try again.", "Warning")
-		refresh()
+		refreshCrate()
 		return
 	end
 	-- pop! the chest jumps, the rays flare and the rewards fly out
-	TweenService:Create(crate, TweenInfo.new(0.35, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Size = UDim2.fromOffset(104, 104), Position = UDim2.new(0.5, 0, 0, CRATE_Y - 22) }):Play()
-	TweenService:Create(rays, TweenInfo.new(0.5, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), { ImageTransparency = 0.15, Size = UDim2.fromOffset(240, 240), Rotation = 25 }):Play()
+	TweenService:Create(crate, TweenInfo.new(0.35, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Size = UDim2.fromOffset(88, 88), Position = UDim2.fromOffset(CHEST_X, CHEST_Y - 14) }):Play()
+	TweenService:Create(rays, TweenInfo.new(0.5, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), { ImageTransparency = 0.15, Size = UDim2.fromOffset(200, 200), Rotation = 25 }):Play()
 	status.Text = "FREE SUPPLY CRATE!"
 	status.TextColor3 = GOLD
 	for i, line in res.Rewards or {} do
@@ -170,24 +484,30 @@ local function open()
 	end
 	task.wait(0.6)
 	busy = false
-	refresh()
+	refreshCrate()
+end
+
+---------------------------------------------------------------------------------------------------
+
+local function refresh()
+	refreshGifts()
+	refreshCrate()
 end
 
 function RetentionUI.OpenCrate()
-	rewardList:ClearAllChildren()
-	local l = Instance.new("UIListLayout")
-	l.Padding = UDim.new(0, 4)
-	l.SortOrder = Enum.SortOrder.LayoutOrder
-	l.Parent = rewardList
+	clearRewards()
 	resetCrate()
 	refresh()
 	gui.Enabled = true
+	State.SetMouseFree("Rewards", true) -- (so PC players can click the boxes)
 	Cartoon.PopIn(panel, 0.6)
 end
+RetentionUI.Open = RetentionUI.OpenCrate
 
 function RetentionUI.Close()
-	if not busy then
+	if not busy and not giftBusy then
 		gui.Enabled = false
+		State.SetMouseFree("Rewards", false)
 	end
 end
 
@@ -215,76 +535,231 @@ function RetentionUI.Init()
 		Width = W,
 		Height = H,
 		Color = Color3.fromRGB(240, 165, 35),
-		Title = "FREE CRATE!",
-		Subtitle = `A free crate every {Quests.FreeCrate.Hours} hours, even while you're away!`,
+		Title = "FREE REWARDS!",
+		Subtitle = "Keep playing to open every gift! New gifts every day.",
 		Icon = "Gift",
 		OnClose = RetentionUI.Close,
 	})
 	panel = win.Frame
 	panel.Active = true
-	local body = win.Body
+	local slab = panel:FindFirstChild("Slab")
+	if slab and slab:IsA("GuiObject") then
+		slab.Active = true -- (a click on the frame doesn't fall through to the dim and close it)
+	end
+	body = win.Body
 
-	local stage = Instance.new("Frame")
-	stage.BackgroundTransparency = 1
-	stage.Size = UDim2.new(1, 0, 0, 180)
-	stage.ZIndex = 3
-	stage.Parent = body
-	buildCrate(stage)
-	Cartoon.Sticker(stage, "MAYBE AN EGG!", Cartoon.PINK, 84, {
+	-- PLAYTIME GIFTS ------------------------------------------------------------------------------
+	Cartoon.Ribbon(body, "PLAYTIME GIFTS", Cartoon.PINK, {
+		AnchorPoint = Vector2.new(0, 0),
+		Position = UDim2.fromOffset(8, 6),
+		Size = UDim2.fromOffset(250, 40),
+		ZIndex = 6,
+	})
+	-- (a clock + "Played today: 12 min", hugging the right edge)
+	local played = Instance.new("Frame")
+	played.Name = "Played"
+	played.BackgroundTransparency = 1
+	played.AnchorPoint = Vector2.new(1, 0)
+	played.Position = UDim2.new(1, -16, 0, 10)
+	played.Size = UDim2.fromOffset(320, 30)
+	played.ZIndex = 5
+	played.Parent = body
+	local pl = Instance.new("UIListLayout")
+	pl.FillDirection = Enum.FillDirection.Horizontal
+	pl.HorizontalAlignment = Enum.HorizontalAlignment.Right
+	pl.VerticalAlignment = Enum.VerticalAlignment.Center
+	pl.SortOrder = Enum.SortOrder.LayoutOrder
+	pl.Padding = UDim.new(0, 6)
+	pl.Parent = played
+	Cartoon.Icon(played, "Clock", 28, { LayoutOrder = 1, ZIndex = 5 })
+	playedText = Cartoon.Text(played, "", 18, {
+		LayoutOrder = 2,
+		TextColor3 = GOLD,
+		AutomaticSize = Enum.AutomaticSize.X,
+		Size = UDim2.fromOffset(0, 24),
+		ZIndex = 5,
+	})
+	local row = Instance.new("Frame")
+	row.Name = "Gifts"
+	row.BackgroundTransparency = 1
+	row.Position = UDim2.fromOffset(8, 52)
+	row.Size = UDim2.new(1, -16, 0, TILE_H + 12)
+	row.ZIndex = 4
+	row.Parent = body
+	local layout = Instance.new("UIListLayout")
+	layout.FillDirection = Enum.FillDirection.Horizontal
+	layout.HorizontalAlignment = Enum.HorizontalAlignment.Center
+	layout.VerticalAlignment = Enum.VerticalAlignment.Center
+	layout.SortOrder = Enum.SortOrder.LayoutOrder
+	layout.Padding = UDim.new(0, 5)
+	layout.Parent = row
+	for i, gift in GIFTS do
+		tiles[i] = buildTile(row, i, gift)
+	end
+
+	-- FREE CRATE -----------------------------------------------------------------------------------
+	local crateCard = Cartoon.Card(body, Color3.fromRGB(64, 50, 44), {
+		Name = "CrateCard",
+		Position = UDim2.fromOffset(10, 236),
+		Size = UDim2.new(1, -20, 0, 172),
+		SliceScale = 0.3,
+		ZIndex = 3,
+	})
+	rays = Cartoon.Burst(crateCard, GOLD, 170, { Position = UDim2.fromOffset(CHEST_X, CHEST_Y), ImageTransparency = 0.55, ZIndex = 4 })
+	crate = Cartoon.Icon(crateCard, "Chest", CHEST, {
+		Name = "Chest",
 		AnchorPoint = Vector2.new(0.5, 0.5),
-		Position = UDim2.new(1, -54, 0, 52),
+		Position = UDim2.fromOffset(CHEST_X, CHEST_Y),
+		ZIndex = 5,
+	})
+	Cartoon.Sticker(crateCard, "MAYBE AN EGG!", Cartoon.PINK, 64, {
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.fromOffset(CHEST_X + 58, 30),
 		Rotation = 10,
 		ZIndex = 8,
 	})
-
-	status = Cartoon.Text(body, "", 18, {
-		TextXAlignment = Enum.TextXAlignment.Center,
-		Position = UDim2.fromOffset(0, 178),
-		Size = UDim2.new(1, 0, 0, 24),
-		ZIndex = 4,
+	Cartoon.TitleText(crateCard, "FREE CRATE", 24, {
+		Position = UDim2.fromOffset(176, 12),
+		Size = UDim2.new(1, -190, 0, 28),
+		TextXAlignment = Enum.TextXAlignment.Left,
+		ZIndex = 5,
+	})
+	Cartoon.Text(crateCard, `A free crate every {Quests.FreeCrate.Hours} hours, even while you're away!`, 14, {
+		TextColor3 = Color3.fromRGB(230, 205, 175),
+		Position = UDim2.fromOffset(176, 40),
+		Size = UDim2.new(1, -190, 0, 18),
+		ZIndex = 5,
+	})
+	status = Cartoon.Text(crateCard, "", 18, {
+		Position = UDim2.fromOffset(176, 64),
+		Size = UDim2.new(1, -420, 0, 24),
+		ZIndex = 5,
 	})
 	rewardList = Instance.new("Frame")
+	rewardList.Name = "Rewards"
 	rewardList.BackgroundTransparency = 1
-	rewardList.Position = UDim2.fromOffset(20, 206)
-	rewardList.Size = UDim2.new(1, -40, 0, 140)
-	rewardList.ZIndex = 4
-	rewardList.Parent = body
+	rewardList.Position = UDim2.fromOffset(176, 96)
+	rewardList.Size = UDim2.new(1, -190, 0, 66)
+	rewardList.ZIndex = 5
+	rewardList.Parent = crateCard
+	local grid = Instance.new("UIGridLayout")
+	grid.CellSize = UDim2.fromOffset(170, 30)
+	grid.CellPadding = UDim2.fromOffset(6, 5)
+	grid.SortOrder = Enum.SortOrder.LayoutOrder
+	grid.Parent = rewardList
 
 	local b = Cartoon.GlossButton({
-		Parent = body,
+		Parent = crateCard,
 		Name = "Open",
 		Text = "OPEN IT!",
 		Icon = "Gift",
 		Color = Cartoon.GREEN,
-		AnchorPoint = Vector2.new(0.5, 0.5),
-		Position = UDim2.new(0.5, 0, 0, 268),
-		Size = UDim2.fromOffset(240, 62),
+		AnchorPoint = Vector2.new(1, 0.5),
+		Position = UDim2.new(1, -18, 0.5, 6),
+		Size = UDim2.fromOffset(220, 62),
 		TextSize = 28,
-		ZIndex = 5,
+		ZIndex = 6,
 	})
 	openBtn = b
 	Cartoon.Shine(openBtn, 2.4, 16)
 	openBtn.Activated:Connect(function()
-		task.spawn(open)
+		task.spawn(openCrate)
 	end)
 
+	-- the window's little animations (only while it's open): timers, spinning rays, wiggling boxes
 	task.spawn(function()
+		local t = 0
 		while true do
-			task.wait(1)
+			task.wait(0.1)
 			if gui.Enabled then
-				refresh()
+				t += 1
+				if t % 5 == 0 then
+					refresh()
+				end
+				for _, tile in tiles do
+					if tile.State == "Ready" then
+						tile.Rays.Rotation = (tile.Rays.Rotation + 4) % 360
+					end
+				end
+				if t % 14 == 0 and not giftBusy then
+					for _, tile in tiles do
+						if tile.State == "Ready" then
+							tile.Box.Rotation = -14
+							TweenService:Create(tile.Box, TweenInfo.new(0.6, Enum.EasingStyle.Elastic), { Rotation = 0 }):Play()
+						end
+					end
+				end
+				if crateLeft() <= 0 and not busy then
+					rays.Rotation = (rays.Rotation + 2) % 360
+				end
 			end
 		end
 	end)
 
-	-- a heads-up the first time each session the crate is ready
+	-- phones: the side column (and its GIFTS tile) is hidden there, so a GIFTS button sits left of the
+	-- day dial: a countdown to the next free thing, green "FREE!" + a wiggle when one is ready
 	task.spawn(function()
-		local told = false
-		while not told do
-			task.wait(5)
-			if left() <= 0 then
-				told = true
-				NotifyUI.Toast("Your FREE CRATE is ready! Tap the CRATE button.", "Reward")
+		local Device = require(Controllers.Device)
+		local playerGui = player:WaitForChild("PlayerGui")
+		local dial
+		repeat
+			task.wait(1)
+			dial = playerGui:FindFirstChild("PhaseDial", true)
+		until dial
+		local chip = Cartoon.Card(dial, LOOK.Later, {
+			Name = "GiftsButton",
+			AnchorPoint = Vector2.new(1, 0.5),
+			Position = UDim2.new(0, -14, 0.5, 0),
+			Size = UDim2.fromOffset(104, 44),
+			SliceScale = 0.3,
+			ZIndex = 3,
+		}, true) :: any
+		local icon = Cartoon.Icon(chip, "Gift", 38, { AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0, 2, 0.5, -2), ZIndex = 4 })
+		local label = Cartoon.Text(chip, "GIFTS", 15, {
+			TextXAlignment = Enum.TextXAlignment.Center,
+			Position = UDim2.fromOffset(40, 0),
+			Size = UDim2.new(1, -46, 1, 0),
+			ZIndex = 4,
+		})
+		chip.Activated:Connect(RetentionUI.OpenCrate)
+		local t = 0
+		while chip.Parent do
+			chip.Visible = Device.IsMobile()
+			if chip.Visible then
+				local l = RetentionUI.NextLeft()
+				local ready = l <= 0
+				chip.ImageColor3 = if ready then LOOK.Ready else LOOK.Later
+				label.Text = if ready then "FREE!" elseif l == math.huge then "GIFTS" else clock(l)
+				t += 1
+				if ready and t % 3 == 0 then
+					icon.Rotation = -14
+					TweenService:Create(icon, TweenInfo.new(0.6, Enum.EasingStyle.Elastic), { Rotation = 0 }):Play()
+				end
+			end
+			task.wait(1)
+		end
+	end)
+
+	-- heads-ups: once per gift when it's ready, and the first time each session the crate is ready
+	task.spawn(function()
+		local Device = require(Controllers.Device)
+		local toldGift, toldCrate = 0, false
+		while true do
+			task.wait(3)
+			local where = if Device.IsMobile() then "at the top" else "on the left"
+			local played, claimed = giftClock()
+			local g = claimed and GIFTS[claimed + 1]
+			if played and g and played >= g.Minutes * 60 - 6 and toldGift ~= claimed + 1 then
+				toldGift = claimed + 1
+				if not gui.Enabled then
+					NotifyUI.Toast(`A GIFT is ready! Tap GIFTS {where}. ({claimed + 1}/{#GIFTS})`, "Reward")
+				end
+			end
+			if not toldCrate and crateLeft() <= 0 then
+				toldCrate = true
+				if not gui.Enabled then
+					NotifyUI.Toast(`Your FREE CRATE is ready! Tap GIFTS {where}.`, "Reward")
+				end
 			end
 		end
 	end)
