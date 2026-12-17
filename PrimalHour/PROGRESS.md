@@ -2826,3 +2826,20 @@ no sync, no playtest, no place save. Test everything below as soon as Studio rec
     dinos and the one you just hit (DinoClient rankTags / mustShowTag)
 - Dino skills "don't work": the code path (keys 1/2/3 + phone buttons -> DinoAbility remote -> handlers)
   reads correctly; needs a live playtest to find. NOT fixed yet.
+### v156 tested in Studio (place version 390)
+- Studio reconnected. The new Studio blocks execute_luau from reaching 127.0.0.1 ("Request to private/reserved
+  IP addresses is not allowed"), so tools/sync.luau no longer works through MCP. v156 went in with the
+  multi_edit tool instead, then every changed script was checked against disk (same length + hash, all compile).
+  For future syncs: multi_edit per changed script, or paste tools/sync.luau into Studio's command bar by hand.
+- Playtest results:
+  - cave RNG: all 370 vein spots re-rolled at server start, 116 started empty, 26 LUCKY
+  - hunter cap: 12 Utahraptors round a level-1 player at night, only 3 hunting at once
+  - Elder: none in the tunnels; spawns with its intro on entering the chamber; walks home and wanders when you
+    leave; gone 15 s after you leave the cave. Fix found in testing: the walk-home used "Investigate", which made
+    it drift out until the teleport leash caught it; now it uses "Return" with Home = the chamber centre.
+  - studs: 18 rows / 115 studs on screen, none over a corner (YOU'RE READY card checked by eye)
+  - no script errors in the output
+- Note for testing: execute_luau runs in its own VM, so require()-ing a service there gives a dead copy. Drive
+  tests through Remotes.DebugCommand (client) or read instance attributes (dino "State").
+- Not tested yet: turret damage / stagger / gate cover, gate grace, Lullaby Conch single target, nametag cap
+  on a phone, own-trophy billboard hiding.

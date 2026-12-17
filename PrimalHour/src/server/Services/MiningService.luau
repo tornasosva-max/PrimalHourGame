@@ -936,10 +936,13 @@ local function guardianLoop()
 					local lair = lairOf(cave)
 					if (dd.Root.Position - lair).Magnitude > lairRadius(cave) * 0.6 then
 						dd.Target = nil
-						dd.Goal = lair
-						if dd.State ~= "Investigate" then
-							dd.State = "Investigate"
+						dd.Goal = nil
+						dd.Home = lair -- ("Return" walks it to Home, for every kind of dino AI)
+						if dd.State ~= "Return" then
+							dd.State = "Return"
 							dd.StateSince = os.clock()
+							dd.Path = nil
+							g:SetAttribute("State", "Return")
 						end
 					end
 				end
