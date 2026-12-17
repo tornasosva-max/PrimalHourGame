@@ -64,6 +64,7 @@ return {
 	DinoSpecies = {}, -- [species] = true
 	DinoDNA = {}, -- [species] = DNA samples collected (kills 1, captures 3, apex/boss 3-5)
 	DinoLevels = {}, -- [species] = { Level, XP, Points, Speed, Damage, Durability } (Dino Mode evolution)
+	DinoTried = false, -- v158: has played as a dino at least once (Journey "BECOME A DINO")
 
 	Cosmetics = {
 		Owned = {}, -- [cosmeticId] = true

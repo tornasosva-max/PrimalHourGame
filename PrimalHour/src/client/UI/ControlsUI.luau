@@ -30,7 +30,7 @@ local ON_FOOT = {
 	{ "E", "Interact · mine · dig · capture · else: swap guns / utility bar" },
 	{ "F", "Class ultimate" },
 	{ "V", "Swap camera shoulder" },
-	{ "P", "Photo a dino" },
+	{ "P", "Photo a dino (gives DNA!)" },
 	{ "T / TAB", "Wrist tablet (map, items, pets, skills...)" },
 	{ "M", "Map" },
 	{ "ALT", "Free / lock the mouse" },

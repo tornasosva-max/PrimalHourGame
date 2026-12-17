@@ -1808,17 +1808,13 @@ end
 -- Spawning -----------------------------------------------------------------------------------------------
 
 -- v122: the fantasy biomes spawn themed versions of their dinos (ReplicatedStorage.DinoModels.<Theme>_<Species>)
-local BIOME_THEME = { TarPits = "Candy", Redstone = "Toy", Mirelight = "Ice", Riverbend = "Pirate" }
-local THEME_PREFIX = { Candy = "Gummy", Toy = "Toy", Ice = "Woolly" }
 -- v124: Shipwreck Bay's creatures aren't dinosaurs at all any more, so they get their own names
 -- (same species underneath: same stats, AI and drops)
-local THEME_NAMES = {
-	Pirate = {
-		Parasaurolophus = "Colossus Penguin", Gallimimus = "Terror Bird", Triceratops = "Archelon",
-		Pteranodon = "Giant Parrot", Deinosuchus = "Megalodon", Utahraptor = "Bone Buccaneer",
-		Therizinosaurus = "Gigantopithecus",
-	},
-}
+-- v158: the tables live in Config.DinoForms (the Gene Lab shows and plays the same looks)
+local DinoFormsConfig = require(game:GetService("ReplicatedStorage").Shared.Config.DinoForms)
+local BIOME_THEME = DinoFormsConfig.BiomeTheme
+local THEME_PREFIX = DinoFormsConfig.ThemePrefix
+local THEME_NAMES = DinoFormsConfig.ThemeNames
 local function themedName(theme: string, species: string, plain: string): string
 	local names = THEME_NAMES[theme]
 	if names and names[species] then

@@ -8,6 +8,7 @@
 -- Each button calls the same ContextActionService action the keyboard key uses, so desktop and
 -- mobile always behave the same.
 
+local GuiService = game:GetService("GuiService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -866,7 +867,12 @@ function MobileControls.Init()
 		if not gui.Enabled or (t ~= Enum.UserInputType.Touch and t ~= Enum.UserInputType.MouseButton1) then
 			return
 		end
-		local b = buttonAt(Vector2.new(input.Position.X, input.Position.Y))
+		-- v158 fix: a touch's Position is measured below the top bar, but this gui ignores the top bar
+		-- (AbsolutePosition counts from the very top of the screen). Without adding the inset every tap
+		-- was tested ~36-58 px ABOVE the finger: the small ring buttons (dino abilities, reload, aim)
+		-- missed or pressed their neighbour.
+		local inset = GuiService:GetGuiInset()
+		local b = buttonAt(Vector2.new(input.Position.X, input.Position.Y) + inset)
 		if b then
 			press(b, input)
 		end

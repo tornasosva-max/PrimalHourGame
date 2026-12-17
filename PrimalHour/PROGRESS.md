@@ -2871,3 +2871,14 @@ no sync, no playtest, no place save. Test everything below as soon as Studio rec
 - Tested: every tag and prompt is present (6 PickaxeStand, 2 FishingShop, 6 camps with Trader/Armory/Gear),
   Mining.NearStand / Fishing.NearHut work on the client, no script errors.
 - Still open from the big list: mobile UI declutter, dino skills, Gene Lab roster, fishing/mining purpose, voxel caves/ores.
+### v158 — Play as a dino: biome Gene Lab, DNA cards, free first dino, phone skill fix (place version 399)
+- **Dino skills on phones fixed** (client/UI/MobileControls): the touch hit-test ignored the top-bar inset, so every tap was tested ~58 px above the finger and the small ring buttons (dino abilities, reload, aim) missed. Now adds `GuiService:GetGuiInset()`. PC keys 1/2/3 already worked.
+- The dino "Sprint" ability is now called **Dash** (Config.DinoMode), so phones no longer show two SPRINT buttons.
+- **Config.DinoForms (new)**: the playable dinos as you MEET them. One group per biome (from SpawnTables, DAY/NIGHT), Caves (Mining.Caves Dinos) and Legends (apex). Themed looks only where `DinoModels.<Theme>_<Species>` exists (Gummy / Toy / Woolly / Shipwreck names). DinoService now uses these theme tables too.
+- **Gene Lab** (Apps/GeneLabApp) rewritten: biome tabs (JUNGLE, SHIPWRECK, CANDY, TOY BOX, ICE AGE, MAGMA, CAVES, LEGENDS; "!" when a serum is ready), cards show the themed model and name, plus DAY/NIGHT chip, "PLAY AT LEVEL n" gate, and "YOUR FIRST DINO IS FREE!". Adds the 10 biome creatures (Glyptodon, Smilodon, Gummy Bear, Jelly Bat, Squeaky Toad, Tin Robot, Woolly Rhino, Yeti, Ember Hog, Magma Golem). DNA / sequencing / levels stay per species.
+- **Inject plays the look you picked**: DinoMode "Inject" takes the theme (server checks it against DinoForms), transform builds `DinoBuilder.Build(species, size, theme)`, nametag / feed use the form name (player attr DinoFormName).
+- **First dino is free** to sequence (only its DNA). **Photos give DNA**: 1 per wild dino you snap (PhotoBy attribute stops repeats; not pets/minions/owned species).
+- **DinoRevealUI (new)**: ItemFx DnaGained (small card with the dino, +DNA and its bar), NEW DINO READY! big card when the bar fills, SERUM READY! on sequencing, YOU ARE A ...! on inject (side + the 3 moves). Popups waits for its big card.
+- **Journey**: new step "BECOME A DINO!" (Kind Dino) in the Jungle after "HUNT 3 JUNGLE DINOS", with a live 3-stage hint (get DNA / sequence / inject) and marker. Optional "PLAY AS A GUMMY DINO" in Candy Land. Inserting steps shifts players already past them in those chapters by one step. data.DinoTried added to the Template.
+- Welcome card's third box is now "BECOME A DINO!"; the controls card says photos give DNA.
+- Still to do from the big list: fishing / mining purpose, hand-built voxel caves + voxel ores / fish + ore icons, phone UI declutter (dino HUD, backpack card over buttons, ADMIN over STORE).

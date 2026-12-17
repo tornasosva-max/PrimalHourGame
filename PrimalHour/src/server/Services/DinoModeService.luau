@@ -325,14 +325,14 @@ local function applySide(player: Player, s: Session)
 	if model then
 		paintEyes(model, s.Side)
 		model:SetAttribute("DinoSide", s.Side)
-		model:SetAttribute("DisplayName", `[{cfg.Name}] {player.DisplayName} ({def.DisplayName})`)
+		model:SetAttribute("DisplayName", `[{cfg.Name}] {player.DisplayName} ({model:GetAttribute("FormName") or def.DisplayName})`)
 		-- Guardians read as friendly on nametags
 		model:SetAttribute("Danger", if s.Side == "Good" then "Docile" else def.Danger)
 	end
 	character:SetAttribute("Danger", if s.Side == "Good" then "Docile" else def.Danger)
 end
 
-local function transform(player: Player, species: string)
+local function transform(player: Player, species: string, theme: string?)
 	local character = player.Character
 	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
 	local hrp = rootOf(player)
@@ -341,7 +341,9 @@ local function transform(player: Player, species: string)
 		return false
 	end
 	local size = math.min(def.Size, 30)
-	local model = DinoBuilder.Build(species, size)
+	-- v158: you play as the look you picked in the Gene Lab (the one you meet in that biome)
+	local model = DinoBuilder.Build(species, size, theme)
+	local formName = require(Shared.Config.DinoForms).Name(species, theme)
 	model.Name = "DinoForm"
 	-- hide the Ranger avatar
 	for _, d in character:GetDescendants() do
@@ -374,7 +376,8 @@ local function transform(player: Player, species: string)
 	weld.Part1 = root
 	weld.Parent = root
 	model:SetAttribute("PlayerDino", player.UserId)
-	model:SetAttribute("DisplayName", `{player.DisplayName} ({def.DisplayName})`)
+	model:SetAttribute("DisplayName", `{player.DisplayName} ({formName})`)
+	model:SetAttribute("FormName", formName)
 	model:SetAttribute("Level", 1)
 	model:SetAttribute("Danger", def.Danger)
 	model.Parent = character
@@ -421,6 +424,8 @@ local function transform(player: Player, species: string)
 		require(Services.NurseryService).Refresh(player)
 	end)
 	player:SetAttribute("DinoSpecies", species)
+	player:SetAttribute("DinoFormName", formName)
+	character:SetAttribute("DinoFormName", formName)
 	player:SetAttribute("Hunger", 100)
 	applySide(player, s)
 	applyStats(player, s)
@@ -434,7 +439,7 @@ function DinoModeService.EndSession(player: Player, died: boolean?)
 		return
 	end
 	sessions[player] = nil
-	for _, a in { "DinoSpecies", "Hunger", "DinoSide", "DinoLevel", "DinoXP", "DinoXPNeed", "DinoPoints" } do
+	for _, a in { "DinoSpecies", "DinoFormName", "Hunger", "DinoSide", "DinoLevel", "DinoXP", "DinoXPNeed", "DinoPoints" } do
 		player:SetAttribute(a, nil)
 	end
 	local cd = if died then DinoMode.Cooldown else (DinoMode.RevertCooldown or 20)
@@ -450,10 +455,14 @@ function DinoModeService.Revert(player: Player, died: boolean?)
 	player:LoadCharacter() -- back to the outpost as a Ranger
 end
 
-local function inject(player: Player, data, species: string)
+local function inject(player: Player, data, species: string, theme: any)
 	local def = Dinos[species]
 	if not def then
 		return result(false, "Unknown species.")
+	end
+	-- v158: a look this species really has in the valley, or the plain one
+	if type(theme) ~= "string" or not require(Shared.Config.DinoForms).Get(species, theme) then
+		theme = nil
 	end
 	if not data.DinoSpecies[species] then
 		return result(false, "Unlock this species first.")
@@ -483,12 +492,26 @@ local function inject(player: Player, data, species: string)
 		character:PivotTo(CFrame.new(0, 40, 720))
 	end
 	task.wait(0.3)
-	if not transform(player, species) then
+	if not transform(player, species, theme) then
 		return result(false, "The serum failed. Try again.")
 	end
 	local side = DinoMode.Sides[sessions[player].Side].Name
-	Net.Get("Feed"):FireAllClients({ Text = `{player.DisplayName} injected Primal Serum: {def.DisplayName} ({side})`, Color = Color3.fromRGB(220, 50, 200) })
-	return result(true, `Primal Serum injected as a {side}. Bite, use your 3 abilities, switch side and evolve (see the dino panel).`)
+	local formName = require(Shared.Config.DinoForms).Name(species, theme)
+	Net.Get("Feed"):FireAllClients({ Text = `{player.DisplayName} became a {formName} ({side})`, Color = Color3.fromRGB(220, 50, 200) })
+	-- v158: the big "YOU ARE A ...!" moment on your screen, and the Journey goal
+	Net.Get("ItemFx"):FireClient(player, "DinoTransformed", Vector3.zero, { Species = species, Theme = theme, Name = formName, Side = sessions[player].Side, First = not data.DinoTried })
+	data.DinoTried = true
+	pcall(function()
+		-- (Biome: the biome whose look this is, for "PLAY AS A GUMMY DINO")
+		local themeBiome = nil
+		for biome, t in require(Shared.Config.DinoForms).BiomeTheme do
+			if t == theme then
+				themeBiome = biome
+			end
+		end
+		require(Services.JourneyService).Progress(player, "Dino", 1, { Biome = themeBiome })
+	end)
+	return result(true, `You are a {formName}! Bite, use your 3 abilities, switch side and evolve.`)
 end
 
 local function unlock(player: Player, data, species: string)
@@ -507,6 +530,10 @@ local function unlock(player: Player, data, species: string)
 	end
 	local shards = DinoMode.ShardCost[def.Danger] or 30
 	local credits = DinoMode.CreditCost[def.Danger] or 10000
+	-- v158: your FIRST dino costs only its DNA (a kid's first "I can be a dino!" shouldn't wait on a bank)
+	if next(data.DinoSpecies) == nil then
+		shards, credits = 0, 0
+	end
 	local missing = {}
 	if data.Currencies.FossilShards < shards then
 		missing.FossilShards = shards - data.Currencies.FossilShards
@@ -517,13 +544,21 @@ local function unlock(player: Player, data, species: string)
 	if next(missing) then
 		return result(false, "Not enough to sequence this genome.", missing)
 	end
-	DataService.SpendCurrency(player, "FossilShards", shards, "Genome:" .. species)
-	DataService.SpendCurrency(player, "Credits", credits, "Genome:" .. species)
+	if shards > 0 then
+		DataService.SpendCurrency(player, "FossilShards", shards, "Genome:" .. species)
+	end
+	if credits > 0 then
+		DataService.SpendCurrency(player, "Credits", credits, "Genome:" .. species)
+	end
 	data.DinoSpecies[species] = true
 	levelEntry(data, species)
 	DataService.Replicate(player, "DinoSpecies")
 	DataService.Replicate(player, "DinoLevels")
-	return result(true, `{def.DisplayName} genome sequenced.`)
+	Net.Get("ItemFx"):FireClient(player, "DinoUnlocked", Vector3.zero, { Species = species })
+	pcall(function()
+		require(Services.JourneyService).Check(player)
+	end)
+	return result(true, `{def.DisplayName} serum ready! Tap INJECT to become it.`)
 end
 
 local function setSide(player: Player, side: any)
@@ -1007,7 +1042,7 @@ function DinoModeService.Init()
 			if player:GetAttribute("InMainBase") ~= true then
 				return result(false, "Inject at the Gene Lab in the outpost.")
 			end
-			return inject(player, data, species)
+			return inject(player, data, species, extra)
 		end
 		return result(false, "Unknown action.")
 	end)

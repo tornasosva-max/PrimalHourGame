@@ -50,6 +50,9 @@ function Popups.Busy(except: string?): boolean
 			return true
 		end
 	end
+	if except ~= "DinoReveal" and shown("PH_DinoReveal", "BigCard") then
+		return true -- (v158 NEW DINO READY / YOU ARE A ...!)
+	end
 	if shown("PH_Crate") or shown("PH_DinoEvolve") or shown("PH_Discovery", "FieldLog") then
 		return true
 	end

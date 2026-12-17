@@ -1,9 +1,13 @@
 -- GeneLabApp: the dino progression path.
---   1. HUNT a species to collect its DNA (kill 1, capture 3, apex / boss 3-5)
---   2. SEQUENCE its Primal Serum (DNA + Fossil Shards + Credits; rarer = far more)
+--   1. HUNT a species to collect its DNA (kill 1, capture 3, photo 1, apex / boss 3-5)
+--   2. SEQUENCE its Primal Serum (DNA + Fossil Shards + Credits; rarer = far more; the FIRST one is free)
 --   3. INJECT and play as it: Guardian (helps Rangers) or Rogue (hunts them)
 --   4. LEVEL UP and EVOLVE its stats
 -- Rarer species are much stronger to play (Config.DinoMode.Rarity Power).
+-- v158: one tab per biome (+ Caves and Legends) showing the creatures as you MEET them there
+-- (Config.DinoForms): Gummy dinos in Candy Land, the Megalodon in Shipwreck Bay, Toy dinos in the Toy Box...
+-- You play as the look you inject. DNA, sequencing and levels stay per species, so every look of a
+-- species shares one bar.
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -11,6 +15,8 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Shared = ReplicatedStorage.Shared
 local DinosConfig = require(Shared.Config.Dinos)
 local DinoMode = require(Shared.Config.DinoMode)
+local DinoForms = require(Shared.Config.DinoForms)
+local Levels = require(Shared.Config.Levels)
 local DinoBuilder = require(Shared.Modules.DinoBuilder)
 
 local UI = script.Parent.Parent
@@ -25,16 +31,20 @@ local CLAY = Color3.fromRGB(86, 67, 57)
 local GeneLabApp = {}
 
 local MAGENTA = Color3.fromRGB(220, 50, 200)
-local ORDER = {
-	"Compsognathus", "Gallimimus", "Parasaurolophus", -- common
-	"Pachycephalosaurus", "Triceratops", "Ankylosaurus", "CrystalbackGeodon", "Rubyhorn", -- uncommon
-	"Dilophosaurus", "Pteranodon", "Velociraptor", "Utahraptor", "Therizinosaurus", "Deinosuchus", -- rare
-	"Gloomstalker", "Tarclaw", "Emberfang", "Glowmaw", "Grottosuchus", -- rare (caves)
-	"MireWraith", "AshbornCarnotaurus", "ShadowbackAllosaurus", "GlowjawSpinosaurus", "Magmajaw", -- epic
-	"TyrannusRex", "Cinderwing", "HollowTitan", -- legendary
+local TAB_NAMES = {
+	Fernwood = "JUNGLE", Riverbend = "SHIPWRECK", TarPits = "CANDY", Redstone = "TOY BOX",
+	Mirelight = "ICE AGE", Cinder = "MAGMA", Caves = "CAVES", Legends = "LEGENDS",
+}
+local TAB_COLORS = {
+	Caves = Color3.fromRGB(120, 110, 150),
+	Legends = Color3.fromRGB(235, 165, 40),
 }
 
 local grid: ScrollingFrame
+local tabSetters: { [string]: (boolean) -> () } = {}
+local tabLabels: { [string]: TextButton } = {}
+local selected = "Fernwood"
+local player = Players.LocalPlayer
 
 local function short(n: number): string
 	if n >= 1000 then
@@ -44,8 +54,8 @@ local function short(n: number): string
 	return tostring(n)
 end
 
-local function dinoModel(species: string, locked: boolean): Model?
-	local ok, m = pcall(DinoBuilder.Build, species, math.min(DinosConfig.List[species].Size, 12))
+local function dinoModel(species: string, theme: string?, locked: boolean): Model?
+	local ok, m = pcall(DinoBuilder.Build, species, math.min(DinosConfig.List[species].Size, 12), theme)
 	if not ok or not m then
 		return nil
 	end
@@ -62,17 +72,59 @@ local function dinoModel(species: string, locked: boolean): Model?
 	return m
 end
 
+local function groupById(id: string)
+	for _, g in DinoForms.Groups do
+		if g.Id == id then
+			return g
+		end
+	end
+	return DinoForms.Groups[1]
+end
+
+-- a group has a dino whose serum is waiting to be made (a "!" on its tab)
+local function groupReady(g): boolean
+	local unlocked = ClientData.Get("DinoSpecies") or {}
+	local dna = ClientData.Get("DinoDNA") or {}
+	for _, f in g.Forms do
+		local def = DinosConfig.List[f.Species]
+		if not unlocked[f.Species] and (dna[f.Species] or 0) >= (DinoMode.DNARequired[def.Danger] or 20) then
+			return true
+		end
+	end
+	return false
+end
+
+local function paintTabs()
+	for _, g in DinoForms.Groups do
+		local set = tabSetters[g.Id]
+		if set then
+			set(g.Id == selected)
+		end
+		local b = tabLabels[g.Id]
+		local label = b and b:FindFirstChildWhichIsA("TextLabel", true)
+		if label and label:IsA("TextLabel") then
+			label.Text = (TAB_NAMES[g.Id] or g.Name) .. (if groupReady(g) then " !" else "")
+		end
+	end
+end
+
 local function render()
 	for _, c in grid:GetChildren() do
-		if c:IsA("GuiButton") then
+		if c:IsA("GuiButton") or c:IsA("ImageLabel") then
 			c:Destroy()
 		end
 	end
+	paintTabs()
 	local unlocked = ClientData.Get("DinoSpecies") or {}
 	local dna = ClientData.Get("DinoDNA") or {}
 	local levels = ClientData.Get("DinoLevels") or {}
-	local current = Players.LocalPlayer:GetAttribute("DinoSpecies")
-	for i, species in ORDER do
+	local current = player:GetAttribute("DinoSpecies")
+	local currentForm = player:GetAttribute("DinoFormName")
+	local firstFree = next(unlocked) == nil
+	local myLevel = player:GetAttribute("ExplorerLevel") or 1
+	local group = groupById(selected)
+	for i, form in group.Forms do
+		local species = form.Species
 		local def = DinosConfig.List[species]
 		local rarity = DinoMode.Rarity[def.Danger] or DinoMode.Rarity.Docile
 		local owned = unlocked[species] == true
@@ -82,10 +134,12 @@ local function render()
 		local shards = DinoMode.ShardCost[def.Danger] or 20
 		local credits = DinoMode.CreditCost[def.Danger] or 10000
 		local lv = levels[species] or {}
+		local playing = current == species and (currentForm == nil or currentForm == form.Name)
+		local needLevel = Levels.DinoLevel(species)
 
 		-- v141: the same glossy card as the shops (purple-tinted while you're playing as it)
-		local card = Cartoon.Card(grid, if current == species then CLAY:Lerp(MAGENTA, 0.35) elseif owned then CLAY:Lerp(Cartoon.GREEN, 0.2) else CLAY, {
-			Name = species,
+		local card = Cartoon.Card(grid, if playing then CLAY:Lerp(MAGENTA, 0.35) elseif owned then CLAY:Lerp(Cartoon.GREEN, 0.2) else CLAY, {
+			Name = form.Id,
 			LayoutOrder = i,
 			SliceScale = 0.3,
 		}, true) :: any
@@ -109,7 +163,7 @@ local function render()
 		})
 		ag.Parent = art
 		Cartoon.Burst(art, Color3.new(1, 1, 1), 200, { ImageTransparency = 0.82 })
-		ShopKit.Preview(art, dinoModel(species, not owned and have == 0), 0.7)
+		ShopKit.Preview(art, dinoModel(species, form.Theme, not owned and have == 0), 0.7)
 		-- rarity pill: sizes itself to the word, so UNCOMMON / LEGENDARY always fit
 		local tag = UIKit.Label({
 			Text = string.upper(rarity.Name),
@@ -134,6 +188,17 @@ local function render()
 		UIKit.Corner(tag, 10)
 		UIKit.Stroke(tag, UIKit.INK, 2, 0)
 		Cartoon.Text(art, string.format("POWER x%.2f", rarity.Power), 11, { TextColor3 = rarity.Color:Lerp(Color3.new(1, 1, 1), 0.45), Position = UDim2.fromOffset(7, 29), Size = UDim2.fromOffset(110, 14), ZIndex = 3 })
+		-- when you meet it (bottom-left): DAY / NIGHT
+		if form.When then
+			local night = form.When == "NIGHT"
+			local chip = Cartoon.Card(art, if night then Color3.fromRGB(60, 60, 130) else Color3.fromRGB(230, 170, 40), {
+				Position = UDim2.new(0, 5, 1, -25),
+				Size = UDim2.fromOffset(if form.When == "DAY & NIGHT" then 96 else 58, 20),
+				SliceScale = 0.14,
+				ZIndex = 3,
+			})
+			Cartoon.Text(chip, form.When, 10, { TextXAlignment = Enum.TextXAlignment.Center, Size = UDim2.fromScale(1, 1), ZIndex = 4 })
+		end
 
 		if owned then
 			local hasPts = (lv.Points or 0) > 0
@@ -158,7 +223,7 @@ local function render()
 			end)
 		end
 
-		Cartoon.Text(card, string.upper(def.DisplayName), 15, { TextColor3 = rarity.Color:Lerp(Color3.new(1, 1, 1), 0.45), TextTruncate = Enum.TextTruncate.AtEnd, Position = UDim2.fromOffset(10, 149), Size = UDim2.new(1, -20, 0, 18) })
+		Cartoon.Text(card, string.upper(form.Name), 15, { TextColor3 = rarity.Color:Lerp(Color3.new(1, 1, 1), 0.45), TextTruncate = Enum.TextTruncate.AtEnd, Position = UDim2.fromOffset(10, 149), Size = UDim2.new(1, -20, 0, 18) })
 		local abilities = {}
 		for _, a in DinoMode.Abilities[species] or {} do
 			table.insert(abilities, a.Name)
@@ -187,22 +252,25 @@ local function render()
 		fg.Color = ColorSequence.new(Color3.new(1, 1, 1), Color3.fromRGB(190, 175, 165))
 		fg.Parent = fill
 		if not owned then
-			Cartoon.BodyText(card, `+ {shards} SHARDS · {short(credits)} CR`, 10, { TextColor3 = Color3.fromRGB(220, 200, 180), TextWrapped = false, Position = UDim2.fromOffset(10, 229), Size = UDim2.new(1, -20, 0, 13) })
+			local cost = if firstFree then "YOUR FIRST DINO IS FREE!" else `+ {shards} SHARDS · {short(credits)} CR`
+			Cartoon.BodyText(card, cost, 10, { TextColor3 = if firstFree then Color3.fromRGB(255, 214, 110) else Color3.fromRGB(220, 200, 180), TextWrapped = false, Position = UDim2.fromOffset(10, 229), Size = UDim2.new(1, -20, 0, 13) })
 		end
 
 		local text, color, onClick
-		if current == species then
+		if playing then
 			text, color = "REVERT TO RANGER", Cartoon.RED
 			onClick = function()
 				ShopKit.Invoke("DinoMode", "Revert", species)
 			end
+		elseif owned and myLevel < needLevel then
+			text, color = `PLAY AT LEVEL {needLevel}`, Color3.fromRGB(128, 114, 106)
 		elseif owned then
-			text, color = "INJECT SERUM", MAGENTA
+			text, color = "INJECT: PLAY AS IT", MAGENTA
 			onClick = function()
-				ShopKit.Invoke("DinoMode", "Inject", species)
+				ShopKit.Invoke("DinoMode", "Inject", species, form.Theme)
 			end
 		elseif ready then
-			text, color = "SEQUENCE SERUM", Cartoon.GREEN
+			text, color = if firstFree then "SEQUENCE: FREE!" else "SEQUENCE SERUM", Cartoon.GREEN
 			onClick = function()
 				ShopKit.Invoke("DinoMode", "Unlock", species)
 			end
@@ -222,10 +290,11 @@ local function render()
 		if onClick then
 			button.Activated:Connect(onClick)
 		end
-		if ready and not owned then
+		if (ready and not owned) or (owned and not playing and myLevel >= needLevel and current == nil) then
 			Cartoon.Shine(button, 3, 10)
 		end
 	end
+	grid.CanvasPosition = Vector2.zero
 end
 
 function GeneLabApp.Build(container: Frame)
@@ -241,17 +310,16 @@ function GeneLabApp.Build(container: Frame)
 	pl.Padding = UDim.new(0, 6)
 	pl.VerticalAlignment = Enum.VerticalAlignment.Center
 	pl.Parent = path
-	for i, text in { "HUNT FOR DNA", "SEQUENCE SERUM", "INJECT: PLAY AS IT", "LEVEL UP + EVOLVE" } do
-		local chip = Cartoon.Card(path, Color3.fromRGB(130, 60, 150), { Name = "Step" .. i, Size = UDim2.fromOffset(182, 30), LayoutOrder = i, SliceScale = 0.16 })
+	for i, text in { "GET DNA: HUNT / CAPTURE / PHOTO", "SEQUENCE SERUM", "INJECT: PLAY AS IT", "LEVEL UP + EVOLVE" } do
+		local chip = Cartoon.Card(path, Color3.fromRGB(130, 60, 150), { Name = "Step" .. i, Size = UDim2.fromOffset(if i == 1 then 240 else 170, 30), LayoutOrder = i, SliceScale = 0.16 })
 		Cartoon.TitleText(chip, tostring(i), 18, { TextColor3 = Color3.fromRGB(255, 214, 110), TextXAlignment = Enum.TextXAlignment.Center, Position = UDim2.fromOffset(6, 3), Size = UDim2.fromOffset(20, 24) })
 		Cartoon.Text(chip, text, 12, { Position = UDim2.fromOffset(28, 0), Size = UDim2.new(1, -32, 1, 0) })
 	end
-	Cartoon.BodyText(container, "Rarer dinos need more DNA but are MUCH stronger. Guardians help Rangers, Rogues hunt them. Wild dinos fight both.", 12, { TextColor3 = Color3.fromRGB(230, 210, 190), Position = UDim2.fromOffset(14, 76), Size = UDim2.new(1, -230, 0, 30) })
 
 	-- side you inject as: Guardian (blue eyes, helps Rangers) or Rogue (red eyes, hunts them)
 	local sideButtons = {}
 	local function paintSides()
-		local pref = Players.LocalPlayer:GetAttribute("DinoSide") or Players.LocalPlayer:GetAttribute("PreferredDinoSide") or DinoMode.DefaultSide
+		local pref = player:GetAttribute("DinoSide") or player:GetAttribute("PreferredDinoSide") or DinoMode.DefaultSide
 		for side, b in sideButtons do
 			local cfg = DinoMode.Sides[side]
 			local on = pref == side
@@ -277,19 +345,73 @@ function GeneLabApp.Build(container: Frame)
 		sideButtons[side] = b
 	end
 	paintSides()
-	Players.LocalPlayer:GetAttributeChangedSignal("PreferredDinoSide"):Connect(paintSides)
-	Players.LocalPlayer:GetAttributeChangedSignal("DinoSide"):Connect(paintSides)
+	player:GetAttributeChangedSignal("PreferredDinoSide"):Connect(paintSides)
+	player:GetAttributeChangedSignal("DinoSide"):Connect(paintSides)
+
+	-- v158: one tab per biome: the dinos you meet there, in the look you meet them in
+	local tabs = Instance.new("ScrollingFrame")
+	tabs.Name = "BiomeTabs"
+	tabs.BackgroundTransparency = 1
+	tabs.BorderSizePixel = 0
+	tabs.Position = UDim2.fromOffset(10, 76)
+	tabs.Size = UDim2.new(1, -20, 0, 44)
+	tabs.ScrollingDirection = Enum.ScrollingDirection.X
+	tabs.ScrollBarThickness = 4
+	tabs.AutomaticCanvasSize = Enum.AutomaticSize.X
+	tabs.CanvasSize = UDim2.new()
+	tabs.ElasticBehavior = Enum.ElasticBehavior.Never
+	tabs.Parent = container
+	local tl = Instance.new("UIListLayout")
+	tl.FillDirection = Enum.FillDirection.Horizontal
+	tl.Padding = UDim.new(0, 6)
+	tl.VerticalAlignment = Enum.VerticalAlignment.Center
+	tl.SortOrder = Enum.SortOrder.LayoutOrder
+	tl.Parent = tabs
+	local tp = Instance.new("UIPadding")
+	tp.PaddingLeft = UDim.new(0, 2)
+	tp.Parent = tabs
+	for i, g in DinoForms.Groups do
+		local b, set = Cartoon.Button({
+			Parent = tabs,
+			Name = g.Id,
+			Text = TAB_NAMES[g.Id] or g.Name,
+			Color = TAB_COLORS[g.Id] or Levels.BiomeColors[g.Id] or Cartoon.PURPLE,
+			LayoutOrder = i,
+			Size = UDim2.fromOffset(112, 36),
+			TextSize = 13,
+		})
+		tabSetters[g.Id] = set
+		tabLabels[g.Id] = b
+		b.Activated:Connect(function()
+			selected = g.Id
+			render()
+		end)
+	end
 
 	grid = ShopKit.Grid(container, Vector2.new(160, 220))
-	grid.Position = UDim2.fromOffset(10, 108)
-	grid.Size = UDim2.new(1, -20, 1, -116)
+	grid.Position = UDim2.fromOffset(10, 124)
+	grid.Size = UDim2.new(1, -20, 1, -132)
+
+	-- open on the biome you're in (or the first one with a serum waiting)
+	local here = player:GetAttribute("Biome")
+	selected = "Fernwood"
+	for _, g in DinoForms.Groups do
+		if groupReady(g) then
+			selected = g.Id
+			break
+		end
+	end
+	if type(here) == "string" and TAB_NAMES[here] and not groupReady(groupById(selected)) then
+		selected = here
+	end
 	render()
 	ClientData.Changed:Connect(function(key)
 		if key == "DinoSpecies" or key == "DinoDNA" or key == "DinoLevels" then
 			render()
 		end
 	end)
-	Players.LocalPlayer:GetAttributeChangedSignal("DinoSpecies"):Connect(render)
+	player:GetAttributeChangedSignal("DinoSpecies"):Connect(render)
+	player:GetAttributeChangedSignal("DinoFormName"):Connect(render)
 end
 
 return {

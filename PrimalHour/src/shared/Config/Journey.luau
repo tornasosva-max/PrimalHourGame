@@ -20,6 +20,8 @@
 --   Boss      { Count }                            help beat a night boss
 --   Own       { Rod | Pick | Weapon | Gadget }     own one ("Any" = any rod / pickaxe besides the free one)
 --   Level     { Level }                            reach an Explorer Level
+--   Dino      { Biome? }                           play as a dino (Gene Lab) once (v158; done if you already have);
+--                                                  with Biome: inject a look from that biome's Gene Lab tab
 -- Optional = true: the tracker offers SKIP. Bosses and Elders need a group, so they are always optional
 -- (a kid playing alone must never get stuck behind one).
 --
@@ -34,6 +36,8 @@ Journey.Chapters = {
 		Steps = {
 			{ Kind = "Kill", Count = 3, Biome = "Fernwood", Title = "HUNT 3 JUNGLE DINOS",
 				Hint = "Dinos roam all over the Jungle. Bigger dinos pay more Credits and XP!" },
+			{ Kind = "Dino", Title = "BECOME A DINO!",
+				Hint = "Every dino you hunt, capture or photograph gives its DNA. Collect enough and you can PLAY AS IT!" },
 			{ Kind = "Landmark", Id = "BrokenClocktower", Title = "FIND THE BROKEN CLOCKTOWER",
 				Hint = "Follow the marker. Landmarks pay big XP the first time you find them." },
 			{ Kind = "Cave", Id = "MossyHollow", Title = "EXPLORE MOSSY HOLLOW",
@@ -70,6 +74,8 @@ Journey.Chapters = {
 		Steps = {
 			{ Kind = "Biome", Biome = "TarPits", Title = "CROSS INTO CANDY LAND",
 				Hint = "The Candy Land bridge is open. Watch out for sugar-crazy dinos!" },
+			{ Kind = "Dino", Biome = "TarPits", Optional = true, Title = "PLAY AS A GUMMY DINO",
+				Hint = "Get DNA from a Candy Land dino, then pick its GUMMY look in the Gene Lab and INJECT. (Optional)" },
 			{ Kind = "Landmark", Id = "MethaneChimney", Title = "FIND THE SODA GEYSER",
 				Hint = "Follow the fizz. Landmarks pay big XP." },
 			{ Kind = "Fossil", Count = 1, Title = "DIG UP A FOSSIL",

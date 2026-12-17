@@ -30,16 +30,16 @@ local A = function(type, name, cooldown, params)
 end
 
 local abilities = {
-	Velociraptor = { A("Pounce", "Pounce", 6, { Damage = 25, Speed = 70 }), A("PackCall", "Pack Call", 45, { Count = 2, Duration = 20 }), A("Sprint", "Sprint", 12, { Duration = 5, Multiplier = 1.6 }) },
-	Utahraptor = { A("Pounce", "Pounce", 6, { Damage = 35, Speed = 70 }), A("PackCall", "Pack Call", 45, { Count = 2, Duration = 20 }), A("Sprint", "Sprint", 12, { Duration = 5, Multiplier = 1.5 }) },
-	MireWraith = { A("Pounce", "Pounce", 6, { Damage = 30, Speed = 75 }), A("Stealth", "Fade", 25, { Duration = 8 }), A("Sprint", "Sprint", 12, { Duration = 5, Multiplier = 1.6 }) },
+	Velociraptor = { A("Pounce", "Pounce", 6, { Damage = 25, Speed = 70 }), A("PackCall", "Pack Call", 45, { Count = 2, Duration = 20 }), A("Sprint", "Dash", 12, { Duration = 5, Multiplier = 1.6 }) },
+	Utahraptor = { A("Pounce", "Pounce", 6, { Damage = 35, Speed = 70 }), A("PackCall", "Pack Call", 45, { Count = 2, Duration = 20 }), A("Sprint", "Dash", 12, { Duration = 5, Multiplier = 1.5 }) },
+	MireWraith = { A("Pounce", "Pounce", 6, { Damage = 30, Speed = 75 }), A("Stealth", "Fade", 25, { Duration = 8 }), A("Sprint", "Dash", 12, { Duration = 5, Multiplier = 1.6 }) },
 	Compsognathus = { A("Pounce", "Nip", 3, { Damage = 6, Speed = 55 }), A("PackCall", "Swarm", 30, { Count = 4, Duration = 15 }), A("Sprint", "Scurry", 8, { Duration = 4, Multiplier = 1.7 }) },
-	Gallimimus = { A("Sprint", "Sprint", 8, { Duration = 6, Multiplier = 1.8 }), A("Pounce", "Kick", 5, { Damage = 12, Speed = 60 }), A("Stealth", "Hide", 25, { Duration = 6 }) },
+	Gallimimus = { A("Sprint", "Dash", 8, { Duration = 6, Multiplier = 1.8 }), A("Pounce", "Kick", 5, { Damage = 12, Speed = 60 }), A("Stealth", "Hide", 25, { Duration = 6 }) },
 	Parasaurolophus = { A("Hum", "Herd Hum", 20, { Radius = 30, Heal = 60 }), A("Sprint", "Stampede", 14, { Duration = 5, Multiplier = 1.5 }), A("TailSweep", "Tail Swipe", 8, { Radius = 9, Damage = 20 }) },
-	Pachycephalosaurus = { A("Charge", "Headbutt Charge", 8, { Damage = 30, Duration = 1.4, Speed = 55 }), A("BiteShake", "Skull Slam", 10, { Damage = 25, Pin = 1.5 }), A("Sprint", "Sprint", 12, { Duration = 5, Multiplier = 1.4 }) },
+	Pachycephalosaurus = { A("Charge", "Headbutt Charge", 8, { Damage = 30, Duration = 1.4, Speed = 55 }), A("BiteShake", "Skull Slam", 10, { Damage = 25, Pin = 1.5 }), A("Sprint", "Dash", 12, { Duration = 5, Multiplier = 1.4 }) },
 	Triceratops = { A("Charge", "Horn Charge", 9, { Damage = 45, Duration = 1.8, Speed = 50 }), A("Stomp", "Stomp", 14, { Radius = 14, Damage = 25 }), A("Shell", "Frill Guard", 20, { Duration = 6, Reduction = 0.5 }) },
 	Ankylosaurus = { A("Shell", "Armor Up", 18, { Duration = 6, Reduction = 0.7 }), A("TailSweep", "Club Swing", 7, { Radius = 13, Damage = 45 }), A("Charge", "Bulldoze", 10, { Damage = 30, Duration = 1.5, Speed = 35 }) },
-	Dilophosaurus = { A("Spit", "Venom Spit", 7, { Range = 35, Damage = 12, Blind = 3 }), A("Pounce", "Pounce", 7, { Damage = 22, Speed = 60 }), A("Sprint", "Sprint", 12, { Duration = 5, Multiplier = 1.4 }) },
+	Dilophosaurus = { A("Spit", "Venom Spit", 7, { Range = 35, Damage = 12, Blind = 3 }), A("Pounce", "Pounce", 7, { Damage = 22, Speed = 60 }), A("Sprint", "Dash", 12, { Duration = 5, Multiplier = 1.4 }) },
 	Pteranodon = { A("Flight", "Flight", 2), A("DiveBomb", "Dive Bomb", 6, { Damage = 25 }), A("Snatch", "Snatch", 25, { Duration = 3, Damage = 15 }) },
 	Therizinosaurus = { A("TailSweep", "Claw Sweep", 8, { Radius = 14, Damage = 40 }), A("Roar", "Roar", 20, { Radius = 30, Stun = 1.2 }), A("Charge", "Charge", 10, { Damage = 35, Duration = 1.5, Speed = 40 }) },
 	Deinosuchus = { A("Stealth", "Submerge", 20, { Duration = 8 }), A("BiteShake", "Death Roll", 9, { Damage = 50, Pin = 2 }), A("Sprint", "Lunge", 10, { Duration = 2, Multiplier = 2 }) },
@@ -47,13 +47,13 @@ local abilities = {
 	GlowjawSpinosaurus = { A("Lure", "Glow Lure", 20, { Radius = 120, Duration = 8 }), A("BiteShake", "Jaw Clamp", 9, { Damage = 60, Pin = 2 }), A("TailSweep", "Sail Sweep", 9, { Radius = 16, Damage = 40 }) },
 	AshbornCarnotaurus = { A("FireBreath", "Fire Breath", 12, { Range = 28, Angle = 40, Dps = 30, Duration = 1.6 }), A("Charge", "Burning Charge", 9, { Damage = 50, Duration = 1.6, Speed = 55 }), A("Roar", "Roar", 20, { Radius = 30, Stun = 1.2 }) },
 	-- cave dinos (v113 / v114)
-	Gloomstalker = { A("Pounce", "Echo Pounce", 6, { Damage = 26, Speed = 70 }), A("Lure", "Echolocate", 20, { Radius = 90, Duration = 8 }), A("Sprint", "Sprint", 12, { Duration = 5, Multiplier = 1.5 }) },
+	Gloomstalker = { A("Pounce", "Echo Pounce", 6, { Damage = 26, Speed = 70 }), A("Lure", "Echolocate", 20, { Radius = 90, Duration = 8 }), A("Sprint", "Dash", 12, { Duration = 5, Multiplier = 1.5 }) },
 	CrystalbackGeodon = { A("Shell", "Crystal Shell", 18, { Duration = 6, Reduction = 0.65 }), A("Stomp", "Geode Quake", 12, { Radius = 16, Damage = 35 }), A("Charge", "Boulder Roll", 10, { Damage = 40, Duration = 1.5, Speed = 40 }) },
 	Grottosuchus = { A("Stealth", "Dark Pool", 20, { Duration = 8 }), A("BiteShake", "Grotto Roll", 9, { Damage = 45, Pin = 2 }), A("TailSweep", "Tail Slap", 8, { Radius = 13, Damage = 25 }) },
 	Tarclaw = { A("Spit", "Tar Flick", 7, { Range = 30, Damage = 10, Blind = 2.5 }), A("Pounce", "Pounce", 6, { Damage = 24, Speed = 68 }), A("PackCall", "Tar Pack", 45, { Count = 2, Duration = 20 }) },
 	Rubyhorn = { A("Charge", "Ruby Charge", 9, { Damage = 42, Duration = 1.7, Speed = 50 }), A("Roar", "Gem Bellow", 18, { Radius = 26, Stun = 1.1 }), A("Shell", "Ruby Guard", 20, { Duration = 6, Reduction = 0.5 }) },
 	Glowmaw = { A("Lure", "Glow Lure", 20, { Radius = 100, Duration = 8 }), A("BiteShake", "Lantern Bite", 9, { Damage = 40, Pin = 1.6 }), A("Stealth", "Lights Out", 22, { Duration = 8 }) },
-	Emberfang = { A("FireBreath", "Ember Spit", 8, { Range = 22, Angle = 30, Dps = 24, Duration = 1 }), A("Pounce", "Fire Pounce", 6, { Damage = 30, Speed = 72 }), A("Sprint", "Sprint", 12, { Duration = 5, Multiplier = 1.55 }) },
+	Emberfang = { A("FireBreath", "Ember Spit", 8, { Range = 22, Angle = 30, Dps = 24, Duration = 1 }), A("Pounce", "Fire Pounce", 6, { Damage = 30, Speed = 72 }), A("Sprint", "Dash", 12, { Duration = 5, Multiplier = 1.55 }) },
 	Magmajaw = { A("FireBreath", "Magma Breath", 11, { Range = 28, Angle = 40, Dps = 30, Duration = 1.6 }), A("Stomp", "Eruption", 12, { Radius = 18, Damage = 40 }), A("Roar", "Volcano Roar", 20, { Radius = 32, Stun = 1.3 }) },
 	-- v135 biome creatures
 	Glyptodon = { A("Charge", "Roll Out", 9, { Damage = 34, Duration = 1.5, Speed = 48 }), A("Shell", "Shell Hide", 18, { Duration = 6, Reduction = 0.7 }), A("TailSweep", "Club Thump", 8, { Radius = 12, Damage = 30 }) },

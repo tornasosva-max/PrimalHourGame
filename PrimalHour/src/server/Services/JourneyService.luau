@@ -101,6 +101,8 @@ local function satisfied(player: Player, data, def): boolean
 		return owns(data, def)
 	elseif kind == "Biome" then
 		return player:GetAttribute("Biome") == def.Biome
+	elseif kind == "Dino" then
+		return def.Biome == nil and data.DinoTried == true
 	end
 	return false
 end

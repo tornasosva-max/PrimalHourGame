@@ -44,7 +44,10 @@ end
 -- Every kill / capture of a species collects its DNA. Enough DNA (Config.DinoMode.DNARequired, by
 -- rarity) unlocks sequencing that species' Primal Serum in the Gene Lab.
 
-function HuntService.AddDNA(player: Player, species: string, amount: number)
+-- theme: the look of the dino it came from (a Gummy / Toy / Woolly / Pirate model), for the DNA card.
+-- v158: the client shows a DNA card with the dino's picture and its bar ("collect 6 to PLAY AS IT!")
+-- instead of a one-line toast, and a big "NEW DINO READY!" card when the bar is full.
+function HuntService.AddDNA(player: Player, species: string, amount: number, theme: string?)
 	local data = DataService.GetData(player)
 	local def = Dinos[species]
 	if not data or not def or amount <= 0 then
@@ -62,11 +65,14 @@ function HuntService.AddDNA(player: Player, species: string, amount: number)
 	local now = math.min(need, before + amount)
 	data.DinoDNA[species] = now
 	DataService.Replicate(player, "DinoDNA")
-	if now >= need then
-		RewardService.Grant(player, {}, "DNA", { Text = `{string.upper(def.DisplayName)} DNA COMPLETE: sequence it at the Gene Lab!` })
-	else
-		Net.Get("Notify"):FireClient(player, { Kind = "Info", Text = `+{amount} {def.DisplayName} DNA ({now}/{need})` })
-	end
+	local formName = require(Shared.Config.DinoForms).Name(species, theme)
+	Net.Get("ItemFx"):FireClient(player, "DnaGained", Vector3.zero, {
+		Species = species, Theme = theme, Name = formName, Amount = amount, Have = now, Need = need,
+		Complete = now >= need, Free = next(data.DinoSpecies) == nil,
+	})
+	pcall(function()
+		require(Services.JourneyService).Check(player)
+	end)
 end
 
 -- Journal ------------------------------------------------------------------------------------------
@@ -228,7 +234,7 @@ local function onKilled(target: Model, killer: Player?, info)
 			data.Stats.BiggestKill = math.max(data.Stats.BiggestKill, def.Size)
 		end
 		Net.Get("Feed"):FireAllClients({ Text = `{killer.DisplayName} killed a {def.DisplayName} (+{granted.Credits or credits} CR)`, Color = if weak then Color3.fromRGB(255, 150, 40) else nil })
-		HuntService.AddDNA(killer, species, 1)
+		HuntService.AddDNA(killer, species, 1, target:GetAttribute("Theme"))
 		HuntService.Killed:Fire(killer, species, isNight, false)
 	end
 
@@ -332,7 +338,7 @@ local function capture(target: Model, player: Player)
 	end
 	-- a live capture gives a clean sample: 3x the DNA of a kill
 	if not d.Owner and not target:GetAttribute("Minion") then
-		HuntService.AddDNA(player, species, 3)
+		HuntService.AddDNA(player, species, 3, target:GetAttribute("Theme"))
 	end
 	Net.Get("Feed"):FireAllClients({ Text = `{player.DisplayName} captured a {def.DisplayName} (+{credits} CR)`, Color = Color3.fromRGB(90, 200, 255) })
 	Net.Get("ItemFx"):FireAllClients("Capture", target:GetPivot().Position, { Size = def.Size })
@@ -397,7 +403,21 @@ local function onPhoto(player: Player, model: any)
 		e.Photos += 1
 		e.Seen = true
 	end)
-	RewardService.Toast(player, `PHOTO LOGGED: {d.Def.DisplayName}`, "Reward")
+	-- v158: photos have a job now: a photo of a wild dino is a DNA sample (one per dino you snap, so a
+	-- peaceful Guardian-to-be can collect a dino without hurting any). Pets and summons don't count.
+	local model = d.Model
+	local snapped = model:GetAttribute("PhotoBy") or ""
+	local tag = `,{player.UserId},`
+	local data = DataService.GetData(player)
+	local owned = data ~= nil and data.DinoSpecies[d.Species] == true
+	if not owned and not d.Owner and not model:GetAttribute("Minion") and not string.find(snapped, tag, 1, true) then
+		model:SetAttribute("PhotoBy", (if snapped == "" then "," else snapped) .. `{player.UserId},`)
+		HuntService.AddDNA(player, d.Species, 1, model:GetAttribute("Theme"))
+	elseif owned then
+		RewardService.Toast(player, `PHOTO LOGGED: {model:GetAttribute("DisplayName") or d.Def.DisplayName}. You can already play as it!`, "Reward")
+	else
+		RewardService.Toast(player, `PHOTO LOGGED: {model:GetAttribute("DisplayName") or d.Def.DisplayName} (already photographed: find another one for DNA)`, "Reward")
+	end
 	HuntService.Photographed:Fire(player, d.Species)
 end
 

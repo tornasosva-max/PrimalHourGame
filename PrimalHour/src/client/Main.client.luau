@@ -55,6 +55,7 @@ local ORDER = {
 	UI.BossBarUI,
 	UI.UltimateUI,
 	UI.LevelUI,
+	UI.DinoRevealUI,
 	UI.HUD,
 	UI.DownedUI,
 	UI.PhaseUI,

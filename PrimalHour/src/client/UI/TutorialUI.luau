@@ -385,6 +385,49 @@ local function captureStage(): number
 	return 3
 end
 
+-- v158 the "BECOME A DINO" goal walks you through it the same way:
+--   1 collect DNA (marker: the nearest wild dino; shows your best species so far)
+--   2 DNA complete: SEQUENCE it at the Gene Lab (the first one is free)   3 INJECT it at the Gene Lab
+local DinoModeConfig = require(ReplicatedStorage.Shared.Config.DinoMode)
+local DinosList = require(ReplicatedStorage.Shared.Config.Dinos).List
+local DinoForms = require(ReplicatedStorage.Shared.Config.DinoForms)
+
+local function dinoStage(): (number, string?, number, number)
+	local owned = ClientData.Get("DinoSpecies") or {}
+	if next(owned) ~= nil then
+		return 3, nil, 0, 0
+	end
+	local dna = ClientData.Get("DinoDNA") or {}
+	local best, bestK, bestHave, bestNeed = nil, -1, 0, 0
+	for sp, have in dna do
+		local def = DinosList[sp]
+		if def then
+			local need = DinoModeConfig.DNARequired[def.Danger] or 20
+			if have >= need then
+				return 2, sp, have, need
+			end
+			local k = have / need
+			if k > bestK then
+				best, bestK, bestHave, bestNeed = sp, k, have, need
+			end
+		end
+	end
+	return 1, best, bestHave, bestNeed
+end
+
+local function dinoHint(): string
+	local stage, sp, have, need = dinoStage()
+	local name = sp and DinosList[sp] and string.upper(DinosList[sp].DisplayName) or nil
+	if stage == 3 then
+		return "Go to the GENE LAB and tap INJECT. You become the dino! Use its 3 special moves."
+	elseif stage == 2 then
+		return `Your {name} DNA is complete! Go to the GENE LAB and tap SEQUENCE. Your first dino is FREE!`
+	end
+	local photo = key("press [P]", "tap PHOTO")
+	local best = if name then ` Best so far: {name} {have}/{need}.` else ""
+	return `Collect DNA from ONE kind of dino: hunt it, capture it or {photo} near it.{best} Easy ones need only 6!`
+end
+
 local CAPTURE_HINTS = {
 	`First get the LULLABY CONCH at the Armory ({SLEEP_COST} Credits). Its sleepy song puts dinos to sleep!`,
 	"Step 1 of 3: Hold your LULLABY CONCH (the pink shell). Pick it on your gun bar, or add it from your BAG.",
@@ -515,6 +558,28 @@ local function journeyTarget(def): any
 			return nearestOf(CollectionService:GetTagged("PickaxeStand"))
 		end
 		return armoryTarget()
+	elseif k == "Dino" then
+		if def.Biome then
+			-- "PLAY AS A GUMMY DINO": DNA from that biome first (any of its dinos you own works)
+			local owned = ClientData.Get("DinoSpecies") or {}
+			for _, g in DinoForms.Groups do
+				if g.Id == def.Biome then
+					for _, f in g.Forms do
+						if owned[f.Species] then
+							return geneLabTarget()
+						end
+					end
+				end
+			end
+			if player:GetAttribute("Biome") ~= def.Biome then
+				return biomeTarget(def.Biome)
+			end
+			return wildDino(def.Biome)
+		end
+		if dinoStage() == 1 then
+			return wildDino(nil)
+		end
+		return geneLabTarget()
 	end
 	return nil -- Level, Boss: nothing to walk to
 end
@@ -551,6 +616,9 @@ local function journeyLabel(def): string
 		return "CAVE"
 	elseif k == "Own" then
 		return if def.Rod then "FISHING HUT" elseif def.Pick then "PICKAXE STAND" else "ARMORY"
+	elseif k == "Dino" then
+		local t = journeyTarget(def)
+		return if t == geneLabTarget() then "GENE LAB" else "GET DNA"
 	end
 	return ""
 end
@@ -1273,7 +1341,7 @@ end
 local GOAL_ICONS = {
 	Kill = "Target", Landmark = "Map", Cave = "Mining", Mine = "Pickaxe", Night = "Moon", Level = "XP",
 	Biome = "Footprint", Own = "Armory", Fish = "Fishing", Fossil = "Fossil", Capture = "Paw",
-	Guardian = "Boss", Boss = "Boss",
+	Guardian = "Boss", Boss = "Boss", Dino = "GeneLab",
 }
 local shownIcon = ""
 local function setGoalIcon(name: string?)
@@ -1437,7 +1505,7 @@ local function welcome()
 	card("WELCOME, RANGER", "You're stuck in a valley full of dinosaurs!", {
 		{ "HUNT", "Shoot dinos. Earn Credits!", "Target" },
 		{ "SELL & CRAFT", "Sell amber at the base. Craft cool gear.", "CoinStack" },
-		{ "UPGRADE & EVOLVE", "Buy better weapons. Become a dino!", "DinoHead" },
+		{ "BECOME A DINO!", "Collect a dino's DNA, then PLAY AS IT!", "DinoHead" },
 	}, "LET'S GO", function()
 		showTracker(true)
 	end, "skip the tutorial", function()
@@ -1504,6 +1572,8 @@ local function renderJourney()
 		hint ..= ` Tip: {tip}`
 	elseif def.Kind == "Night" and isNight() then
 		hint = "It's night! Survive until dawn: stay inside the base walls, or hunt for x1.75 XP."
+	elseif def.Kind == "Dino" and not def.Biome then
+		hint = dinoHint()
 	elseif def.Kind == "Capture" then
 		local stage = captureStage()
 		hint = CAPTURE_HINTS[stage]
@@ -1554,7 +1624,7 @@ function render()
 		local c, s = journeyState()
 		local def = c and JourneyConfig.Step(c, s)
 		-- (the capture goal's card pops open again at each of its little steps)
-		newGoal(if def and def.Kind == "Capture" then `J{c}.{s}.{captureStage()}` else `J{c}.{s}`)
+		newGoal(if def and def.Kind == "Capture" then `J{c}.{s}.{captureStage()}` elseif def and def.Kind == "Dino" then `J{c}.{s}.{(dinoStage())}` else `J{c}.{s}`)
 		return
 	end
 	local s = step()
