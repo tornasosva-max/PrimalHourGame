@@ -133,6 +133,39 @@ local function toggle(parent: Instance, def, order: number)
 	show(SettingsController.Get(def.Key))
 end
 
+-- v154: a card that steps through its options on each tap (Language: Auto / English / Español)
+local function choice(parent: Instance, def, order: number)
+	local row = Cartoon.Card(parent, CLAY, {
+		Name = def.Key,
+		Size = UDim2.new(1, -8, 0, 46),
+		LayoutOrder = order,
+		SliceScale = 0.26,
+	}, true) :: any
+	Cartoon.Bouncy(row, 1.02, 0.97)
+	Cartoon.Text(row, def.Label, 15, { AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0, 16, 0.5, 0), Size = UDim2.new(1, -170, 0, 22) })
+	local pill = Instance.new("Frame")
+	pill.AnchorPoint = Vector2.new(1, 0.5)
+	pill.Position = UDim2.new(1, -16, 0.5, 0)
+	pill.Size = UDim2.fromOffset(140, 28)
+	pill.BackgroundColor3 = Color3.fromRGB(70, 150, 220)
+	pill.Parent = row
+	UIKit.Corner(pill, 14)
+	UIKit.Stroke(pill, UIKit.INK, 2.5, 0)
+	local pillText = Cartoon.Text(pill, "", 15, { TextXAlignment = Enum.TextXAlignment.Center, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.new(1, -18, 1, -4) })
+	pillText:SetAttribute("NoTranslate", true) -- (the language names stay as they are)
+	local function show(v: string)
+		pillText.Text = if v == "Español" then "ESPAÑOL" else string.upper(v)
+	end
+	refreshers[def.Key] = show
+	row.Activated:Connect(function()
+		local i = table.find(def.Options, SettingsController.Get(def.Key)) or 1
+		local v = def.Options[i % #def.Options + 1]
+		show(v)
+		SettingsController.Set(def.Key, v)
+	end)
+	show(SettingsController.Get(def.Key))
+end
+
 function SettingsApp.Build(container: Frame)
 	local scroll = Instance.new("ScrollingFrame")
 	scroll.BackgroundTransparency = 1
@@ -160,6 +193,8 @@ function SettingsApp.Build(container: Frame)
 		order += 1
 		if def.Kind == "Slider" then
 			slider(scroll, def, order)
+		elseif def.Kind == "Choice" then
+			choice(scroll, def, order)
 		else
 			toggle(scroll, def, order)
 		end

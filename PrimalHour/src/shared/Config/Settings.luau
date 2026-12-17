@@ -1,5 +1,5 @@
 -- Player settings shown in the tablet's Settings app. Shared so the server can validate saves.
--- Kind "Slider": number in [Min, Max] shown as a %; Kind "Toggle": boolean.
+-- Kind "Slider": number in [Min, Max] shown as a %; Kind "Toggle": boolean; Kind "Choice" (v154): one of Options.
 
 local List = {
 	{ Key = "MusicVolume", Label = "Music volume", Kind = "Slider", Min = 0, Max = 1, Default = 1, Section = "AUDIO" },
@@ -11,6 +11,9 @@ local List = {
 	{ Key = "HitKnockback", Label = "Knockback when hit", Kind = "Toggle", Default = true, Section = "SCREEN" },
 	{ Key = "DinoTags", Label = "Dino name tags + health bars", Kind = "Toggle", Default = true, Section = "SCREEN" },
 	{ Key = "ShowControls", Label = "Controls card on screen (C)", Kind = "Toggle", Default = true, Section = "SCREEN" },
+	{ Key = "BigText", Label = "Bigger text (easier to read)", Kind = "Toggle", Default = false, Section = "SCREEN" }, -- v154
+	-- v154: Auto = Spanish for players whose Roblox language is Spanish, English for everyone else
+	{ Key = "Language", Label = "Language / Idioma", Kind = "Choice", Options = { "Auto", "English", "Español" }, Default = "Auto", Section = "LANGUAGE" },
 }
 
 local ByKey = {}
@@ -27,6 +30,8 @@ local function Clean(def, value: any): any
 		return math.clamp(math.floor(value * 100 + 0.5) / 100, def.Min, def.Max)
 	elseif def.Kind == "Toggle" then
 		return if type(value) == "boolean" then value else nil
+	elseif def.Kind == "Choice" then
+		return if type(value) == "string" and table.find(def.Options, value) then value else nil
 	end
 	return nil
 end

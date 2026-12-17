@@ -53,6 +53,7 @@ local ORDER = {
 	"RebirthService",
 	"LeaderboardService",
 	"RetentionService",
+	"CozyService",
 	"MonetizationService",
 	"AntiExploitService",
 	"AdminService",

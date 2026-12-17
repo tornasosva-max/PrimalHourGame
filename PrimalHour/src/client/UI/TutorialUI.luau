@@ -48,7 +48,7 @@ local function key(pc: string, mobile: string): string
 	return if touch() then mobile else pc
 end
 
-type Step = { Title: string, Hint: () -> string, Target: () -> Vector3?, Label: string }
+type Step = { Title: string, Hint: () -> string, Target: () -> Vector3?, Label: string, Icon: string? }
 
 -- Targets ------------------------------------------------------------------------------------------------
 
@@ -182,7 +182,7 @@ end
 
 local STEPS: { Step } = {
 	{
-		Title = "OPEN THE GATE & HEAD OUT", Label = "GATE",
+		Title = "OPEN THE GATE & HEAD OUT", Label = "GATE", Icon = "Lock",
 		Hint = function()
 			if ReplicatedStorage:GetAttribute("MainGateOpen") then
 				return "The gate is open. Walk outside the walls."
@@ -192,42 +192,42 @@ local STEPS: { Step } = {
 		Target = gateTarget,
 	},
 	{
-		Title = "SHOOT A DINOSAUR", Label = "DINO",
+		Title = "SHOOT A DINOSAUR", Label = "DINO", Icon = "Target",
 		Hint = function()
 			return if touch() then "Follow the marker. Tap FIRE to shoot it. Dinos pay Credits!" else "Follow the marker. Hold [Right-click] to aim, [Left-click] to fire. Dinos pay Credits!"
 		end,
 		Target = dinoTarget,
 	},
 	{
-		Title = "MINE AMBER", Label = "AMBER",
+		Title = "MINE AMBER", Label = "AMBER", Icon = "Amber",
 		Hint = function()
 			return `Go to the glowing orange crystal and {key("press [E]", "tap the MINE button")}. {key("Click", "Tap")} the targets to swing your pickaxe.`
 		end,
 		Target = amberTarget,
 	},
 	{
-		Title = "SELL YOUR AMBER", Label = "TRADER",
+		Title = "SELL YOUR AMBER", Label = "TRADER", Icon = "CoinStack",
 		Hint = function()
 			return `Bring it back to base, {key("press [E]", "tap the button")} at the Salvage Trader and pick SELL EVERYTHING FOR CREDITS.`
 		end,
 		Target = traderTarget,
 	},
 	{
-		Title = "CRAFT SOMETHING", Label = "CRAFTING",
+		Title = "CRAFT SOMETHING", Label = "CRAFTING", Icon = "Crafting",
 		Hint = function()
 			return `Go to the Crafting Station across the runway from the trader, {key("press [E]", "tap the button")} and CRAFT a Bandage. Scrap from dinos makes better gear!`
 		end,
 		Target = craftingTarget,
 	},
 	{
-		Title = "SPEND YOUR CREDITS", Label = "ARMORY",
+		Title = "SPEND YOUR CREDITS", Label = "ARMORY", Icon = "Armory",
 		Hint = function()
 			return `Walk to the ARMORY in the base and {key("press [E]", "tap the button")} at the counter to buy better weapons.`
 		end,
 		Target = armoryTarget,
 	},
 	{
-		Title = "BECOME A DINOSAUR", Label = "GENE LAB",
+		Title = "BECOME A DINOSAUR", Label = "GENE LAB", Icon = "GeneLab",
 		Hint = function()
 			return `Go upstairs in the Command HQ to the GENE LAB and {key("press [E]", "tap the button")}: hunt a species for DNA, then play as it!`
 		end,
@@ -728,6 +728,30 @@ local function buildTracker()
 	})
 	-- (long Journey titles shrink instead of running off the panel)
 	refs.title.TextScaled = true
+	-- v154: a big picture of the goal on a round badge (kids who can't read yet still get it):
+	-- hangs off the right edge on PC, the left edge on phones (fitBadge)
+	local Icons = require(ReplicatedStorage.Shared.Config.Icons)
+	local badge = Instance.new("ImageLabel")
+	badge.Name = "GoalIcon"
+	badge.BackgroundTransparency = 1
+	badge.Image = Icons.Pre.Medallion
+	badge.ImageColor3 = Color3.fromRGB(255, 236, 200)
+	badge.AnchorPoint = Vector2.new(0.5, 0.5)
+	badge.Size = UDim2.fromOffset(62, 62)
+	badge.ZIndex = 4
+	badge.Parent = tracker
+	local badgeScale = Instance.new("UIScale")
+	badgeScale.Parent = badge
+	local pic = Instance.new("ImageLabel")
+	pic.Name = "Pic"
+	pic.BackgroundTransparency = 1
+	pic.ScaleType = Enum.ScaleType.Fit
+	pic.AnchorPoint = Vector2.new(0.5, 0.5)
+	pic.Position = UDim2.fromScale(0.5, 0.5)
+	pic.Size = UDim2.fromScale(0.72, 0.72)
+	pic.ZIndex = 5
+	pic.Parent = badge
+	refs.goalBadge, refs.goalPic, refs.goalScale = badge, pic, badgeScale
 	local titleFit = Instance.new("UITextSizeConstraint")
 	titleFit.MaxTextSize = 21
 	titleFit.MinTextSize = 12
@@ -1144,6 +1168,54 @@ local function applyVisible(on: boolean)
 	end
 end
 
+-- v154 the goal picture's room: (left inset, right inset) for the text beside it
+local function badgePads(): (number, number)
+	if touch() then
+		return 22, 0
+	end
+	return 0, 22
+end
+
+-- the badge sits on the left edge on phones (the strip is centred) and the right edge on PC
+-- (the card is against the left of the screen)
+local function fitBadge(compact: boolean)
+	local b = refs.goalBadge
+	if not b then
+		return
+	end
+	local size = if compact then 50 else 62
+	b.Size = UDim2.fromOffset(size, size)
+	b.Position = if touch() then UDim2.new(0, 2, 0.5, 0) else UDim2.new(1, -2, 0.5, 0)
+end
+
+-- names from the UI sheets or the item / fish pictures (like Cartoon.Icon)
+local GOAL_ICONS = {
+	Kill = "Target", Landmark = "Map", Cave = "Mining", Mine = "Pickaxe", Night = "Moon", Level = "XP",
+	Biome = "Footprint", Own = "Armory", Fish = "Fishing", Fossil = "Fossil", Capture = "Paw",
+	Guardian = "Boss", Boss = "Boss",
+}
+local shownIcon = ""
+local function setGoalIcon(name: string?)
+	local pic = refs.goalPic
+	if not pic then
+		return
+	end
+	name = name or "Info"
+	if name == shownIcon then
+		return
+	end
+	shownIcon = name
+	local Icons = require(ReplicatedStorage.Shared.Config.Icons)
+	if not Icons.HasUI(name) and Icons.HasItem(name) then
+		Icons.ItemImage(pic, name)
+	else
+		Icons.UIImage(pic, name)
+	end
+	-- a little pop so the eye goes to it
+	refs.goalScale.Scale = 1.35
+	TweenService:Create(refs.goalScale, TweenInfo.new(0.45, Enum.EasingStyle.Back), { Scale = 1 }):Play()
+end
+
 -- v138: the tutorial is orange; each Journey chapter takes its biome's colour
 local function setLook(kind: string?)
 	local journey = kind == "Journey"
@@ -1165,7 +1237,8 @@ local function setLook(kind: string?)
 	beam.Color = ColorSequence.new(accent)
 	refs.skip.Text = if journey then "HIDE" else "SKIP"
 	tracker.Size = UDim2.fromOffset(360, if journey then 134 else 118)
-	refs.hint.Size = UDim2.new(1, -28, 0, if journey then 56 else 40)
+	local inL, inR = badgePads()
+	refs.hint.Size = UDim2.new(1, -28 - inL - inR, 0, if journey then 56 else 40)
 	if not journey then
 		refs.skipStep.Visible = false
 		refs.xpBack.Visible = false
@@ -1197,6 +1270,8 @@ applyCompact = function(force: boolean?)
 	end
 	compactShown = compact
 	local journey = mode == "Journey"
+	local inL, inR = badgePads()
+	fitBadge(compact)
 	if compact then
 		tracker.Size = UDim2.fromOffset(410, 50)
 		refs.hint.Visible = false
@@ -1204,8 +1279,8 @@ applyCompact = function(force: boolean?)
 		for _, pip in refs.pips do
 			pip.Visible = false
 		end
-		refs.title.Position = UDim2.fromOffset(14, 14)
-		refs.title.Size = UDim2.new(1, -112, 0, 28)
+		refs.title.Position = UDim2.fromOffset(14 + inL, 14)
+		refs.title.Size = UDim2.new(1, -112 - inL, 0, 28)
 		refs.titleFit.MinTextSize = 9
 		refs.distance.AnchorPoint = Vector2.new(1, 0.5)
 		refs.distance.Position = UDim2.new(1, -12, 0, 29)
@@ -1215,8 +1290,10 @@ applyCompact = function(force: boolean?)
 		refs.titleFit.MinTextSize = 12
 		tracker.Size = UDim2.fromOffset(360, if journey then 134 else 118)
 		refs.hint.Visible = true
-		refs.title.Position = UDim2.fromOffset(14, 18)
-		refs.title.Size = UDim2.new(1, -28, 0, 26)
+		refs.title.Position = UDim2.fromOffset(14 + inL, 18)
+		refs.title.Size = UDim2.new(1, -28 - inL - inR, 0, 26)
+		refs.hint.Position = UDim2.fromOffset(14 + inL, 46)
+		refs.hint.Size = UDim2.new(1, -28 - inL - inR, 0, if journey then 56 else 40)
 		refs.distance.AnchorPoint = Vector2.new(1, 1)
 		refs.distance.Position = UDim2.new(1, -14, 1, -11)
 		refs.distance.Size = UDim2.fromOffset(120, 14)
@@ -1368,6 +1445,7 @@ local function renderJourney()
 		end
 	end
 	refs.hint.Text = hint
+	setGoalIcon(GOAL_ICONS[def.Kind])
 	refs.xpBack.Visible = isLevel
 	refs.markerText.Text = journeyLabel(def)
 	for i, pip in refs.pips do
@@ -1407,6 +1485,7 @@ function render()
 	refs.stepLabel.Text = `TUTORIAL  ·  STEP {s}/{#STEPS}`
 	refs.title.Text = def.Title
 	refs.hint.Text = def.Hint()
+	setGoalIcon(def.Icon)
 	refs.markerText.Text = def.Label
 	for i, pip in refs.pips do
 		pip.BackgroundColor3 = if i < s then Color3.fromRGB(120, 220, 120) elseif i == s then ORANGE else Color3.fromRGB(150, 128, 110)

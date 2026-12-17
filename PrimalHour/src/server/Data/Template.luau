@@ -78,6 +78,7 @@ return {
 	GroupRewardClaimed = false,
 	-- v99 retention
 	FreeCrate = { NextAt = 0 }, -- os.time() the next free supply crate is ready
+	PlayGifts = { Day = 0, Seconds = 0, Claimed = 0 }, -- v154 playtime gifts (UTC day, seconds played that day, gifts opened)
 	BossBounty = { Day = 0 }, -- Calendar.Day() the featured-boss bounty was last paid
 	WeeklyStats = { Week = 0, Kills = 0, BiggestKill = 0, BossDamage = 0, Rings = 0, RewardedWeek = 0 },
 

@@ -185,9 +185,53 @@ function CargoUI.OpenTrader()
 	Cartoon.PopIn(w)
 end
 
+-- v154: your own dropped bag gets a big "YOUR BAG" marker you can see from far away (through walls),
+-- with the distance and how long it stays, so you can run back and pick it up.
+local function markOwnBag(m: Instance)
+	if not m:IsA("Model") or m.Name ~= "CargoSatchel" then
+		return
+	end
+	if m:GetAttribute("BagOwnerId") ~= player.UserId then
+		return
+	end
+	local bag = m.PrimaryPart or m:FindFirstChild("Bag")
+	if not bag then
+		return
+	end
+	local Cartoon = require(UI.Cartoon)
+	local board = Instance.new("BillboardGui")
+	board.Name = "PH_YourBag"
+	board.Adornee = bag
+	board.AlwaysOnTop = true
+	board.LightInfluence = 0
+	board.Size = UDim2.fromOffset(150, 74)
+	board.StudsOffsetWorldSpace = Vector3.new(0, 4, 0)
+	board.MaxDistance = 2000
+	board.ResetOnSpawn = false
+	board.Parent = gui
+	local icon = Cartoon.Icon(board, "Backpack", 38, { AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.fromScale(0.5, 0) })
+	local text = Cartoon.Text(board, "YOUR BAG", 16, { TextXAlignment = Enum.TextXAlignment.Center, Position = UDim2.fromOffset(0, 38), Size = UDim2.new(1, 0, 0, 18), TextColor3 = Color3.fromRGB(255, 200, 80) })
+	local sub = Cartoon.Text(board, "", 13, { TextXAlignment = Enum.TextXAlignment.Center, Position = UDim2.fromOffset(0, 56), Size = UDim2.new(1, 0, 0, 16) })
+	task.spawn(function()
+		local t = 0
+		while m.Parent and board.Parent do
+			local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart") :: BasePart?
+			local dist = if root then math.floor((root.Position - bag.Position).Magnitude) else 0
+			local left = math.max(0, math.floor((m:GetAttribute("GoneAt") or 0) - workspace:GetServerTimeNow()))
+			sub.Text = `{dist} m  ·  {left // 60}:{string.format("%02d", left % 60)}`
+			-- a little bob so it catches the eye
+			t += 1
+			icon.Position = UDim2.new(0.5, 0, 0, if t % 2 == 0 then 0 else -3)
+			text.TextColor3 = if left < 30 then Color3.fromRGB(255, 110, 90) else Color3.fromRGB(255, 200, 80)
+			task.wait(0.5)
+		end
+		board:Destroy()
+	end)
+end
+
 function CargoUI.Init()
-	-- the satchel you dropped when you died isn't yours to take back: hide its prompt for you
-	-- (local change; other players still see it and can loot it)
+	-- prompts tagged with your own OwnerId (the "Revive" prompt on your own downed body) are hidden
+	-- for you. (v154: your dropped bag is NOT: you can pick it back up.)
 	local me = game:GetService("Players").LocalPlayer.UserId
 	local function hideOwn(inst: Instance)
 		if inst:IsA("ProximityPrompt") and inst:GetAttribute("OwnerId") == me then
@@ -208,6 +252,15 @@ function CargoUI.Init()
 	gui.ResetOnSpawn = false
 	gui.DisplayOrder = 40
 	gui.Parent = player:WaitForChild("PlayerGui")
+
+	workspace.ChildAdded:Connect(function(c)
+		if c.Name == "CargoSatchel" then
+			task.defer(markOwnBag, c)
+		end
+	end)
+	for _, c in workspace:GetChildren() do
+		markOwnBag(c)
+	end
 
 	-- v104: a leather-brown slab with a backpack medallion, an amber row (amber picture + bar) and
 	-- a fossil row (fossil picture + count).

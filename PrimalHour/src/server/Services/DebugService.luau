@@ -568,6 +568,19 @@ local commands: { [string]: (Player, any) -> () } = {
 			player:SetAttribute("DebugExplorer", game:GetService("HttpService"):JSONEncode(data.Explorer))
 		end
 	end,
+	-- v154 playtime gifts: "GiftTime 300" sets today's played seconds ("GiftTime 0" also resets claims)
+	GiftTime = function(player, arg)
+		local data = DataService.GetData(player)
+		if data and data.PlayGifts then
+			local s = tonumber(arg) or 0
+			data.PlayGifts.Day = os.time() // 86400
+			data.PlayGifts.Seconds = s
+			if s == 0 then
+				data.PlayGifts.Claimed = 0
+			end
+			player:SetAttribute("GiftReadyAt", nil) -- (re-published on the next 5 s tick)
+		end
+	end,
 	-- v138 Journey: "JourneySet 2:3" jumps to chapter 2 step 3 ("JourneySet 1" = the start)
 	JourneySet = function(player, arg)
 		local data = DataService.GetData(player)

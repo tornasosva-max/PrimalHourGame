@@ -128,6 +128,36 @@ local function buildDowned()
 	end)
 end
 
+-- v154: one short tip about what got you, so dying teaches something
+local DANGER_TIPS = {
+	Docile = "Plant-eaters fight back when you hurt them. Step back after a few hits!",
+	Territorial = "This one guards its home. Back away and it calms down!",
+	Predator = "Hunters come in packs. Stay with friends, or fight near a camp!",
+	Mutant = "Mutants are tough! Get a stronger weapon at the ARMORY first.",
+	Apex = "Giant dinos need a team. Everyone shoot its HEAD!",
+}
+local function tipFor(species: string?): string
+	if not species then
+		return "Watch your step out there! Heal up with a Bandage."
+	end
+	local Dinos = require(Shared.Config.Dinos)
+	local def
+	for _, d in Dinos.List do
+		if d.DisplayName == species then
+			def = d
+		end
+	end
+	if not def then
+		return "Upgrade your gun at the ARMORY in the base!"
+	end
+	if math.random() < 0.5 then
+		local look = def.Look or {}
+		local horns = look.Frill or look.Crest or look.Dome or look.Horns or look.Sail
+		return if horns then "Aim for the HEAD or HORNS for CRITICAL hits!" else "Aim for the HEAD for CRITICAL hits (x2 damage)!"
+	end
+	return DANGER_TIPS[def.Danger] or "Upgrade your gun at the ARMORY in the base!"
+end
+
 local function showDeath(species: string?, respawnSeconds: number)
 	local screen = Instance.new("Frame")
 	screen.Name = "KnockedOut"
@@ -142,10 +172,10 @@ local function showDeath(species: string?, respawnSeconds: number)
 	holder.BackgroundTransparency = 1
 	holder.AnchorPoint = Vector2.new(0.5, 0.5)
 	holder.Position = UDim2.fromScale(0.5, 0.5)
-	holder.Size = UDim2.fromOffset(640, 440)
+	holder.Size = UDim2.fromOffset(640, 520)
 	holder.ZIndex = 51
 	holder.Parent = screen
-	Cartoon.FitToScreen(holder, 660, 460)
+	Cartoon.FitToScreen(holder, 660, 540)
 	Cartoon.PopIn(holder, 0.6)
 
 	Cartoon.Burst(holder, Color3.fromRGB(255, 90, 80), 420, { Position = UDim2.fromOffset(320, 64), ImageTransparency = 0.7, ZIndex = 51 })
@@ -169,6 +199,18 @@ local function showDeath(species: string?, respawnSeconds: number)
 	end
 	local countdown = Cartoon.Text(holder, "", 20, { TextXAlignment = Enum.TextXAlignment.Center, Position = UDim2.fromOffset(0, y), Size = UDim2.new(1, 0, 0, 24), ZIndex = 53 })
 	local _, setBar = Cartoon.Bar(holder, Color3.fromRGB(90, 200, 255), { AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.fromOffset(320, y + 30), Size = UDim2.fromOffset(300, 18), ZIndex = 53 })
+	-- v154: a tip, and a reminder that your bag is waiting where you fell
+	local tipCard = Cartoon.Card(holder, Color3.fromRGB(70, 150, 90), { AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.fromOffset(320, y + 60), Size = UDim2.fromOffset(520, 44), SliceScale = 0.3, ZIndex = 52 })
+	Cartoon.Icon(tipCard, "Info", 30, { AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0, 10, 0.5, 0), ZIndex = 53 })
+	Cartoon.Text(tipCard, "TIP: " .. tipFor(species), 17, { TextWrapped = true, Position = UDim2.fromOffset(48, 0), Size = UDim2.new(1, -58, 1, 0), ZIndex = 53 })
+	local bagLine = Cartoon.Text(holder, "", 18, { TextXAlignment = Enum.TextXAlignment.Center, Position = UDim2.fromOffset(0, y + 110), Size = UDim2.new(1, 0, 0, 22), TextColor3 = Color3.fromRGB(255, 200, 80), ZIndex = 53 })
+	task.delay(0.6, function()
+		for _, c in workspace:GetChildren() do
+			if c.Name == "CargoSatchel" and c:GetAttribute("BagOwnerId") == player.UserId then
+				bagLine.Text = "Your bag dropped where you fell. Go get it back!"
+			end
+		end
+	end)
 
 	local started = os.clock()
 	local alive = true

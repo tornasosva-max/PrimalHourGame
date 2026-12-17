@@ -1475,6 +1475,7 @@ function OutpostBuilder.Build(world: Instance)
 	task.wait()
 	dressing(folder, walls, rng)
 	plotMarkers(folder)
+	OutpostBuilder.CozyCampfire(folder)
 
 	-- spawn pad on the plaza, facing the Time Gate (a teal rim round it)
 	local spawn = Instance.new("SpawnLocation")
@@ -1495,6 +1496,51 @@ function OutpostBuilder.Build(world: Instance)
 		box(rim, SPAWN.X + s * 8, Y, SPAWN.Z - 8, SPAWN.X + s * 9.5, Y + 0.4, SPAWN.Z + 8, TEAL, { name = "SpawnRim" })
 	end
 	return folder
+end
+
+-- v154 the Cozy Campfire on the plaza (east of the spawn): log benches round a crackling fire.
+-- At night scared Rangers can sit here and roast marshmallows (CozyService adds the prompt).
+OutpostBuilder.COZY_SPOT = Vector3.new(46, 0, 924)
+function OutpostBuilder.CozyCampfire(folder: Instance): Model
+	local old = folder:FindFirstChild("CozyCampfire")
+	if old then
+		old:Destroy()
+	end
+	local VfxEmitters = require(ReplicatedStorage.Shared.Modules.VfxEmitters)
+	local m = Kit.Model("CozyCampfire", folder)
+	local c = Vector3.new(OutpostBuilder.COZY_SPOT.X, Y, OutpostBuilder.COZY_SPOT.Z)
+	local STONE_C = { Color3.fromRGB(120, 116, 110), Color3.fromRGB(96, 92, 88) }
+	-- a ring of chunky stones
+	for i = 0, 9 do
+		local a = i / 10 * math.pi * 2
+		Kit.Part({ Name = "RingStone", Size = Vector3.new(1.6, 1, 1.2), CFrame = CFrame.new(c + Vector3.new(math.cos(a) * 3.2, 0.5, math.sin(a) * 3.2)) * CFrame.Angles(0, -a, 0), Color = STONE_C[i % 2 + 1], Material = Enum.Material.Plastic, Parent = m })
+	end
+	Kit.Part({ Name = "Coals", Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.3, 3.6, 3.6), CFrame = CFrame.new(c + Vector3.new(0, 0.15, 0)) * CFrame.Angles(0, 0, math.rad(90)), Color = Color3.fromRGB(255, 96, 24), Material = Enum.Material.Neon, CanCollide = false, CastShadow = false, Parent = m })
+	for i = 0, 4 do
+		local a = i / 5 * math.pi * 2 + 0.3
+		local cf = CFrame.new(c) * CFrame.Angles(0, a, 0) * CFrame.new(0, 0.9, 0.9) * CFrame.Angles(math.rad(-50), 0, 0)
+		Kit.Part({ Name = "Log", Size = Vector3.new(0.6, 2.8, 0.6), CFrame = cf, Color = if i % 2 == 0 then Color3.fromRGB(70, 48, 32) else Color3.fromRGB(52, 38, 28), Material = Enum.Material.Wood, CanCollide = false, Parent = m })
+		Kit.Part({ Name = "LogTip", Size = Vector3.new(0.62, 0.4, 0.62), CFrame = cf * CFrame.new(0, 1.2, 0), Color = Color3.fromRGB(255, 110, 30), Material = Enum.Material.Neon, CanCollide = false, CastShadow = false, Parent = m })
+	end
+	local flame = Kit.Part({ Name = "Flame", Size = Vector3.new(2.4, 0.4, 2.4), CFrame = CFrame.new(c + Vector3.new(0, 1.4, 0)), Transparency = 1, CanCollide = false, CastShadow = false, Parent = m })
+	VfxEmitters.Fire(flame, 1.9, nil, { Volume = true })
+	local light = Instance.new("PointLight")
+	light.Range = 22
+	light.Brightness = 1.2
+	light.Color = Color3.fromRGB(255, 160, 80)
+	light.Parent = flame
+	-- four log benches facing the fire
+	for i = 0, 3 do
+		local a = i / 4 * math.pi * 2 + math.pi / 4
+		local at = c + Vector3.new(math.cos(a) * 7, 0, math.sin(a) * 7)
+		local face = CFrame.lookAt(at, Vector3.new(c.X, at.Y, c.Z))
+		-- (a cylinder lies along its X axis: the bench runs sideways, round the fire)
+		Kit.Part({ Name = "Bench", Shape = Enum.PartType.Cylinder, Size = Vector3.new(5.5, 1.5, 1.5), CFrame = face * CFrame.new(0, 0.75, 0), Color = Color3.fromRGB(150, 108, 66), Material = Enum.Material.Wood, Parent = m })
+	end
+	-- (the prompt lives on this invisible part; CozyService finds it)
+	local spot = Kit.Part({ Name = "RoastSpot", Size = Vector3.new(1, 1, 1), CFrame = CFrame.new(c + Vector3.new(0, 2, 0)), Transparency = 1, CanCollide = false, CanQuery = false, Parent = m })
+	_ = spot
+	return m
 end
 
 -- Rebuild just the base in place (Studio command bar / MCP, Edit mode): the old Outpost folder is

@@ -103,4 +103,16 @@ return {
 		Eggs = { { "Compsognathus", 60 }, { "Gallimimus", 30 }, { "Velociraptor", 10 } },
 		EggFallbackCredits = 1500,
 	},
+	-- v154 playtime gifts: play today and gifts unlock at these minutes (counted across sessions,
+	-- reset each UTC day). Kept small on purpose: ~1,200 Credits a day in all.
+	PlayGifts = {
+		{ Minutes = 5, Credits = 100 },
+		{ Minutes = 10, Amber = 8 },
+		{ Minutes = 15, Credits = 150 },
+		{ Minutes = 25, FossilShards = 2 },
+		{ Minutes = 35, Credits = 250 },
+		{ Minutes = 50, Amber = 15 },
+		{ Minutes = 60, Credits = 300, FossilShards = 3 },
+		{ Minutes = 90, Credits = 400, FossilShards = 5 },
+	},
 }

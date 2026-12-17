@@ -160,6 +160,80 @@ local function claimCrate(player: Player)
 	return result(true, "", { Rewards = lines, NextAt = data.FreeCrate.NextAt })
 end
 
+-- Playtime gifts (v154) ----------------------------------------------------------------------------------------
+-- Quests.PlayGifts: the longer you play today, the more gifts. Time counts while you're in the game with a
+-- character (Roblox kicks idle players after 20 minutes, so AFK can't farm it). Resets each UTC day.
+-- Player attributes: GiftIndex (next gift number, nil when all are open) and GiftReadyAt (server time).
+
+local function giftState(data)
+	local g = data.PlayGifts
+	local day = os.time() // 86400
+	if g.Day ~= day then
+		g.Day, g.Seconds, g.Claimed = day, 0, 0
+	end
+	return g
+end
+
+local function publishGift(player: Player, data)
+	local g = giftState(data)
+	local nextGift = Quests.PlayGifts[g.Claimed + 1]
+	if not nextGift then
+		player:SetAttribute("GiftIndex", nil)
+		player:SetAttribute("GiftReadyAt", nil)
+		return
+	end
+	player:SetAttribute("GiftIndex", g.Claimed + 1)
+	local at = workspace:GetServerTimeNow() + math.max(0, nextGift.Minutes * 60 - g.Seconds)
+	local old = player:GetAttribute("GiftReadyAt")
+	if type(old) ~= "number" or math.abs(old - at) > 2 then
+		player:SetAttribute("GiftReadyAt", at)
+	end
+end
+
+local GIFT_NAMES = { Credits = "Credits", Amber = "Amber", FossilShards = "Fossil Shards" }
+local function claimGift(player: Player)
+	local data = DataService.GetData(player)
+	if not data then
+		return result(false, "Unavailable.")
+	end
+	local g = giftState(data)
+	local gift = Quests.PlayGifts[g.Claimed + 1]
+	if not gift then
+		return result(false, "That's every gift for today! Come back tomorrow.")
+	end
+	if g.Seconds < gift.Minutes * 60 then
+		return result(false, "Not yet! Keep playing.")
+	end
+	g.Claimed += 1
+	local grant, lines = {}, {}
+	for _, kind in { "Credits", "Amber", "FossilShards" } do
+		if gift[kind] then
+			grant[kind] = gift[kind]
+			table.insert(lines, { Kind = kind, Text = `{gift[kind]} {GIFT_NAMES[kind]}` })
+		end
+	end
+	RewardService.Grant(player, grant, "PlayGift", { TimeOfDay = false, Exact = true, Text = `GIFT {g.Claimed}/{#Quests.PlayGifts}` })
+	publishGift(player, data)
+	return result(true, "", { Rewards = lines, Index = g.Claimed })
+end
+
+local function giftLoop()
+	local STEP = 5
+	while true do
+		task.wait(STEP)
+		for _, player in Players:GetPlayers() do
+			local data = DataService.GetData(player)
+			if data and player.Character then
+				local g = giftState(data)
+				if Quests.PlayGifts[g.Claimed + 1] then
+					g.Seconds += STEP
+				end
+				publishGift(player, data)
+			end
+		end
+	end
+end
+
 -- Boss Calendar ------------------------------------------------------------------------------------------------
 
 local function publishCalendar()
@@ -209,12 +283,16 @@ function RetentionService.Init()
 	Net.OnServerInvoke("Retention", 2, 4, function(player, action)
 		if action == "ClaimCrate" then
 			return claimCrate(player)
+		elseif action == "ClaimGift" then
+			return claimGift(player)
 		end
 		return result(false, "Unknown action.")
 	end)
+	task.spawn(giftLoop)
 
 	DataService.ProfileLoaded:Connect(function(player, data)
 		player:SetAttribute("CrateReadyAt", data.FreeCrate.NextAt)
+		publishGift(player, data)
 		task.spawn(function()
 			pcall(payWeeklyPrizes, player, data)
 			weekly(data)

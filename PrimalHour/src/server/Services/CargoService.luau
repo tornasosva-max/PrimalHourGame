@@ -258,6 +258,8 @@ local function groundUnder(position: Vector3): (Vector3, Vector3)
 	return position - Vector3.new(0, 3, 0), Vector3.yAxis
 end
 
+local OWNER_ONLY = 120 -- v154: seconds only the owner can pick their dropped bag back up
+
 local function dropSatchel(position: Vector3, c: Cargo, ownerName: string, ownerId: number)
 	local m = Instance.new("Model")
 	m.Name = "CargoSatchel"
@@ -318,7 +320,11 @@ local function dropSatchel(position: Vector3, c: Cargo, ownerName: string, owner
 	prompt.HoldDuration = 1.2
 	prompt.MaxActivationDistance = 10
 	prompt.RequiresLineOfSight = false
-	prompt:SetAttribute("OwnerId", ownerId) -- the owner's client hides this prompt (CargoUI)
+	-- v154: it's still YOUR bag: you can run back and pick it up (the owner's client marks it "YOUR BAG").
+	-- For the first OWNER_ONLY seconds only you can; after that any Ranger can save it.
+	m:SetAttribute("BagOwnerId", ownerId)
+	m:SetAttribute("OwnerOnlyUntil", workspace:GetServerTimeNow() + OWNER_ONLY)
+	m:SetAttribute("GoneAt", workspace:GetServerTimeNow() + Cfg.SatchelSeconds)
 	prompt.Parent = bag
 	m.PrimaryPart = bag
 	m.Parent = workspace
@@ -327,14 +333,14 @@ local function dropSatchel(position: Vector3, c: Cargo, ownerName: string, owner
 		if taken then
 			return
 		end
-		-- dying costs you your cargo: you can't loot your own satchel back, other Rangers can
-		if player.UserId == ownerId then
-			RewardService.Toast(player, "You lost this cargo when you died. Another Ranger can still loot it.", "Warning")
+		local mine = player.UserId == ownerId
+		if not mine and workspace:GetServerTimeNow() < (m:GetAttribute("OwnerOnlyUntil") or 0) then
+			RewardService.Toast(player, `This is {ownerName}'s bag. Give them a moment to get it back!`, "Warning")
 			return
 		end
 		taken = true
 		m:Destroy()
-		CargoService.Add(player, { Amber = c.Amber, Fossils = c.Fossils, FossilValue = c.FossilValue, Shards = c.Shards }, "RECOVERED")
+		CargoService.Add(player, { Amber = c.Amber, Fossils = c.Fossils, FossilValue = c.FossilValue, Shards = c.Shards }, if mine then "GOT YOUR BAG BACK" else "RECOVERED")
 	end)
 	task.delay(Cfg.SatchelSeconds, function()
 		if m.Parent then
@@ -366,7 +372,7 @@ function CargoService.Init()
 		if root then
 			dropSatchel(root.Position, c, player.DisplayName, player.UserId)
 		end
-		RewardService.Toast(player, "You died and lost your cargo. It dropped where you fell for other Rangers to loot.", "Danger")
+		RewardService.Toast(player, "Your bag dropped where you fell. Go back and grab it!", "Warning")
 	end)
 	local function onPlayer(p: Player)
 		mirror(p)

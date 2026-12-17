@@ -2724,3 +2724,28 @@ The capture goal never said WHAT captures a dino, and gentle dinos bolted faster
 9. **Small fixes** - ClassGear hip items moved to the back-right of the hips, turned 42 deg (visible from the
    game camera, not under the arm). Biome unlocks give a NEW PLACE GIFT of 250 x level Credits (Riverbend 750,
    Tar Pits 1500, Redstone 2500...) because biome gear cost more than players had saved.
+## v154 - Keep your bag, death tips, Spanish, goal pictures, cozy campfire, Big Text, playtime gifts
+- **Keep your bag** (CargoService, CargoUI, World.SatchelSeconds 150 -> 240): when you die your cargo drops as
+  a satchel YOU can pick back up. Only you can take it for the first 2 minutes (others get "this is X's bag").
+  Your own bag shows a "YOUR BAG" marker through walls with distance and time left (red under 30 s).
+- **Clearer death screen** (DownedUI): a green TIP card about what got you (by danger class, or the head/horns
+  crit tip), and a line that your bag is waiting where you fell.
+- **Spanish** (client/UI/Lang + shared/Config/LangEs, Settings > Language: Auto / English / Español; Auto =
+  Spanish when the Roblox language is Spanish). Lang watches every label in PlayerGui and swaps known
+  English lines (exact, ALL CAPS, touch wording swaps, patterns with numbers) for Spanish; prompts too.
+  Unknown lines stay English. Labels with the NoTranslate attribute are skipped. Switching back restores
+  English. To add a line: put the exact English text in LangEs.Exact. (Roblox auto-translation in Creator
+  Dashboard > Localization can cover the rest.)
+- **Goal pictures** (TutorialUI): the tutorial / Journey card has a round picture badge of the goal
+  (target, pickaxe, map, moon...) so kids who can't read yet still get it. Phones: left edge, PC: right edge.
+- **Cozy campfire** (OutpostBuilder.CozyCampfire at (46, FloorY, 924) on the plaza, built in the place;
+  new server CozyService): hold E to roast a marshmallow on a stick = full heal. Roast one at night and stay
+  in the base till dawn = COZY NIGHT BONUS +40 Credits. At nightfall, Rangers up to level 12 who are out in
+  the wild get "Scared? The BASE and CAMPS are safe".
+- **Big Text** (Settings > SCREEN "Bigger text"): TextFit lets every label grow to 1.25x (still capped by its box).
+- **Playtime gifts** (Quests.PlayGifts, RetentionService, new PlayGiftUI, Template.PlayGifts): a gift chip by
+  the day dial counts down; gifts at 5/10/15/25/35/50/60/90 minutes played today (Credits 100/150/250/300/400,
+  Amber 8/15, Fossil Shards 2/3/5; ~1,200 Credits a day in total). Time only counts with a character; resets
+  each UTC day. PC: chip right of the dial; phones: left of it. Debug: "GiftTime 300" sets today's seconds.
+- Tested in Play (PC + Galaxy A06 sim): gift 1 claim (100 -> 200 CR), Spanish HUD/Journey/death screen,
+  bag drop + pick-up, campfire heal (61 -> 100) and dawn bonus (100 -> 140), 0 errors.
