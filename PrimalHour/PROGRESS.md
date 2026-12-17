@@ -2843,3 +2843,6 @@ no sync, no playtest, no place save. Test everything below as soon as Studio rec
   tests through Remotes.DebugCommand (client) or read instance attributes (dino "State").
 - Not tested yet: turret damage / stagger / gate cover, gate grace, Lullaby Conch single target, nametag cap
   on a phone, own-trophy billboard hiding.
+### v151-v156 PUBLISHED (2026-12-17)
+- The user said "Publish it". Published from Studio (File > Publish); Studio confirmed "was published to Roblox".
+  The live game now has everything up to v156.
