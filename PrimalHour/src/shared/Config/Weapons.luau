@@ -62,7 +62,7 @@ local Weapons = {
 	LullabyConch = {
 		Name = "Lullaby Conch", Category = "Ranged", Mode = "Cone", Rarity = "Uncommon", Cost = 3500, Short = "CNC",
 		Biome = "Riverbend", Trick = "Lullaby", Hold = "Pistol",
-		Role = "Blows a sleepy sea song. Every dino in front gets drowsy and slow. A dino that falls ASLEEP can be captured for 1.5x pay!",
+		Role = "Blows a sleepy sea song at the dino you aim at. Hurt it first: worn-out dinos fall asleep much faster. A dino that falls ASLEEP can be captured for 1.5x pay!",
 		Stats = { Damage = 6, Sedation = 17, ConeAngle = 34, FireRate = 1.4, Magazine = 6, Reload = 2.4, Range = 46, Slow = 0.7, Recoil = 1 },
 		Effects = { "Sedate" },
 		TierV = "Deep Sleep: sleeping dinos stay asleep 50% longer.",

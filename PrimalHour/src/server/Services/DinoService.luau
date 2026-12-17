@@ -192,6 +192,17 @@ local function validTarget(player: Player, d: any?): boolean
 	if player:GetAttribute("InCamp") then
 		return false
 	end
+	-- v156: a cave Elder only fights Rangers inside its own chamber, it never follows you out
+	if d ~= nil and d.Model ~= nil then
+		local lair = d.Model:GetAttribute("LairCenter")
+		local r = c:FindFirstChild("HumanoidRootPart") :: BasePart?
+		if typeof(lair) == "Vector3" and r then
+			local flat = Vector3.new(r.Position.X - lair.X, 0, r.Position.Z - lair.Z).Magnitude
+			if flat > (d.Model:GetAttribute("LairRadius") or 42) or math.abs(r.Position.Y - lair.Y) > 30 then
+				return false
+			end
+		end
+	end
 	if player:GetAttribute("InMainBase") then
 		local dinoInside = d ~= nil and d.Root ~= nil and HazardService.InMainBase(d.Root.Position)
 		if not dinoInside and not base().IsGateOpen() then
@@ -602,13 +613,49 @@ local function detectionRange(d: Dino, player: Player): number
 	return range
 end
 
+-- v156 fair fights: how many wild hunters may be on one player at a time. A starter used to get
+-- jumped by ~15 dinos at once at night. Grows a little with the player's level.
+local HUNT_STATES = { Stalk = true, Attack = true, Charge = true, Defend = true }
+local LevelService
+local function hunterCap(player: Player): number
+	LevelService = LevelService or require(Services.LevelService)
+	local ok, lv = pcall(LevelService.Level, player)
+	lv = if ok and type(lv) == "number" then lv else 1
+	return if lv < 8 then 3 elseif lv < 20 then 4 else 5
+end
+local function huntersOn(player: Player, except: any?): number
+	local n = 0
+	for _, o in dinos do
+		if o ~= except and o.Target == player and not o.Dead and not o.Owner and HUNT_STATES[o.State] then
+			n += 1
+		end
+	end
+	return n
+end
+-- v156: a few seconds' head start after stepping out of the outpost (the night used to be over
+-- the moment the gate opened)
+local GATE_GRACE = 8
+local function inGateGrace(player: Player): boolean
+	return now() - (player:GetAttribute("LeftBaseAt") or -100) < GATE_GRACE
+end
+-- may `d` start hunting `player` now? (one it's already on, or one that shot it, always counts)
+local function roomToHunt(d: any, player: Player): boolean
+	if d.Target == player or d.Model:GetAttribute("Boss") or d.Def.Danger == "Apex" then
+		return true
+	end
+	if inGateGrace(player) then
+		return false
+	end
+	return huntersOn(player, d) < hunterCap(player)
+end
+
 -- Returns the best visible/heard player, or nil.
 local function perceive(d: Dino): Player?
 	local pos = d.Root.Position
 	local best, bestDist = nil, math.huge
 	local hearing = DayNightService.GetHearingMultiplier()
 	for _, player in Players:GetPlayers() do
-		if validTarget(player, d) then
+		if validTarget(player, d) and roomToHunt(d, player) then
 			local root = charRoot(player)
 			if root then
 				local dist = (root.Position - pos).Magnitude
@@ -1228,6 +1275,10 @@ local function alertGroup(d: Dino, state: string, target: Player?)
 	if d.Group then
 		for _, other in d.Group do
 			if other ~= d and not other.Dead and dinos[other.Model] then
+				-- (v156: packmates only pile on while there's room under the hunter cap; the rest hang back)
+				if target and HUNT_STATES[state] and not roomToHunt(other, target) then
+					continue
+				end
 				other.Target = target or other.Target
 				setState(other, state)
 			end
@@ -2397,7 +2448,10 @@ local function spawnLoop()
 					spawnCaveNear(root, player)
 					total = count()
 				end
-			elseif root and total < SpawnTables.MaxDinosServer then
+			-- v156: nothing spawns for someone safe inside the outpost or a camp. Dinos used to keep
+			-- spawning round you while you waited for the night to pass, piled up outside the walls,
+			-- and all jumped you at once when the gate opened.
+			elseif root and total < SpawnTables.MaxDinosServer and not player:GetAttribute("InSafeZone") then
 				local near = 0
 				for _, d in dinos do
 					-- (pets, bosses and retreating dinos don't count against the wild ones near you)

@@ -847,6 +847,23 @@ function Cartoon.StudTop(brick: GuiObject, color: Color3, o: StudOptions?): Fram
 	row.Parent = brick
 	local tint = opt.Color or lighten(color, 0.1)
 	local count = -1
+	-- v156: the studs stay on the FLAT part of the top edge. Before, the end studs' centres sat at
+	-- the inset, so half of each hung out over the rounded corner and looked like it was floating.
+	-- Now the row starts after the corner radius and every stud sits fully inside the row.
+	local function cornerRadius(): number
+		local r = 0
+		if brick:IsA("ImageLabel") or brick:IsA("ImageButton") then
+			local img = brick :: ImageLabel
+			if img.ScaleType == Enum.ScaleType.Slice then
+				r = img.SliceCenter.Min.X * img.SliceScale
+			end
+		end
+		local uc = brick:FindFirstChildOfClass("UICorner")
+		if uc then
+			r = math.max(r, uc.CornerRadius.Offset + uc.CornerRadius.Scale * unscaledSize(brick).Y)
+		end
+		return r
+	end
 	local function layout()
 		local z = layerZ(row, brick, opt.ZIndex)
 		if row.ZIndex ~= z then
@@ -855,7 +872,14 @@ function Cartoon.StudTop(brick: GuiObject, color: Color3, o: StudOptions?): Fram
 				(s :: GuiObject).ZIndex = z
 			end
 		end
-		local n = opt.Count or math.max(1, math.floor((unscaledSize(brick).X - 2 * inset) / spacing + 0.5))
+		local edge = math.max(inset, math.ceil(cornerRadius() * 0.85) + 2)
+		row.Position = UDim2.new(0, edge, 0, -h + (opt.Overlap or math.ceil(h * 0.25) + 2))
+		row.Size = UDim2.new(1, -2 * edge, 0, h)
+		local free = unscaledSize(brick).X - 2 * edge
+		local n = opt.Count or math.max(1, math.floor((free - w) / spacing + 1.0001))
+		if free < w then
+			n = 0 -- too small for even one stud on the flat part: none, rather than one on a corner
+		end
 		if n == count then
 			return
 		end
@@ -867,8 +891,11 @@ function Cartoon.StudTop(brick: GuiObject, color: Color3, o: StudOptions?): Fram
 			s.BackgroundTransparency = 1
 			s.Image = Icons.Pre.StudSide
 			s.ImageColor3 = tint
-			s.AnchorPoint = Vector2.new(0.5, 0)
-			s.Position = UDim2.fromScale(if n == 1 then 0.5 else (i - 1) / (n - 1), 0)
+			-- anchor = position: the first stud's left edge and the last stud's right edge sit exactly
+			-- at the ends of the row, never past them
+			local f = if n == 1 then 0.5 else (i - 1) / (n - 1)
+			s.AnchorPoint = Vector2.new(f, 0)
+			s.Position = UDim2.fromScale(f, 0)
 			s.Size = UDim2.fromOffset(w, h)
 			s.ZIndex = row.ZIndex
 			noClicks(s)

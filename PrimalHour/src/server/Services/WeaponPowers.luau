@@ -334,19 +334,35 @@ FIRE.Hive = function(player, weaponId, def, stats, origin, dir)
 end
 
 -- SHIPWRECK: Lullaby Conch. A cone of sleepy music.
+-- v156: the song puts ONE dino to sleep (the one you aim at most directly), not the whole herd: it used
+-- to sedate every dino in the cone, so one player cleared fights by capturing everything instead of
+-- fighting. And a dino has to be worn down first: at full health the song works at half strength, on a
+-- badly hurt dino at full strength or a bit more. Fight it, THEN sing it to sleep.
 FIRE.Lullaby = function(player, weaponId, def, stats, origin, dir)
 	local half = math.rad(stats.ConeAngle / 2)
+	local best, bestScore = nil, math.huge
 	for _, target in DamageService.TargetsInRadius(origin, stats.Range) do
 		local to = posOf(target) - origin
 		-- v152: up close the narrow cone missed a dino right in front of you (the muzzle sits off to the
 		-- side), so anything near and roughly ahead always hears the song
 		local near = to.Magnitude < 12 + sizeOf(target) * 0.6 and to.Magnitude > 0.1 and to.Unit:Dot(dir) > 0.35
-		if near or (to.Magnitude > 0.1 and math.acos(math.clamp(to.Unit:Dot(dir), -1, 1)) <= half) then
-			local _, killed = hit(player, weaponId, target, stats.Damage, "Sedate")
-			if not killed then
-				DamageService.Sedate(target, stats.Sedation * (1 + (player:GetAttribute("PerkSedationPower") or 0)), player, stats.TierV)
-				DamageService.Slow(target, stats.Slow, 1.6)
+		local angle = if to.Magnitude > 0.1 then math.acos(math.clamp(to.Unit:Dot(dir), -1, 1)) else math.pi
+		if near or angle <= half then
+			-- closest to the aim line wins, distance breaks ties
+			local score = angle * 60 + to.Magnitude
+			if score < bestScore then
+				best, bestScore = target, score
 			end
+		end
+	end
+	if best then
+		local _, killed = hit(player, weaponId, best, stats.Damage, "Sedate")
+		if not killed then
+			local hp = best:GetAttribute("Health") or 1
+			local maxHp = math.max(best:GetAttribute("MaxHealth") or 1, 1)
+			local worn = 0.5 + (1 - math.clamp(hp / maxHp, 0, 1)) * 0.75 -- 0.5 at full health, 1.25 near death
+			DamageService.Sedate(best, stats.Sedation * worn * (1 + (player:GetAttribute("PerkSedationPower") or 0)), player, stats.TierV)
+			DamageService.Slow(best, stats.Slow, 1.6)
 		end
 	end
 	fx("Lullaby", origin, { Direction = dir, Range = stats.Range, Angle = stats.ConeAngle })

@@ -501,6 +501,15 @@ function CaveMapUI.Init()
 	CollectionService:GetInstanceAddedSignal("OreNode"):Connect(function(m)
 		task.defer(indexOre, m)
 	end)
+	-- v156 cave RNG: veins get swapped for freshly rolled ones, so drop the old ones
+	CollectionService:GetInstanceRemovedSignal("OreNode"):Connect(function(m)
+		for _, list in oresByCave do
+			local i = table.find(list, m)
+			if i then
+				table.remove(list, i)
+			end
+		end
+	end)
 	local acc = 0
 	RunService.Heartbeat:Connect(function(dt)
 		acc += dt

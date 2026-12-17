@@ -75,6 +75,10 @@ local function lavaTick(dt: number)
 		if humanoid and root and humanoid.Health > 0 then
 			local inBase = HazardService.InMainBase(root.Position)
 			local camp = HazardService.CampAt(root.Position)
+			-- v156: the moment you step out, start the gate grace (DinoService: a few seconds' head start)
+			if player:GetAttribute("InMainBase") == true and not inBase then
+				player:SetAttribute("LeftBaseAt", workspace:GetServerTimeNow())
+			end
 			player:SetAttribute("InMainBase", inBase)
 			player:SetAttribute("InCamp", camp)
 			player:SetAttribute("InSafeZone", inBase or camp ~= nil)

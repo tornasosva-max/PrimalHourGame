@@ -2790,3 +2790,39 @@ The capture goal never said WHAT captures a dino, and gentle dinos bolted faster
   one by one with a picture each (rotating rays behind a bobbing icon), nudging arrows, green brick button
   with a pulsing glow. Every animation is a tween the card owns and cancels on close.
 - About 150 stud images across the whole UI; 0 errors.
+## v156 - Fair nights, a real conch, a sleeping Elder, random caves, tidier tags (NOT TESTED YET)
+Studio's MCP connection was down ("Server's protocol version is not supported") so this went in as code only:
+no sync, no playtest, no place save. Test everything below as soon as Studio reconnects.
+- Night swarm (user: "I get jumped by like 15 dinos" when the gate opens):
+  - DinoService spawnLoop: nothing spawns for a player who is InSafeZone (outpost or camp). Dinos used to
+    keep spawning round you while you waited inside, piled up at the walls and all came in at once.
+  - Hunter cap (perceive + alertGroup): at most 3 wild hunters on one player (level 8+: 4, level 20+: 5).
+    Bosses, Apex and dinos you shot yourself don't count against it.
+  - Gate grace: HazardService sets LeftBaseAt when you step out of the outpost; for 8 s nothing new starts
+    hunting you.
+  - Turrets (Config.World Base.Turrets): Falloff 2 -> 1.5, MinScale 0.008 -> 0.03 (a Utahraptor took ~2 a
+    shot, now ~4), every hit slows the dino (0.6 for 0.7 s, DamageService.Slow), and with the gate open
+    they also shoot wild dinos within 55 studs outside it (GateCover). Still not a kill machine.
+- Lullaby Conch (WeaponPowers FIRE.Lullaby): sedates ONE dino (closest to the aim line), not the whole cone,
+  and works at half strength on a dino at full health (x0.5 -> x1.25 near death). Fight it, then sing it
+  to sleep. Weapon Role text + loading tip updated.
+- Cave Elders (MiningService guardianLoop / spawnGuardian, DinoService validTarget):
+  - only spawn when someone walks INTO the chamber (the entrance cutscene plays right then); before, they
+    woke as soon as anyone entered the cave and roamed the tunnels
+  - only target Rangers inside their chamber (LairCenter / LairRadius attributes on the model)
+  - with nobody left in the chamber they walk back to the middle; 15 s after everyone leaves the cave
+    they despawn (back to sleep, no respawn wait). Teleport leash kept as a last resort.
+- Cave RNG (MiningService rerollVein / regrow / shuffleCaves): the built vein spots stay, but the ore in
+  each spot is rolled fresh every server start and every regrow (cave Bands by how deep the spot is, with
+  some wobble). 6% LUCKY veins come up one ore better (+1 ore, "LUCKY VEIN +1"). ~30% of spots start
+  empty. CaveBuilder now exports OreNode / PickOre; MiningService requires ServerStorage.Build.CaveBuilder
+  at run time. MiningUI + CaveMapUI drop removed veins from their indexes.
+- Studs (Cartoon.StudTop): the row starts after the brick's rounded corner (9-slice SliceCenter x
+  SliceScale, or UICorner) and every stud sits fully inside it (AnchorPoint = Position). No more studs
+  hanging over the corners.
+- Phone clutter, first pass:
+  - your own ELDER TROPHIES and rebirth star billboards are hidden from you (PlayerToHideFrom)
+  - dino nametags: only the closest 3 (phone) / 5 (PC) show, plus bosses, Elders, sleepy dinos, pinged
+    dinos and the one you just hit (DinoClient rankTags / mustShowTag)
+- Dino skills "don't work": the code path (keys 1/2/3 + phone buttons -> DinoAbility remote -> handlers)
+  reads correctly; needs a live playtest to find. NOT fixed yet.

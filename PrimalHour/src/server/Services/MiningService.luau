@@ -158,6 +158,113 @@ local function setDepleted(model: Model, depleted: boolean)
 	end
 end
 
+-- v156 cave RNG ----------------------------------------------------------------------------------------------
+-- The vein SPOTS come from the built cave, but what grows in each spot is rolled again every server and every
+-- time it regrows, so a cave is never the same twice: deeper still means richer (the cave's Bands), and now and
+-- then a vein comes up one ore better than its depth (LUCKY). About a third of the spots are empty at any time.
+local ServerStorage = game:GetService("ServerStorage")
+local LUCKY_CHANCE = 0.06
+local EMPTY_CHANCE = 0.3
+local caveBuilder
+local function builder()
+	if caveBuilder == nil then
+		local ok, mod = pcall(function()
+			return require(ServerStorage:WaitForChild("Build"):WaitForChild("CaveBuilder"))
+		end)
+		caveBuilder = if ok and mod and mod.OreNode and mod.PickOre then mod else false
+		if not caveBuilder then
+			warn("[MiningService] cave RNG off (CaveBuilder not available):", mod)
+		end
+	end
+	return caveBuilder or nil
+end
+
+local function caveHasOre(cave, oreId: string): boolean
+	for _, band in cave.Bands do
+		if band.Ores[oreId] then
+			return true
+		end
+	end
+	return false
+end
+
+-- rolls a fresh ore for a vein spot and builds it in place of `model`; returns the new vein
+local function rerollVein(model: Model): Model?
+	local cb = builder()
+	local cave = Mining.CaveById[model:GetAttribute("Cave") or ""]
+	local base = model.PrimaryPart
+	local ground = model:GetAttribute("Ground")
+	if not cb or not cave or not base or typeof(ground) ~= "Vector3" or not model.Parent then
+		return nil
+	end
+	local normal = base.CFrame.LookVector
+	-- how deep the spot is (0 at the mouth, 1 at the far end), with some wobble so the bands overlap
+	local depth = math.clamp((ground - cave.Base):Dot(cave.InDir) / math.max(cave.Depth, 1), 0, 1)
+	depth = math.clamp(depth + rng:NextNumber(-0.1, 0.15), 0, 1)
+	local oreId = cb.PickOre(cave.Bands, depth, rng)
+	local lucky = false
+	if rng:NextNumber() < LUCKY_CHANCE then
+		local i = table.find(Mining.OreOrder, oreId)
+		local up = i and Mining.OreOrder[i + 1]
+		if up and caveHasOre(cave, up) then
+			oreId, lucky = up, true
+		end
+	end
+	local spot = model:GetAttribute("Spot") or model.Name
+	local parent = model.Parent
+	local ok, fresh = pcall(cb.OreNode, parent, oreId, ground, normal, rng, rng:NextInteger(1, 999999), cave.Id)
+	if not ok or not fresh then
+		warn("[MiningService] vein reroll failed:", fresh)
+		return nil
+	end
+	fresh:SetAttribute("Spot", spot)
+	if lucky then
+		fresh:SetAttribute("Lucky", true)
+	end
+	model:Destroy()
+	return fresh
+end
+
+-- a vein spot comes back: usually with a new ore, sometimes it stays empty a while longer
+local function regrow(model: Model, wait: number)
+	task.delay(wait, function()
+		if not model.Parent then
+			return
+		end
+		if model:GetAttribute("BeingMined") then
+			regrow(model, 10)
+			return
+		end
+		if rng:NextNumber() < EMPTY_CHANCE * 0.5 then
+			regrow(model, wait) -- (an empty spot for one more round)
+			return
+		end
+		local fresh = rerollVein(model)
+		if fresh then
+			setDepleted(fresh, false)
+		else
+			setDepleted(model, false)
+		end
+	end)
+end
+
+-- at server start: every spot gets a fresh roll, and some start empty
+local function shuffleCaves()
+	for i, m in CollectionService:GetTagged("OreNode") do
+		if i % 8 == 0 then
+			task.wait() -- (spread over many frames: hundreds of veins get rebuilt)
+		end
+		if m:IsA("Model") and m.Parent and not m:GetAttribute("BeingMined") then
+			local fresh = rerollVein(m) or m
+			if rng:NextNumber() < EMPTY_CHANCE then
+				setDepleted(fresh, true)
+				local ore = Mining.Ores[fresh:GetAttribute("OreId")]
+				regrow(fresh, rng:NextNumber(20, (ore and ore.Respawn or 90) * 2))
+			end
+		end
+	end
+end
+
 local function endSession(player: Player, reason: string?)
 	local s = sessions[player]
 	if not s then
@@ -242,6 +349,11 @@ local function finish(player: Player, data, s: Session)
 		amount += extra
 		table.insert(bonus, `STREAK +{extra}`)
 	end
+	-- v156 a LUCKY vein (rolled one ore better than its depth) gives +1 too
+	if model:GetAttribute("Lucky") then
+		amount += 1
+		table.insert(bonus, "LUCKY VEIN +1")
+	end
 	-- v116 Crystal Bloom: +1 ore in the blooming cave
 	local blooming = MiningService.Blooming(model:GetAttribute("Cave"))
 	if blooming then
@@ -295,11 +407,8 @@ local function finish(player: Player, data, s: Session)
 		Net.Get("Feed"):FireAllClients({ Text = `{player.DisplayName} mined a {string.upper(ore.Name)}!`, Color = ore.Glow })
 	end
 	MiningService.Mined:Fire(player, s.Ore, amount)
-	task.delay(if blooming then ore.Respawn * Mining.Bloom.Regrow else ore.Respawn, function()
-		if model.Parent then
-			setDepleted(model, false)
-		end
-	end)
+	-- v156: it grows back as a freshly rolled ore (cave RNG)
+	regrow(model, if blooming then ore.Respawn * Mining.Bloom.Regrow else ore.Respawn)
 end
 
 local actions = {}
@@ -733,6 +842,12 @@ local function lairOf(cave): Vector3
 	return cave.Base + cave.InDir * (cave.Depth - Mining.Cell / 2)
 end
 
+local function lairRadius(cave): number
+	local folder = workspace:FindFirstChild("World") and workspace.World:FindFirstChild("Mines")
+	local f = folder and folder:FindFirstChild(cave.Id)
+	return (f and f:GetAttribute("LairRadius")) or 30
+end
+
 local function spawnGuardian(cave)
 	local g = cave.Guardian
 	local DinoService = require(Services.DinoService)
@@ -752,16 +867,13 @@ local function spawnGuardian(cave)
 	model:SetAttribute("Level", 40 + cave.Tier * 5)
 	model:SetAttribute("Size", def.Size * g.Scale)
 	model:SetAttribute("SedationResist", 1)
+	-- v156: it only hunts Rangers inside its chamber (DinoService validTarget reads these)
+	model:SetAttribute("LairCenter", lairOf(cave))
+	model:SetAttribute("LairRadius", lairRadius(cave) + 12)
 	if def.Size * g.Scale >= 12 then
 		model:SetAttribute("ShakeSize", def.Size * g.Scale)
 		CollectionService:AddTag(model, "BigFootsteps")
 	end
-end
-
-local function lairRadius(cave): number
-	local folder = workspace:FindFirstChild("World") and workspace.World:FindFirstChild("Mines")
-	local f = folder and folder:FindFirstChild(cave.Id)
-	return (f and f:GetAttribute("LairRadius")) or 30
 end
 
 local function playersIn(cave): number
@@ -775,19 +887,62 @@ local function playersIn(cave): number
 	return n
 end
 
+-- v156: is anyone standing inside the Elder's chamber right now?
+local function inLair(cave, r: BasePart, extra: number?): boolean
+	local center, radius = lairOf(cave), lairRadius(cave) + (extra or 0)
+	local flat = Vector3.new(r.Position.X - center.X, 0, r.Position.Z - center.Z).Magnitude
+	return flat < radius * 0.95 and math.abs(r.Position.Y - center.Y) < 30
+end
+local function anyoneInLair(cave, extra: number?): boolean
+	for _, player in Players:GetPlayers() do
+		local r = rootOf(player)
+		if r and inLair(cave, r, extra) then
+			return true
+		end
+	end
+	return false
+end
+
+local guardianEmptySince: { [string]: number } = {}
+
 local function guardianLoop()
 	while true do
-		task.wait(2)
+		task.wait(0.5)
 		for _, cave in Mining.Caves do
 			local g = guardians[cave.Id]
 			local alive = g ~= nil and g.Parent ~= nil and (g:GetAttribute("Health") or 0) > 0
 			local here = playersIn(cave)
 			if not alive and cave.Guardian and os.clock() >= (guardianBack[cave.Id] or 0) then
-				-- only wake it up when someone is in its cave
-				if here > 0 then
+				-- v156: the Elder only appears when someone walks INTO its chamber (and its entrance plays
+				-- right then, lairEntryLoop). It used to wake as soon as anyone entered the cave, roam the
+				-- tunnels and come at you before you'd ever seen its chamber.
+				if here > 0 and anyoneInLair(cave) then
 					spawnGuardian(cave)
 				end
+			elseif alive and g and here == 0 then
+				-- v156: everyone left the cave: it goes back to sleep (fresh, no respawn wait)
+				guardianEmptySince[cave.Id] = guardianEmptySince[cave.Id] or os.clock()
+				if os.clock() - guardianEmptySince[cave.Id] > 15 then
+					guardianEmptySince[cave.Id] = nil
+					guardians[cave.Id] = nil
+					require(Services.DinoService).Despawn(g)
+				end
 			elseif alive and g then
+				guardianEmptySince[cave.Id] = nil
+				-- v156: it never leaves its chamber. With nobody left inside, it walks back to the middle
+				-- (the teleport leash below stays as the last resort)
+				local dd = require(Services.DinoService).Get(g)
+				if dd and dd.Root and not anyoneInLair(cave, 12) then
+					local lair = lairOf(cave)
+					if (dd.Root.Position - lair).Magnitude > lairRadius(cave) * 0.6 then
+						dd.Target = nil
+						dd.Goal = lair
+						if dd.State ~= "Investigate" then
+							dd.State = "Investigate"
+							dd.StateSince = os.clock()
+						end
+					end
+				end
 				-- v116: tougher with more Rangers in the cave (never drops below what's already been dealt)
 				local want = cave.Guardian.Health * (1 + Mining.GuardianPerPlayer * math.max(0, here - 1))
 				local max = g:GetAttribute("MaxHealth") or want
@@ -1072,6 +1227,8 @@ function MiningService.RefreshBadge(player: Player)
 	gui.StudsOffset = Vector3.new(0, 3.4, 0)
 	gui.MaxDistance = 70
 	gui.LightInfluence = 0
+	-- v156: other players see your trophies; on your own screen it sat right in the middle, over everything
+	gui.PlayerToHideFrom = player
 	local label = gui:FindFirstChild("Text") or Instance.new("TextLabel")
 	label.Name = "Text"
 	label.BackgroundTransparency = 1
@@ -1431,6 +1588,7 @@ function MiningService.Init()
 	end)
 	task.spawn(guardianLoop)
 	task.spawn(lairEntryLoop)
+	task.spawn(shuffleCaves) -- v156 cave RNG
 	-- v116: deep lifts, the bloom timer, the Hall of Elders and trophy badges
 	task.defer(function()
 		for _, cave in Mining.Caves do

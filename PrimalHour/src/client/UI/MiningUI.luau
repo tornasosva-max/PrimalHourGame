@@ -582,6 +582,15 @@ local function oresIn(caveId: string): { Model }
 		CollectionService:GetInstanceAddedSignal("OreNode"):Connect(function(m)
 			task.defer(add, m)
 		end)
+		-- v156 cave RNG: veins get swapped for freshly rolled ones, so drop the old ones
+		CollectionService:GetInstanceRemovedSignal("OreNode"):Connect(function(m)
+			for _, list in idx do
+				local i = table.find(list, m)
+				if i then
+					table.remove(list, i)
+				end
+			end
+		end)
 	end
 	return (oreIndex :: any)[caveId] or {}
 end

@@ -157,6 +157,51 @@ occParams.FilterType = Enum.RaycastFilterType.Exclude
 occParams.IgnoreWater = true
 occParams.RespectCanCollide = true
 
+-- v156: only the closest few dinos show a nametag (3 on phones, 5 on a computer). A herd used to stack
+-- a dozen tags into one unreadable pile. Bosses, sleepy dinos and anything you're fighting always show.
+local tagAllowed: { [Model]: boolean } = {}
+local tagRankAt = 0
+local function rankTags()
+	local clock = os.clock()
+	if clock - tagRankAt < 0.3 then
+		return
+	end
+	tagRankAt = clock
+	local cam = workspace.CurrentCamera
+	if not cam then
+		return
+	end
+	local origin = cam.CFrame.Position
+	local list = {}
+	for model, a in anims do
+		if a.Root and a.Root.Parent then
+			table.insert(list, { model, (a.Root.Position - origin).Magnitude })
+		end
+	end
+	table.sort(list, function(x, y)
+		return x[2] < y[2]
+	end)
+	local limit = if require(Controllers.Device).IsMobile() then 3 else 5
+	table.clear(tagAllowed)
+	for i, e in list do
+		if i > limit then
+			break
+		end
+		tagAllowed[e[1]] = true
+	end
+end
+
+local function mustShowTag(model: Model, t: number): boolean
+	if model:GetAttribute("Boss") ~= nil or model:GetAttribute("Guardian") ~= nil then
+		return true
+	end
+	if (model:GetAttribute("Sedation") or 0) > 0 or (model:GetAttribute("SleepingUntil") or 0) > t then
+		return true
+	end
+	-- the one you just hit
+	return model:GetAttribute("LastAttacker") == player.UserId and (model:GetAttribute("HurtAt") or 0) > t - 6
+end
+
 local function updateTag(a: Anim)
 	-- rebuild if the gui was cleared, or the name changed (a night boss's attributes arrive after it spawns)
 	local wantName = a.Model:GetAttribute("DisplayName")
@@ -226,7 +271,9 @@ local function updateTag(a: Anim)
 	-- v152: a sleepy / sleeping dino always shows its tag (the SLEEP bar and "CAPTURE IT" must never hide
 	-- behind a fern while you're trying to catch it)
 	local occluded = (a :: any).Occluded and not CollectionService:HasTag(model, "PingedDino") and sedation <= 0 and sleepUntil <= t
-	a.Tag.Enabled = showTags and not occluded and not model:GetAttribute("Dead") and not (a.Stealth and not CollectionService:HasTag(model, "PingedDino"))
+	rankTags()
+	local inTop = tagAllowed[model] or mustShowTag(model, t) or CollectionService:HasTag(model, "PingedDino")
+	a.Tag.Enabled = showTags and inTop and not occluded and not model:GetAttribute("Dead") and not (a.Stealth and not CollectionService:HasTag(model, "PingedDino"))
 end
 
 -- Animation ---------------------------------------------------------------------------------------

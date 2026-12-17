@@ -941,6 +941,11 @@ local function pickOre(bands, depth: number, rng: Random): string
 	return "Ironstone"
 end
 
+-- v156: MiningService re-rolls the veins at run time (a new ore in each spot every server and every
+-- regrow), so these two are shared with it
+CaveBuilder.OreNode = oreNode
+CaveBuilder.PickOre = pickOre
+
 local function bandColor(K: Ctx, depth: number): Color3
 	for _, band in K.Cave.Bands do
 		if depth <= band.Upto then

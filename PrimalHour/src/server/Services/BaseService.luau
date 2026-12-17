@@ -195,7 +195,10 @@ local function intruders(): { Model }
 	for _, m in CollectionService:GetTagged("Dino") do
 		if m:IsA("Model") and not m:GetAttribute("Ally") and not m:GetAttribute("Dead") and (m:GetAttribute("Health") or 0) > 0 then
 			local root = m.PrimaryPart
-			if root and HazardService.InMainBase(root.Position) then
+			-- (v156: wild ones right outside the open gate count too, so the doorway is covered)
+			local atGate = root ~= nil and gateOpen and not m:GetAttribute("PlayerDino") and TurretCfg.GateCover ~= nil
+				and (root.Position - BaseService.GateOutside()).Magnitude < TurretCfg.GateCover
+			if root and (atGate or HazardService.InMainBase(root.Position)) then
 				table.insert(list, m)
 			end
 		end
@@ -252,6 +255,10 @@ local function fire(t: Turret, m: Model, at: Vector3)
 		end
 	else
 		DamageService.Apply(m, damage, { Kind = "Turret", Zone = "Body" })
+		-- v156 stagger: a turret hit slows the dino for a moment (DinoService speedFactor reads these)
+		if TurretCfg.SlowTime then
+			DamageService.Slow(m, TurretCfg.SlowFactor or 0.6, TurretCfg.SlowTime)
+		end
 	end
 	Net.Get("ShotFx"):FireAllClients(nil, "BaseTurret", t.Muzzle.WorldPosition, { at })
 end

@@ -124,6 +124,7 @@ local function tag(player: Player)
 	gui.StudsOffsetWorldSpace = Vector3.new(0, 3.4, 0)
 	gui.MaxDistance = 70
 	gui.LightInfluence = 0
+	gui.PlayerToHideFrom = player -- (v156: not over your own head in the middle of your screen)
 	local label = Instance.new("TextLabel")
 	label.Size = UDim2.fromScale(1, 1)
 	label.BackgroundColor3 = Rebirth.Dark

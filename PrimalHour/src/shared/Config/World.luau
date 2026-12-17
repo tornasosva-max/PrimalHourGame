@@ -97,8 +97,16 @@ return {
 			-- Damage falls off with body size: (ReferenceSize / size) ^ Falloff, never below MinScale.
 			-- Compies/raptors melt; Utahraptors take a while; a T-rex barely notices.
 			ReferenceSize = 3,
-			Falloff = 2,
-			MinScale = 0.008,
+			-- v156: was Falloff 2 / MinScale 0.008, so a Utahraptor took ~2 a shot ("the turrets tickle").
+			-- Still not a kill machine: big ones take far less, and players finish the job.
+			Falloff = 1.5,
+			MinScale = 0.03,
+			-- v156: every hit staggers the dino (slower for a moment) so you can fight back
+			SlowFactor = 0.6,
+			SlowTime = 0.7,
+			-- v156: while the gate is open the turrets also cover the ground just outside it, so stepping
+			-- out at night isn't instant death
+			GateCover = 55,
 		},
 	},
 
