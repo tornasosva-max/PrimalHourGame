@@ -2826,7 +2826,7 @@ no sync, no playtest, no place save. Test everything below as soon as Studio rec
     dinos and the one you just hit (DinoClient rankTags / mustShowTag)
 - Dino skills "don't work": the code path (keys 1/2/3 + phone buttons -> DinoAbility remote -> handlers)
   reads correctly; needs a live playtest to find. NOT fixed yet.
-### v156 tested in Studio (place version 390)
+### v156 tested in Studio (place version 393)
 - Studio reconnected. The new Studio blocks execute_luau from reaching 127.0.0.1 ("Request to private/reserved
   IP addresses is not allowed"), so tools/sync.luau no longer works through MCP. v156 went in with the
   multi_edit tool instead, then every changed script was checked against disk (same length + hash, all compile).
