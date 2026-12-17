@@ -985,13 +985,30 @@ end
 
 -- Cards -------------------------------------------------------------------------------------------------------
 
--- v141: a big stone window like the shops: an orange slab, the title in Luckiest Guy, a dark well
--- with three numbered cartoon tiles, and a big green button
+-- v155: a toy-brick window (owner: "give it that stud texture, more detail, cool things"): an orange
+-- brick with studs on top and over the header, slow sun rays turning behind it, a gold title that
+-- rocks a little, the subtitle on a red ribbon, twinkling sparkles, a studded baseplate inside, three
+-- picture tiles that hop in one by one (number medallion, big bobbing icon on a glow, studs on top),
+-- arrows nudging between them and a big green brick button with a pulsing glow. Every animation is a
+-- tween owned by the card and cancelled when it closes (nothing runs per frame).
+-- tiles: { { heading, text, icon? } }
 local function card(title: string, subtitle: string, tiles: { { string } }, button: string, onGo: () -> (), secondary: string?, onSecondary: (() -> ())?)
 	State.SetMouseFree("TutorialCard", true)
 	local Cartoon = require(UI.Cartoon)
 	local INK = UIKit.INK
-	local W, H = 760, 450
+	local BRICK = Color3.fromRGB(240, 150, 45)
+	local W, H = 760, 490
+	local tweens: { Tween } = {}
+	local function loop(inst: Instance, info: TweenInfo, goal: { [string]: any }): Tween
+		local tw = TweenService:Create(inst, info, goal)
+		tw:Play()
+		table.insert(tweens, tw)
+		return tw
+	end
+	local forever = function(t: number): TweenInfo
+		return TweenInfo.new(t, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut, -1, true)
+	end
+
 	local dim = Instance.new("Frame")
 	dim.BackgroundColor3 = Color3.new(0, 0, 0)
 	dim.BackgroundTransparency = 1
@@ -999,6 +1016,11 @@ local function card(title: string, subtitle: string, tiles: { { string } }, butt
 	dim.ZIndex = 20
 	dim.Parent = gui
 	TweenService:Create(dim, TweenInfo.new(0.3), { BackgroundTransparency = 0.4 }):Play()
+	-- big soft rays turning behind the whole card
+	local rays = Cartoon.Burst(dim, Color3.fromRGB(255, 215, 110), 1100, { ImageTransparency = 1, Rotation = 0 })
+	TweenService:Create(rays, TweenInfo.new(0.5), { ImageTransparency = 0.72 }):Play()
+	loop(rays, TweenInfo.new(40, Enum.EasingStyle.Linear, Enum.EasingDirection.InOut, -1), { Rotation = 360 })
+
 	local panel = Instance.new("Frame")
 	panel.Name = "Card"
 	panel.BackgroundTransparency = 1
@@ -1010,16 +1032,19 @@ local function card(title: string, subtitle: string, tiles: { { string } }, butt
 	local scale = Instance.new("UIScale")
 	scale.Parent = panel
 	local vp = workspace.CurrentCamera.ViewportSize
-	scale.Scale = math.clamp(math.min((vp.X - 30) / W, (vp.Y - 40) / H), 0.45, 1.3)
+	scale.Scale = math.clamp(math.min((vp.X - 30) / W, (vp.Y - 50) / H), 0.45, 1.3)
 	TweenService:Create(panel, TweenInfo.new(0.3, Enum.EasingStyle.Back), { Position = UDim2.fromScale(0.5, 0.5) }):Play()
-	local slab = Cartoon.Slab(panel, Color3.fromRGB(240, 150, 45), 0.6)
+	local slab = Cartoon.Slab(panel, BRICK, 0.6)
 	slab.ZIndex = 21
+	Cartoon.StudFace(slab, Cartoon.Lighten(BRICK, 0.22), { Position = UDim2.fromOffset(14, 12), Size = UDim2.new(1, -28, 0, 98), Transparency = 0.45, Stud = 24 })
+	Cartoon.StudTop(panel, BRICK, { Width = 30, Inset = 44, ZIndex = 22 })
+
 	local well = Instance.new("Frame")
 	well.Name = "Body"
 	well.BackgroundColor3 = Cartoon.WELL
 	well.BackgroundTransparency = 0.04
-	well.Position = UDim2.fromOffset(16, 112)
-	well.Size = UDim2.new(1, -32, 1, -128)
+	well.Position = UDim2.fromOffset(16, 118)
+	well.Size = UDim2.new(1, -32, 1, -134)
 	well.ZIndex = 22
 	well.Parent = panel
 	UIKit.Corner(well, 14)
@@ -1027,74 +1052,126 @@ local function card(title: string, subtitle: string, tiles: { { string } }, butt
 	ws.Color = INK
 	ws.Thickness = 2.5
 	ws.Parent = well
-	local titleLabel = Cartoon.TitleText(panel, title, 42, {
+	Cartoon.StudFace(well, Color3.fromRGB(150, 125, 110), { Transparency = 0.86, Inset = 6, Stud = 30 })
+
+	-- the title: big gold letters, rocking gently
+	local titleLabel = Cartoon.TitleText(panel, title, 46, {
 		TextXAlignment = Enum.TextXAlignment.Center,
-		Position = UDim2.fromOffset(20, 12),
-		Size = UDim2.new(1, -40, 0, 48),
+		TextColor3 = Color3.fromRGB(255, 226, 90),
+		AnchorPoint = Vector2.new(0.5, 0),
+		Position = UDim2.new(0.5, 0, 0, 6),
+		Size = UDim2.new(1, -120, 0, 52),
 		TextScaled = true,
-		ZIndex = 23,
+		Rotation = -1.5,
+		ZIndex = 24,
 	})
 	local tcap = Instance.new("UITextSizeConstraint")
-	tcap.MaxTextSize = 42
+	tcap.MaxTextSize = 46
 	tcap.Parent = titleLabel
-	Cartoon.BodyText(panel, subtitle, 17, {
-		TextXAlignment = Enum.TextXAlignment.Center,
-		TextColor3 = Color3.new(1, 1, 1),
-		TextStrokeColor3 = INK,
-		TextStrokeTransparency = 0.35,
-		Position = UDim2.fromOffset(40, 62),
-		Size = UDim2.new(1, -80, 0, 42),
-		ZIndex = 23,
+	loop(titleLabel, forever(1.7), { Rotation = 1.5 })
+	-- the subtitle on a red ribbon
+	local ribbon = Cartoon.Ribbon(panel, subtitle, Color3.fromRGB(205, 60, 50), {
+		AnchorPoint = Vector2.new(0.5, 0),
+		Position = UDim2.new(0.5, 0, 0, 62),
+		Size = UDim2.fromOffset(math.clamp(#subtitle * 11 + 130, 320, 620), 44),
+		ZIndex = 24,
 	})
+	ribbon.Name = "Subtitle"
+	-- twinkling sparkles around the title
+	for k, spot in { { 0.14, 22, 30 }, { 0.86, 26, 26 }, { 0.22, 70, 20 }, { 0.79, 74, 22 } } do
+		local sp = Cartoon.Icon(panel, "Sparkle", spot[3], {
+			AnchorPoint = Vector2.new(0.5, 0.5),
+			Position = UDim2.new(spot[1], 0, 0, spot[2]),
+			ZIndex = 25,
+		})
+		sp.Interactable = false
+		local big = spot[3] + 12
+		task.delay(k * 0.35, function()
+			if sp.Parent then
+				loop(sp, TweenInfo.new(0.9, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut, -1, true), { Size = UDim2.fromOffset(big, big), Rotation = 45 })
+			end
+		end)
+	end
 	Cartoon.Decorate(panel, {
 		{ "Fern", 0, 1, -14, 12, 60, -18 },
 		{ "Leaf", 0, 1, 22, 18, 40, 30 },
 		{ "Bone", 1, 1, 8, 14, 48, -15 },
 		{ "Ammonite", 1, 0, 12, -12, 40, 0 },
 	}, 26)
+
+	-- the tiles: they hop in one after another
 	local TILE_COLORS = { Color3.fromRGB(215, 70, 60), Color3.fromRGB(60, 150, 225), Color3.fromRGB(120, 190, 70) }
 	local n = #tiles
-	local w, gap = 212, 22
+	local w, gap, th, ty = 212, 22, 204, 150
 	local x0 = (W - (n * w + (n - 1) * gap)) / 2
 	for i, t in tiles do
 		local color = TILE_COLORS[(i - 1) % #TILE_COLORS + 1]
-		local tile = Cartoon.Card(panel, color:Lerp(Color3.fromRGB(70, 54, 46), 0.55), {
-			Position = UDim2.fromOffset(x0 + (i - 1) * (w + gap), 140),
-			Size = UDim2.fromOffset(w, 172),
+		local tile = Cartoon.Card(panel, color:Lerp(Color3.fromRGB(70, 54, 46), 0.5), {
+			Name = "Tile" .. i,
+			AnchorPoint = Vector2.new(0.5, 0.5),
+			Position = UDim2.fromOffset(x0 + (i - 1) * (w + gap) + w / 2, ty + th / 2),
+			Size = UDim2.fromOffset(w, th),
 			SliceScale = 0.42,
 			ZIndex = 23,
 		})
-		-- the step number on a medallion hanging over the top edge
+		Cartoon.StudTop(tile, color:Lerp(Color3.fromRGB(70, 54, 46), 0.5), { Width = 24, Inset = 34 })
+		local hop = Instance.new("UIScale")
+		hop.Scale = 0
+		hop.Parent = tile
+		TweenService:Create(hop, TweenInfo.new(0.35, Enum.EasingStyle.Back, Enum.EasingDirection.Out, 0, false, 0.15 + i * 0.13), { Scale = 1 }):Play()
+		-- the step number on a medallion on the top-left corner
 		local medal = Instance.new("ImageLabel")
+		medal.Name = "Number"
 		medal.BackgroundTransparency = 1
 		medal.Image = require(ReplicatedStorage.Shared.Config.Icons).Pre.Medallion
 		medal.ImageColor3 = Cartoon.Lighten(color, 0.35)
 		medal.AnchorPoint = Vector2.new(0.5, 0.5)
-		medal.Position = UDim2.new(0.5, 0, 0, 4)
-		medal.Size = UDim2.fromOffset(50, 50)
-		medal.ZIndex = 24
+		medal.Position = UDim2.fromOffset(16, 14)
+		medal.Size = UDim2.fromOffset(48, 48)
+		medal.Rotation = -10
+		medal.ZIndex = 26
 		medal.Parent = tile
-		Cartoon.TitleText(medal, tostring(i), 26, { TextXAlignment = Enum.TextXAlignment.Center, Size = UDim2.fromScale(1, 1), ZIndex = 25 })
-		local head = Cartoon.Text(tile, t[1], 23, { TextXAlignment = Enum.TextXAlignment.Center, Position = UDim2.fromOffset(8, 34), Size = UDim2.new(1, -16, 0, 28), TextScaled = true, ZIndex = 24 })
+		Cartoon.TitleText(medal, tostring(i), 26, { TextXAlignment = Enum.TextXAlignment.Center, Size = UDim2.fromScale(1, 1), ZIndex = 27 })
+		-- a big picture on a glow, bobbing
+		if t[3] then
+			local tileRays = Cartoon.Burst(tile, Cartoon.Lighten(color, 0.6), 150, { Position = UDim2.new(0.5, 0, 0, 52), ImageTransparency = 0.3, ZIndex = 24 })
+			loop(tileRays, TweenInfo.new(9 + i, Enum.EasingStyle.Linear, Enum.EasingDirection.InOut, -1), { Rotation = if i % 2 == 0 then -360 else 360 })
+			local icon = Cartoon.Icon(tile, t[3], 70, { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0.5, 0, 0, 52), ZIndex = 25 })
+			loop(icon, forever(1.1 + i * 0.17), { Position = UDim2.new(0.5, 0, 0, 45), Rotation = if i % 2 == 0 then 6 else -6 })
+		end
+		local head = Cartoon.Text(tile, t[1], 22, { TextXAlignment = Enum.TextXAlignment.Center, Position = UDim2.fromOffset(8, 94), Size = UDim2.new(1, -16, 0, 28), TextScaled = true, ZIndex = 25 })
 		local hcap = Instance.new("UITextSizeConstraint")
-		hcap.MaxTextSize = 23
+		hcap.MaxTextSize = 22
 		hcap.Parent = head
-		Cartoon.BodyText(tile, t[2], 15, {
+		Cartoon.BodyText(tile, t[2], 17, {
 			TextXAlignment = Enum.TextXAlignment.Center,
 			TextYAlignment = Enum.TextYAlignment.Top,
-			Position = UDim2.fromOffset(12, 68),
-			Size = UDim2.new(1, -24, 0, 96),
-			ZIndex = 24,
+			Position = UDim2.fromOffset(12, 124),
+			Size = UDim2.new(1, -24, 0, 74),
+			ZIndex = 25,
 		})
 		if i < n then
 			local arrow = chevron(panel, Color3.fromRGB(255, 205, 60), 26)
-			arrow.Position = UDim2.fromOffset(x0 + i * (w + gap) - gap / 2, 226)
+			local ax = x0 + i * (w + gap) - gap / 2
+			arrow.Position = UDim2.fromOffset(ax, ty + th / 2)
 			arrow.ZIndex = 25
 			for _, d in arrow:GetChildren() do
 				(d :: Frame).ZIndex = 25
 			end
+			loop(arrow, forever(0.5), { Position = UDim2.fromOffset(ax + 5, ty + th / 2) })
 		end
 	end
+
+	-- the big green brick button, with a glow pulsing behind it
+	local goY = if secondary then -48 else -30
+	local goGlow = Cartoon.Glow(panel, Color3.fromRGB(140, 255, 120), 360, {
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.new(0.5, 0, 1, goY - 29),
+		Size = UDim2.fromOffset(380, 110),
+		ImageTransparency = 0.7,
+		ZIndex = 23,
+	})
+	loop(goGlow, forever(0.8), { ImageTransparency = 0.35, Size = UDim2.fromOffset(420, 130) })
 	local close
 	local go = Cartoon.GlossButton({
 		Parent = panel,
@@ -1102,7 +1179,7 @@ local function card(title: string, subtitle: string, tiles: { { string } }, butt
 		Text = button,
 		Color = Color3.fromRGB(70, 205, 80),
 		AnchorPoint = Vector2.new(0.5, 1),
-		Position = UDim2.new(0.5, 0, 1, if secondary then -48 else -30),
+		Position = UDim2.new(0.5, 0, 1, goY),
 		Size = UDim2.fromOffset(300, 58),
 		TextSize = 28,
 		ZIndex = 24,
@@ -1112,6 +1189,10 @@ local function card(title: string, subtitle: string, tiles: { { string } }, butt
 		if not panel.Parent then
 			return
 		end
+		for _, tw in tweens do
+			tw:Cancel()
+		end
+		TweenService:Create(rays, TweenInfo.new(0.2), { ImageTransparency = 1 }):Play()
 		TweenService:Create(dim, TweenInfo.new(0.25), { BackgroundTransparency = 1 }):Play()
 		panel:Destroy()
 		task.delay(0.3, function()
@@ -1354,9 +1435,9 @@ end
 local function welcome()
 	-- (v153: a few big words per box; kids don't read paragraphs)
 	card("WELCOME, RANGER", "You're stuck in a valley full of dinosaurs!", {
-		{ "HUNT", "Shoot dinos. Earn Credits!" },
-		{ "SELL & CRAFT", "Sell amber at the base. Craft cool gear." },
-		{ "UPGRADE & EVOLVE", "Buy better weapons. Become a dino!" },
+		{ "HUNT", "Shoot dinos. Earn Credits!", "Target" },
+		{ "SELL & CRAFT", "Sell amber at the base. Craft cool gear.", "CoinStack" },
+		{ "UPGRADE & EVOLVE", "Buy better weapons. Become a dino!", "DinoHead" },
 	}, "LET'S GO", function()
 		showTracker(true)
 	end, "skip the tutorial", function()
@@ -1373,9 +1454,9 @@ local function finished()
 		-- wait until the tablet is closed and the level-up card is gone (v153: one card at a time)
 		require(script.Parent.Popups).WaitTurn("Welcome", 0.6, 30)
 		card("YOU'RE READY", "Now follow your Journey!", {
-			{ "FOLLOW THE JOURNEY", "Your next goal is in the corner. Follow the arrow!" },
-			{ "LEVEL UP", "New levels open new places and new gear." },
-			{ "NIGHT FALLS", "Big dinos and a boss come out. Team up!" },
+			{ "FOLLOW THE JOURNEY", "Your next goal is in the corner. Follow the arrow!", "Footprint" },
+			{ "LEVEL UP", "New levels open new places and new gear.", "Rocket" },
+			{ "NIGHT FALLS", "Big dinos and a boss come out. Team up!", "RedMoon" },
 		}, "LET'S GO", function()
 			journeyBlocked = false
 			showJourney()

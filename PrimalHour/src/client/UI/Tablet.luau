@@ -390,6 +390,9 @@ function Tablet.Init()
 	slab.ZIndex = 0
 	slab.Interactable = false
 	bodySlab = slab
+	-- v155: a toy brick: studs along the top edge and over the header, in the open app's colour
+	Cartoon.StudTop(slab, Cartoon.Colors.Map, { Width = 28, Inset = 90 })
+	Cartoon.StudFace(slab, Cartoon.Colors.Map, { Position = UDim2.fromOffset(14, 12), Size = UDim2.new(1, -28, 0, 44), Transparency = 0.5, Stud = 24, Follow = 0.2 })
 
 	content = Instance.new("Frame")
 	content.Name = "Content"

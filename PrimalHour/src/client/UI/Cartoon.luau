@@ -104,6 +104,32 @@ export type ButtonOptions = {
 	Bright: boolean?, -- always full colour (launch tiles that are never "selected")
 }
 
+-- v155: a thick, round ink outline (UIStroke) instead of Roblox's thin 1 px text stroke, so every
+-- cartoon label reads like a toy sticker. It follows the label's TextTransparency (fades) and its
+-- TextStrokeColor3. A label that asked for no stroke (TextStrokeTransparency 1) gets none.
+local function inkOutline(l: TextLabel, size: number)
+	local base = l.TextStrokeTransparency
+	if base >= 1 or l:FindFirstChild("Ink") then
+		return
+	end
+	local stroke = Instance.new("UIStroke")
+	stroke.Name = "Ink"
+	stroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Contextual
+	stroke.LineJoinMode = Enum.LineJoinMode.Round
+	stroke.Color = l.TextStrokeColor3
+	stroke.Thickness = math.clamp(size * 0.085, 1.25, 3.2) * (1 - base * 0.5)
+	stroke.Transparency = base
+	stroke.Parent = l
+	l.TextStrokeTransparency = 1
+	l:GetPropertyChangedSignal("TextTransparency"):Connect(function()
+		stroke.Transparency = math.max(base, l.TextTransparency)
+	end)
+	l:GetPropertyChangedSignal("TextStrokeColor3"):Connect(function()
+		stroke.Color = l.TextStrokeColor3
+	end)
+end
+Cartoon.InkOutline = inkOutline
+
 -- Big readable label: white, chunky font, dark outline.
 local function label(parent: Instance, text: string, size: number, props: { [string]: any }?): TextLabel
 	local l = UIKit.Label({
@@ -121,6 +147,7 @@ local function label(parent: Instance, text: string, size: number, props: { [str
 		(l :: any)[k] = v
 	end
 	l.Active = false
+	inkOutline(l, size)
 	return l
 end
 
@@ -419,7 +446,26 @@ function Cartoon.Card(parent: Instance?, color: Color3, props: { [string]: any }
 	if button then
 		c.AutoButtonColor = false
 	end
+	-- v155: Studs = "Top" (studs on the top edge), "Face" (studs over the card), "Both", or false.
+	-- Big cards (tiles, shop items, reward days) get studs on top by themselves.
+	local studs = props and props.Studs
+	if studs ~= nil then
+		local p = table.clone(props :: any)
+		p.Studs = nil
+		props = p
+	end
 	apply(c, props)
+	if studs == nil and c.Size.Y.Offset >= 90 and c.Size.X.Offset >= 70 and c.Size.Y.Scale == 0 then
+		studs = "Top"
+	end
+	if studs == "Top" or studs == "Both" then
+		local h = if c.Size.Y.Offset > 0 then c.Size.Y.Offset else 80
+		local sw = math.clamp(math.floor(h * 0.12), 14, 22)
+		Cartoon.StudTop(c, color, { Width = sw, Inset = math.floor(sw * 0.7) })
+	end
+	if studs == "Face" or studs == "Both" then
+		Cartoon.StudFace(c, lighten(color, 0.15), { Transparency = 0.7, Inset = 12, Stud = 22 })
+	end
 	c.Parent = parent
 	return c
 end
@@ -439,6 +485,19 @@ function Cartoon.TitleText(parent: Instance, text: string, size: number, props: 
 	l.Size = UDim2.new(1, 0, 0, size + 6)
 	l.Active = false
 	apply(l, props)
+	inkOutline(l, size * 1.25)
+	-- v155: a warm shine down the letters (top white, bottom a touch of gold)
+	if size >= 20 then
+		local g = Instance.new("UIGradient")
+		g.Name = "TitleShine"
+		g.Rotation = 90
+		g.Color = ColorSequence.new({
+			ColorSequenceKeypoint.new(0, Color3.new(1, 1, 1)),
+			ColorSequenceKeypoint.new(0.5, Color3.new(1, 1, 1)),
+			ColorSequenceKeypoint.new(1, Color3.fromRGB(255, 220, 150)),
+		})
+		g.Parent = l
+	end
 	l.Parent = parent
 	return l
 end
@@ -538,6 +597,10 @@ function Cartoon.GlossButton(o: GlossOptions): (ImageButton, TextLabel)
 	cap.MinTextSize = 8
 	cap.Parent = l
 	Cartoon.Bouncy(b)
+	-- v155: big buttons are toy bricks with studs on top
+	if h >= 34 then
+		Cartoon.StudTop(b, o.Color or Cartoon.GREEN, { Width = math.clamp(math.floor(h * 0.34), 12, 22) })
+	end
 	b.Parent = o.Parent
 	return b, l
 end
@@ -720,6 +783,168 @@ function Cartoon.Glow(parent: Instance, color: Color3, size: number, props: { [s
 	return b
 end
 
+-- v155 toy-brick studs ----------------------------------------------------------------------------
+-- Our own studs (Icons.Pre.StudSide / StudTop), tinted to the brick's colour. Both only re-lay out
+-- when the brick's real (unscaled) size changes, never per frame, and never catch clicks.
+
+-- The size of `gui` without the UIScales above it (pop-in / fit-to-screen / hover wobbles).
+local function unscaledSize(gui: GuiObject): Vector2
+	local k = 1
+	local node: Instance? = gui
+	while node and not node:IsA("LayerCollector") do
+		for _, c in node:GetChildren() do
+			if c:IsA("UIScale") then
+				k *= c.Scale
+			end
+		end
+		node = node.Parent
+	end
+	return gui.AbsoluteSize / (if k > 0.01 then k else 1)
+end
+
+-- The layer for a stud piece: the gui's own ZIndex on Global-layered screens (most of ours: equal
+-- ZIndex draws children after their parent), 0 on Sibling-layered ones (under the other children).
+local function layerZ(piece: GuiObject, surface: GuiObject, explicit: number?): number
+	if explicit then
+		return explicit
+	end
+	local sg = piece:FindFirstAncestorWhichIsA("ScreenGui")
+	if sg and sg.ZIndexBehavior == Enum.ZIndexBehavior.Sibling then
+		return 0
+	end
+	return surface.ZIndex
+end
+
+local function noClicks(g: GuiObject)
+	g.Active = false
+	g.Interactable = false
+end
+
+export type StudOptions = {
+	Width: number?, -- one stud's width in px
+	Spacing: number?, -- centre to centre
+	Inset: number?, -- clear space at both ends
+	Overlap: number?, -- px pushed down into the brick's top edge
+	ZIndex: number?,
+	Color: Color3?,
+	Count: number?, -- a fixed number of studs
+}
+
+-- A row of studs sticking up from the top edge of `brick` (a window, card or button), like a toy brick.
+function Cartoon.StudTop(brick: GuiObject, color: Color3, o: StudOptions?): Frame
+	local opt = o or {}
+	local w = opt.Width or 22
+	local h = math.floor(w * 0.5 + 0.5)
+	local spacing = opt.Spacing or w * 1.9
+	local inset = opt.Inset or math.floor(w * 0.9)
+	local row = Instance.new("Frame")
+	row.Name = "StudTop"
+	row.BackgroundTransparency = 1
+	row.Position = UDim2.new(0, inset, 0, -h + (opt.Overlap or math.ceil(h * 0.25) + 2))
+	row.Size = UDim2.new(1, -2 * inset, 0, h)
+	row.ZIndex = opt.ZIndex or brick.ZIndex
+	noClicks(row)
+	row.Parent = brick
+	local tint = opt.Color or lighten(color, 0.1)
+	local count = -1
+	local function layout()
+		local z = layerZ(row, brick, opt.ZIndex)
+		if row.ZIndex ~= z then
+			row.ZIndex = z
+			for _, s in row:GetChildren() do
+				(s :: GuiObject).ZIndex = z
+			end
+		end
+		local n = opt.Count or math.max(1, math.floor((unscaledSize(brick).X - 2 * inset) / spacing + 0.5))
+		if n == count then
+			return
+		end
+		count = n
+		row:ClearAllChildren()
+		for i = 1, n do
+			local s = Instance.new("ImageLabel")
+			s.Name = "Stud"
+			s.BackgroundTransparency = 1
+			s.Image = Icons.Pre.StudSide
+			s.ImageColor3 = tint
+			s.AnchorPoint = Vector2.new(0.5, 0)
+			s.Position = UDim2.fromScale(if n == 1 then 0.5 else (i - 1) / (n - 1), 0)
+			s.Size = UDim2.fromOffset(w, h)
+			s.ZIndex = row.ZIndex
+			noClicks(s)
+			s.Parent = row
+		end
+	end
+	layout()
+	brick:GetPropertyChangedSignal("AbsoluteSize"):Connect(layout)
+	-- a card that changes colour or fades (ready / locked states) takes its studs along
+	if not opt.Color and (brick:IsA("ImageLabel") or brick:IsA("ImageButton")) then
+		local img = brick :: ImageLabel
+		local function repaint()
+			tint = lighten(img.ImageColor3, 0.1)
+			for _, s in row:GetChildren() do
+				(s :: ImageLabel).ImageColor3 = tint;
+				(s :: ImageLabel).ImageTransparency = img.ImageTransparency
+			end
+		end
+		img:GetPropertyChangedSignal("ImageColor3"):Connect(repaint)
+		img:GetPropertyChangedSignal("ImageTransparency"):Connect(repaint)
+	end
+	return row
+end
+
+export type FaceOptions = {
+	Stud: number?, -- one stud cell in px
+	Inset: number?,
+	Position: UDim2?,
+	Size: UDim2?,
+	Transparency: number?,
+	ZIndex: number?,
+	Follow: number?, -- follow the surface's ImageColor3, lightened by this much
+}
+
+-- Studs seen from above, tiled over a surface (a whole number of studs, so none are cut in half).
+function Cartoon.StudFace(surface: GuiObject, color: Color3, o: FaceOptions?): ImageLabel
+	local opt = o or {}
+	local cell = opt.Stud or 26
+	local inset = opt.Inset or 10
+	local img = Instance.new("ImageLabel")
+	img.Name = "StudFace"
+	img.BackgroundTransparency = 1
+	img.Image = Icons.Pre.StudTop
+	img.ImageColor3 = color
+	img.ImageTransparency = opt.Transparency or 0.55
+	img.ScaleType = Enum.ScaleType.Tile
+	img.Position = opt.Position or UDim2.fromOffset(inset, inset)
+	img.Size = opt.Size or UDim2.new(1, -2 * inset, 1, -2 * inset)
+	img.ZIndex = opt.ZIndex or surface.ZIndex
+	noClicks(img)
+	img.Parent = surface
+	local nx, ny = -1, -1
+	local function layout()
+		img.ZIndex = layerZ(img, surface, opt.ZIndex)
+		local s = unscaledSize(img)
+		local x, y = math.max(1, math.floor(s.X / cell + 0.5)), math.max(1, math.floor(s.Y / cell + 0.5))
+		if x ~= nx or y ~= ny then
+			nx, ny = x, y
+			img.TileSize = UDim2.fromScale(1 / x, 1 / y)
+		end
+	end
+	layout()
+	img:GetPropertyChangedSignal("AbsoluteSize"):Connect(layout)
+	-- Follow: the studs take the surface's colour (lightened) whenever it changes (the tablet's slab
+	-- is painted in the open app's colour)
+	if opt.Follow and (surface:IsA("ImageLabel") or surface:IsA("ImageButton")) then
+		local s = surface :: ImageLabel
+		local function repaint()
+			img.ImageColor3 = lighten(s.ImageColor3, opt.Follow :: number)
+		end
+		repaint()
+		s:GetPropertyChangedSignal("ImageColor3"):Connect(repaint)
+	end
+	return img
+end
+
 -- Pops a window open: a quick grow from 85% with a little overshoot. Uses the window's own UIScale
 -- (one UIScale per object), ending at its "Fit" size.
 function Cartoon.PopIn(gui: GuiObject, from: number?)
@@ -782,8 +1007,11 @@ function Cartoon.Window(o: WindowOptions)
 	panel.Size = UDim2.fromOffset(o.Width, o.Height)
 	panel.Parent = o.Parent
 	Cartoon.FitToScreen(panel, o.Width + 40, o.Height + 40)
-	Cartoon.Slab(panel, o.Color, 0.6)
+	local slab = Cartoon.Slab(panel, o.Color, 0.6)
 	local head = o.HeaderHeight or (if o.Subtitle then 78 else 62)
+	-- v155: a toy-brick window: studs along the top edge, studs over the header, a studded baseplate inside
+	Cartoon.StudTop(panel, o.Color, { Width = 26, ZIndex = 2, Inset = 70 })
+	Cartoon.StudFace(slab, lighten(o.Color, 0.2), { Position = UDim2.fromOffset(14, 12), Size = UDim2.new(1, -28, 0, head - 20), Transparency = 0.5, Stud = 24 })
 	local well = Instance.new("Frame")
 	well.Name = "Body"
 	well.BackgroundColor3 = Cartoon.WELL
@@ -797,6 +1025,7 @@ function Cartoon.Window(o: WindowOptions)
 	ws.Color = Cartoon.INK
 	ws.Thickness = 2.5
 	ws.Parent = well
+	Cartoon.StudFace(well, Color3.fromRGB(150, 125, 110), { Transparency = 0.88, Inset = 6, Stud = 30 })
 	local x = 22
 	if o.Icon then
 		local medal = Instance.new("ImageLabel")

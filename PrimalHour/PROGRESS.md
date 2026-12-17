@@ -2767,3 +2767,26 @@ The capture goal never said WHAT captures a dino, and gentle dinos bolted faster
 - Toasts say where to tap ("on the left" on PC, "at the top" on phones); Spanish lines added to LangEs.
 - Tested: PC gift claim (+100 CR), not-ready box doesn't claim, crate open (+574 CR, +6 Amber, +3 Shards),
   mouse free while open and locked again after; phone sim layout; 0 errors.
+## v155 - Toy-brick UI: our own studs on every window, button and card
+- Owner: "the UI looks boring, give it that stud texture, more detail, cool things, for ALL the UI".
+- New art 	ools/paint_ui_studs.py (white/grey, tinted): StudSide 137954433092567 (a stud seen from the
+  front, sticking up from a brick's top edge) and StudTop 115375571826982 (seen from above, a surface tile).
+  Icons.Pre.StudSide / StudTop.
+- Cartoon kit (so nearly every screen got it at once):
+  - Cartoon.StudTop(brick, color, opts) - a row of studs on a top edge; count from the brick's unscaled
+    width; follows the card's ImageColor3 / ImageTransparency (ready / locked states repaint them).
+  - Cartoon.StudFace(surface, color, opts) - tiled top-view studs, a whole number of them (TileSize in
+    scale); Follow = take the surface's colour.
+  - Both re-lay out only when the real size changes, never per frame, never catch clicks. ZIndex: the
+    surface's own on Global-layered guis (most of ours), 0 on Sibling ones.
+  - Window: studs on the top edge + over the header, a faint studded baseplate in the dark well.
+  - GlossButton (>= 34 px tall): a brick with studs on top. Card: any card >= 90x70 (offset size) gets studs
+    on top by itself; Studs = "Top" | "Face" | "Both" | false to choose.
+  - Text: thick round ink outline (UIStroke "Ink", follows TextTransparency and TextStrokeColor3) instead of
+    the 1 px text stroke; titles also get a white-to-gold shine. Labels that asked for no stroke get none.
+- Tablet: studs on the slab's top edge and header, in the open app's colour.
+- YOU'RE READY / WELCOME cards rebuilt: orange brick with studs, slow sun rays turning behind the card,
+  gold rocking title, subtitle on a red ribbon, twinkling sparkles, studded baseplate, tiles that hop in
+  one by one with a picture each (rotating rays behind a bobbing icon), nudging arrows, green brick button
+  with a pulsing glow. Every animation is a tween the card owns and cancels on close.
+- About 150 stud images across the whole UI; 0 errors.

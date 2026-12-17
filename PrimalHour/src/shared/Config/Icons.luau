@@ -27,6 +27,9 @@ local Icons = {
 		Sticker = "rbxassetid://96653586502291", -- 256 starburst badge
 		Burst = "rbxassetid://103488649156290", -- 512 sunburst rays, fading out
 		Glow = "rbxassetid://121879433493269", -- 256 soft round glow
+		-- v155 toy-brick studs (tools/paint_ui_studs.py), white/grey, tinted
+		StudSide = "rbxassetid://137954433092567", -- 128x64 stud seen from the front (top edges of bricks)
+		StudTop = "rbxassetid://115375571826982", -- 128 stud seen from above (surface tile)
 	},
 	-- v141 second cartoon icon sheet (tools/paint_ui_v141.py), 8x4 grid of 128px icons
 	UISheet2 = "rbxassetid://71237841529008",
