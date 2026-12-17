@@ -2846,3 +2846,28 @@ no sync, no playtest, no place save. Test everything below as soon as Studio rec
 ### v151-v156 PUBLISHED (2026-12-17)
 - The user said "Publish it". Published from Studio (File > Publish); Studio confirmed "was published to Roblox".
   The live game now has everything up to v156.
+### v157 — Armory back, voxel Pickaxe Stands / Fishing Huts / camps (place version 395)
+- **Armory building restored.** It had gone missing from the place; no code deleted it, so it was probably
+  deleted in Studio by accident. `OutpostBuilder.RebuildArmory()` rebuilds only the Armory house + yard and keeps the Armory/Gear stands
+  that are already inside. `OutpostBuilder.Pieces` now exports the base's voxel kit (fbox, blk, board, stall,
+  lantern, lampAt, crate, barrel, bench, ... + Palette) so builders outside the base match it.
+- **Stands.luau:** `Stands.Custom(parent, name, F, label, opts, decorate)` = the stand shell for non-app counters
+  (no Terminal tag / App attribute); `Stands.Lantern / CartoonText / Blockify` exported; `Stands.Build(..., extra)`
+  merges extra opts; `Light = true` uses a lighter dressing (2 guns / 1 shelf) for the camps.
+- **Pickaxe Stands (6 caves):** rebuilt as a striped market stall "PICKAXES & FORGE": stand shell counter with the 6
+  pickaxes on a rack, block forge with Neon coals + fire, anvil on a stump, ore crates, sign post with the cave name.
+  Same contract (model "PickaxeStand" + tag, Cave attribute, PrimaryPart = counter, prompt "PickaxeStand").
+  `CaveBuilder.RebuildStands()` rebuilds them in place (uses the StandPos attribute / old base position).
+- **Fishing Huts:** all blocks (no balls / cylinders), blocky fish, stepped striped gable roof, plank-row deck, base
+  block lanterns, Stands.Blockify over the hut. `FishingBuilder.Rebuild()`.
+- **Biome camps (6):** rewritten in voxel style. Round studded floor in two shades, a low post-and-rail fence in the
+  biome colours (was a tall round-log wall), block gates with torches and "<NAME> CAMP" boards, TRADING POST stall
+  (Trader + Armory stands), GEAR stall, block campfire with benches, street lamps, crates (gift-box ribbons in the
+  themed biomes), block beacon tower with a flag. Fernwood got its own theme. Same contract (tag Camp, Biome / Radius /
+  Center, CampFloor disc, Terminal/Trader stands). `CampBuilder.Rebuild()`. Camps went from 1954 to 3994 parts in total (about 670 each);
+  the number of lights is the same (42).
+- Note: in Edit, `require` caches a module after its first require. After changing a builder's Source a second time,
+  require a Clone of it.
+- Tested: every tag and prompt is present (6 PickaxeStand, 2 FishingShop, 6 camps with Trader/Armory/Gear),
+  Mining.NearStand / Fishing.NearHut work on the client, no script errors.
+- Still open from the big list: mobile UI declutter, dino skills, Gene Lab roster, fishing/mining purpose, voxel caves/ores.

@@ -1158,6 +1158,7 @@ local function item(parent: Instance, id: string, cf: CFrame, scale: number?)
 	end
 	model:PivotTo(cf)
 	model.Parent = parent
+	return model
 end
 
 -- v133: the stand goes on the first spot beside the mouth where its whole footprint is ONE flat piece
@@ -1218,6 +1219,9 @@ CaveBuilder.StandPos = function(caveId: string): Vector3?
 	return if cave then standPos(ctxOf(cave)) else nil
 end
 
+-- v157: the Pickaxe Stand is a market stall in the base's voxel style: a striped stepped awning, a
+-- studded plank deck, the base's stand shell for the counter (Stands.Custom), the pickaxes on a rack on
+-- the back wall, a block forge and an anvil beside the counter, crates of ore at the front.
 local function buildStand(K: Ctx, parent: Instance)
 	local c = K.Cave
 	local sp = standPos(K)
@@ -1226,84 +1230,115 @@ local function buildStand(K: Ctx, parent: Instance)
 	-- faces out into the valley (and a little toward the ramp)
 	local face = Vector3.new(gx, floorY, gz) - c.InDir * 20 - c.Right * 6
 	local F = CFrame.lookAt(Vector3.new(gx, floorY, gz), face)
+	local Outpost = require(script.Parent.OutpostBuilder)
+	local Stands = require(script.Parent.Stands)
+	local P = Outpost.Pieces
+	local C = P.Palette
 	local m = Kit.Model("PickaxeStand", parent)
 	m:SetAttribute("Cave", c.Id)
-	part(m, F * CFrame.new(0, -1.6, 1), Vector3.new(20, 3.2, 15), Color3.fromRGB(70, 62, 60), Enum.Material.Slate)
-	part(m, F * CFrame.new(0, -0.05, 1), Vector3.new(19, 0.3, 14), Color3.fromRGB(120, 92, 60), Enum.Material.WoodPlanks)
-	for k = 0, 6 do
-		part(m, F * CFrame.new(0, 0.7 + k * 1.35, 7.6) * CFrame.Angles(0, 0, math.rad(90)), Vector3.new(1.3, 18, 1.3), if k % 2 == 0 then WOOD else WOOD_DARK, Enum.Material.Wood, { Shape = Enum.PartType.Cylinder })
-	end
-	for _, x in { -8.8, 8.8 } do
-		for _, z in { -5.2, 7.6 } do
-			part(m, F * CFrame.new(x, 5.2, z), Vector3.new(1.2, 10.4, 1.2), WOOD_DARK, Enum.Material.Wood)
+	m:SetAttribute("StandPos", sp)
+	-- stone footing (hides small gaps under the deck), then the stall
+	P.fbox(m, F, -14, -3, -9, 14, 0.2, 9, C.STONE_DARK[1], { name = "Footing" })
+	P.stall(m, F, 26, 16, { C.RED_ROOF[1], C.CREAM }, "PICKAXES & FORGE", C.RED_ROOF[2])
+
+	-- the counter (the base's stand shell) with the pickaxe rack on its back wall
+	local stand, prompt = Stands.Custom(m, "Counter", F * CFrame.new(0, 0.8, 2.8), "PICKAXE STAND", { Accent = c.Crystal or C.ORANGE[1] }, function(s, SF)
+		P.fbox(s, SF, -6.8, 2.4, 3.9, 6.8, 10.6, 4.3, C.WOOD[3], P.deco({ name = "PickRack" }))
+		for i, id in Mining.PickaxeOrder do
+			local col = (i - 1) % 3
+			local row = math.floor((i - 1) / 3)
+			local x = -4.5 + col * 4.5
+			local y = 8.4 - row * 4.2
+			local model = item(s, id, SF * CFrame.new(x, y, 3.55) * CFrame.Angles(math.rad(90), 0, 0) * CFrame.Angles(0, 0, math.rad(90)) * CFrame.new(0, 0, 1.4), 1)
+			if model then
+				model:SetAttribute("Showcase", true)
+			end
+			local pick = Mining.Pickaxes[id]
+			P.fbox(s, SF, x - 1.3, y - 2.5, 3.75, x + 1.3, y - 2.1, 3.9, pick.Glow or pick.Head, P.deco({ name = "PickTag", studs = false, mat = if pick.Glow then Enum.Material.Neon else nil }))
 		end
-	end
-	local ang = math.rad(14)
-	for k = 0, 6 do
-		local x = -9.6 + 1.4 + k * 2.8
-		part(m, F * CFrame.new(x, 11.3, 1.2) * CFrame.Angles(ang, 0, 0), Vector3.new(2.8, 0.5, 15.2), if k % 2 == 0 then Color3.fromRGB(210, 120, 40) else Color3.fromRGB(70, 50, 40), Enum.Material.Fabric)
-	end
-	part(m, F * CFrame.new(0, 10.5, -5.6), Vector3.new(19.6, 0.8, 0.8), WOOD_DARK, Enum.Material.Wood)
-	local counter = part(m, F * CFrame.new(0, 1.8, -3.4), Vector3.new(12, 3.6, 2), WOOD, Enum.Material.WoodPlanks)
-	counter.Name = "Counter"
-	part(m, F * CFrame.new(0, 3.75, -3.4), Vector3.new(12.6, 0.3, 2.6), Color3.fromRGB(150, 110, 70), Enum.Material.Wood)
-	local board = deco(m, F * CFrame.new(-2.8, 2.1, -4.45), Vector3.new(5.6, 2, 0.1), Color3.fromRGB(40, 30, 26), Enum.Material.SmoothPlastic)
-	bigSign(board, Enum.NormalId.Back, "PICKAXES\n& FORGE", Color3.fromRGB(255, 200, 80), Color3.fromRGB(40, 30, 26), Color3.fromRGB(20, 12, 8))
-	local press = deco(m, F * CFrame.new(3.4, 2.1, -4.45), Vector3.new(3.6, 1.4, 0.1), Color3.fromRGB(40, 30, 26), Enum.Material.SmoothPlastic)
-	bigSign(press, Enum.NormalId.Back, "PRESS E", Color3.fromRGB(255, 230, 120), Color3.fromRGB(40, 30, 26), Color3.fromRGB(20, 12, 8))
-	m.PrimaryPart = counter
-	CollectionService:AddTag(m, "PickaxeStand")
-	local prompt = Instance.new("ProximityPrompt")
+	end)
 	prompt.Name = "PickaxeStand"
 	prompt.ActionText = "Open Stand"
 	prompt.ObjectText = "PICKAXE STAND"
-	prompt.HoldDuration = 0
-	prompt.MaxActivationDistance = 12
-	prompt.RequiresLineOfSight = false
 	prompt.UIOffset = Vector2.new(0, 40)
-	prompt.Parent = counter
-	for i, id in Mining.PickaxeOrder do
-		local col = (i - 1) % 3
-		local row = math.floor((i - 1) / 3)
-		local x = -4.6 + col * 4.6
-		local y = 8.2 - row * 4.6
-		item(m, id, F * CFrame.new(x, y, 6.7) * CFrame.Angles(math.rad(90), 0, 0) * CFrame.Angles(0, 0, math.rad(90)) * CFrame.new(0, 0, 1.4), 1)
-		local pick = Mining.Pickaxes[id]
-		deco(m, F * CFrame.new(x, y - 2.5, 6.9), Vector3.new(2.6, 0.4, 0.12), pick.Glow or pick.Head, if pick.Glow then Enum.Material.Neon else Enum.Material.SmoothPlastic)
-	end
-	local hearth = F * CFrame.new(-6.4, 0, 3.6)
-	part(m, hearth * CFrame.new(0, 1.3, 0), Vector3.new(4, 2.6, 3.4), Color3.fromRGB(80, 74, 72), Enum.Material.Cobblestone)
-	local coals = deco(m, hearth * CFrame.new(0, 2.65, 0), Vector3.new(3.2, 0.3, 2.6), Color3.fromRGB(255, 110, 30), Enum.Material.Neon)
-	light(coals, 16, 1.6, Color3.fromRGB(255, 130, 50))
-	VfxEmitters.Fire(coals, 1.1, nil, { Volume = true, NoSmoke = true })
-	part(m, hearth * CFrame.new(0, 5.2, 1.2), Vector3.new(1.6, 6, 1.6), Color3.fromRGB(70, 64, 62), Enum.Material.Cobblestone)
-	local anvil = F * CFrame.new(-2, 0, 3.2)
-	part(m, anvil * CFrame.new(0, 0.8, 0), Vector3.new(1.4, 1.6, 1.4), WOOD_DARK, Enum.Material.Wood)
-	part(m, anvil * CFrame.new(0, 1.9, 0), Vector3.new(1.2, 0.6, 2.6), IRON, Enum.Material.Metal)
-	part(m, anvil * CFrame.new(0, 2.05, -1.6), Vector3.new(0.7, 0.35, 0.8), IRON, Enum.Material.Metal, { ClassName = "WedgePart" })
-	local rng = Random.new(77)
-	for n, spot in { { 7.6, -6.2 }, { -9.4, -6.6 }, { 10.2, -2.6 } } do
-		local cf = F * CFrame.new(spot[1], 1.1, spot[2]) * CFrame.Angles(0, rng:NextNumber(-0.4, 0.4), 0)
-		part(m, cf, Vector3.new(2.4, 2.2, 2.4), Color3.fromRGB(130, 95, 60), Enum.Material.WoodPlanks)
-		local ore = Mining.Ores[Mining.OreOrder[n + 1]]
-		for k = 1, 4 do
-			deco(m, cf * CFrame.new((k % 2 - 0.5) * 0.9, 1.25, (math.floor(k / 2) % 2 - 0.5) * 0.9) * CFrame.Angles(k, k * 1.7, 0), Vector3.one * 0.85, ore.Color, if k == 1 then Enum.Material.Neon else Enum.Material.Glass)
+	m.PrimaryPart = stand.PrimaryPart
+	CollectionService:AddTag(m, "PickaxeStand")
+
+	-- the forge (left of the counter): stone hearth, glowing coals, a stepped stone hood
+	local fg = F * CFrame.new(-10.2, 0.8, 1.4)
+	P.blk(m, Vector3.new(4.4, 2.8, 4.4), fg * CFrame.new(0, 1.4, 0), C.STONE[3], { name = "Forge" })
+	P.blk(m, Vector3.new(4.8, 0.6, 4.8), fg * CFrame.new(0, 3.1, 0), C.STONE_DARK[1], { name = "ForgeRim" })
+	local coals = P.blk(m, Vector3.new(3.2, 0.4, 3.2), fg * CFrame.new(0, 3.5, -0.2), Color3.fromRGB(255, 110, 30), P.deco({ name = "Coals", mat = Enum.Material.Neon, studs = false }))
+	light(coals, 16, 1.4, Color3.fromRGB(255, 130, 50))
+	VfxEmitters.Fire(coals, 1.0, nil, { Volume = true, NoSmoke = true })
+	P.blk(m, Vector3.new(4.4, 1.2, 1.6), fg * CFrame.new(0, 4.3, 1.4), C.STONE[1], { name = "ForgeBack" })
+	P.blk(m, Vector3.new(3.6, 1.2, 1.6), fg * CFrame.new(0, 5.5, 1.4), C.STONE[2], { name = "ForgeHood" })
+	P.blk(m, Vector3.new(2.4, 5.2, 1.6), fg * CFrame.new(0, 8.7, 1.4), C.STONE[3], { name = "ForgeChimney" })
+	-- bellows: a wooden block with a dark band, leaning on the hearth
+	P.blk(m, Vector3.new(1.4, 1.2, 2.4), fg * CFrame.new(2.9, 0.6, -0.6), C.WOOD[2], { name = "Bellows" })
+	P.blk(m, Vector3.new(1.5, 0.3, 2.5), fg * CFrame.new(2.9, 0.75, -0.6), C.IRON, P.deco({ name = "BellowsBand", studs = false }))
+
+	-- the anvil (right of the counter) on a stump, a hammer resting on it
+	local av = F * CFrame.new(10.2, 0.8, 0.6)
+	P.blk(m, Vector3.new(2, 1.8, 2), av * CFrame.new(0, 0.9, 0), C.WOOD[3], { name = "Stump" })
+	P.blk(m, Vector3.new(1, 0.8, 1.4), av * CFrame.new(0, 2.2, 0), C.IRON, { name = "Anvil" })
+	P.blk(m, Vector3.new(1.6, 0.7, 3), av * CFrame.new(0, 2.95, 0), C.IRON, { name = "Anvil" })
+	P.blk(m, Vector3.new(0.8, 0.5, 1), av * CFrame.new(0, 3.05, -2), C.IRON_LIGHT, { name = "AnvilHorn", studs = false })
+	P.blk(m, Vector3.new(0.3, 0.3, 2.2), av * CFrame.new(0.3, 3.45, 0.5), C.WOOD[1], P.deco({ name = "HammerHandle", studs = false }))
+	P.blk(m, Vector3.new(0.9, 0.6, 0.6), av * CFrame.new(0.3, 3.55, -0.6), C.IRON_LIGHT, P.deco({ name = "HammerHead" }))
+
+	-- crates of ore at the front corners of the deck
+	for n, x in { -10.6, 10.6 } do
+		local cf = F * CFrame.new(x, 0.8, -6)
+		P.crate(m, cf, 2.4)
+		local ore = Mining.Ores[Mining.OreOrder[n + 2]] or Mining.Ores[Mining.OreOrder[1]]
+		for k = 0, 3 do
+			local ox, oz = (k % 2 - 0.5) * 1, (math.floor(k / 2) - 0.5) * 1
+			P.blk(m, Vector3.new(0.9, 0.7, 0.9), cf * CFrame.new(ox, 2.75, oz), ore.Color, P.deco({ name = "Ore", mat = if k == 0 then Enum.Material.Neon else nil }))
 		end
 	end
-	lantern(m, F * CFrame.new(-8.8, 8.6, -6.2))
-	lantern(m, F * CFrame.new(8.8, 8.6, -6.2))
-	local post = F * CFrame.new(-11.5, 0, -8)
-	part(m, post * CFrame.new(0, 4, 0), Vector3.new(0.8, 8, 0.8), WOOD_DARK, Enum.Material.Wood)
-	local sign = part(m, post * CFrame.new(0, 7.2, 0) * CFrame.Angles(0, math.rad(20), 0), Vector3.new(8, 2.2, 0.4), Color3.fromRGB(40, 30, 26), Enum.Material.Wood)
-	bigSign(sign, Enum.NormalId.Back, c.Name .. " ↓", c.Crystal, Color3.fromRGB(40, 30, 26), Color3.fromRGB(20, 12, 8))
-	bigSign(sign, Enum.NormalId.Front, c.Name .. " ↓", c.Crystal, Color3.fromRGB(40, 30, 26), Color3.fromRGB(20, 12, 8))
-	-- v122: in the fantasy biomes the stand is built from the biome's blocks (v133: plain wood and stone
-	-- blocks everywhere else, so no stand is old-style any more)
-	local th = FantasyObjects.Theme(WorldShape.BiomeAt(gx, gz)) or FantasyObjects.Plain
-	if th then
-		FantasyObjects.Restyle(m, th)
-	end
+
+	-- a sign post at the front pointing down into the cave
+	local post = F * CFrame.new(12, 0, -11)
+	P.blk(m, Vector3.new(1.6, 1, 1.6), post * CFrame.new(0, 0.5, 0), C.STONE_DARK[1], { name = "PostFoot" })
+	P.blk(m, Vector3.new(0.8, 7, 0.8), post * CFrame.new(0, 4.5, 0), C.WOOD[3], { name = "SignPost" })
+	P.board(m, post, 0, 6.6, -0.6, 7, 1.8, string.upper(c.Name) .. " ↓", C.WOOD[3], C.WOOD[2], c.Crystal)
+
 	Kit.Reserve(gx, gz, 18)
+end
+
+-- v157: rebuild only the Pickaxe Stands in place (Edit mode). Each new stand goes where the old one
+-- stood (its StandPos, or worked back from the old slate base), so nothing else moves.
+function CaveBuilder.RebuildStands(): number
+	local mines = workspace:FindFirstChild("World") and workspace.World:FindFirstChild("Mines")
+	assert(mines, "no workspace.World.Mines")
+	local n = 0
+	for _, cave in Mining.Caves do
+		local f = mines:FindFirstChild(cave.Id)
+		if not f then
+			continue
+		end
+		local old = f:FindFirstChild("PickaxeStand")
+		if old then
+			local at = old:GetAttribute("StandPos")
+			if typeof(at) ~= "Vector3" then
+				for _, p in old:GetChildren() do
+					if p:IsA("BasePart") and (p.Size - Vector3.new(20, 3.2, 15)).Magnitude < 0.01 then
+						local F = p.CFrame * CFrame.new(0, 1.6, -1) -- (it sat at F * (0, -1.6, 1))
+						at = F.Position - Vector3.new(0, 0.6, 0)
+						break
+					end
+				end
+			end
+			if typeof(at) == "Vector3" then
+				standCache[cave.Id] = at
+			end
+			old:Destroy()
+		end
+		buildStand(ctxOf(cave), f)
+		n += 1
+	end
+	return n
 end
 
 -- Remove plants / props that ended up on a ramp or a stand.

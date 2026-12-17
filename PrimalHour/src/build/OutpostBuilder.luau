@@ -1145,8 +1145,13 @@ local function armory(parent: Instance, terminals: Instance)
 		Lights = { Vector2.new(-12, 2), Vector2.new(12, 2) },
 	})
 	local hd = 20
-	standAt(terminals, F, "Armory", "ARMORY · WEAPONS", -11, fy, hd - 1.6, Vector3.new(0, 0, -1))
-	standAt(terminals, F, "Gear", "GEAR · SUPPLIES", 11, fy, hd - 1.6, Vector3.new(0, 0, -1))
+	-- (v157 RebuildArmory: stands that are already there keep their place and their baked items)
+	if not terminals:FindFirstChild("ArmoryStand") then
+		standAt(terminals, F, "Armory", "ARMORY · WEAPONS", -11, fy, hd - 1.6, Vector3.new(0, 0, -1))
+	end
+	if not terminals:FindFirstChild("GearStand") then
+		standAt(terminals, F, "Gear", "GEAR · SUPPLIES", 11, fy, hd - 1.6, Vector3.new(0, 0, -1))
+	end
 	-- gun lockers along both side walls
 	for _, sx in { -1, 1 } do
 		for i = 0, 2 do
@@ -1562,5 +1567,46 @@ function OutpostBuilder.Rebuild(): number
 	folder:SetAttribute("Parts", n)
 	return n
 end
+
+-- v157: put the Armory building back (Edit mode) without touching the rest of the base. The Armory and
+-- Gear stands inside stay as they are when they are still there.
+function OutpostBuilder.RebuildArmory(): Model
+	local folder = workspace:FindFirstChild("World") and workspace.World:FindFirstChild("Outpost")
+	assert(folder, "no workspace.World.Outpost")
+	for _, name in { "Armory", "ArmoryYard" } do
+		local old = folder:FindFirstChild(name)
+		if old then
+			old:Destroy()
+		end
+	end
+	local terminals = folder:FindFirstChild("Terminals") or Kit.Model("Terminals", folder)
+	armory(folder, terminals)
+	local m = folder:FindFirstChild("Armory") :: Model
+	local Polish = require(script.Parent.Polish)
+	Polish.RegisterGroups()
+	Polish.FixZFighting(m)
+	Polish.TagProps(m)
+	return m
+end
+
+-- v157: the base's own voxel pieces, so the stands and camps out in the valley look like the base.
+-- Frame F: x right, y up, -z = the front (toward the customer).
+local function lampAt(parent: Instance, base: Vector3, h: number, range: number?)
+	box(parent, base.X - 1.2, base.Y, base.Z - 1.2, base.X + 1.2, base.Y + 1.2, base.Z + 1.2, STONE_DARK[1], { name = "LampFoot" })
+	box(parent, base.X - 0.4, base.Y + 1.2, base.Z - 0.4, base.X + 0.4, base.Y + h, base.Z + 0.4, IRON, { name = "LampPost", studs = false })
+	return lantern(parent, CFrame.new(base.X, base.Y + h, base.Z), 1.3, WARM, range)
+end
+OutpostBuilder.Pieces = {
+	box = box, fbox = fbox, blk = blk, deco = deco, board = board, signText = signText,
+	lantern = lantern, hangLantern = hangLantern, lampAt = lampAt, pointLight = pointLight,
+	crate = crate, barrel = barrel, bench = bench, stall = stall, steppedRoof = steppedRoof,
+	courses = courses, banner = banner, window = window,
+	Palette = {
+		STONE = STONE, STONE_LIGHT = STONE_LIGHT, STONE_DARK = STONE_DARK, WOOD = WOOD, WOOD_LIGHT = WOOD_LIGHT,
+		ORANGE = ORANGE, RED_ROOF = RED_ROOF, TEAL_ROOF = TEAL_ROOF, TEAL = TEAL, WARM = WARM, IRON = IRON,
+		IRON_LIGHT = IRON_LIGHT, GRASS = GRASS, DARK = DARK, CREAM = CREAM, GOLD = GOLD, INDIGO = INDIGO,
+		FLOWERS = FLOWERS,
+	},
+}
 
 return OutpostBuilder

@@ -82,17 +82,14 @@ local function deco(parent: Instance, cf: CFrame, size: Vector3, color: Color3, 
 	return part(parent, cf, size, color, material, e)
 end
 
+-- v157 voxel look: what used to be balls and cylinders are blocks now
 local function ball(parent: Instance, cf: CFrame, size: Vector3, color: Color3, material: Enum.Material): BasePart
-	local p = deco(parent, cf, size, color, material)
-	local mesh = Instance.new("SpecialMesh")
-	mesh.MeshType = Enum.MeshType.Sphere
-	mesh.Parent = p
-	return p
+	return deco(parent, cf, size, color, material)
 end
 
 local function cyl(parent: Instance, cf: CFrame, length: number, diameter: number, color: Color3, material: Enum.Material, solid: boolean?): BasePart
 	local f = if solid then part else deco
-	return f(parent, cf, Vector3.new(length, diameter, diameter), color, material, { Shape = Enum.PartType.Cylinder })
+	return f(parent, cf, Vector3.new(length, diameter, diameter), color, material)
 end
 
 local function light(p: BasePart, range: number, brightness: number, color: Color3)
@@ -139,36 +136,48 @@ local function bigSign(p: BasePart, faces: { Enum.NormalId }, text: string, fg: 
 	end
 end
 
--- A fish made of parts (body, tail, fins, eyes). cf: centre, the fish looks along -Z... no: along +X.
+-- v157: a blocky fish (stepped body, belly, fan tail, stepped fin, square eyes). cf: centre, the fish
+-- looks along +X.
 local function fish(parent: Instance, cf: CFrame, length: number, body: Color3, fin: Color3, material: Enum.Material)
 	local m = Kit.Model("Fish", parent)
 	local L = length
-	ball(m, cf, Vector3.new(L, L * 0.45, L * 0.24), body, material)
-	-- belly stripe
-	ball(m, cf * CFrame.new(L * 0.03, -L * 0.08, 0), Vector3.new(L * 0.8, L * 0.26, L * 0.25), body:Lerp(Color3.new(1, 1, 1), 0.45), material)
-	-- tail: two flat blades in a V
+	local belly = body:Lerp(Color3.new(1, 1, 1), 0.45)
+	deco(m, cf, Vector3.new(L * 0.5, L * 0.42, L * 0.24), body, material)
+	deco(m, cf * CFrame.new(L * 0.31, -L * 0.02, 0), Vector3.new(L * 0.14, L * 0.3, L * 0.2), body, material) -- head
+	deco(m, cf * CFrame.new(-L * 0.31, 0.01 * L, 0), Vector3.new(L * 0.14, L * 0.26, L * 0.18), body, material) -- tail stock
+	deco(m, cf * CFrame.new(L * 0.02, -L * 0.15, 0), Vector3.new(L * 0.46, L * 0.13, L * 0.25), belly, material)
+	-- fan tail: two stepped blocks
+	deco(m, cf * CFrame.new(-L * 0.42, 0, 0), Vector3.new(L * 0.08, L * 0.22, L * 0.06), fin, material)
+	deco(m, cf * CFrame.new(-L * 0.5, 0, 0), Vector3.new(L * 0.1, L * 0.46, L * 0.06), fin, material)
+	-- stepped dorsal fin + side fins
+	deco(m, cf * CFrame.new(-L * 0.02, L * 0.25, 0), Vector3.new(L * 0.28, L * 0.08, L * 0.05), fin, material)
+	deco(m, cf * CFrame.new(-L * 0.07, L * 0.32, 0), Vector3.new(L * 0.14, L * 0.07, L * 0.05), fin, material)
 	for _, s in { -1, 1 } do
-		deco(m, cf * CFrame.new(-L * 0.56, s * L * 0.13, 0) * CFrame.Angles(0, 0, math.rad(s * 35)), Vector3.new(L * 0.34, L * 0.12, L * 0.05), fin, material)
-	end
-	-- dorsal + side fins
-	deco(m, cf * CFrame.new(-L * 0.02, L * 0.24, 0) * CFrame.Angles(0, 0, math.rad(-20)), Vector3.new(L * 0.36, L * 0.14, L * 0.04), fin, material)
-	for _, s in { -1, 1 } do
-		deco(m, cf * CFrame.new(L * 0.12, -L * 0.1, s * L * 0.13) * CFrame.Angles(math.rad(s * 30), 0, math.rad(25)), Vector3.new(L * 0.18, L * 0.04, L * 0.1), fin, material)
-		-- eyes
-		ball(m, cf * CFrame.new(L * 0.3, L * 0.06, s * L * 0.1), Vector3.new(L * 0.12, L * 0.12, L * 0.06), Color3.new(1, 1, 1), Enum.Material.SmoothPlastic)
-		ball(m, cf * CFrame.new(L * 0.32, L * 0.06, s * L * 0.125), Vector3.new(L * 0.06, L * 0.06, L * 0.03), Color3.fromRGB(20, 20, 25), Enum.Material.SmoothPlastic)
+		deco(m, cf * CFrame.new(L * 0.08, -L * 0.08, s * L * 0.14), Vector3.new(L * 0.14, L * 0.05, L * 0.04), fin, material)
+		-- eyes: a white square with a dark pupil
+		deco(m, cf * CFrame.new(L * 0.31, L * 0.05, s * L * 0.105), Vector3.new(L * 0.09, L * 0.09, L * 0.02), Color3.new(1, 1, 1), Enum.Material.SmoothPlastic)
+		deco(m, cf * CFrame.new(L * 0.325, L * 0.05, s * L * 0.118), Vector3.new(L * 0.045, L * 0.055, L * 0.02), Color3.fromRGB(20, 20, 25), Enum.Material.SmoothPlastic)
 	end
 	-- mouth
-	deco(m, cf * CFrame.new(L * 0.49, -L * 0.02, 0), Vector3.new(L * 0.04, L * 0.05, L * 0.12), Color3.fromRGB(120, 40, 30), Enum.Material.SmoothPlastic)
+	deco(m, cf * CFrame.new(L * 0.385, -L * 0.05, 0), Vector3.new(L * 0.02, L * 0.05, L * 0.1), Color3.fromRGB(120, 40, 30), Enum.Material.SmoothPlastic)
 	return m
 end
 
+-- v157: the base's block lantern on a square post
 local function lantern(parent: Instance, base: CFrame, height: number, t)
-	part(parent, base * CFrame.new(0, height / 2, 0), Vector3.new(0.6, height, 0.6), t.Post, Enum.Material.Wood)
-	local box = deco(parent, base * CFrame.new(0, height + 0.6, 0), Vector3.new(1.1, 1.2, 1.1), t.Post, Enum.Material.Metal)
-	local glow = deco(parent, box.CFrame, Vector3.new(0.8, 0.9, 0.8), t.Light, Enum.Material.Neon)
-	light(glow, 18, 1.4, t.Light)
-	deco(parent, box.CFrame * CFrame.new(0, 0.75, 0), Vector3.new(1.4, 0.3, 1.4), t.Post, Enum.Material.Metal)
+	part(parent, base * CFrame.new(0, 0.5, 0), Vector3.new(1.4, 1, 1.4), t.Post, Enum.Material.SmoothPlastic)
+	part(parent, base * CFrame.new(0, height / 2, 0), Vector3.new(0.7, height, 0.7), t.Post, Enum.Material.SmoothPlastic)
+	local Stands = require(script.Parent.Stands)
+	local before = {}
+	for _, c in parent:GetChildren() do
+		before[c] = true
+	end
+	Stands.Lantern(parent, base * CFrame.new(0, height, 0), 0.9, t.Light)
+	for _, c in parent:GetChildren() do
+		if not before[c] and c.Name == "LanternGlow" and c:IsA("BasePart") then
+			light(c, 18, 1.4, t.Light)
+		end
+	end
 end
 
 local function item(parent: Instance, id: string, cf: CFrame, scale: number?)
@@ -190,6 +199,7 @@ local function item(parent: Instance, id: string, cf: CFrame, scale: number?)
 		end
 	end
 	model:PivotTo(cf)
+	model:SetAttribute("Showcase", true) -- (keeps its own look in the blocky pass)
 	model.Parent = parent
 end
 
@@ -256,7 +266,9 @@ local function buildHut(parent: Instance, spot)
 	local m: Instance = Kit.Model("Shop", root)
 
 	-- deck on stilts ---------------------------------------------------------------------------
-	part(m, F * CFrame.new(0, -0.3, -1), Vector3.new(26, 0.6, 20), t.Floor, t.FloorMat)
+	for i = 0, 4 do -- (v157: plank rows in two shades)
+		part(m, F * CFrame.new(0, -0.3, -11 + (i + 0.5) * 4), Vector3.new(26, 0.6, 4), if i % 2 == 0 then t.Floor else t.Floor:Lerp(Color3.new(0, 0, 0), 0.1), t.FloorMat, { Name = "Deck" })
+	end
 	deco(m, F * CFrame.new(0, -0.32, -11.05), Vector3.new(26.1, 0.65, 0.3), t.Trim, Enum.Material.SmoothPlastic)
 	for _, x in { -12.5, 0, 12.5 } do
 		for _, z in { -10.5, -1, 8.5 } do
@@ -282,10 +294,6 @@ local function buildHut(parent: Instance, spot)
 		-- corner trims
 		deco(m, F * CFrame.new(s * 9.9, 5, 1), Vector3.new(0.6, 10, 0.6), t.Trim, Enum.Material.SmoothPlastic)
 		deco(m, F * CFrame.new(s * 9.9, 5, 8.9), Vector3.new(0.6, 10, 0.6), t.Trim, Enum.Material.SmoothPlastic)
-		-- gable boards under the roof
-		part(m, F * CFrame.new(s * 9.6, 10.5, 5), Vector3.new(0.8, 1, 8), t.Wall, t.WallMat)
-		part(m, F * CFrame.new(s * 9.6, 11.5, 5), Vector3.new(0.8, 1, 8), t.Wall, t.WallMat)
-		part(m, F * CFrame.new(s * 9.6, 12.5, 5), Vector3.new(0.8, 1, 4), t.Wall, t.WallMat)
 		-- side windows (round porthole look)
 		deco(m, F * CFrame.new(s * 10.02, 5.6, 4.8) * CFrame.Angles(0, 0, 0), Vector3.new(0.1, 2.6, 2.6), Color3.fromRGB(150, 210, 240), Enum.Material.Glass, { Transparency = 0.3, Shape = Enum.PartType.Block })
 	end
@@ -295,17 +303,18 @@ local function buildHut(parent: Instance, spot)
 	-- inside wall colour strip + floor mat
 	deco(m, F * CFrame.new(0, 1.2, 8.15), Vector3.new(18.4, 2.4, 0.1), t.Trim, Enum.Material.SmoothPlastic)
 
-	-- roof: two slopes in stripes, peak along X at z=5 ---------------------------------------
-	local ang = math.atan2(4, 8)
-	local len = math.sqrt(4 * 4 + 8 * 8) + 0.6
-	for i = 0, 5 do
-		local x = -12.5 + 2 + i * 4.2
-		local color = if i % 2 == 0 then t.RoofA else t.RoofB
-		local mat = if lava and i % 2 == 1 then Enum.Material.Neon else t.RoofMat
-		part(m, F * CFrame.new(x, 12.2, 1) * CFrame.Angles(-ang, 0, 0), Vector3.new(4.2, 0.6, len), color, mat)
-		part(m, F * CFrame.new(x, 12.2, 9) * CFrame.Angles(ang, 0, 0), Vector3.new(4.2, 0.6, len), color, mat)
+	-- roof (v157): a stepped gable of striped blocks, ridge along X at z=5, the front eave over the counter
+	for layer = 0, 4 do
+		local depth = 16.8 - layer * 3.6
+		local y = 10 + layer * 0.9
+		for i = 0, 5 do
+			local x = -12.7 + (i + 0.5) * (25.4 / 6)
+			local color = if i % 2 == 0 then t.RoofA else t.RoofB
+			local mat = if lava and i % 2 == 1 then Enum.Material.Neon else t.RoofMat
+			part(m, F * CFrame.new(x, y + 0.45, 5), Vector3.new(25.4 / 6, 0.9, depth), color, mat, { Name = "Roof" })
+		end
 	end
-	part(m, F * CFrame.new(0, 14.25, 5), Vector3.new(25.4, 0.6, 1), t.Post, Enum.Material.Wood)
+	part(m, F * CFrame.new(0, 14.95, 5), Vector3.new(26, 0.5, 1.4), t.Post, Enum.Material.SmoothPlastic, { Name = "RidgeCap" })
 
 	-- counter with the prompt ----------------------------------------------------------------
 	local counter = part(m, F * CFrame.new(0, 1.8, 1.9), Vector3.new(13, 3.6, 1.8), t.Post, Enum.Material.WoodPlanks)
@@ -372,7 +381,7 @@ local function buildHut(parent: Instance, spot)
 	if lava then
 		light(rim, 24, 1.5, t.Light)
 	end
-	fish(m, F * CFrame.new(1, 22.6, 4.6) * CFrame.Angles(0, 0, math.rad(22)), 11, t.Fish, t.FishFin, t.FishMat)
+	fish(m, F * CFrame.new(1, 22.6, 4.6), 11, t.Fish, t.FishFin, t.FishMat)
 	-- splash drops under the fish
 	for i = 1, 5 do
 		ball(m, F * CFrame.new(-5 + i * 1.6, 19.9 + (i % 2) * 0.7, 4.6), Vector3.new(0.7, 0.9, 0.7), if lava then Color3.fromRGB(255, 150, 40) else Color3.fromRGB(120, 200, 245), if lava then Enum.Material.Neon else Enum.Material.Glass)
@@ -494,6 +503,9 @@ local function buildHut(parent: Instance, spot)
 	bigSign(arrow, { Enum.NormalId.Front, Enum.NormalId.Back }, if lava then "LAVA FISHING" else "FISHING", t.SignText, t.SignBg, t.SignStroke)
 
 	root.PrimaryPart = counter
+	-- v157: the base's blocky pass (Plastic with studs on big level tops, no wood / metal / basalt
+	-- textures; Neon and the rods on show keep their look)
+	require(script.Parent.Stands).Blockify(root)
 	local cleared = clearPlants(F, 27, dockEnd - 4, 26)
 	root:SetAttribute("PlantsCleared", cleared)
 	root:SetAttribute("FishingSpot", spot.Id)
@@ -508,6 +520,22 @@ function FishingBuilder.Reserve()
 			Kit.Reserve(p.X, p.Y, if d < 14 then 18 else 10)
 		end
 	end
+end
+
+-- v157: rebuild just the two huts in place (Edit mode)
+function FishingBuilder.Rebuild(): { string }
+	local world = workspace:FindFirstChild("World")
+	assert(world, "no workspace.World")
+	local folder = world:FindFirstChild("Fishing")
+	if folder then
+		for _, spot in Fishing.Spots do
+			local old = folder:FindFirstChild(spot.Id .. "FishingHut")
+			if old then
+				old:Destroy()
+			end
+		end
+	end
+	return FishingBuilder.Build(world)
 end
 
 function FishingBuilder.Build(world: Instance)

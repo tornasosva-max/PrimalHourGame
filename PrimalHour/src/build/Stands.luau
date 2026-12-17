@@ -663,6 +663,34 @@ local ACCENTS = {
 	Trader = Color3.fromRGB(255, 160, 50),
 }
 
+-- v157: lighter dressing for the biome camps (a camp has three stands; phones): two guns, one shelf of
+-- gear and a backpack instead of the base's full walls of items. Opts.Light picks these.
+local lightThemes = {}
+lightThemes.Armory = function(m: Model, F: CFrame)
+	deco(m, "Pegboard", F * CFrame.new(0, 6.8, 4.2), Vector3.new(10.6, 6, 0.2), Color3.fromRGB(70, 76, 64), PLASTIC)
+	for i, id in { "ThornBow", "Blunderbuss" } do
+		item(m, id, F * CFrame.new(0, 8.4 - (i - 1) * 2.8, 3.75) * CFrame.Angles(0, math.rad(90), 0), 1.3)
+	end
+	for _, s in { -1, 1 } do
+		local c = part(m, "AmmoCrate", F * CFrame.new(s * 6, 0.9, 1.2), Vector3.new(2.6, 1.2, 1.7), OLIVE, PLASTIC)
+		deco(m, "Stencil", c.CFrame * CFrame.new(0, 0, -0.86), Vector3.new(1.6, 0.45, 0.04), Color3.fromRGB(230, 190, 60), Enum.Material.SmoothPlastic)
+	end
+end
+lightThemes.Gear = function(m: Model, F: CFrame)
+	part(m, "Shelf", F * CFrame.new(0, 6.4, 3.6), Vector3.new(11, 0.3, 1.6), PLANK_DARK, PLASTIC)
+	for i, id in { "Bandage", "MedSyringe", "Flashbang", "SmokeBomb" } do
+		item(m, id, F * CFrame.new((i - 2.5) * 2.6, 7.15, 3.6) * CFrame.Angles(0, math.rad(90), 0), 1.9)
+	end
+	local kit = deco(m, "MedKit", F * CFrame.new(0, 9.6, 4.1), Vector3.new(1.6, 1.1, 0.4), Color3.fromRGB(235, 235, 228), Enum.Material.SmoothPlastic)
+	deco(m, "Cross", kit.CFrame * CFrame.new(0, 0, -0.21), Vector3.new(0.9, 0.25, 0.02), Color3.fromRGB(210, 40, 40), Enum.Material.SmoothPlastic)
+	deco(m, "Cross", kit.CFrame * CFrame.new(0, 0, -0.21), Vector3.new(0.25, 0.9, 0.02), Color3.fromRGB(210, 40, 40), Enum.Material.SmoothPlastic)
+	part(m, "Pedestal", F * CFrame.new(6.3, 1.4, -2.6), Vector3.new(1.8, 2.8, 1.8), OLIVE_DARK, PLASTIC)
+	local ok, pack = pcall(BackpackBuilder.Build, "RangerPack")
+	if ok and pack then
+		showcase(m, pack, F * CFrame.new(6.3, 4.2, -2.6) * CFrame.Angles(0, math.pi, 0))
+	end
+end
+
 -- v130: turn a finished stand into the blocky voxel look. Round parts become blocks, metal / wood /
 -- fabric / marble become Plastic (studs on top of big level parts), hologram force fields become
 -- see-through Neon, and every label uses the round cartoon font. Showcased item models and the
@@ -703,10 +731,10 @@ local function blockify(m: Model)
 	end
 end
 
-function Stands.Build(parent: Instance, app: string, origin: Vector3, facing: Vector3, label: string): Model
+function Stands.Build(parent: Instance, app: string, origin: Vector3, facing: Vector3, label: string, extra: { [string]: any }?): Model
 	local f = Vector3.new(facing.X, 0, facing.Z).Unit
 	local F = CFrame.lookAt(origin, origin + f)
-	local opts = { Accent = ACCENTS[app] }
+	local opts: { [string]: any } = { Accent = ACCENTS[app] }
 	if app == "Trader" or app == "Journal" or app == "Crafting" then
 		opts.Top = WOOD
 		opts.Counter = Color3.fromRGB(86, 66, 46)
@@ -719,14 +747,37 @@ function Stands.Build(parent: Instance, app: string, origin: Vector3, facing: Ve
 		opts.NoLight = true
 		opts.NoLanterns = true
 	end
+	for k, v in extra or {} do -- (v157: e.g. the camps turn the spot light off; their stall lantern lights it)
+		opts[k] = v
+	end
 	local m = shell(parent, app, F, label, opts)
-	local theme = themes[app]
+	local theme = if opts.Light and lightThemes[app] then lightThemes[app] else themes[app]
 	if theme then
 		theme(m, F)
 	end
 	blockify(m)
 	return m
 end
+
+-- v157: the same voxel shell for a counter that is not a tablet app (the cave Pickaxe Stands, the
+-- Fishing Huts). No Terminal tag / App attribute: the caller names, words and tags the prompt.
+-- F: frame at the deck (-z = toward the customer). decorate(m, F) dresses the back wall.
+-- Returns the stand model (PrimaryPart = the counter) and its prompt.
+function Stands.Custom(parent: Instance, name: string, F: CFrame, label: string, opts: { [string]: any }?, decorate: ((Model, CFrame) -> ())?): (Model, ProximityPrompt)
+	local m = shell(parent, "Custom", F, label, opts)
+	m.Name = name
+	m:SetAttribute("App", nil)
+	CollectionService:RemoveTag(m, "Terminal")
+	if decorate then
+		decorate(m, F)
+	end
+	blockify(m)
+	local prompt = (m.PrimaryPart :: BasePart):FindFirstChildOfClass("ProximityPrompt") :: ProximityPrompt
+	return m, prompt
+end
+Stands.Lantern = lantern
+Stands.CartoonText = cartoonText
+Stands.Blockify = blockify
 
 -- Origin for a stand whose back sits against a wall: wallInner is a point on the wall's inner
 -- face, inward points into the room.
