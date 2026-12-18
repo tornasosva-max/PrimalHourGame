@@ -2935,3 +2935,9 @@ no sync, no playtest, no place save. Test everything below as soon as Studio rec
   finger is on, the same on every device. One finger presses one button (weak `claimed` table). buttonAt() and the
   GuiService import are gone. Release (InputEnded) and FIRE/BITE drag-to-look are unchanged.
 - Note: Studio's user_mouse_input does not reach the device simulator, so taps can't be tested from the MCP; test on a phone.
+### v160 PUBLISHED (2026-12-18)
+- Roblox's version history: v159 = place version 408 (published 2026-12-17 6:39 PM Pacific), v160 = place version 410
+  (published 2026-12-18 7:16 AM Pacific). The button fix still needs a real-phone check.
+- How to confirm a publish: Studio MCP open_cloud_invoke GET /assets/v1/assets/117158961346097/versions?maxPageSize=8
+  (scope asset:read). Live versions have "published": true. File > Publish with nothing new to publish shows
+  "Processing place..." but adds no version.
