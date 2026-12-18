@@ -29,8 +29,31 @@ local ViewportInk = require(UI.ViewportInk)
 local spinning: { [ViewportFrame]: Model } = {}
 local inkCopies: { [ViewportFrame]: { Model } } = {} -- v128: black outline copies that spin with the preview
 
--- 3D preview of any model in a ViewportFrame that slowly rotates.
-function ShopKit.Preview(parent: Instance, model: Model?, zoom: number?): ViewportFrame
+-- v161: the middle and the size of what you can SEE (held items have an invisible grip off to one side:
+-- they used to swing round it and slide out of the picture)
+local function visibleBox(model: Model): (Vector3, Vector3)
+	local lo, hi = Vector3.one * math.huge, Vector3.one * -math.huge
+	for _, p in model:GetDescendants() do
+		if p:IsA("BasePart") and p.Transparency < 0.98 then
+			local c, h = p.CFrame, p.Size / 2
+			local r, u, l = c.RightVector, c.UpVector, c.LookVector
+			local e = Vector3.new(
+				math.abs(r.X) * h.X + math.abs(u.X) * h.Y + math.abs(l.X) * h.Z,
+				math.abs(r.Y) * h.X + math.abs(u.Y) * h.Y + math.abs(l.Y) * h.Z,
+				math.abs(r.Z) * h.X + math.abs(u.Z) * h.Y + math.abs(l.Z) * h.Z
+			)
+			lo, hi = lo:Min(c.Position - e), hi:Max(c.Position + e)
+		end
+	end
+	if lo.X > hi.X then
+		local cf, size = model:GetBoundingBox()
+		return cf.Position, size
+	end
+	return (lo + hi) / 2, hi - lo
+end
+
+-- 3D preview of any model in a ViewportFrame that slowly rotates (still = it stands still, 3/4 view).
+function ShopKit.Preview(parent: Instance, model: Model?, zoom: number?, still: boolean?): ViewportFrame
 	local vp = Instance.new("ViewportFrame")
 	vp.BackgroundTransparency = 1
 	vp.Size = UDim2.fromScale(1, 1)
@@ -41,15 +64,22 @@ function ShopKit.Preview(parent: Instance, model: Model?, zoom: number?): Viewpo
 	if model then
 		model.Parent = vp
 		model:PivotTo(CFrame.new())
-		local cf, size = model:GetBoundingBox()
+		local middle, size = visibleBox(model)
+		model.PrimaryPart = nil
+		model.WorldPivot = CFrame.new(middle) -- (it spins round its middle)
+		model:PivotTo(CFrame.new(middle) * CFrame.Angles(0, math.rad(-103), 0)) -- (its front, turned to you)
 		local cam = Instance.new("Camera")
 		cam.FieldOfView = 35
 		local dist = (size.Magnitude * 1.5 + 1) * (zoom or 1)
-		cam.CFrame = CFrame.lookAt(cf.Position + Vector3.new(dist * 0.5, dist * 0.35, dist * 0.8), cf.Position)
+		cam.CFrame = CFrame.lookAt(middle + Vector3.new(dist * 0.5, dist * 0.35, dist * 0.8), middle)
 		cam.Parent = vp
 		vp.CurrentCamera = cam
+		local copies = ViewportInk.Add(vp, model)
+		if still then
+			return vp
+		end
 		spinning[vp] = model
-		inkCopies[vp] = ViewportInk.Add(vp, model)
+		inkCopies[vp] = copies
 		vp.Destroying:Connect(function()
 			spinning[vp] = nil
 			inkCopies[vp] = nil

@@ -223,7 +223,7 @@ function Cartoon.Button(o: ButtonOptions): (TextButton, (boolean) -> ())
 		-- long names shrink a little instead of wrapping onto two lines
 		local cap = Instance.new("UITextSizeConstraint")
 		cap.MaxTextSize = textSize
-		cap.MinTextSize = 7
+		cap.MinTextSize = 5
 		cap.Parent = l
 	end
 	if o.Key then

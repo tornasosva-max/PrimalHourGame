@@ -5,6 +5,7 @@
 --   KITS       turn ore into fence posts, flashbangs, syringes, adrenaline and turrets
 --   SELL ORE   sell mining materials for Credits. v159: CRACK the geodes you found in the veins
 --   ORDERS     v159 daily orders (OrdersKit)
+-- v161: picture cards (ShopRow) with plain words; FIND shows you where to get what's missing.
 -- Server side: MiningService (Mining remote: Buy / Craft / Equip / Forge / Kit / Sell need the stand).
 
 local Players = game:GetService("Players")
@@ -27,6 +28,8 @@ local Cartoon = require(UI.Cartoon)
 local ShopKit = require(UI.ShopKit)
 local UIKit = require(UI.UIKit)
 local OrdersKit = require(UI.OrdersKit)
+local PicKit = require(UI.PicKit)
+local ShopRow = require(UI.ShopRow)
 
 local player = Players.LocalPlayer
 
@@ -43,10 +46,6 @@ local RARITY_COLOR = {
 }
 local ROCK = Color3.fromRGB(88, 78, 80)
 local CAVE = Color3.fromRGB(96, 70, 120)
-local GREEN = Color3.fromRGB(70, 175, 75)
-local GREY = Color3.fromRGB(110, 110, 105)
-local GOLD = Color3.fromRGB(230, 170, 40)
-local PURPLE = Color3.fromRGB(150, 90, 220)
 
 local gui: ScreenGui
 local panel: Frame
@@ -54,7 +53,7 @@ local body: ScrollingFrame
 local creditsText: TextLabel
 local selectTab: (string) -> ()
 local tab = "MinePicks"
-local busy = false
+local close: () -> ()
 
 local PRICE = {}
 for _, ore in Mining.Ores do
@@ -68,14 +67,6 @@ end
 local function txt(parent: Instance, text: string, size: number, props: { [string]: any }?): TextLabel
 	local l = Cartoon.Text(parent, text, size, props)
 	l.TextXAlignment = (props and props.TextXAlignment) or Enum.TextXAlignment.Left
-	return l
-end
-
-local function small(parent: Instance, text: string, size: number, props: { [string]: any }?): TextLabel
-	local l = UIKit.Label({ Text = text, TextSize = size, TextColor3 = Color3.fromRGB(235, 228, 210), TextWrapped = true, Parent = parent })
-	for k, v in props or {} do
-		(l :: any)[k] = v
-	end
 	return l
 end
 
@@ -94,82 +85,8 @@ local function clear()
 	end
 end
 
-local function row(order: number, height: number, color: Color3): Frame
-	local r = Instance.new("Frame")
-	r.BackgroundTransparency = 1
-	r.LayoutOrder = order
-	r.Size = UDim2.new(1, -16, 0, height)
-	r.Parent = body
-	-- v141: glossy cards
-	Cartoon.Card(r, color, { Name = "Slab", Size = UDim2.fromScale(1, 1), SliceScale = 0.3 })
-	return r
-end
-
-local function actionButton(parent: Instance, text: string, color: Color3, enabled: boolean, onClick: (() -> ())?)
-	-- (EQUIPPED / OWNED / MAX are good news, so they stay green even though there's nothing to press)
-	local status = text == "EQUIPPED" or text == "OWNED" or text == "MAX"
-	local b = Cartoon.GlossButton({
-		Parent = parent,
-		Name = "Action",
-		Text = text,
-		Color = if enabled or status then color else GREY,
-		AnchorPoint = Vector2.new(1, 0.5),
-		Position = UDim2.new(1, -12, 0.5, 0),
-		Size = UDim2.fromOffset(160, 42),
-		TextSize = 15,
-		ZIndex = 4,
-	})
-	if enabled and onClick then
-		b.Activated:Connect(function()
-			if busy then
-				return
-			end
-			busy = true
-			-- never leave every button dead if a call errors
-			local ok, err = pcall(onClick)
-			busy = false
-			if not ok then
-				warn("[MiningShop]", err)
-			end
-		end)
-	end
-	return b
-end
-
 local function call(action: string, id: any)
 	return ShopKit.Invoke("Mining", action, id)
-end
-
--- "Iron Ore 12/25  Sapphire 3/8  9000 CR" + whether you can afford it
-local function costLine(cost: { [string]: number }): (string, boolean)
-	local mats = ClientData.Get("Materials") or {}
-	local credits = player:GetAttribute("Credits") or 0
-	local parts, can = {}, true
-	for _, mid in Loot.MaterialOrder do
-		local need = cost[mid]
-		if need then
-			local have = mats[mid] or 0
-			if have < need then
-				can = false
-			end
-			local m = Loot.Materials[mid]
-			table.insert(parts, `{m and m.Name or mid} {math.min(have, need)}/{need}`)
-		end
-	end
-	if cost.Credits then
-		if credits < cost.Credits then
-			can = false
-		end
-		table.insert(parts, `{cost.Credits} CR`)
-	end
-	return table.concat(parts, "   "), can
-end
-
-local function oddsText(x: number): string
-	if x <= 0 then
-		return "-"
-	end
-	return `1 in {math.max(1, math.floor(1 / x + 0.5))}`
 end
 
 -- PICKAXES ---------------------------------------------------------------------------------------------
@@ -178,67 +95,46 @@ local function drawPicks()
 	local m = miningData()
 	local owned = m.Pickaxes or {}
 	local current = if m.Pickaxe and m.Pickaxe ~= "" then m.Pickaxe else "StonePick"
-	local credits = player:GetAttribute("Credits") or 0
-
-	local info = row(0, 46, CAVE)
-	small(info, "Stronger picks break rarer ores, widen the strike zone and boost your crystal-weapon luck. You can't crack a vein your pick is too weak for!", 13,
-		{ Position = UDim2.fromOffset(14, 0), Size = UDim2.new(1, -28, 1, 0), ZIndex = 3, TextXAlignment = Enum.TextXAlignment.Center })
-
+	ShopRow.Tip(body, 0, "Sparkle", "A better pickaxe breaks better ore!", CAVE)
 	for i, id in Mining.PickaxeOrder do
 		local pick = Mining.Pickaxes[id]
 		local color = RARITY_COLOR[pick.Rarity] or ROCK
-		local have = owned[id] or id == "StonePick"
-		local r = row(i, 128, ROCK:Lerp(color, 0.22))
-		local medal = Cartoon.ItemMedal(r, 70, color, id)
-		medal.Position = UDim2.fromOffset(8, 8)
-		txt(r, pick.Name, 19, { Position = UDim2.fromOffset(88, 6), Size = UDim2.new(1, -270, 0, 24), ZIndex = 3, TextColor3 = Cartoon.Lighten(color, 0.4) })
-		small(r, pick.Desc, 12, { Position = UDim2.fromOffset(88, 30), Size = UDim2.new(1, -270, 0, 16), ZIndex = 3, TextColor3 = Color3.fromRGB(215, 205, 185) })
-
+		local mine = owned[id] or id == "StonePick"
 		local breaks = {}
 		for _, oid in Mining.OreOrder do
-			if Mining.Ores[oid].Power <= pick.Power then
-				table.insert(breaks, Mining.Ores[oid].Name)
-			end
+			table.insert(breaks, { Mining.Ores[oid].Drop[1], Mining.Ores[oid].Power <= pick.Power })
 		end
-		local perks = { pick.Rarity, string.format("Luck x%.2g", pick.Luck) }
+		local facts = {}
+		if pick.Luck > 1 then
+			table.insert(facts, { "Sparkle", `+{math.floor((pick.Luck - 1) * 100 + 0.5)}% LUCK` })
+		end
 		if pick.Zone > 0 then
-			table.insert(perks, `Zone +{math.floor(pick.Zone * 100 + 0.5)}%`)
+			table.insert(facts, { "Target", "EASIER" })
 		end
 		if pick.Damage > 0 then
-			table.insert(perks, `+{pick.Damage} dmg`)
+			table.insert(facts, { "Lightning", `+{pick.Damage} HIT` })
 		end
-		small(r, table.concat(perks, "  ·  "), 12, { Position = UDim2.fromOffset(88, 48), Size = UDim2.new(1, -270, 0, 16), ZIndex = 3, TextColor3 = Color3.fromRGB(255, 225, 140) })
-		small(r, "Breaks: " .. table.concat(breaks, ", "), 11, { Position = UDim2.fromOffset(88, 66), Size = UDim2.new(1, -270, 0, 16), ZIndex = 3, TextColor3 = Color3.fromRGB(190, 225, 255) })
-
-		if not have then
-			local line, can
-			if pick.Buy then
-				line, can = `Price: {pick.Buy} Credits`, credits >= pick.Buy
-			else
-				local l, c = costLine(pick.Cost)
-				line, can = "Craft: " .. l, c
-			end
-			small(r, line, 12, { Position = UDim2.fromOffset(88, 84), Size = UDim2.new(1, -270, 0, 36), ZIndex = 3, TextColor3 = if can then Color3.fromRGB(170, 240, 160) else Color3.fromRGB(255, 170, 150) })
-			local lockedAt = ShopKit.LockedUntil(id) -- v138 Explorer Level gates
-			if lockedAt then
-				ShopKit.LockVeil(medal, lockedAt, 4)
-				actionButton(r, `LEVEL {lockedAt}`, GREY, false)
-			elseif pick.Buy then
-				actionButton(r, `BUY  {pick.Buy} CR`, GOLD, can, function()
-					call("Buy", id)
-				end)
-			else
-				actionButton(r, "CRAFT", PURPLE, can, function()
-					call("Craft", id)
-				end)
-			end
-		elseif current == id then
-			actionButton(r, "EQUIPPED", GREEN, false)
-		else
-			actionButton(r, "EQUIP", Color3.fromRGB(40, 150, 200), true, function()
+		local button
+		if current == id then
+			button = { Text = "USING IT!", Icon = "Check", Color = PicKit.GO }
+		elseif mine then
+			button = { Text = "USE IT", Pic = id, Color = PicKit.MINE, OnTap = function()
 				call("Equip", id)
-			end)
+			end }
+		else
+			button = { Text = if pick.Buy then "BUY IT!" else "MAKE IT!", Icon = if pick.Buy then "Coin" else "Crafting", Color = PicKit.GO, Shine = true, OnTap = function()
+				if call(if pick.Buy then "Buy" else "Craft", id).Ok then
+					PicKit.Yay({ Title = string.upper(pick.Name) .. "!", Sub = "Go try it out!", Pic = id, Color = color })
+				end
+			end }
 		end
+		ShopRow.Card(body, {
+			Order = i, Id = id, Color = ROCK:Lerp(color, 0.25), Glow = color, Pic = id, Height = 142, Name = string.upper(pick.Name),
+			Pics = { "BREAKS", breaks }, Facts = facts,
+			Cost = if mine then nil elseif pick.Buy then { Credits = pick.Buy } else pick.Cost,
+			Level = if mine then nil else ShopKit.LockedUntil(id), -- v138 Explorer Level gates
+			Button = button, Close = close,
+		})
 	end
 end
 
@@ -246,10 +142,7 @@ end
 
 local function drawForge()
 	local owned = ClientData.Get("Weapons") or {}
-	local info = row(0, 58, Color3.fromRGB(110, 60, 150))
-	small(info, "Crystal weapons are SUPER rare drops from ore veins (the rarer the ore, the better the odds). Or forge one here if you've mined enough. It's not cheap!", 13,
-		{ Position = UDim2.fromOffset(14, 0), Size = UDim2.new(1, -28, 1, 0), ZIndex = 3, TextXAlignment = Enum.TextXAlignment.Center })
-
+	ShopRow.Tip(body, 0, "Sparkle", "Crystal guns! Find one when you mine, or make it here.", Color3.fromRGB(110, 60, 150))
 	local m = miningData()
 	local pickId = if m.Pickaxe and m.Pickaxe ~= "" then m.Pickaxe else "StonePick"
 	for i, wid in Mining.WeaponOrder do
@@ -257,38 +150,31 @@ local function drawForge()
 		if not w then
 			continue
 		end
-		local color = RARITY_COLOR[w.Rarity] or PURPLE
-		local r = row(i, 132, ROCK:Lerp(color, 0.25))
-		local medal = Cartoon.ItemMedal(r, 74, color, wid)
-		medal.Position = UDim2.fromOffset(8, 8)
-		txt(r, w.Name, 19, { Position = UDim2.fromOffset(92, 6), Size = UDim2.new(1, -280, 0, 24), ZIndex = 3, TextColor3 = Cartoon.Lighten(color, 0.4) })
-		small(r, `{string.upper(w.Rarity)} {string.upper(w.Category or "")}  ·  {w.Damage or (w.Stats and w.Stats.Damage) or "?"} damage`, 12, { Position = UDim2.fromOffset(92, 30), Size = UDim2.new(1, -280, 0, 16), ZIndex = 3, TextColor3 = Color3.fromRGB(255, 225, 140) })
+		local color = RARITY_COLOR[w.Rarity] or PicKit.MINE
 		-- best drop chance with your current pick
 		local best, bestOre = 0, nil
 		for _, oid in Mining.OreOrder do
-			local c = Mining.WeaponChances(oid, pickId, Players.LocalPlayer:GetAttribute("ExplorerLevel") or 1)[wid] or 0
+			local c = Mining.WeaponChances(oid, pickId, player:GetAttribute("ExplorerLevel") or 1)[wid] or 0
 			if c > best then
 				best, bestOre = c, oid
 			end
 		end
-		small(r, if bestOre then `Best drop: {Mining.Ores[bestOre].Name}, {oddsText(best)} with your {Mining.Pickaxes[pickId].Name}` else "Can't drop from ore.", 11,
-			{ Position = UDim2.fromOffset(92, 48), Size = UDim2.new(1, -280, 0, 16), ZIndex = 3, TextColor3 = Color3.fromRGB(190, 225, 255) })
-		local line, can = costLine(Mining.WeaponRecipes[wid])
-		if owned[wid] then
-			small(r, "You own this one! Find it in your Armory.", 12, { Position = UDim2.fromOffset(92, 70), Size = UDim2.new(1, -280, 0, 40), ZIndex = 3, TextColor3 = Color3.fromRGB(170, 240, 160) })
-			actionButton(r, "OWNED", GREEN, false)
-		else
-			small(r, "Forge: " .. line, 12, { Position = UDim2.fromOffset(92, 70), Size = UDim2.new(1, -280, 0, 52), ZIndex = 3, TextColor3 = if can then Color3.fromRGB(170, 240, 160) else Color3.fromRGB(255, 170, 150) })
-			local lockedAt = ShopKit.LockedUntil(wid) -- v138 Explorer Level gates
-			if lockedAt then
-				ShopKit.LockVeil(medal, lockedAt, 4)
-				actionButton(r, `LEVEL {lockedAt}`, GREY, false)
-			else
-				actionButton(r, "FORGE", PURPLE, can, function()
-					call("Forge", wid)
-				end)
-			end
-		end
+		local mine = owned[wid] ~= nil
+		ShopRow.Card(body, {
+			Order = i, Id = wid, Color = ROCK:Lerp(color, 0.28), Glow = color, Pic = wid, Height = 142, Name = string.upper(w.Name),
+			Line = if mine then "It's yours! Find it in your ARMORY."
+				elseif bestOre then `Super lucky: 1 in {PicKit.Num(math.max(1, math.floor(1 / best + 0.5)))} {Mining.Ores[bestOre].Name}s drops it!`
+				else "Make it here with the ore you mine!",
+			Facts = { { "Target", `{w.Damage or (w.Stats and w.Stats.Damage) or "?"} DAMAGE` } },
+			Cost = if mine then nil else Mining.WeaponRecipes[wid],
+			Level = if mine then nil else ShopKit.LockedUntil(wid), -- v138 Explorer Level gates
+			Button = if mine then { Text = "YOURS!", Icon = "Check", Color = PicKit.MINE } else { Text = "MAKE IT!", Icon = "Crafting", Color = PicKit.GO, Shine = true, OnTap = function()
+				if call("Forge", wid).Ok then
+					PicKit.Yay({ Title = string.upper(w.Name) .. "!", Sub = "Put it on your bar in your BAG!", Pic = wid, Color = color })
+				end
+			end },
+			Close = close,
+		})
 	end
 end
 
@@ -296,27 +182,28 @@ end
 
 local function drawKits()
 	local cons = ClientData.Get("Consumables") or {}
-	local info = row(0, 46, Color3.fromRGB(150, 60, 70))
-	small(info, "Hammer your ore into handy gear. No dino hunting needed!", 13,
-		{ Position = UDim2.fromOffset(14, 0), Size = UDim2.new(1, -28, 1, 0), ZIndex = 3, TextXAlignment = Enum.TextXAlignment.Center })
+	ShopRow.Tip(body, 0, "Crafting", "Turn your ore into handy things!", Color3.fromRGB(150, 60, 70))
 	for i, kit in Mining.Kits do
 		local item = Consumables[kit.Id]
 		if not item then
 			continue
 		end
 		local color = RARITY_COLOR[item.Rarity or "Common"] or ROCK
-		local r = row(i, 84, ROCK:Lerp(color, 0.2))
-		local medal = Cartoon.ItemMedal(r, 64, color, kit.Id)
-		medal.Position = UDim2.fromOffset(8, 10)
 		local have = cons[kit.Id] or 0
-		txt(r, `{item.Name}  x{kit.Gives}`, 18, { Position = UDim2.fromOffset(84, 8), Size = UDim2.new(1, -270, 0, 24), ZIndex = 3, TextColor3 = Cartoon.Lighten(color, 0.4) })
-		small(r, `You have {have}/{item.MaxStack or 99}`, 12, { Position = UDim2.fromOffset(84, 32), Size = UDim2.new(1, -270, 0, 16), ZIndex = 3 })
-		local line, can = costLine(kit.Cost)
 		local full = have >= (item.MaxStack or 99)
-		small(r, if full then "Pouch full!" else "Make: " .. line, 12, { Position = UDim2.fromOffset(84, 50), Size = UDim2.new(1, -270, 0, 28), ZIndex = 3, TextColor3 = if can and not full then Color3.fromRGB(170, 240, 160) else Color3.fromRGB(255, 170, 150) })
-		actionButton(r, "MAKE", Color3.fromRGB(225, 90, 70), can and not full, function()
-			call("Kit", i)
-		end)
+		local facts = PicKit.KitFacts(kit.Id)
+		table.insert(facts, 1, { "Backpacks", `YOU HAVE {have}` })
+		ShopRow.Card(body, {
+			Order = i, Id = kit.Id, Color = ROCK:Lerp(color, 0.25), Glow = color, Pic = kit.Id, Count = "x" .. kit.Gives, Height = 142,
+			Name = string.upper(item.Name), Line = if full then "Your bag is full of these!" else nil, Facts = facts,
+			Cost = if full then nil else kit.Cost,
+			Button = if full then { Text = "BAG FULL!", Icon = "Check", Color = PicKit.MINE } else { Text = `MAKE {kit.Gives}!`, Icon = "Crafting", Color = PicKit.GO, Shine = true, OnTap = function()
+				if call("Kit", i).Ok then
+					PicKit.Yay({ Title = `+{kit.Gives} {string.upper(item.Name)}`, Pic = kit.Id, Color = color, Time = 1.3 })
+				end
+			end },
+			Close = close,
+		})
 	end
 end
 
@@ -347,7 +234,7 @@ local function crackReveal(prize, left: number)
 	medal.Rotation = 0
 	local text, item, color = "", nil, Color3.fromRGB(255, 220, 90)
 	if prize.Currency == "Credits" then
-		text, item = `+{prize.Amount} CREDITS`, "Coin"
+		text, item = `+{prize.Amount} COINS`, "Coin"
 	elseif prize.Currency == "Amber" then
 		text, item = (if prize.Kind == "Jackpot" then "JACKPOT! " else "") .. `+{prize.Amount} AMBER`, "Amber"
 		color = Color3.fromRGB(255, 170, 40)
@@ -366,7 +253,7 @@ local function crackReveal(prize, left: number)
 	TweenService:Create(pic, TweenInfo.new(0.45, Enum.EasingStyle.Back), { Size = UDim2.fromOffset(84, 84) }):Play()
 	title.Text = text
 	title.TextColor3 = color
-	sub.Text = if left > 0 then `{left} geode{if left == 1 then "" else "s"} left` else "No geodes left. Break more veins!"
+	sub.Text = if left > 0 then `{left} mystery rock{if left == 1 then "" else "s"} left` else "No more mystery rocks. Go mine some!"
 	task.delay(2.2, function()
 		card:Destroy()
 	end)
@@ -376,74 +263,58 @@ local function drawSell()
 	local mats = ClientData.Get("Materials") or {}
 	-- v159: geodes first (the fun part)
 	local geodes = miningData().Geodes or 0
-	local g = row(-1, 70, Color3.fromRGB(120, 70, 170))
-	local gm = Cartoon.ItemMedal(g, 56, Color3.fromRGB(165, 70, 240), "Amethyst")
-	gm.Position = UDim2.fromOffset(8, 7)
-	txt(g, `GEODES  x{geodes}`, 18, { Position = UDim2.fromOffset(74, 8), Size = UDim2.new(1, -260, 0, 24), ZIndex = 3 })
-	small(g, if geodes > 0 then "Crack one open: Credits, Amber, ore... or a crystal gun!" else "Broken veins sometimes drop a geode. Rarer ore = more geodes.", 12,
-		{ Position = UDim2.fromOffset(74, 34), Size = UDim2.new(1, -260, 0, 30), ZIndex = 3 })
-	actionButton(g, "CRACK!", PURPLE, geodes > 0, function()
-		local res = call("Crack")
-		if res and res.Ok and res.Prize then
-			crackReveal(res.Prize, res.Left or 0)
-		end
-	end)
-	local info = row(0, 46, Color3.fromRGB(200, 150, 40))
-	small(info, "Sell ore you don't need. Keep enough for pickaxes, armour (Gear > Crafting) and the forge!", 13,
-		{ Position = UDim2.fromOffset(14, 0), Size = UDim2.new(1, -28, 1, 0), ZIndex = 3, TextXAlignment = Enum.TextXAlignment.Center })
-	local order, any = 1, false
-	for _, oid in Mining.OreOrder do
+	ShopRow.Card(body, {
+		Order = -1, Id = "Geodes", Color = Color3.fromRGB(110, 62, 160), Glow = Color3.fromRGB(190, 110, 255), Pic = "Amethyst", Count = if geodes > 0 then "x" .. geodes else nil, Height = 108,
+		Name = if geodes > 0 then "MYSTERY ROCKS!" else "NO MYSTERY ROCKS YET",
+		Line = if geodes > 0 then "What's inside? Coins, amber, ore... or a crystal gun!" else "Sometimes one falls out when you mine. Rare ore drops more!",
+		Button = if geodes > 0 then { Text = "CRACK IT!", Icon = "Gift", Color = PicKit.GO, Shine = true, OnTap = function()
+			local res = call("Crack")
+			if res and res.Ok and res.Prize then
+				crackReveal(res.Prize, res.Left or 0)
+			end
+		end } else nil,
+	})
+	local any = false
+	for i, oid in Mining.OreOrder do
 		local ore = Mining.Ores[oid]
 		local mid = ore.Drop[1]
 		local n = mats[mid] or 0
-		local mat = Loot.Materials[mid]
-		local color = ore.Color
-		local r = row(order, 64, ROCK:Lerp(color, 0.25))
-		order += 1
-		local medal = Cartoon.ItemMedal(r, 52, color, mid)
-		medal.Position = UDim2.fromOffset(8, 6)
-		txt(r, `{mat and mat.Name or mid}  x{n}`, 17, { Position = UDim2.fromOffset(70, 8), Size = UDim2.new(1, -250, 0, 22), ZIndex = 3, TextColor3 = Cartoon.Lighten(color, 0.4) })
-		small(r, `{ore.Rarity} · from {ore.Name} · {PRICE[mid]} CR each`, 12, { Position = UDim2.fromOffset(70, 34), Size = UDim2.new(1, -250, 0, 18), ZIndex = 3 })
 		if n > 0 then
 			any = true
+			local mat = Loot.Materials[mid]
+			ShopRow.Card(body, {
+				Order = i, Id = mid, Color = ROCK:Lerp(ore.Color, 0.28), Glow = ore.Color, Pic = mid, Count = "x" .. n,
+				Name = string.upper(mat and mat.Name or mid), Facts = { { "Credits", `{PicKit.Num(PRICE[mid])} EACH` } },
+				Button = { Text = `SELL +{PicKit.Num(PRICE[mid] * n)}`, Icon = "Coin", Color = Color3.fromRGB(230, 170, 40), OnTap = function()
+					call("Sell", mid)
+				end },
+			})
 		end
-		actionButton(r, if n > 0 then `SELL  +{PRICE[mid] * n}` else "SELL", GOLD, n > 0, function()
-			call("Sell", mid)
-		end)
 	end
-	if not any then
-		small(body, "No ore yet. Head into a cave! The Magma Depths have the rarest ore.", 14, { LayoutOrder = 99, Size = UDim2.new(1, -16, 0, 30), TextXAlignment = Enum.TextXAlignment.Center })
-	end
+	ShopRow.Tip(body, 99, "Info", if any then "Keep some ore to make pickaxes and armour!" else "No ore to sell. Go in the cave and mine some!", Color3.fromRGB(150, 110, 40))
 end
 
 -- GEAR (v115): ore pouch, headlamp, auto-sell and your cave trophies -------------------------------------
 
-local function upgradeRow(order: number, title: string, color: Color3, iconId: string, levels, lvl: number, describe: (any) -> string, action: string)
+local function upgradeCard(order: number, title: string, color: Color3, pic: string, icon: string, levels, lvl: number, line: string, describe: (any) -> string, action: string)
 	local cur = levels[lvl] or levels[1]
 	local nxt = levels[lvl + 1]
-	local r = row(order, 112, ROCK:Lerp(color, 0.25))
-	local medal = Cartoon.ItemMedal(r, 64, color, iconId)
-	medal.Position = UDim2.fromOffset(8, 10)
-	txt(r, `{title}: {cur.Name}`, 18, { Position = UDim2.fromOffset(84, 6), Size = UDim2.new(1, -270, 0, 24), ZIndex = 3, TextColor3 = Cartoon.Lighten(color, 0.45) })
-	small(r, `Now: {describe(cur)}   (level {lvl}/{#levels})`, 12, { Position = UDim2.fromOffset(84, 32), Size = UDim2.new(1, -270, 0, 16), ZIndex = 3 })
-	if nxt then
-		local line, can = costLine(nxt.Cost)
-		small(r, `Next: {nxt.Name}, {describe(nxt)}`, 12, { Position = UDim2.fromOffset(84, 52), Size = UDim2.new(1, -270, 0, 16), ZIndex = 3, TextColor3 = Color3.fromRGB(190, 225, 255) })
-		small(r, "Cost: " .. line, 12, { Position = UDim2.fromOffset(84, 72), Size = UDim2.new(1, -270, 0, 32), ZIndex = 3, TextColor3 = if can then Color3.fromRGB(170, 240, 160) else Color3.fromRGB(255, 170, 150) })
-		actionButton(r, "UPGRADE", PURPLE, can, function()
-			call(action)
-		end)
-	else
-		small(r, "Fully upgraded!", 13, { Position = UDim2.fromOffset(84, 56), Size = UDim2.new(1, -270, 0, 18), ZIndex = 3, TextColor3 = Color3.fromRGB(170, 240, 160) })
-		actionButton(r, "MAX", GREEN, false)
-	end
+	ShopRow.Card(body, {
+		Order = order, Id = action, Color = ROCK:Lerp(color, 0.28), Glow = color, Pic = pic, Height = 142,
+		Name = title, Line = line,
+		Facts = if nxt then { { icon, describe(cur) }, { "Lightning", "NEXT: " .. describe(nxt), PicKit.GOOD } } else { { icon, describe(cur) } },
+		Cost = if nxt then nxt.Cost else nil,
+		Button = if nxt then { Text = "UPGRADE!", Icon = "Lightning", Color = PicKit.GO, Shine = true, OnTap = function()
+			if call(action).Ok then
+				PicKit.Yay({ Title = "UPGRADED!", Sub = describe(nxt), Pic = pic, Color = color, Time = 1.5 })
+			end
+		end } else { Text = "ALL DONE!", Icon = "Crown", Color = PicKit.MINE },
+		Close = close,
+	})
 end
 
 local function drawGear()
 	local m = miningData()
-	local info = row(0, 46, Color3.fromRGB(60, 120, 150))
-	small(info, "Mined ore goes in your POUCH. Walk up to any Pickaxe Stand to empty it. A bigger pouch = longer trips!", 13,
-		{ Position = UDim2.fromOffset(14, 0), Size = UDim2.new(1, -28, 1, 0), ZIndex = 3, TextXAlignment = Enum.TextXAlignment.Center })
 	-- v116 Deep Lift of the cave whose stand this is
 	do
 		local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart") :: BasePart?
@@ -460,50 +331,52 @@ local function drawGear()
 		end
 		if here then
 			local open = (m.Lift or {})[here.Id] == true
-			local lr = row(1, 74, ROCK:Lerp(here.Crystal, 0.3))
-			txt(lr, `DEEP LIFT: {here.Name}`, 18, { Position = UDim2.fromOffset(16, 8), Size = UDim2.new(1, -200, 0, 24), ZIndex = 3, TextColor3 = here.Crystal:Lerp(Color3.new(1, 1, 1), 0.4) })
-			small(lr, if open then "Ride straight down next to the Elder's chamber. The lift down there brings you back up." else "Locked: reach the Elder's chamber (★ on your cave map) once to unlock it.", 12, { Position = UDim2.fromOffset(16, 36), Size = UDim2.new(1, -200, 0, 30), ZIndex = 3 })
-			actionButton(lr, if open then "RIDE DOWN" else "LOCKED", Color3.fromRGB(60, 150, 210), open, function()
-				-- (the panel closes by itself once you're away from the stand)
-				call("Lift")
-			end)
+			ShopRow.Card(body, {
+				Order = 1, Id = "Lift", Color = ROCK:Lerp(here.Crystal, 0.3), Glow = here.Crystal, Pic = "Skull", Dark = not open, Height = 108,
+				Name = "LIFT TO THE CAVE BOSS", Line = if open then "Ride straight down to the boss!" else "Find the cave boss once to open it! Look for the star on your cave map.",
+				Button = if open then { Text = "RIDE DOWN!", Icon = "Rocket", Color = PicKit.GO, Shine = true, OnTap = function()
+					-- (the panel closes by itself once you're away from the stand)
+					call("Lift")
+				end } else { Text = "LOCKED", Icon = "Lock", Color = PicKit.OFF },
+			})
 		end
 	end
-	upgradeRow(2, "ORE POUCH", Color3.fromRGB(190, 140, 80), "IronOre", Mining.Pouches, m.PouchLvl or 1, function(p)
-		return `holds {p.Cap} ore`
+	upgradeCard(2, "ORE BAG", Color3.fromRGB(190, 140, 80), "Backpack", "Backpacks", Mining.Pouches, m.PouchLvl or 1, "Carry more ore before you go back.", function(p)
+		return `HOLDS {p.Cap}`
 	end, "UpgradePouch")
-	upgradeRow(3, "HEADLAMP", Color3.fromRGB(255, 210, 110), "Sunstone", Mining.Headlamps, m.Lamp or 1, function(l)
-		return `shines {l.Range} studs, {l.Angle}° wide`
+	upgradeCard(3, "HEAD LAMP", Color3.fromRGB(255, 210, 110), "Sunstone", "Sparkle", Mining.Headlamps, m.Lamp or 1, "See further in the dark caves.", function(l)
+		return `LIGHT {l.Range}`
 	end, "UpgradeLamp")
 
 	-- auto-sell toggle
 	local on = m.AutoSell == true
-	local r = row(4, 74, ROCK:Lerp(GOLD, 0.25))
-	txt(r, `AUTO-SELL: {if on then "ON" else "OFF"}`, 18, { Position = UDim2.fromOffset(16, 8), Size = UDim2.new(1, -200, 0, 24), ZIndex = 3, TextColor3 = if on then Color3.fromRGB(170, 240, 160) else Color3.fromRGB(235, 228, 210) })
-	small(r, "Sell Ironstone + Jade for Credits automatically when you empty your pouch.", 12, { Position = UDim2.fromOffset(16, 36), Size = UDim2.new(1, -200, 0, 30), ZIndex = 3 })
-	actionButton(r, if on then "TURN OFF" else "TURN ON", if on then Color3.fromRGB(200, 70, 60) else GREEN, true, function()
-		call("AutoSell", not on)
-	end)
+	ShopRow.Card(body, {
+		Order = 4, Id = "AutoSell", Color = ROCK:Lerp(Color3.fromRGB(230, 170, 40), 0.28), Glow = Color3.fromRGB(255, 200, 70), Pic = "CoinStack", Height = 108,
+		Name = `AUTO-SELL IS {if on then "ON" else "OFF"}`, Line = "Sells your iron and jade by itself when you empty your bag.",
+		Button = { Text = if on then "TURN OFF" else "TURN ON", Icon = if on then "Close" else "Check", Color = if on then Cartoon.RED else PicKit.GO, OnTap = function()
+			call("AutoSell", not on)
+		end },
+	})
 
 	-- trophies from the cave guardians
 	local trophies = m.Trophies or {}
 	local found = m.Found or {}
-	local tr = row(5, 40 + #Mining.Caves * 20, Color3.fromRGB(120, 70, 50))
-	txt(tr, "CAVE TROPHIES", 17, { Position = UDim2.fromOffset(16, 6), Size = UDim2.new(1, -32, 0, 22), ZIndex = 3 })
 	for i, cave in Mining.Caves do
 		local g = cave.Guardian
 		local n = trophies[cave.Id] or 0
-		local text = if n > 0 then `★ {g.Trophy} x{n}  (beat the {g.Name})`
-			elseif found[cave.Id] then `☆ {g.Trophy}: beat the {g.Name} deep in {cave.Name}`
-			else "☆ ???  (find this cave first)"
-		small(tr, text, 12, { Position = UDim2.fromOffset(16, 12 + i * 20), Size = UDim2.new(1, -32, 0, 18), ZIndex = 3, TextColor3 = if n > 0 then Color3.fromRGB(255, 220, 120) else Color3.fromRGB(200, 190, 175) })
+		ShopRow.Card(body, {
+			Order = 5 + i, Id = "Trophy" .. cave.Id, Color = if n > 0 then Color3.fromRGB(160, 110, 35) else ROCK, Glow = if n > 0 then Color3.fromRGB(255, 205, 70) else nil,
+			Pic = "Trophy", Dark = n <= 0, Count = if n > 0 then "x" .. n else nil,
+			Name = if n > 0 or found[cave.Id] then string.upper(g.Trophy) else "SECRET TROPHY",
+			Line = if n > 0 then `You beat the {g.Name}!` elseif found[cave.Id] then `Beat the {g.Name} in {cave.Name}.` else "Find this cave first!",
+		})
 	end
 end
 
 -- Panel --------------------------------------------------------------------------------------------------
 
 local function drawOrders()
-	OrdersKit.Draw("Ore", "Mining", { Row = row, Button = actionButton })
+	OrdersKit.Draw(body, "Ore", "Mining", close)
 end
 
 local DRAW = { MinePicks = drawPicks, MineForge = drawForge, MineKits = drawKits, MineSell = drawSell, MineGear = drawGear, MineOrders = drawOrders }
@@ -515,13 +388,13 @@ local function redraw()
 	local y = body.CanvasPosition.Y
 	clear()
 	DRAW[tab]()
-	creditsText.Text = `{player:GetAttribute("Credits") or 0} CR`
+	creditsText.Text = PicKit.Num(player:GetAttribute("Credits") or 0)
 	task.defer(function()
 		body.CanvasPosition = Vector2.new(0, y)
 	end)
 end
 
-local function close()
+function close()
 	if panel and panel.Visible then
 		panel.Visible = false
 		State.SetMouseFree("MiningShop", false)
@@ -585,7 +458,7 @@ local function build()
 	medal.ZIndex = 6
 	medal:FindFirstChild("Icon").ZIndex = 7
 	Cartoon.TitleText(panel, "PICKAXE STAND", 32, { Position = UDim2.fromOffset(80, 8), Size = UDim2.new(1, -300, 0, 38), ZIndex = 3 })
-	Cartoon.BodyText(panel, "Better picks, crystal weapons, geodes and daily orders.", 14, { Position = UDim2.fromOffset(82, 42), Size = UDim2.new(1, -300, 0, 18), ZIndex = 3, TextWrapped = false, TextColor3 = Color3.fromRGB(235, 222, 252), TextStrokeColor3 = Cartoon.INK, TextStrokeTransparency = 0.5 })
+	Cartoon.BodyText(panel, "Get better pickaxes and sell your ore!", 14, { Position = UDim2.fromOffset(82, 42), Size = UDim2.new(1, -300, 0, 18), ZIndex = 3, TextWrapped = false, TextColor3 = Color3.fromRGB(235, 222, 252), TextStrokeColor3 = Cartoon.INK, TextStrokeTransparency = 0.5 })
 
 	local coin = Instance.new("Frame")
 	coin.BackgroundTransparency = 1
@@ -596,7 +469,7 @@ local function build()
 	coin.Parent = panel
 	Cartoon.Card(coin, Color3.fromRGB(215, 160, 35), { Name = "Slab", Size = UDim2.fromScale(1, 1), SliceScale = 0.26, ZIndex = 3 })
 	Cartoon.Icon(coin, "Coin", 32, { Position = UDim2.fromOffset(4, 3), ZIndex = 4 })
-	creditsText = txt(coin, "0 CR", 16, { Position = UDim2.fromOffset(40, 0), Size = UDim2.new(1, -46, 1, 0), ZIndex = 4 })
+	creditsText = txt(coin, "0", 20, { Position = UDim2.fromOffset(40, 0), Size = UDim2.new(1, -46, 1, 0), ZIndex = 4 })
 
 	local x = Cartoon.Card(panel, Cartoon.RED, {
 		Name = "Close",
@@ -611,16 +484,16 @@ local function build()
 	x.Activated:Connect(close)
 
 	local _, sel = Cartoon.TabRow(panel, {
-		{ "MinePicks", "PICKAXES", "Crafting" },
-		{ "MineForge", "FORGE", "Weapons" },
+		{ "MinePicks", "PICKAXES", "Pickaxe" },
+		{ "MineForge", "GUNS", "Weapons" },
 		{ "MineKits", "KITS", "Consumables" },
-		{ "MineSell", "SELL ORE", "Coin" },
-		{ "MineOrders", "ORDERS", "Amber" },
-		{ "MineGear", "GEAR", "Backpacks" },
+		{ "MineSell", "SELL", "Coin" },
+		{ "MineOrders", "ORDERS", "Gift" },
+		{ "MineGear", "UPGRADES", "Lightning" },
 	}, function(id)
 		tab = id
 		redraw()
-	end, { Position = UDim2.fromOffset(84, 64), Size = UDim2.new(1, -100, 0, 44), Width = 112, Height = 38 })
+	end, { Position = UDim2.fromOffset(84, 64), Size = UDim2.new(1, -100, 0, 44), Width = 106, Height = 38 })
 	selectTab = sel
 
 	body = Instance.new("ScrollingFrame")

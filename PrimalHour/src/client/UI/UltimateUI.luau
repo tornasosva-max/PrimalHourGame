@@ -488,7 +488,9 @@ function UltimateUI.Init()
 				gui.DisplayOrder = 26
 			end)
 			local name = string.upper(tostring(data.Name or "DINO"))
-			if kind == "PetHatched" then
+			if kind == "PetHatched" and require(script.Parent.Tablet).Showing("Nursery") then
+				return -- v161: the Nursery shows its own egg-cracking pop-up
+			elseif kind == "PetHatched" then
 				slamTitle("IT HATCHED!", `BABY {name}`, if data.Out then "It's following you. Fight together to help it grow!" else "Bring it along from the Nursery.", green, 3.2)
 				Sfx.Fx("RareDrop")
 			else

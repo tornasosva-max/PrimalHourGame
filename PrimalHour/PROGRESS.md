@@ -2941,3 +2941,20 @@ no sync, no playtest, no place save. Test everything below as soon as Studio rec
 - How to confirm a publish: Studio MCP open_cloud_invoke GET /assets/v1/assets/117158961346097/versions?maxPageSize=8
   (scope asset:read). Live versions have "published": true. File > Publish with nothing new to publish shows
   "Processing place..." but adds no version.
+### v161 — Pictures first: every confusing screen rebuilt for younger players
+- **Why:** the user said the menus were confusing (no pictures, hard requirements, lots of reading).
+- **The idea on every screen:** picture tiles sorted into "what can I do NOW", one big panel with the thing spinning on a
+  stage, what you need as pictures with have/need and a green tick, and ONE big button. If something is missing the button
+  is FIND <it>, which closes the menu and starts the tracker card + arrow.
+- **New shared kits (use these for any new screen):** `UI/PicKit` (List of tiles, Panel, Cost/Slots, FindButton, TopUp, the
+  YAY pop-up, short names, colours), `UI/ShopRow` (picture row cards for stands and quests), `UI/FindIt` (where each
+  material, dino or place is, and the arrow to it; ores pick the nearest open cave with a good amount of that ore).
+- **Rebuilt:** Crafting, Items, Pets/Nursery, Armory, Gene Lab, Quests, Rebirth (+ the KEEP / LOSE / GET screen), Garage,
+  Journal (unmet dinos are dark shadows), Pickaxe Stand (6 tabs), Fishing Hut (4 tabs), ore + fish orders.
+- **Words:** quest jobs in plain words (Config/Quests), CREDITS on buttons became COINS, no more "geodes"/"log landmarks".
+- TutorialUI.Find / StopFinding: the tracker card can show a "FIND IT" goal (with STOP) over the Journey goal.
+- After buying, Rebirth and Garage stay on what you bought (a second tap can't buy the next thing).
+- Cartoon.Button: labels may shrink to 5 px so tab names aren't cut off on phones.
+- Tested in play: every screen on PC and on the iPhone 17 Pro simulator (Garage on PC only); buy a weapon, pickaxe, ride
+  and rebirth item, craft at the station, crack a geode, hand in an order, FIND arrows. NOT tested: making a fishing rod,
+  mining guns, kits and stand upgrades with the new buttons. No prices or drop rates changed.

@@ -1,5 +1,5 @@
 -- OrdersKit (v159): draws the DAILY ORDERS tab of the Fishing Hut and the Pickaxe Stand (Config.Orders).
--- The shop passes its own row / actionButton helpers so the cards match the rest of its panel.
+-- v161: picture cards (ShopRow): what they want, how many you have, what you get.
 -- Server side: FishingService / MiningService "Orders" (make today's orders) and "Order" index (hand in).
 
 local Players = game:GetService("Players")
@@ -11,26 +11,16 @@ local Orders = require(Shared.Config.Orders)
 local UI = script.Parent
 local Controllers = UI.Parent.Controllers
 local ClientData = require(Controllers.ClientData)
-local Cartoon = require(UI.Cartoon)
+local PicKit = require(UI.PicKit)
 local ShopKit = require(UI.ShopKit)
-local UIKit = require(UI.UIKit)
+local ShopRow = require(UI.ShopRow)
 
 local player = Players.LocalPlayer
 
 local OrdersKit = {}
 
 local TIER_COLOR = { Color3.fromRGB(80, 170, 80), Color3.fromRGB(60, 140, 220), Color3.fromRGB(190, 90, 220) }
-local GREEN = Color3.fromRGB(70, 175, 75)
-
 local asked: { [string]: number } = {}
-
-local function small(parent: Instance, text: string, size: number, props: { [string]: any }?): TextLabel
-	local l = UIKit.Label({ Text = text, TextSize = size, TextColor3 = Color3.fromRGB(235, 228, 210), TextWrapped = true, Parent = parent })
-	for k, v in props or {} do
-		(l :: any)[k] = v
-	end
-	return l
-end
 
 local function haveOf(o: Orders.Order): number
 	if o.Kind == "Fish" then
@@ -47,8 +37,8 @@ local function timeLeft(): string
 	return if h > 0 then `{h}h {m}m` else `{m}m`
 end
 
--- board "Fish" | "Ore"; remote "Fishing" | "Mining"; helpers = { Row = fn(order, height, color), Button = fn(parent, text, color, enabled, onClick) }
-function OrdersKit.Draw(board: string, remote: string, helpers)
+-- body = the shop's scrolling list; board "Fish" | "Ore"; remote "Fishing" | "Mining"; close = closes the shop
+function OrdersKit.Draw(body: Instance, board: string, remote: string, close: () -> ())
 	local key = if board == "Fish" then "Fishing" else "Mining"
 	local rec = (ClientData.Get(key) or {}).Orders
 	local day = Orders.Day()
@@ -62,8 +52,7 @@ function OrdersKit.Draw(board: string, remote: string, helpers)
 				end)
 			end)
 		end
-		local r = helpers.Row(0, 60, Color3.fromRGB(90, 80, 70))
-		small(r, "Getting today's orders...", 15, { Size = UDim2.fromScale(1, 1), ZIndex = 3, TextXAlignment = Enum.TextXAlignment.Center })
+		ShopRow.Tip(body, 0, "Hourglass", "Getting today's orders...", Color3.fromRGB(90, 80, 70))
 		return
 	end
 	local list = Orders.For(board, player.UserId, rec.Day, rec.Ctx or 0)
@@ -75,32 +64,40 @@ function OrdersKit.Draw(board: string, remote: string, helpers)
 		end
 	end
 
-	local top = helpers.Row(0, 70, Color3.fromRGB(200, 140, 40))
-	Cartoon.Icon(top, "Amber", 46, { Position = UDim2.fromOffset(10, 12), ZIndex = 4 })
-	Cartoon.Text(top, `DAILY ORDERS  {nDone}/3`, 20, { Position = UDim2.fromOffset(66, 8), Size = UDim2.new(1, -80, 0, 26), TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 3 })
-	small(top, if nDone >= 3 then `All done! New orders in {timeLeft()}.`
-		else `Bring what they ask for: Credits + AMBER (for weapon upgrades). All 3 = +{Orders.Bonus.Amber} Amber bonus. New ones in {timeLeft()}.`, 13,
-		{ Position = UDim2.fromOffset(66, 34), Size = UDim2.new(1, -80, 0, 32), ZIndex = 3, TextXAlignment = Enum.TextXAlignment.Left })
+	ShopRow.Card(body, {
+		Order = 0, Color = Color3.fromRGB(190, 125, 35), Pic = "Gift", Glow = Color3.fromRGB(255, 190, 60), Height = 108,
+		Name = if nDone >= 3 then "ALL DONE! GREAT JOB!" else "DO ALL 3 FOR A BONUS!",
+		Line = `New orders in {timeLeft()}`,
+		Bar = { nDone, 3, PicKit.GO }, Pay = Orders.Bonus,
+	})
 
 	for i, o in list do
 		local isDone = done[i] or done[tostring(i)]
 		local have = haveOf(o)
-		local color = TIER_COLOR[o.Tier] or GREEN
-		local r = helpers.Row(i, 86, if isDone then Color3.fromRGB(70, 110, 70) else Color3.fromRGB(70, 60, 54):Lerp(color, 0.3))
-		local medal = Cartoon.ItemMedal(r, 66, color, o.Item)
-		medal.Position = UDim2.fromOffset(8, 10)
-		Cartoon.Text(r, `{Orders.Names[o.Tier]}: BRING {o.Need} {string.upper(Orders.ItemName(o))}`, 17,
-			{ Position = UDim2.fromOffset(84, 8), Size = UDim2.new(1, -270, 0, 24), TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 3, TextScaled = true })
-		small(r, `You have {math.min(have, o.Need)}/{o.Need}`, 13, { Position = UDim2.fromOffset(84, 34), Size = UDim2.new(1, -270, 0, 18), ZIndex = 3, TextXAlignment = Enum.TextXAlignment.Left,
-			TextColor3 = if have >= o.Need then Color3.fromRGB(170, 240, 160) else Color3.fromRGB(255, 190, 160) })
-		small(r, `Pays {o.Credits} CR + {o.Amber} Amber`, 13, { Position = UDim2.fromOffset(84, 54), Size = UDim2.new(1, -270, 0, 18), ZIndex = 3, TextXAlignment = Enum.TextXAlignment.Left, TextColor3 = Color3.fromRGB(255, 225, 140) })
+		local color = TIER_COLOR[o.Tier] or PicKit.GO
+		local want = `BRING {o.Need} {if o.Kind == "Fish" then string.upper(Orders.ItemName(o)) else PicKit.Short(o.Item)}`
+		local button
 		if isDone then
-			helpers.Button(r, "DONE!", GREEN, false)
+			button = { Text = "DONE!", Icon = "Check", Color = PicKit.MINE }
+		elseif have >= o.Need then
+			button = { Text = "GIVE IT!", Icon = "Gift", Color = PicKit.GO, Shine = true, OnTap = function()
+				if ShopKit.Invoke(remote, "Order", i).Ok then
+					PicKit.Yay({ Title = "ORDER DONE!", Sub = `+{PicKit.Num(o.Credits)} coins  +{o.Amber} amber`, Pic = "Credits", Color = Color3.fromRGB(255, 196, 40) })
+				end
+			end }
 		else
-			helpers.Button(r, if have >= o.Need then "HAND IN" else `NEED {o.Need - have}`, Color3.fromRGB(230, 170, 40), have >= o.Need, function()
-				ShopKit.Invoke(remote, "Order", i)
-			end)
+			button = { Text = if board == "Fish" then "GO FISHING" else "GO MINING", Icon = "Target", Color = PicKit.FIND, OnTap = function()
+				close()
+				require(UI.FindIt).Place(if board == "Fish" then "FishBone" else o.Item, want)
+			end }
 		end
+		ShopRow.Card(body, {
+			Order = i, Id = "Order" .. i, Color = if isDone then Color3.fromRGB(62, 82, 60) else Color3.fromRGB(70, 60, 54):Lerp(color, 0.35), Glow = color, Pic = o.Item,
+			Name = want, Line = Orders.Names[o.Tier],
+			Bar = { if isDone then o.Need else have, o.Need, if isDone or have >= o.Need then PicKit.GO else Color3.fromRGB(255, 170, 50) },
+			Pay = { Credits = o.Credits, Amber = o.Amber },
+			Button = button,
+		})
 	end
 end
 

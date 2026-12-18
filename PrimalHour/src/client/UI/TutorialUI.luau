@@ -721,6 +721,7 @@ local function chevron(parent: Instance, color: Color3, size: number): Frame
 end
 
 local mode: string? = nil -- "Tutorial" | "Journey" (v138)
+local finding: any = nil -- v161 a FIND IT goal (UI.FindIt) sits on top of either until it's done or stopped
 local accent = ORANGE
 local journeyHidden = false -- HIDE pressed (this session)
 local expandUntil = 0 -- v147 phones: the full card shows until then, otherwise the one-line strip
@@ -1370,7 +1371,7 @@ local function setLook(kind: string?)
 	local journey = kind == "Journey"
 	local c = journeyState()
 	local chapter = c and JourneyConfig.Chapters[c]
-	accent = if journey and chapter then (Levels.BiomeColors[chapter.Biome] or ORANGE) else ORANGE
+	accent = if finding then finding.Color elseif journey and chapter then (Levels.BiomeColors[chapter.Biome] or ORANGE) else ORANGE
 	refs.trackerTab.BackgroundColor3 = accent
 	refs.distance.TextColor3 = accent
 	refs.markerRing.BackgroundColor3 = accent
@@ -1384,7 +1385,7 @@ local function setLook(kind: string?)
 	refs.xpFill.BackgroundColor3 = accent
 	refs.pill.BackgroundColor3 = accent
 	beam.Color = ColorSequence.new(accent)
-	refs.skip.Text = if journey then "HIDE" else "SKIP"
+	refs.skip.Text = if finding then "STOP" elseif journey then "HIDE" else "SKIP"
 	tracker.Size = UDim2.fromOffset(360, if journey then 134 else 118)
 	local inL, inR = badgePads()
 	refs.hint.Size = UDim2.new(1, -28 - inL - inR, 0, if journey then 56 else 40)
@@ -1392,7 +1393,7 @@ local function setLook(kind: string?)
 		refs.skipStep.Visible = false
 		refs.xpBack.Visible = false
 		for _, pip in refs.pips do
-			pip.Visible = true
+			pip.Visible = not finding
 		end
 	end
 	compactShown = nil -- (re-apply the phone strip on the next frame)
@@ -1418,7 +1419,7 @@ applyCompact = function(force: boolean?)
 		return
 	end
 	compactShown = compact
-	local journey = mode == "Journey"
+	local journey = mode == "Journey" or finding ~= nil
 	local inL, inR = badgePads()
 	fitBadge(compact)
 	if compact then
@@ -1457,6 +1458,9 @@ applyCompact = function(force: boolean?)
 end
 
 local function showTracker(on: boolean)
+	if finding then
+		return -- (stopFinding brings the right goal back)
+	end
 	if on and step() >= DONE then
 		on = false -- (skipped while the welcome card was still up)
 	end
@@ -1473,7 +1477,7 @@ local render -- (forward)
 
 -- v138: once the tutorial is done the tracker shows the Journey (unless HIDE was pressed)
 local function showJourney()
-	if step() < DONE then
+	if step() < DONE or finding then
 		return
 	end
 	local c = journeyState()
@@ -1618,7 +1622,83 @@ local function newGoal(key: string)
 	end
 end
 
+-- v161 FIND IT: what you're missing, how many you have, and how to get it
+local function stopFinding()
+	if not finding then
+		return
+	end
+	finding = nil
+	mode = nil
+	if step() < DONE then
+		showTracker(true)
+	else
+		applyVisible(false)
+		showJourney()
+	end
+end
+
+local function renderFind()
+	local f = finding
+	local have = if f.Need then math.min(f.Have(), f.Need) else 0
+	if f.Need and have >= f.Need and not f.Got then
+		f.Got = true
+		sfx("Reward", 1.1)
+		burst("YOU GOT IT!", if f.Back then "Now go back and craft it!" else nil)
+		if not f.Back then
+			stopFinding()
+			return
+		end
+		f.Title, f.Hint, f.Label, f.Icon = "NOW GO CRAFT IT!", "Go back to the CRAFTING station at the base.", "CRAFTING", "Crafting"
+		f.Target = throttled(craftingTarget)
+		f.Color = Color3.fromRGB(80, 205, 80)
+		setLook(mode)
+		expandFor(EXPAND_SECONDS)
+	end
+	refs.stepLabel.Text = if f.Got then "YOU HAVE ENOUGH!" else "FIND IT"
+	refs.title.Text = if f.Need and not f.Got then `{f.Title}   {have}/{f.Need}` else f.Title
+	refs.hint.Text = f.Hint
+	setGoalIcon(f.Icon)
+	refs.markerText.Text = f.Label
+	refs.skipStep.Visible = false
+	for _, pip in refs.pips do
+		pip.Visible = false
+	end
+	refs.xpBack.Visible = f.Need ~= nil and not f.Got
+	if f.Need then
+		refs.xpFill.Size = UDim2.fromScale(math.clamp(have / f.Need, 0, 1), 1)
+	end
+end
+
+-- def = { Title, Hint, Label, Icon, Color, Target = fn, Need?, Have? = fn, Back? = "Crafting" }
+function TutorialUI.Find(def: any)
+	if step() < DONE and not trackerOn then
+		return -- (the welcome card is still up)
+	end
+	local f = table.clone(def)
+	f.Target = throttled(def.Target)
+	finding = f
+	setLook(mode)
+	applyVisible(true)
+	expandFor(EXPAND_SECONDS)
+	render()
+	sfx("TabletOpen", 1.2)
+end
+
+function TutorialUI.StopFinding()
+	stopFinding()
+end
+
+-- where things are (UI.FindIt)
+TutorialUI.Targets = {
+	Amber = amberTarget, Fossil = fossilTarget, WildDino = wildDino, FishSpot = fishSpot,
+	GateInto = gateInto, CaveEntrance = caveEntrance, OpenBiome = openBiome, Crafting = craftingTarget,
+}
+
 function render()
+	if finding then
+		renderFind()
+		return
+	end
 	if mode == "Journey" then
 		renderJourney()
 		local c, s = journeyState()
@@ -1644,6 +1724,9 @@ function render()
 end
 
 local function currentDef(): any
+	if finding then
+		return finding
+	end
 	if mode == "Journey" then
 		return journeyDef()
 	end
@@ -1664,7 +1747,7 @@ local function update()
 		modal = true -- (the Daily Supply window doesn't take the mouse, but it is a full-screen window)
 	end
 	-- v138 the tucked-away Journey pill sits where the tracker would
-	local pillOn = mode == "Journey" and journeyHidden and not modal
+	local pillOn = mode == "Journey" and journeyHidden and not modal and not finding
 	refs.pill.Visible = pillOn
 	if not trackerOn and not pillOn then
 		return
@@ -1711,13 +1794,17 @@ local function update()
 		lastHint = os.clock()
 		render()
 	end
+	if finding and finding.Got and require(ReplicatedStorage.Shared.Config.Loot).NearStation(r.Position) then
+		stopFinding() -- (back at the station)
+		return
+	end
 	local target = def.Target()
 	if not target then
 		marker.Enabled = false
 		beam.Enabled = false
 		edgeArrow.Visible = false
-		if mode ~= "Journey" then
-			refs.distance.Text = "searching..."
+		if finding or mode ~= "Journey" then
+			refs.distance.Text = if finding then "" else "searching..."
 		elseif def.Raw and def.Raw.Kind ~= "Level" then
 			refs.distance.Text = "" -- (nothing to walk to: the Journey hint says what to do)
 		end
@@ -1795,7 +1882,9 @@ function TutorialUI.Init()
 	end)
 	-- SKIP during the tutorial, HIDE on the Journey
 	refs.skip.Activated:Connect(function()
-		if mode == "Journey" then
+		if finding then
+			stopFinding()
+		elseif mode == "Journey" then
 			hideJourney(true)
 		else
 			Net.Get("Tutorial"):FireServer("Skip")

@@ -1,5 +1,8 @@
--- ArmoryApp: buy weapons (Credits, some need a Field Log blueprint) and upgrade them
--- with Amber (tiers I–V). The detail panel shows the weapon's role, stats and Tier V perk.
+-- ArmoryApp (rebuilt v161 "pictures first"): buy weapons and power them up.
+--  left:  YOURS, BUY NOW! (you can pay for it), SAVE UP, LUCKY FINDS (bosses, fishing, mining), LOCKED
+--  right: the weapon you tapped, big and spinning: HURTS / SPEED / REACH bars, what it does in one
+--         line, what it costs as pictures, and one button: BUY IT! / POWER UP! / FIND COINS
+-- Prices, blueprints, level gates and upgrade tiers: Config.Weapons / Levels, checked by the server.
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -8,258 +11,303 @@ local Shared = ReplicatedStorage.Shared
 local Weapons = require(Shared.Config.Weapons)
 local FieldLogs = require(Shared.Config.FieldLogs)
 local Levels = require(Shared.Config.Levels)
+local Rebirth = require(Shared.Config.Rebirth)
 
 local UI = script.Parent.Parent
 local Controllers = UI.Parent.Controllers
 local ClientData = require(Controllers.ClientData)
-local UIKit = require(UI.UIKit)
 local ShopKit = require(UI.ShopKit)
 local Cartoon = require(UI.Cartoon)
-local Theme = UIKit.Theme
-local CLAY = Color3.fromRGB(86, 67, 57)
-local GOLD_TEXT = Color3.fromRGB(255, 214, 110)
-local DIM = Color3.fromRGB(215, 195, 175)
-local STAT_NAMES = { Damage = "Damage", BlastDamage = "Blast damage", FireRate = "Fire rate", Magazine = "Magazine", Reload = "Reload", Range = "Range", Sedation = "Sedation", Pellets = "Pellets" }
+local PicKit = require(UI.PicKit)
+
+local player = Players.LocalPlayer
 
 local ArmoryApp = {}
 
--- v143 Biome Arsenal: the shop weapons come biome by biome (Config.Weapons.ShopOrder), then the drops
-local ORDER = table.clone(Weapons.ShopOrder)
-for _, id in {
+local DROPS = {
 	-- boss drops (v92)
 	"TyrantCleaver", "QuakeMaul", "EmberLance", "ShadowfangSMG", "Tidebreaker",
 	-- fishing drops (v107)
 	"ReefRepeater", "RiptideRifle", "LeviathanRailgun",
 	-- mining drops (v113)
 	"GeodeCarbine", "PrismScatter", "SunstoneSaber", "VoidheartRailgun",
-} do
+}
+-- v143 Biome Arsenal: the shop weapons come biome by biome (Config.Weapons.ShopOrder), then the drops
+local ORDER = table.clone(Weapons.ShopOrder)
+for _, id in DROPS do
 	table.insert(ORDER, id)
 end
 
-local grid: ScrollingFrame
-local detail: Frame
-local selected = "BambooPopper"
-local filter = "All" -- v94 tabs: All / Guns / Melee / Boss
+local list: any
+local panel: any
+local selected: string? = nil
+local filter = "All"
 
-local function blueprintLog(weaponId: string): string?
+local function level(): number
+	return player:GetAttribute("ExplorerLevel") or 1
+end
+
+local function model(id: string)
+	return function()
+		return ShopKit.ItemModel(id)
+	end
+end
+
+local function isDrop(def): boolean
+	return def.BossDrop ~= nil or def.FishDrop ~= nil or def.MineDrop ~= nil
+end
+
+local function blueprintLog(id: string): string?
 	for _, log in FieldLogs.Logs do
-		if log.Blueprint == weaponId then
+		if log.Blueprint == id then
 			return log.Title
 		end
 	end
 	return nil
 end
 
-local function fmt(n: number): string
-	local s = tostring(math.floor(n))
-	return (s:reverse():gsub("(%d%d%d)", "%1,"):reverse():gsub("^,", ""))
+-- Bars: how much it hurts per second, how fast it is, how far it reaches (0..1 against the best one)
+local function numbers(id: string, tier: number): (number, number, number)
+	local def = Weapons.List[id]
+	local s = Weapons.StatsFor(id, tier)
+	local rate = s.FireRate or (if s.SwingTime then 1 / s.SwingTime else 1)
+	local hit = math.max((s.Damage or 0) * (s.Pellets or 1), s.FullDamage or 0) + (s.BlastDamage or 0)
+	if def.Rebirth then
+		hit *= Rebirth.PowerAt(level())
+	end
+	return hit * rate, rate, s.Range or 8
+end
+local TOP = { 1, 1, 1 }
+for id in Weapons.List do
+	local ok, a, b, c = pcall(numbers, id, 5)
+	if ok then
+		TOP[1], TOP[2], TOP[3] = math.max(TOP[1], a), math.max(TOP[2], b), math.max(TOP[3], c)
+	end
 end
 
-local function showDetail(id: string)
-	selected = id
-	detail:ClearAllChildren()
+local function price(def): { [string]: number }
+	return { Credits = def.Cost or 0, Amber = def.AmberCost or 0 }
+end
+
+local function upgradePrice(tier: number): { [string]: number }
+	return { Amber = Weapons.Upgrades.AmberCost[tier + 1], Credits = Weapons.Upgrades.CreditCost[tier + 1] }
+end
+
+-- "Yours" | "Ready" | "Save" | "Lucky" | "Locked"
+local function stateOf(id: string): string
+	local def = Weapons.List[id]
+	if (ClientData.Get("Weapons") or {})[id] then
+		return "Yours"
+	elseif isDrop(def) then
+		return "Lucky"
+	elseif Levels.GateFor(id) > level() then
+		return "Locked"
+	elseif def.Blueprint and not (ClientData.Get("Blueprints") or {})[id] and not player:GetAttribute("PassBlueprintArchive") then
+		return "Locked"
+	end
+	local _, ok = PicKit.Cost(price(def))
+	return if ok then "Ready" else "Save"
+end
+
+local function where(def): (string, string)
+	if def.BossDrop then
+		return "Boss", `A lucky drop from {def.BossDrop}. Beat it at night!`
+	elseif def.FishDrop then
+		return "Fishing", "A super lucky catch. Better fishing rods find it more often!"
+	end
+	return "Pickaxe", "A super lucky find when you mine. Or forge it at the Pickaxe Stand!"
+end
+
+local function show(id: string)
 	local def = Weapons.List[id]
 	local owned = (ClientData.Get("Weapons") or {})[id]
 	local tier = owned and owned.Tier or 1
-	local stats = Weapons.StatsFor(id, tier)
-	local layout = Instance.new("UIListLayout")
-	layout.SortOrder = Enum.SortOrder.LayoutOrder
-	layout.Padding = UDim.new(0, 5)
-	layout.Parent = detail
-	local order = 0
-	local function line(text: string, color: Color3?, size: number?, font: Font?)
-		order += 1
-		local s = size or 14
-		UIKit.Label({ Text = text, TextSize = s, FontFace = font or Theme.MonoRegular, TextColor3 = color or Cartoon.CREAM, TextStrokeColor3 = UIKit.INK, TextStrokeTransparency = if s >= 15 then 0 else 1, TextWrapped = true, LayoutOrder = order, Size = UDim2.new(1, -4, 0, s + 2), AutomaticSize = Enum.AutomaticSize.Y, Parent = detail })
-	end
-	-- v141: each stat is a little dark bar with the number in gold
-	local function stat(name: string, value: string)
-		order += 1
-		local row = Instance.new("Frame")
-		row.Name = name
-		row.BackgroundColor3 = Color3.fromRGB(58, 45, 40)
-		row.Size = UDim2.new(1, -6, 0, 24)
-		row.LayoutOrder = order
-		row.Parent = detail
-		UIKit.Corner(row, 8)
-		UIKit.Stroke(row, UIKit.INK, 2, 0)
-		Cartoon.Text(row, string.upper(name), 12, { Position = UDim2.fromOffset(10, 0), Size = UDim2.new(0.6, -10, 1, 0) })
-		Cartoon.Text(row, value, 13, { TextColor3 = GOLD_TEXT, TextXAlignment = Enum.TextXAlignment.Right, Position = UDim2.new(0.6, 0, 0, 0), Size = UDim2.new(0.4, -10, 1, 0) })
-	end
-	line(string.upper(def.Name), GOLD_TEXT, 22, Theme.Title)
-	line(`{def.Category} · {def.Mode} · {def.Rarity}`, DIM, 13, Theme.Display)
-	if def.Biome then
-		local gate = Levels.GateFor(id)
-		line(`{Weapons.BiomeLabels[def.Biome] or Levels.BiomeName(def.Biome)} WEAPON` .. (if gate > 1 then ` · LEVEL {gate}` else ""), Levels.BiomeColors[def.Biome] or DIM, 15, Theme.Title)
-	end
-	line(def.Role)
-	if owned then
-		line(`TIER {Weapons.Upgrades.Tiers[tier]}  {string.rep("★", tier)}{string.rep("☆", 5 - tier)}`, GOLD_TEXT, 16, Theme.Title)
-	end
-	local keys = { "Damage", "BlastDamage", "FireRate", "Magazine", "Reload", "Range", "Sedation", "Pellets" }
-	-- (rebirth weapons: the damage they do at your level right now)
-	local scale = if def.Rebirth then require(Shared.Config.Rebirth).PowerAt(Players.LocalPlayer:GetAttribute("ExplorerLevel") or 1) else 1
-	for _, k in keys do
-		if stats[k] then
-			local v = if k == "Damage" then stats[k] * scale else stats[k]
-			stat(STAT_NAMES[k] or k, tostring(math.floor(v * 10 + 0.5) / 10))
+	local state = stateOf(id)
+	local color = PicKit.Rarity(def.Rarity)
+	local hurt, speed, reach = numbers(id, tier)
+	local needLevel = Levels.GateFor(id)
+	local facts, need, needTitle, button, button2
+	local note = string.match(def.Role or "", "^[^%.!]+[%.!]") or def.Role
+	if state == "Yours" then
+		facts = { { "Lightning", `POWER {tier} OF 5`, Color3.fromRGB(190, 120, 30) } }
+		if tier < 5 then
+			local cost = upgradePrice(tier)
+			local ok, missing
+			need, ok, missing = PicKit.Cost(cost)
+			needTitle = `POWER UP TO {tier + 1}`
+			button = if ok then { Text = "POWER UP!", Icon = "Lightning", Color = PicKit.GO, Shine = true, OnTap = function()
+				if ShopKit.Invoke("Shop", "UpgradeWeapon", id).Ok then
+					PicKit.Yay({ Title = `POWER {tier + 1}!`, Sub = def.Name .. " hits harder now!", Model = model(id), Color = color })
+				end
+			end } else PicKit.FindButton(missing :: string, cost[missing])
+			if not ok then
+				button2 = PicKit.TopUp(need, function()
+					ShopKit.Invoke("Shop", "UpgradeWeapon", id)
+				end)
+			end
+			note = nil -- (the bars and the price need the room)
+			if tier == 4 then
+				needTitle = "POWER 5: A NEW TRICK!"
+			end
+		else
+			facts = { { "Crown", "MAX POWER!", Color3.fromRGB(190, 120, 30) } }
+			note = def.TierV
+			button = { Text = "ALL DONE!", Icon = "Crown", Color = PicKit.MINE }
 		end
+	elseif state == "Lucky" then
+		local icon
+		icon, note = where(def)
+		facts = { { "Sparkle", "LUCKY FIND", Color3.fromRGB(150, 70, 180) } }
+		button = if def.BossDrop then { Text = "BEAT THE BOSS", Icon = icon, Color = PicKit.OFF }
+			elseif def.FishDrop then { Text = "GO FISHING", Icon = icon, Color = PicKit.FIND, OnTap = function()
+				require(UI.FindIt).Start("FishBone")
+			end }
+			else { Text = "GO MINING", Icon = icon, Color = PicKit.FIND, OnTap = function()
+				require(UI.FindIt).Start("IronOre")
+			end }
+	elseif needLevel > level() then
+		button = { Text = `OPENS AT LEVEL {needLevel}`, Icon = "Lock", Color = PicKit.OFF }
+	elseif state == "Locked" then
+		note = `You need its blueprint! Find the book page "{blueprintLog(id) or "?"}" out in the world.`
+		button = { Text = "NEEDS BLUEPRINT", Icon = "Blueprint", Color = PicKit.OFF }
+	else
+		local cost = price(def)
+		local ok, missing
+		need, ok, missing = PicKit.Cost(cost)
+		needTitle = "IT COSTS"
+		local function buy()
+			if ShopKit.Invoke("Shop", "BuyWeapon", id).Ok then
+				PicKit.Yay({ Title = string.upper(def.Name) .. "!", Sub = "Put it on your bar in your BAG!", Model = model(id), Color = color })
+			end
+		end
+		button = if ok then { Text = if def.Cost == 0 then "GET IT FREE!" else "BUY IT!", Icon = "Weapons", Color = PicKit.GO, Shine = true, OnTap = buy }
+			else PicKit.FindButton(missing :: string, cost[missing])
+		button2 = if ok then nil else PicKit.TopUp(need, buy)
 	end
-	line("TIER V: " .. def.TierV, if stats.TierV then Color3.fromRGB(130, 235, 150) else DIM)
-	if def.BossDrop then
-		local chance = require(Shared.Config.Loot).Boss.WeaponChance * 100
-		line(`BOSS DROP: {chance}% from {def.BossDrop}`, Color3.fromRGB(255, 90, 100), 13, Theme.Mono)
-	end
-	if def.FishDrop then
-		line(`FISHING ONLY: {def.FishDrop}. Better rods = better odds.`, Color3.fromRGB(90, 200, 255), 13, Theme.Mono)
-	end
-	if def.MineDrop then
-		line(`MINING ONLY: {def.MineDrop}. Or forge it at the Pickaxe Stand.`, Color3.fromRGB(200, 140, 255), 13, Theme.Mono)
-	end
-	if def.Rebirth then
-		-- v139: rebirth weapons grow with your Explorer Level
-		local Rebirth = require(Shared.Config.Rebirth)
-		local power = math.floor(Rebirth.PowerAt(Players.LocalPlayer:GetAttribute("ExplorerLevel") or 1) * 100 + 0.5)
-		line(`REBIRTH GEAR: {power}% power at your level (full power from Level {Rebirth.FullPowerLevel}).`, Rebirth.Color, 13, Theme.Mono)
-	end
-	if def.Blueprint then
-		local have = (ClientData.Get("Blueprints") or {})[id]
-		line(if have then "BLUEPRINT: unlocked" else `BLUEPRINT: find the Field Log "{blueprintLog(id) or "?"}"`, if have then Color3.fromRGB(110, 220, 140) else Color3.fromRGB(120, 200, 255))
-	end
-	if owned and tier < 5 then
-		line(`NEXT TIER: {Weapons.Upgrades.AmberCost[tier + 1]} AMB + {fmt(Weapons.Upgrades.CreditCost[tier + 1])} CR`, GOLD_TEXT, 13, Theme.Display)
-	end
+	panel:Show({
+		Key = id, Name = string.upper(def.Name), Color = color, Model = model(id), Zoom = 0.66,
+		Tag = if state == "Yours" then "YOURS" elseif def.Rarity == "Legendary" or def.Rarity == "Mythic" then "WOW!" else nil,
+		TagColor = if state == "Yours" then Cartoon.GREEN else nil,
+		Facts = facts,
+		Bars = {
+			{ "Target", "HURTS", math.sqrt(hurt / TOP[1]), Cartoon.RED },
+			{ "Lightning", "SPEED", math.sqrt(speed / TOP[2]), Color3.fromRGB(255, 190, 50) },
+			{ "Map", "REACH", math.sqrt(reach / TOP[3]), Color3.fromRGB(90, 190, 255) },
+		},
+		Need = need, NeedTitle = needTitle,
+		OnMissing = function(mid: string, n: number)
+			require(UI.FindIt).Start(mid, n)
+		end,
+		Note = note,
+		Button = button, Button2 = button2,
+	})
 end
 
+local function select(id: string)
+	selected = id
+	list:Select(id)
+	show(id)
+end
+
+local GROUPS = {
+	{ "Yours", "YOURS", PicKit.MINE, "Backpacks" },
+	{ "Ready", "BUY NOW!", PicKit.GO, "Check" },
+	{ "Save", "SAVE UP!", PicKit.ALMOST, "CoinStack" },
+	{ "Lucky", "LUCKY FINDS", Color3.fromRGB(200, 110, 230), "Sparkle" },
+	{ "Locked", "LATER", Color3.fromRGB(170, 150, 175), "Lock" },
+}
+
 local function render()
-	ShopKit.BeginCards(grid) -- v145: cards update in place, the list keeps its scroll spot
+	if not list then
+		return
+	end
 	local weapons = ClientData.Get("Weapons") or {}
-	local blueprints = ClientData.Get("Blueprints") or {}
-	local firstShown
-	local shown = {}
-	-- v139: rebirth weapons you own come first (they're only in the REBIRTH app's shop)
-	local list = {}
-	for _, item in require(Shared.Config.Rebirth).Items do
+	local hotbar = ClientData.Get("Hotbar") or {}
+	local groups: { [string]: { string } } = { Yours = {}, Ready = {}, Save = {}, Lucky = {}, Locked = {} }
+	local function add(id: string)
+		local def = Weapons.List[id]
+		local melee = def.Category == "Melee"
+		if filter == "All" or (filter == "Boss" and isDrop(def)) or (filter == "Guns" and not melee) or (filter == "Melee" and melee) then
+			table.insert(groups[stateOf(id)], id)
+		end
+	end
+	-- v139: rebirth weapons you own come first (they're only in the REBIRTH shop)
+	for _, item in Rebirth.Items do
 		if item.Kind == "Weapon" and weapons[item.Id] then
-			table.insert(list, item.Id)
+			add(item.Id)
 		end
 	end
 	for _, id in ORDER do
-		table.insert(list, id)
+		add(id)
 	end
-	for i, id in list do
-		local def = Weapons.List[id]
-		local show = filter == "All"
-			or (filter == "Boss" and (def.BossDrop ~= nil or def.FishDrop ~= nil or def.MineDrop ~= nil))
-			or (filter == "Guns" and not def.BossDrop and not def.FishDrop and not def.MineDrop and def.Category ~= "Melee")
-			or (filter == "Melee" and not def.BossDrop and not def.FishDrop and not def.MineDrop and def.Category == "Melee")
-		if not show then
-			continue
+	-- (the next ones to open come first)
+	table.sort(groups.Locked, function(a, b)
+		local la, lb = Levels.GateFor(a), Levels.GateFor(b)
+		if la ~= lb then
+			return la < lb
 		end
-		firstShown = firstShown or id
-		shown[id] = true
-		local owned = weapons[id]
-		local locked = def.Blueprint and not blueprints[id] and not Players.LocalPlayer:GetAttribute("PassBlueprintArchive")
-		local buttonText, enabled, onClick
-		if owned then
-			local tier = owned.Tier or 1
-			if tier >= 5 then
-				buttonText, enabled = "TIER V  MAX", false
-			else
-				buttonText = `UPGRADE → {Weapons.Upgrades.Tiers[tier + 1]}  ({Weapons.Upgrades.AmberCost[tier + 1]} AMB)`
-				enabled = true
-				onClick = function()
-					ShopKit.Invoke("Shop", "UpgradeWeapon", id)
-				end
-			end
-		elseif def.BossDrop then
-			buttonText, enabled = "BOSS DROP ONLY", false
-		elseif def.FishDrop then
-			buttonText, enabled = "FISHING CATCH ONLY", false
-		elseif def.MineDrop then
-			buttonText, enabled = "MINE OR FORGE IT", false
-		elseif Levels.GateFor(id) > (Players.LocalPlayer:GetAttribute("ExplorerLevel") or 1) then
-			buttonText, enabled = `REACH LEVEL {Levels.GateFor(id)}`, false
-		elseif locked then
-			buttonText, enabled = "BLUEPRINT NEEDED", false
-		else
-			local price = if def.Cost == 0 then "FREE" else fmt(def.Cost) .. " CR"
-			if def.AmberCost then
-				price ..= ` + {def.AmberCost} AMB`
-			end
-			buttonText, enabled = "BUY  " .. price, true
-			onClick = function()
-				ShopKit.Invoke("Shop", "BuyWeapon", id)
-			end
+		return (table.find(ORDER, a) or 0) < (table.find(ORDER, b) or 0)
+	end)
+	local first: string? = groups.Ready[1] or groups.Save[1]
+	list:Begin()
+	for _, g in GROUPS do
+		list:Section(g[1], g[2], g[3], g[4])
+		for _, id in groups[g[1]] do
+			local def = Weapons.List[id]
+			first = first or id
+			local gate = Levels.GateFor(id)
+			local owned = weapons[id]
+			local _, ok = PicKit.Cost(price(def))
+			list:Tile({
+				Id = id, Name = string.upper(def.Name), Color = PicKit.Rarity(def.Rarity), Model = model(id), Zoom = 0.62,
+				Look = if g[1] == "Yours" then (if table.find(hotbar, id) then "On" else "Mine") elseif g[1] == "Ready" then "Ready" elseif g[1] == "Lucky" then "Plain" elseif g[1] == "Save" then "Plain" else "Later",
+				Count = if owned and (owned.Tier or 1) > 1 then `POWER {owned.Tier}` else nil,
+				Level = if g[1] == "Locked" and gate > level() then gate else nil,
+				Price = if g[1] == "Ready" or g[1] == "Save" then { "Credits", if def.Cost == 0 then "FREE" else PicKit.Num(def.Cost), ok } else nil,
+				OnTap = function()
+					select(id)
+				end,
+			})
 		end
-		ShopKit.Card(grid, {
-			Id = id,
-			Title = string.upper(def.Name),
-			Subtitle = if owned then `Tier {Weapons.Upgrades.Tiers[owned.Tier or 1]}` elseif def.Biome then `{Weapons.BiomeLabels[def.Biome] or ""} {if def.Category == "Melee" then "MELEE" else "WEAPON"}` else def.Category,
-			Rarity = def.Rarity,
-			Model = function() return ShopKit.ItemModel(id) end,
-			ButtonText = buttonText,
-			ButtonEnabled = enabled,
-			Owned = owned ~= nil,
-			LayoutOrder = i,
-			OnClick = onClick,
-			OnSelect = function()
-				showDetail(id)
-			end,
-		})
 	end
-	ShopKit.EndCards(grid)
-	showDetail(if shown[selected] then selected else (firstShown or selected))
+	list:End()
+	if not list:Has(selected) then
+		selected = first
+	end
+	if selected then
+		select(selected)
+	end
 end
 
 function ArmoryApp.Build(container: Frame)
-	UIKit.Label({ Text = "ARMORY", FontFace = Theme.Title, TextSize = 24, TextColor3 = Color3.fromRGB(255, 214, 110), TextStrokeColor3 = UIKit.INK, TextStrokeTransparency = 0, Position = UDim2.fromOffset(14, 6), Size = UDim2.new(0.5, 0, 0, 24), Parent = container })
-	Cartoon.BodyText(container, "Buy at an outpost terminal. Upgrades cost Amber.", 13, { TextColor3 = Color3.fromRGB(230, 210, 190), TextWrapped = false, TextXAlignment = Enum.TextXAlignment.Right, Position = UDim2.new(0.4, 0, 0, 12), Size = UDim2.new(0.6, -14, 0, 18) })
-	-- v94: big picture tabs so it's obvious what each group is
 	local _, selectTab = Cartoon.TabRow(container, {
 		{ "All", "ALL", "All" },
 		{ "Guns", "GUNS", "Guns" },
-		{ "Melee", "MELEE", "Melee" },
-		{ "Boss", "BOSS DROPS", "Boss" },
+		{ "Melee", "SWORDS", "Melee" },
+		{ "Boss", "LUCKY", "Boss" },
 	}, function(id)
 		filter = id
-		if grid then
-			grid.CanvasPosition = Vector2.zero
+		if list then
+			list:Top()
 			render()
 		end
-	end, { Position = UDim2.fromOffset(16, 38), Width = 158, Height = 36 })
-	grid = ShopKit.Grid(container, Vector2.new(170, 150))
-	grid.Position = UDim2.fromOffset(10, 90)
-	grid.Size = UDim2.new(0.66, -10, 1, -100)
-	-- v141: the weapon's details on a glossy clay card (scrolls when the list is long)
-	local detailCard = Cartoon.Card(container, CLAY, { Name = "DetailCard", Position = UDim2.new(0.66, 4, 0, 90), Size = UDim2.new(0.34, -16, 1, -100), SliceScale = 0.35 })
-	detail = Instance.new("ScrollingFrame")
-	detail.BackgroundTransparency = 1
-	detail.BorderSizePixel = 0
-	detail.ScrollBarThickness = 4
-	detail.ScrollBarImageColor3 = Color3.fromRGB(255, 205, 80)
-	detail.AutomaticCanvasSize = Enum.AutomaticSize.Y
-	detail.CanvasSize = UDim2.new()
-	detail.Position = UDim2.fromOffset(12, 12)
-	detail.Size = UDim2.new(1, -20, 1, -24)
-	detail.Parent = detailCard
+	end, { Position = UDim2.fromOffset(12, 4), Width = 110, Height = 44 })
+	list = PicKit.List(container, { Position = UDim2.fromOffset(8, 56), Size = UDim2.new(1, -316, 1, -62), Cell = Vector2.new(144, 142) })
+	panel = PicKit.Panel(container, { Position = UDim2.new(1, -298, 0, 12), Width = 288, Height = 496 })
 	selectTab(filter)
-	ClientData.Changed:Connect(function(key)
+	local function refresh()
 		-- v145: redraw only while on screen (OnOpen catches up)
-		if (key == "Weapons" or key == "Blueprints") and require(UI.Tablet).Showing("Armory") then
+		if require(UI.Tablet).Showing("Armory") then
 			render()
 		end
-	end)
-	Players.LocalPlayer:GetAttributeChangedSignal("ExplorerLevel"):Connect(function()
-		if not require(UI.Tablet).Showing("Armory") then
-			return
-		end
-		if grid and grid.Parent then
-			render() -- (level-locked weapons open up)
-		elseif detail and detail.Parent then
-			showDetail(selected)
+	end
+	ClientData.Changed:Connect(function(key)
+		if key == "Weapons" or key == "Blueprints" or key == "Hotbar" then
+			refresh()
 		end
 	end)
+	player:GetAttributeChangedSignal("ExplorerLevel"):Connect(refresh)
+	player:GetAttributeChangedSignal("Credits"):Connect(refresh)
 end
 
 return {
@@ -267,9 +315,5 @@ return {
 	Title = "Armory",
 	Order = 3,
 	Build = ArmoryApp.Build,
-	OnOpen = function()
-		if grid then
-			render()
-		end
-	end,
+	OnOpen = render,
 }

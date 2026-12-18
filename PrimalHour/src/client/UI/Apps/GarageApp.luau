@@ -1,5 +1,8 @@
--- GarageApp: buy vehicles, deploy / recall them, and customise paint + stripes.
+-- GarageApp (rebuilt v161 "pictures first"): big picture tiles of every ride, and one panel that says what
+-- the picked one does (FAST / TOUGH bars, seats, land or water) with ONE button: BUY IT!, DRIVE IT! or
+-- the thing that's missing. Under a ride you own: tap a colour or a stripe to paint it.
 
+local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Shared = ReplicatedStorage.Shared
@@ -12,168 +15,217 @@ local ClientData = require(Controllers.ClientData)
 local UIKit = require(UI.UIKit)
 local ShopKit = require(UI.ShopKit)
 local Cartoon = require(UI.Cartoon)
-local Theme = UIKit.Theme
-local CLAY = Color3.fromRGB(86, 67, 57)
-local GOLD_TEXT = Color3.fromRGB(255, 214, 110)
+local PicKit = require(UI.PicKit)
+
+local player = Players.LocalPlayer
 
 local GarageApp = {}
 
-local ORDER = { "MudRunner", "SwampAirboat", "Wingsuit", "RangerJeep", "HaulerTruck" }
+local ORDER = { "MudRunner", "Wingsuit", "SwampAirboat", "RangerJeep", "HaulerTruck" }
 local PAINT_ORDER = { "Olive", "Sand", "Rust", "Arctic", "Midnight", "Safety", "Jungle", "Crimson" }
+local GOES = { Land = { "Map", "LAND" }, Water = { "Map", "WATER" }, Air = { "Rocket", "SKY" } }
+-- one short line each
+local BLURB = {
+	MudRunner = "A super fast dirt bike!",
+	Wingsuit = "Jump off a cliff, then press JUMP again to fly!",
+	SwampAirboat = "Zooms on water. Slow on land.",
+	RangerJeep = "Bring 3 friends! It has a big gun on the back.",
+	HaulerTruck = "Smashes dinos! Catch one next to it: +25% coins.",
+}
 
-local grid: ScrollingFrame
-local custom: Frame
-local selected = "MudRunner"
+local list: any
+local panel: any
+local paint: Frame
+local selected: string? = nil
 
-local function fmt(n: number): string
-	local s = tostring(math.floor(n))
-	return (s:reverse():gsub("(%d%d%d)", "%1,"):reverse():gsub("^,", ""))
+local function ownedOf(id: string): any
+	return (ClientData.Get("Vehicles") or {})[id]
 end
 
-local function previewModel(id: string, paint: string?, stripe: string?): Model?
-	if id == "Wingsuit" then
-		return ShopKit.ItemModel("Wingsuit") -- v128: the suit spread out (ItemModels)
+local function modelOf(id: string): () -> Model?
+	return function()
+		if id == "Wingsuit" then
+			return ShopKit.ItemModel("Wingsuit")
+		end
+		local mine = ownedOf(id)
+		return VehicleBuilder.Build(id, mine and mine.Paint, mine and mine.Stripe)
 	end
-	return VehicleBuilder.Build(id, paint, stripe)
 end
 
-local function renderCustom()
-	custom:ClearAllChildren()
-	local owned = (ClientData.Get("Vehicles") or {})[selected]
-	local def = Vehicles.List[selected]
-	local layout = Instance.new("UIListLayout")
-	layout.Padding = UDim.new(0, 6)
-	layout.SortOrder = Enum.SortOrder.LayoutOrder
-	layout.Parent = custom
-	local function label(text, color, size, order, font)
-		local s = size or 13
-		UIKit.Label({ Text = text, TextColor3 = color or Cartoon.CREAM, FontFace = font or Theme.Mono, TextSize = s, TextWrapped = true, TextStrokeColor3 = UIKit.INK, TextStrokeTransparency = if s >= 15 then 0 else 1, LayoutOrder = order, Size = UDim2.new(1, 0, 0, s + 4), AutomaticSize = Enum.AutomaticSize.Y, Parent = custom })
+local function styleKey(id: string): string
+	local mine = ownedOf(id)
+	return if mine then `{mine.Paint or ""}/{mine.Stripe or ""}` else ""
+end
+
+-- the paint shop under the panel (only for a ride you own)
+local function drawPaint(id: string, mine: any)
+	for _, c in paint:GetChildren() do
+		c:Destroy()
 	end
-	label(string.upper(def.Name), GOLD_TEXT, 22, 1, Theme.Title)
-	label(def.Description, Cartoon.CREAM, 15, 2)
-	if def.MaxSpeed then
-		label(`Speed {def.MaxSpeed} · Seats {def.Seats} · Armor {def.Health}`, Color3.fromRGB(225, 205, 185), 13, 3)
-	end
-	if not owned or selected == "Wingsuit" then
-		return
-	end
-	label("PAINT  (" .. Vehicles.PaintCost .. " CR)", GOLD_TEXT, 16, 4, Theme.Title)
-	-- v141: glossy round paint blobs (white ring = the one on now) and chunky stripe chips
-	local swatches = Instance.new("Frame")
-	swatches.BackgroundTransparency = 1
-	swatches.Size = UDim2.new(1, 0, 0, 34)
-	swatches.LayoutOrder = 5
-	swatches.Parent = custom
-	local sl = Instance.new("UIListLayout")
-	sl.FillDirection = Enum.FillDirection.Horizontal
-	sl.VerticalAlignment = Enum.VerticalAlignment.Center
-	sl.Padding = UDim.new(0, 5)
-	sl.Parent = swatches
-	for _, name in PAINT_ORDER do
-		local on = owned.Paint == name
+	local card = Cartoon.Card(paint, PicKit.CLAY, { Name = "PaintCard", Size = UDim2.fromScale(1, 1), SliceScale = 0.35, Studs = "Top" })
+	Cartoon.TitleText(card, "PAINT IT!", 22, { TextColor3 = Color3.fromRGB(255, 222, 130), Position = UDim2.fromOffset(14, 10), Size = UDim2.fromOffset(130, 26), ZIndex = 3 })
+	PicKit.Pic(card, "Credits", 24, { Position = UDim2.new(1, -74, 0, 11), ZIndex = 3 })
+	Cartoon.Text(card, tostring(Vehicles.PaintCost), 18, { Position = UDim2.new(1, -47, 0, 11), Size = UDim2.fromOffset(40, 24), ZIndex = 3 })
+	for i, name in PAINT_ORDER do
+		local on = mine.Paint == name
 		local b = Instance.new("TextButton")
+		b.Name = name
 		b.Text = ""
 		b.AutoButtonColor = false
 		b.BackgroundColor3 = Vehicles.Paints[name]
-		b.Size = UDim2.fromOffset(28, 28)
-		b.Parent = swatches
-		UIKit.Corner(b, 14)
+		b.AnchorPoint = Vector2.new(0.5, 0.5)
+		b.Position = UDim2.fromOffset(28 + (i - 1) * 33, 59)
+		b.Size = UDim2.fromOffset(29, 29)
+		b.ZIndex = 3
+		b.Parent = card
+		UIKit.Corner(b, 9)
 		UIKit.Stroke(b, if on then Color3.new(1, 1, 1) else UIKit.INK, if on then 3.5 else 2.5, 0)
-		local gloss = Instance.new("UIGradient")
-		gloss.Rotation = 90
-		gloss.Color = ColorSequence.new(Color3.new(1, 1, 1), Color3.fromRGB(170, 170, 170))
-		gloss.Parent = b
+		if on then
+			Cartoon.Icon(b, "Check", 20, { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), ZIndex = 4 })
+		end
 		Cartoon.Bouncy(b, 1.15, 0.9)
 		b.Activated:Connect(function()
-			ShopKit.Invoke("Vehicle", "Paint", selected, name, owned.Stripe)
+			if not on then
+				ShopKit.Invoke("Vehicle", "Paint", id, name, mine.Stripe)
+			end
 		end)
 	end
-	label("STRIPES", GOLD_TEXT, 16, 6, Theme.Title)
-	local stripes = Instance.new("Frame")
-	stripes.BackgroundTransparency = 1
-	stripes.Size = UDim2.new(1, 0, 0, 30)
-	stripes.LayoutOrder = 7
-	stripes.Parent = custom
-	local st = Instance.new("UIListLayout")
-	st.FillDirection = Enum.FillDirection.Horizontal
-	st.Padding = UDim.new(0, 5)
-	st.Parent = stripes
-	for _, name in Vehicles.Stripes do
-		local on = owned.Stripe == name
-		local b = Cartoon.Card(stripes, if on then Color3.fromRGB(255, 186, 50) else Color3.fromRGB(120, 100, 90), { Name = name, Size = UDim2.fromOffset(64, 28), SliceScale = 0.16 }, true) :: any
+	for i, name in Vehicles.Stripes do
+		local on = mine.Stripe == name
+		local b = Cartoon.Card(card, if on then Color3.fromRGB(255, 186, 50) else Color3.fromRGB(120, 100, 90), { Name = name, Position = UDim2.fromOffset(12 + (i - 1) * 67, 84), Size = UDim2.fromOffset(63, 34), SliceScale = 0.18, ZIndex = 3 }, true) :: any
 		Cartoon.Bouncy(b, 1.08, 0.94)
-		Cartoon.Text(b, string.upper(name), 11, { TextXAlignment = Enum.TextXAlignment.Center, Size = UDim2.fromScale(1, 1), TextScaled = true })
+		Cartoon.Text(b, if name == "None" then "PLAIN" else string.upper(name), 13, { TextScaled = true, TextXAlignment = Enum.TextXAlignment.Center, Position = UDim2.fromOffset(5, 7), Size = UDim2.new(1, -10, 1, -15), ZIndex = 4 })
 		b.Activated:Connect(function()
-			ShopKit.Invoke("Vehicle", "Paint", selected, owned.Paint, name)
+			if not on then
+				ShopKit.Invoke("Vehicle", "Paint", id, mine.Paint, name)
+			end
 		end)
 	end
-	local recall = Cartoon.GlossButton({
-		Parent = custom,
-		Name = "Recall",
-		Text = "RECALL ACTIVE VEHICLE",
-		Color = Cartoon.BLUE,
-		Size = UDim2.new(1, 0, 0, 38),
-		TextSize = 14,
-		LayoutOrder = 8,
+end
+
+local function show(id: string)
+	selected = id -- (stay on it after buying)
+	local def = Vehicles.List[id]
+	local mine = ownedOf(id)
+	local lock = ShopKit.LockedUntil(id)
+	local needs, button, button2
+	if mine then
+		if id == "Wingsuit" then
+			button = { Text = "ALWAYS ON!", Icon = "Check", Color = PicKit.GO }
+		else
+			button = { Text = "DRIVE IT!", Icon = "Garage", Color = PicKit.GO, Shine = true, OnTap = function()
+				if ShopKit.Invoke("Vehicle", "Deploy", id).Ok then
+					require(UI.Tablet).Close()
+				end
+			end }
+			button2 = { Text = "PUT MY RIDE AWAY", Icon = "Close", Color = PicKit.OFF, OnTap = function()
+				ShopKit.Invoke("Vehicle", "Recall", "")
+			end }
+		end
+	else
+		local canPay, missing
+		local cost = { Credits = def.Cost }
+		needs, canPay, missing = PicKit.Cost(cost)
+		if lock then
+			button = { Text = `LEVEL {lock}`, Icon = "Lock", Color = PicKit.OFF }
+		else
+			local function buy()
+				if ShopKit.Invoke("Vehicle", "Buy", id).Ok then
+					PicKit.Yay({ Title = string.upper(def.Name) .. "!", Sub = if id == "Wingsuit" then "Jump off a cliff to fly!" else "It's yours! Go drive it!", Model = modelOf(id), Color = PicKit.Rarity(def.Rarity) })
+				end
+			end
+			if canPay then
+				button = { Text = "BUY IT!", Pic = "Credits", Color = PicKit.GO, Shine = true, OnTap = buy }
+			else
+				button = PicKit.FindButton(missing :: string, cost[missing])
+				button2 = PicKit.TopUp(needs, buy)
+			end
+		end
+	end
+	local canPaint = mine ~= nil and id ~= "Wingsuit"
+	paint.Visible = canPaint
+	panel:SetHeight(if canPaint then 358 else 496)
+	if canPaint then
+		drawPaint(id, mine)
+	end
+	local facts = { GOES[def.Terrain] or GOES.Land }
+	if def.Seats > 0 then
+		table.insert(facts, 1, { "Garage", `{def.Seats} SEAT{if def.Seats == 1 then "" else "S"}` })
+	end
+	panel:Show({
+		Key = id .. styleKey(id), Name = string.upper(def.Name), Color = PicKit.Rarity(def.Rarity), Model = modelOf(id),
+		Tag = if mine then "YOURS" else nil, TagColor = Cartoon.GREEN,
+		Facts = facts,
+		Bars = if def.Health
+			then { { "Lightning", "FAST", def.MaxSpeed / 115, Color3.fromRGB(80, 190, 255) }, { "Armor", "TOUGH", def.Health / 1400, Cartoon.GREEN } }
+			else { { "Lightning", "FAST", def.MaxSpeed / 115, Color3.fromRGB(80, 190, 255) } },
+		Need = needs, NeedTitle = "IT COSTS",
+		Note = if canPaint then nil else BLURB[id],
+		Button = button, Button2 = button2,
 	})
-	recall.Activated:Connect(function()
-		ShopKit.Invoke("Vehicle", "Recall", "")
-	end)
-	label("In a vehicle: WASD / stick to drive, F flip, H horn. Jeep rear seat fires the mounted gun.", Color3.fromRGB(215, 195, 175), 11, 9)
 end
 
 local function render()
-	ShopKit.BeginCards(grid) -- v145: cards update in place, the list keeps its scroll spot
-	local owned = ClientData.Get("Vehicles") or {}
-	for i, id in ORDER do
-		local def = Vehicles.List[id]
-		local mine = owned[id]
-		ShopKit.Card(grid, {
-			Id = id,
-			Title = string.upper(def.Name),
-			Subtitle = if def.Seats > 0 then `{def.Seats} seat(s) · {def.Terrain}` else "Gadget-vehicle",
-			Rarity = def.Rarity,
-			Model = function() return previewModel(id, mine and mine.Paint, mine and mine.Stripe) end,
-			Key = if mine then `{mine.Paint or ""}/{mine.Stripe or ""}` else "",
-			Owned = mine ~= nil,
-			LayoutOrder = i,
-			ButtonText = if mine then (if id == "Wingsuit" then "EQUIPPED" else "DEPLOY") else `BUY  {fmt(def.Cost)} CR`,
-			ButtonEnabled = not (mine and id == "Wingsuit"),
-			OnClick = function()
-				if mine then
-					ShopKit.Invoke("Vehicle", "Deploy", id)
-				else
-					ShopKit.Invoke("Vehicle", "Buy", id)
-				end
-			end,
-			OnSelect = function()
-				selected = id
-				renderCustom()
-			end,
-		})
+	if not list then
+		return
 	end
-	ShopKit.EndCards(grid)
-	renderCustom()
+	local coins = player:GetAttribute("Credits") or 0
+	local groups: { [string]: { string } } = { Mine = {}, Ready = {}, Save = {}, Later = {} }
+	for _, id in ORDER do
+		local g = if ownedOf(id) then "Mine" elseif ShopKit.LockedUntil(id) then "Later" elseif coins >= Vehicles.List[id].Cost then "Ready" else "Save"
+		table.insert(groups[g], id)
+	end
+	local first = groups.Mine[1] or groups.Ready[1] or groups.Save[1] or groups.Later[1]
+	list:Begin()
+	for _, s in { { "Mine", "YOURS: TAP TO DRIVE", PicKit.MINE, "Garage" }, { "Ready", "BUY NOW!", PicKit.GO, "Check" }, { "Save", "SAVE UP COINS", PicKit.FIND, "Coin" }, { "Later", "LATER", PicKit.OFF, "Lock" } } do
+		list:Section(s[1], s[2], s[3], s[4])
+		for _, id in groups[s[1]] do
+			local def = Vehicles.List[id]
+			list:Tile({
+				Id = id, Name = string.upper(def.Name), Color = PicKit.Rarity(def.Rarity), Model = modelOf(id), Key = styleKey(id),
+				Look = if s[1] == "Save" then "Plain" else s[1],
+				Level = if s[1] == "Later" then ShopKit.LockedUntil(id) else nil,
+				Price = if s[1] == "Mine" then nil else { "Credits", PicKit.Num(def.Cost), coins >= def.Cost },
+				OnTap = function()
+					selected = id
+					list:Select(id)
+					show(id)
+				end,
+			})
+		end
+	end
+	list:End()
+	local id = selected or first
+	if id then
+		list:Select(id)
+		show(id)
+	end
 end
 
 function GarageApp.Build(container: Frame)
-	UIKit.Label({ Text = "GARAGE", FontFace = Theme.Title, TextSize = 24, TextColor3 = Color3.fromRGB(255, 214, 110), TextStrokeColor3 = UIKit.INK, TextStrokeTransparency = 0, Position = UDim2.fromOffset(14, 6), Size = UDim2.new(0.5, 0, 0, 24), Parent = container })
-	grid = ShopKit.Grid(container, Vector2.new(190, 160))
-	grid.Position = UDim2.fromOffset(10, 40)
-	grid.Size = UDim2.new(0.62, -10, 1, -50)
-	-- v141: the paint shop sits on a glossy clay card
-	local customCard = Cartoon.Card(container, CLAY, { Name = "CustomCard", Position = UDim2.new(0.62, 4, 0, 40), Size = UDim2.new(0.38, -16, 1, -50), SliceScale = 0.35 })
-	custom = Instance.new("Frame")
-	custom.BackgroundTransparency = 1
-	custom.Position = UDim2.fromOffset(14, 12)
-	custom.Size = UDim2.new(1, -28, 1, -24)
-	custom.Parent = customCard
+	list = PicKit.List(container, { Position = UDim2.fromOffset(8, 8), Size = UDim2.new(1, -316, 1, -14), Cell = Vector2.new(222, 160) })
+	panel = PicKit.Panel(container, { Position = UDim2.new(1, -298, 0, 12), Width = 288, Height = 496 })
+	paint = Instance.new("Frame")
+	paint.Name = "Paint"
+	paint.BackgroundTransparency = 1
+	paint.Position = UDim2.new(1, -298, 0, 378)
+	paint.Size = UDim2.fromOffset(288, 130)
+	paint.Visible = false
+	paint.Parent = container
 	render()
-	ClientData.Changed:Connect(function(key)
-		if key == "Vehicles" and require(UI.Tablet).Showing("Garage") then -- (v145: only while on screen)
+	local function refresh()
+		if require(UI.Tablet).Showing("Garage") then -- (v145: only while on screen)
 			render()
 		end
+	end
+	ClientData.Changed:Connect(function(key)
+		if key == "Vehicles" then
+			refresh()
+		end
 	end)
+	for _, a in { "Credits", "ExplorerLevel" } do
+		player:GetAttributeChangedSignal(a):Connect(refresh)
+	end
 end
 
 return {
@@ -182,8 +234,6 @@ return {
 	Order = 5,
 	Build = GarageApp.Build,
 	OnOpen = function()
-		if grid then
-			render()
-		end
+		render()
 	end,
 }

@@ -325,6 +325,19 @@ function Tablet._rebuildBar()
 end
 
 function Tablet.Init()
+	if game:GetService("RunService"):IsStudio() then
+		-- v161 playtests: open any screen from the command bar (PlayerGui.PH_OpenApp:Fire("Crafting"))
+		local hook = Instance.new("BindableEvent")
+		hook.Name = "PH_OpenApp"
+		hook.Parent = Players.LocalPlayer:WaitForChild("PlayerGui")
+		hook.Event:Connect(function(id)
+			if id then
+				Tablet.Open(id)
+			else
+				Tablet.Close()
+			end
+		end)
+	end
 	gui = Instance.new("ScreenGui")
 	gui.Name = "PH_Tablet"
 	gui.ResetOnSpawn = false
