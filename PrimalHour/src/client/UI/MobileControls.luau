@@ -8,7 +8,6 @@
 -- Each button calls the same ContextActionService action the keyboard key uses, so desktop and
 -- mobile always behave the same.
 
-local GuiService = game:GetService("GuiService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -394,25 +393,6 @@ local function press(b, input: InputObject)
 	if action and action.down then
 		action.down(input)
 	end
-end
-
--- which visible button (if any) is under a screen point; round buttons use their circle
-local function buttonAt(pos: Vector2)
-	for _, b in buttons do
-		local h = b.Holder
-		if h.Visible then
-			local p, s = h.AbsolutePosition, h.AbsoluteSize
-			local center = p + s / 2
-			if DEFS[b.Id].Kind == "Pill" then
-				if math.abs(pos.X - center.X) <= s.X / 2 + 4 and math.abs(pos.Y - center.Y) <= s.Y / 2 + 4 then
-					return b
-				end
-			elseif (pos - center).Magnitude <= s.X / 2 + 6 then -- a little forgiving at the edge
-				return b
-			end
-		end
-	end
-	return nil
 end
 
 local function release(b, input: InputObject?)
@@ -857,26 +837,26 @@ function MobileControls.Init()
 	gui.Enabled = false
 	gui.Parent = player:WaitForChild("PlayerGui")
 
+	-- a finger landing on a button presses it (several fingers / buttons at once is fine).
+	-- v160: Roblox itself says which button the finger is on (each button is a TextButton). v158 did
+	-- its own maths on the touch position plus the top-bar inset: right in Studio's device simulator,
+	-- but on a real phone the touch position already counts from the top, so every tap was tested one
+	-- top bar BELOW the finger (you had to tap above JUMP, taps pressed the button underneath).
+	local claimed = setmetatable({}, { __mode = "k" }) -- one finger presses one button
 	for id in DEFS do
-		makeButton(id)
-	end
-
-	-- a finger landing on a button presses it (several fingers / buttons at once is fine)
-	UserInputService.InputBegan:Connect(function(input)
-		local t = input.UserInputType
-		if not gui.Enabled or (t ~= Enum.UserInputType.Touch and t ~= Enum.UserInputType.MouseButton1) then
-			return
-		end
-		-- v158 fix: a touch's Position is measured below the top bar, but this gui ignores the top bar
-		-- (AbsolutePosition counts from the very top of the screen). Without adding the inset every tap
-		-- was tested ~36-58 px ABOVE the finger: the small ring buttons (dino abilities, reload, aim)
-		-- missed or pressed their neighbour.
-		local inset = GuiService:GetGuiInset()
-		local b = buttonAt(Vector2.new(input.Position.X, input.Position.Y) + inset)
-		if b then
+		local b = makeButton(id)
+		b.Holder.InputBegan:Connect(function(input)
+			local t = input.UserInputType
+			if not gui.Enabled or (t ~= Enum.UserInputType.Touch and t ~= Enum.UserInputType.MouseButton1) then
+				return
+			end
+			if claimed[input] then
+				return
+			end
+			claimed[input] = true
 			press(b, input)
-		end
-	end)
+		end)
+	end
 	-- finger lifted (anywhere, even after sliding off the button) = release; drag on FIRE / BITE = look
 	UserInputService.InputEnded:Connect(function(input)
 		for _, b in buttons do

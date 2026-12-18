@@ -2924,3 +2924,14 @@ no sync, no playtest, no place save. Test everything below as soon as Studio rec
 - Dev tool: game.ServerStorage.PH_Patch (applies git-diff hunks to a script's Source with a hash + compile check).
 - Tested in play: all 6 caves roll on start, every lift + dino spawn stands on a floor block, ore orders pay with
   the bonus, geodes crack, fish card + golden/trophy tags, dino card on a phone, TURN HUMAN works.
+### v159 PUBLISHED (2026-12-17)
+- Published from Studio (File > Publish). On a real phone the round buttons then pressed the wrong thing (see v160).
+### v160 — Phone buttons hit where you tap (place version 409)
+- **Bug (from v158):** MobileControls found the tapped button with its own maths: touch Position + GuiService:GetGuiInset().
+  That matched Studio's device simulator, but on a real phone the touch Position already counts from the top of the
+  screen, so every tap was tested one top bar (~58 px) BELOW the finger: you had to tap above JUMP, and taps pressed
+  the button underneath.
+- **Fix:** no more position maths. Each button (a TextButton) listens to its own InputBegan, so Roblox decides what the
+  finger is on, the same on every device. One finger presses one button (weak `claimed` table). buttonAt() and the
+  GuiService import are gone. Release (InputEnded) and FIRE/BITE drag-to-look are unchanged.
+- Note: Studio's user_mouse_input does not reach the device simulator, so taps can't be tested from the MCP; test on a phone.
