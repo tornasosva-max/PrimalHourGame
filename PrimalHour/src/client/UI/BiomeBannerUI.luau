@@ -28,7 +28,7 @@ local current: Frame? = nil
 
 local function show(id: string)
 	local def = Biomes[id]
-	if not def then
+	if not def or State.HideUI then
 		return
 	end
 	if current then

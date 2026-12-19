@@ -11,6 +11,7 @@ local State = {
 	Biome = "Fernwood", -- updated by WorldFXController from the character position
 	Cinematic = false, -- true during landmark fly-bys (hides reticle/HUD)
 	TabletOpen = false,
+	HideUI = false, -- v162: the HIDE UI button (UI/HideUI)
 	Downed = false,
 	Stamina = 1, -- 0..1, written every frame by MovementController (no Changed event)
 	-- Weapon HUD state, written by the weapon system (Phase 4)

@@ -570,10 +570,9 @@ end
 
 local cached: any = nil
 
-function Network.Get()
-	if cached then
-		return cached
-	end
+-- Searches the map for the best bridge spots. Only for when the map changes shape: the spots it found are
+-- pinned in WorldShape.BridgeEnds (v162), which also flattens the ground where they set down.
+function Network.FindBridges(): { Bridge }
 	local bridges: { Bridge } = {}
 	local taken: { Vector2 } = {}
 	for _, pr in PAIRS do
@@ -601,7 +600,30 @@ function Network.Get()
 	if rs then
 		table.insert(bridges, rs)
 	end
+	return bridges
+end
 
+-- The pinned bridges (v162: the bridges never move when the ground round them is tidied).
+local function pinnedBridges(): { Bridge }
+	local bridges: { Bridge } = {}
+	local function endAt(p: Vector2): End
+		local c = WS.CellAt(p.X, p.Y)
+		return { Pos = Vector3.new(p.X, c.H, p.Y), Biome = c.Biome }
+	end
+	for _, e in WS.BridgeEnds do
+		local a, b = endAt(e[1]), endAt(e[2])
+		table.insert(bridges, {
+			A = a,
+			B = b,
+			Style = if TIER[a.Biome] >= TIER[b.Biome] then a.Biome else b.Biome,
+			Kind = if e[3] then "Border" else "River",
+			Length = (e[2] - e[1]).Magnitude,
+		})
+	end
+	return bridges
+end
+
+local function findRoutes(bridges: { Bridge })
 	-- roads: camp -> every bridge end (Fernwood: and the outpost gate)
 	local report = {}
 	local gate = WorldConfig.Base.Gate
@@ -688,6 +710,15 @@ function Network.Get()
 	end
 
 	cached = { Bridges = bridges, Paths = paths, Roads = roads, Grid = hashLines(paths, 12), RoadGrid = hashLines(roads, 40), Report = report }
+end
+
+function Network.Get()
+	if not cached then
+		local bridges = pinnedBridges()
+		WS.WithoutLandings(function()
+			findRoutes(bridges)
+		end)
+	end
 	return cached
 end
 

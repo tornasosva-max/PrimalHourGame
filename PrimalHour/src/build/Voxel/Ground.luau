@@ -561,6 +561,28 @@ function Ground.RebuildAt(x: number, z: number): number
 	return n
 end
 
+-- v162: rebuild the chunks with these names ({ "3_4", ... }) and nothing else. Yields. Run
+-- Polish.FinishWorld() after the last change.
+function Ground.RebuildChunksAsync(names: { string }): number
+	local folder = workspace:FindFirstChild("Landscape")
+	assert(folder, "build the ground first")
+	Network.Get()
+	local total = 0
+	for _, name in names do
+		local ci, cj = string.match(name, "^(%d+)_(%d+)$")
+		local fresh = Instance.new("Folder")
+		fresh.Name = `Chunk_{name}`
+		total += buildChunk(tonumber(ci) :: number, tonumber(cj) :: number, fresh)
+		local old = folder:FindFirstChild(fresh.Name)
+		if old then
+			old:Destroy()
+		end
+		fresh.Parent = folder
+		task.wait()
+	end
+	return total
+end
+
 -- v130: rebuild only the chunks whose blocks would come out different (after a WorldShape / road
 -- change): every chunk is built off-screen and compared with the one in the place. Yields.
 -- `area` = optional {MinX, MaxX, MinZ, MaxZ} to only look at chunks touching it. Returns the names.

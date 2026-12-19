@@ -426,8 +426,9 @@ local function flattenPad(u: SkyCourse.Updraft, parent: Instance)
 		p.TopSurface = Enum.SurfaceType.Studs
 		p.BottomSurface = Enum.SurfaceType.Smooth
 		p.Color = th.Pad[k + 1]
-		p.Size = Vector3.new(half * 2, 2, half * 2)
-		p.CFrame = CFrame.new(base.X, base.Y - 1 - k * 2, base.Z)
+		-- (v162: a hair proud of the ground blocks on every side, they flickered when level with them)
+		p.Size = Vector3.new(half * 2 + 0.12, 2, half * 2 + 0.12)
+		p.CFrame = CFrame.new(base.X, base.Y - 0.94 - k * 2, base.Z)
 		p.CanTouch = false
 		p.Parent = parent
 	end

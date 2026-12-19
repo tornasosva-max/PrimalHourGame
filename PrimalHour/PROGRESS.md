@@ -2965,3 +2965,26 @@ no sync, no playtest, no place save. Test everything below as soon as Studio rec
   fix on a real phone.
 - The Studio MCP now refuses requests to 127.0.0.1 (execute_luau: "private/reserved IP addresses is not allowed"), so
   tools/sync.luau could not be run through the MCP this day. ServerStorage.PH_Patch is a leftover dev tool, not in the repo.
+### v162 — Bridges on solid ground, no flicker, HIDE UI button (place version 432, not published yet)
+- **Bridges:** some bridge ends led into a pond or hung in the air. `WorldShape.BRIDGE_ENDS` now pins all 12 bridges, and
+  `WorldShape.Landings` gives each end a flat dry apron (no pond, tar, ice, mound or tower inside) joined to the road.
+  - Roads are still planned without the landings (`WorldShape.WithoutLandings`), so no road cell moved.
+  - New `Ground.RebuildChunksAsync({ "3_4", ... })` rebuilds only some ground chunks. 26 chunks, the 12 bridges and their
+    gates were rebuilt, the swimmable water under the new land was removed and 45 props were moved to the new height.
+- **Flicker (z-fighting):** `Polish.FixZFighting` gives every overlapping face its own level (0.05 studs apart) instead of
+  pushing pair by pair, also looks at the flat ends of cylinders and at parts with decals, and has a report mode
+  (`FixZFighting(roots, nil, list)` only lists the pairs).
+  - Things built fresh on every server get the pass there too: caves, lifts and the Hall of Elders at the very end of
+    MiningService's start-up (nobody waits for it), and each ore vein when it grows back. FishingBuilder runs it itself.
+    Geyser pads no longer lie level with the ground.
+  - Live server scan: 4,201 pairs before, 7 after (small spots deep in the caves). Saved map: 0.
+- **HIDE UI** (`UI/HideUI`, `State.HideUI`): key U, a button in the top bar on PC, a HIDE / SHOW pill under the money strip on
+  phones. Stays: health, quick bar + BAG, backpack card, ammo, crosshair, boss bar, dino / vehicle panels, phone action
+  buttons, MENU, warnings, all menus. Hides: the rest (its TUCK list: compass, day dial, money, left buttons, tracker card +
+  arrow, class + level chips, squad cards, kill and pickup feeds, cave map, controls card, ADMIN tab), the biome banner and
+  Roblox's player list. Hidden panels wait in an invisible frame "HiddenUI" inside their own parent and keep updating.
+  Survives respawning, isn't saved between visits. New screen furniture that isn't vital: add it to TUCK.
+- Tested in play: walked all 12 bridges road to road at level 40 (no swimming); HIDE on PC (key, respawn, tablet open) and
+  on the iPhone 17 Pro simulator (pill). Studio's simulated clicks land 62 px left and 20 px up there: aim that much further.
+- Not tested: a real phone, tablets, HIDE inside caves / vehicles / Dino Mode. No controller button for HIDE yet.
+- `workspace.RestyleTest` (the old off-map test area) still has flicker; players never see it.

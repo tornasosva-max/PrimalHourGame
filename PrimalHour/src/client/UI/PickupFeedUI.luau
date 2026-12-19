@@ -311,7 +311,7 @@ function PickupFeedUI.Init()
 			local hud = Players.LocalPlayer.PlayerGui:FindFirstChild("PH_HUD")
 			local wallet = hud and hud:FindFirstChild("Root") and hud.Root:FindFirstChild("Wallet")
 			if wallet and wallet:IsA("GuiObject") and wallet.AbsoluteSize.Y > 0 then
-				list.Position = UDim2.new(1, -8, 0, math.floor(wallet.AbsolutePosition.Y + wallet.AbsoluteSize.Y + 6))
+				list.Position = UDim2.new(1, -8, 0, math.floor(wallet.AbsolutePosition.Y + wallet.AbsoluteSize.Y + 50)) -- (v162: the HIDE pill sits in between)
 			end
 		end)
 	end

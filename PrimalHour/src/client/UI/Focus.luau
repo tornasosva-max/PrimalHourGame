@@ -12,6 +12,8 @@ local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 local StarterGui = game:GetService("StarterGui")
 
+local State = require(script.Parent.Parent.Controllers.State)
+
 local Focus = {}
 
 local player = Players.LocalPlayer
@@ -173,7 +175,7 @@ local function refresh()
 			run(false, toShow)
 		end
 		pcall(function()
-			StarterGui:SetCoreGuiEnabled(Enum.CoreGuiType.PlayerList, true)
+			StarterGui:SetCoreGuiEnabled(Enum.CoreGuiType.PlayerList, not State.HideUI)
 		end)
 	end
 end

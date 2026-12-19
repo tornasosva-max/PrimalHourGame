@@ -33,6 +33,7 @@ local ON_FOOT = {
 	{ "P", "Photo a dino (gives DNA!)" },
 	{ "T / TAB", "Wrist tablet (map, items, pets, skills...)" },
 	{ "M", "Map" },
+	{ "U", "Hide / show the UI" },
 	{ "ALT", "Free / lock the mouse" },
 	{ "C", "Show / hide this card" },
 }
@@ -46,6 +47,7 @@ local ESSENTIAL = {
 	{ "E", "Interact · swap guns / utility" },
 	{ "F", "Ultimate" },
 	{ "T", "Tablet (map, items, pets...)" },
+	{ "U", "Hide / show the UI" },
 	{ "C", "Hide this card" },
 }
 

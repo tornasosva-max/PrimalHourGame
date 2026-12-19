@@ -549,6 +549,7 @@ function FishingBuilder.Build(world: Instance)
 			table.insert(made, spot.Id)
 		end
 	end
+	require(script.Parent.Polish).FixZFighting(folder) -- (v162)
 	return made
 end
 

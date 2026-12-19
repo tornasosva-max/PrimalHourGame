@@ -14,7 +14,7 @@ local Polish = {}
 
 local EPS = 0.05 -- studs a face is pushed off a shared plane
 local PLANE_Q = 0.02 -- plane distance bucket size
-local SAME = 0.015 -- two faces closer than this are in the same plane
+local SAME = 0.02 -- two faces closer than this are in the same plane (v162: was 0.015)
 local TILE = 32 -- in-plane spatial hash cell
 
 -- v145: the last step of EVERY builder that changes the world, not only WorldBuilder.BuildAsync.
@@ -56,7 +56,8 @@ local function eligible(p: Instance): boolean
 		return false
 	end
 	if p:IsA("Part") then
-		return p.Shape == Enum.PartType.Block
+		-- (v162: cylinders too, for their two flat ends)
+		return p.Shape == Enum.PartType.Block or p.Shape == Enum.PartType.Cylinder
 	end
 	return p:IsA("WedgePart") -- (MeshParts, unions, balls, cylinders: no flat rectangles to compare)
 end
@@ -110,6 +111,10 @@ local function faceRect(p: BasePart, i: number, sgn: number): (Vector3, Vector3,
 	local cf, s = p.CFrame, p.Size
 	local j, k = i % 3 + 1, (i + 1) % 3 + 1
 	local c = cf.Position + localAxis(cf, i) * (sgn * sizeOn(s, i) / 2)
+	if p:IsA("Part") and p.Shape == Enum.PartType.Cylinder then
+		local r = math.min(s.Y, s.Z) / 2 * 0.8 -- (a square a bit smaller than the round end)
+		return c, localAxis(cf, j), localAxis(cf, k), r, r
+	end
 	return c, localAxis(cf, j), localAxis(cf, k), sizeOn(s, j) / 2, sizeOn(s, k) / 2
 end
 
@@ -130,6 +135,9 @@ local function looksAlike(a: BasePart, b: BasePart, i: number, sgn: number, j: n
 	if a.Color ~= b.Color or a.Material ~= b.Material or a.Transparency ~= b.Transparency or a.Reflectance ~= b.Reflectance then
 		return false
 	end
+	if a:FindFirstChildWhichIsA("Decal") or b:FindFirstChildWhichIsA("Decal") then
+		return false -- (v162: the picture on one of them would flicker)
+	end
 	local function studded(p: BasePart, ax: number, sg: number): boolean
 		return ax == 2 and ((sg > 0 and p.TopSurface ~= Enum.SurfaceType.Smooth) or (sg < 0 and p.BottomSurface ~= Enum.SurfaceType.Smooth))
 	end
@@ -138,7 +146,8 @@ end
 
 -- `roots`: an Instance or a list of them. `fixed`: roots whose parts are only grown when the other face
 -- is fixed too (the ground). Yields. Returns how many faces were pushed and how many pairs were found.
-function Polish.FixZFighting(roots: any, fixed: { Instance }?): (number, number)
+-- `report` (v162): a list to fill with { partA, partB, normal } instead of moving anything (a check run).
+function Polish.FixZFighting(roots: any, fixed: { Instance }?, report: { any }?): (number, number)
 	if typeof(roots) == "Instance" then
 		roots = { roots }
 	end
@@ -187,6 +196,9 @@ function Polish.FixZFighting(roots: any, fixed: { Instance }?): (number, number)
 				local cf = p.CFrame
 				local wedge = p:IsA("WedgePart")
 				for i = 1, 3 do
+					if i ~= 1 and not wedge and (p :: Part).Shape == Enum.PartType.Cylinder then
+						continue
+					end
 					local L = localAxis(cf, i)
 					for _, sgn in { 1, -1 } do
 						if wedge and not ((i == 2 and sgn < 0) or (i == 3 and sgn > 0)) then
@@ -227,26 +239,23 @@ function Polish.FixZFighting(roots: any, fixed: { Instance }?): (number, number)
 					task.wait()
 				end
 			end
-			local level: { [number]: number } = {}
+			-- v162: first collect every pair, then give each face its own level (biggest first, see below).
+			-- Pushing pair by pair never settled for a ring of pieces that each overlap the next (fence rails).
+			local near: { [number]: { number } } = {}
 			local function resolve(a: number, b: number)
 				local pa, pb = parts[FP[a]], parts[FP[b]]
 				if looksAlike(pa, pb, FI[a], FS[a], FI[b], FS[b]) then
 					return
 				end
-				local la, lb = level[a] or 0, level[b] or 0
-				if math.abs((FD[a] + la * EPS) - (FD[b] + lb * EPS)) >= SAME then
-					return -- (one of them was already pushed off this plane)
-				end
 				found += 1
-				local fa, fb = isFixed[FP[a]] == true, isFixed[FP[b]] == true
-				local mover = if fa ~= fb then (if fa then b else a) elseif FA[a] <= FA[b] then a else b
-				local p = parts[FP[mover]]
-				local i, sgn = FI[mover], FS[mover]
-				local n = localAxis(p.CFrame, i) * sgn
-				p.Size += UNIT[i] * EPS
-				p.CFrame += n * (EPS / 2)
-				level[mover] = (level[mover] or 0) + 1
-				fixes += 1
+				if report then
+					table.insert(report, { pa, pb, localAxis(pa.CFrame, FI[a]) * FS[a] })
+					return
+				end
+				near[a] = near[a] or {}
+				near[b] = near[b] or {}
+				table.insert(near[a], b)
+				table.insert(near[b], a)
 			end
 			local function check(listA: { number }, listB: { number }, same: boolean)
 				-- hash listB's faces into in-plane tiles (huge faces go in a list of their own)
@@ -328,6 +337,44 @@ function Polish.FixZFighting(roots: any, fixed: { Instance }?): (number, number)
 						check(list, nextList, false)
 					end
 					tick(#list)
+				end
+			end
+			-- the ground keeps its place, then the biggest faces; every later face goes to the first level
+			-- none of its neighbours uses
+			local order: { number } = {}
+			for f in near do
+				table.insert(order, f)
+			end
+			table.sort(order, function(a, b)
+				local fa, fb = isFixed[FP[a]] == true, isFixed[FP[b]] == true
+				if fa ~= fb then
+					return fa
+				elseif FA[a] ~= FA[b] then
+					return FA[a] > FA[b]
+				end
+				return a < b
+			end)
+			local level: { [number]: number } = {}
+			for _, f in order do
+				local l, clear = -1, false
+				while not clear do
+					l += 1
+					clear = true
+					for _, g in near[f] do
+						if level[g] and math.abs((FD[f] + l * EPS) - (FD[g] + level[g] * EPS)) < SAME then
+							clear = false
+							break
+						end
+					end
+				end
+				level[f] = l
+				if l > 0 then
+					local p = parts[FP[f]]
+					local i = FI[f]
+					local n = localAxis(p.CFrame, i) * FS[f]
+					p.Size += UNIT[i] * (EPS * l)
+					p.CFrame += n * (EPS * l / 2)
+					fixes += 1
 				end
 			end
 			task.wait()

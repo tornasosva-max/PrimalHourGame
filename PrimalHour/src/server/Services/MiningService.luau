@@ -240,11 +240,11 @@ local function regrow(model: Model, wait: number)
 			return
 		end
 		local fresh = rerollVein(model)
-		if fresh then
-			setDepleted(fresh, false)
-		else
-			setDepleted(model, false)
-		end
+		setDepleted(fresh or model, false)
+		-- v162: its crystals weren't there (or were invisible) when the cave had its flicker pass
+		pcall(function()
+			require(ServerStorage.Build.Polish).FixZFighting(fresh or model)
+		end)
 	end)
 end
 
@@ -1715,6 +1715,29 @@ function MiningService.Init()
 		local ok, err = pcall(buildHall)
 		if not ok then
 			warn("[MiningService] hall", err)
+		end
+		-- v162: these are all built fresh on every server, so the flicker pass (no two faces in the same
+		-- plane) has to run here too. Last, so nobody waits for it: it only grows faces by 0.05 studs.
+		local build = game:GetService("ServerStorage"):FindFirstChild("Build")
+		local world = workspace:FindFirstChild("World")
+		if build and world then
+			local Polish = require(build.Polish)
+			local function polish(...: any)
+				local roots = {}
+				for _, path in { ... } do
+					local parent = world:FindFirstChild(path[1])
+					table.insert(roots, parent and parent:FindFirstChild(path[2]))
+				end
+				local fine, why = pcall(Polish.FixZFighting, roots)
+				if not fine then
+					warn("[MiningService] flicker pass", why)
+				end
+			end
+			polish({ "Outpost", "HallOfElders" })
+			for _, cave in Mining.Caves do
+				polish({ "Mines", cave.Id }, { "CaveRock", cave.Id })
+			end
+			print("[MiningService] flicker pass done")
 		end
 	end)
 	task.spawn(bloomLoop)

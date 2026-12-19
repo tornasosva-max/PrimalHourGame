@@ -25,6 +25,7 @@ local Kit = require(script.Parent.Kit)
 local FantasyObjects = require(script.Parent.Voxel.FantasyObjects)
 local Network = require(script.Parent.Voxel.Network)
 local VoxelKit = require(script.Parent.Voxel.VoxelKit)
+local Polish = require(script.Parent.Polish)
 
 local CaveBuilder = {}
 
@@ -735,7 +736,7 @@ local function oreNode(parent: Instance, oreId: string, ground: Vector3, normal:
 		vblock(m, gc * CFrame.new(0, -R, 0), Vector3.new(R * 2 + 1.2, 1.2, 2.2), rockCol, { Name = "Shell", Solid = true })
 		vblock(m, gc * CFrame.new(-R, 0, 0), Vector3.new(1.2, R * 2 - 1.2, 2.2), light2, { Name = "Shell", Solid = true })
 		vblock(m, gc * CFrame.new(R, 0, 0), Vector3.new(1.2, R * 2 - 1.2, 2.2), light2, { Name = "Shell", Solid = true })
-		local lining = vblock(m, gc * CFrame.new(0, 0, 0.9), Vector3.new(R * 2 - 1, R * 2 - 1, 0.4), ore.Color:Lerp(Color3.new(1, 1, 1), 0.15), { Name = "Lining", Mat = Enum.Material.Neon, Crystal = true })
+		local lining = vblock(m, gc * CFrame.new(0, 0, 0.8), Vector3.new(R * 2 - 1, R * 2 - 1, 0.4), ore.Color:Lerp(Color3.new(1, 1, 1), 0.15), { Name = "Lining", Mat = Enum.Material.Neon, Crystal = true })
 		for k = 1, 7 do
 			local at = (gc * CFrame.new(rng:NextNumber(-R + 1.2, R - 1.2), rng:NextNumber(-R + 1.2, R - 1.2), 0.5)).Position
 			gem(m, at, (F.LookVector + Vector3.new(rng:NextNumber(-0.3, 0.3), rng:NextNumber(-0.2, 0.4), rng:NextNumber(-0.3, 0.3))).Unit, rng:NextNumber(1.4, 2.4) * sc, rng:NextNumber(0.5, 0.75), ore.Color, if k % 3 == 1 then ore.Glow else nil, rng:NextNumber(0, 6), "OreCrystal")
@@ -1229,6 +1230,7 @@ function CaveBuilder.RebuildStands(): number
 			old:Destroy()
 		end
 		buildStand(ctxOf(cave), f)
+		Polish.FixZFighting(f)
 		n += 1
 	end
 	return n
@@ -2002,6 +2004,7 @@ function CaveBuilder.Generate(cave, seed: number?): { [string]: number }
 	local mz = if seed == cave.Seed then maze(K) else buildMaze(K, seed :: number)
 	local counts = {}
 	buildInside(K, mz, caveFolder, counts, seed :: number)
+	-- (the flicker pass runs after everything else is in: MiningService, or Polish.FinishWorld in Edit)
 	return counts
 end
 

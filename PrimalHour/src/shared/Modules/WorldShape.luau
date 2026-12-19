@@ -429,10 +429,64 @@ end
 
 -- Biome features on open ground (only where nothing else claimed the cell) --------------------------
 
+-- v162 bridge landings: where every bridge sets down (found once by Build.Voxel.Network.FindBridges and
+-- pinned here, so Network builds its bridges from this list). Round each end:
+--   * the APRON: solid flat ground at the biome's level, as wide as the gateway at the bridge and as wide
+--     as the deck for 40 studs inland, so no bridge end or gate tower stands over water
+--   * the QUIET zone round it: ponds, chocolate pits, frozen lakes, toy towers and mounds fade out, so a
+--     bridge never leads you straight into a pool
+-- { end A, end B, gateways? }
+local BRIDGE_ENDS = {
+	{ Vector2.new(-283.70, 388.94), Vector2.new(-368.71, 366.16), true },
+	{ Vector2.new(-317.89, 818.00), Vector2.new(-381.98, 781.00), true },
+	{ Vector2.new(295.09, 407.00), Vector2.new(364.37, 367.00), true },
+	{ Vector2.new(367.23, 830.94), Vector2.new(436.04, 782.76), true },
+	{ Vector2.new(-121.61, -124.57), Vector2.new(-159.92, -156.71), true },
+	{ Vector2.new(252.15, -36.50), Vector2.new(301.30, -70.91), true },
+	{ Vector2.new(-643.36, -115.36), Vector2.new(-572.64, -44.64), true },
+	{ Vector2.new(726.87, -46.87), Vector2.new(675.96, 4.04), true },
+	{ Vector2.new(-220.04, -674.00), Vector2.new(-304.91, -625.00), true },
+	{ Vector2.new(260.30, -719.00), Vector2.new(348.77, -657.06), true },
+	{ Vector2.new(-494.64, 328.00), Vector2.new(-536.64, 328.00), false },
+	{ Vector2.new(-759.36, -498.18), Vector2.new(-800.72, -505.47), false },
+}
+local LANDINGS: { { P: Vector2, In: Vector2, Wide: number } } = {}
+for _, b in BRIDGE_ENDS do
+	local dir = (b[2] - b[1]).Unit
+	table.insert(LANDINGS, { P = b[1], In = -dir, Wide = if b[3] then 31 else 15 })
+	table.insert(LANDINGS, { P = b[2], In = dir, Wide = if b[3] then 31 else 15 })
+end
+WorldShape.BridgeEnds = BRIDGE_ENDS
+WorldShape.Landings = LANDINGS
+
+-- Is (x, z) on a landing's apron, and how quiet is the ground there (0 = as it was, 1 = flat)?
+local landingsOff = false
+local function landingAt(x: number, z: number): (boolean, number)
+	if landingsOff then
+		return false, 0
+	end
+	local quiet = 0
+	for _, l in LANDINGS do
+		local dx, dz = x - l.P.X, z - l.P.Y
+		if dx * dx + dz * dz < 8100 then
+			local t = dx * l.In.X + dz * l.In.Y
+			local w = math.abs(dz * l.In.X - dx * l.In.Y)
+			if t >= -3 and ((t < 12 and w < l.Wide) or (t < 40 and w < 15)) then
+				return true, 1
+			end
+			local ot, ow = math.max(-12 - t, t - 60, 0), math.max(w - 24, 0)
+			quiet = math.max(quiet, 1 - smoothstep(0, 16, math.sqrt(ot * ot + ow * ow)))
+		end
+	end
+	return false, quiet
+end
+WorldShape.LandingAt = landingAt
+
 -- Low stepped mounds: 0..3 extra studs, decided on an 8-stud grid so steps read as blocks.
 local function mound(x: number, z: number, scale: number, seed: number, threshold: number, maxSteps: number): number
 	local mx, mz = (math.floor(x / 8) + 0.5) * 8, (math.floor(z / 8) + 0.5) * 8
-	local n = noise(mx, mz, scale, seed) + 0.35 * noise(mx, mz, scale * 0.4, seed + 5)
+	local _, quiet = landingAt(mx, mz)
+	local n = noise(mx, mz, scale, seed) + 0.35 * noise(mx, mz, scale * 0.4, seed + 5) - quiet * 2
 	if n <= threshold then
 		return 0
 	end
@@ -475,6 +529,12 @@ local function computeCell(x: number, z: number): Cell
 		return { H = if biome == "Outpost" or inOutpostPad(x, z) then LEVEL.Outpost else L, Kind = "pad", Biome = biome }
 	end
 
+	-- v162: a bridge sets down here: solid flat ground
+	local apron = landingAt(x, z)
+	if apron then
+		return { H = L, Kind = "ground", Biome = biome }
+	end
+
 	-- 3. water: border channels between biomes and the river
 	local edge = math.huge
 	if LAND[biome] then
@@ -495,6 +555,7 @@ local function computeCell(x: number, z: number): Cell
 
 	-- 4. biome features (decided on an 8-stud grid: chunky blocks, fewer parts)
 	local mx, mz = (math.floor(x / 8) + 0.5) * 8, (math.floor(z / 8) + 0.5) * 8
+	local _, quiet = landingAt(mx, mz)
 	if biome == "Cinder" then
 		-- v133: stepped volcanoes (rock terraces, a lava stream down one flank, a lava crater on top)
 		local vh, vk = volcanoAt(x, z)
@@ -524,7 +585,7 @@ local function computeCell(x: number, z: number): Cell
 		end
 		return { H = h, Kind = "ground", Biome = biome }
 	elseif biome == "TarPits" then -- Candy: melted chocolate pits (slow you, like the old tar)
-		if noise(mx, mz, 70, 4) > 0.36 then -- (v122: fewer, smaller pits: it is a meadow of frosting)
+		if noise(mx, mz, 70, 4) - quiet * 2 > 0.36 then -- (v122: fewer, smaller pits: it is a meadow of frosting)
 			return { H = L - 1, Kind = "tar", Biome = biome }
 		end
 		return { H = L + mound(x, z, 55, 72, 0.22, 3), Kind = "ground", Biome = biome }
@@ -532,7 +593,7 @@ local function computeCell(x: number, z: number): Cell
 		if edge > 44 then -- (set back from the water, so bridge ends and banks stay open)
 			-- big 16x16 toy blocks, stacked up to 4 high
 			local bx, bz = (math.floor(x / 16) + 0.5) * 16, (math.floor(z / 16) + 0.5) * 16
-			local n = fbm(bx, bz, 140, 5)
+			local n = fbm(bx, bz, 140, 5) - quiet * 3
 			if n > 0.06 then
 				local t = math.min(4, 1 + math.floor((n - 0.06) / 0.04))
 				return { H = L + t * TOY_TIER, Kind = "ground", Biome = biome, Tier = t }
@@ -540,12 +601,12 @@ local function computeCell(x: number, z: number): Cell
 		end
 		return { H = L + mound(x, z, 45, 73, 0.3, 1), Kind = "ground", Biome = biome }
 	elseif biome == "Mirelight" then -- Ice Age: frozen lakes (walkable ice) and snow drifts
-		if fbm(mx, mz, 90, 8) < -0.12 then
+		if fbm(mx, mz, 90, 8) + quiet * 3 < -0.12 then
 			return { H = L - 1, Kind = "ice", Biome = biome }
 		end
 		return { H = L + mound(x, z, 50, 74, 0.2, 3), Kind = "ground", Biome = biome }
 	elseif biome == "Riverbend" then -- reedy ponds in the delta
-		local n = noise(mx, mz, 60, 45)
+		local n = noise(mx, mz, 60, 45) - quiet * 2
 		if n > 0.42 then
 			return { H = BED + 2, Kind = "water", Biome = biome, Water = SEA, Edge = -1 }
 		elseif n > 0.36 then
@@ -583,6 +644,18 @@ function WorldShape.CellAt(x: number, z: number): Cell
 	cache[key] = c
 	cacheSize += 1
 	return c
+end
+
+-- Build-time helper (Network): run fn on the ground as it was before the landings were flattened, so the
+-- roads and trails keep the routes everything else on the map was placed around.
+function WorldShape.WithoutLandings(fn: () -> ())
+	local keep, keepSize = cache, cacheSize
+	cache, cacheSize, landingsOff = {}, 0, true
+	local ok, err = pcall(fn)
+	cache, cacheSize, landingsOff = keep, keepSize, false
+	if not ok then
+		error(err, 0)
+	end
 end
 
 -- Ground height at (x, z) in studs (top of the ground block; the bed under water).

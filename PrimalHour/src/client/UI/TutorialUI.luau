@@ -991,6 +991,7 @@ local function buildWaypoint()
 	beam.Enabled = false
 	-- arrow on the screen edge when the goal is behind you / off screen
 	edgeArrow = Instance.new("Frame")
+	edgeArrow.Name = "EdgeArrow"
 	edgeArrow.BackgroundTransparency = 1
 	edgeArrow.AnchorPoint = Vector2.new(0.5, 0.5)
 	edgeArrow.Size = UDim2.fromOffset(56, 56)

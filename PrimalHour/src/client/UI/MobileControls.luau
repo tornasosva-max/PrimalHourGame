@@ -50,6 +50,7 @@ local C = {
 	Map = Color3.fromRGB(120, 220, 200),
 	Photo = Color3.fromRGB(150, 220, 255),
 	Store = Color3.fromRGB(255, 192, 40),
+	Hide = Color3.fromRGB(150, 160, 185),
 }
 local INK = Color3.fromRGB(34, 22, 16) -- v141: every button gets the cartoon ink outline
 
@@ -79,6 +80,7 @@ local DEFS = {
 	Map = { Label = "MAP", Color = C.Map, Kind = "Pill" },
 	Photo = { Label = "PHOTO", Color = C.Photo, Kind = "Pill" },
 	Store = { Label = "STORE", Color = C.Store, Kind = "Pill" }, -- v141: the Robux store, first in the strip
+	Hide = { Label = "HIDE", Color = C.Hide, Kind = "Pill" }, -- v162: UI/HideUI, under the money strip
 }
 
 -- Layouts (v147) ----------------------------------------------------------------------------------------
@@ -159,6 +161,7 @@ local Movement = lazy("MovementController")
 local Camera = lazy("CameraController")
 local Tablet = lazy("Tablet")
 local HUDModule = lazy("HUD")
+local HideUI = lazy("HideUI")
 
 local jumpHeld = false
 local jumpPulse = false
@@ -246,6 +249,7 @@ local ACTIONS = {
 	Map = { down = function() Tablet().Toggle("Map") end },
 	Photo = { down = function(input) callAction("PH_Photo", Enum.UserInputState.Begin, input) end },
 	Store = { down = function() HUDModule().OpenStore() end },
+	Hide = { down = function() HideUI().Toggle() end },
 }
 
 -- Building -------------------------------------------------------------------------------------------------
@@ -632,6 +636,8 @@ local function refresh(b, ctx: string): boolean
 		if ctx == "Dino" or ctx == "Drive" then
 			return false
 		end
+	elseif id == "Hide" then
+		label = if State.HideUI then "SHOW" else "HIDE"
 	end
 	b.Label.Text = label
 	b.Sub.Text = sub
@@ -684,6 +690,7 @@ end
 local shown: { [string]: boolean } = {}
 local jumpCtx = "Off"
 local storeWiggle = 0
+local hidePillTop = nil :: number? -- v162: the HIDE pill's top edge (it stays put when it turns into SHOW)
 
 local function step()
 	local ctx = context()
@@ -772,7 +779,8 @@ local function step()
 		local w = math.floor(58 * math.min(s, 1.25))
 		for _, id in PILLS do
 			local b = buttons[id]
-			if refresh(b, ctx) then
+			-- (v162: HIDE UI leaves only MENU up here)
+			if not (State.HideUI and id ~= "Menu") and refresh(b, ctx) then
 				want[id] = true
 				local bw = if id == "Store" then math.floor(w * 1.3) else w
 				local bh = if id == "Store" then math.floor(h * 1.15) else h
@@ -786,6 +794,20 @@ local function step()
 				end
 			end
 		end
+		-- v162: HIDE sits on the right edge, under the money strip (PickupFeedUI leaves room for it)
+		local b = buttons.Hide
+		refresh(b, ctx)
+		want.Hide = true
+		if not State.HideUI or not hidePillTop then
+			local hud = player.PlayerGui:FindFirstChild("PH_HUD")
+			local wallet = hud and hud:FindFirstChild("Root") and hud.Root:FindFirstChild("Wallet")
+			hidePillTop = 84
+			if wallet and wallet:IsA("GuiObject") and wallet.AbsoluteSize.Y > 0 then
+				hidePillTop = math.floor(wallet.AbsolutePosition.Y + wallet.AbsoluteSize.Y - gui.AbsolutePosition.Y + 8)
+			end
+		end
+		b.Holder.Size = UDim2.fromOffset(w, h)
+		b.Holder.Position = UDim2.fromOffset(size.X - 8 - w / 2, (hidePillTop :: number) + h / 2)
 	end
 	for id, b in buttons do
 		local on = want[id] == true

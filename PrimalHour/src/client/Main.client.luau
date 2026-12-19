@@ -76,6 +76,7 @@ local ORDER = {
 	UI.Lang,
 	UI.ControlsUI,
 	UI.MobileControls,
+	UI.HideUI,
 	UI.DebugPanel,
 	UI.AdminPanel,
 }

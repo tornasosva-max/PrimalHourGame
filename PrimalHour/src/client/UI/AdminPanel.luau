@@ -606,6 +606,7 @@ function AdminPanel.Init()
 
 	-- edge tab to open it without the keyboard
 	local edge = Instance.new("TextButton")
+	edge.Name = "AdminTab"
 	edge.Text = "ADMIN"
 	edge.FontFace = Theme.Mono
 	edge.TextSize = 11
