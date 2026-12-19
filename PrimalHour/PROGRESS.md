@@ -2958,3 +2958,10 @@ no sync, no playtest, no place save. Test everything below as soon as Studio rec
 - Tested in play: every screen on PC and on the iPhone 17 Pro simulator (Garage on PC only); buy a weapon, pickaxe, ride
   and rebirth item, craft at the station, crack a geode, hand in an order, FIND arrows. NOT tested: making a fishing rod,
   mining guns, kits and stand upgrades with the new buttons. No prices or drop rates changed.
+### v161 PUBLISHED (2026-12-19)
+- Published from Studio (File > Publish) about 11:15 AM Pacific. Live = place version 422 (saved 2026-12-19 10:48 AM
+  Pacific), confirmed with "published": true. All 332 scripts in the place were checked against the repo first: same code.
+- Still not tested: making a fishing rod, mining guns, kits and stand upgrades with the new buttons; v160's phone button
+  fix on a real phone.
+- The Studio MCP now refuses requests to 127.0.0.1 (execute_luau: "private/reserved IP addresses is not allowed"), so
+  tools/sync.luau could not be run through the MCP this day. ServerStorage.PH_Patch is a leftover dev tool, not in the repo.
