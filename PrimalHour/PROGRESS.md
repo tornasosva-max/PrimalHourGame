@@ -2965,7 +2965,7 @@ no sync, no playtest, no place save. Test everything below as soon as Studio rec
   fix on a real phone.
 - The Studio MCP now refuses requests to 127.0.0.1 (execute_luau: "private/reserved IP addresses is not allowed"), so
   tools/sync.luau could not be run through the MCP this day. ServerStorage.PH_Patch is a leftover dev tool, not in the repo.
-### v162 — Bridges on solid ground, no flicker, HIDE UI button (place version 432, not published yet)
+### v162 — Bridges on solid ground, no flicker, HIDE UI button (place version 432, published with v163 as version 436)
 - **Bridges:** some bridge ends led into a pond or hung in the air. `WorldShape.BRIDGE_ENDS` now pins all 12 bridges, and
   `WorldShape.Landings` gives each end a flat dry apron (no pond, tar, ice, mound or tower inside) joined to the road.
   - Roads are still planned without the landings (`WorldShape.WithoutLandings`), so no road cell moved.
@@ -2989,7 +2989,7 @@ no sync, no playtest, no place save. Test everything below as soon as Studio rec
 - Not tested: a real phone, tablets, HIDE inside caves / vehicles / Dino Mode. No controller button for HIDE yet.
 - `workspace.RestyleTest` (the old off-map test area) still has flicker; players never see it.
 
-## v163 — UI sizes on PC, one font, text that fits its box, sounds for everything (place version 436, not published yet)
+## v163 — UI sizes on PC, one font, text that fits its box, sounds for everything (place version 436, published 2026-12-21 together with v162)
 - **Size (PC only, phones unchanged):** new `Device.HudScale()` (on-screen HUD: clamp(min(w/1800, h/1040), 0.6, 0.9) → 74 % on a
   1366 x 768 laptop, 90 % at 1080p; it used to be 96–110 %) and `Device.MenuScale()` (windows: clamp(min(w/1500, h/880), 0.6, 1)).
   Both are 1 on phones. Used by HUD, FishingUI, the tutorial tracker + big panel, the day dial (it had no scale on PC),
