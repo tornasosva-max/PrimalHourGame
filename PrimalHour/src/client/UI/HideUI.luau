@@ -142,18 +142,26 @@ function HideUI.Init()
 	Actions.Bind("PH_HideUI", function(_, inputState)
 		if inputState == Enum.UserInputState.Begin and player:GetAttribute("PH_Loaded") and not State.Cinematic then
 			HideUI.Toggle()
+			require(Controllers.SfxController).Fx("Toast", nil, 1, if State.HideUI then 0.9 else 1.1) -- (v163: a click, like the button)
 		end
 		return Enum.ContextActionResult.Pass
 	end, false, Enum.KeyCode.U)
 
+	-- v163: Roblox's player list also steps aside while a menu is open (on PC it covered the
+	-- tablet's red X in the top-right corner)
+	local menuWasOpen = false
 	task.spawn(function()
 		while gui.Parent do
+			local menuOpen = State.TabletOpen == true or State.MouseFreeExcept(KEEP)
+			if menuOpen ~= menuWasOpen then
+				menuWasOpen = menuOpen
+				setPlayerList(not menuOpen and not State.HideUI and not require(UI.Focus).IsActive())
+			end
 			-- (phones have the pill in MobileControls)
 			gui.Enabled = player:GetAttribute("PH_Loaded") == true
 				and not Device.IsMobile()
 				and not State.Cinematic
-				and not State.TabletOpen
-				and not State.MouseFreeExcept(KEEP)
+				and not menuOpen
 			if State.HideUI then
 				tuckAll() -- a panel that was only built just now
 			end

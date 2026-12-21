@@ -108,7 +108,7 @@ function DigUI.Run(gui: ScreenGui, token: string, zoneSize: number, hitsNeeded: 
 	local scale = Instance.new("UIScale")
 	scale.Parent = panel
 	local vp = workspace.CurrentCamera.ViewportSize
-	scale.Scale = math.clamp(math.min(vp.X / 720, vp.Y / 640), 0.55, 1.1)
+	scale.Scale = math.clamp(math.min(vp.X / 720, vp.Y / 640, require(Controllers.Device).MenuScale()), 0.55, 1.1)
 	panel.Position = UDim2.fromScale(0.5, 0.75)
 	TweenService:Create(panel, TweenInfo.new(0.25, Enum.EasingStyle.Back), { Position = UDim2.fromScale(0.5, 0.66) }):Play()
 

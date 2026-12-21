@@ -252,6 +252,19 @@ function PhaseUI.Init()
 			fit()
 			workspace.CurrentCamera:GetPropertyChangedSignal("ViewportSize"):Connect(fit)
 		end
+	else
+		-- v163 PC: the same size as the rest of the HUD
+		local dial = gui:FindFirstChild("PhaseDial")
+		if dial then
+			local Device = require(script.Parent.Parent.Controllers.Device)
+			local dialScale = Instance.new("UIScale")
+			dialScale.Parent = dial
+			local function fit()
+				dialScale.Scale = Device.HudScale()
+			end
+			fit()
+			workspace.CurrentCamera:GetPropertyChangedSignal("ViewportSize"):Connect(fit)
+		end
 	end
 	local accumulator = 1
 	RunService.Heartbeat:Connect(function(dt)

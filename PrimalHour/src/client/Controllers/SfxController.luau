@@ -32,6 +32,12 @@ end
 
 local playToken: { [Sound]: number } = setmetatable({}, { __mode = "k" }) :: any
 
+-- v163: when the last sound that wasn't a footstep or a far-off call started (os.clock). Lets the
+-- "every effect has a sound" fallback (GameSfxController) and pop-up messages see whether something
+-- already made a noise, so nothing plays twice.
+SfxController.LastPlay = 0
+local ambient = false -- true while footsteps / distant calls play
+
 local function cutOff(sound: Sound, seconds: number)
 	local token = (playToken[sound] or 0) + 1
 	playToken[sound] = token
@@ -55,6 +61,9 @@ function SfxController.Play2D(id: string?, volume: number?, pitch: number?)
 	if not id or id == "" then
 		return
 	end
+	if not ambient then
+		SfxController.LastPlay = os.clock()
+	end
 	local sound = Instance.new("Sound")
 	sound.SoundId = asset(id)
 	sound.Volume = volume or 0.6
@@ -72,6 +81,9 @@ end
 function SfxController.PlayAt(id: string?, at: Vector3 | BasePart, volume: number?, pitch: number?, maxDistance: number?, maxSeconds: number?)
 	if not id or id == "" then
 		return
+	end
+	if not ambient then
+		SfxController.LastPlay = os.clock()
 	end
 	local parent: Instance
 	local holder: Attachment? = nil
@@ -379,7 +391,9 @@ local function stepCharacters(t: number, camPos: Vector3)
 				local wet = isWet(root, hum)
 				local mat = floorMaterial(root, hum)
 				local id = if wet then Sfx.WetStep else surfaceStep(mat)
+				ambient = true
 				SfxController.PlayAt(id, root, if own then 0.35 else 0.5, rng:NextNumber(0.92, 1.08), 70)
+				ambient = false
 				SfxController.OnStep(root, mat, wet, 2, speed)
 				-- walk ~0.42 s between steps, sprint ~0.3 s
 				w.Next = t + math.clamp(7 / speed, 0.26, 0.5)
@@ -459,7 +473,9 @@ local function stepDinos(t: number, camPos: Vector3)
 		-- (not while it's underground / camouflaged: a burrowing croc or prowling smilodon is silent)
 		if speed > 3 and t >= w.Next and (model:GetAttribute("VanishUntil") or 0) < workspace:GetServerTimeNow() then
 			SfxController.OnStep(root, Enum.Material.Air, false, size, speed) -- (v117 GroundFx works out the ground itself)
-			dinoStep(model, root, size, speed, t)
+			ambient = true
+			pcall(dinoStep, model, root, size, speed, t)
+			ambient = false
 			w.Next = t + math.clamp(0.2 + size * 0.03, 0.28, 1.1) * math.clamp(14 / speed, 0.6, 1.4)
 		end
 	end
@@ -501,7 +517,9 @@ function SfxController.Init()
 				local now = os.clock()
 				if now - lastHover > 0.08 and UserInputService.MouseEnabled then
 					lastHover = now
+					ambient = true
 					SfxController.Play2D(Sfx.UiClick, 0.12, 1.6)
+					ambient = false
 				end
 			end)
 		end
@@ -567,7 +585,9 @@ function SfxController.Init()
 				local pick = list[rng:NextInteger(1, #list)]
 				local a = rng:NextNumber(0, math.pi * 2)
 				local at = cam.CFrame.Position + Vector3.new(math.cos(a), 0.15, math.sin(a)) * rng:NextNumber(170, 260)
+				ambient = true
 				SfxController.PlayAt(Sfx[pick[1]], at, rng:NextNumber(0.5, 0.8), pick[2] * rng:NextNumber(0.92, 1.05), 420, 4)
+				ambient = false
 			end
 		end
 	end)

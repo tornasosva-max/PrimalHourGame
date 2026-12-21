@@ -1631,7 +1631,8 @@ function HUD.Init()
 		local mobile = Device.IsMobile()
 		HUD.Mobile = mobile
 		-- shrink on small screens, grow a little on big monitors so nothing reads tiny
-		scale.Scale = if mobile then math.clamp(vp.Y / 610, 0.54, 1) else math.clamp(math.min(vp.X / 1280, vp.Y / 800), 0.65, 1.1)
+		-- (v163 PC: Device.HudScale, a size smaller than before; it used to grow up to 110 %)
+		scale.Scale = if mobile then math.clamp(vp.Y / 610, 0.54, 1) else Device.HudScale()
 		-- UIScale also scales the root itself, so size it 1/scale to keep it exactly screen-sized
 		-- (otherwise bottom/right-anchored panels drift inwards or off-screen)
 		root.Size = UDim2.fromScale(1 / scale.Scale, 1 / scale.Scale)

@@ -363,7 +363,7 @@ local function buildGeyser(parent: Instance, u: SkyCourse.Updraft)
 	sub.BackgroundTransparency = 1
 	sub.Position = UDim2.fromScale(0, 0.6)
 	sub.Size = UDim2.new(1, 0, 0.4, 0)
-	sub.Font = Enum.Font.GothamBold
+	sub.Font = Enum.Font.FredokaOne
 	sub.TextScaled = true
 	sub.TextColor3 = Color3.new(1, 1, 1)
 	sub.TextStrokeTransparency = 0.3

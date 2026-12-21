@@ -354,6 +354,14 @@ local Audio = {
 		Splat = { Id = "123010080760049", Pitch = 1.2, Volume = 0.7, MaxSeconds = 0.8 }, -- jelly / honey splat
 		Avalanche = { Id = "9125366799", Pitch = 1.2, Volume = 0.6, MaxSeconds = 2 }, -- blizzard roar
 		WindUpKey = { Id = "9120220652", Pitch = 1, Volume = 0.8, MaxSeconds = 1 }, -- toy key ratchet
+
+		-- v163: things that had no sound at all (ids already used above, re-pitched)
+		ScanPulse = { Id = "9119100184", Pitch = 1.5, Volume = 0.6, MaxSeconds = 1.2 }, -- motion scanner ping
+		DinoCall = { Id = "9114300941", Pitch = 0.8, Volume = 0.9, MaxSeconds = 2.5 }, -- the dino call horn
+		Goggles = { Id = "9118941667", Pitch = 2, Volume = 0.4, MaxSeconds = 0.45 }, -- night vision on / off whirr
+		Spray = { Id = "9116496074", Pitch = 1.7, Volume = 0.5, MaxSeconds = 0.8 }, -- scent mask spray
+		Toast = { Id = "15675059323", Pitch = 1.35, Volume = 0.3 }, -- a message pops up
+		TabletClose = { Id = "107252455676581", Pitch = 0.75, Volume = 0.25, MaxSeconds = 0.8 },
 	},
 
 	-- v132: every creature has its own voice (spotting you, its powers, hurt yelps, death cries) instead of

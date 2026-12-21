@@ -135,7 +135,7 @@ local function buildCrate(): (Model, BasePart, Model)
 		local sub = label:Clone()
 		sub.Size = UDim2.fromScale(1, 0.2)
 		sub.Position = UDim2.fromScale(0, 0.72)
-		sub.Font = Enum.Font.GothamBold
+		sub.Font = Enum.Font.FredokaOne
 		sub.TextColor3 = ORANGE
 		sub.Text = "CHRONOS FIELD DROP"
 		sub.Parent = gui

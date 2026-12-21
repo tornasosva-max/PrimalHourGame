@@ -38,6 +38,7 @@ local barFill: Frame
 local barText: TextLabel
 local fossilText: TextLabel
 local pillBase = 1
+local pillShort = false -- phones: the short "FULL! GO SELL"
 local function refreshPill()
 	local c = cargo()
 	local capA = player:GetAttribute("PackAmber") or 40
@@ -52,7 +53,7 @@ local function refreshPill()
 	if c.Value > 0 then
 		extra ..= `  ·  ~{c.Value} CR`
 	end
-	fossilText.Text = if full then (if pillBase < 1 then "FULL! GO SELL" else "BAG FULL! SELL AT A TRADER") else extra
+	fossilText.Text = if full then (if pillShort then "FULL! GO SELL" else "BAG FULL! SELL AT A TRADER") else extra
 	fossilText.TextColor3 = if full then Color3.fromRGB(255, 150, 140) else Color3.new(1, 1, 1)
 	-- little bump around the pill's own size (v112: it used to snap phones back to full size)
 	local scale = pill:FindFirstChildOfClass("UIScale") :: UIScale
@@ -298,7 +299,18 @@ function CargoUI.Init()
 	end
 	local pillScale = Instance.new("UIScale")
 	pillScale.Parent = pill
-	local mobilePill = require(script.Parent.Parent.Controllers.Device).IsMobile()
+	local Device = require(script.Parent.Parent.Controllers.Device)
+	local mobilePill = Device.IsMobile()
+	pillShort = mobilePill
+	if not mobilePill then
+		-- v163 PC: the same size as the rest of the HUD
+		local function fit()
+			pillBase = Device.HudScale()
+			pillScale.Scale = pillBase
+		end
+		fit()
+		workspace.CurrentCamera:GetPropertyChangedSignal("ViewportSize"):Connect(fit)
+	end
 	if mobilePill then
 		-- phones: left side, right under the stats panel (clear of the action buttons on the right).
 		-- v112: about half size (it took a third of a small phone's width); the rows get bigger

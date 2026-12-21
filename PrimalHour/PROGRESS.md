@@ -2988,3 +2988,29 @@ no sync, no playtest, no place save. Test everything below as soon as Studio rec
   on the iPhone 17 Pro simulator (pill). Studio's simulated clicks land 62 px left and 20 px up there: aim that much further.
 - Not tested: a real phone, tablets, HIDE inside caves / vehicles / Dino Mode. No controller button for HIDE yet.
 - `workspace.RestyleTest` (the old off-map test area) still has flicker; players never see it.
+
+## v163 — UI sizes on PC, one font, text that fits its box, sounds for everything (place version 436, not published yet)
+- **Size (PC only, phones unchanged):** new `Device.HudScale()` (on-screen HUD: clamp(min(w/1800, h/1040), 0.6, 0.9) → 74 % on a
+  1366 x 768 laptop, 90 % at 1080p; it used to be 96–110 %) and `Device.MenuScale()` (windows: clamp(min(w/1500, h/880), 0.6, 1)).
+  Both are 1 on phones. Used by HUD, FishingUI, the tutorial tracker + big panel, the day dial (it had no scale on PC),
+  the cargo pill, controls card, pickup feed, `Cartoon.FitToScreen` (every shop window), Backpack, Fishing Hut, Pickaxe Stand,
+  DigUI, MiningUI and the PicKit "Yay" card. New screens: size them with these two.
+- **Tablet on PC** now takes about 76 % x 80 % of the screen (cap 120 %) instead of filling it (up to 155 %), and Roblox's
+  player list hides while the tablet or any menu is open (it covered the tablet's red X). HideUI's loop does it.
+- **Tutorial arrow** on PC goes round an oval in the middle of the screen, not along the edges (it sat on the class chip).
+- **Font:** the theme's Display font (and the loading screen's) was Gotham Heavy, a square font next to the round cartoon ones.
+  It's Fredoka One now; also the damage-number font (CombatFx) and the SkyCourse / Supply Drop sign subtitles. Titles stay
+  Luckiest Guy. The intro (Kit / Lab / Overlay) keeps its own fonts on purpose.
+- **Text fits its box (TextFit):** text is never taller than 84 % of its box. Labels TextFit makes scaled also follow the
+  UIScale above them; labels their builder already made TextScaled (most of the HUD and the Cartoon kit) keep their own
+  maximum but get the same 84 % cap (`trim`, which also tracks later changes to their constraint).
+- **Sounds for everything:** new Fx `ScanPulse`, `DinoCall`, `Goggles`, `Spray`, `Toast`, `TabletClose`.
+  - Motion Scanner, Dino Call, night-vision on/off, Scent Mask spray, tablet close, the U key, and every toast message
+    (Toast, or Warning for warnings) now make a sound.
+  - `GameSfxController.FALLBACK`: ItemFx kinds with no sound of their own (Frozen, Encased, SpearStuck, Echo, SlowBubble,
+    SugarRush, Haste, RevealRangers, Capture, BiomeUnlocked, DnaGained, DinoUnlocked, DinoTransformed, PetGrew, Stun, Blind,
+    Patch, VentHiss, Eruption, Grapple) play one 0.15 s later, only if nothing else played in between.
+    `SfxController.LastPlay` (os.clock of the last sound that wasn't a footstep, hover tick or far-off call) tells them.
+- Tested in play on simulated 1366 x 768, 1080p and iPhone 17 Pro: no errors, no Gotham left, the tablet's X is clear, and the
+  new sounds play (checked by the sounds created). Not tested by ear, nor the fallback sounds from real server events.
+  Studio's 3D view captured black during these tests (the Studio window was minimized), so only the UI was looked at.

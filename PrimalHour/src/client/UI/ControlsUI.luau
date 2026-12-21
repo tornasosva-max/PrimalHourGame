@@ -120,7 +120,7 @@ local function fit()
 	local height = if gui and gui.AbsoluteSize.Y > 0 then gui.AbsoluteSize.Y else vp.Y
 	local room = height - 172 - top -- weapon card + ultimate meter below, backpack card above
 	local scale = room / math.max(card.Size.Y.Offset, 1)
-	cardScale.Scale = math.clamp(scale, 0.45, 1)
+	cardScale.Scale = math.clamp(math.min(scale, require(Controllers.Device).HudScale()), 0.45, 1) -- (v163: HUD size)
 	tooSmall = scale < 0.45
 	if tooSmall and card.Visible then
 		card.Visible = false

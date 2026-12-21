@@ -45,7 +45,7 @@ local CLAY = Color3.fromRGB(86, 67, 57)
 local GREEN = Color3.fromRGB(70, 200, 85)
 -- v141 fonts (same as the game's theme): Luckiest Guy titles, Gotham Heavy labels, Fredoka body
 local TITLE = Font.new("rbxasset://fonts/families/LuckiestGuy.json")
-local DISPLAY = Font.new("rbxasset://fonts/families/GothamSSm.json", Enum.FontWeight.Heavy)
+local DISPLAY = Font.new("rbxasset://fonts/families/FredokaOne.json") -- (v163: the game's font, was Gotham)
 local BODY = Font.new("rbxasset://fonts/families/FredokaOne.json")
 
 local TIPS = {

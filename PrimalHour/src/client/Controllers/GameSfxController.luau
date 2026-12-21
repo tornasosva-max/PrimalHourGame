@@ -327,7 +327,53 @@ end
 
 -- ItemFx (server-wide effects) ---------------------------------------------------------------------
 
+-- v163: every effect makes a sound. These had none of their own (gadgets, a few weapon tricks, dino
+-- mode and pop-up cards). { Fx name, volume, pitch, range }. Played a moment after the effect, and
+-- only if nothing else made a sound for it, so an effect that already has one is never doubled.
+-- Effects sent at (0, 0, 0) are only for you and play flat (2D).
+local FALLBACK: { [string]: { any } } = {
+	Frozen = { "Freeze", 1, 1, 140 },
+	Encased = { "AmberShatter", 0.7, 1.25, 140 },
+	SpearStuck = { "ArrowHit", 0.9, 0.8, 100 },
+	Echo = { "MeleeWhoosh", 0.7, 1.4, 100 },
+	SlowBubble = { "BeamHum", 0.5, 0.8, 100 },
+	SugarRush = { "Fizz", 1, 1, 60 },
+	Haste = { "DashWhoosh", 0.8, 1.1, 60 },
+	RevealRangers = { "TrackLock", 0.9, 0.8, 100 },
+	Capture = { "Reward", 0.8, 0.9, 120 },
+	BiomeUnlocked = { "Reward", 1, 1, 100 },
+	DnaGained = { "Sparkle", 0.7, 1.2, 100 },
+	DinoUnlocked = { "RareDrop", 0.9, 1, 100 },
+	DinoTransformed = { "UltCast", 0.9, 0.9, 100 },
+	PetGrew = { "LevelUp", 0.8, 1.1, 100 },
+	Stun = { "Bonk", 0.6, 1.1, 80 },
+	Blind = { "Hiss", 0.6, 1.3, 80 },
+	Patch = { "Sizzle", 0.6, 1, 90 },
+	VentHiss = { "Hiss", 0.7, 0.9, 120 },
+	Eruption = { "Explosion", 0.9, 0.7, 260 },
+	Grapple = { "GrappleFire", 0.8, 1, 120 },
+}
+
+local function fallbackSound(kind: string, position: any)
+	local f = FALLBACK[kind]
+	if not f then
+		return
+	end
+	local t0 = os.clock()
+	task.delay(0.15, function()
+		if SfxController.LastPlay >= t0 - 0.05 then
+			return -- something already played for it
+		end
+		local flat = typeof(position) ~= "Vector3" or position.Magnitude < 1
+		if not flat and not near(position, f[4]) then
+			return
+		end
+		Fx(f[1], if flat then nil else position, f[2], f[3], f[4])
+	end)
+end
+
 local function onItemFx(kind: string, position: any, data: any)
+	fallbackSound(kind, position)
 	if typeof(position) ~= "Vector3" then
 		return
 	end
@@ -370,6 +416,10 @@ local function onItemFx(kind: string, position: any, data: any)
 				Fx("SnareSet", position, 1, 1, 60)
 			end
 		end
+	elseif kind == "ScanPulse" then
+		Fx("ScanPulse", position, 1, 1, 160) -- v163: the Motion Scanner
+	elseif kind == "Call" then
+		Fx("DinoCall", position, 1, 1, 300) -- v163: the Dino Call
 	elseif kind == "Zap" then
 		Fx("ElectricZap", position, 1, 0.9 + math.random() * 0.2, 90)
 	elseif kind == "Healed" then
@@ -447,6 +497,8 @@ local function watchLocalPlayer()
 	State.Changed:Connect(function(key, value)
 		if key == "TabletOpen" and value == true then
 			Fx("TabletOpen")
+		elseif key == "TabletOpen" and value == false then
+			Fx("TabletClose")
 		elseif key == "ActiveSlot" then
 			Fx("Equip")
 		end
@@ -478,6 +530,13 @@ local function watchLocalPlayer()
 end
 
 local function watchCharacter(character: Model)
+	-- v163: the Scent Mask spray
+	character:GetAttributeChangedSignal("ScentMaskUntil"):Connect(function()
+		local root = character:FindFirstChild("HumanoidRootPart") :: BasePart?
+		if root and near(root.Position, 60) then
+			Fx("Spray", root, 1, 1, 60)
+		end
+	end)
 	local wasDowned = character:GetAttribute("Downed") == true
 	character:GetAttributeChangedSignal("Downed"):Connect(function()
 		local downed = character:GetAttribute("Downed") == true

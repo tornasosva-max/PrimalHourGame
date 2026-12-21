@@ -94,6 +94,16 @@ end
 function NotifyUI.Toast(text: string, kind: string?)
 	local Cartoon = require(script.Parent.Cartoon)
 	local look = KIND_LOOK[kind or "Info"] or KIND_LOOK.Info
+	-- v163: every message pops with a sound (unless whatever caused it just made one)
+	local t0 = os.clock()
+	task.delay(0.08, function()
+		pcall(function()
+			local Sfx = require(script.Parent.Parent.Controllers.SfxController)
+			if Sfx.LastPlay < t0 - 0.1 then
+				Sfx.Fx(if kind == "Warning" or kind == "Danger" then "Warning" else "Toast")
+			end
+		end)
+	end)
 	if MOBILE then
 		-- v150 phones: first sentence only ("BACKPACK FULL! (Field Satchel)" - the how-to part made
 		-- a strip across the whole screen)

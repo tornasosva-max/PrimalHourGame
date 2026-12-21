@@ -997,7 +997,8 @@ function Cartoon.FitToScreen(gui: GuiObject, w: number, h: number, margin: numbe
 		local cam = workspace.CurrentCamera
 		local vp = if cam then cam.ViewportSize else Vector2.new(1280, 720)
 		local m = margin or 24
-		local s = math.min(1, (vp.X - m) / w, (vp.Y - m - 36) / h)
+		-- (v163: on computers never bigger than Device.MenuScale, so windows are a moderate size)
+		local s = math.min(require(script.Parent.Parent.Controllers.Device).MenuScale(), (vp.X - m) / w, (vp.Y - m - 36) / h)
 		scale:SetAttribute("Fit", s)
 		scale.Scale = s
 	end

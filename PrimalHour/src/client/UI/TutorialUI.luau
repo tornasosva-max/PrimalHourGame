@@ -750,7 +750,7 @@ local function buildTracker()
 		else
 			tracker.AnchorPoint = Vector2.new(0, 0)
 			tracker.Position = UDim2.fromOffset(18, 70)
-			scale.Scale = math.clamp(math.min(vp.X / 1280, vp.Y / 760), 0.7, 1.25)
+			scale.Scale = require(Controllers.Device).HudScale() -- (v163: was up to 125 %)
 		end
 	end
 	rescale()
@@ -1102,7 +1102,7 @@ local function card(title: string, subtitle: string, tiles: { { string } }, butt
 	local scale = Instance.new("UIScale")
 	scale.Parent = panel
 	local vp = workspace.CurrentCamera.ViewportSize
-	scale.Scale = math.clamp(math.min((vp.X - 30) / W, (vp.Y - 50) / H), 0.45, 1.3)
+	scale.Scale = math.clamp(math.min((vp.X - 30) / W, (vp.Y - 50) / H, require(Controllers.Device).MenuScale()), 0.45, 1.3)
 	TweenService:Create(panel, TweenInfo.new(0.3, Enum.EasingStyle.Back), { Position = UDim2.fromScale(0.5, 0.5) }):Play()
 	local slab = Cartoon.Slab(panel, BRICK, 0.6)
 	slab.ZIndex = 21
@@ -1855,9 +1855,9 @@ local function update()
 				s.Parent = edgeArrow
 			end
 		else
-			local margin = 70
-			local k = math.min((center.X - margin) / math.max(math.abs(dir.X), 1e-3), (center.Y - margin) / math.max(math.abs(dir.Y), 1e-3))
-			p = center + dir * k
+			-- v163: round the middle of the screen (an oval), not along the edges: at the bottom edge it
+			-- sat on top of the health panel and the quick bar
+			p = center + Vector2.new(dir.X * vp.X * 0.3, dir.Y * vp.Y * 0.3)
 		end
 		edgeArrow.Position = UDim2.fromOffset(p.X, p.Y)
 		refs.edgeInner.Rotation = math.deg(math.atan2(dir.Y, dir.X))

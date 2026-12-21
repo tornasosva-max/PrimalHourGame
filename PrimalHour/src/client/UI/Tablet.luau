@@ -377,7 +377,13 @@ function Tablet.Init()
 	-- phones, always centred.
 	local function rescale()
 		local vp = workspace.CurrentCamera.ViewportSize
-		aspect.Scale = math.clamp(math.min((vp.X - 40) / width, (vp.Y - 70) / 600), 0.45, 1.55)
+		if require(Controllers.Device).IsMobile() then
+			aspect.Scale = math.clamp(math.min((vp.X - 40) / width, (vp.Y - 70) / 600), 0.45, 1.55)
+		else
+			-- v163 PC: about four fifths of the screen, with the game showing round it (it used to fill
+			-- the whole screen and grow to 155 % on big monitors)
+			aspect.Scale = math.clamp(math.min(vp.X * 0.76 / width, vp.Y * 0.8 / 600), 0.45, 1.2)
+		end
 	end
 	rescale()
 	workspace.CurrentCamera:GetPropertyChangedSignal("ViewportSize"):Connect(rescale)

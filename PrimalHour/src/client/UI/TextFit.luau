@@ -14,15 +14,65 @@ local done = setmetatable({}, { __mode = "k" }) -- label -> its update()
 local BIG = 1.25
 local bigOn = false
 
+-- v163: labels whose own builder already made them TextScaled (most of the HUD, the Cartoon kit)
+-- filled their box top to bottom too. They keep the biggest size their builder gave them, but now
+-- also never get taller than 84 % of the box.
+local function trim(label: TextLabel)
+	local c = label:FindFirstChildOfClass("UITextSizeConstraint")
+	local mine = false
+	if not c then
+		c = Instance.new("UITextSizeConstraint")
+		c.MaxTextSize = 100
+		c.Parent = label
+		mine = true
+	end
+	local design = c.MaxTextSize
+	local lastSet = -1
+	local function update()
+		if c.MaxTextSize ~= lastSet then
+			design = c.MaxTextSize -- the builder changed it
+		end
+		local h = label.AbsoluteSize.Y
+		if h <= 0 then
+			return
+		end
+		local max = math.max(1, math.floor(math.min(design, h * 0.84)))
+		if c.MinTextSize > max then
+			c.MinTextSize = max
+		end
+		lastSet = max
+		c.MaxTextSize = max
+	end
+	-- a builder that adds its own constraint a moment later wins over the stand-in
+	label.ChildAdded:Connect(function(child)
+		if mine and child:IsA("UITextSizeConstraint") and child ~= c then
+			mine = false
+			c:Destroy()
+			c = child
+			lastSet = -1
+			c:GetPropertyChangedSignal("MaxTextSize"):Connect(update)
+			update()
+		end
+	end)
+	c:GetPropertyChangedSignal("MaxTextSize"):Connect(update)
+	label:GetPropertyChangedSignal("AbsoluteSize"):Connect(update)
+	update()
+end
+
 local function fit(obj: Instance)
 	if done[obj] or not (obj:IsA("TextLabel") or obj:IsA("TextButton")) then
 		return
 	end
 	local label = obj :: TextLabel
-	if label.TextScaled or label.AutomaticSize ~= Enum.AutomaticSize.None then
+	if label.AutomaticSize ~= Enum.AutomaticSize.None then
 		return
 	end
 	if label:GetAttribute("NoFit") or label:FindFirstAncestor("PH_Loading") then
+		return
+	end
+	if label.TextScaled then
+		done[obj] = function() end
+		trim(label)
 		return
 	end
 	local constraint = label:FindFirstChildOfClass("UITextSizeConstraint")
@@ -33,9 +83,26 @@ local function fit(obj: Instance)
 	-- v145: the constraint works in SCREEN pixels (after UIScale), so on a small/phone screen a
 	-- scaled-down 12-px box is only ~7 px tall and a fixed 8-px minimum pushed the text out of it.
 	-- The minimum now never exceeds the label's real height, so the text always stays inside.
+	-- v163: text used to fill its box right to the edges (a 26 px number in a 28 px box, outline
+	-- and all), so it looked too big for its box, and it kept its full size when the panel around it
+	-- was shrunk. Now the biggest size follows the panel's shrink and leaves a little room: at most
+	-- 84 % of the box height.
 	local function update()
-		constraint.MaxTextSize = math.max(1, math.floor(label.TextSize * (if bigOn then BIG else 1)))
+		local k = 1
+		local node: Instance? = label
+		while node and not node:IsA("LayerCollector") do
+			local s = node:FindFirstChildOfClass("UIScale")
+			if s then
+				k *= s.Scale
+			end
+			node = node.Parent
+		end
 		local h = math.floor(label.AbsoluteSize.Y)
+		local want = label.TextSize * (if bigOn then BIG else 1) * k
+		if h > 0 then
+			want = math.min(want, h * 0.84)
+		end
+		constraint.MaxTextSize = math.max(1, math.floor(want))
 		constraint.MinTextSize = math.clamp(if h > 0 then h else MIN_SIZE, 1, math.min(MIN_SIZE, constraint.MaxTextSize))
 	end
 	done[obj] = update

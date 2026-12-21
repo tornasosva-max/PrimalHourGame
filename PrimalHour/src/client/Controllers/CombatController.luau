@@ -525,6 +525,7 @@ end
 local function useGadgetLocal(id: string, def): boolean
 	if id == "NightVision" then
 		nvg.On = not nvg.On and nvg.Battery > 5
+		require(script.Parent.SfxController).Fx("Goggles", nil, 1, if nvg.On then 1 else 0.7) -- (v163: a click-whirr on and off)
 		return true
 	elseif id == "GrappleHook" then
 		if os.clock() < (gadgetCooldown[id] or 0) then

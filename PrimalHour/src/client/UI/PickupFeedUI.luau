@@ -299,7 +299,7 @@ function PickupFeedUI.Init()
 			list.Position = UDim2.new(1, -8, 0, 32)
 		else
 			MAX_ROWS = 6
-			fit.Scale = math.clamp(vpY / 900, 0.7, 1.1)
+			fit.Scale = require(script.Parent.Parent.Controllers.Device).HudScale() -- (v163: was up to 110 %)
 			list.Position = UDim2.new(1, -14, 0.56, 0)
 		end
 	end

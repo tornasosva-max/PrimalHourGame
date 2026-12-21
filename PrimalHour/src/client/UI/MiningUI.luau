@@ -382,7 +382,7 @@ local function buildPanel(res)
 	local panel = frame({ Name = "MinePanel", AnchorPoint = if mobile then Vector2.new(1, 0.5) else Vector2.new(1, 1), Position = home + UDim2.fromOffset(700, 0), Size = UDim2.fromOffset(W, H), BackgroundTransparency = 1, Parent = gui })
 	local scale = Instance.new("UIScale")
 	local vp = workspace.CurrentCamera.ViewportSize
-	scale.Scale = if mobile then math.clamp(vp.Y / 560, 0.58, 0.95) else math.clamp(vp.Y / 900, 0.8, 1.15)
+	scale.Scale = if mobile then math.clamp(vp.Y / 560, 0.58, 0.95) else Device.MenuScale() * 0.95
 	scale.Parent = panel
 	local kick = Instance.new("UIScale")
 	local holder = frame({ Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, Parent = panel })

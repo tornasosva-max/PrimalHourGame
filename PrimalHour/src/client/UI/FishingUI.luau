@@ -854,7 +854,7 @@ function FishingUI.Init()
 	layout = function()
 		local vp = workspace.CurrentCamera.ViewportSize
 		local mobile = Device.IsMobile()
-		baseScale = if mobile then math.clamp(vp.Y / 610, 0.54, 1) * 0.9 else math.clamp(math.min(vp.X / 1280, vp.Y / 800), 0.75, 1.1)
+		baseScale = if mobile then math.clamp(vp.Y / 610, 0.54, 1) * 0.9 else Device.HudScale()
 		cancelScale.Scale = baseScale
 		messageScale.Scale = baseScale
 		-- AbsolutePosition is measured below the top bar for every gui, and this gui also starts

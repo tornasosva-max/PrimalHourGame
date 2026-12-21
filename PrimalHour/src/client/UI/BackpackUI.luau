@@ -494,7 +494,7 @@ local function build()
 	scale.Parent = panel
 	local function fit()
 		local vp = workspace.CurrentCamera and workspace.CurrentCamera.ViewportSize or Vector2.new(1280, 720)
-		local s = math.min(1, (vp.X - 20) / W, (vp.Y - 200) / H)
+		local s = math.min(require(Controllers.Device).MenuScale(), (vp.X - 20) / W, (vp.Y - 200) / H)
 		s = math.max(s, 0.5)
 		scale:SetAttribute("Fit", s)
 		scale.Scale = s

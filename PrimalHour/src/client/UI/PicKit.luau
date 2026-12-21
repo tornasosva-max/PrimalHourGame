@@ -921,7 +921,7 @@ function PicKit.Yay(o: { [string]: any })
 		end
 		dim.Activated:Connect(close)
 		local vp = workspace.CurrentCamera.ViewportSize
-		local k = math.clamp(math.min(vp.X / 900, vp.Y / 560), 0.55, 1.3)
+		local k = math.clamp(math.min(vp.X / 900, vp.Y / 560, require(Controllers.Device).MenuScale() * 1.15), 0.55, 1.3)
 		local holder = Instance.new("Frame")
 		holder.BackgroundTransparency = 1
 		holder.AnchorPoint = Vector2.new(0.5, 0.5)

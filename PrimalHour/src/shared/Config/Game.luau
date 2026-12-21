@@ -32,7 +32,7 @@ local Game = {
 		Mono = Font.new("rbxasset://fonts/families/FredokaOne.json"),
 		MonoRegular = Font.new("rbxasset://fonts/families/FredokaOne.json"),
 		Body = Font.new("rbxasset://fonts/families/FredokaOne.json"),
-		Display = Font.new("rbxasset://fonts/families/GothamSSm.json", Enum.FontWeight.Heavy),
+		Display = Font.new("rbxasset://fonts/families/FredokaOne.json"), -- (v163: was Gotham Heavy, a square font that clashed with the round cartoon ones)
 		Title = Font.new("rbxasset://fonts/families/LuckiestGuy.json"),
 	},
 
