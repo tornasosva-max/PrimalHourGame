@@ -175,7 +175,9 @@ local Audio = {
 			GlacierLance = { Id = "543280386", Pitch = 1.3, Volume = 0.8, MaxSeconds = 1, Layer = { Id = "118615484029122", Pitch = 1.5, Volume = 0.45, MaxSeconds = 1 } },
 			BlizzardCannon = { Id = "9119315072", Pitch = 1.3, Volume = 0.9, MaxSeconds = 1, Layer = { Id = "70599989654197", Pitch = 1.4, Volume = 0.55, MaxSeconds = 1.5 } },
 			FrostbiteGreatsword = { Id = "7118966167", Pitch = 0.8, Volume = 0.9, MaxSeconds = 1, Layer = { Id = "9114863539", Pitch = 1.3, Volume = 0.4, MaxSeconds = 0.6 } },
-			AuroraBeam = { Id = "9112823813", Pitch = 1.8, Volume = 0.35, MaxSeconds = 0.3, Restart = true },
+			-- (v164: it was the shock rod's quiet idle hum cut to 0.3 s, which you couldn't hear. Now a crackling
+			-- zap restarted on every shot while you hold fire, with a bright shimmer on top)
+			AuroraBeam = { Id = "9116275998", Pitch = 1.45, Volume = 0.75, MaxSeconds = 0.6, Restart = true, Layer = { Id = "118615484029122", Pitch = 2.2, Volume = 0.3, MaxSeconds = 0.18 } },
 			-- magma: deep booms, roaring fire and rock
 			MoltenCoreRifle = { Id = "5319503743", Pitch = 0.85, Volume = 0.6, MaxSeconds = 0.45 },
 			VolcanoGreataxe = { Id = "86787215839515", Pitch = 0.65, Volume = 1, MaxSeconds = 1.4, Layer = { Id = "9118628381", Pitch = 0.9, Volume = 0.6, MaxSeconds = 1 } },

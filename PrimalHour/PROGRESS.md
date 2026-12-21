@@ -3014,3 +3014,15 @@ no sync, no playtest, no place save. Test everything below as soon as Studio rec
 - Tested in play on simulated 1366 x 768, 1080p and iPhone 17 Pro: no errors, no Gotham left, the tablet's X is clear, and the
   new sounds play (checked by the sounds created). Not tested by ear, nor the fallback sounds from real server events.
   Studio's 3D view captured black during these tests (the Studio window was minimized), so only the UI was looked at.
+
+## v164 — v163's layout fixed on a real 1366 x 768 screen, Aurora Beam sound (place version 437, not published yet)
+- Looked at the published game on the owner's laptop (1366 x 768, in the Roblox app) and fixed what overlapped:
+  - The STORE tile's sun rays and VIP badge sat on the Journey / tutorial card: the left button column now starts under
+    the card (`HUD` rescale: topLimit = 70 + 174 px x scale; it was 64).
+  - The tutorial / Journey arrow (v163's big oval) floated in the world and sat on the money strip: on PC it now circles
+    the crosshair like on phones (radius min(17 % of height, 140), 75 % size).
+  - The tablet no longer fills the PC screen, so the backpack card (same DisplayOrder, 40) showed on top of it: the
+    tablet is now DisplayOrder 47 (TutorialUI 48, still above it) and its backdrop is darker (0.3).
+- **Aurora Beam** had the shock rod's quiet idle hum (9112823813) cut to 0.3 s, so it sounded silent. Now the zap
+  (9116275998) restarted on every shot plus a shimmer layer. All 253 sound ids in Config.Audio load (ContentProvider check).
+- Tested in a Studio playtest at 1366 x 768 with Studio in front (the 3D view draws then): HUD, tablet, Store, Bag.

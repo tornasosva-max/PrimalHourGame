@@ -1855,9 +1855,15 @@ local function update()
 				s.Parent = edgeArrow
 			end
 		else
-			-- v163: round the middle of the screen (an oval), not along the edges: at the bottom edge it
-			-- sat on top of the health panel and the quick bar
-			p = center + Vector2.new(dir.X * vp.X * 0.3, dir.Y * vp.Y * 0.3)
+			-- v164: a small circle round the crosshair, like on phones (at the screen edges it sat on the
+			-- health panel and the quick bar; v163's big oval left it floating in the middle of the world)
+			local r = math.floor(math.min(vp.Y * 0.17, 140))
+			p = center + dir * r
+			if not edgeArrow:FindFirstChildOfClass("UIScale") then
+				local s = Instance.new("UIScale")
+				s.Scale = 0.75
+				s.Parent = edgeArrow
+			end
 		end
 		edgeArrow.Position = UDim2.fromOffset(p.X, p.Y)
 		refs.edgeInner.Rotation = math.deg(math.atan2(dir.Y, dir.X))
@@ -1869,7 +1875,7 @@ function TutorialUI.Init()
 	gui.Name = "PH_Tutorial"
 	gui.ResetOnSpawn = false
 	gui.IgnoreGuiInset = true
-	gui.DisplayOrder = 45 -- above the tablet (40), so step messages show while it's open
+	gui.DisplayOrder = 48 -- above the tablet (47), so step messages show while it's open
 	gui.Parent = player:WaitForChild("PlayerGui")
 	buildTracker()
 	buildWaypoint()

@@ -1685,7 +1685,10 @@ function HUD.Init()
 			-- and the vitals: centred at 45% height when there's room, else pushed down and, on
 			-- short windows, shrunk a little
 			local colH = launchFrame.Size.Y.Offset * s
-			local topLimit = 64
+			-- (v164: starts under the Journey / tutorial card at the top-left, which reaches about
+			-- 70 + 140 px x scale, plus room for the STORE tile's sun rays and VIP badge above it;
+			-- it used to start at 64 and the STORE glow sat on the card)
+			local topLimit = 70 + 140 * s + 34 * s
 			local bottomLimit = vp.Y - (150 + 18 + 10) * s
 			local k = math.clamp((bottomLimit - topLimit) / colH, 0.6, 1)
 			local top = math.clamp(vp.Y * 0.45 - colH * k / 2, topLimit, math.max(topLimit, bottomLimit - colH * k))

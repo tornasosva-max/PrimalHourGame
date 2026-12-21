@@ -190,7 +190,7 @@ function Tablet.Open(appId: string?, from: Instance?)
 		device.Position = CLOSED_POS
 		TweenService:Create(device, TweenInfo.new(0.35, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Position = OPEN_POS }):Play()
 		backdrop.BackgroundTransparency = 1
-		TweenService:Create(backdrop, TweenInfo.new(0.3), { BackgroundTransparency = 0.45 }):Play()
+		TweenService:Create(backdrop, TweenInfo.new(0.3), { BackgroundTransparency = 0.3 }):Play()
 	end
 	showApp(id)
 	if stand and from then
@@ -341,7 +341,7 @@ function Tablet.Init()
 	gui = Instance.new("ScreenGui")
 	gui.Name = "PH_Tablet"
 	gui.ResetOnSpawn = false
-	gui.DisplayOrder = 40
+	gui.DisplayOrder = 47 -- (v164: was 40, level with the backpack card and under the paw, which showed on top)
 	gui.Enabled = false
 	gui.IgnoreGuiInset = true
 	gui.Parent = Players.LocalPlayer:WaitForChild("PlayerGui")
