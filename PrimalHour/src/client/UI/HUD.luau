@@ -177,12 +177,12 @@ local function buildVitals()
 	end
 
 	-- class badge: rank ring on a little medallion + the class name
-	local badge = Cartoon.Card(frame, Color3.fromRGB(84, 64, 54), { Name = "Class", Position = UDim2.fromOffset(108, 52), Size = UDim2.fromOffset(142, 46), SliceScale = 0.3 })
+	local badge = Cartoon.Card(frame, Color3.fromRGB(104, 58, 37), { Name = "Class", Position = UDim2.fromOffset(108, 52), Size = UDim2.fromOffset(142, 46), SliceScale = 0.3 })
 	local ringHolder = Instance.new("ImageLabel")
 	ringHolder.Name = "Rank"
 	ringHolder.BackgroundTransparency = 1
 	ringHolder.Image = Icons.Pre.Medallion
-	ringHolder.ImageColor3 = Color3.fromRGB(150, 120, 100)
+	ringHolder.ImageColor3 = Color3.fromRGB(168, 96, 60)
 	ringHolder.Position = UDim2.fromOffset(4, 3)
 	ringHolder.Size = UDim2.fromOffset(40, 40)
 	ringHolder.Parent = badge
@@ -356,7 +356,7 @@ local function buildWeaponCard()
 	-- medallion with its charge ring, and a chunky ULTIMATE bar
 	local Cartoon = require(UI.Cartoon)
 	local Icons = require(Shared.Config.Icons)
-	local card = Cartoon.Card(root, Color3.fromRGB(78, 61, 52), { Name = "WeaponCard", AnchorPoint = Vector2.new(1, 1), Position = UDim2.new(1, -18, 1, -18), Size = UDim2.fromOffset(260, 134), SliceScale = 0.42 })
+	local card = Cartoon.Card(root, Color3.fromRGB(97, 54, 35), { Name = "WeaponCard", AnchorPoint = Vector2.new(1, 1), Position = UDim2.new(1, -18, 1, -18), Size = UDim2.fromOffset(260, 134), SliceScale = 0.42 })
 	weapon.name = Cartoon.Text(card, "UNARMED", 16, { Position = UDim2.fromOffset(16, 11), Size = UDim2.new(1, -94, 0, 18), TextScaled = true, ZIndex = 2 })
 	local nameCap = Instance.new("UITextSizeConstraint")
 	nameCap.MaxTextSize = 16
@@ -376,7 +376,7 @@ local function buildWeaponCard()
 	ult.Name = "Ult"
 	ult.BackgroundTransparency = 1
 	ult.Image = Icons.Pre.Medallion
-	ult.ImageColor3 = Color3.fromRGB(150, 115, 90)
+	ult.ImageColor3 = Color3.fromRGB(168, 97, 60)
 	ult.AnchorPoint = Vector2.new(1, 0)
 	ult.Position = UDim2.new(1, -12, 0, 12)
 	ult.Size = UDim2.fromOffset(66, 66)
@@ -605,17 +605,17 @@ local function buildQuickBar()
 		-- v141: a warm clay tile with a thick ink outline (gold when it's the one in your hands)
 		local slot = Instance.new("Frame")
 		slot.Name = "Tile"
-		slot.BackgroundColor3 = Color3.fromRGB(64, 50, 43)
+		slot.BackgroundColor3 = Color3.fromRGB(79, 44, 29)
 		slot.BackgroundTransparency = 0.08
 		slot.BorderSizePixel = 0
 		slot.Size = UDim2.fromScale(1, 1)
 		slot.ClipsDescendants = true
 		slot.Parent = holder
-		UIKit.Corner(slot, 14)
+		UIKit.HandCorner(slot, 14, i % 2 == 0)
 		local stroke = UIKit.Stroke(slot, UIKit.INK, 2.5, 0)
 		local grad = Instance.new("UIGradient")
 		grad.Rotation = 90
-		grad.Color = ColorSequence.new(Color3.fromRGB(255, 255, 255), Color3.fromRGB(165, 160, 155))
+		grad.Color = ColorSequence.new(Color3.fromRGB(255, 255, 255), Color3.fromRGB(226, 212, 214))
 		grad.Parent = slot
 
 		-- gold glow behind the active item
@@ -663,7 +663,7 @@ local function buildQuickBar()
 
 		local count = UIKit.Label({ Text = "", FontFace = Theme.Display, TextSize = 15, TextColor3 = Color3.fromRGB(255, 205, 60), TextStrokeColor3 = UIKit.INK, TextStrokeTransparency = 0, TextXAlignment = Enum.TextXAlignment.Right, AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -7, 0, 6), Size = UDim2.fromOffset(44, 18), ZIndex = 5, Parent = slot })
 		local name = UIKit.Label({ Text = "", FontFace = Theme.Display, TextSize = 11, TextColor3 = Color3.fromRGB(235, 222, 200), TextStrokeColor3 = UIKit.INK, TextStrokeTransparency = 0, TextXAlignment = Enum.TextXAlignment.Center, AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -9), Size = UDim2.new(1, -10, 0, 14), TextTruncate = Enum.TextTruncate.AtEnd, ZIndex = 5, Parent = slot })
-		local empty = UIKit.Label({ Text = "+ ADD", FontFace = Theme.Display, TextSize = 12, TextColor3 = Color3.fromRGB(150, 130, 112), TextXAlignment = Enum.TextXAlignment.Center, Size = UDim2.fromScale(1, 1), ZIndex = 3, Parent = slot })
+		local empty = UIKit.Label({ Text = "+ ADD", FontFace = Theme.Display, TextSize = 12, TextColor3 = Color3.fromRGB(168, 112, 80), TextXAlignment = Enum.TextXAlignment.Center, Size = UDim2.fromScale(1, 1), ZIndex = 3, Parent = slot })
 
 		local scale = Instance.new("UIScale")
 		scale.Parent = holder
@@ -713,7 +713,7 @@ local function buildQuickBar()
 		b.Size = UDim2.fromOffset(66, SLOT_H)
 		b.Parent = bar
 		-- v141: a glossy card like the slots next to it
-		local slab = Cartoon.Card(b, Color3.fromRGB(90, 84, 76), { Name = "Slab", Size = UDim2.fromScale(1, 1), SliceScale = 0.3, ZIndex = 1 })
+		local slab = Cartoon.Card(b, Color3.fromRGB(112, 89, 74), { Name = "Slab", Size = UDim2.fromScale(1, 1), SliceScale = 0.3, ZIndex = 1 })
 		local icon = Instance.new("ImageLabel")
 		icon.Name = "Icon"
 		icon.BackgroundTransparency = 1
@@ -945,7 +945,7 @@ local function buildCompass()
 	strip.AnchorPoint = Vector2.new(0.5, 0)
 	strip.Position = UDim2.new(0.5, 0, 0, 114)
 	strip.Size = UDim2.fromOffset(COMPASS_W, 30)
-	strip.BackgroundColor3 = Color3.fromRGB(56, 43, 37)
+	strip.BackgroundColor3 = Color3.fromRGB(69, 38, 25)
 	strip.BackgroundTransparency = 0.18
 	strip.BorderSizePixel = 0
 	strip.ClipsDescendants = true
@@ -1124,7 +1124,7 @@ local function buildWallet()
 		chip.LayoutOrder = i
 		chip.Parent = frame
 		-- v141: glossy cards, like the hotbar under them
-		Cartoon.Card(chip, Cartoon.Darken(def.Color, 0.3), {
+		Cartoon.Card(chip, Cartoon.Darken(def.Color, 0.16), {
 			Name = "Slab",
 			AnchorPoint = Vector2.new(1, 0.5),
 			Position = UDim2.new(1, 0, 0.5, 0),
@@ -1669,7 +1669,9 @@ function HUD.Init()
 			COMPASS_W = 460
 			compass.strip.Visible = true
 			compass.strip.Size = UDim2.fromOffset(COMPASS_W, 30)
-			compass.strip.Position = UDim2.new(0.5, 0, 0, 114)
+			-- (v165: always under the day dial, which hangs below Roblox's own top bar)
+			local inset = game:GetService("GuiService"):GetGuiInset().Y
+			compass.strip.Position = UDim2.new(0.5, 0, 0, math.max(114, (inset + 4) / s + 66))
 			wallet.frame.AnchorPoint = Vector2.new(0.5, 1)
 			wallet.frame.Position = UDim2.new(0.5, 0, 1, -124)
 			walletLayout.HorizontalAlignment = Enum.HorizontalAlignment.Center
@@ -1705,6 +1707,7 @@ function HUD.Init()
 	end
 	rescale()
 	workspace.CurrentCamera:GetPropertyChangedSignal("ViewportSize"):Connect(rescale)
+	game:GetService("GuiService"):GetPropertyChangedSignal("TopbarInset"):Connect(rescale)
 
 	for _, kind in { "Credits", "Amber", "FossilShards" } do
 		player:GetAttributeChangedSignal(kind):Connect(function()

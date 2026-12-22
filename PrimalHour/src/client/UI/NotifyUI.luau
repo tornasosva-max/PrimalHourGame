@@ -28,7 +28,7 @@ end
 -- v141 cartoon toasts: a glossy pill tinted by kind, a little picture on the left, bold white text
 -- with the ink outline. One pop-in tween and one fade-out tween each (nothing per frame).
 local KIND_LOOK = {
-	Info = { Color3.fromRGB(86, 67, 57), "Info" },
+	Info = { Color3.fromRGB(107, 59, 38), "Info" },
 	Warning = { Color3.fromRGB(235, 140, 40), "Warning" },
 	Danger = { Color3.fromRGB(215, 60, 55), "Warning" },
 	Drop = { Color3.fromRGB(230, 165, 30), "Gift" },

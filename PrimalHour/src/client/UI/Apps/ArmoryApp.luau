@@ -214,7 +214,7 @@ local GROUPS = {
 	{ "Ready", "BUY NOW!", PicKit.GO, "Check" },
 	{ "Save", "SAVE UP!", PicKit.ALMOST, "CoinStack" },
 	{ "Lucky", "LUCKY FINDS", Color3.fromRGB(200, 110, 230), "Sparkle" },
-	{ "Locked", "LATER", Color3.fromRGB(170, 150, 175), "Lock" },
+	{ "Locked", "LATER", Color3.fromRGB(214, 172, 255), "Lock" },
 }
 
 local function render()

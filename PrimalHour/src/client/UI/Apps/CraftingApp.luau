@@ -142,7 +142,7 @@ end
 local GROUPS = {
 	{ "Ready", "MAKE NOW!", PicKit.GO, "Check" },
 	{ "Next", "ALMOST!", PicKit.ALMOST, "Hourglass" },
-	{ "Later", "LATER", Color3.fromRGB(170, 150, 175), "Lock" },
+	{ "Later", "LATER", Color3.fromRGB(214, 172, 255), "Lock" },
 }
 
 local function render()

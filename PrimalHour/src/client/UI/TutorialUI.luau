@@ -734,7 +734,7 @@ local function buildTracker()
 	-- v141: a glossy clay card with a coloured tab on top (orange tutorial / the biome's colour on the
 	-- Journey), ink-outlined text, chunky step pips and little key-cap buttons
 	local Cartoon = require(UI.Cartoon)
-	tracker = Cartoon.Card(gui, Color3.fromRGB(78, 61, 52), { Name = "Tracker", Position = UDim2.fromOffset(18, 70), Size = UDim2.fromOffset(360, 118), SliceScale = 0.42 }) :: any
+	tracker = Cartoon.Card(gui, Color3.fromRGB(97, 54, 35), { Name = "Tracker", Position = UDim2.fromOffset(18, 70), Size = UDim2.fromOffset(360, 118), SliceScale = 0.42 }) :: any
 	local scale = Instance.new("UIScale")
 	scale.Parent = tracker
 	local function rescale()
@@ -1001,7 +1001,7 @@ local function buildWaypoint()
 	bg.AnchorPoint = Vector2.new(0.5, 0.5)
 	bg.Position = UDim2.fromScale(0.5, 0.5)
 	bg.Size = UDim2.fromOffset(52, 52)
-	bg.BackgroundColor3 = Color3.fromRGB(56, 43, 37)
+	bg.BackgroundColor3 = Color3.fromRGB(69, 38, 25)
 	bg.BackgroundTransparency = 0.25
 	bg.Parent = edgeArrow
 	UIKit.Corner(bg, 26)
@@ -1122,7 +1122,7 @@ local function card(title: string, subtitle: string, tiles: { { string } }, butt
 	ws.Color = INK
 	ws.Thickness = 2.5
 	ws.Parent = well
-	Cartoon.StudFace(well, Color3.fromRGB(150, 125, 110), { Transparency = 0.86, Inset = 6, Stud = 30 })
+	Cartoon.StudFace(well, Color3.fromRGB(168, 105, 76), { Transparency = 0.86, Inset = 6, Stud = 30 })
 
 	-- the title: big gold letters, rocking gently
 	local titleLabel = Cartoon.TitleText(panel, title, 46, {
@@ -1176,7 +1176,7 @@ local function card(title: string, subtitle: string, tiles: { { string } }, butt
 	local x0 = (W - (n * w + (n - 1) * gap)) / 2
 	for i, t in tiles do
 		local color = TILE_COLORS[(i - 1) % #TILE_COLORS + 1]
-		local tile = Cartoon.Card(panel, color:Lerp(Color3.fromRGB(70, 54, 46), 0.5), {
+		local tile = Cartoon.Card(panel, color:Lerp(Color3.fromRGB(87, 48, 31), 0.5), {
 			Name = "Tile" .. i,
 			AnchorPoint = Vector2.new(0.5, 0.5),
 			Position = UDim2.fromOffset(x0 + (i - 1) * (w + gap) + w / 2, ty + th / 2),
@@ -1184,7 +1184,7 @@ local function card(title: string, subtitle: string, tiles: { { string } }, butt
 			SliceScale = 0.42,
 			ZIndex = 23,
 		})
-		Cartoon.StudTop(tile, color:Lerp(Color3.fromRGB(70, 54, 46), 0.5), { Width = 24, Inset = 34 })
+		Cartoon.StudTop(tile, color:Lerp(Color3.fromRGB(87, 48, 31), 0.5), { Width = 24, Inset = 34 })
 		local hop = Instance.new("UIScale")
 		hop.Scale = 0
 		hop.Parent = tile
@@ -1606,7 +1606,7 @@ local function renderJourney()
 	refs.markerText.Text = journeyLabel(def)
 	for i, pip in refs.pips do
 		pip.Visible = i <= #chapter.Steps and not isLevel
-		pip.BackgroundColor3 = if i < s then Color3.fromRGB(120, 220, 120) elseif i == s then accent else Color3.fromRGB(150, 128, 110)
+		pip.BackgroundColor3 = if i < s then Color3.fromRGB(120, 220, 120) elseif i == s then accent else Color3.fromRGB(168, 108, 76)
 	end
 	refs.skipStep.Visible = def.Optional == true
 end
@@ -1720,7 +1720,7 @@ function render()
 	setGoalIcon(def.Icon)
 	refs.markerText.Text = def.Label
 	for i, pip in refs.pips do
-		pip.BackgroundColor3 = if i < s then Color3.fromRGB(120, 220, 120) elseif i == s then ORANGE else Color3.fromRGB(150, 128, 110)
+		pip.BackgroundColor3 = if i < s then Color3.fromRGB(120, 220, 120) elseif i == s then ORANGE else Color3.fromRGB(168, 108, 76)
 	end
 end
 

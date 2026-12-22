@@ -32,7 +32,7 @@ local player = Players.LocalPlayer
 local BackpackUI = {}
 
 local RARITY_COLOR = {
-	Junk = Color3.fromRGB(150, 140, 130),
+	Junk = Color3.fromRGB(168, 137, 119),
 	Common = Color3.fromRGB(175, 180, 185),
 	Uncommon = Color3.fromRGB(90, 200, 110),
 	Rare = Color3.fromRGB(80, 150, 255),
@@ -46,7 +46,7 @@ local GREEN = Color3.fromRGB(70, 175, 75)
 local BLUE = Color3.fromRGB(60, 140, 230)
 local GOLD = Color3.fromRGB(230, 170, 40)
 local GREY = Color3.fromRGB(128, 114, 106)
-local CLAY = Color3.fromRGB(86, 67, 57) -- v141 card colour
+local CLAY = Color3.fromRGB(107, 59, 38) -- v141 card colour
 local RARITY_RANK = { Junk = 0, Common = 1, Uncommon = 2, Rare = 3, Epic = 4, Legendary = 5, Mythic = 6, Rebirth = 7 }
 
 local W, H = 760, 430

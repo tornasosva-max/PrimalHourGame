@@ -87,7 +87,7 @@ local function showLandmarkCard(def, granted)
 		ZIndex = 2,
 	})
 	if granted and granted.Credits then
-		local chip = Cartoon.Card(card, Color3.fromRGB(60, 45, 38), {
+		local chip = Cartoon.Card(card, Color3.fromRGB(74, 41, 27), {
 			Position = UDim2.fromOffset(110, 120),
 			Size = UDim2.fromOffset(130, 28),
 			SliceScale = 0.2,

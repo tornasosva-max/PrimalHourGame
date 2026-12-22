@@ -22,11 +22,11 @@ local Game = {
 	-- body font (Fredoka One) and a chunky title font (Luckiest Guy). The old names Mono and MonoRegular
 	-- stay so every screen keeps working; they are no longer monospace.
 	Theme = {
-		Panel = Color3.fromRGB(48, 37, 32), -- warm dark clay
-		PanelLight = Color3.fromRGB(76, 61, 52),
+		Panel = Color3.fromRGB(72, 38, 28), -- warm red clay (v165: was a grey brown)
+		PanelLight = Color3.fromRGB(122, 68, 40),
 		Accent = Color3.fromRGB(255, 140, 30), -- bright orange
 		Text = Color3.fromRGB(255, 248, 232),
-		TextDim = Color3.fromRGB(216, 198, 172),
+		TextDim = Color3.fromRGB(255, 218, 160),
 		Danger = Color3.fromRGB(235, 55, 60),
 		Ink = Color3.fromRGB(34, 22, 16),
 		Mono = Font.new("rbxasset://fonts/families/FredokaOne.json"),

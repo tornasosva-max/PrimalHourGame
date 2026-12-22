@@ -201,7 +201,7 @@ local function build()
 
 	-- v141: a clay cartoon card like the rest of the HUD
 	local Cartoon = require(UI.Cartoon)
-	card = Cartoon.Card(gui, Color3.fromRGB(78, 61, 52), {
+	card = Cartoon.Card(gui, Color3.fromRGB(97, 54, 35), {
 		Name = "Card",
 		AnchorPoint = Vector2.new(1, 1),
 		Position = UDim2.new(1, -16, 1, -162), -- clears the weapon card even when the HUD scales up

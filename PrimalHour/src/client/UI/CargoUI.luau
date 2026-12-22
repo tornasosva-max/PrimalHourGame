@@ -71,7 +71,7 @@ end
 -- v141: the Salvage Trader is a big cartoon window: a row card per thing you carry (picture, count,
 -- what it's worth) and big glossy buttons to cash in or sell.
 local TRADER = Color3.fromRGB(175, 110, 55)
-local ROW = Color3.fromRGB(86, 67, 57)
+local ROW = Color3.fromRGB(107, 59, 38)
 local GOLD_TEXT = Color3.fromRGB(255, 214, 110)
 
 function CargoUI.OpenTrader()

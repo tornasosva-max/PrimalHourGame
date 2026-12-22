@@ -528,6 +528,11 @@ end
 
 -- Update -------------------------------------------------------------------------------
 
+-- v165: how much of a biome's / the weather's extra fog is used. At full strength the biome fog painted
+-- everything one flat colour from ~100 studs on (the washed-out look). Storms keep more of theirs.
+local BIOME_AIR = 0.45
+local WEATHER_AIR = 0.6
+
 local function apply(preset: { [string]: any })
 	Lighting.Ambient = tintColor(preset.Ambient, look.Tint)
 	Lighting.OutdoorAmbient = tintColor(preset.OutdoorAmbient, look.Tint)
@@ -550,12 +555,12 @@ local function apply(preset: { [string]: any })
 		atmosphere.Parent = Lighting
 		Lighting.FogEnd = 100000
 	end
-	atmosphere.Density = math.clamp(a.Density + (weather.Density + look.Density + atmos.Density) * surface, 0, 1)
+	atmosphere.Density = math.clamp(a.Density + (weather.Density * WEATHER_AIR + (look.Density + atmos.Density) * BIOME_AIR) * surface, 0, 1)
 	atmosphere.Offset = a.Offset
 	atmosphere.Color = a.Color:Lerp(matchBrightness(look.AtmosColor, a.Color, 1.05), blendAmt)
 	atmosphere.Decay = a.Decay:Lerp(matchBrightness(look.AtmosColor, a.Decay, 0.95), blendAmt * 0.8)
 	atmosphere.Glare = math.clamp(a.Glare + look.Glare, 0, 10)
-	atmosphere.Haze = math.clamp(a.Haze + (weather.Haze + look.Haze + atmos.Haze) * surface, 0, 10)
+	atmosphere.Haze = math.clamp(a.Haze + (weather.Haze * WEATHER_AIR + (look.Haze + atmos.Haze) * BIOME_AIR) * surface, 0, 10)
 
 	local c = preset.ColorCorrection
 	grade.Brightness = c.Brightness

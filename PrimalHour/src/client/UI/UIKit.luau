@@ -19,6 +19,22 @@ function UIKit.Corner(parent: Instance, radius: number?)
 	return corner
 end
 
+-- v165: a hand-cut corner set: every corner a little different, so boxes don't look machine-made.
+-- (`flip` mirrors it, so neighbours don't match). For boxes only: circles keep UIKit.Corner.
+function UIKit.HandCorner(parent: Instance, radius: number, flip: boolean?)
+	local corner = UIKit.Corner(parent, radius)
+	local a, b, c, d = 0.72, 1.3, 0.85, 1.42
+	if flip then
+		a, b, c, d = b, a, d, c
+	end
+	local function r(k: number): UDim
+		return UDim.new(0, math.floor(radius * k + 0.5))
+	end
+	corner.TopLeftRadius, corner.TopRightRadius = r(a), r(b)
+	corner.BottomRightRadius, corner.BottomLeftRadius = r(c), r(d)
+	return corner
+end
+
 -- One outline per object: a second call re-colours the outline that is already there (v141: panels
 -- start with an ink outline; several UIStrokes on one object don't stack).
 function UIKit.Stroke(parent: Instance, color: Color3?, thickness: number?, transparency: number?)
@@ -44,13 +60,13 @@ function UIKit.Panel(props: { [string]: any }): Frame
 	for key, value in props do
 		(frame :: any)[key] = value
 	end
-	UIKit.Corner(frame, 12)
+	UIKit.HandCorner(frame, 12)
 	local sheen = Instance.new("UIGradient")
 	sheen.Rotation = 90
 	sheen.Color = ColorSequence.new({
 		ColorSequenceKeypoint.new(0, Color3.fromRGB(255, 255, 255)),
-		ColorSequenceKeypoint.new(0.5, Color3.fromRGB(225, 220, 215)),
-		ColorSequenceKeypoint.new(1, Color3.fromRGB(170, 160, 155)),
+		ColorSequenceKeypoint.new(0.5, Color3.fromRGB(246, 240, 236)),
+		ColorSequenceKeypoint.new(1, Color3.fromRGB(222, 206, 204)),
 	})
 	sheen.Parent = frame
 	local ink = Instance.new("UIStroke")

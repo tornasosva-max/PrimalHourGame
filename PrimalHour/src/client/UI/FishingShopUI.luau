@@ -35,7 +35,7 @@ local player = Players.LocalPlayer
 local FishingShopUI = {}
 
 local RARITY_COLOR = {
-	Junk = Color3.fromRGB(150, 140, 130),
+	Junk = Color3.fromRGB(168, 137, 119),
 	Common = Color3.fromRGB(190, 200, 210),
 	Uncommon = Color3.fromRGB(100, 205, 100),
 	Rare = Color3.fromRGB(70, 150, 245),
@@ -247,7 +247,7 @@ local function drawLog()
 		tile.BackgroundTransparency = 1
 		tile.LayoutOrder = i
 		tile.Parent = grid
-		Cartoon.Card(tile, if known then WOOD:Lerp(color, 0.3) else Color3.fromRGB(70, 66, 62), { Name = "Slab", Size = UDim2.fromScale(1, 1), SliceScale = 0.32 })
+		Cartoon.Card(tile, if known then WOOD:Lerp(color, 0.3) else Color3.fromRGB(87, 73, 64), { Name = "Slab", Size = UDim2.fromScale(1, 1), SliceScale = 0.32 })
 		local medal, icon = Cartoon.ItemMedal(tile, 80, if known then color else GREY, id)
 		medal.AnchorPoint = Vector2.new(0.5, 0)
 		medal.Position = UDim2.new(0.5, 0, 0, 8)

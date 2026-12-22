@@ -27,9 +27,9 @@ local PICTURES = { "CoinStack", "MedSyringe", "Amber", "Flashbang", "CoinStack",
 local W, H = 920, 396
 local PAD = 14
 local ROW_W = W - 32 - PAD * 2 -- the window's inner well, minus padding
-local CLAY = Color3.fromRGB(122, 94, 78)
+local CLAY = Color3.fromRGB(137, 77, 49)
 local DONE_GREEN = Color3.fromRGB(78, 165, 84)
-local GREY = Color3.fromRGB(140, 128, 120)
+local GREY = Color3.fromRGB(157, 124, 108)
 
 local gui: ScreenGui
 local window: Frame

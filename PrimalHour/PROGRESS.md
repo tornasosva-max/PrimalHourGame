@@ -3026,3 +3026,24 @@ no sync, no playtest, no place save. Test everything below as soon as Studio rec
 - **Aurora Beam** had the shock rod's quiet idle hum (9112823813) cut to 0.3 s, so it sounded silent. Now the zap
   (9116275998) restarted on every shot plus a shimmer layer. All 253 sound ids in Config.Audio load (ContentProvider check).
 - Tested in a Studio playtest at 1366 x 768 with Studio in front (the 3D view draws then): HUD, tablet, Store, Bag.
+
+## v165 - washed-out look fixed, hand-made looking UI (place version 442, not published yet; includes v164)
+- **Fog was the main washed-out cause:** each biome added thick fog on top of the time of day, so everything past ~100 studs
+  turned one flat colour. `LightingController`: BIOME_AIR 0.45 and WEATHER_AIR 0.6 scale the biome / weather fog. The base fog of
+  Dawn, Dusk, Night and Blood Moon is lower too (`Config/DayNight`).
+- **Light:** Day has cool, deeper shadows, Brightness 2 (3 burned pale walls and sand to white) and more colour. Dusk and Dawn
+  more colour; Night a brighter ambient and exposure 0.4, because the fog used to light it.
+- **UI art** repainted by `tools/paint_ui_handmade.py` (uneven corners, brush ink line, dry-brush streaks). New ids in
+  `Config/Icons`, same sizes and 9-slice rects as before. `Shine` is a separate white brush stroke (ImageColor3 multiplies, so a
+  tinted picture can't hold a white highlight).
+- **UIKit.HandCorner** = lopsided corners. **Cartoon:** stronger colours, unselected buttons are a darker shade of their own
+  colour (no grey), small hand-placed tilts, wiggle on hover, and `Cartoon.Alive`: one on-screen icon hops every 1-2 s through
+  ONE shared loop. New icons should use it, not their own loops. Greyish browns warmed in all of client/UI.
+- **Compass** (PC) sat under the day dial whenever Roblox's top bar was loaded; it now goes below it (`HUD` rescale).
+- **Syncing:** Studio now refuses requests to 127.0.0.1 ("private/reserved IP"), so sync_server.py + sync.luau don't work. This
+  update was sent through `execute_luau` + `ScriptEditorService:UpdateSourceAsync`, with a hash check per script.
+- Tested in Studio at 1366 x 768 (HUD, tablet Items / Quests / Classes, Store, Bag; day, dusk, night; outpost and jungle) and on
+  the iPhone 17 Pro simulator (HUD, Items, before the fog change). Snow and candy were viewed by camera with their fog worked out
+  by hand (level 1 gets sent back). The compass was checked with the top bar's height put in by hand.
+- Not tested: a real phone, frame rate (this PC was too busy: ~7 fps even with all UI off), dawn, Blood Moon, magma, the bay,
+  the toy area, storms, tablet Map / Pets / Settings pages.

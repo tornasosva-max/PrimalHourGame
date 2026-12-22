@@ -33,7 +33,7 @@ local player = Players.LocalPlayer
 local FishingUI = {}
 
 local RARITY_COLOR = {
-	Junk = Color3.fromRGB(140, 130, 120),
+	Junk = Color3.fromRGB(157, 126, 108),
 	Common = Color3.fromRGB(175, 185, 195),
 	Uncommon = Color3.fromRGB(90, 190, 90),
 	Rare = Color3.fromRGB(60, 140, 240),
@@ -769,9 +769,9 @@ local function refreshPill()
 			icon = if zone == "Lava" then "LavaFishing" else "Fishing"
 			color = if zone == "Lava" then LAVA else WATER
 			if not rod then
-				text, color = "NEED A ROD (FISHING HUT)", Color3.fromRGB(120, 110, 100)
+				text, color = "NEED A ROD (FISHING HUT)", Color3.fromRGB(134, 104, 86)
 			elseif zone == "Lava" and not rod.Heatproof then
-				text, color = "NEED A HEATPROOF ROD", Color3.fromRGB(120, 110, 100)
+				text, color = "NEED A HEATPROOF ROD", Color3.fromRGB(134, 104, 86)
 			elseif not holdingRod() then
 				text = if UserInputService.TouchEnabled and not UserInputService.KeyboardEnabled then "TAP: TAKE OUT ROD" else "TAKE OUT ROD  [B]"
 			else

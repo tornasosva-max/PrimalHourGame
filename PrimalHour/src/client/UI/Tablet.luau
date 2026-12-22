@@ -421,7 +421,7 @@ function Tablet.Init()
 	content.Size = UDim2.new(1, -184, 1, -86)
 	content.ClipsDescendants = true
 	content.Parent = device
-	UIKit.Corner(content, 14)
+	UIKit.HandCorner(content, 16)
 	local cs = UIKit.Stroke(content, Cartoon.INK, 3, 0)
 	cs.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
 	img("Fossils", Pre.FossilTile, { Parent = content, ScaleType = Enum.ScaleType.Tile, TileSize = UDim2.fromOffset(300, 300), Size = UDim2.fromScale(1, 1), ZIndex = 0, ImageTransparency = 0.55 })

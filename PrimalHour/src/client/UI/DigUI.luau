@@ -166,7 +166,7 @@ function DigUI.Run(gui: ScreenGui, token: string, zoneSize: number, hitsNeeded: 
 	end
 
 	-- timing meter: a chunky dark track, the gold zone with its white PERFECT middle, a brush marker
-	local track = frame({ Position = UDim2.fromOffset(18, 252), Size = UDim2.new(1, -36, 0, 30), BackgroundColor3 = Color3.fromRGB(60, 45, 38), ZIndex = 3, Parent = panel })
+	local track = frame({ Position = UDim2.fromOffset(18, 252), Size = UDim2.new(1, -36, 0, 30), BackgroundColor3 = Color3.fromRGB(74, 41, 27), ZIndex = 3, Parent = panel })
 	round(track, 15)
 	ink(track, 3)
 	local zone = frame({ Size = UDim2.fromScale(zoneSize, 1), BackgroundColor3 = GOLD, ZIndex = 4, Parent = track })
@@ -187,7 +187,7 @@ function DigUI.Run(gui: ScreenGui, token: string, zoneSize: number, hitsNeeded: 
 	-- one round pip per layer to brush away
 	local pips = {}
 	for i = 1, hitsNeeded do
-		local pip = frame({ AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0.5, (i - (hitsNeeded + 1) / 2) * 34, 0, 316), Size = UDim2.fromOffset(24, 24), BackgroundColor3 = Color3.fromRGB(110, 90, 75), ZIndex = 3, Parent = panel })
+		local pip = frame({ AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0.5, (i - (hitsNeeded + 1) / 2) * 34, 0, 316), Size = UDim2.fromOffset(24, 24), BackgroundColor3 = Color3.fromRGB(136, 79, 49), ZIndex = 3, Parent = panel })
 		round(pip)
 		ink(pip, 2.5)
 		pips[i] = pip
@@ -309,8 +309,8 @@ function DigUI.Run(gui: ScreenGui, token: string, zoneSize: number, hitsNeeded: 
 	else
 		status.Text = "The fossil crumbled. Try the next one!"
 		sfx("DigFail", 0.8)
-		TweenService:Create(fossil, TweenInfo.new(0.6), { ImageColor3 = Color3.fromRGB(120, 100, 80), Rotation = math.random(-25, 25), Position = UDim2.new(0.5, 0, 0.5, 30), ImageTransparency = 0.5 }):Play()
-		burst(site, UDim2.fromScale(0.5, 0.5), Color3.fromRGB(150, 130, 100), 16)
+		TweenService:Create(fossil, TweenInfo.new(0.6), { ImageColor3 = Color3.fromRGB(134, 80, 48), Rotation = math.random(-25, 25), Position = UDim2.new(0.5, 0, 0.5, 30), ImageTransparency = 0.5 }):Play()
+		burst(site, UDim2.fromScale(0.5, 0.5), Color3.fromRGB(168, 104, 60), 16)
 	end
 	-- the server enforces a minimum dig time; wait it out so a fast perfect dig still counts
 	local elapsed = os.clock() - started

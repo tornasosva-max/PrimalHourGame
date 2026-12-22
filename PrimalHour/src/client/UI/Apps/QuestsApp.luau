@@ -67,7 +67,7 @@ end
 local function rewards(parent: Instance, r: any, x: number, y: number, size: number)
 	local row = Instance.new("Frame")
 	row.Name = "Rewards"
-	row.BackgroundColor3 = Color3.fromRGB(44, 33, 30)
+	row.BackgroundColor3 = Color3.fromRGB(55, 29, 20)
 	row.AutomaticSize = Enum.AutomaticSize.X
 	row.Position = UDim2.fromOffset(x, y)
 	row.Size = UDim2.fromOffset(0, size + 6)
@@ -338,7 +338,7 @@ local function boardCard(board: any, x: number, y: number, color: Color3)
 			break
 		end
 		local ry = 39 + (r - 1) * 28
-		PicKit.Badge(f, tostring(r), nil, MEDAL[r] or Color3.fromRGB(110, 92, 82), 24, 3, { Position = UDim2.fromOffset(28, ry + 12) })
+		PicKit.Badge(f, tostring(r), nil, MEDAL[r] or Color3.fromRGB(136, 87, 65), 24, 3, { Position = UDim2.fromOffset(28, ry + 12) })
 		Cartoon.Text(f, tostring(entry.Name), 17, { TextTruncate = Enum.TextTruncate.AtEnd, Position = UDim2.fromOffset(48, ry), Size = UDim2.fromOffset(200, 24), ZIndex = 3 }).TextXAlignment = Enum.TextXAlignment.Left
 		local n = tonumber(entry.Value)
 		Cartoon.Text(f, (if n then PicKit.Num(n) else tostring(entry.Value)) .. (if board.Suffix == " CR" then "" else board.Suffix), 17, { TextColor3 = GOLD, TextXAlignment = Enum.TextXAlignment.Right, Position = UDim2.fromOffset(236, ry), Size = UDim2.fromOffset(124, 24), ZIndex = 3 })

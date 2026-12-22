@@ -169,8 +169,8 @@ end
 
 -- v141: the cartoon shop card (same look as the Store): a glossy clay card, the 3D preview on sun rays
 -- in the rarity's colour, a rarity pill, the name in bold white and a big glossy button.
-local CLAY = Color3.fromRGB(86, 67, 57)
-local OFF = Color3.fromRGB(120, 108, 100)
+local CLAY = Color3.fromRGB(107, 59, 38)
+local OFF = Color3.fromRGB(134, 102, 86)
 
 -- v145: card grids are updated in place instead of rebuilt.
 --   ShopKit.BeginCards(grid)  -- before an app's render loop (instead of destroying every card)

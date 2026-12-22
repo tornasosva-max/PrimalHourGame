@@ -201,7 +201,7 @@ function GearApp.Build(container: Frame)
 
 	-- the gun bar, as pictures
 	-- v141: the gun bar sits on a glossy clay card
-	local strip = Cartoon.Card(container, Color3.fromRGB(86, 67, 57), {
+	local strip = Cartoon.Card(container, Color3.fromRGB(107, 59, 38), {
 		Name = "GunBar",
 		AnchorPoint = Vector2.new(0, 1),
 		Position = UDim2.new(0, 10, 1, -10),
@@ -223,7 +223,7 @@ function GearApp.Build(container: Frame)
 		local b = Instance.new("TextButton")
 		b.Text = ""
 		b.AutoButtonColor = false
-		b.BackgroundColor3 = Color3.fromRGB(52, 40, 35)
+		b.BackgroundColor3 = Color3.fromRGB(64, 35, 23)
 		b.Size = UDim2.fromOffset(118, 72)
 		b.LayoutOrder = i
 		b.Parent = row
@@ -231,7 +231,7 @@ function GearApp.Build(container: Frame)
 		local stroke = UIKit.Stroke(b, UIKit.INK, 2.5, 0)
 		local slotGrad = Instance.new("UIGradient")
 		slotGrad.Rotation = 90
-		slotGrad.Color = ColorSequence.new(Color3.fromRGB(255, 255, 255), Color3.fromRGB(150, 140, 135))
+		slotGrad.Color = ColorSequence.new(Color3.fromRGB(255, 255, 255), Color3.fromRGB(168, 141, 129))
 		slotGrad.Parent = b
 		Cartoon.Bouncy(b, 1.05, 0.95)
 		local art = Instance.new("Frame")

@@ -491,7 +491,7 @@ function CaveMapUI.Init()
 	UIKit.Stroke(rim, INK, 3, 0)
 	local inner = frame({ AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.new(1, -6, 1, -6), BackgroundTransparency = 1, ZIndex = 20, Parent = rim })
 	round(inner)
-	UIKit.Stroke(inner, Color3.fromRGB(150, 130, 100), 1.5, 0.3)
+	UIKit.Stroke(inner, Color3.fromRGB(168, 104, 60), 1.5, 0.3)
 	local deeper = Cartoon.Text(rim, "▲ DEEPER", 10, { TextXAlignment = Enum.TextXAlignment.Center, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0.5, 0, 0, 0), Size = UDim2.fromOffset(70, 14), TextColor3 = Color3.fromRGB(230, 220, 200), ZIndex = 21 })
 	deeper.BackgroundTransparency = 0
 	deeper.BackgroundColor3 = Color3.fromRGB(28, 22, 24)

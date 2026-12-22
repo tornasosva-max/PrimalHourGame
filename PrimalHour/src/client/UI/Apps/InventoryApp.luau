@@ -138,7 +138,7 @@ local function renderStuff(): string?
 			materialTile(id, n)
 		end
 	end
-	list:Section("Missing", "STILL TO FIND", Color3.fromRGB(170, 150, 175), "Target")
+	list:Section("Missing", "STILL TO FIND", Color3.fromRGB(214, 172, 255), "Target")
 	for _, id in Loot.MaterialOrder do
 		if PicKit.Have(id) <= 0 then
 			first = first or id
@@ -180,7 +180,7 @@ local function renderArmor(): string?
 		tile(id, if equipped == id then "On" else "Mine")
 	end
 	local state = PicKit.Sort(entries, 3)
-	for _, g in { { "Ready", "MAKE NOW!", PicKit.GO, "Check" }, { "Next", "ALMOST!", PicKit.ALMOST, "Hourglass" }, { "Later", "LATER", Color3.fromRGB(170, 150, 175), "Lock" } } do
+	for _, g in { { "Ready", "MAKE NOW!", PicKit.GO, "Check" }, { "Next", "ALMOST!", PicKit.ALMOST, "Hourglass" }, { "Later", "LATER", Color3.fromRGB(214, 172, 255), "Lock" } } do
 		list:Section(g[1], g[2], g[3], g[4])
 		for _, e in entries do
 			if state[e.Id] == g[1] then

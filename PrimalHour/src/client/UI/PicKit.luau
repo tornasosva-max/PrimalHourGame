@@ -35,11 +35,11 @@ local PicKit = {}
 
 local WHITE = Color3.new(1, 1, 1)
 local BLACK = Color3.new(0, 0, 0)
-local CLAY = Color3.fromRGB(86, 67, 57)
+local CLAY = Color3.fromRGB(107, 59, 38)
 PicKit.CLAY = CLAY
 PicKit.GO = Color3.fromRGB(80, 205, 80) -- you can do it now
-PicKit.ALMOST = Color3.fromRGB(200, 125, 60) -- close: go and find the rest
-PicKit.LATER = Color3.fromRGB(74, 62, 72) -- far away
+PicKit.ALMOST = Color3.fromRGB(240, 134, 36) -- close: go and find the rest
+PicKit.LATER = Color3.fromRGB(104, 66, 158) -- far away
 PicKit.MINE = Color3.fromRGB(60, 140, 225) -- you own it
 PicKit.FIND = Color3.fromRGB(255, 140, 40)
 PicKit.OFF = Color3.fromRGB(128, 114, 106)
@@ -277,7 +277,7 @@ function PicKit.Slots(parent: Instance, list: { any }, opts: { [string]: any }?)
 		b.ZIndex = z
 		b.Parent = row
 		local well = Instance.new("Frame")
-		well.BackgroundColor3 = if ok then Color3.fromRGB(62, 130, 62) else Color3.fromRGB(62, 46, 42)
+		well.BackgroundColor3 = if ok then Color3.fromRGB(62, 130, 62) else Color3.fromRGB(77, 40, 28)
 		well.Size = UDim2.fromOffset(size, size)
 		well.ZIndex = z
 		well.Parent = b
@@ -422,7 +422,7 @@ local function buildTile(o: any, cell: Vector2): ImageButton
 	art.Parent = tile
 	UIKit.Corner(art, 11)
 	UIKit.Stroke(art, UIKit.INK, 2.5, 0)
-	local c: Color3 = if dark then Color3.fromRGB(110, 96, 120) else o.Color or Color3.fromRGB(190, 175, 160)
+	local c: Color3 = if dark then Color3.fromRGB(134, 88, 196) else o.Color or Color3.fromRGB(190, 175, 160)
 	gradient(art, c:Lerp(WHITE, 0.2), c:Lerp(BLACK, 0.5))
 	Cartoon.Burst(art, WHITE, 200, { ImageTransparency = if dark then 0.9 else 0.72, Size = UDim2.fromScale(1.6, 1.6), SizeConstraint = Enum.SizeConstraint.RelativeXX })
 	if o.Art then
@@ -430,7 +430,7 @@ local function buildTile(o: any, cell: Vector2): ImageButton
 	elseif o.Pic then
 		local pic = PicKit.Pic(art, o.Pic, 10, { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromScale(0.88, 0.88), ZIndex = 2 })
 		if dark then
-			pic.ImageColor3 = Color3.fromRGB(38, 30, 44)
+			pic.ImageColor3 = Color3.fromRGB(54, 24, 88)
 		end
 	elseif o.Model then
 		local model = o.Model()
@@ -445,7 +445,7 @@ local function buildTile(o: any, cell: Vector2): ImageButton
 	end
 	local name = Cartoon.Text(tile, o.Name, 16, {
 		TextScaled = true, TextWrapped = true,
-		TextColor3 = if dark then Color3.fromRGB(205, 195, 210) else WHITE,
+		TextColor3 = if dark then Color3.fromRGB(236, 216, 255) else WHITE,
 		TextXAlignment = Enum.TextXAlignment.Center,
 		Position = UDim2.new(0, 7, 1, -37), Size = UDim2.new(1, -14, 0, 31), ZIndex = 3,
 	})
@@ -775,7 +775,7 @@ function PicKit.Panel(parent: Instance, o: { [string]: any })
 			local w = IN / n
 			-- the road behind the pictures
 			local road = Instance.new("Frame")
-			road.BackgroundColor3 = Color3.fromRGB(52, 39, 35)
+			road.BackgroundColor3 = Color3.fromRGB(64, 34, 23)
 			road.Position = UDim2.fromOffset(12 + math.floor(w / 2), y + 24)
 			road.Size = UDim2.fromOffset(math.floor(w * (n - 1)), 7)
 			road.ZIndex = z + 2
@@ -816,7 +816,7 @@ function PicKit.Panel(parent: Instance, o: { [string]: any })
 			l.Parent = row
 			for i, f in s.Facts do
 				local chip = Instance.new("Frame")
-				chip.BackgroundColor3 = f[3] or Color3.fromRGB(58, 44, 40)
+				chip.BackgroundColor3 = f[3] or Color3.fromRGB(72, 38, 27)
 				chip.AutomaticSize = Enum.AutomaticSize.X
 				chip.LayoutOrder = i
 				chip.Size = UDim2.fromOffset(30, 30)

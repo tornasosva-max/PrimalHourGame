@@ -11,22 +11,25 @@ local Icons = {
 	Stripes = "rbxassetid://134644436923585", -- tileable diagonal white stripes
 	-- v95 prehistoric kit (tools/paint_ui_prehistoric.py)
 	Pre = {
-		BtnStone = "rbxassetid://105349033827382", -- 256x96 grey stone slab, 9-slice (40,30,216,66), tinted
+		BtnStone = "rbxassetid://137598836009128", -- 256x96 grey stone slab, 9-slice (40,30,216,66), tinted
 		Frame = "rbxassetid://98014377693369", -- 512x512 stone tablet body, 9-slice (80,80,432,432)
 		FossilTile = "rbxassetid://122867722729582", -- 256 tileable dark clay with fossil imprints
 		BoneCorner = "rbxassetid://116505708581762", -- 192 top-left bone bracket
 		Vine = "rbxassetid://136433437130555", -- 512x128 hanging vine
 		Plank = "rbxassetid://138935925817832", -- 512x80 wood plank, 9-slice (48,16,464,64)
-		Medallion = "rbxassetid://101748873017767", -- 128 round stone disc (icon backdrop), tinted
+		Medallion = "rbxassetid://85254402341686", -- 128 round stone disc (icon backdrop), tinted
 		Claws = "rbxassetid://78974889968118", -- 128 three claw slashes
 		FernBig = "rbxassetid://85974171901255", -- 256 fern cluster with a bone
 		-- v141 cartoon panel kit (tools/paint_ui_v141.py): white/grey art, tint with ImageColor3
-		Card = "rbxassetid://85977653655454", -- 256 glossy plastic card, 9-slice (48,48,208,208)
-		Pill = "rbxassetid://88628316576065", -- 128x64 stadium bar, 9-slice (32,31,96,33)
-		Ribbon = "rbxassetid://105894090149616", -- 512x128 banner with tails, 9-slice (120,20,392,108)
-		Sticker = "rbxassetid://96653586502291", -- 256 starburst badge
+		Card = "rbxassetid://90460714819980", -- 256 glossy plastic card, 9-slice (48,48,208,208)
+		Pill = "rbxassetid://136853442937787", -- 128x64 stadium bar, 9-slice (32,31,96,33)
+		Ribbon = "rbxassetid://116163063495037", -- 512x128 banner with tails, 9-slice (120,20,392,108)
+		Sticker = "rbxassetid://135926348300221", -- 256 starburst badge
 		Burst = "rbxassetid://103488649156290", -- 512 sunburst rays, fading out
 		Glow = "rbxassetid://121879433493269", -- 256 soft round glow
+		-- v165: BtnStone, Medallion, Card, Pill, Ribbon and Sticker were repainted by tools/paint_ui_handmade.py
+		-- (hand-cut corners, brush ink, dry-brush paint); same sizes and slices as before
+		Shine = "rbxassetid://129015235877599", -- 64 two white brush strokes for a card's top-left corner
 		-- v155 toy-brick studs (tools/paint_ui_studs.py), white/grey, tinted
 		StudSide = "rbxassetid://137954433092567", -- 128x64 stud seen from the front (top edges of bricks)
 		StudTop = "rbxassetid://115375571826982", -- 128 stud seen from above (surface tile)

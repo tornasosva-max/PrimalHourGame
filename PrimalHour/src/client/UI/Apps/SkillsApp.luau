@@ -20,14 +20,14 @@ local ShopKit = require(UI.ShopKit)
 local Cartoon = require(UI.Cartoon)
 local ClassPicker = require(UI.ClassPicker)
 local Theme = UIKit.Theme
-local CLAY = Color3.fromRGB(86, 67, 57)
+local CLAY = Color3.fromRGB(107, 59, 38)
 local GOLD_TEXT = Color3.fromRGB(255, 214, 110)
 
 local SkillsApp = {}
 local P = Classes.Progression
 
 local BRANCH_COLORS = { Color3.fromRGB(255, 150, 40), Color3.fromRGB(90, 180, 255), Color3.fromRGB(220, 80, 90) }
-local LOCKED = Color3.fromRGB(55, 38, 32)
+local LOCKED = Color3.fromRGB(68, 36, 25)
 
 local roster: ScrollingFrame
 local canvas: Frame
@@ -84,7 +84,7 @@ local function link(parent: Instance, a: Vector2, b: Vector2, color: Color3, lit
 	f.Position = UDim2.fromOffset((a.X + b.X) / 2, (a.Y + b.Y) / 2)
 	f.Size = UDim2.fromOffset(d.Magnitude, if lit then 8 else 6)
 	f.Rotation = math.deg(math.atan2(d.Y, d.X))
-	f.BackgroundColor3 = if lit then color else Color3.fromRGB(78, 62, 54)
+	f.BackgroundColor3 = if lit then color else Color3.fromRGB(97, 55, 36)
 	f.BackgroundTransparency = 0
 	f.BorderSizePixel = 0
 	f.ZIndex = 1
@@ -240,7 +240,7 @@ local function renderRoster()
 		local owned = data.Owned[id] ~= nil
 		-- v141: each class is a glossy chip; the one you're looking at is gold
 		local isView = id == (viewing or data.Active)
-		local b = Cartoon.Card(roster, if isView then Color3.fromRGB(255, 190, 60) elseif owned then CLAY else Color3.fromRGB(66, 54, 48), {
+		local b = Cartoon.Card(roster, if isView then Color3.fromRGB(255, 190, 60) elseif owned then CLAY else Color3.fromRGB(82, 50, 36), {
 			Name = id,
 			LayoutOrder = i,
 			Size = UDim2.fromOffset(58, 58),
@@ -374,7 +374,7 @@ function SkillsApp.RenderTree()
 			for r = 1, nd.MaxRank do
 				local dot = Instance.new("Frame")
 				dot.Size = UDim2.fromOffset(9, 9)
-				dot.BackgroundColor3 = if r <= rank then color:Lerp(Color3.new(1, 1, 1), 0.2) else Color3.fromRGB(83, 59, 50)
+				dot.BackgroundColor3 = if r <= rank then color:Lerp(Color3.new(1, 1, 1), 0.2) else Color3.fromRGB(103, 55, 37)
 				dot.BorderSizePixel = 0
 				dot.ZIndex = 5
 				dot.Parent = pips

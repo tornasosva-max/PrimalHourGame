@@ -354,7 +354,7 @@ local function showCard(o: CardOpts): number
 			tile.LayoutOrder = i
 			tile.ZIndex = 3
 			tile.Parent = row
-			Cartoon.Card(tile, Color3.fromRGB(92, 78, 62), { Name = "Slab", Size = UDim2.fromScale(1, 1), SliceScale = 0.32, ZIndex = 3 })
+			Cartoon.Card(tile, Color3.fromRGB(114, 69, 41), { Name = "Slab", Size = UDim2.fromScale(1, 1), SliceScale = 0.32, ZIndex = 3 })
 			local icon = LevelUI.ItemIcon(tile, id, 54)
 			icon.AnchorPoint = Vector2.new(0.5, 0)
 			icon.Position = UDim2.new(0.5, 0, 0, 8)

@@ -22,32 +22,32 @@ Cartoon.INK = Color3.fromRGB(34, 22, 16)
 
 Cartoon.Colors = {
 	-- tablet apps
-	Map = Color3.fromRGB(50, 150, 235),
-	Journal = Color3.fromRGB(175, 140, 80),
-	Armory = Color3.fromRGB(215, 60, 55),
-	Gear = Color3.fromRGB(70, 165, 75),
-	Garage = Color3.fromRGB(240, 135, 35),
-	Skills = Color3.fromRGB(230, 175, 30),
-	GeneLab = Color3.fromRGB(150, 85, 215),
-	Quests = Color3.fromRGB(30, 165, 150),
-	Nursery = Color3.fromRGB(120, 190, 70),
-	Crate = Color3.fromRGB(235, 185, 40),
-	Store = Color3.fromRGB(225, 70, 140),
-	Settings = Color3.fromRGB(105, 115, 130),
-	Inventory = Color3.fromRGB(165, 100, 55),
-	Crafting = Color3.fromRGB(85, 90, 215),
-	Rebirth = Color3.fromRGB(30, 175, 215), -- v139 time-cyan
+	Map = Color3.fromRGB(30, 146, 255),
+	Journal = Color3.fromRGB(214, 150, 52),
+	Armory = Color3.fromRGB(242, 56, 52),
+	Gear = Color3.fromRGB(52, 186, 70),
+	Garage = Color3.fromRGB(255, 132, 20),
+	Skills = Color3.fromRGB(255, 184, 16),
+	GeneLab = Color3.fromRGB(162, 78, 246),
+	Quests = Color3.fromRGB(8, 188, 164),
+	Nursery = Color3.fromRGB(112, 206, 48),
+	Crate = Color3.fromRGB(255, 88, 130),
+	Store = Color3.fromRGB(255, 62, 148),
+	Settings = Color3.fromRGB(92, 122, 176),
+	Inventory = Color3.fromRGB(214, 112, 44),
+	Crafting = Color3.fromRGB(92, 92, 246),
+	Rebirth = Color3.fromRGB(12, 188, 236), -- v139 time-cyan
 	-- sub tabs
-	All = Color3.fromRGB(105, 115, 130),
-	Guns = Color3.fromRGB(70, 130, 75),
-	Melee = Color3.fromRGB(200, 90, 50),
-	Boss = Color3.fromRGB(180, 40, 60),
-	Weapons = Color3.fromRGB(215, 60, 55),
-	Gadgets = Color3.fromRGB(50, 150, 235),
+	All = Color3.fromRGB(92, 122, 176),
+	Guns = Color3.fromRGB(58, 172, 74),
+	Melee = Color3.fromRGB(236, 92, 38),
+	Boss = Color3.fromRGB(214, 34, 66),
+	Weapons = Color3.fromRGB(242, 56, 52),
+	Gadgets = Color3.fromRGB(30, 146, 255),
 	Consumables = Color3.fromRGB(225, 70, 90),
-	Backpacks = Color3.fromRGB(200, 120, 50),
+	Backpacks = Color3.fromRGB(232, 124, 36),
 	Kits = Color3.fromRGB(225, 70, 90),
-	Armor = Color3.fromRGB(70, 120, 200),
+	Armor = Color3.fromRGB(52, 118, 240),
 	-- v107 fishing hut tabs
 	FishSell = Color3.fromRGB(235, 175, 40),
 	FishRods = Color3.fromRGB(40, 150, 200),
@@ -86,6 +86,96 @@ function Cartoon.Icon(parent: Instance, name: string, size: number, props: { [st
 	end
 	img.Parent = parent
 	return img
+end
+
+-- v165 hand-made touches ---------------------------------------------------------------------------
+-- The little white brush strokes in a card's top-left corner. Its own picture, so it stays white on any
+-- colour. `px` = its size.
+local function brushShine(parent: GuiObject, px: number, z: number)
+	local s = Instance.new("ImageLabel")
+	s.Name = "BrushShine"
+	s.BackgroundTransparency = 1
+	s.Image = Icons.Pre.Shine
+	s.ImageTransparency = 0.12
+	s.Position = UDim2.fromOffset(math.floor(px * 0.36), math.floor(px * 0.3)) -- (inside the ink line)
+	s.Size = UDim2.fromOffset(math.floor(px * 1.15), math.floor(px * 1.15))
+	s.ZIndex = z
+	s.Active = false
+	s.Interactable = false
+	s.Parent = parent
+	if parent:IsA("ImageLabel") or parent:IsA("ImageButton") then
+		local img = parent :: ImageLabel
+		img:GetPropertyChangedSignal("ImageTransparency"):Connect(function()
+			s.ImageTransparency = math.max(0.12, img.ImageTransparency)
+		end)
+	end
+end
+
+-- Is it really on screen? (every parent visible, its ScreenGui on)
+local function onScreen(gui: GuiObject): boolean
+	local node: Instance? = gui
+	while node do
+		if node:IsA("GuiObject") and not node.Visible then
+			return false
+		elseif node:IsA("LayerCollector") then
+			return node.Enabled
+		end
+		node = node.Parent
+	end
+	return false
+end
+
+-- Living icons: every second or so ONE icon on screen does a little hop, like it noticed you. One
+-- shared loop and one short tween at a time, so it costs nothing on phones.
+local living: { GuiObject } = {}
+local livingLoop = false
+local function alive(icon: GuiObject)
+	table.insert(living, icon)
+	if livingLoop then
+		return
+	end
+	livingLoop = true
+	task.spawn(function()
+		while true do
+			task.wait(0.9 + math.random() * 0.8)
+			local shown = {}
+			for i = #living, 1, -1 do
+				local g = living[i]
+				if not g:IsDescendantOf(game) then
+					table.remove(living, i)
+				elseif onScreen(g) then
+					table.insert(shown, g)
+				end
+			end
+			if #shown > 0 then
+				local g = shown[math.random(#shown)]
+				local home = g:GetAttribute("Home") or g.Position
+				g:SetAttribute("Home", home)
+				local side = if math.random() < 0.5 then -1 else 1
+				TweenService:Create(g, TweenInfo.new(0.13, Enum.EasingStyle.Quad), { Position = home - UDim2.fromScale(0, 0.16), Rotation = 11 * side }):Play()
+				task.wait(0.13)
+				TweenService:Create(g, TweenInfo.new(0.65, Enum.EasingStyle.Elastic), { Position = home, Rotation = 0 }):Play()
+			end
+		end
+	end)
+end
+Cartoon.Alive = alive
+
+-- "Stuck on by hand": a small tilt that is always the same for the same name. Never inside something that
+-- scrolls or clips (Roblox doesn't clip rotated things).
+local function handTilt(gui: GuiObject, name: string): number
+	local node = gui.Parent
+	while node and not node:IsA("LayerCollector") do
+		if node:IsA("GuiObject") and node.ClipsDescendants then
+			return 0
+		end
+		node = node.Parent
+	end
+	local h = 0
+	for i = 1, #name do
+		h = (h * 31 + string.byte(name, i)) % 997
+	end
+	return if h % 2 == 0 then 1 + (h % 10) / 10 else -1 - (h % 10) / 10
 end
 
 export type ButtonOptions = {
@@ -177,6 +267,11 @@ function Cartoon.Button(o: ButtonOptions): (TextButton, (boolean) -> ())
 	slab.SliceScale = math.clamp(h / 150, 0.18, 0.45)
 	slab.Size = UDim2.fromScale(1, 1)
 	slab.Parent = b
+	if h >= 30 and (o.Vertical or not o.Icon) then
+		brushShine(slab, math.clamp(math.floor(h * 0.3), 11, 24), 1) -- (with an icon at the left it would be under it)
+	end
+	local tilt = if o.Vertical then handTilt(b, b.Name) else 0
+	b.Rotation = tilt
 
 	-- the selected button wears a white ring (v141, was claw marks)
 	local ringCorner = Instance.new("UICorner")
@@ -202,7 +297,7 @@ function Cartoon.Button(o: ButtonOptions): (TextButton, (boolean) -> ())
 		m.ZIndex = 2
 		m.Parent = b
 		if o.Icon then
-			Cartoon.Icon(m, o.Icon, math.floor(px * 0.8), { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.48), ZIndex = 3 })
+			alive(Cartoon.Icon(m, o.Icon, math.floor(px * 0.86), { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.48), ZIndex = 3 }))
 		end
 		medal = m
 	end
@@ -247,10 +342,12 @@ function Cartoon.Button(o: ButtonOptions): (TextButton, (boolean) -> ())
 	local hovered = false
 	local function paint()
 		local on = selected or o.Bright or hovered
-		local c = if on then lighten(color, 0.08) else darken(color, 0.22):Lerp(Color3.fromRGB(110, 100, 92), 0.25)
+		-- (v165: the others used to be mixed with grey, which made whole menus look faded. Now they are
+		-- just a deeper shade of their own colour)
+		local c = if on then color else darken(color, 0.24)
 		slab.ImageColor3 = c
 		if medal then
-			medal.ImageColor3 = if on then lighten(color, 0.45) else darken(color, 0.05):Lerp(Color3.fromRGB(170, 160, 150), 0.35)
+			medal.ImageColor3 = lighten(color, if on then 0.6 else 0.42)
 		end
 		ring.Enabled = selected
 	end
@@ -267,8 +364,8 @@ function Cartoon.Button(o: ButtonOptions): (TextButton, (boolean) -> ())
 		paint()
 		tweenTo(if selected then 1.07 else 1.05)
 		-- a little wiggle so it feels alive
-		b.Rotation = -2
-		TweenService:Create(b, TweenInfo.new(0.25, Enum.EasingStyle.Elastic), { Rotation = 0 }):Play()
+		b.Rotation = tilt - 4
+		TweenService:Create(b, TweenInfo.new(0.45, Enum.EasingStyle.Elastic), { Rotation = tilt }):Play()
 	end)
 	b.MouseLeave:Connect(function()
 		hovered = false
@@ -333,7 +430,7 @@ function Cartoon.Slab(parent: Instance, color: Color3, sliceScale: number?): Ima
 	slab.Parent = parent
 	local grad = Instance.new("UIGradient")
 	grad.Rotation = 90
-	grad.Color = ColorSequence.new(Color3.new(1, 1, 1), Color3.fromRGB(165, 165, 165))
+	grad.Color = ColorSequence.new(Color3.new(1, 1, 1), Color3.fromRGB(222, 212, 220))
 	grad.Parent = slab
 	return slab
 end
@@ -418,8 +515,8 @@ Cartoon.Body = Theme.Body or Theme.Mono
 
 local CREAM = Color3.fromRGB(255, 244, 222)
 Cartoon.CREAM = CREAM
-Cartoon.WELL = Color3.fromRGB(40, 30, 27) -- the dark inside of windows and cards
-Cartoon.GREEN = Color3.fromRGB(70, 200, 85)
+Cartoon.WELL = Color3.fromRGB(58, 28, 30) -- the dark inside of windows and cards
+Cartoon.GREEN = Color3.fromRGB(60, 208, 70)
 Cartoon.GOLD = Color3.fromRGB(255, 196, 40)
 Cartoon.PINK = Color3.fromRGB(240, 70, 150)
 Cartoon.RED = Color3.fromRGB(225, 60, 60)
@@ -466,6 +563,10 @@ function Cartoon.Card(parent: Instance?, color: Color3, props: { [string]: any }
 	if studs == "Face" or studs == "Both" then
 		Cartoon.StudFace(c, lighten(color, 0.15), { Transparency = 0.7, Inset = 12, Stud = 22 })
 	end
+	local ch = c.Size.Y.Offset
+	if button and ch >= 26 and c.ImageTransparency < 0.5 then
+		brushShine(c, math.clamp(math.floor(ch * 0.3), 10, 26), c.ZIndex)
+	end
 	c.Parent = parent
 	return c
 end
@@ -485,7 +586,15 @@ function Cartoon.TitleText(parent: Instance, text: string, size: number, props: 
 	l.Size = UDim2.new(1, 0, 0, size + 6)
 	l.Active = false
 	apply(l, props)
-	inkOutline(l, size * 1.25)
+	inkOutline(l, size * 1.4)
+	-- v165: big titles sit a touch crooked, like hand lettering (not where they'd be clipped)
+	if size >= 26 and l.Rotation == 0 then
+		task.defer(function() -- (after the caller has put it on the screen)
+			if l.Parent and handTilt(l, "title") ~= 0 then
+				l.Rotation = -1.5
+			end
+		end)
+	end
 	-- v155: a warm shine down the letters (top white, bottom a touch of gold)
 	if size >= 20 then
 		local g = Instance.new("UIGradient")
@@ -665,7 +774,7 @@ function Cartoon.Bar(parent: Instance, color: Color3, props: { [string]: any }?)
 	track.Name = "Bar"
 	track.BackgroundTransparency = 1
 	track.Image = Icons.Pre.Pill
-	track.ImageColor3 = Color3.fromRGB(66, 52, 46)
+	track.ImageColor3 = Color3.fromRGB(82, 46, 31)
 	track.ScaleType = Enum.ScaleType.Slice
 	track.SliceCenter = Rect.new(32, 31, 96, 33)
 	track.Size = UDim2.fromOffset(200, 22)
@@ -1048,12 +1157,12 @@ function Cartoon.Window(o: WindowOptions)
 	well.Size = UDim2.new(1, -32, 1, -head - 16)
 	well.ZIndex = 2
 	well.Parent = panel
-	UIKit.Corner(well, 14)
+	UIKit.HandCorner(well, 15)
 	local ws = Instance.new("UIStroke")
 	ws.Color = Cartoon.INK
 	ws.Thickness = 2.5
 	ws.Parent = well
-	Cartoon.StudFace(well, Color3.fromRGB(150, 125, 110), { Transparency = 0.88, Inset = 6, Stud = 30 })
+	Cartoon.StudFace(well, Color3.fromRGB(168, 105, 76), { Transparency = 0.88, Inset = 6, Stud = 30 })
 	local x = 22
 	if o.Icon then
 		local medal = Instance.new("ImageLabel")
@@ -1065,7 +1174,7 @@ function Cartoon.Window(o: WindowOptions)
 		medal.Size = UDim2.fromOffset(84, 84)
 		medal.ZIndex = 6
 		medal.Parent = panel
-		Cartoon.Icon(medal, o.Icon, 64, { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.48), ZIndex = 7 })
+		alive(Cartoon.Icon(medal, o.Icon, 68, { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.48), ZIndex = 7 }))
 		x = 76
 	end
 	local title = Cartoon.TitleText(panel, o.Title, 32, {

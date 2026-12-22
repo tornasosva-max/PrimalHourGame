@@ -12,7 +12,7 @@ local SettingsController = require(Controllers.SettingsController)
 local UIKit = require(UI.UIKit)
 local Cartoon = require(UI.Cartoon)
 local Theme = UIKit.Theme
-local CLAY = Color3.fromRGB(86, 67, 57)
+local CLAY = Color3.fromRGB(107, 59, 38)
 local GOLD_TEXT = Color3.fromRGB(255, 214, 110)
 
 local SettingsApp = {}

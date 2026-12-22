@@ -92,7 +92,7 @@ local function drawPaint(id: string, mine: any)
 	end
 	for i, name in Vehicles.Stripes do
 		local on = mine.Stripe == name
-		local b = Cartoon.Card(card, if on then Color3.fromRGB(255, 186, 50) else Color3.fromRGB(120, 100, 90), { Name = name, Position = UDim2.fromOffset(12 + (i - 1) * 67, 84), Size = UDim2.fromOffset(63, 34), SliceScale = 0.18, ZIndex = 3 }, true) :: any
+		local b = Cartoon.Card(card, if on then Color3.fromRGB(255, 186, 50) else Color3.fromRGB(134, 86, 65), { Name = name, Position = UDim2.fromOffset(12 + (i - 1) * 67, 84), Size = UDim2.fromOffset(63, 34), SliceScale = 0.18, ZIndex = 3 }, true) :: any
 		Cartoon.Bouncy(b, 1.08, 0.94)
 		Cartoon.Text(b, if name == "None" then "PLAIN" else string.upper(name), 13, { TextScaled = true, TextXAlignment = Enum.TextXAlignment.Center, Position = UDim2.fromOffset(5, 7), Size = UDim2.new(1, -10, 1, -15), ZIndex = 4 })
 		b.Activated:Connect(function()

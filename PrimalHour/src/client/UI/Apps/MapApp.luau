@@ -20,7 +20,7 @@ local ClientData = require(Controllers.ClientData)
 local UIKit = require(UI.UIKit)
 local Cartoon = require(UI.Cartoon)
 local Theme = UIKit.Theme
-local CLAY = Color3.fromRGB(86, 67, 57)
+local CLAY = Color3.fromRGB(107, 59, 38)
 local GOLD_TEXT = Color3.fromRGB(255, 214, 110)
 local FOG_A = Color3.fromRGB(104, 114, 140) -- v141: soft storm-cloud fog
 local FOG_B = Color3.fromRGB(136, 146, 172)
@@ -467,7 +467,7 @@ function MapApp.Build(container: Frame)
 	Cartoon.Card(container, Color3.fromRGB(170, 115, 60), { Name = "MapFrame", Position = UDim2.fromOffset(4, 4), Size = UDim2.fromOffset(MAP_SIZE + 20, MAP_SIZE + 20), SliceScale = 0.3 })
 	local canvas = Instance.new("Frame")
 	canvas.Name = "Canvas"
-	canvas.BackgroundColor3 = Color3.fromRGB(45, 30, 25)
+	canvas.BackgroundColor3 = Color3.fromRGB(56, 30, 20)
 	canvas.BorderSizePixel = 0
 	canvas.Position = UDim2.fromOffset(14, 14)
 	canvas.Size = UDim2.fromOffset(MAP_SIZE, MAP_SIZE)

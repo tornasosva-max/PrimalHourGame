@@ -31,9 +31,9 @@ local ViewportInk = require(UI.ViewportInk)
 local ClassPicker = {}
 local player = Players.LocalPlayer
 
-local CLAY = Color3.fromRGB(86, 67, 57)
-local DARK = Color3.fromRGB(50, 39, 35)
-local ROW = Color3.fromRGB(68, 53, 47)
+local CLAY = Color3.fromRGB(107, 59, 38)
+local DARK = Color3.fromRGB(62, 35, 24)
+local ROW = Color3.fromRGB(84, 46, 31)
 local OFF = Color3.fromRGB(128, 114, 106)
 local TIER_COLORS = {
 	Starter = Color3.fromRGB(40, 155, 175),
@@ -676,7 +676,7 @@ function ClassPicker.Build(container: Frame, onOpenTree: (string) -> ())
 	end
 	disc("Base", 0.34, 5.7, -0.86, Color3.fromRGB(238, 228, 208))
 	rim = disc("Rim", 0.36, 5.2, -0.52, Classes.List[viewing].Color)
-	disc("Top", 0.38, 4.75, -0.18, Color3.fromRGB(62, 50, 46))
+	disc("Top", 0.38, 4.75, -0.18, Color3.fromRGB(77, 47, 36))
 	Cartoon.Text(stage, "DRAG TO SPIN", 11, { TextXAlignment = Enum.TextXAlignment.Center, AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -6), Size = UDim2.fromOffset(160, 14), TextTransparency = 0.25, ZIndex = 3 })
 
 	-- drag to turn
