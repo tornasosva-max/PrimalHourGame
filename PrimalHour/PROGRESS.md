@@ -3015,7 +3015,7 @@ no sync, no playtest, no place save. Test everything below as soon as Studio rec
   new sounds play (checked by the sounds created). Not tested by ear, nor the fallback sounds from real server events.
   Studio's 3D view captured black during these tests (the Studio window was minimized), so only the UI was looked at.
 
-## v164 — v163's layout fixed on a real 1366 x 768 screen, Aurora Beam sound (place version 437, not published yet)
+## v164 — v163's layout fixed on a real 1366 x 768 screen, Aurora Beam sound (place version 437, published with v165 as version 442)
 - Looked at the published game on the owner's laptop (1366 x 768, in the Roblox app) and fixed what overlapped:
   - The STORE tile's sun rays and VIP badge sat on the Journey / tutorial card: the left button column now starts under
     the card (`HUD` rescale: topLimit = 70 + 174 px x scale; it was 64).
@@ -3027,7 +3027,7 @@ no sync, no playtest, no place save. Test everything below as soon as Studio rec
   (9116275998) restarted on every shot plus a shimmer layer. All 253 sound ids in Config.Audio load (ContentProvider check).
 - Tested in a Studio playtest at 1366 x 768 with Studio in front (the 3D view draws then): HUD, tablet, Store, Bag.
 
-## v165 - washed-out look fixed, hand-made looking UI (place version 442, not published yet; includes v164)
+## v165 - washed-out look fixed, hand-made looking UI (place version 442, published 2026-12-22; includes v164)
 - **Fog was the main washed-out cause:** each biome added thick fog on top of the time of day, so everything past ~100 studs
   turned one flat colour. `LightingController`: BIOME_AIR 0.45 and WEATHER_AIR 0.6 scale the biome / weather fog. The base fog of
   Dawn, Dusk, Night and Blood Moon is lower too (`Config/DayNight`).
