@@ -99,6 +99,9 @@ local function levelCard(): boolean
 end
 
 function NotifyUI.Toast(text: string, kind: string?)
+	if Players.LocalPlayer:GetAttribute("DinoFree") then
+		return -- (v168: nothing to read while you're the free T-Rex)
+	end
 	if levelCard() then
 		table.insert(held, { text, kind or "Info" })
 		if #held > 3 then

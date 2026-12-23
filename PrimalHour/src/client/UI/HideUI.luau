@@ -162,6 +162,7 @@ function HideUI.Init()
 				and not Device.IsMobile()
 				and not State.Cinematic
 				and not menuOpen
+				and not player:GetAttribute("DinoFree") -- (v168: FreeDinoUI cleared the screen)
 			if State.HideUI then
 				tuckAll() -- a panel that was only built just now
 			end

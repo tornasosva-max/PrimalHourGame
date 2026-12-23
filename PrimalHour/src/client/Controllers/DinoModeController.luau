@@ -2,7 +2,7 @@
 --  LMB bite, 1/2/3 abilities (mobile buttons too), dino camera, leap/charge/dive/sprint/
 --  flight movement, the hunger + ability HUD, and the victim side (knockback, stun).
 
-local ContextActionService = game:GetService("ContextActionService")
+local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -18,8 +18,7 @@ local State = require(Controllers.State)
 local Actions = require(Controllers.Actions)
 local CameraController = require(Controllers.CameraController)
 local MovementController = require(Controllers.MovementController)
-local UIKit = require(Controllers.Parent.UI.UIKit)
-local Theme = UIKit.Theme
+
 
 local player = Players.LocalPlayer
 
@@ -30,7 +29,7 @@ local flying = false
 local flyMover: LinearVelocity? = nil
 local flyAlign: AlignOrientation? = nil
 local flyVelocity = Vector3.zero -- eased, so flight feels like gliding instead of snapping
-local hud = {} :: any
+
 
 -- WASD / thumbstick as (x = right, z = back) relative to the camera. Read from the Humanoid's
 -- MoveDirection (the movement scripts keep feeding it while we fly), so keyboard, gamepad and the
@@ -74,31 +73,6 @@ local function aimPoint(): Vector3
 	return if hit then hit.Position else cam.CFrame.Position + cam.CFrame.LookVector * 150
 end
 
-local function use(slot: number)
-	local sp = species()
-	if not sp or State.TabletOpen then
-		return
-	end
-	-- a click on a menu (evolve panel, Alt cursor) isn't a bite; ability keys always work
-	if slot == 0 and State.IsMouseFree() then
-		return
-	end
-	local cd
-	if slot == 0 then
-		cd = math.max(0.7, Dinos[sp].AttackCooldown * 0.7)
-	else
-		local a = (DinoMode.Abilities[sp] or {})[slot]
-		if not a then
-			return
-		end
-		cd = a.Cooldown
-	end
-	if os.clock() < (cooldowns[slot] or 0) then
-		return
-	end
-	cooldowns[slot] = os.clock() + cd
-	Net.Get("DinoAbility"):FireServer(slot, aimPoint())
-end
 
 -- Movement abilities ----------------------------------------------------------------------------------------
 
@@ -107,6 +81,51 @@ local function impulse(velocity: Vector3)
 	if r then
 		r.AssemblyLinearVelocity = velocity
 	end
+end
+
+-- v168: push the body level for a moment (gravity still works). Setting AssemblyLinearVelocity doesn't do it:
+-- the Humanoid brakes it away on the very next physics step, so bites, charges and leaps hardly moved you.
+local pushId = 0
+local function push(way: Vector3 | () -> Vector3, speed: number, seconds: number)
+	local r = rootPart()
+	if not r then
+		return
+	end
+	pushId += 1
+	local id = pushId
+	local old = r:FindFirstChild("PH_Push")
+	if old then
+		old:Destroy()
+	end
+	local att = Instance.new("Attachment")
+	att.Name = "PH_Push"
+	local lv = Instance.new("LinearVelocity")
+	lv.Attachment0 = att
+	lv.RelativeTo = Enum.ActuatorRelativeTo.World
+	lv.VelocityConstraintMode = Enum.VelocityConstraintMode.Plane
+	lv.PrimaryTangentAxis = Vector3.xAxis
+	lv.SecondaryTangentAxis = Vector3.zAxis
+	lv.MaxForce = math.huge
+	local function aimIt()
+		local d = if type(way) == "function" then way() else way
+		lv.PlaneVelocity = Vector2.new(d.X, d.Z) * speed
+	end
+	aimIt()
+	lv.Parent = att
+	att.Parent = r
+	local endT = os.clock() + seconds
+	local conn
+	conn = RunService.Heartbeat:Connect(function()
+		if os.clock() > endT or id ~= pushId or not att.Parent or flying then
+			conn:Disconnect()
+			att:Destroy()
+			if id == pushId and r.Parent and not flying then
+				r.AssemblyLinearVelocity *= Vector3.new(0.25, 1, 0.25)
+			end
+			return
+		end
+		aimIt()
+	end)
 end
 
 local function stopFlight()
@@ -251,33 +270,12 @@ local function onMove(data)
 		if hum then
 			hum:ChangeState(Enum.HumanoidStateType.Jumping)
 		end
-		local v = dir * (data.Speed or 60) + Vector3.new(0, 38, 0)
-		impulse(v)
-		-- keep the horizontal push for a moment while the Humanoid settles into the jump
-		local endT = os.clock() + 0.35
-		local conn
-		conn = RunService.Heartbeat:Connect(function()
-			local rp = rootPart()
-			if not rp or os.clock() > endT then
-				conn:Disconnect()
-				return
-			end
-			local cur = rp.AssemblyLinearVelocity
-			rp.AssemblyLinearVelocity = Vector3.new(v.X, cur.Y, v.Z)
-		end)
+		impulse(dir * (data.Speed or 60) + Vector3.new(0, 38, 0))
+		push(dir, data.Speed or 60, 0.45)
 	elseif data.Kind == "Charge" then
-		local endT = os.clock() + (data.Duration or 1.5)
-		local conn
-		conn = RunService.Heartbeat:Connect(function()
-			local rp = rootPart()
-			if not rp or os.clock() > endT then
-				conn:Disconnect()
-				return
-			end
-			local look = workspace.CurrentCamera.CFrame.LookVector * Vector3.new(1, 0, 1)
-			local v = rp.AssemblyLinearVelocity
-			rp.AssemblyLinearVelocity = Vector3.new(0, v.Y, 0) + look.Unit * (data.Speed or 50)
-		end)
+		push(function()
+			return (workspace.CurrentCamera.CFrame.LookVector * Vector3.new(1, 0, 1)).Unit
+		end, data.Speed or 50, data.Duration or 1.5)
 	elseif data.Kind == "Sprint" then
 		MovementController.SpeedMultiplier = data.Multiplier or 1.5
 		task.delay(data.Duration or 5, function()
@@ -296,269 +294,205 @@ local function onMove(data)
 		if hum then
 			hum:ChangeState(Enum.HumanoidStateType.Freefall)
 		end
-		impulse((data.To - r.Position).Unit * 120)
+		local way = (data.To - r.Position).Unit
+		impulse(way * 120)
+		push(way * Vector3.new(1, 0, 1), 120, 0.7)
 		if was then
 			task.delay(1.2, startFlight)
 		end
 	end
 end
 
--- HUD ---------------------------------------------------------------------------------------------------------
+-- Attacks ------------------------------------------------------------------------------------------------------
+-- v168 (owner: "you can't tell you did the attack at all"): everything you see and feel happens on the key
+-- press: you turn to the target, the pose, the comic-book effects (DinoFx), sounds, camera and movement.
+-- The server does the damage and answers with "DinoHit" for each thing you hit.
 
-local MAGENTA = Color3.fromRGB(220, 50, 200)
+local FLAT = Vector3.new(1, 0, 1)
+local bites = 0
+local contactAt = 0
+local POSE = { DiveBomb = "Dive", Snatch = "Dive", PackCall = "Roar" }
+local POSE_TIME = { Pounce = 0.9, Roar = 1.6, PackCall = 1, TailSweep = 0.7, BiteShake = 1, Spit = 0.5, Stomp = 0.9, Hum = 1.2, Flight = 0.6, DiveBomb = 1.2 }
+local MISS = { Bite = true, TailSweep = true, Stomp = true, BiteShake = true, Pounce = true, Charge = true, Spit = true, FireBreath = true, DiveBomb = true }
 
-local function bar(parent: Instance, y: number, label: string, color: Color3): (Frame, TextLabel)
-	local name = UIKit.Label({ Text = label, TextSize = 10, TextColor3 = Theme.TextDim, Position = UDim2.fromOffset(12, y - 2), Size = UDim2.fromOffset(62, 12), Parent = parent })
-	local track = Instance.new("Frame")
-	hud.bars = hud.bars or {}
-	table.insert(hud.bars, { Name = name, Track = track, Y = y })
-	track.BackgroundColor3 = Theme.PanelLight
-	track.BorderSizePixel = 0
-	track.Position = UDim2.fromOffset(76, y)
-	track.Size = UDim2.new(1, -88, 0, 9)
-	track.Parent = parent
-	UIKit.Corner(track, 3)
-	local fill = Instance.new("Frame")
-	fill.BorderSizePixel = 0
-	fill.BackgroundColor3 = color
-	fill.Size = UDim2.fromScale(1, 1)
-	fill.Parent = track
-	UIKit.Corner(fill, 3)
-	local txt = UIKit.Label({ Text = "", TextSize = 9, TextXAlignment = Enum.TextXAlignment.Center, Size = UDim2.fromScale(1, 1), ZIndex = 3, TextStrokeTransparency = 0.4, Parent = track })
-	return fill, txt
-end
-
-local function buildHud()
-	local gui = Instance.new("ScreenGui")
-	gui.Name = "PH_DinoHUD"
-	gui.ResetOnSpawn = false
-	gui.DisplayOrder = 9
-	gui.Enabled = false
-	gui.Parent = player:WaitForChild("PlayerGui")
-	local panel = UIKit.Panel({ AnchorPoint = Vector2.new(1, 1), Position = UDim2.new(1, -18, 1, -18), Size = UDim2.fromOffset(330, 262), Parent = gui })
-	hud.stroke = UIKit.Stroke(panel, MAGENTA, 2, 0.2)
-	local scale = Instance.new("UIScale")
-	scale.Parent = panel
-	local Device = require(Controllers.Device)
-	-- v159 phones: a small, readable card at the top-left: name + level, the four bars and TURN HUMAN.
-	-- (The abilities, side and EVOLVE already have their own round buttons on the right, so the card
-	-- doesn't list them again; the old full panel shrunk to half size and the text was unreadable.)
-	local function rescale()
-		local vp = workspace.CurrentCamera.ViewportSize
-		local mobile = Device.IsMobile()
-		hud.compact = mobile
-		if mobile then
-			panel.AnchorPoint = Vector2.new(0, 0)
-			panel.Position = UDim2.fromOffset(8, 4)
-			panel.Size = UDim2.fromOffset(230, 132)
-			scale.Scale = math.clamp(vp.Y / 430, 0.7, 1)
-		else
-			panel.AnchorPoint = Vector2.new(1, 1)
-			panel.Position = UDim2.new(1, -18, 1, -18)
-			panel.Size = UDim2.fromOffset(330, 262)
-			scale.Scale = math.clamp(math.min(vp.X / 1280, vp.Y / 800), 0.65, 1.1)
-		end
-		if hud.human then
-			hud.chip.Visible = not mobile
-			hud.footer.Visible = not mobile
-			for i = 0, 3 do
-				hud.rows[i].Frame.Visible = not mobile
-			end
-			for k, b in hud.bars or {} do
-				local y = if mobile then 32 + (k - 1) * 16 else b.Y
-				b.Name.Position = UDim2.fromOffset(12, y - 2)
-				b.Track.Position = UDim2.fromOffset(76, y)
-			end
-			-- TURN HUMAN: inside the card on phones (under it, the backpack pill / ADMIN tab covered it)
-			local h = hud.human :: TextButton
-			if mobile then
-				h.AnchorPoint = Vector2.new(0, 1)
-				h.Position = UDim2.new(0, 12, 1, -8)
-				h.Size = UDim2.new(1, -24, 0, 26)
-			else
-				h.AnchorPoint = Vector2.new(1, 1)
-				h.Position = UDim2.new(1, 0, 0, -6)
-				h.Size = UDim2.fromOffset(150, 28)
-			end
-		end
-	end
-	rescale()
-	workspace.CurrentCamera:GetPropertyChangedSignal("ViewportSize"):Connect(rescale)
-	hud.rescale = rescale
-	hud.title = UIKit.Label({ Text = "", FontFace = Theme.Display, TextSize = 16, TextColor3 = MAGENTA, Position = UDim2.fromOffset(12, 8), Size = UDim2.new(1, -90, 0, 20), TextTruncate = Enum.TextTruncate.AtEnd, Parent = panel })
-	hud.level = UIKit.Label({ Text = "", FontFace = Theme.Mono, TextSize = 13, TextColor3 = Theme.Text, TextXAlignment = Enum.TextXAlignment.Right, AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -12, 0, 10), Size = UDim2.fromOffset(80, 18), Parent = panel })
-	-- side chip
-	local chip = Instance.new("TextButton")
-	chip.Text = ""
-	chip.AutoButtonColor = true
-	chip.Position = UDim2.fromOffset(12, 32)
-	chip.Size = UDim2.new(1, -24, 0, 24)
-	chip.Parent = panel
-	UIKit.Corner(chip, 6)
-	hud.chip = chip
-	hud.chipText = UIKit.Label({ Text = "", FontFace = Theme.Mono, TextSize = 12, TextXAlignment = Enum.TextXAlignment.Center, Size = UDim2.fromScale(1, 1), Parent = chip })
-	chip.Activated:Connect(function()
-		DinoModeController.ToggleSide()
-	end)
-	hud.hp, hud.hpText = bar(panel, 66, "HEALTH", Color3.fromRGB(110, 220, 140))
-	hud.stam, hud.stamText = bar(panel, 82, "STAMINA", Color3.fromRGB(90, 200, 255))
-	hud.hunger, hud.hungerText = bar(panel, 98, "HUNGER", Theme.Accent)
-	hud.xp, hud.xpText = bar(panel, 114, "XP", MAGENTA)
-	hud.rows = {}
-	for i = 0, 3 do
-		local row = Instance.new("Frame")
-		row.BackgroundColor3 = Theme.PanelLight
-		row.BackgroundTransparency = 0.2
-		row.Position = UDim2.fromOffset(12, 132 + i * 24)
-		row.Size = UDim2.new(1, -24, 0, 20)
-		row.ClipsDescendants = true
-		row.Parent = panel
-		UIKit.Corner(row, 4)
-		local cd = Instance.new("Frame")
-		cd.BorderSizePixel = 0
-		cd.BackgroundColor3 = Color3.new(0, 0, 0)
-		cd.BackgroundTransparency = 0.45
-		cd.Size = UDim2.fromScale(0, 1)
-		cd.ZIndex = 2
-		cd.Parent = row
-		local label = UIKit.Label({ Text = "", TextSize = 12, Position = UDim2.fromOffset(8, 0), Size = UDim2.new(1, -16, 1, 0), ZIndex = 3, Parent = row })
-		hud.rows[i] = { Frame = row, Cd = cd, Label = label }
-	end
-	-- TURN HUMAN button sitting on top of the panel
-	local human = Instance.new("TextButton")
-	human.Name = "TurnHuman"
-	human.Text = "TURN HUMAN  [H]"
-	human.FontFace = Theme.Display
-	human.TextSize = 13
-	human.TextColor3 = Color3.fromRGB(30, 24, 16)
-	human.BackgroundColor3 = Color3.fromRGB(235, 225, 200)
-	human.AnchorPoint = Vector2.new(1, 1)
-	human.Position = UDim2.new(1, 0, 0, -6)
-	human.Size = UDim2.fromOffset(150, 28)
-	human.Parent = panel
-	UIKit.Corner(human, 7)
-	UIKit.Stroke(human, Color3.new(0, 0, 0), 1.5, 0.3)
-	human.Activated:Connect(function()
-		DinoModeController.TurnHuman()
-	end)
-	hud.human = human
-	hud.footer = UIKit.Label({ Text = "", FontFace = Theme.Mono, TextSize = 11, TextXAlignment = Enum.TextXAlignment.Center, Position = UDim2.fromOffset(12, 232), Size = UDim2.new(1, -24, 0, 18), Parent = panel })
-
-	-- hit feedback under the crosshair
-	hud.pop = UIKit.Label({ Text = "", FontFace = Theme.Display, TextSize = 22, TextXAlignment = Enum.TextXAlignment.Center, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.58), Size = UDim2.fromOffset(420, 30), TextStrokeTransparency = 0.3, TextTransparency = 1, TextStrokeColor3 = Color3.new(0, 0, 0), Parent = gui })
-	hud.gui = gui
-	rescale() -- (again, now that every part exists)
-end
-
-local function abilityCooldown(sp: string, slot: number): number
+local function cooldownOf(sp: string, slot: number): number
+	local free = if player:GetAttribute("DinoFree") then DinoMode.Free.CooldownMult else 1
 	if slot == 0 then
-		return math.max(0.7, Dinos[sp].AttackCooldown * 0.7)
+		return math.max(0.7, Dinos[sp].AttackCooldown * 0.7 * (if free < 1 then 0.6 else 1))
 	end
 	local a = (DinoMode.Abilities[sp] or {})[slot]
-	return a and a.Cooldown or 1
+	return if a then a.Cooldown * free else 1
 end
 
-local function updateHud()
-	local sp = species()
-	hud.gui.Enabled = sp ~= nil and not State.TabletOpen
-	if not sp then
+-- The best thing to bite: close, and more or less where you look.
+local function findTarget(range: number, cone: number): Vector3?
+	local r, c = rootPart(), character()
+	if not r or not c then
+		return nil
+	end
+	local look = (workspace.CurrentCamera.CFrame.LookVector * FLAT).Unit
+	local best, bestScore = nil, math.huge
+	local function try(pos: Vector3, size: number)
+		local to = (pos - r.Position) * FLAT
+		local d = to.Magnitude - size * 0.5
+		if d > range then
+			return
+		end
+		local dot = if to.Magnitude > 0.5 then to.Unit:Dot(look) else 1
+		if dot < cone then
+			return
+		end
+		local score = d - dot * range * 0.8
+		if score < bestScore then
+			best, bestScore = pos, score
+		end
+	end
+	for _, t in CollectionService:GetTagged("Damageable") do
+		if t:IsA("Model") and t ~= c and (t:GetAttribute("Health") or 0) > 0 and not t:GetAttribute("Dead") and not t:GetAttribute("IsDino") and not t:GetAttribute("Ally") then
+			try(t:GetPivot().Position, t:GetAttribute("Size") or 4)
+		end
+	end
+	if c:GetAttribute("DinoSide") == "Bad" then
+		for _, p in Players:GetPlayers() do
+			local h = p ~= player and p.Character and not p.Character:GetAttribute("IsDino") and p.Character:FindFirstChild("HumanoidRootPart")
+			if h then
+				try(h.Position, 3)
+			end
+		end
+	end
+	return best
+end
+
+-- a short burst forward, so a bite carries you into the target
+local function lunge(dir: Vector3, speed: number, seconds: number)
+	local c = character()
+	local hum = c and c:FindFirstChildOfClass("Humanoid")
+	if flying or not hum or hum.FloorMaterial == Enum.Material.Air then
 		return
 	end
+	push(dir, speed, seconds)
+end
+
+local function use(slot: number)
+	local sp = species()
+	local r = rootPart()
+	if not sp or not r or State.TabletOpen then
+		return
+	end
+	-- a click on a menu (evolve panel, Alt cursor) isn't a bite; ability keys always work
+	if slot == 0 and State.IsMouseFree() then
+		return
+	end
+	local a: any = if slot == 0 then { Type = "Bite" } else (DinoMode.Abilities[sp] or {})[slot]
+	if not a then
+		return
+	end
+	local DinoHud = require(Controllers.Parent.UI.DinoHud)
+	if os.clock() < (cooldowns[slot] or 0) then
+		DinoHud.NotReady(slot)
+		return
+	end
+	cooldowns[slot] = os.clock() + cooldownOf(sp, slot)
+
+	local kind: string = a.Type
 	local c = character() :: Model
-	local side = c:GetAttribute("DinoSide") or "Good"
-	local sideCfg = DinoMode.Sides[side] or DinoMode.Sides.Good
-	hud.stroke.Color = sideCfg.Color
-	hud.title.Text = string.upper(Dinos[sp].DisplayName)
-	hud.title.TextColor3 = sideCfg.Color
-	hud.level.Text = `LV {player:GetAttribute("DinoLevel") or 1}`
-	hud.chip.BackgroundColor3 = sideCfg.Color:Lerp(Color3.new(0, 0, 0), 0.55)
-	local mobile = require(Controllers.Device).IsMobile()
-	hud.human.Text = if mobile then "TURN HUMAN" else "TURN HUMAN  [H]"
-	if mobile ~= hud.compact then
-		hud.rescale()
-	end
-	local sideKey = if mobile then "SIDE button:" else "[G]"
-	hud.chipText.Text = if side == "Good" then `GUARDIAN · protects Rangers   {sideKey} go Rogue` else `ROGUE · hunts Rangers   {sideKey} go Guardian`
-	hud.chipText.TextColor3 = sideCfg.Color:Lerp(Color3.new(1, 1, 1), 0.5)
-	local hp, max = c:GetAttribute("Health") or 0, c:GetAttribute("MaxHealth") or 1
-	hud.hp.Size = UDim2.fromScale(math.clamp(hp / max, 0, 1), 1)
-	hud.hpText.Text = `{math.ceil(hp)} / {math.floor(max)}`
-	hud.stam.Size = UDim2.fromScale(math.clamp(State.Stamina or 1, 0, 1), 1)
-	hud.stamText.Text = if State.Sprinting then "SPRINTING" else ""
-	local hunger = player:GetAttribute("Hunger") or 100
-	hud.hunger.Size = UDim2.fromScale(hunger / 100, 1)
-	hud.hunger.BackgroundColor3 = if hunger < 25 then Theme.Danger elseif hunger > 70 then Color3.fromRGB(110, 220, 140) else Theme.Accent
-	hud.hungerText.Text = if hunger > 70 then "FED +20% DMG" elseif hunger < 25 then "STARVING" else ""
-	local need = player:GetAttribute("DinoXPNeed") or 0
-	local xp = player:GetAttribute("DinoXP") or 0
-	hud.xp.Size = UDim2.fromScale(if need > 0 then math.clamp(xp / need, 0, 1) else 1, 1)
-	hud.xpText.Text = if need > 0 then `{math.floor(xp)} / {need}` else "MAX LEVEL"
-	local names = { [0] = "BITE" }
-	for i, a in DinoMode.Abilities[sp] or {} do
-		names[i] = string.upper(a.Name)
-	end
-	for i = 0, 3 do
-		local row = hud.rows[i]
-		local left = (cooldowns[i] or 0) - os.clock()
-		local key = if i == 0 then "LMB" else tostring(i)
-		local prefix = if mobile then "" else `[{key}]  `
-		row.Label.Text = `{prefix}{names[i] or "-"}` .. (if left > 0 then `   {math.ceil(left)}s` else "")
-		row.Label.TextColor3 = if left > 0 then Theme.TextDim else Theme.Text
-		row.Cd.Size = UDim2.fromScale(if left > 0 then math.clamp(left / abilityCooldown(sp, i), 0, 1) else 0, 1)
-	end
-	local pts = player:GetAttribute("DinoPoints") or 0
-	if mobile and pts > 0 then
-		hud.level.Text ..= `  +{pts}!` -- (stat points to spend: tap EVOLVE)
-	end
-	local evo = if mobile then "TAP EVOLVE" else "[P] EVOLVE"
-	hud.footer.Text = if pts > 0 then `{evo} · {pts} STAT POINT{if pts == 1 then "" else "S"}!` else (if mobile then "TAP EVOLVE TO SPEND POINTS" else "[P] EVOLVE · SHIFT SPRINT")
-	hud.footer.TextColor3 = if pts > 0 then Theme.Accent else Theme.TextDim
-end
+	local form = c:FindFirstChild("DinoForm") :: Model?
+	local size = c:GetAttribute("Size") or 6
+	local look3 = workspace.CurrentCamera.CFrame.LookVector
+	local look = (look3 * FLAT).Unit
 
-local popToken = 0
-local function popup(text: string, color: Color3)
-	popToken += 1
-	local token = popToken
-	local pop = hud.pop :: TextLabel
-	pop.Text = text
-	pop.TextColor3 = color
-	pop.TextTransparency = 0
-	pop.TextStrokeTransparency = 0.3
-	pop.Position = UDim2.fromScale(0.5, 0.58)
-	pop.TextSize = 26
-	game:GetService("TweenService"):Create(pop, TweenInfo.new(0.15), { TextSize = 22 }):Play()
-	task.delay(1.1, function()
-		if token == popToken then
-			game:GetService("TweenService"):Create(pop, TweenInfo.new(0.35), { TextTransparency = 1, TextStrokeTransparency = 1, Position = UDim2.fromScale(0.5, 0.55) }):Play()
+	-- Where to: what you look at, helped onto a dino close to it
+	local aim = aimPoint()
+	if (aim - r.Position):Dot(look) < 8 + size then
+		aim = r.Position + look3 * 100 -- (the crosshair is on something beside or behind you)
+	end
+	local reach = DinoMode.BiteReach(Dinos[sp])
+	local target: Vector3? = nil
+	if kind == "Bite" or kind == "BiteShake" then
+		target = findTarget(reach * 1.5 + 4, 0.2)
+	elseif kind == "Pounce" or kind == "DiveBomb" then
+		target = findTarget(60, 0.8)
+	elseif kind == "Spit" then
+		target = findTarget(a.Range, 0.85)
+	elseif kind == "Snatch" then
+		target = findTarget(16, -1)
+	end
+	if target then
+		aim = target
+	end
+	local dir = (aim - r.Position) * FLAT
+	dir = if dir.Magnitude > 0.5 then dir.Unit else look
+	CameraController.FaceDir = if kind == "FireBreath" or kind == "Charge" then nil else dir
+	CameraController.FaceUntil = os.clock() + (if kind == "FireBreath" or kind == "Charge" then a.Duration elseif kind == "BiteShake" then 0.8 else 0.38)
+
+	-- The pose
+	local own = require(Controllers.DinoClient).Own
+	local t = workspace:GetServerTimeNow()
+	local show = kind
+	if slot == 0 then
+		bites += 1
+		show = DinoMode.BiteStyle(Dinos[sp], bites)
+		own.AttackStyle, own.AttackAt = show, t
+	else
+		own.AbilityKind, own.AbilityAt, own.AbilityDuration = POSE[kind] or kind, t, POSE_TIME[kind] or a.Duration or 0.8
+		if kind == "Roar" or kind == "PackCall" then
+			own.RoarAt = t
+		elseif kind == "BiteShake" then
+			own.AttackStyle, own.AttackAt = "Bite", t
 		end
-	end)
+	end
+	contactAt = os.clock() + (if kind == "Bite" or kind == "BiteShake" or kind == "TailSweep" then 0.17 else 0)
+
+	-- The show
+	if form and not (kind == "Flight" and flying) then
+		require(Controllers.DinoFx).Play(show, form, { Own = true, Radius = a.Radius, Duration = a.Duration, Range = a.Range, Aim = aim })
+	end
+	DinoHud.Used(slot)
+
+	-- The movement
+	if kind == "Bite" or kind == "BiteShake" then
+		-- carries your mouth right onto the target (a small step when there's nothing there)
+		local gap = if target then ((target - r.Position) * FLAT).Magnitude - size * 1.05 else size * 0.3 + 2
+		if gap > 0 then
+			lunge(dir, math.min(gap, size * 0.8 + 6) / 0.2, 0.2)
+		end
+	elseif kind == "Pounce" then
+		onMove({ Kind = "Leap", To = aim, Speed = a.Speed })
+	elseif kind == "Charge" then
+		onMove({ Kind = "Charge", Duration = a.Duration, Speed = a.Speed })
+	elseif kind == "Sprint" then
+		onMove({ Kind = "Sprint", Duration = a.Duration, Multiplier = a.Multiplier })
+	elseif kind == "Flight" then
+		onMove({ Kind = "ToggleFlight" })
+	elseif kind == "DiveBomb" then
+		onMove({ Kind = "Dive", To = aim })
+	end
+
+	Net.Get("DinoAbility"):FireServer(slot, aim)
 end
 
+-- The server says what an attack did in total (each hit already burst on screen: "DinoHit").
 local function onHits(data)
 	if type(data) ~= "table" then
 		return
 	end
-	local name = string.upper(tostring(data.Name or "ATTACK"))
-	local Sfx = require(Controllers.SfxController)
+	local DinoHud = require(Controllers.Parent.UI.DinoHud)
 	if (data.Healed or 0) > 0 then
-		popup(`{name}  +{data.Healed} HEALED`, Color3.fromRGB(110, 230, 150))
-		Sfx.Fx("DinoHeal", nil, 0.5, 1.3)
-	elseif (data.Hits or 0) > 0 then
-		local dmg = if (data.Damage or 0) > 0 then `  {data.Damage} DMG` else ""
-		popup(`{name}  HIT ×{data.Hits}{dmg}`, Color3.fromRGB(255, 200, 80))
-		Sfx.Play2D(require(Shared.Config.Audio).Sfx.HitMarker, 0.6, 0.9 + math.min(data.Hits, 5) * 0.05)
-		local CameraShake = Controllers:FindFirstChild("CameraShake")
-		if CameraShake then
-			pcall(function()
-				require(CameraShake).Shake(0.25, 0.15)
-			end)
-		end
-	elseif data.Type == "Bite" or data.Type == "TailSweep" or data.Type == "Stomp" or data.Type == "BiteShake" or data.Type == "Pounce" or data.Type == "Charge" or data.Type == "Spit" or data.Type == "FireBreath" or data.Type == "DiveBomb" then
-		popup(`{name}  MISS`, Theme.TextDim)
-		Sfx.Fx("MeleeWhoosh", nil, 0.35, 0.7)
-	else
-		popup(name, Color3.fromRGB(200, 220, 255))
+		DinoHud.Say(`+{data.Healed} HEALED`, Color3.fromRGB(110, 230, 150))
+		require(Controllers.SfxController).Fx("DinoHeal", nil, 0.5, 1.3)
+	elseif (data.Hits or 0) == 0 and MISS[data.Type] then
+		DinoHud.Say("MISS!", Color3.fromRGB(205, 214, 240))
 	end
+end
+
+local function onHit(pos: any, data: any)
+	local c = character()
+	if typeof(pos) ~= "Vector3" or type(data) ~= "table" or not c then
+		return
+	end
+	task.delay(math.max(0, contactAt - os.clock()), function()
+		require(Controllers.DinoFx).Hit(pos, data, c:FindFirstChild("DinoForm") :: Model?)
+	end)
 end
 
 -- Side / evolve ------------------------------------------------------------------------------------------------
@@ -602,24 +536,21 @@ end
 
 -- Mobile button pad reads these ---------------------------------------------------------------------------------
 
--- (name, seconds left, full cooldown) for slot 0 = bite, 1..3 = abilities; nil if the slot is empty
-function DinoModeController.AbilityInfo(slot: number): (string?, number, number)
+-- (name, seconds left, full cooldown, ability type) for slot 0 = bite, 1..3 = abilities; nil if it's empty
+function DinoModeController.AbilityInfo(slot: number): (string?, number, number, string?)
 	local sp = species()
 	if not sp then
-		return nil, 0, 1
+		return nil, 0, 1, nil
 	end
-	local name
-	if slot == 0 then
-		name = "BITE"
-	else
-		local a = (DinoMode.Abilities[sp] or {})[slot]
-		if not a then
-			return nil, 0, 1
-		end
-		name = string.upper(a.Name)
+	local a = if slot == 0 then { Name = "BITE", Type = "Bite" } else (DinoMode.Abilities[sp] or {})[slot]
+	if not a then
+		return nil, 0, 1, nil
 	end
-	return name, math.max(0, (cooldowns[slot] or 0) - os.clock()), abilityCooldown(sp, slot)
+	return string.upper(a.Name), math.max(0, (cooldowns[slot] or 0) - os.clock()), cooldownOf(sp, slot), a.Type
 end
+
+DinoModeController.Use = use
+DinoModeController.ToggleEvolve = toggleEvolve
 
 function DinoModeController.IsFlying(): boolean
 	return flying
@@ -644,8 +575,7 @@ local function bindDino(name: string, fn: () -> (), ...)
 end
 
 function DinoModeController.Init()
-	buildHud()
-
+	local DinoHud = require(Controllers.Parent.UI.DinoHud)
 	Actions.BindAtPriority("PH_DinoBite", function(_, state)
 		if not State.DinoMode then
 			return Enum.ContextActionResult.Pass
@@ -679,9 +609,9 @@ function DinoModeController.Init()
 		end
 	end)
 
-	Net.Get("ItemFx").OnClientEvent:Connect(function(kind, _, data)
-		if kind == "DinoMove" then
-			onMove(data or {})
+	Net.Get("ItemFx").OnClientEvent:Connect(function(kind, pos, data)
+		if kind == "DinoHit" then
+			onHit(pos, data)
 		elseif kind == "DinoHits" then
 			onHits(data)
 		elseif kind == "Knock" and data and typeof(data.Velocity) == "Vector3" then
@@ -711,7 +641,9 @@ function DinoModeController.Init()
 		local isDino = sp ~= nil
 		if isDino ~= State.DinoMode then
 			State.Set("DinoMode", isDino)
-			if not isDino then
+			if isDino then
+				require(Controllers.DinoFx).Preload()
+			else
 				stopFlight()
 				CameraController.SetProfile("Ranger")
 				require(Controllers.Parent.UI.DinoEvolveUI).Close()
@@ -737,7 +669,7 @@ function DinoModeController.Init()
 				stepFlight(dt)
 			end
 		end
-		updateHud()
+		DinoHud.Update(sp)
 	end)
 	player.CharacterAdded:Connect(function()
 		stopFlight()

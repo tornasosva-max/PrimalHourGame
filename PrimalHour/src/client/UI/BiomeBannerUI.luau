@@ -29,7 +29,7 @@ local current: Frame? = nil
 
 local function show(id: string)
 	local def = Biomes[id]
-	if not def or State.HideUI then
+	if not def or State.HideUI or Players.LocalPlayer:GetAttribute("DinoFree") then
 		return
 	end
 	if current then

@@ -10,6 +10,7 @@ local UI = script.Parent
 local Controllers = UI.Parent.Controllers
 local UIKit = require(UI.UIKit)
 local SettingsController = require(Controllers.SettingsController)
+local State = require(Controllers.State)
 local Theme = UIKit.Theme
 
 local player = Players.LocalPlayer
@@ -290,7 +291,7 @@ function ControlsUI.Init()
 		while true do
 			task.wait(0.5)
 			render()
-			gui.Enabled = not require(Controllers.Device).IsMobile()
+			gui.Enabled = not require(Controllers.Device).IsMobile() and not State.DinoMode -- (v168: dinos have their own keys, on their buttons)
 			-- (v153: the backpack card can move / resize: hide or bring the card back to match)
 			local was = tooSmall
 			fit()

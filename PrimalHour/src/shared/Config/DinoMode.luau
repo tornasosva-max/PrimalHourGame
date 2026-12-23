@@ -66,7 +66,7 @@ local abilities = {
 	Yeti = { A("Roar", "Frost Roar", 18, { Radius = 30, Stun = 1.4 }), A("Stomp", "Ice Slam", 11, { Radius = 16, Damage = 38 }), A("Pounce", "Yeti Leap", 7, { Damage = 40, Speed = 65 }) },
 	EmberHog = { A("Charge", "Tusk Charge", 8, { Damage = 34, Duration = 1.5, Speed = 55 }), A("FireBreath", "Ash Snort", 10, { Range = 18, Angle = 35, Dps = 20, Duration = 1 }), A("Sprint", "Hot Trot", 12, { Duration = 5, Multiplier = 1.5 }) },
 	MagmaGolem = { A("Stomp", "Lava Fist", 11, { Radius = 18, Damage = 42 }), A("Shell", "Rock Armor", 18, { Duration = 6, Reduction = 0.7 }), A("FireBreath", "Magma Spew", 12, { Range = 26, Angle = 35, Dps = 28, Duration = 1.4 }) },
-	TyrannusRex = { A("Roar", "Roar", 18, { Radius = 45, Stun = 1.6 }), A("TailSweep", "Tail Sweep", 10, { Radius = 22, Damage = 45 }), A("BiteShake", "Bite and Shake", 10, { Damage = 90, Pin = 2 }) },
+	TyrannusRex = { A("Roar", "Roar", 18, { Radius = 45, Stun = 1.6 }), A("TailSweep", "Tail Sweep", 10, { Radius = 22, Damage = 45 }), A("BiteShake", "Mega Bite", 10, { Damage = 90, Pin = 2 }) },
 	HollowTitan = { A("Stomp", "Earthquake", 12, { Radius = 40, Damage = 50 }), A("TailSweep", "Tail Whip", 10, { Radius = 30, Damage = 50 }), A("Roar", "Bellow", 20, { Radius = 60, Stun = 1.5 }) },
 	Cinderwing = { A("Flight", "Flight", 2), A("DiveBomb", "Meteor Dive", 8, { Damage = 50 }), A("FireBreath", "Ember Breath", 12, { Range = 35, Angle = 30, Dps = 35, Duration = 2 }) },
 }
@@ -82,8 +82,32 @@ local Levels = {
 	XPDown = 150, -- Rogues: downing a Ranger
 }
 
+-- The bite combo (v168: worked out on both sides, so your own attack shows the moment you press)
+local function biteStyle(def, count: number): string
+	local look = def.Look or {}
+	local second = count % 2 == 0
+	if look.Club and second then
+		return "TailWhip"
+	elseif look.Horns or look.Dome then
+		return if second then "Headbutt" else "Bite"
+	elseif def.Form == "Biped" and not look.BigHead and second then
+		return "Swipe"
+	end
+	return "Bite"
+end
+
+-- How far in front of the hip a player dino's bite reaches (v168: at least to its own drawn mouth)
+local function biteReach(def): number
+	local size = math.min(def.Size, 30)
+	return math.max(def.AttackRange + size * 0.4, size * 1.6)
+end
+
 return {
 	Abilities = abilities,
+	BiteStyle = biteStyle,
+	BiteReach = biteReach,
+	-- v168: everyone gets ONE free turn as a T-Rex, right at the start (no unlock, no base, no cooldown)
+	Free = { Species = "TyrannusRex", Seconds = 150, CooldownMult = 0.5, Level = 10, Durability = 10, Speed = 4 },
 	-- Genome sequencing (one-time unlock). The strong species are a real grind: they cost far more
 	-- Fossil Shards AND Credits, and Mutants / Apex need every research milestone in the Journal.
 	ShardCost = { Docile = 6, Territorial = 15, Predator = 30, Mutant = 75, Apex = 160 },

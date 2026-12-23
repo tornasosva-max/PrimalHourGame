@@ -3091,3 +3091,23 @@ no sync, no playtest, no place save. Test everything below as soon as Studio rec
   iPhone 17 Pro simulator: loading, HUD, night boss, level-up, messages, Pets, Crafting, Classes, daily prize. No script errors.
   Studio and repo scripts matched by hash.
 - **Not tested:** a real phone, frame rate, two players, tablets, Spanish on screen, the class picker.
+
+## v168 - be a T-Rex for free, and dino attacks you can really see (place version 487, saved, NOT published)
+- **Free turn:** new players get a "BE A T-REX! FREE!" card right after the intro, before the tutorial (returning players without a
+  dino get it too). One turn per player (`DinoFreeUsed` in the save), numbers in `DinoMode.Free`. Server: `freeTurn` in
+  DinoModeService (action "FreeTurn", attributes `DinoFree` / `DinoFreeUntil`), prey keeps coming. Client: `UI/FreeDinoUI` (new):
+  offer card, timer, "THAT WAS AWESOME!" card that shows how to get your own dino. "Not now" leaves a small BE A T-REX button
+  (PC: above STORE; phone: beside the health card). During the turn everything else on screen is hidden.
+- **Attacks:** `Controllers/DinoFx` (new) draws every dino power as big comic art on the screen: jaws that snap shut, claw marks,
+  shout rings, flames, spit, heal, comic words (CHOMP! ROOOAR! KABOOM! MISS!), damage numbers, KO!, shake and sound. Art is painted
+  by `tools/paint_dino_fx.py`. It uses screen Frames pinned to a point in the world (AlwaysOnTop billboards don't render in Studio).
+- **Hits land:** bites are measured from the feet and land on what you aim at (`DinoMode.BiteReach`); lunges, pounces, charges and
+  dives push with a LinearVelocity (`push` in DinoModeController) because the Humanoid was braking the old way.
+- **`UI/DinoHud` (new):** one row of picture buttons with cooldowns, "TRY IT!" on a power you haven't used. Phones get the same
+  pictures on the round buttons; long names show one word (CHARGE). T-Rex "Bite and Shake" is now "Mega Bite".
+- **Camera:** `clearView` in DinoClient turns big dinos between you and your camera to glass while you are a dino.
+- **Tested** in Studio playtests at 1365 x 768: offer, whole turn, end card, second turn refused, T-Rex, Velociraptor, Triceratops,
+  Dilophosaurus, Parasaurolophus and Ashborn Carnotaurus powers. On the iPhone 17 Pro simulator: offer, turn, end card, dying in the
+  turn, small button, T-Rex roar, fire breath, Pteranodon flight and dive. No script errors. Studio and repo scripts matched by hash.
+- **Not tested:** a real phone, frame rate, two players, the other dinos' powers one by one, Spanish on screen. The T-Rex missed 2 of
+  about 12 bites on prey more than 50 studs away while Studio ran at 7-8 fps; cause not found.

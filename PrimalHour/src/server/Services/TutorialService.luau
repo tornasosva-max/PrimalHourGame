@@ -63,8 +63,8 @@ end
 
 local function advance(player: Player, finished: string)
 	local data = DataService.GetData(player)
-	if not data or STEPS[data.Tutorial] ~= finished then
-		return
+	if not data or STEPS[data.Tutorial] ~= finished or player:GetAttribute("DinoFree") then
+		return -- (v168: the tutorial waits while you're the free T-Rex)
 	end
 	local step = data.Tutorial
 	-- (no banner text: TutorialUI shows its own "STEP COMPLETE")

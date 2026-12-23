@@ -53,6 +53,10 @@ function Popups.Busy(except: string?): boolean
 	if except ~= "DinoReveal" and shown("PH_DinoReveal", "BigCard") then
 		return true -- (v158 NEW DINO READY / YOU ARE A ...!)
 	end
+	-- v168: the free T-Rex card, and nothing else pops up while you ARE the T-Rex
+	if except ~= "FreeDino" and (shown("PH_FreeDino", "Card") or player:GetAttribute("DinoFree")) then
+		return true
+	end
 	if shown("PH_Crate") or shown("PH_DinoEvolve") or shown("PH_Discovery", "FieldLog") then
 		return true
 	end
@@ -67,6 +71,9 @@ function Popups.WaitTurn(except: string?, calm: number?, maxWait: number?)
 	local waited = 0
 	while free < need do
 		local dt = task.wait(0.25)
+		if player:GetAttribute("DinoFree") and except ~= "FreeDino" then
+			waited = 0 -- (v168: the free T-Rex turn is never interrupted, however long you waited)
+		end
 		waited += dt
 		if maxWait and waited > maxWait then
 			return

@@ -10,7 +10,20 @@ local Icons = {
 		"rbxassetid://92048183162569",
 		"rbxassetid://108972923930627",
 		"rbxassetid://79590293188228",
-		"rbxassetid://132848889212997",
+		"rbxassetid://85864022515869",
+	},
+	-- v168 comic-book attack sprites (tools/paint_dino_fx.py; used by Controllers/DinoFx). White art with ink.
+	DinoFx = {
+		Jaw = "rbxassetid://84025446931997", -- 1024x512 upper jaw (turn it over for the lower one)
+		Claws = "rbxassetid://71143317331623",
+		ClawsIn = "rbxassetid://113254731963033",
+		Pow = "rbxassetid://105457839904863",
+		PowIn = "rbxassetid://102541481901098",
+		Shout = "rbxassetid://104918306279056", -- jagged ring
+		Swoosh = "rbxassetid://82324503707940", -- 1024 tail crescent, seen from above
+		SwooshIn = "rbxassetid://110508852412217",
+		SpeedLines = "rbxassetid://135511626380833", -- 1024x576 round the screen edge
+		Puff = "rbxassetid://107350729267778",
 	},
 	HexFill = "rbxassetid://109423391652186",
 	HexRing = "rbxassetid://115475081287262",
@@ -44,7 +57,7 @@ local ORDER = {
 	"MagmaPearl ReedRod BoneRod ObsidianRod AmberRod LeviathanRod ReefRepeater RiptideRifle LeviathanRailgun Fishing LavaFishing IronOre JadeShard Sapphire Amethyst Sunstone VoidCrystal Mining Pickaxe StonePick IronPick SapphirePick AmethystPick SunstonePick VoidPick FencePost Flashbang GeodeCarbine PrismScatter SunstoneSaber VoidheartRailgun MedSyringe Adrenaline AutoTurret OreCart IroncladVest",
 	"JadeguardPlate GeodeCuirass SunforgedMail VoidcrystalAegis Nursery RiftPick EternityPick WeaponDamage ScopedDamage ApexDamage UnawareDamage SedationPower CaptureCredits HealthRegen DamageReduction SprintSpeed StaminaRegen ScanRadius Stealth ConsumableHeal UltCharge Ultimate Ranger Wrangler PaleoEngineer Tracker PyroVulcanist ApexHunter Beastmaster RiftRod EternityRod WindupKey SpringCoil MammothTusk FrostFeather HideVest",
 	"BonePlate ScaleMail ApexHarness TidescaleVest MagmafinPlate LeviathanScalemail ShadowWeave ColossusBulwark AbyssCarapace WraithShroud KingsMantle IronAegis ClockworkPlate BouncePadding WoollyCoat FrostfeatherMail WarlordPlate CinderMail PrimalWarplate ChronoVest ChronoPlate InfinityArmour Bandage MeatBait FernBundle SmokeBomb TarGrenade TripwireSnare FossilBrush NightVision MotionScanner ScentMask DinoCall GrappleHook FieldSatchel RangerPack",
-	"ExpeditionPack HaulerFrame ChronosVault Nest EggCompsognathus EggGallimimus EggVelociraptor EggPachycephalosaurus EggTriceratops EggUtahraptor EggTyrannusRex NestCompsognathus NestGallimimus NestVelociraptor NestPachycephalosaurus NestTriceratops NestUtahraptor NestTyrannusRex",
+	"ExpeditionPack HaulerFrame ChronosVault Nest EggCompsognathus EggGallimimus EggVelociraptor EggPachycephalosaurus EggTriceratops EggUtahraptor EggTyrannusRex NestCompsognathus NestGallimimus NestVelociraptor NestPachycephalosaurus NestTriceratops NestUtahraptor NestTyrannusRex AbBite AbShake AbRoar AbTail AbStomp AbCharge AbPounce AbSpit AbFly AbDive AbSnatch AbPack",
 }
 -- other names for the same picture
 local SAME = {

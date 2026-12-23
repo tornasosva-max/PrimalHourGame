@@ -11,6 +11,15 @@ local Exact = {
 	["NIGHT TIME!"] = "¡ES DE NOCHE!", ["Big scary dinos! More coins!"] = "¡Dinos feroces! ¡Más monedas!", ["BLOOD MOON!"] = "¡LUNA DE SANGRE!",
 	["Super scary dinos! Double coins!"] = "¡Dinos súper feroces! ¡Monedas dobles!", ["Everyone who helped gets a prize!"] = "¡Premio para todos los que ayudaron!",
 	["PARTS"] = "PIEZAS", ["FAR AWAY"] = "MUY LEJOS",
+	-- v168: be a dino
+	["BE A T-REX!"] = "¡SÉ UN T-REX!", ["BE A"] = "SÉ UN", ["YES! ROAR!"] = "¡SÍ! ¡GRRR!", ["not now"] = "ahora no", ["TRY IT!"] = "¡PRUEBA!",
+	["YOU ARE A T-REX!"] = "¡ERES UN T-REX!", ["BITE THEM ALL!"] = "¡MUÉRDELOS A TODOS!", ["THAT WAS AWESOME!"] = "¡ESO FUE GENIAL!",
+	["WANT MORE?"] = "¿QUIERES MÁS?", ["BEAT DINOS"] = "VENCE DINOS", ["GET DNA"] = "CONSIGUE ADN", ["BE A DINO!"] = "¡SÉ UN DINO!", ["I WANT ONE!"] = "¡QUIERO UNO!",
+	["CHOMP!"] = "¡ÑAM!", ["SLASH!"] = "¡ZAS!", ["BONK!"] = "¡PUM!", ["WHACK!"] = "¡PLAF!", ["WHOOSH!"] = "¡FIUUU!", ["ROOOAR!"] = "¡GRRROAR!", ["AWOOO!"] = "¡AUUU!",
+	["BOOM!"] = "¡BUM!", ["CRUNCH!"] = "¡CRAC!", ["CHARGE!"] = "¡A LA CARGA!", ["ZOOM!"] = "¡ZUM!", ["JUMP!"] = "¡SALTO!", ["DIVE!"] = "¡EN PICADA!", ["KABOOM!"] = "¡CATAPUM!",
+	["GOTCHA!"] = "¡TE TENGO!", ["PTOOEY!"] = "¡PUAJ!", ["SPLAT!"] = "¡CHOF!", ["FWOOOSH!"] = "¡FUUUSH!", ["SHIELD!"] = "¡ESCUDO!", ["POOF!"] = "¡PUF!", ["HEAL!"] = "¡A CURAR!",
+	["MISS!"] = "¡FALLO!", ["HUNGRY! BITE!"] = "¡HAMBRE! ¡MUERDE!", ["TURN HUMAN"] = "SER HUMANO", ["HUMAN"] = "HUMANO", ["EVOLVE"] = "MEJORAR", ["GOOD"] = "BUENO", ["BAD"] = "MALO",
+	["BITE"] = "MORDER", ["ROAR"] = "RUGIR", ["TAIL SWEEP"] = "COLAZO", ["MEGA BITE"] = "MEGA MORDIDA",
 	["TOOLS"] = "COSAS", ["KEYS"] = "TECLAS", ["MORE KEYS"] = "MÁS TECLAS", ["LESS"] = "MENOS", ["DRIVING"] = "CONDUCIR", ["BUTTONS"] = "BOTONES",
 	["NOT YET"] = "AÚN NO", ["PLAY!"] = "¡JUGAR!", ["CLASS"] = "CLASE", ["GEAR"] = "EQUIPO", ["TABLET"] = "TABLETA", ["JOBS"] = "TAREAS",
 	["EMPTY NEST"] = "NIDO VACÍO", ["WEARING"] = "PUESTO", ["YOURS"] = "TUYO", ["TRADER"] = "COMERCIANTE", ["LEAVE"] = "SALIR", ["STOP"] = "PARAR",
@@ -469,6 +478,15 @@ local function Patterns(T: (string) -> string, Up: (string) -> string)
 		end },
 		{ "^A GIFT is ready! Tap GIFTS at the top%. %((%d+/%d+)%)$", function(n)
 			return `¡Hay un REGALO listo! Toca REGALOS arriba. ({n})`
+		end },
+		{ "^YOU BEAT (%d+) DINOS?!$", function(n)
+			return `¡VENCISTE A {n} DINO{if n == "1" then "" else "S"}!`
+		end },
+		{ "^(%d+) DINOS IN A ROW!$", function(n)
+			return `¡{n} DINOS SEGUIDOS!`
+		end },
+		{ "^%+(%d+) HEALED$", function(n)
+			return `+{n} CURADO`
 		end },
 		{ "^(%d+) MIN$", function(n)
 			return `{n} MIN`

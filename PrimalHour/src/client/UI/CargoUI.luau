@@ -326,7 +326,7 @@ function CargoUI.Init()
 			local hud = player.PlayerGui:FindFirstChild("PH_HUD")
 			local vitals = hud and hud:FindFirstChild("Root") and hud.Root:FindFirstChild("Vitals")
 			local dino = player.PlayerGui:FindFirstChild("PH_DinoHUD")
-			local anchor = if dino and dino.Enabled then dino:FindFirstChildWhichIsA("Frame") else vitals
+			local anchor = if dino and dino.Enabled then dino:FindFirstChild("PhoneCard", true) else vitals
 			if anchor and anchor:IsA("GuiObject") then
 				-- both guis measure from below the top bar, so the bottom edge maps straight across
 				local bottom = anchor.AbsolutePosition.Y + anchor.AbsoluteSize.Y

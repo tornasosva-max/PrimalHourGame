@@ -26,6 +26,8 @@ local camera = workspace.CurrentCamera
 local CameraController = {}
 CameraController.ExtraFov = 0 -- added to the profile FOV (eased); the wingsuit sets this while gliding
 CameraController.DinoScale = 1 -- Dino Mode: bigger dinos push the camera further out (DinoModeController)
+CameraController.FaceDir = nil :: Vector3? -- (that turn aims here instead of straight ahead: the dino you're biting)
+CameraController.FaceUntil = 0 -- (os.clock) v168: until then the body turns to where you look (a dino's attack)
 
 local fovPunch = 0
 -- A quick FOV kick that springs back (Ultimates, level up).
@@ -175,7 +177,15 @@ local function update(dt: number)
 
 	-- Follow pivot (spring-damped; snaps on respawn/teleport)
 	if root then
-		local targetPivot = root.Position + Vector3.new(0, profile.PivotHeight * (if State.DinoMode then CameraController.DinoScale else 1), 0)
+		local big = if State.DinoMode then CameraController.DinoScale else 1
+		local targetPivot = root.Position + Vector3.new(0, profile.PivotHeight * big, 0)
+		if profile.PivotForward then
+			-- v168 dinos: look at the head and what's in front of it, not at the tail
+			local ahead = CFrame.Angles(0, yaw, 0).LookVector * profile.PivotForward * big
+			castParams.FilterDescendantsInstances = { player.Character, camera }
+			local wall = workspace:Raycast(targetPivot, ahead, castParams)
+			targetPivot += if wall then ahead.Unit * math.max(0, wall.Distance - 1.5) else ahead
+		end
 		if not pivot or (pivot - targetPivot).Magnitude > 40 then
 			pivot = targetPivot
 		else
@@ -305,11 +315,13 @@ local function update(dt: number)
 
 	-- Face the aim direction while aiming or holding a tool.
 	if root and humanoid and humanoid.Health > 0 then
-		local faceAim = State.Aiming or holdingTool()
+		local faceAim = State.Aiming or holdingTool() or (os.clock() < CameraController.FaceUntil and not humanoid.PlatformStand)
 		humanoid.AutoRotate = not faceAim
 		if faceAim and not humanoid.Sit then
 			local _, currentYaw, _ = root.CFrame:ToOrientation()
-			facingYaw = lerpAngle(facingYaw or currentYaw, yaw, alpha(Cfg.FaceAimK, dt))
+			local dir = CameraController.FaceDir
+			local to = if dir and State.DinoMode then math.atan2(-dir.X, -dir.Z) else yaw
+			facingYaw = lerpAngle(facingYaw or currentYaw, to, alpha(Cfg.FaceAimK, dt))
 			root.CFrame = CFrame.new(root.Position) * CFrame.Angles(0, facingYaw :: number, 0)
 		else
 			facingYaw = nil

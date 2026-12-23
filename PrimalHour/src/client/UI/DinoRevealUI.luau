@@ -95,6 +95,9 @@ end
 -- Small DNA card ------------------------------------------------------------------------------------------------
 
 local function dnaToast(d)
+	if Players.LocalPlayer:GetAttribute("DinoFree") then
+		return
+	end
 	if toast and toast.Parent then
 		toast:Destroy()
 	end
@@ -291,27 +294,9 @@ local function onUnlocked(d)
 	})
 end
 
+-- (v168: huge letters over your new body for two seconds; the old card covered the dino with text)
 local function onTransformed(d)
-	local good = d.Side ~= "Bad"
-	local abilities = DinoMode.Abilities[d.Species] or {}
-	local moves = {}
-	for i, a in abilities do
-		table.insert(moves, key(`[{i}] {a.Name}`, a.Name))
-	end
-	bigCard({
-		Caption = if d.First then "YOUR FIRST DINO!" else "PRIMAL SERUM!",
-		Title = `YOU ARE A {string.upper(d.Name or d.Species)}!`,
-		Color = if good then Color3.fromRGB(70, 170, 255) else Color3.fromRGB(230, 50, 60),
-		Species = d.Species,
-		Theme = d.Theme,
-		Lines = {
-			if good then "GUARDIAN: fight wild dinos and protect the Rangers!" else "ROGUE: hunt the Rangers!",
-			`{key("[Click] Bite", "BITE")}  ·  {table.concat(moves, "  ·  ")}`,
-			key("[G] switch side  ·  [P] evolve  ·  [H] turn human", "SIDE switches side  ·  HUMAN turns you back"),
-		},
-		Button = "RAWR!",
-		Hold = 8,
-	})
+	require(UI.DinoHud).Splash(`YOU ARE A {string.upper(d.Name or d.Species)}!`, if d.First then "YOUR FIRST DINO!" else nil)
 	Sfx.Fx("Roar", nil, 0.8)
 end
 

@@ -81,7 +81,7 @@ local function watchDino(model: Instance)
 	-- bite: lands at the lunge of the attack animation
 	m:GetAttributeChangedSignal("AttackAt"):Connect(function()
 		local head = headOf(m)
-		if head and near(head.Position, 160) then
+		if head and near(head.Position, 160) and not (m.Parent == Players.LocalPlayer.Character and m:GetAttribute("PlayerDino")) then -- (v168: your own attacks: DinoFx)
 			local size = dinoSize(m)
 			local style = m:GetAttribute("AttackStyle") or "Bite"
 			local vol = math.clamp(0.6 + size / 25, 0.6, 1.4)
@@ -429,8 +429,14 @@ local function onItemFx(kind: string, position: any, data: any)
 	elseif kind == "DinoAbility" then
 		local k = data.Kind
 		local model = data.Model
+		if typeof(model) == "Instance" and model.Parent == Players.LocalPlayer.Character then
+			return -- (v168: your own dino's sounds played on the key press, DinoFx)
+		end
 		local size = if typeof(model) == "Instance" then (model:GetAttribute("Size") or 6) else 6
 		local pitch = math.clamp(1.3 - size / 40, 0.6, 1.3)
+		if k == "Stomp" then
+			Fx("Stomp", position, 1.2, 0.7, 300)
+		end
 		if k == "Shell" or k == "Sprint" or k == "Stealth" or k == "Flight" then
 			Fx("DinoBuff", position, 1, if k == "Stealth" then 0.7 else 1, 120)
 		elseif k == "Hum" then

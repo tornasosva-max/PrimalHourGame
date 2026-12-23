@@ -386,6 +386,30 @@ local function makeButton(id: string)
 	return b
 end
 
+-- v168: the dino's attacks are pictures; the name is small under them
+local function dinoPicture(b, kind: string?)
+	if b.Kind == kind then
+		return
+	end
+	b.Kind = kind
+	local name = require(script.Parent.DinoHud).ICONS[kind or "Bite"] or "AbBite"
+	if not b.Pic then
+		b.Pic = require(script.Parent.Cartoon).Icon(b.Holder, name, 10, { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.4), Size = UDim2.fromScale(0.72, 0.72), ZIndex = 3, Interactable = false })
+		b.Label.Position = UDim2.fromScale(0.5, 0.8)
+		b.Label.Size = UDim2.fromScale(0.96, 0.24)
+		b.Sub.Position = UDim2.fromScale(0.5, 0.2)
+		b.Sub.Size = UDim2.fromScale(0.9, 0.42)
+		b.Sub.TextColor3 = Color3.new(1, 1, 1)
+		b.Sub.ZIndex = 5
+		local cap = b.Sub:FindFirstChildOfClass("UITextSizeConstraint")
+		if cap then
+			cap.MaxTextSize = 26
+		end
+	else
+		require(ReplicatedStorage.Shared.Config.Icons).UIImage(b.Pic, name)
+	end
+end
+
 local function press(b, input: InputObject)
 	if b.Input then
 		return
@@ -604,16 +628,23 @@ local function refresh(b, ctx: string): boolean
 	elseif id == "Bite" then
 		local _, left, total = DinoMode().AbilityInfo(0)
 		cdFrac = if left > 0 then left / total else 0
+		lit = require(script.Parent.DinoHud).Hint() == 0
+		dinoPicture(b, "Bite")
 	elseif id == "A1" or id == "A2" or id == "A3" then
 		local slot = tonumber(string.sub(id, 2))
-		local name, left, total = DinoMode().AbilityInfo(slot)
+		local name, left, total, kind = DinoMode().AbilityInfo(slot)
 		if not name then
 			return false
 		end
-		label = name
+		lit = require(script.Parent.DinoHud).Hint() == slot
+		dinoPicture(b, kind)
+		-- v168: a round button only has room for one big word ("Burning Charge" -> CHARGE)
+		label = if #name > 10 then string.match(name, "(%S+)$") or name else name
 		cdFrac = if left > 0 then left / total else 0
 		sub = if left > 0 then `{math.ceil(left)}s` else ""
 		dim = left > 0
+	elseif (id == "Side" or id == "Evolve") and player:GetAttribute("DinoFree") then
+		return false -- v168: the free turn keeps only the fun buttons
 	elseif id == "Side" then
 		local c = player.Character
 		local good = not (c and c:GetAttribute("DinoSide") == "Bad")
@@ -797,7 +828,7 @@ local function step()
 		-- v162: HIDE sits on the right edge, under the money strip (PickupFeedUI leaves room for it)
 		local b = buttons.Hide
 		refresh(b, ctx)
-		want.Hide = true
+		want.Hide = not player:GetAttribute("DinoFree")
 		if not State.HideUI or not hidePillTop then
 			local hud = player.PlayerGui:FindFirstChild("PH_HUD")
 			local wallet = hud and hud:FindFirstChild("Root") and hud.Root:FindFirstChild("Wallet")

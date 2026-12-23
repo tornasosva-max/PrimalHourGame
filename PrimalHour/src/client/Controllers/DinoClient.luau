@@ -31,6 +31,8 @@ local T = require(Shared.Config.VfxTextures)
 local player = Players.LocalPlayer
 
 local DinoClient = {}
+-- v168: what your OWN dino is doing right now, written on the key press (DinoModeController)
+DinoClient.Own = { AttackAt = -10, AttackStyle = "Bite", RoarAt = -10, AbilityKind = "", AbilityAt = -10, AbilityDuration = 0.8 }
 
 type Anim = {
 	Model: Model,
@@ -582,11 +584,18 @@ local function animate(a: Anim, dt: number)
 		return CFrame.Angles(shaped * amp, 0, 0)
 	end
 
-	local attackSince = t - (model:GetAttribute("AttackAt") or -10)
+	-- v168: your own dino poses from the key press (DinoClient.Own), not from the server's echo. Player dinos
+	-- strike faster and lunge further than wild ones
+	local playerDino = model:GetAttribute("PlayerDino") ~= nil
+	local own = if playerDino and model.Parent == player.Character then DinoClient.Own else nil
+	local attackSince = t - (if own then own.AttackAt else (model:GetAttribute("AttackAt") or -10))
 	-- v117: a big dino's bite winds up 1.5x longer (server hits at 0.45 s instead of 0.3 s)
 	local atkScale = if model:GetAttribute("AttackSlowAt") ~= nil and model:GetAttribute("AttackSlowAt") == model:GetAttribute("AttackAt") then 1.5 else 1
+	if playerDino then
+		atkScale = 0.68
+	end
 	attackSince /= atkScale
-	local roarSince = t - (model:GetAttribute("RoarAt") or -10)
+	local roarSince = t - (if own then own.RoarAt else (model:GetAttribute("RoarAt") or -10))
 	local attacking = attackSince < ATTACK_T[#ATTACK_T]
 	local roaring = roarSince < 1.6
 	-- v145: a boss's signature power plays its own pose (BossAnims) instead of the shared rear-up roar
@@ -630,7 +639,7 @@ local function animate(a: Anim, dt: number)
 	local breathe = math.sin(clock * (1.4 + a.Seed % 0.4)) * 0.015 * (1 - run)
 	local push = 0
 	local attackYaw = 0
-	local style = model:GetAttribute("AttackStyle") or "Bite"
+	local style = if own then own.AttackStyle else (model:GetAttribute("AttackStyle") or "Bite")
 	if attacking then
 		if style == "Headbutt" then
 			-- rear back, then ram forward head-first
@@ -648,6 +657,10 @@ local function animate(a: Anim, dt: number)
 			push = keys(attackSince, ATTACK_T, { 0, 0.08, -0.2, -0.14, 0 }) * size
 			lean += keys(attackSince, ATTACK_T, { 0, 0.1, -0.16, -0.1, 0 })
 		end
+	end
+	if playerDino and attacking then
+		push *= 1.8
+		lean *= 1.25
 	end
 	if roaring then
 		local k = math.sin(math.clamp(roarSince / 1.6, 0, 1) * math.pi)
@@ -751,6 +764,9 @@ local function animate(a: Anim, dt: number)
 	local abilityKind = model:GetAttribute("AbilityKind")
 	local abilitySince = t - (model:GetAttribute("AbilityAt") or -10)
 	local abilityDur = math.max(model:GetAttribute("AbilityDuration") or 0.8, 0.6)
+	if own then
+		abilityKind, abilitySince, abilityDur = own.AbilityKind, t - own.AbilityAt, math.max(own.AbilityDuration, 0.6)
+	end
 	if bossCast then
 		abilityKind = "BossCast" -- (no shared pose; BossAnims.Layer poses it below)
 	end
@@ -1085,7 +1101,11 @@ local function animate(a: Anim, dt: number)
 	if attackAt and attackAt ~= a.LastAttackAt then
 		local fresh = a.LastAttackAt ~= nil
 		a.LastAttackAt = attackAt
-		if fresh and not dead and (model:GetAttribute("PlayerDino") or model:GetAttribute("Boss") or size >= 10) and (workspace.CurrentCamera.CFrame.Position - pos).Magnitude < 220 then
+		if playerDino then
+			if fresh and not dead and not own then
+				require(Controllers.DinoFx).Play(style, model)
+			end
+		elseif fresh and not dead and (model:GetAttribute("Boss") or size >= 10) and (workspace.CurrentCamera.CFrame.Position - pos).Magnitude < 220 then
 			task.delay(0.24 * atkScale, slashFx, model, style, size)
 		end
 	end
@@ -1115,6 +1135,18 @@ local function animate(a: Anim, dt: number)
 			for _, p in model:GetDescendants() do
 				if p:IsA("BasePart") and p.Name ~= "Root" and p.Name ~= "Eye" then
 					p.LocalTransparencyModifier = if stealth then 0.85 else 0
+				end
+			end
+		end
+	end
+	-- v168: while YOU sneak you turn to glass, so you can see that it works
+	if own then
+		local fade = (player.Character:GetAttribute("DinoStealthUntil") or 0) > t
+		if fade ~= (a :: any).OwnFade then
+			(a :: any).OwnFade = fade
+			for _, p in model:GetDescendants() do
+				if p:IsA("BasePart") and p.Name ~= "Root" and p.Name ~= "Eye" then
+					p.LocalTransparencyModifier = if fade then 0.62 else 0
 				end
 			end
 		end
@@ -1155,6 +1187,14 @@ end
 
 local function onItemFx(kind: string, position: Vector3, data)
 	data = data or {}
+	-- v168: player dinos have their own comic-book effects (DinoFx). Your own already played on the key press.
+	local pd = data.Model
+	if kind == "DinoAbility" and typeof(pd) == "Instance" and pd:IsA("Model") and pd:GetAttribute("PlayerDino") then
+		if pd.Parent ~= player.Character then
+			require(Controllers.DinoFx).Play(data.Type or data.Kind, pd, { Radius = tonumber(data.Radius), Duration = pd:GetAttribute("AbilityDuration"), Aim = data.Aim })
+		end
+		return
+	end
 	if kind == "Spit" and typeof(data.To) == "Vector3" then
 		local fire = data.Fire == true
 		local color = if fire then Color3.fromRGB(255, 120, 30) elseif typeof(data.Color) == "Color3" then data.Color else Color3.fromRGB(150, 230, 60)
@@ -1465,6 +1505,36 @@ end
 -- Cartoon outlines: dinos with the Outline attribute are outlined by Controllers.InkOutlines (v128), which
 -- shares the Highlight budget with outlined items, turrets and vehicles.
 
+-- v168: when you ARE a dino, a big body between you and your camera turns to glass (a crowd of Triceratops
+-- around a small raptor filled the whole screen).
+local function clearView(model: Model, a: any, camPos: Vector3, size: number)
+	local c = State.DinoMode and player.Character
+	local me = c and c:FindFirstChild("HumanoidRootPart") :: BasePart?
+	local block = false
+	if me and model.Parent ~= c and not a.Stealth then
+		local line = me.Position - camPos
+		-- (one much bigger than you also turns to glass when it stands right on top of you)
+		local giant = size > ((c :: Model):GetAttribute("Size") or 6) * 1.3
+		local function near(at: Vector3, most: number, wide: number): boolean
+			local t = math.clamp((at - camPos):Dot(line) / math.max(line:Dot(line), 1), 0, most)
+			return (camPos + line * t - at).Magnitude < size * (if a.Glass then wide + 0.13 else wide)
+		end
+		local mid = a.Root.Position
+		-- (wider on the camera's side of you, and heads count too: they are big. What you bite stays solid)
+		block = if giant
+			then near(mid, 0.65, 0.8) or near(mid, 1, 0.52) or near(mid + a.Root.CFrame.LookVector * size * 0.75, 0.75, 0.55)
+			else near(mid, 0.8, 0.52)
+	end
+	if block ~= (a.Glass == true) then
+		a.Glass = block
+		for _, p in model:GetDescendants() do
+			if p:IsA("BasePart") and p.Name ~= "Root" then
+				p.LocalTransparencyModifier = if block then 0.82 else 0
+			end
+		end
+	end
+end
+
 -- Photo ------------------------------------------------------------------------------------------------------
 
 local function takePhoto()
@@ -1533,6 +1603,9 @@ function DinoClient.Init()
 				end
 				if a.Accum < wait then
 					continue
+				end
+				if d < 60 and (State.DinoMode or (a :: any).Glass) then
+					clearView(model, a, camPos, size)
 				end
 				local step = a.Accum
 				a.Accum = 0

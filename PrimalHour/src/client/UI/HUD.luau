@@ -1590,7 +1590,8 @@ function HUD.Init()
 		-- (phones: ammo shows on the FIRE button and the ult charge on the ULT button instead)
 		weapon.card.Visible = not State.DinoMode and not HUD.Mobile
 		-- phones: the dino panel takes the top-left corner in Dino Mode
-		vitals.frame.Visible = not (HUD.Mobile and State.DinoMode)
+		-- v168: UI/DinoHud shows your dino's health (and its bar stands where the money strip is on PC)
+		vitals.frame.Visible = not State.DinoMode
 		-- drivers can't use items, so the loadout bar makes room for the vehicle panel
 		local driving = State.Vehicle ~= nil and (function()
 			local hum = player.Character and player.Character:FindFirstChildOfClass("Humanoid")
@@ -1598,7 +1599,7 @@ function HUD.Init()
 		end)()
 		quick.group.Parent.Visible = not State.DinoMode and not driving
 		if not HUD.Mobile then
-			wallet.frame.Position = if driving then UDim2.new(0.5, 0, 1, -106) else UDim2.new(0.5, 0, 1, -124)
+			wallet.frame.Position = if State.DinoMode then UDim2.new(0.5, 0, 1, 400) elseif driving then UDim2.new(0.5, 0, 1, -106) else UDim2.new(0.5, 0, 1, -124)
 			quickBarFrame.Position = UDim2.new(0.5, 0, 1, -14)
 		else
 			-- v111 phones: the right-hand action buttons (RELOAD / AIM / FIRE) reach in toward the

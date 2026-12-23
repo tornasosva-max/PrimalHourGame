@@ -41,6 +41,9 @@ type Session = {
 	Species: string, Hunger: number, Cooldowns: { [number]: number }, ShellUntil: number, Downed: { [Player]: boolean },
 	Side: string, SideAt: number, DamageMult: number, Tally: Tally?, BiteCount: number?,
 	Character: Model?,
+	Dir: Vector3?, Type: string?, Aim: Vector3?, -- v168: the attack that is running: where to, which one
+	Pushed: { [Model]: number }?,
+	Free: boolean?, Began: number?, Kills: number?, Total: number?, -- v168: the free T-Rex turn and its score
 }
 local sessions: { [Player]: Session } = {}
 local deathCooldown: { [Player]: number } = {}
@@ -113,7 +116,9 @@ local function applyStats(player: Player, s: Session)
 	if not data or not character then
 		return
 	end
-	local e = levelEntry(data, s.Species)
+	-- (the free turn is a strong ready-made T-Rex; nothing of it is saved)
+	local F = DinoMode.Free
+	local e = if s.Free then { Level = F.Level, XP = 0, Points = 0, Speed = F.Speed, Damage = 0, Durability = F.Durability } else levelEntry(data, s.Species)
 	local def = Dinos[s.Species]
 	local M = DinoMode.Movement
 	local speedMult = 1 + e.Speed * 0.025
@@ -148,7 +153,7 @@ end
 local function gainXP(player: Player, amount: number)
 	local s = sessions[player]
 	local data = DataService.GetData(player)
-	if not s or not data or amount <= 0 then
+	if not s or not data or amount <= 0 or s.Free then
 		return
 	end
 	local e = levelEntry(data, s.Species)
@@ -210,6 +215,11 @@ end
 
 -- Damage ---------------------------------------------------------------------------------------------------
 
+-- v168: every hit shows at once on the attacker's screen (a burst, the number, KO!)
+local function tellHit(attacker: Player, at: Vector3, dealt: number, killed: boolean?)
+	Net.Get("ItemFx"):FireClient(attacker, "DinoHit", at, { Damage = math.floor(dealt), Killed = killed == true })
+end
+
 -- Damage a Ranger from a Rogue dino player (credits + hunger + XP for the attacker).
 local function hurtRanger(attacker: Player, victim: Player, amount: number, tally: Tally?)
 	local s = sessions[attacker]
@@ -229,6 +239,10 @@ local function hurtRanger(attacker: Player, victim: Player, amount: number, tall
 	if tally and dealt > 0 then
 		tally.Hits += 1
 		tally.Damage += dealt
+	end
+	local victimRoot = rootOf(victim)
+	if dealt > 0 and victimRoot then
+		tellHit(attacker, victimRoot.Position, dealt, c:GetAttribute("Downed") == true or h.Health <= 0)
 	end
 	local attackerRoot = rootOf(attacker)
 	if dealt > 0.5 and attackerRoot then
@@ -258,8 +272,22 @@ local function hurtWild(attacker: Player, t: Model, amount: number, tally: Tally
 	if not s or t == attacker.Character or t:GetAttribute("IsDino") or t:GetAttribute("Ally") then
 		return
 	end
-	local dealt = DamageService.Apply(t, amount * s.DamageMult, { Player = attacker, Kind = "DinoBite" })
+	local size = t:GetAttribute("Size") or 4
+	local at = (if t.PrimaryPart then t.PrimaryPart.Position else t:GetPivot().Position) + Vector3.new(0, size * 0.25, 0)
+	local dealt, killed = DamageService.Apply(t, amount * s.DamageMult, { Player = attacker, Kind = "DinoBite" })
 	if dealt and dealt > 0 then
+		tellHit(attacker, at, dealt, killed)
+		s.Total = (s.Total or 0) + dealt
+		s.Kills = (s.Kills or 0) + (if killed then 1 else 0)
+		-- v168: smaller dinos are thrown back and stumble, so your bite looks as strong as it is
+		local mine = math.min(Dinos[s.Species].Size, 30)
+		local me = rootOf(attacker)
+		s.Pushed = s.Pushed or {}
+		if not killed and me and not t:GetAttribute("Boss") and size < mine * 0.9 and os.clock() > ((s.Pushed :: any)[t] or 0) then
+			(s.Pushed :: any)[t] = os.clock() + 0.9
+			DamageService.Knockback(t, me.Position, math.clamp(mine * 1.7, 12, 46))
+			DamageService.Stagger(t, 0.7)
+		end
 		if tally then
 			tally.Hits += 1
 			tally.Damage += dealt
@@ -276,10 +304,30 @@ local function hurtWild(attacker: Player, t: Model, amount: number, tally: Tally
 	end
 end
 
+-- v168: attacks are measured from the FEET. (They were measured from the hip: 24 studs up on a T-Rex, so
+-- everything standing right in front of you was out of reach and big dinos always missed.)
+local function feet(player: Player): Vector3?
+	local root = rootOf(player)
+	if not root then
+		return nil
+	end
+	local character = player.Character :: Model
+	local form = character:FindFirstChild("DinoForm")
+	return root.Position - Vector3.new(0, math.max(0, ((form and form:GetAttribute("HipHeight")) or 3) - 3), 0)
+end
+
+-- Where a bite closes: on what you aim at, up to one lunge away. (The lunge moves you on your own screen
+-- first; the server sees it a moment later, so it must not measure from where you still seem to stand.)
+local function jaws(s: Session, from: Vector3, reach: number): Vector3
+	local dir = s.Dir :: Vector3
+	local far = ((s.Aim :: Vector3 - from) * Vector3.new(1, 0, 1)).Magnitude
+	return dir * math.clamp(far, reach * 0.7, reach * 0.7 + math.min(Dinos[s.Species].Size, 30) * 0.8 + 6)
+end
+
 -- Everything an attack can hit near a point: Rangers (Rogues only) and wild dinos.
-local function hitArea(attacker: Player, position: Vector3, radius: number, damage: number, onRanger: ((Player) -> ())?)
+local function hitArea(attacker: Player, position: Vector3, radius: number, damage: number, onRanger: ((Player) -> ())?, count: Tally?)
 	local s = sessions[attacker]
-	local tally = s and s.Tally
+	local tally = count or (s and s.Tally)
 	for _, p in Players:GetPlayers() do
 		local r = rootOf(p)
 		if p ~= attacker and r and isRanger(p) and (r.Position - position).Magnitude <= radius and s and s.Side ~= "Good" then
@@ -332,7 +380,7 @@ local function applySide(player: Player, s: Session)
 	character:SetAttribute("Danger", if s.Side == "Good" then "Docile" else def.Danger)
 end
 
-local function transform(player: Player, species: string, theme: string?)
+local function transform(player: Player, species: string, theme: string?, free: boolean?)
 	local character = player.Character
 	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
 	local hrp = rootOf(player)
@@ -406,10 +454,10 @@ local function transform(player: Player, species: string, theme: string?)
 		model:SetAttribute("Health", character:GetAttribute("Health"))
 	end)
 	local side = player:GetAttribute("PreferredDinoSide")
-	if side ~= "Good" and side ~= "Bad" then
+	if free or (side ~= "Good" and side ~= "Bad") then
 		side = DinoMode.DefaultSide
 	end
-	local s: Session = { Species = species, Hunger = 100, Cooldowns = {}, ShellUntil = 0, Downed = {}, Side = side, SideAt = 0, DamageMult = 1, Character = character }
+	local s: Session = { Species = species, Hunger = 100, Cooldowns = {}, ShellUntil = 0, Downed = {}, Side = side, SideAt = 0, DamageMult = 1, Character = character, Free = free, Began = os.clock() }
 	sessions[player] = s
 	-- whatever ends this body (death, reset, falling out of the world, leaving) ends the dino:
 	-- you come back as a plain Ranger and the death cooldown starts
@@ -435,12 +483,28 @@ end
 -- Forget the dino session (attributes + cooldown) without touching the character.
 -- died = true: full death cooldown; false: the short cooldown for turning back on purpose.
 function DinoModeService.EndSession(player: Player, died: boolean?)
-	if not sessions[player] then
+	local s = sessions[player]
+	if not s then
 		return
 	end
 	sessions[player] = nil
-	for _, a in { "DinoSpecies", "DinoFormName", "Hunger", "DinoSide", "DinoLevel", "DinoXP", "DinoXPNeed", "DinoPoints" } do
+	for _, a in { "DinoSpecies", "DinoFormName", "Hunger", "DinoSide", "DinoLevel", "DinoXP", "DinoXPNeed", "DinoPoints", "DinoFreeUntil" } do
 		player:SetAttribute(a, nil)
+	end
+	if s.Free then
+		task.delay(2.5, function() -- (a moment later: you still stand outside the base until you respawn)
+			if not sessions[player] then
+				player:SetAttribute("DinoFree", nil)
+			end
+		end)
+		-- the free turn is over: no cooldown, and a card with your score that shows how to get your own
+		local data = DataService.GetData(player)
+		if data then
+			data.DinoFreeUsed = true
+			DataService.Replicate(player, "DinoFreeUsed")
+		end
+		Net.Get("ItemFx"):FireClient(player, "DinoFreeOver", Vector3.zero, { Kills = s.Kills or 0, Damage = math.floor(s.Total or 0), Species = s.Species })
+		return
 	end
 	local cd = if died then DinoMode.Cooldown else (DinoMode.RevertCooldown or 20)
 	deathCooldown[player] = math.max(deathCooldown[player] or 0, os.clock() + cd)
@@ -479,8 +543,10 @@ local function inject(player: Player, data, species: string, theme: any)
 		return result(false, `Wait a bit! Try again in {math.ceil(deathCooldown[player] - os.clock())} s.`)
 	end
 	local count = 0
-	for _ in sessions do
-		count += 1
+	for _, other in sessions do
+		if not other.Free then
+			count += 1
+		end
 	end
 	if count >= cap() then
 		return result(false, `Too many player dinos right now! Try again soon.`)
@@ -511,7 +577,96 @@ local function inject(player: Player, data, species: string, theme: any)
 		end
 		require(Services.JourneyService).Progress(player, "Dino", 1, { Biome = themeBiome })
 	end)
-	return result(true, `You are a {formName}! Go bite something!`)
+	return result(true, `You are {if string.find(formName, "^[AEIOU]") then "an" else "a"} {formName}! Go bite something!`)
+end
+
+-- v168 The free turn: every player can be a T-Rex ONCE, from anywhere, before owning anything. Owner: "make a
+-- dino free that you can play once, so players can feel how cool it is, then grind for the best dinos".
+local function prey(player: Player, s: Session, species: string, count: number, distance: number)
+	local root = rootOf(player)
+	if not root then
+		return
+	end
+	local outpost = require(Shared.Config.World).Outpost
+	local look = root.CFrame.LookVector * Vector3.new(1, 0, 1)
+	look = if look.Magnitude > 0.1 then look.Unit else Vector3.new(0, 0, -1)
+	local params = RaycastParams.new()
+	params.FilterDescendantsInstances = { player.Character :: Instance }
+	for try = 1, 10 do
+		local dir = CFrame.Angles(0, (math.random() - 0.5) * (0.5 + try * 0.25), 0):VectorToWorldSpace(look)
+		local at = root.Position + dir * distance
+		local inBase = at.X > outpost.Min.X - 20 and at.X < outpost.Max.X + 20 and at.Z > outpost.Min.Y - 20 and at.Z < outpost.Max.Y + 20
+		local hit = workspace:Raycast(at + Vector3.new(0, 90, 0), Vector3.new(0, -220, 0), params)
+		if hit and not inBase and hit.Material ~= Enum.Material.Water and hit.Normal.Y > 0.8 then
+			local group = {}
+			for i = 1, count do
+				local a = i / count * math.pi * 2
+				local spread = 6 + (Dinos[species].Size or 5) * 0.8
+				require(Services.DinoService).Spawn(species, hit.Position + Vector3.new(math.cos(a) * spread, 0, math.sin(a) * spread), { Group = group, GroupIndex = i })
+			end
+			return
+		end
+	end
+end
+
+local function freeTurn(player: Player, data)
+	local F = DinoMode.Free
+	if data.DinoFreeUsed then
+		return result(false, "You already had your free turn!")
+	end
+	local character = player.Character
+	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+	if sessions[player] or not character or not humanoid or humanoid.Health <= 0 or character:GetAttribute("Downed") then
+		return result(false, "Try again in a moment!")
+	end
+	if humanoid.SeatPart then
+		humanoid.Sit = false
+		task.wait(0.2)
+	end
+	player:SetAttribute("DinoFree", true) -- (set first: the tutorial waits, cards stay away)
+	player:SetAttribute("MoveGraceUntil", workspace:GetServerTimeNow() + 3)
+	character:PivotTo(CFrame.new(0, 40, 720))
+	task.wait(0.3)
+	if not transform(player, F.Species, nil, true) then
+		player:SetAttribute("DinoFree", nil)
+		return result(false, "Try again in a moment!")
+	end
+	local s = sessions[player]
+	player:SetAttribute("DinoFreeUntil", workspace:GetServerTimeNow() + F.Seconds)
+	Net.Get("Feed"):FireAllClients({ Text = `{player.DisplayName} became a T-REX!`, Color = Color3.fromRGB(255, 150, 40) })
+	task.spawn(function()
+		-- always something to bite: a herd in front of you, and a new one whenever the place is empty
+		prey(player, s, "Parasaurolophus", 3, 70)
+		prey(player, s, "Gallimimus", 3, 95)
+		prey(player, s, "Triceratops", 1, 120)
+		local waves = { "Triceratops", "Velociraptor", "Parasaurolophus", "Ankylosaurus", "Gallimimus" }
+		local wave = 0
+		while sessions[player] == s do
+			task.wait(4)
+			local root = rootOf(player)
+			if sessions[player] ~= s or not root then
+				break
+			end
+			if not data.DinoFreeUsed and os.clock() - (s.Began or 0) > 20 then
+				data.DinoFreeUsed = true -- (leaving the game now doesn't give you another turn)
+			end
+			if os.clock() - (s.Began or 0) >= F.Seconds then
+				DinoModeService.Revert(player, false)
+				break
+			end
+			local near = 0
+			for _, t in DamageService.TargetsInRadius(root.Position, 130) do
+				if t ~= player.Character and not t:GetAttribute("IsDino") then
+					near += 1
+				end
+			end
+			if near < 3 then
+				wave = wave % #waves + 1
+				prey(player, s, waves[wave], if waves[wave] == "Triceratops" or waves[wave] == "Ankylosaurus" then 2 else 4, 75)
+			end
+		end
+	end)
+	return result(true, "")
 end
 
 local function unlock(player: Player, data, species: string)
@@ -570,6 +725,9 @@ local function setSide(player: Player, side: any)
 	if not s then
 		return result(true, `You'll inject as a {DinoMode.Sides[side].Name}.`)
 	end
+	if s.Free then
+		return result(false, "Not on your free turn!")
+	end
 	if s.Side == side then
 		return result(false, `You're already a {DinoMode.Sides[side].Name}.`)
 	end
@@ -587,9 +745,6 @@ end
 
 -- Abilities -----------------------------------------------------------------------------------------------
 
-local function moveFx(player: Player, data)
-	Net.Get("ItemFx"):FireClient(player, "DinoMove", Vector3.zero, data)
-end
 
 -- Every ability shows on the dino for everyone: an animation pose plus an area burst.
 local function abilityFx(player: Player, kind: string, radius: number?, at: Vector3?, duration: number?)
@@ -604,7 +759,8 @@ local function abilityFx(player: Player, kind: string, radius: number?, at: Vect
 	if root then
 		local s = sessions[player]
 		local color = if s then DinoMode.Sides[s.Side].Color else Color3.new(1, 1, 1)
-		Net.Get("ItemFx"):FireAllClients("DinoAbility", at or root.Position, { Kind = kind, Radius = radius, Color = color, Model = dino })
+		-- (Type + Aim: Controllers/DinoFx draws a player dino's moves by ability type)
+		Net.Get("ItemFx"):FireAllClients("DinoAbility", at or root.Position, { Kind = kind, Type = s and s.Type, Aim = s and s.Aim, Radius = radius, Color = color, Model = dino })
 	end
 end
 
@@ -616,26 +772,22 @@ abilityHandlers.Bite = function(player, s)
 	if not root then
 		return
 	end
-	local size = math.min(def.Size, 30)
-	local reach = def.AttackRange + size * 0.4
-	local front = root.Position + root.CFrame.LookVector * (reach * 0.6)
+	local reach = DinoMode.BiteReach(def)
 	local dino = player.Character:FindFirstChild("DinoForm")
 	if dino then
 		-- combo: bipeds alternate bite and claw swipe, horned dinos headbutt, club tails whip
-		local look = def.Look or {}
 		s.BiteCount = (s.BiteCount or 0) + 1
-		local style = "Bite"
-		if look.Club and s.BiteCount % 2 == 0 then
-			style = "TailWhip"
-		elseif look.Horns or look.Dome then
-			style = if s.BiteCount % 2 == 0 then "Headbutt" else "Bite"
-		elseif def.Form == "Biped" and not look.BigHead and s.BiteCount % 2 == 0 then
-			style = "Swipe"
-		end
-		dino:SetAttribute("AttackStyle", style)
+		dino:SetAttribute("AttackStyle", DinoMode.BiteStyle(def, s.BiteCount))
 		dino:SetAttribute("AttackAt", now())
 	end
-	hitArea(player, front, reach * 0.75, math.max(14, (def.PlayerBite or def.Damage) * 1.4))
+	-- v168: where you AIM (not where the body still faces), when the teeth meet (the lunge carried you in)
+	local tally, front = s.Tally, (feet(player) :: Vector3) + jaws(s, root.Position, reach)
+	task.delay(0.16, function()
+		local at = feet(player)
+		if sessions[player] == s and at then
+			hitArea(player, front, reach * 0.65, math.max(14, (def.PlayerBite or def.Damage) * 1.4), nil, tally)
+		end
+	end)
 end
 
 -- Hits everything that comes within `radius` of the dino over `duration` (each target once).
@@ -646,12 +798,14 @@ local function windowHits(player: Player, duration: number, radius: number, dama
 		local hit = {}
 		local endT = os.clock() + duration
 		while os.clock() < endT and sessions[player] do
-			local root = rootOf(player)
+			local at = feet(player)
 			local me = sessions[player]
-			if root and me then
+			local body = rootOf(player)
+			if at and me and body then
+				at += body.CFrame.LookVector * math.min(Dinos[me.Species].Size, 30) * 0.5 -- (the head end does the hitting)
 				for _, p in Players:GetPlayers() do
 					local r = rootOf(p)
-					if p ~= player and not hit[p] and isRanger(p) and me.Side ~= "Good" and r and (r.Position - root.Position).Magnitude <= radius then
+					if p ~= player and not hit[p] and isRanger(p) and me.Side ~= "Good" and r and (r.Position - at).Magnitude <= radius then
 						hit[p] = true
 						hurtRanger(player, p, damage, tally)
 						if onRanger then
@@ -659,7 +813,7 @@ local function windowHits(player: Player, duration: number, radius: number, dama
 						end
 					end
 				end
-				for _, t in DamageService.TargetsInRadius(root.Position, radius) do
+				for _, t in DamageService.TargetsInRadius(at, radius) do
 					if not hit[t] then
 						hit[t] = true
 						hurtWild(player, t, damage, tally)
@@ -673,16 +827,16 @@ end
 
 abilityHandlers.Pounce = function(player, s, a, aim)
 	local size = math.min(Dinos[s.Species].Size, 30)
-	moveFx(player, { Kind = "Leap", To = aim, Speed = a.Speed })
+
 	abilityFx(player, "Pounce", nil, nil, 0.9)
-	windowHits(player, 1.3, 6 + size * 0.5, a.Damage)
+	windowHits(player, 1.3, 6 + size * 0.7, a.Damage)
 end
 
 abilityHandlers.Charge = function(player, s, a)
 	local size = math.min(Dinos[s.Species].Size, 30)
-	moveFx(player, { Kind = "Charge", Duration = a.Duration, Speed = a.Speed })
+
 	abilityFx(player, "Charge", nil, nil, a.Duration)
-	windowHits(player, a.Duration, 6 + size * 0.45, a.Damage, function(victim)
+	windowHits(player, a.Duration, 6 + size * 0.7, a.Damage, function(victim)
 		local me = rootOf(player)
 		if me then
 			Net.Get("ItemFx"):FireClient(victim, "Knock", Vector3.zero, { Velocity = (me.CFrame.LookVector * 60 + Vector3.new(0, 35, 0)) })
@@ -691,7 +845,7 @@ abilityHandlers.Charge = function(player, s, a)
 end
 
 abilityHandlers.Sprint = function(player, _, a)
-	moveFx(player, { Kind = "Sprint", Duration = a.Duration, Multiplier = a.Multiplier })
+
 	abilityFx(player, "Sprint", nil, nil, a.Duration)
 end
 
@@ -717,7 +871,7 @@ abilityHandlers.Roar = function(player, s, a)
 			end
 		end
 	end
-	for _, t in DamageService.TargetsInRadius(root.Position, a.Radius) do
+	for _, t in DamageService.TargetsInRadius(feet(player) :: Vector3, a.Radius) do
 		if t ~= player.Character and not t:GetAttribute("IsDino") and not t:GetAttribute("Ally") then
 			DamageService.Stun(t, a.Stun)
 			if s.Tally then
@@ -727,7 +881,7 @@ abilityHandlers.Roar = function(player, s, a)
 	end
 end
 
-abilityHandlers.TailSweep = function(player, _, a)
+abilityHandlers.TailSweep = function(player, s, a)
 	local root = rootOf(player)
 	if root then
 		local dino = player.Character:FindFirstChild("DinoForm")
@@ -735,7 +889,7 @@ abilityHandlers.TailSweep = function(player, _, a)
 			dino:SetAttribute("SweepAt", now())
 		end
 		abilityFx(player, "TailSweep", a.Radius, nil, 0.7)
-		hitArea(player, root.Position, a.Radius, a.Damage)
+		hitArea(player, feet(player) :: Vector3, math.max(a.Radius, math.min(Dinos[s.Species].Size, 30) * 1.35), a.Damage)
 	end
 end
 
@@ -749,16 +903,29 @@ abilityHandlers.BiteShake = function(player, s, a)
 		dino:SetAttribute("AttackAt", now())
 	end
 	local size = math.min(Dinos[s.Species].Size, 30)
-	local reach = 6 + size * 0.45
-	local front = root.Position + root.CFrame.LookVector * reach * 0.7
+	local reach = math.max(6 + size * 0.45, DinoMode.BiteReach(Dinos[s.Species]))
+	local tally, front = s.Tally, (feet(player) :: Vector3) + jaws(s, root.Position, reach)
 	abilityFx(player, "BiteShake", reach * 0.6, front, 1)
-	hitArea(player, front, reach * 0.8, a.Damage, function(victim)
-		Net.Get("ItemFx"):FireClient(victim, "Stun", Vector3.zero, { Duration = a.Pin })
-	end)
-	for _, t in DamageService.TargetsInRadius(front, reach * 0.8) do
-		if not t:GetAttribute("IsDino") then
-			DamageService.Stun(t, a.Pin)
-		end
+	-- v168: three crunches, one for each time the jaws close
+	for i = 0, 2 do
+		task.delay(0.16 + i * 0.19, function()
+			local at = feet(player)
+			if sessions[player] ~= s or not at then
+				return
+			end
+			hitArea(player, front, reach * 0.65, a.Damage / 3, if i == 0
+				then function(victim)
+					Net.Get("ItemFx"):FireClient(victim, "Stun", Vector3.zero, { Duration = a.Pin })
+				end
+				else nil, tally)
+			if i == 0 then
+				for _, t in DamageService.TargetsInRadius(front, reach * 0.65) do
+					if not t:GetAttribute("IsDino") then
+						DamageService.Stun(t, a.Pin)
+					end
+				end
+			end
+		end)
 	end
 end
 
@@ -771,7 +938,7 @@ abilityHandlers.Spit = function(player, s, a, aim)
 		aim = root.Position + (aim - root.Position).Unit * a.Range
 	end
 	abilityFx(player, "Spit", nil, nil, 0.5)
-	Net.Get("ItemFx"):FireAllClients("Spit", root.Position + Vector3.new(0, 2, 0), { To = aim })
+
 	local tally = s.Tally
 	task.delay(0.4, function()
 		local me = sessions[player]
@@ -809,7 +976,7 @@ abilityHandlers.FireBreath = function(player, s, a)
 			if root and me then
 				local look = root.CFrame.LookVector
 				local function inCone(pos: Vector3): boolean
-					local to = pos - root.Position
+					local to = (pos - root.Position) * Vector3.new(1, 0, 1)
 					return to.Magnitude < a.Range and to.Magnitude > 0.1 and math.deg(math.acos(math.clamp(to.Unit:Dot(look), -1, 1))) < a.Angle / 2
 				end
 				if me.Side ~= "Good" then
@@ -821,7 +988,7 @@ abilityHandlers.FireBreath = function(player, s, a)
 						end
 					end
 				end
-				for _, target in DamageService.TargetsInRadius(root.Position + look * a.Range * 0.5, a.Range * 0.6) do
+				for _, target in DamageService.TargetsInRadius((feet(player) :: Vector3) + look * a.Range * 0.5, a.Range * 0.6) do
 					if target.PrimaryPart and inCone(target.PrimaryPart.Position) then
 						hurtWild(player, target, a.Dps * 0.25, if hitOnce[target] then nil else tally)
 						hitOnce[target] = true
@@ -834,18 +1001,18 @@ abilityHandlers.FireBreath = function(player, s, a)
 	end)
 end
 
-abilityHandlers.Stomp = function(player, _, a)
+abilityHandlers.Stomp = function(player, s, a)
+	local tally = s.Tally
 	local root = rootOf(player)
 	if not root then
 		return
 	end
 	abilityFx(player, "Stomp", a.Radius, nil, 0.9)
-	EffectsService.ShakeAt(root.Position, 1, a.Radius * 3)
-	Net.Get("ItemFx"):FireAllClients("Stomp", root.Position - Vector3.new(0, 3, 0), { Radius = a.Radius })
 	-- the slam lands a beat after the rear-up
-	task.delay(0.35, function()
+	task.delay(0.38, function()
 		if sessions[player] then
-			hitArea(player, root.Position, a.Radius, a.Damage)
+			EffectsService.ShakeAt(root.Position, 0.8, a.Radius * 3)
+			hitArea(player, feet(player) or root.Position, a.Radius, a.Damage, nil, tally)
 		end
 	end)
 end
@@ -864,7 +1031,6 @@ abilityHandlers.Shell = function(player, s, a)
 		end)
 	end
 	abilityFx(player, "Shell", nil, nil, a.Duration)
-	RewardService.Toast(player, `{a.Name}: {math.floor(a.Reduction * 100)}% less damage for {a.Duration} s`, "Reward")
 end
 
 abilityHandlers.Stealth = function(player, _, a)
@@ -912,6 +1078,10 @@ end
 
 abilityHandlers.PackCall = function(player, s, a)
 	PetService.SpawnTemporary(player, if s.Species == "Compsognathus" then "Compsognathus" else "Velociraptor", a.Count, a.Duration, 10 * s.DamageMult, "Pack")
+	local dino = player.Character and player.Character:FindFirstChild("DinoForm")
+	if dino then
+		dino:SetAttribute("RoarAt", now())
+	end
 	abilityFx(player, "Roar", 20, nil, 1)
 	if s.Tally then
 		s.Tally.Hits += a.Count
@@ -924,12 +1094,12 @@ abilityHandlers.Lure = function(player, _, a)
 end
 
 abilityHandlers.Flight = function(player)
-	moveFx(player, { Kind = "ToggleFlight" })
+
 	abilityFx(player, "Flight", nil, nil, 0.6)
 end
 
 abilityHandlers.DiveBomb = function(player, s, a, aim)
-	moveFx(player, { Kind = "Dive", To = aim })
+
 	abilityFx(player, "Dive", nil, nil, 1.2)
 	windowHits(player, 1.5, 8 + math.min(Dinos[s.Species].Size, 30) * 0.3, a.Damage)
 end
@@ -959,14 +1129,14 @@ abilityHandlers.Snatch = function(player, s, a)
 		end
 	end
 	-- no Ranger in reach (or a Guardian): rake the nearest wild dino instead
-	for _, t in DamageService.TargetsInRadius(root.Position, 16) do
+	for _, t in DamageService.TargetsInRadius(feet(player) :: Vector3, 16) do
 		hurtWild(player, t, a.Damage * 2, s.Tally)
 		DamageService.Stun(t, a.Duration * 0.5)
 		return
 	end
 end
 
-local WINDOWED = { Pounce = 1.4, Charge = 2, DiveBomb = 1.6, FireBreath = 2.2, Spit = 0.6, Stomp = 0.5 }
+local WINDOWED = { Bite = 0.25, BiteShake = 0.7, Pounce = 1.4, Charge = 2, DiveBomb = 1.6, FireBreath = 2.2, Spit = 0.6, Stomp = 0.5 }
 
 local function onAbility(player: Player, slot: any, aim: any)
 	local s = sessions[player]
@@ -982,7 +1152,7 @@ local function onAbility(player: Player, slot: any, aim: any)
 	end
 	local ability
 	if slot == 0 then
-		ability = { Type = "Bite", Name = "Bite", Cooldown = math.max(0.7, Dinos[s.Species].AttackCooldown * 0.7) }
+		ability = { Type = "Bite", Name = "Bite", Cooldown = math.max(0.7, Dinos[s.Species].AttackCooldown * 0.7 * (if s.Free then 0.6 else 1)) }
 	else
 		ability = (DinoMode.Abilities[s.Species] or {})[slot]
 	end
@@ -992,7 +1162,10 @@ local function onAbility(player: Player, slot: any, aim: any)
 	if os.clock() < (s.Cooldowns[slot] or 0) - 0.15 then
 		return
 	end
-	s.Cooldowns[slot] = os.clock() + ability.Cooldown
+	s.Cooldowns[slot] = os.clock() + ability.Cooldown * (if s.Free and slot ~= 0 then DinoMode.Free.CooldownMult else 1)
+	local flat = (aim - root.Position) * Vector3.new(1, 0, 1)
+	s.Dir = if flat.Magnitude > 0.5 then flat.Unit else root.CFrame.LookVector
+	s.Type, s.Aim = ability.Type, aim
 	local handler = abilityHandlers[ability.Type]
 	if not handler then
 		return
@@ -1027,6 +1200,9 @@ function DinoModeService.Init()
 			end
 			DinoModeService.Revert(player, false)
 			return result(true, `You're human again!`)
+		end
+		if action == "FreeTurn" then
+			return freeTurn(player, data)
 		end
 		if action == "SetSide" then
 			return setSide(player, species)
@@ -1063,7 +1239,9 @@ function DinoModeService.Init()
 			RewardService.Grant(killer, { Credits = def.Payout * DinoMode.KillReward }, "PvP", { Text = `HUNTED {string.upper(victim.DisplayName)}` })
 			Net.Get("Feed"):FireAllClients({ Text = `{killer.DisplayName} hunted {victim.DisplayName} the {def.DisplayName}`, Color = Color3.fromRGB(255, 150, 40) })
 		end
-		Net.Get("PlayerDied"):FireClient(victim, nil, 4)
+		if not victim:GetAttribute("DinoFree") then
+			Net.Get("PlayerDied"):FireClient(victim, nil, 4)
+		end
 		task.delay(1.5, function()
 			DinoModeService.Revert(victim, true)
 		end)
@@ -1080,7 +1258,7 @@ function DinoModeService.Init()
 				if not character or not root then
 					continue
 				end
-				s.Hunger = math.max(0, s.Hunger - DinoMode.HungerDrain)
+				s.Hunger = if s.Free then 100 else math.max(0, s.Hunger - DinoMode.HungerDrain)
 				player:SetAttribute("Hunger", s.Hunger)
 				if s.Hunger <= 0 then
 					DamageService.Apply(character, DinoMode.StarvingDps, { Kind = "Starving" })

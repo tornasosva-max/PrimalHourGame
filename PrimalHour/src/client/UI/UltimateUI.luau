@@ -291,6 +291,9 @@ end
 
 local function onLevelUp(position: Vector3, data)
 	local mine = data.Player == player
+	if mine and player:GetAttribute("DinoFree") then
+		return -- (v168: no rank-up titles over the free T-Rex turn)
+	end
 	if mine then
 		-- v138: class levels are CLASS RANKS now (the big LEVEL UP belongs to the Explorer Level, LevelUI);
 		-- if an Explorer card is up, this waits for it
@@ -380,7 +383,7 @@ local function onKillStreak(data)
 		Rotation = tilt,
 		ZIndex = 10,
 	})
-	Cartoon.Text(pill, `{count} DINOS IN A ROW!  ULT BOOST!`, 15, {
+	Cartoon.Text(pill, if player:GetAttribute("DinoSpecies") then `{count} DINOS IN A ROW!` else `{count} DINOS IN A ROW!  ULT BOOST!`, 15, {
 		TextXAlignment = Enum.TextXAlignment.Center,
 		TextColor3 = Color3.fromRGB(255, 235, 150),
 		Size = UDim2.fromScale(1, 1),

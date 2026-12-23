@@ -1147,7 +1147,7 @@ local function card(title: string, subtitle: string, tiles: { { string } }, butt
 	})
 	ribbon.Name = "Subtitle"
 	-- twinkling sparkles around the title
-	for k, spot in { { 0.14, 22, 30 }, { 0.86, 26, 26 }, { 0.22, 70, 20 }, { 0.79, 74, 22 } } do
+	for k, spot in { { 0.14, 22, 30 }, { 0.86, 26, 26 }, { 0.06, 78, 20 }, { 0.94, 74, 22 } } do -- (v168: beside the words, not on them)
 		local sp = Cartoon.Icon(panel, "Sparkle", spot[3], {
 			AnchorPoint = Vector2.new(0.5, 0.5),
 			Position = UDim2.new(spot[1], 0, 0, spot[2]),
@@ -1991,6 +1991,9 @@ function TutorialUI.Init()
 		local s = step()
 		if s == 1 then
 			task.wait(0.6)
+			pcall(function()
+				require(script.Parent.FreeDinoUI).BeforeTutorial() -- v168: be a T-Rex first!
+			end)
 			welcome()
 		elseif s < DONE then
 			-- returning mid-tutorial: just bring the tracker back
