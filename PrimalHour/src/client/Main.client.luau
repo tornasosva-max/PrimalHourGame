@@ -13,7 +13,22 @@ local Client = script.Parent
 local Controllers = Client.Controllers
 local UI = Client.UI
 
-local ORDER = {
+-- v170: one code, three places (Modules.Place)
+local Place = require(ReplicatedStorage.Shared.Modules.Place)
+
+local LOBBY = {
+	Controllers.ClientData,
+	UI.TextFit,
+	UI.FullBleed,
+	Controllers.AudioController,
+	Controllers.SettingsController,
+	Controllers.MovementController,
+	Controllers.LobbyController,
+	UI.NotifyUI,
+	UI.LobbyUI,
+}
+
+local ORDER = if Place.IsLobby then LOBBY else {
 	Controllers.ClientData,
 	UI.TextFit,
 	UI.FullBleed,
@@ -84,10 +99,12 @@ local ORDER = {
 }
 
 -- Tablet apps register before the tablet builds its app bar.
-local Tablet = require(UI.Tablet)
-for _, appModule in UI.Apps:GetChildren() do
-	if appModule:IsA("ModuleScript") then
-		Tablet.RegisterApp(require(appModule))
+if not Place.IsLobby then
+	local Tablet = require(UI.Tablet)
+	for _, appModule in UI.Apps:GetChildren() do
+		if appModule:IsA("ModuleScript") then
+			Tablet.RegisterApp(require(appModule))
+		end
 	end
 end
 

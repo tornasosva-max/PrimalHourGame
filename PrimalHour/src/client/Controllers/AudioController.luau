@@ -212,7 +212,11 @@ local freeTurn = false -- the free T-Rex turn is running (from the white flash t
 local turnOver = false -- ...its time is up: the music plays on till you stand there as yourself again
 local calmUntil = 0 -- (and what was chasing the T-Rex is no fight of yours)
 
+local Place = require(Shared.Modules.Place)
 local function pickMood(): string
+	if Place.IsLobby then
+		return "Lobby"
+	end
 	local phase = ReplicatedStorage:GetAttribute(Clock.Attr.Phase) or "Day"
 	if freeTurn and turnOver and State.DinoMode then
 		return music and music.Mood or "Dino"

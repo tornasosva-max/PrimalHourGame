@@ -3134,3 +3134,20 @@ can't see the dinos under a big one, better aim assist on phones.
   were compared by hash.
 - Not play-tested: boss and cave music, zoom by real pinch / gamepad, camera on dinos other than the T-Rex.
 - PUBLISHED 2026-12-23 (place version 493 is live).
+
+## v170 - SURVIVAL MODE, step 1: three places with one code, and the LOBBY (2026-12-23, NOT published, not in the live place)
+Owner wants a co-op Survival mode like 99 Nights / Dead Rails: a long lobby hallway with play pads, a big OPEN WORLD portal at the
+end, a cutscene into survival, a RANDOM MAP every run, landmarks with small raids and good rewards, all models our own.
+Plan: 30 nights, amber generator, The Stalker (black Rex that hates light), a boss every 5 nights, 4 lost scientists, helicopter
+ending, Endless. Players keep today's game until everything is ready; the start place is swapped LAST and only with the owner's yes.
+- **One code, three places:** `Shared.Modules.Place` reads `ReplicatedStorage.PlaceKind` ("Lobby" / "Survival"; missing = open world).
+  Both Main files pick their list of services/controllers from it. Place ids live in `Config/Places` (0 = not made yet).
+- **Making a place:** `py PrimalHour/tools/make_place.py Lobby` writes `PrimalHour/places/Lobby.rbxlx` (generated, not in git) ->
+  open it in Studio -> insert the kit model 137241538780005 into ServerStorage as `Kit_Fernwood` -> Edit mode:
+  `require(game.ServerStorage.Build.PlaceSetup).RunAsync()` (pass `true` only for the copy that goes to Roblox).
+- **Lobby** (`build/LobbyBuilder`, `LobbyService`, `LobbyController`, `UI/LobbyUI`): glass time-lab hallway, dinos walking outside, 8 pads
+  (SOLO / DUO / TRIO / SQUAD) with a 15 s countdown, GO! and ANYONE/FRIENDS for the leader, class stand, MOST NIGHTS board
+  (OrderedDataStore `PH_LB_BestNight`), OPEN WORLD portal, `TimeTunnel` = the fall through time. `TravelService` moves a team with a RunId.
+- **Tested** in Studio playtests (computer size and iPhone 17 Pro simulator): loading, camera, pads, countdown, team card, tunnel, portal,
+  class picker, no script errors. **Not tested:** real teleports (the places don't exist on Roblox yet), two players, a real phone.
+- Still to come in the lobby: daily gifts and the free T-Rex turn.

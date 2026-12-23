@@ -19,3 +19,6 @@ desktop.ini
 # Creature skill build output (renders, .blend, .glb) - rebuilt from the *_brick.py scripts
 PrimalHour/tools/creatures/**/out_*/
 PrimalHour/tools/creatures/**/out/
+
+# v170: place files made by tools/make_place.py (rebuilt from the source)
+PrimalHour/places/

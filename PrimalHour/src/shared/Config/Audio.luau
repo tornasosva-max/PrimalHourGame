@@ -24,6 +24,7 @@ local Audio = {
 			Cinder = { { "9045937563", 0.3, 12 }, { "9043653038", 0.27 } }, -- Volcanoes On Mars / Glory Awaits
 			Fracture = { { "9043656661", 0.22 }, { "9039372477", 0.34 } }, -- Star Chasing / Time Explorers
 		},
+		Lobby = { { "1837299746", 0.21 }, { "1845349070", 0.25 }, { "9039372477", 0.3 } }, -- v170: Jurassic Island / Epic Quest / Time Explorers
 		-- Night: drums and danger instead of a horror drone
 		Night = { { "9048541013", 0.38 }, { "9043371594", 0.32 }, { "1838891862", 0.32, 5 } }, -- Battleground / Race to the Artifact / Safari Hunt
 		BloodMoon = { { "9045951065", 0.3 }, { "1840980988", 0.27 } }, -- Darkness Incarnate / Empire Of The Apocalypse

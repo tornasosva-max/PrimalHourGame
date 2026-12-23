@@ -13,7 +13,19 @@ end)
 
 local Services = ServerScriptService.Server.Services
 
-local ORDER = {
+-- v170: the game is three places with one code (Modules.Place): the open world, the lobby and survival runs.
+local Place = require(ReplicatedStorage.Shared.Modules.Place)
+
+local LOBBY = {
+	"DataService",
+	"SettingsService",
+	"TravelService",
+	"LevelService",
+	"ClassService",
+	"LobbyService",
+}
+
+local ORDER = if Place.IsLobby then LOBBY else {
 	"DataService",
 	"SettingsService",
 	"DayNightService",
