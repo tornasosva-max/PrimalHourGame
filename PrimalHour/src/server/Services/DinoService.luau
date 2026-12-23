@@ -763,8 +763,21 @@ end
 
 -- v137: how close a dino walks up to you before it stops (big ones stop short instead of standing right
 -- over you with their legs round your head)
+-- v169: a player who IS a big dino has a big body: count it in, or everything that attacks you ends up inside
+-- your belly, where you can't see it
+local function bulk(player: Player?): number
+	local form = player and player.Character and player.Character:FindFirstChild("DinoForm")
+	return if form then math.min((form:GetAttribute("Size") or 0) * 0.4, 16) else 0
+end
+
+local function reachTo(d: Dino, player: Player?): number
+	return d.Def.AttackRange + (d.Model:GetAttribute("Size") or d.Def.Size) * 0.35 + bulk(player)
+end
+
 local function standOff(d: Dino): number
-	return math.max(3, (d.Model:GetAttribute("Size") or d.Def.Size) * 0.45)
+	local near = math.max(3, (d.Model:GetAttribute("Size") or d.Def.Size) * 0.45)
+	local b = bulk(d.Target)
+	return if b > 0 then math.min(near + b * 1.5, reachTo(d, d.Target) - 2) else near
 end
 
 local function tryAttack(d: Dino, player: Player): boolean
@@ -772,7 +785,7 @@ local function tryAttack(d: Dino, player: Player): boolean
 	if not root then
 		return false
 	end
-	local reach = d.Def.AttackRange + (d.Model:GetAttribute("Size") or 4) * 0.35
+	local reach = reachTo(d, player)
 	local dist = (root.Position - d.Root.Position).Magnitude
 	local cooldown = d.Def.AttackCooldown * (if status(d, "FrenzyUntil") then 0.7 else 1)
 	local slow = (d.Model:GetAttribute("Size") or d.Def.Size) >= 10 and not d.Owner
@@ -1017,7 +1030,7 @@ local function useAbilities(d: Dino, player: Player, dist: number)
 				end
 				d.Scripted = false
 				local r2 = charRoot(player)
-				if r2 and dinos[d.Model] and not d.Dead and (r2.Position - d.Root.Position).Magnitude < def.AttackRange + 5 then
+				if r2 and dinos[d.Model] and not d.Dead and (r2.Position - d.Root.Position).Magnitude < def.AttackRange + 5 + bulk(player) then
 					d.Model:SetAttribute("AttackStyle", "Swipe")
 					d.Model:SetAttribute("AttackAt", now())
 					damagePlayer(d, player, def.Pounce.Damage)
@@ -1128,7 +1141,7 @@ local function skirmish(d: Dino, player: Player, r: BasePart, dist: number): boo
 	local fwd = if toTarget.Magnitude > 0.1 then toTarget.Unit else d.Root.CFrame.LookVector
 	local side = Vector3.new(-fwd.Z, 0, fwd.X)
 	local run = d.Def.Speed.Run
-	local reach = d.Def.AttackRange + (d.Model:GetAttribute("Size") or 4) * 0.35
+	local reach = reachTo(d, player)
 	local hurtAt = d.Model:GetAttribute("HurtAt") or 0
 
 	-- just got shot: dart sideways (not every time, so they're still hittable)
@@ -1210,7 +1223,7 @@ local function regroup(d: Dino, r: BasePart): boolean
 	dd.OrbitDir = dd.OrbitDir or (if rng:NextNumber() < 0.5 then -1 else 1)
 	local here = flat(d.Root.Position - r.Position)
 	local ang = math.atan2(here.Z, here.X) + 0.45 * dd.OrbitDir
-	local rad = d.Def.AttackRange + (d.Model:GetAttribute("Size") or d.Def.Size) * 0.35 + 10
+	local rad = reachTo(d, d.Target) + 10
 	moveTo(d, r.Position + Vector3.new(math.cos(ang), 0, math.sin(ang)) * rad, d.Def.Speed.Run * 0.75)
 	return true
 end

@@ -488,7 +488,7 @@ function DinoModeService.EndSession(player: Player, died: boolean?)
 		return
 	end
 	sessions[player] = nil
-	for _, a in { "DinoSpecies", "DinoFormName", "Hunger", "DinoSide", "DinoLevel", "DinoXP", "DinoXPNeed", "DinoPoints", "DinoFreeUntil" } do
+	for _, a in { "DinoSpecies", "DinoFormName", "Hunger", "DinoSide", "DinoLevel", "DinoXP", "DinoXPNeed", "DinoPoints", "DinoFreeUntil", "DinoRival" } do
 		player:SetAttribute(a, nil)
 	end
 	if s.Free then
@@ -582,10 +582,10 @@ end
 
 -- v168 The free turn: every player can be a T-Rex ONCE, from anywhere, before owning anything. Owner: "make a
 -- dino free that you can play once, so players can feel how cool it is, then grind for the best dinos".
-local function prey(player: Player, s: Session, species: string, count: number, distance: number)
+local function prey(player: Player, s: Session, species: string, count: number, distance: number, extra: { [string]: any }?): Model?
 	local root = rootOf(player)
 	if not root then
-		return
+		return nil
 	end
 	local outpost = require(Shared.Config.World).Outpost
 	local look = root.CFrame.LookVector * Vector3.new(1, 0, 1)
@@ -599,14 +599,48 @@ local function prey(player: Player, s: Session, species: string, count: number, 
 		local hit = workspace:Raycast(at + Vector3.new(0, 90, 0), Vector3.new(0, -220, 0), params)
 		if hit and not inBase and hit.Material ~= Enum.Material.Water and hit.Normal.Y > 0.8 then
 			local group = {}
+			local made: Model? = nil
 			for i = 1, count do
 				local a = i / count * math.pi * 2
 				local spread = 6 + (Dinos[species].Size or 5) * 0.8
-				require(Services.DinoService).Spawn(species, hit.Position + Vector3.new(math.cos(a) * spread, 0, math.sin(a) * spread), { Group = group, GroupIndex = i })
+				local opts: any = { Group = group, GroupIndex = i }
+				for k, v in extra or {} do
+					opts[k] = v
+				end
+				made = require(Services.DinoService).Spawn(species, hit.Position + Vector3.new(math.cos(a) * spread, 0, math.sin(a) * spread), opts) or made
 			end
-			return
+			return made
 		end
 	end
+	return nil
+end
+
+-- v169 the big finish of the free turn: a giant rival comes straight for you
+local function rival(player: Player, s: Session)
+	local R = DinoMode.Free.Rival
+	local model = prey(player, s, R.Species, 1, 85, { Size = R.Size, TargetPlayer = player, Enraged = true })
+	if not model then
+		return false
+	end
+	local def = Dinos[s.Species]
+	local hp = math.floor(math.max(14, (def.PlayerBite or def.Damage) * 1.4) * s.DamageMult * R.Bites)
+	model:SetAttribute("MaxHealth", hp)
+	model:SetAttribute("Health", hp)
+	model:SetAttribute("DisplayName", R.Name)
+	model:SetAttribute("RoarAt", workspace:GetServerTimeNow() + 0.4)
+	player:SetAttribute("DinoRival", true) -- (the music goes wild: AudioController)
+	Net.Get("ItemFx"):FireClient(player, "DinoRival", model:GetPivot().Position, { Name = R.Name })
+	task.spawn(function()
+		while sessions[player] == s and model.Parent and (model:GetAttribute("Health") or 0) > 0 do
+			task.wait(0.2)
+		end
+		if sessions[player] == s and (model:GetAttribute("Health") or 0) <= 0 then
+			Net.Get("ItemFx"):FireClient(player, "DinoRivalBeaten", Vector3.zero, { Name = R.Name })
+		elseif model.Parent and (model:GetAttribute("Health") or 0) > 0 then
+			require(Services.DinoService).Despawn(model) -- (time's up: it must not hunt you as a human)
+		end
+	end)
+	return true
 end
 
 local function freeTurn(player: Player, data)
@@ -653,6 +687,9 @@ local function freeTurn(player: Player, data)
 			if os.clock() - (s.Began or 0) >= F.Seconds then
 				DinoModeService.Revert(player, false)
 				break
+			end
+			if not (s :: any).Rival and os.clock() - (s.Began or 0) >= F.Rival.At then
+				(s :: any).Rival = rival(player, s)
 			end
 			local near = 0
 			for _, t in DamageService.TargetsInRadius(root.Position, 130) do

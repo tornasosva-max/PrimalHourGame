@@ -20,25 +20,30 @@ local Camera = {
 			SprintFOV = 80,
 			AimFOV = 60,
 		},
-		DinoLarge = { -- T-Rex, Titan, etc. v168: over the shoulder, so your own back never hides your bite
-			Offset = Vector3.new(8.5, 9, 25),
-			AimOffset = Vector3.new(7, 8, 20),
-			PivotHeight = 7,
-			PivotForward = 7, -- the camera follows a point this far ahead of the body (near the head)
-			FOV = 74,
-			SprintFOV = 82,
-			AimFOV = 64,
+		DinoLarge = { -- T-Rex, Titan, etc. v169: high up, looking DOWN over your head, so you see what's at your feet
+			Offset = Vector3.new(6.5, 9, 34),
+			AimOffset = Vector3.new(5.5, 7, 24),
+			PivotHeight = 0,
+			PivotForward = 6, -- the camera follows a point this far ahead of the body (near the head)
+			PitchBias = -25, -- degrees: straight ahead on the mouse / stick already looks this far down
+			FOV = 76,
+			SprintFOV = 84,
+			AimFOV = 66,
 		},
 		DinoSmall = { -- raptors: low and fast
 			Offset = Vector3.new(3.2, 3.4, 11.5),
 			AimOffset = Vector3.new(2.6, 2.8, 8.5),
 			PivotHeight = 1.8,
 			PivotForward = 2,
+			PitchBias = -6,
 			FOV = 76,
 			SprintFOV = 88,
 			AimFOV = 66,
 		},
 	},
+
+	-- v169 zoom while you're a dino: mouse wheel, pinch, the ZOOM button on phones (x the normal distance)
+	Zoom = { Min = 0.55, Max = 2.2, Step = 1.13, K = 9, Taps = { 1, 1.6, 0.65 } },
 
 	-- Look
 	MouseSensitivity = 0.0035, -- radians per pixel

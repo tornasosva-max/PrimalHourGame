@@ -325,14 +325,19 @@ local function cooldownOf(sp: string, slot: number): number
 end
 
 -- The best thing to bite: close, and more or less where you look.
-local function findTarget(range: number, cone: number): Vector3?
+local function findTarget(range: number, cone: number): (Vector3?, Model?)
 	local r, c = rootPart(), character()
 	if not r or not c then
-		return nil
+		return nil, nil
+	end
+	-- v169: thumbs are clumsy, so phones find something to bite further round you
+	if require(Controllers.Device).IsMobile() then
+		range *= 1.25
+		cone = if cone > 0.5 then cone - 0.2 else cone - 0.45
 	end
 	local look = (workspace.CurrentCamera.CFrame.LookVector * FLAT).Unit
-	local best, bestScore = nil, math.huge
-	local function try(pos: Vector3, size: number)
+	local best, bestScore, who = nil, math.huge, nil
+	local function try(pos: Vector3, size: number, m: Model)
 		local to = (pos - r.Position) * FLAT
 		local d = to.Magnitude - size * 0.5
 		if d > range then
@@ -344,23 +349,53 @@ local function findTarget(range: number, cone: number): Vector3?
 		end
 		local score = d - dot * range * 0.8
 		if score < bestScore then
-			best, bestScore = pos, score
+			best, bestScore, who = pos, score, m
 		end
 	end
 	for _, t in CollectionService:GetTagged("Damageable") do
 		if t:IsA("Model") and t ~= c and (t:GetAttribute("Health") or 0) > 0 and not t:GetAttribute("Dead") and not t:GetAttribute("IsDino") and not t:GetAttribute("Ally") then
-			try(t:GetPivot().Position, t:GetAttribute("Size") or 4)
+			try(t:GetPivot().Position, t:GetAttribute("Size") or 4, t)
 		end
 	end
 	if c:GetAttribute("DinoSide") == "Bad" then
 		for _, p in Players:GetPlayers() do
 			local h = p ~= player and p.Character and not p.Character:GetAttribute("IsDino") and p.Character:FindFirstChild("HumanoidRootPart")
 			if h then
-				try(h.Position, 3)
+				try(h.Position, 3, p.Character :: Model)
 			end
 		end
 	end
-	return best
+	return best, who
+end
+
+-- v169: the one your next bite lands on glows red, right through your own body. (Owner: "if you're a big
+-- dino it's really difficult to see the dinos under you".)
+local mark: Highlight? = nil
+local markAt = 0
+local function updateMark(sp: string?)
+	if sp and os.clock() < markAt then
+		return
+	end
+	markAt = os.clock() + 0.12
+	local who: Model? = nil
+	if sp and not State.Cinematic and not State.TabletOpen and not flying then
+		local _, m = findTarget(DinoMode.BiteReach(Dinos[sp]) * 1.5 + 4, 0.1)
+		who = m
+	end
+	if who and not mark then
+		local h = Instance.new("Highlight")
+		h.Name = "PH_BiteMark"
+		h.FillColor = Color3.fromRGB(255, 60, 40)
+		h.FillTransparency = 0.72
+		h.OutlineColor = Color3.fromRGB(255, 236, 90)
+		h.DepthMode = Enum.HighlightDepthMode.AlwaysOnTop
+		h.Parent = player:WaitForChild("PlayerGui")
+		mark = h
+	end
+	if mark and mark.Adornee ~= who then
+		mark.Adornee = who
+		mark.Enabled = who ~= nil
+	end
 end
 
 -- a short burst forward, so a bite carries you into the target
@@ -591,6 +626,17 @@ function DinoModeController.Init()
 	bindDino("PH_DinoSide", DinoModeController.ToggleSide, Enum.KeyCode.G, Enum.KeyCode.DPadLeft)
 	bindDino("PH_DinoEvolve", toggleEvolve, Enum.KeyCode.P, Enum.KeyCode.DPadDown)
 	bindDino("PH_DinoHuman", DinoModeController.TurnHuman, Enum.KeyCode.H)
+	-- v169 zoom: wheel (or two fingers on a laptop pad), Roblox's own I / O keys, right stick click; phones
+	-- pinch (CameraController) or tap ZOOM (UI/MobileControls)
+	bindDino("PH_DinoZoom", CameraController.NextZoom, Enum.KeyCode.ButtonR3)
+	bindDino("PH_DinoZoomIn", function() CameraController.AddZoom(1 / 1.3) end, Enum.KeyCode.I)
+	bindDino("PH_DinoZoomOut", function() CameraController.AddZoom(1.3) end, Enum.KeyCode.O)
+	UserInputService.InputChanged:Connect(function(input, processed)
+		if State.DinoMode and not processed and input.UserInputType == Enum.UserInputType.MouseWheel and not State.TabletOpen and not State.IsMouseFree() then
+			local step = require(Shared.Config.Camera).Zoom.Step
+			CameraController.AddZoom(step ^ -math.clamp(input.Position.Z, -3, 3))
+		end
+	end)
 
 	-- flyers: Space while already in the air takes off (no need to find the Flight ability)
 	UserInputService.JumpRequest:Connect(function()
@@ -658,6 +704,7 @@ function DinoModeController.Init()
 			-- bigger dinos pull the camera further out (and further still while flying)
 			CameraController.DinoScale = (if size >= 12 then math.clamp(0.55 + size / 22, 1, 2) else math.clamp(size / 4, 1, 1.5))
 				* (if flying then 1.25 else 1)
+			CameraController.LevelView = flying
 		else
 			CameraController.DinoScale = 1
 			-- (phones/tablets: the labelled dino buttons live in UI/MobileControls)
@@ -670,6 +717,9 @@ function DinoModeController.Init()
 			end
 		end
 		DinoHud.Update(sp)
+		if sp or mark then
+			updateMark(sp)
+		end
 	end)
 	player.CharacterAdded:Connect(function()
 		stopFlight()

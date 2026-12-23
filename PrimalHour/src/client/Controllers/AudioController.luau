@@ -1,4 +1,4 @@
--- AudioController: phase music (crossfaded), ambience, stingers, and the
+-- AudioController: mood music (v169: exploring, fights, being a dino), ambience, stingers, and the
 -- master "muffle" filter used by the low-health effect.
 -- Every sound id lives in Config.Audio; blank ids are skipped silently.
 
@@ -17,8 +17,6 @@ local muffle: EqualizerSoundEffect
 local musicGroup: SoundGroup
 local sfxGroup: SoundGroup
 local ambienceGroup: SoundGroup
-local currentMusic: Sound? = nil
-local currentMusicId = ""
 local ambience: { [string]: Sound } = {}
 
 local function makeSound(id: string, parent: Instance, looped: boolean, volume: number, group: SoundGroup?): Sound?
@@ -45,27 +43,155 @@ function AudioController.PlayOneShot(id: string, volume: number?)
 	end
 end
 
-local function crossfadeMusic(id: string, volume: number?)
-	if id == currentMusicId then
-		return
+-- Music (v169) ---------------------------------------------------------------------------------------------
+-- One "mood" plays at a time (Config.Audio.Music lists the tracks of each). Fights cut in at once; the tune
+-- that was playing is only paused, and goes on where it stopped when the fight is over.
+
+type Playing = { Mood: string, Track: any, Sound: Sound, Background: boolean, Started: boolean? }
+local M = Audio.Music
+local music: Playing? = nil
+local parked: Playing? = nil -- the exploring tune, waiting under a fight
+local ready: { [string]: Playing } = {} -- fight tracks loaded ahead, so they start without a gap
+local lastTrack: { [string]: string } = {}
+
+local function isFight(mood: string): boolean
+	return mood == "Combat" or mood == "Boss" or mood == "DinoFight" or mood == "FreeDino" or mood == "FreeRival"
+end
+
+local function listOf(mood: string): { any }
+	local kind, name = string.match(mood, "^(%a+):(.+)$")
+	local list = if kind then (M[kind] or {})[name] else M[mood]
+	return list or {}
+end
+
+-- a track of this mood, not the one that played last
+local function load(mood: string): Playing?
+	local list = listOf(mood)
+	if #list == 0 then
+		return nil
 	end
-	currentMusicId = id
-	local fade = TweenInfo.new(Audio.Music.FadeSeconds, Enum.EasingStyle.Sine)
-	local old = currentMusic
-	if old then
-		local tween = TweenService:Create(old, fade, { Volume = 0 })
-		tween.Completed:Once(function()
-			old:Destroy()
-		end)
-		tween:Play()
+	local pick = list[math.random(#list)]
+	if #list > 1 and pick[1] == lastTrack[mood] then
+		pick = list[table.find(list, pick) :: number % #list + 1]
 	end
-	currentMusic = makeSound(id, SoundService, true, 0, musicGroup)
-	if currentMusic then
-		currentMusic:Play()
-		TweenService:Create(currentMusic, fade, { Volume = volume or Audio.Music.Volume }):Play()
+	-- (the free T-Rex turn always opens with its first track: that one begins with a bang)
+	if (mood == "FreeDino" or mood == "FreeRival") and not lastTrack[mood] then
+		pick = list[1]
+	end
+	lastTrack[mood] = pick[1]
+	local sound = makeSound(pick[1], SoundService, #list == 1, 0, musicGroup)
+	if not sound then
+		return nil
+	end
+	sound.Name = "PH_Track_" .. mood
+	return { Mood = mood, Track = pick, Sound = sound, Background = not isFight(mood) }
+end
+
+-- Load a mood's next track before it's needed (a second of silence would spoil the moment).
+function AudioController.PrepareMusic(mood: string)
+	if not ready[mood] and not (music and music.Mood == mood) then
+		ready[mood] = load(mood)
 	end
 end
 
+local function fadeTo(sound: Sound, volume: number, seconds: number, after: (() -> ())?)
+	local tween = TweenService:Create(sound, TweenInfo.new(seconds, Enum.EasingStyle.Sine), { Volume = volume })
+	if after then
+		tween.Completed:Once(function(state)
+			if state == Enum.PlaybackState.Completed then -- (not when a newer fade took over)
+				after()
+			end
+		end)
+	end
+	tween:Play()
+end
+
+local playMood
+local function begin(p: Playing, fade: number)
+	music = p
+	local s = p.Sound
+	if p.Started then
+		if s.IsPaused then
+			s:Resume()
+		end
+	else
+		p.Started = true
+		s:Play()
+		local start = p.Track[3]
+		if start then
+			task.spawn(function()
+				if not s.IsLoaded then
+					s.Loaded:Wait()
+				end
+				s.TimePosition = start
+			end)
+		end
+		-- the tune is over: the next one of the same mood
+		s.Ended:Connect(function()
+			if music == p then
+				playMood(p.Mood, 1.5, true)
+			end
+		end)
+		-- a file that never loads must not leave you in silence
+		task.delay(15, function()
+			if music == p and not s.IsLoaded and #listOf(p.Mood) > 1 then
+				playMood(p.Mood, 1, true)
+			end
+		end)
+	end
+	fadeTo(s, p.Track[2], fade)
+end
+
+function playMood(mood: string, fade: number, nextTrack: boolean?)
+	local old = music
+	if old and old.Mood == mood and not nextTrack then
+		return
+	end
+	-- the one that stops
+	if old then
+		local s = old.Sound
+		if old.Background and isFight(mood) then
+			if parked and parked ~= old then
+				parked.Sound:Destroy()
+			end
+			parked = old
+			fadeTo(s, 0, fade, function()
+				if music ~= old then
+					s:Pause()
+				end
+			end)
+		else
+			fadeTo(s, 0, fade, function()
+				s:Destroy()
+			end)
+		end
+	end
+	music = nil
+	-- the one that starts
+	local p: Playing? = nil
+	if parked and not isFight(mood) then
+		if parked.Mood == mood then
+			p = parked
+		else
+			local s = parked.Sound -- (you came out of the fight somewhere else)
+			fadeTo(s, 0, 1, function()
+				s:Destroy()
+			end)
+		end
+		parked = nil
+	end
+	if not p then
+		p = ready[mood] or load(mood)
+		ready[mood] = nil
+	end
+	if p then
+		begin(p, fade)
+	end
+end
+
+function AudioController.MusicMood(): string?
+	return music and music.Mood
+end
 local function setAmbience(name: string, on: boolean)
 	local sound = ambience[name]
 	if not sound then
@@ -74,40 +200,142 @@ local function setAmbience(name: string, on: boolean)
 	TweenService:Create(sound, TweenInfo.new(3), { Volume = on and Audio.Ambience.Volume or 0 }):Play()
 end
 
--- Which track should play right now: boss fight > night/blood moon > biome theme > phase.
+-- Which mood it is right now: free T-Rex turn > boss > being a dino > fight > cave > night > biome > time of day.
 local State = require(script.Parent.State)
+local player = game:GetService("Players").LocalPlayer
 local bossNear = false
 local caveNow: string? = nil -- v118: the cave the camera is in (cave music)
 local inLair = false -- ...and inside its living Elder's lair (boss music)
-local function pickTrack(phase: string?, isBloodMoon: boolean): (string, number?)
-	if (bossNear or inLair) and Audio.Music.Boss and Audio.Music.Boss ~= "" then
-		return Audio.Music.Boss
+local fightUntil = 0
+local fighting = false
+local freeTurn = false -- the free T-Rex turn is running (from the white flash to the end)
+local turnOver = false -- ...its time is up: the music plays on till you stand there as yourself again
+local calmUntil = 0 -- (and what was chasing the T-Rex is no fight of yours)
+
+local function pickMood(): string
+	local phase = ReplicatedStorage:GetAttribute(Clock.Attr.Phase) or "Day"
+	if freeTurn and turnOver and State.DinoMode then
+		return music and music.Mood or "Dino"
+	elseif freeTurn and not turnOver then
+		return if player:GetAttribute("DinoRival") then "FreeRival" else "FreeDino"
+	elseif bossNear or inLair then
+		return "Boss"
+	elseif State.DinoMode then
+		return if fighting then "DinoFight" else "Dino"
+	elseif fighting then
+		return "Combat"
+	elseif caveNow then
+		return if M.Caves[caveNow] then "Caves:" .. caveNow else "Cave"
+	elseif phase == "Night" then
+		return if Clock.IsBloodMoon() then "BloodMoon" else "Night"
+	elseif M.Biomes[State.Biome or ""] then
+		return "Biomes:" .. State.Biome
 	end
-	if caveNow then
-		local id = (Audio.Music.Caves or {})[caveNow] or Audio.Music.Cave
-		if id and id ~= "" then
-			return id, Audio.Music.CaveVolume
+	return if M[phase] then phase else "Day"
+end
+
+local lastHit = -100
+local function refreshMusic()
+	local mood = pickMood()
+	local old = music and music.Mood or ""
+	if mood == old then
+		return
+	end
+	local into = isFight(mood)
+	if into and not isFight(old) and os.clock() - lastHit > 25 and mood ~= "FreeDino" then
+		lastHit = os.clock()
+		local hit = makeSound(M.Hit[1], SoundService, false, M.Hit[2], musicGroup)
+		if hit then
+			hit:Play()
+			game:GetService("Debris"):AddItem(hit, 8)
 		end
 	end
-	if phase == "Night" then
-		return Audio.Music[if isBloodMoon then "BloodMoon" else "Night"] or ""
-	end
-	local biomeTrack = Audio.Music.Biomes and Audio.Music.Biomes[State.Biome or ""]
-	if biomeTrack and biomeTrack ~= "" then
-		return biomeTrack
-	end
-	return Audio.Music[phase or "Day"] or ""
+	playMood(mood, if into then M.FightIn elseif isFight(old) then M.FightOut else M.FadeSeconds)
 end
 
-local function refreshMusic()
-	crossfadeMusic(pickTrack(ReplicatedStorage:GetAttribute(Clock.Attr.Phase), Clock.IsBloodMoon()))
+-- Something is fighting you (or you it): the fight music starts now and stays for `seconds`.
+function AudioController.Fight(seconds: number?)
+	if os.clock() < calmUntil then
+		return
+	end
+	fightUntil = math.max(fightUntil, os.clock() + (seconds or M.FightHold))
+	if not fighting then
+		fighting = true
+		refreshMusic()
+	end
 end
 
+-- That dino is beaten: calm down soon (unless another one is still on you).
+function AudioController.FightWon()
+	fightUntil = math.min(fightUntil, os.clock() + M.FightWin)
+end
+
+local function watchFights()
+	local Net = require(Shared.Modules.Net)
+	Net.Get("PlayerHit").OnClientEvent:Connect(function()
+		AudioController.Fight()
+	end)
+	Net.Get("HitConfirm").OnClientEvent:Connect(function(_, _, _, killed)
+		AudioController.Fight()
+		if killed then
+			AudioController.FightWon()
+		end
+	end)
+	Net.Get("ItemFx").OnClientEvent:Connect(function(kind, _, data)
+		if kind == "DinoHit" then
+			AudioController.Fight()
+			if type(data) == "table" and data.Killed then
+				AudioController.FightWon()
+			end
+		end
+	end)
+	local function free()
+		-- (DinoFree lingers a moment after the turn; DinoFreeUntil is the turn itself)
+		if player:GetAttribute("DinoFree") and not freeTurn then
+			freeTurn, turnOver = true, false
+		end
+		refreshMusic()
+	end
+	player:GetAttributeChangedSignal("DinoFree"):Connect(function()
+		if not player:GetAttribute("DinoFree") then
+			freeTurn = false
+		end
+		free()
+	end)
+	player:GetAttributeChangedSignal("DinoFreeUntil"):Connect(function()
+		if player:GetAttribute("DinoFreeUntil") == nil then
+			turnOver = true
+			fightUntil, calmUntil = 0, os.clock() + 9
+			fighting = false
+		end
+	end)
+	player:GetAttributeChangedSignal("DinoRival"):Connect(refreshMusic)
+	task.spawn(function()
+		while true do
+			task.wait(0.25)
+			local c = player.Character
+			local hum = c and c:FindFirstChildOfClass("Humanoid")
+			if not hum or hum.Health <= 0 then
+				fightUntil = 0
+			elseif (player:GetAttribute("Threat") or 0) >= M.Threat then
+				AudioController.Fight(4)
+			end
+			if fighting and os.clock() > fightUntil then
+				fighting = false
+				refreshMusic()
+			end
+			-- the next fight's track waits, loaded
+			if music and not isFight(music.Mood) and player:GetAttribute("PH_Loaded") then
+				AudioController.PrepareMusic(if State.DinoMode then "DinoFight" else "Combat")
+			end
+		end
+	end)
+end
 local function onPhase(phase: string?, isBloodMoon: boolean, isChange: boolean)
 	if not phase then
 		return
 	end
-	crossfadeMusic(pickTrack(phase, isBloodMoon))
+	refreshMusic()
 
 	local isDark = phase == "Dusk" or phase == "Night"
 	setAmbience("Birdsong", not isDark)
@@ -205,10 +433,11 @@ function AudioController.Init()
 	end)
 	-- new biome -> new theme (crossfaded)
 	State.Changed:Connect(function(key)
-		if key == "Biome" then
+		if key == "Biome" or key == "DinoMode" then
 			refreshMusic()
 		end
 	end)
+	watchFights()
 	-- v115 cave ambience: each cave's bed loop + random drips / creaks; the surface goes quiet
 	local Mining = require(Shared.Config.Mining)
 	local caveCfg = Audio.Caves
@@ -295,7 +524,7 @@ function AudioController.Init()
 			local boss = ReplicatedStorage:GetAttribute("NightBossPos")
 			local cam = workspace.CurrentCamera
 			if typeof(boss) == "Vector3" and ReplicatedStorage:GetAttribute("NightBossAlive") and cam then
-				near = (cam.CFrame.Position - boss).Magnitude < (Audio.Music.BossRadius or 220)
+				near = (cam.CFrame.Position - boss).Magnitude < (M.BossRadius or 220)
 			end
 			if near ~= bossNear then
 				bossNear = near

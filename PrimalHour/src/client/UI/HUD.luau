@@ -1538,7 +1538,7 @@ function HUD.Init()
 		end
 	end)
 	UserInputService.InputChanged:Connect(function(input)
-		if input.UserInputType == Enum.UserInputType.MouseWheel then
+		if input.UserInputType == Enum.UserInputType.MouseWheel and not State.DinoMode then
 			HUD.PokeQuickBar()
 		end
 	end)

@@ -81,6 +81,7 @@ local DEFS = {
 	Photo = { Label = "PHOTO", Color = C.Photo, Kind = "Pill" },
 	Store = { Label = "STORE", Color = C.Store, Kind = "Pill" }, -- v141: the Robux store, first in the strip
 	Hide = { Label = "HIDE", Color = C.Hide, Kind = "Pill" }, -- v162: UI/HideUI, under the money strip
+	Zoom = { Label = "ZOOM", Color = C.Aim, Kind = "Pill" }, -- v169: dinos only, under HIDE (pinching works too)
 }
 
 -- Layouts (v147) ----------------------------------------------------------------------------------------
@@ -250,6 +251,7 @@ local ACTIONS = {
 	Photo = { down = function(input) callAction("PH_Photo", Enum.UserInputState.Begin, input) end },
 	Store = { down = function() HUDModule().OpenStore() end },
 	Hide = { down = function() HideUI().Toggle() end },
+	Zoom = { down = function() Camera().NextZoom() end },
 }
 
 -- Building -------------------------------------------------------------------------------------------------
@@ -839,6 +841,14 @@ local function step()
 		end
 		b.Holder.Size = UDim2.fromOffset(w, h)
 		b.Holder.Position = UDim2.fromOffset(size.X - 8 - w / 2, (hidePillTop :: number) + h / 2)
+		if ctx == "Dino" then
+			local z = buttons.Zoom
+			refresh(z, ctx)
+			want.Zoom = true
+			z.Holder.Size = UDim2.fromOffset(w, h)
+			-- (the free T-Rex turn has no HIDE button: ZOOM takes its place)
+			z.Holder.Position = UDim2.fromOffset(size.X - 8 - w / 2, (hidePillTop :: number) + h / 2 + (if want.Hide then h + 8 else 0))
+		end
 	end
 	for id, b in buttons do
 		local on = want[id] == true

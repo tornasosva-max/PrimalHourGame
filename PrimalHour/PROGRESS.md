@@ -3111,3 +3111,25 @@ no sync, no playtest, no place save. Test everything below as soon as Studio rec
   turn, small button, T-Rex roar, fire breath, Pteranodon flight and dive. No script errors. Studio and repo scripts matched by hash.
 - **Not tested:** a real phone, frame rate, two players, the other dinos' powers one by one, Spanish on screen. The T-Rex missed 2 of
   about 12 bites on prey more than 50 studs away while Studio ran at 7-8 fps; cause not found.
+
+## v169 - New music, fight music, a T-Rex turn with a climax, dino zoom + camera, stronger phone aim assist (2026-12-23)
+Owner: the music is boring, it doesn't change in a fight, the free T-Rex was anticlimactic, no zoom as a dino, you
+can't see the dinos under a big one, better aim assist on phones.
+- **Music** (`Config/Audio.Music`, `AudioController`): every mood is a LIST `{ id, volume, start }` (47 APM tracks,
+  picked and levelled by measuring loudness, all checked to load). Moods: time of day, each biome, Night, BloodMoon,
+  Combat, Boss, Dino, DinoFight, FreeDino, FreeRival, caves. `AudioController.Fight(seconds)` / `FightWon()`; hits
+  both ways and the player's `Threat` start the fight track in 0.35 s with a drum hit; 10 s after the last hit the
+  exploring tune goes on where it stopped (it is only parked). `PrepareMusic(mood)` loads ahead.
+- **Free T-Rex turn**: `FreeDinoUI.entrance()` = camera shot from the ground, ROOOAR, then the title. At 90 s
+  `DinoMode.Free.Rival` (giant Spino, 14 bites) comes for you with its own track; beaten = "KING OF THE DINOS!".
+  It despawns when the turn ends (it hunted the player as a human in the first test).
+- **Dino camera** (`Config/Camera.DinoLarge`): higher, further, `PitchBias` looks down over your head; tree trunks
+  no longer pull it in. Zoom 0.55-2.2x: wheel, I / O, right stick click, pinch, ZOOM pill on phones.
+- **Seeing small dinos**: the next bite target glows through your body (`updateMark`), and wild dinos count your
+  body size (`DinoService.bulk / reachTo / standOff`), so they stand round you instead of inside you.
+- **Phone aim assist** (`AimAssist`): lock, magnet (toward the trunk, not the tail), slow-down, bullet bend, lead
+  for slow shots, sword swings, gunner seat; a firm drag away lets go. Test: 10.4 deg off -> 3 deg in 0.2 s.
+- **Sync note**: Studio now refuses `HttpService` calls to 127.0.0.1 ("private/reserved IP addresses is not
+  allowed"), so `tools/sync.luau` can't fetch. v169 went in as exact script edits through the MCP, then both sides
+  were compared by hash.
+- Not play-tested: boss and cave music, zoom by real pinch / gamepad, camera on dinos other than the T-Rex.

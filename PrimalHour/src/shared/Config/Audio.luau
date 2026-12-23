@@ -4,41 +4,67 @@
 -- DistroKid, licensed for all Roblox experiences). Swap any id for your own uploads.
 
 local Audio = {
+	-- v169 music. Owner: "the background music is really boring ... it should change when you fight a dino ...
+	-- the T-Rex start needs something intense". Every mood is a LIST of tracks: one is picked at random and the
+	-- next follows when it ends, so a biome never loops one tune for ever. AudioController decides the mood.
+	--   { Id, Volume, Start }   Volume evens out how loud the file itself is (all measured); Start = skip the
+	--   quiet intro, in seconds. All tracks: APM Music (free to use on Roblox).
 	Music = {
-		-- One looping track per phase. Crossfaded on phase change.
-		Dawn = "1836015779", -- Thoughtful Occasion (APM)
-		Day = "140669874804098", -- Peaceful Nature Walk
-		Dusk = "9046506025", -- Imminent Closure, underscore (APM): organ + strings build
-		Night = "138001651207846", -- Dark Ambient Scary Horror Suspense
-		BloodMoon = "136589058650858", -- Last Judgment (APM)
-		Volume = 0.3,
-		FadeSeconds = 4,
-		-- Each biome has its own theme from dawn to dusk; at night every biome switches to the
-		-- Night / BloodMoon track above (same tension everywhere). Biomes not listed (the
-		-- Outpost) play the time-of-day tracks above.
+		-- Exploring: the time of day at the Outpost...
+		Dawn = { { "1845349070", 0.28 }, { "9042799548", 0.27 } }, -- Epic Quest / Protector Of The Sky
+		Day = { { "1837299746", 0.23 }, { "9042798478", 0.23 }, { "1845349070", 0.28 } }, -- Jurassic Island / Defender Of Men
+		Dusk = { { "9045929119", 0.3, 12 }, { "9043371594", 0.3 } }, -- Ancient Grounds / Race to the Artifact
+		-- ...and each biome's own sound from dawn to dusk
 		Biomes = {
-			Fernwood = "139511913811960", -- Jungle's Lost Secrets
-			Riverbend = "76140446141502", -- v124 Shipwreck Bay: Epic Pirate Adventure
-			TarPits = "1838974004", -- Mysterious (APM)
-			Redstone = "1842265642", -- v124 Toy Box: Jack In A Box (APM), cheeky and happy
-			Mirelight = "113217829083625", -- Swamp Waters
-			Cinder = "9045937563", -- Volcanoes On Mars (APM)
-			Fracture = "73731220283940", -- Mysterious Magic Underscore (APM)
+			Fernwood = { { "1835780881", 0.25 }, { "1837229461", 0.29 }, { "9039710489", 0.27 }, { "1837299746", 0.23 } }, -- Jungle Adventure / Wild Safari / Sunrise Safari drums
+			Riverbend = { { "76140446141502", 0.32 }, { "9042799548", 0.27 } }, -- Epic Pirate Adventure / Protector Of The Sky
+			TarPits = { { "1840783322", 0.36 }, { "1838891862", 0.32, 5 }, { "9045929119", 0.3, 12 } }, -- An African Safari / Safari Hunt
+			Redstone = { { "1846271005", 0.31 }, { "1846471758", 0.25 }, { "1836289689", 0.4 } }, -- Toys For Boys / Fun Parade / Silly Chase
+			Mirelight = { { "1838779199", 0.19 }, { "1838779357", 0.19 }, { "9044512469", 0.25 } }, -- Snake River / The Big Trees / Cypress Bayou (swamp blues)
+			Cinder = { { "9045937563", 0.3, 12 }, { "9043653038", 0.27 } }, -- Volcanoes On Mars / Glory Awaits
+			Fracture = { { "9043656661", 0.22 }, { "9039372477", 0.34 } }, -- Star Chasing / Time Explorers
 		},
-		Boss = "1837301451", -- Epic Battle Simulator (APM): plays near a living night boss
+		-- Night: drums and danger instead of a horror drone
+		Night = { { "9048541013", 0.38 }, { "9043371594", 0.32 }, { "1838891862", 0.32, 5 } }, -- Battleground / Race to the Artifact / Safari Hunt
+		BloodMoon = { { "9045951065", 0.3 }, { "1840980988", 0.27 } }, -- Darkness Incarnate / Empire Of The Apocalypse
+
+		-- FIGHT! Starts the moment a dino bites you, hunts you, or you hit one
+		Combat = {
+			{ "9042642782", 0.31, 30 }, -- Alien Nation (huge monster-movie drums)
+			{ "1837842549", 0.36, 17 }, -- Hell's Canyon
+			{ "1836818493", 0.27, 12 }, -- Rampage
+			{ "1847600858", 0.34 }, -- Hunting Fever
+			{ "1845786153", 0.28 }, -- The Chase
+			{ "1843011412", 0.34 }, -- War Drums Of The North
+		},
+		Boss = { { "1837301451", 0.34 }, { "9043173472", 0.32 } }, -- Epic Battle Simulator / Battle Divine
 		BossRadius = 220,
-		-- v118 caves: slow, uneasy exploring music underground (instead of the surface tracks);
-		-- the boss track takes over inside a living Elder's lair
-		Cave = "1841178483", -- The Cavernous Deep (APM)
+
+		-- Being a dino: heavy, strutting monster rock; it goes wild when you fight
+		Dino = { { "9042698873", 0.23 }, { "1845830535", 0.25 }, { "9048539429", 0.28 } }, -- War Machines / High Impact / Competitive Beast
+		DinoFight = { { "9040414188", 0.25, 9 }, { "9042697273", 0.25 }, { "1845786792", 0.27 } }, -- Attack The Monsters / The Hammer / Damages
+		-- The free T-Rex turn: a huge movie-trailer track from the first second, then metal for the rival at the end
+		FreeDino = { { "9045953483", 0.36 }, { "9042698873", 0.28 } }, -- Last Man Standing / War Machines
+		FreeRival = { { "9040414188", 0.31, 9 }, { "9042697273", 0.28 } }, -- Attack The Monsters / The Hammer
+
+		-- v118 caves: slow, uneasy exploring music underground (the boss list takes over in a living Elder's lair)
+		Cave = { { "1841178483", 0.22 } }, -- The Cavernous Deep (APM)
 		Caves = {
-			MossyHollow = "135763969159926", -- Crawling Caverns
-			DrownedGrotto = "86797327075286", -- Luminous Depths Pt. 1
-			BonepitCaverns = "129078333515876", -- Darkened Cavern
-			RustVaults = "1837163051", -- The Cavern (APM)
-			GlowrootCaverns = "1841178483", -- The Cavernous Deep (APM)
-			MagmaDepths = "77719566372748", -- Magmatic Pressure (APM)
+			MossyHollow = { { "135763969159926", 0.22 } }, -- Crawling Caverns
+			DrownedGrotto = { { "86797327075286", 0.22 } }, -- Luminous Depths Pt. 1
+			BonepitCaverns = { { "129078333515876", 0.22 } }, -- Darkened Cavern
+			RustVaults = { { "1837163051", 0.22 } }, -- The Cavern (APM)
+			GlowrootCaverns = { { "1841178483", 0.22 } }, -- The Cavernous Deep (APM)
+			MagmaDepths = { { "77719566372748", 0.22 } }, -- Magmatic Pressure (APM)
 		},
-		CaveVolume = 0.22, -- a little under the surface music: the drips and rumbles carry the mood
+
+		FadeSeconds = 3, -- between two exploring moods
+		FightIn = 0.35, -- into a fight: nearly at once
+		FightOut = 3.5, -- back to exploring (your tune goes on where it stopped)
+		FightHold = 10, -- seconds after the last hit before the fight is over
+		FightWin = 4, -- ...after you beat the dino (longer if another one is on you)
+		Threat = 0.45, -- a hunter this close (player attribute Threat, 0..1) counts as a fight
+		Hit = { "1842491883", 0.32 }, -- one big drum hit as a fight starts (Trailer Hit 1)
 	},
 	Ambience = {
 		Birdsong = "9114892930", -- Jungle Birds Ambience 3 (Pro Sound Effects)

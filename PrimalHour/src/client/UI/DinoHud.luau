@@ -288,13 +288,22 @@ function DinoHud.Splash(title: string, sub: string?)
 	if not gui then
 		return
 	end
+	-- (v169: on its own layer, so it also shows over a camera shot, when the HUD is away)
+	if not h.splash then
+		local g = Instance.new("ScreenGui")
+		g.Name = "PH_DinoSplash"
+		g.ResetOnSpawn = false
+		g.DisplayOrder = 10
+		g.Parent = player:WaitForChild("PlayerGui")
+		h.splash = g
+	end
 	local w = Instance.new("Frame")
 	w.Name = "Splash"
 	w.BackgroundTransparency = 1
 	w.AnchorPoint = Vector2.new(0.5, 0.5)
 	w.Position = UDim2.fromScale(0.5, 0.3)
 	w.Size = UDim2.fromOffset(900, 150)
-	w.Parent = h.root
+	w.Parent = h.splash
 	local s = Instance.new("UIScale")
 	s.Scale = 0
 	s.Parent = w

@@ -90,6 +90,58 @@ local function trex(parent: Instance, zoom: number)
 	end
 end
 
+-- v169 (owner: "really boring and very anticlimactic"): you see yourself first. The camera sweeps up at you from
+-- the ground while you ROAR and the trailer music slams in (AudioController starts it with the white flash), then
+-- it swings behind you.
+local function entrance()
+	local Camera = require(Controllers.CameraController)
+	local Shake = require(Controllers.CameraShake)
+	Camera.LookToward(Vector3.new(0, 0, -1), 0) -- (out of the gate, at the herd)
+	local c = player.Character
+	local root = c and c:FindFirstChild("HumanoidRootPart") :: BasePart?
+	local form = c and c:FindFirstChild("DinoForm") :: Model?
+	if root and form then
+		local hip = form:GetAttribute("HipHeight") or 20
+		local face = CFrame.lookAt(root.Position, root.Position + Vector3.new(0, 0, -1))
+		root.CFrame = face
+		Camera.PlayShot(function(t)
+			local at = root.Position
+			local side = 46 - 66 * t
+			local from = at + face:VectorToWorldSpace(Vector3.new(side, 7 - hip + t * 9, -98 + t * 14))
+			return CFrame.lookAt(from, at + face:VectorToWorldSpace(Vector3.new(0, 5, -14))), 60 - 8 * t
+		end, 3.8)
+	end
+	task.wait(0.45)
+	local own = require(Controllers.DinoClient).Own
+	local now = workspace:GetServerTimeNow()
+	own.RoarAt, own.AbilityKind, own.AbilityAt, own.AbilityDuration = now, "Roar", now, 1.8
+	Sfx.Fx("Roar", nil, 1.2, 0.8)
+	Shake.AddTrauma(0.9)
+	if form then
+		require(Controllers.DinoFx).Play("Roar", form, { Own = true, Radius = 40 })
+	end
+	task.wait(0.5)
+	Shake.AddTrauma(0.6)
+	task.wait(0.9)
+	require(UI.DinoHud).Splash("YOU ARE A T-REX!", "BITE THEM ALL!") -- (after the big ROAR word is gone)
+	task.wait(1.2)
+	Camera.FovPunch(18) -- (and go!)
+end
+
+-- the giant rival of the last minute
+local function rivalComes(pos: Vector3, name: string)
+	local Camera = require(Controllers.CameraController)
+	local c = player.Character
+	local root = c and c:FindFirstChild("HumanoidRootPart") :: BasePart?
+	if root then
+		Camera.LookToward((pos - root.Position) * Vector3.new(1, 0, 1), 4)
+	end
+	Sfx.Fx("Roar", nil, 1.3, 0.62)
+	require(Controllers.CameraShake).AddTrauma(0.9)
+	require(UI.DinoHud).Splash(name .. "!", "BEAT IT!")
+	require(Controllers.DinoFx).Lines(1.2, rgb(255, 60, 50), 1)
+end
+
 -- Become it: a white flash, and there you stand
 local function start(): boolean
 	local flash = Instance.new("Frame")
@@ -118,12 +170,7 @@ local function start(): boolean
 			HideUI.Set(was)
 		end)
 		task.wait(0.35)
-		local Camera = require(Controllers.CameraController)
-		Camera.LookToward(Vector3.new(0, 0, -1), -12) -- (out of the gate, at the herd)
-		require(UI.DinoHud).Splash("YOU ARE A T-REX!", "BITE THEM ALL!")
-		Sfx.Fx("Roar", nil, 1, 0.8)
-		Camera.FovPunch(16)
-		require(Controllers.CameraShake).AddTrauma(0.7)
+		task.spawn(entrance)
 	end
 	tween(flash, 0.5, { BackgroundTransparency = 1 })
 	task.delay(0.6, flash.Destroy, flash)
@@ -137,6 +184,9 @@ function FreeDinoUI.Offer(): boolean
 	end
 	asked = true
 	require(Controllers.DinoFx).Preload()
+	local Music = require(Controllers.AudioController)
+	Music.PrepareMusic("FreeDino")
+	Music.PrepareMusic("FreeRival")
 	local panel, close = window(640, 500, rgb(226, 74, 40), "BE A T-REX!")
 	local pic = Instance.new("Frame")
 	pic.BackgroundTransparency = 1
@@ -261,8 +311,16 @@ function FreeDinoUI.Init()
 	gui.DisplayOrder = 58
 	gui.Parent = player:WaitForChild("PlayerGui")
 
-	Net.Get("ItemFx").OnClientEvent:Connect(function(kind, _, data)
-		if kind == "DinoFreeOver" and type(data) == "table" then
+	Net.Get("ItemFx").OnClientEvent:Connect(function(kind, pos, data)
+		if kind == "DinoRival" and typeof(pos) == "Vector3" and type(data) == "table" then
+			rivalComes(pos, data.Name or "A RIVAL")
+		elseif kind == "DinoRivalBeaten" then
+			local Camera = require(Controllers.CameraController)
+			Camera.FovPunch(20)
+			require(Controllers.CameraShake).AddTrauma(0.8)
+			Sfx.Fx("LevelUpFanfare", nil, 1)
+			require(UI.DinoHud).Splash("KING OF THE DINOS!", "YOU WON!")
+		elseif kind == "DinoFreeOver" and type(data) == "table" then
 			local ok, err = pcall(ending, data)
 			if not ok then
 				warn("[FreeDinoUI]", err)

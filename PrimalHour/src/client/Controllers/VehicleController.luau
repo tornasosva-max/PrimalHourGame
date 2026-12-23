@@ -558,6 +558,17 @@ function VehicleController.Init()
 				local origin = (gun:FindFirstChild("Muzzle") :: Attachment).WorldPosition
 				local aimHit = workspace:Raycast(cam.Position, cam.LookVector * def.Gun.Range, params)
 				local aim = if aimHit then aimHit.Position else cam.Position + cam.LookVector * def.Gun.Range
+				-- v169 (phones): the big gun gets the aim assist too
+				local AimAssist = require(script.Parent.AimAssist)
+				local helped = AimAssist.ShotTarget(aim, def.Gun.Range)
+				if helped ~= aim then
+					aim = helped
+					aimHit = workspace:Raycast(cam.Position, (aim - cam.Position) * 1.05, params)
+				end
+				local dYaw, dPitch = AimAssist.Step(1 / def.Gun.FireRate, def.Gun.Range, true, 0, 0)
+				if dYaw then
+					CameraController.Nudge(dYaw, dPitch)
+				end
 				local dir = (aim - origin).Unit
 				Net.Get("VehicleFire"):FireServer(origin, dir)
 				CombatFx.MuzzleFlash(origin, nil, dir, "JeepGun")

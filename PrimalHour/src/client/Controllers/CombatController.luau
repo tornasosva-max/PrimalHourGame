@@ -456,10 +456,15 @@ local function fireWeapon(id: string, def, charge: number?)
 	end
 	local range = stats.Range or 100
 	local target = aimPoint(range)
-	if def.Mode ~= "Melee" then
-		target = AimAssist.ShotTarget(target, range) -- (phones / tablets only)
-	end
 	local origin = h.Position
+	-- (aim assist: phones / tablets only)
+	if def.Mode == "Melee" then
+		target = AimAssist.SwingTarget(target, origin, range)
+	elseif def.Mode == "Projectile" then
+		target = AimAssist.ShotTarget(target, range, origin, stats.Speed, stats.Gravity)
+	else
+		target = AimAssist.ShotTarget(target, range)
+	end
 	local dir = (target - origin).Unit
 	local seed = math.random(1, 2 ^ 30)
 	Net.Get("Fire"):FireServer(origin, dir, seed, charge or 0)
@@ -883,8 +888,8 @@ function CombatController.Init()
 		end
 	end)
 	UserInputService.InputChanged:Connect(function(input, processed)
-		if processed or input.UserInputType ~= Enum.UserInputType.MouseWheel or State.TabletOpen or State.IsMouseFree() then
-			return
+		if processed or input.UserInputType ~= Enum.UserInputType.MouseWheel or State.TabletOpen or State.IsMouseFree() or State.DinoMode then
+			return -- (v169: as a dino the wheel zooms, see DinoModeController)
 		end
 		local offset = if State.BarPage == "Utility" then 5 else 0
 		local cur = State.ActiveSlot - offset
@@ -970,14 +975,24 @@ function CombatController.Init()
 			if info and info.Kind == "Weapon" and info.Def.Trick ~= "Bow" then
 				useCurrent()
 			end
-			-- v147 aim assist (touch): the view glides toward the dino you're shooting at
-			if id and info and info.Kind == "Weapon" and info.Def.Mode ~= "Melee" and canAct() then
+		end
+		-- v169 aim assist (touch): the view is drawn to the dino near your crosshair, strongly while you hold
+		-- FIRE or AIM, a little while you walk or turn
+		if AimAssist.Enabled() then
+			local inYaw, inPitch = CameraController.TakeInput()
+			local slow = 1
+			local id, info = currentItem()
+			if id and info and info.Kind == "Weapon" and info.Def.Mode ~= "Melee" and canAct() and not State.TabletOpen then
 				local stats = Weapons.StatsFor(id, ((ClientData.Get("Weapons") or {})[id] or {}).Tier)
-				local dYaw, dPitch = AimAssist.Glide(dt, stats.Range or 100)
+				local dYaw, dPitch
+				dYaw, dPitch, slow = AimAssist.Step(dt, stats.Range or 100, firing or State.Aiming, inYaw, inPitch)
 				if dYaw then
 					CameraController.Nudge(dYaw, dPitch)
 				end
+			elseif not State.MobileFire then
+				AimAssist.Reset()
 			end
+			CameraController.LookScale = slow
 		end
 		autoReload()
 	end)

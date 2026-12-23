@@ -26,6 +26,9 @@ local camera = workspace.CurrentCamera
 local CameraController = {}
 CameraController.ExtraFov = 0 -- added to the profile FOV (eased); the wingsuit sets this while gliding
 CameraController.DinoScale = 1 -- Dino Mode: bigger dinos push the camera further out (DinoModeController)
+CameraController.Zoom = 1 -- v169: how far out you zoomed as a dino (kept for the whole visit)
+CameraController.LevelView = false -- (a flying dino looks straight ahead: no PitchBias)
+CameraController.LookScale = 1 -- aim assist (phones): the view turns slower while the crosshair is on a dino
 CameraController.FaceDir = nil :: Vector3? -- (that turn aims here instead of straight ahead: the dino you're biting)
 CameraController.FaceUntil = 0 -- (os.clock) v168: until then the body turns to where you look (a dino's attack)
 
@@ -42,6 +45,9 @@ local lastYaw = yaw
 
 local pivot: Vector3? = nil
 local offset = Cfg.Profiles.Ranger.Offset
+local zoom = 1
+local pitchBias = 0
+local inputYaw, inputPitch = 0, 0 -- how far the player turned the view by hand since AimAssist last asked
 local distance = offset.Magnitude
 local fov = Cfg.Profiles.Ranger.FOV
 local roll = 0
@@ -61,6 +67,16 @@ local shot: { Get: (number) -> (CFrame, number?), Duration: number, Started: num
 
 local gamepadLook = Vector2.zero
 local activeTouches: { [InputObject]: boolean } = {}
+local pinch: number? = nil -- how far apart two fingers were a moment ago
+
+-- Turn the view by hand (radians): the one place every kind of look input ends up.
+local function look(dYaw: number, dPitch: number)
+	local k = CameraController.LookScale
+	targetYaw += dYaw * k
+	targetPitch += dPitch * k
+	inputYaw += dYaw
+	inputPitch += dPitch
+end
 
 local castParams = RaycastParams.new()
 castParams.FilterType = Enum.RaycastFilterType.Exclude
@@ -105,13 +121,11 @@ local function readLookInput(dt: number)
 	if UserInputService.MouseBehavior == Enum.MouseBehavior.LockCenter then
 		local delta = UserInputService:GetMouseDelta()
 		local gameSens = UserInputService.MouseDeltaSensitivity
-		targetYaw -= delta.X * Cfg.MouseSensitivity * aimMul * gameSens
-		targetPitch -= delta.Y * Cfg.MouseSensitivity * aimMul * gameSens
+		look(-delta.X * Cfg.MouseSensitivity * aimMul * gameSens, -delta.Y * Cfg.MouseSensitivity * aimMul * gameSens)
 	end
 
 	if gamepadLook.Magnitude > 0.15 then
-		targetYaw -= gamepadLook.X * Cfg.GamepadSpeed * aimMul * dt
-		targetPitch += gamepadLook.Y * Cfg.GamepadSpeed * 0.7 * aimMul * dt
+		look(-gamepadLook.X * Cfg.GamepadSpeed * aimMul * dt, gamepadLook.Y * Cfg.GamepadSpeed * 0.7 * aimMul * dt)
 	end
 
 	targetPitch = math.clamp(targetPitch, math.rad(Cfg.PitchMin), math.rad(Cfg.PitchMax))
@@ -126,9 +140,26 @@ local function bindInput()
 		if input.KeyCode == Enum.KeyCode.Thumbstick2 then
 			gamepadLook = Vector2.new(input.Position.X, input.Position.Y)
 		elseif input.UserInputType == Enum.UserInputType.Touch and activeTouches[input] then
+			-- v169: two fingers = pinch to zoom (dinos), and then neither of them turns the view
+			if State.DinoMode then
+				local other = nil
+				for t in activeTouches do
+					if t ~= input then
+						other = t
+						break
+					end
+				end
+				if other then
+					local apart = math.max(20, (Vector2.new(input.Position.X, input.Position.Y) - Vector2.new(other.Position.X, other.Position.Y)).Magnitude)
+					if pinch then
+						CameraController.AddZoom(pinch / apart)
+					end
+					pinch = apart
+					return
+				end
+			end
 			local aimMul = State.Aiming and Cfg.AimSensitivityMultiplier or 1
-			targetYaw -= input.Delta.X * Cfg.TouchSensitivity * aimMul
-			targetPitch -= input.Delta.Y * Cfg.TouchSensitivity * aimMul
+			look(-input.Delta.X * Cfg.TouchSensitivity * aimMul, -input.Delta.Y * Cfg.TouchSensitivity * aimMul)
 		end
 	end)
 
@@ -137,11 +168,13 @@ local function bindInput()
 		if input.UserInputType == Enum.UserInputType.Touch and not processed then
 			if input.Position.X > camera.ViewportSize.X * 0.4 then
 				activeTouches[input] = true
+				pinch = nil
 			end
 		end
 	end)
 	UserInputService.InputEnded:Connect(function(input)
 		activeTouches[input] = nil
+		pinch = nil
 	end)
 end
 
@@ -199,13 +232,18 @@ local function update(dt: number)
 	-- Shoulder / aim offset blend
 	local side = State.ShoulderRight and 1 or -1
 	local baseOffset = State.Aiming and profile.AimOffset or profile.Offset
+	zoom += (CameraController.Zoom - zoom) * alpha(Cfg.Zoom.K, dt)
+	local bias = 0
 	if State.DinoMode then
-		baseOffset *= CameraController.DinoScale
+		-- (zoomed in: less to the side, so the head never fills the screen)
+		baseOffset *= CameraController.DinoScale * Vector3.new(math.min(zoom, 1), zoom, zoom)
+		bias = if CameraController.LevelView then 0 else math.rad(profile.PitchBias or 0)
 	end
+	pitchBias += (bias - pitchBias) * alpha(4, dt)
 	local targetOffset = Vector3.new(baseOffset.X * side, baseOffset.Y, baseOffset.Z)
 	offset = offset:Lerp(targetOffset, alpha(Cfg.OffsetK, dt))
 
-	local rotation = CFrame.Angles(0, yaw, 0) * CFrame.Angles(pitch, 0, 0)
+	local rotation = CFrame.Angles(0, yaw, 0) * CFrame.Angles(math.max(pitch + pitchBias, math.rad(-82)), 0, 0)
 
 	-- Collision: spherecast from the pivot to where the camera wants to be.
 	local desired = pivot + rotation:VectorToWorldSpace(offset)
@@ -219,6 +257,24 @@ local function update(dt: number)
 	castParams.FilterDescendantsInstances = ignore
 	if wanted > 0.01 then
 		local hit = workspace:Spherecast(pivot, Cfg.CollisionRadius, toDesired, castParams)
+		-- v169: a tree trunk or a fence post doesn't pull a big dino's camera in (that threw the view into your
+		-- own back every few steps); walls, cliffs and the ground still do
+		if State.CameraProfile == "DinoLarge" then
+			for _ = 1, 6 do
+				local p = hit and hit.Instance
+				if not p or not p:IsA("BasePart") or p:IsA("Terrain") then
+					break
+				end
+				local s = p.Size
+				local middle = s.X + s.Y + s.Z - math.max(s.X, s.Y, s.Z) - math.min(s.X, s.Y, s.Z)
+				if middle > 7 then
+					break
+				end
+				table.insert(ignore, p)
+				castParams.FilterDescendantsInstances = ignore
+				hit = workspace:Spherecast(pivot, Cfg.CollisionRadius, toDesired, castParams)
+			end
+		end
 		if hit then
 			allowed = math.max(hit.Distance - 0.1, Cfg.MinDistance)
 		end
@@ -383,8 +439,32 @@ end
 -- Mobile: dragging a held button (FIRE) also turns the camera, like a look-pad.
 function CameraController.AddLook(delta: Vector2)
 	local aimMul = State.Aiming and Cfg.AimSensitivityMultiplier or 1
-	targetYaw -= delta.X * Cfg.TouchSensitivity * aimMul
-	targetPitch = math.clamp(targetPitch - delta.Y * Cfg.TouchSensitivity * aimMul, math.rad(Cfg.PitchMin), math.rad(Cfg.PitchMax))
+	look(-delta.X * Cfg.TouchSensitivity * aimMul, -delta.Y * Cfg.TouchSensitivity * aimMul)
+	targetPitch = math.clamp(targetPitch, math.rad(Cfg.PitchMin), math.rad(Cfg.PitchMax))
+end
+
+-- v169: zoom in (< 1) or out (> 1) by a factor, while you're a dino.
+function CameraController.AddZoom(factor: number)
+	CameraController.Zoom = math.clamp(CameraController.Zoom * factor, Cfg.Zoom.Min, Cfg.Zoom.Max)
+end
+
+-- The ZOOM button / a click of the stick: normal -> far -> close -> normal.
+function CameraController.NextZoom()
+	local taps = Cfg.Zoom.Taps
+	local best = 1
+	for i, z in taps do
+		if math.abs(z - CameraController.Zoom) < math.abs(taps[best] - CameraController.Zoom) then
+			best = i
+		end
+	end
+	CameraController.Zoom = taps[best % #taps + 1]
+end
+
+-- How far the player turned the view by hand since the last call (radians), for AimAssist.
+function CameraController.TakeInput(): (number, number)
+	local y, p = inputYaw, inputPitch
+	inputYaw, inputPitch = 0, 0
+	return y, p
 end
 
 -- v147 aim assist: turn the view by a small amount (radians), on top of the player's own input.

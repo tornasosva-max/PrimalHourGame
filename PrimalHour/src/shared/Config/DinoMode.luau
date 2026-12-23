@@ -107,7 +107,11 @@ return {
 	BiteStyle = biteStyle,
 	BiteReach = biteReach,
 	-- v168: everyone gets ONE free turn as a T-Rex, right at the start (no unlock, no base, no cooldown)
-	Free = { Species = "TyrannusRex", Seconds = 150, CooldownMult = 0.5, Level = 10, Durability = 10, Speed = 4 },
+	-- v169 (owner: "very anticlimactic"): the turn builds up to a fight with a huge rival
+	Free = {
+		Species = "TyrannusRex", Seconds = 150, CooldownMult = 0.5, Level = 10, Durability = 10, Speed = 4,
+		Rival = { At = 90, Species = "GlowjawSpinosaurus", Size = 23, Name = "RIVAL SPINO", Bites = 14 }, -- (Bites: how many of yours it takes)
+	},
 	-- Genome sequencing (one-time unlock). The strong species are a real grind: they cost far more
 	-- Fossil Shards AND Credits, and Mutants / Apex need every research milestone in the Journal.
 	ShardCost = { Docile = 6, Territorial = 15, Predator = 30, Mutant = 75, Apex = 160 },
