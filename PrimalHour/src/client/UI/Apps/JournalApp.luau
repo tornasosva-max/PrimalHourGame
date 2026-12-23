@@ -88,7 +88,7 @@ local function show(species: string)
 			else { if nightOnly(def) then { "Moon", "COMES OUT AT NIGHT" } else { "Sun", "OUT IN THE DAY" } },
 		Bars = { { "Skull", "STRONG", (rarity.Power - 0.6) / 1.7, Cartoon.RED } },
 		Steps = if known then steps else nil,
-		Note = if known then def.Description else "Who is this? Beat it, catch it or take its photo to find out!",
+		Note = if known then def.Description else "Who is this? Go find it!",
 		Button = { Text = if known then "FIND ONE" else "GO FIND IT!", Icon = "Target", Color = PicKit.FIND, Shine = not known, OnTap = function()
 			require(UI.FindIt).Dino(species, if known then def.DisplayName else "mystery dino", "Beat it, catch it or take its photo!")
 		end },

@@ -228,11 +228,14 @@ local function step()
 		end
 
 		local pool = g.Pool :: BasePart
-		pool.Color = color
-		pool.Transparency = 0.45 - 0.4 * glow
+		-- (v166: the pool glows, so a pale colour drew as a white-out; keep it a rich colour)
+		local light = color.R * 0.3 + color.G * 0.59 + color.B * 0.11
+		local dim = math.min(1, 0.6 / math.max(light, 0.01))
+		pool.Color = Color3.new(color.R * dim, color.G * dim, color.B * dim)
+		pool.Transparency = 0.45 - 0.3 * glow
 		if g.Glow then
-			g.Glow.Brightness = glow * 6
-			g.Glow.Range = r * (2 + glow * 2.5)
+			g.Glow.Brightness = glow * 1.5
+			g.Glow.Range = r * (2 + glow * 1.4)
 		end
 		set(g.Steam, steam)
 		set(g.Bubbles, bubbles)

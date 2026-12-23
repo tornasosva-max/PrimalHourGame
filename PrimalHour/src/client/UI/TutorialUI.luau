@@ -185,51 +185,51 @@ local STEPS: { Step } = {
 		Title = "OPEN THE GATE & HEAD OUT", Label = "GATE", Icon = "Lock",
 		Hint = function()
 			if ReplicatedStorage:GetAttribute("MainGateOpen") then
-				return "The gate is open. Walk outside the walls."
+				return "The gate is open. Go outside!"
 			end
-			return `Walk to the gate panel and {key("press [E]", "tap the button that pops up")} to open the gate.`
+			return `Go to the gate and {key("press [E]", "tap the button")}.`
 		end,
 		Target = gateTarget,
 	},
 	{
 		Title = "SHOOT A DINOSAUR", Label = "DINO", Icon = "Target",
 		Hint = function()
-			return if touch() then "Follow the marker. Tap FIRE to shoot it. Dinos pay Credits!" else "Follow the marker. Hold [Right-click] to aim, [Left-click] to fire. Dinos pay Credits!"
+			return if touch() then "Follow the arrow. Tap FIRE to shoot!" else "Follow the arrow. [Left-click] to shoot!"
 		end,
 		Target = dinoTarget,
 	},
 	{
 		Title = "MINE AMBER", Label = "AMBER", Icon = "Amber",
 		Hint = function()
-			return `Go to the glowing orange crystal and {key("press [E]", "tap the MINE button")}. {key("Click", "Tap")} the targets to swing your pickaxe.`
+			return `Go to the orange crystal, {key("press [E]", "tap MINE")} and hit the targets!`
 		end,
 		Target = amberTarget,
 	},
 	{
 		Title = "SELL YOUR AMBER", Label = "TRADER", Icon = "CoinStack",
 		Hint = function()
-			return `Bring it back to base, {key("press [E]", "tap the button")} at the Salvage Trader and pick SELL EVERYTHING FOR CREDITS.`
+			return `Take it to the trader and {key("press [E]", "tap the button")} to sell it.`
 		end,
 		Target = traderTarget,
 	},
 	{
 		Title = "CRAFT SOMETHING", Label = "CRAFTING", Icon = "Crafting",
 		Hint = function()
-			return `Go to the Crafting Station across the runway from the trader, {key("press [E]", "tap the button")} and CRAFT a Bandage. Scrap from dinos makes better gear!`
+			return `Go to the Crafting Station, {key("press [E]", "tap the button")} and make a Bandage.`
 		end,
 		Target = craftingTarget,
 	},
 	{
 		Title = "SPEND YOUR CREDITS", Label = "ARMORY", Icon = "Armory",
 		Hint = function()
-			return `Walk to the ARMORY in the base and {key("press [E]", "tap the button")} at the counter to buy better weapons.`
+			return `Go to the ARMORY and {key("press [E]", "tap the button")} to buy a better weapon!`
 		end,
 		Target = armoryTarget,
 	},
 	{
 		Title = "BECOME A DINOSAUR", Label = "GENE LAB", Icon = "GeneLab",
 		Hint = function()
-			return `Go upstairs in the Command HQ to the GENE LAB and {key("press [E]", "tap the button")}: hunt a species for DNA, then play as it!`
+			return `Go upstairs to the GENE LAB and {key("press [E]", "tap the button")}.`
 		end,
 		Target = geneLabTarget,
 	},
@@ -419,20 +419,19 @@ local function dinoHint(): string
 	local stage, sp, have, need = dinoStage()
 	local name = sp and DinosList[sp] and string.upper(DinosList[sp].DisplayName) or nil
 	if stage == 3 then
-		return "Go to the GENE LAB and tap INJECT. You become the dino! Use its 3 special moves."
+		return "Go to the GENE LAB and tap INJECT to become a dino!"
 	elseif stage == 2 then
-		return `Your {name} DNA is complete! Go to the GENE LAB and tap SEQUENCE. Your first dino is FREE!`
+		return `Your {name} DNA is full! Tap SEQUENCE in the GENE LAB.`
 	end
-	local photo = key("press [P]", "tap PHOTO")
-	local best = if name then ` Best so far: {name} {have}/{need}.` else ""
-	return `Collect DNA from ONE kind of dino: hunt it, capture it or {photo} near it.{best} Easy ones need only 6!`
+	local best = if name then ` {name}: {have}/{need}` else ""
+	return `Beat or catch the SAME kind of dino for its DNA.{best}`
 end
 
 local CAPTURE_HINTS = {
-	`First get the LULLABY CONCH at the Armory ({SLEEP_COST} Credits). Its sleepy song puts dinos to sleep!`,
-	"Step 1 of 3: Hold your LULLABY CONCH (the pink shell). Pick it on your gun bar, or add it from your BAG.",
-	"Step 2 of 3: Aim at a dino and play the Conch again and again until its SLEEP bar is full.",
-	"Step 3 of 3: It's ASLEEP! Run to it and HOLD [E] next to it to capture it. Hurry, it wakes up soon!",
+	`Get the LULLABY CONCH at the ARMORY first ({SLEEP_COST} coins).`,
+	"1 of 3: Take out your LULLABY CONCH. It's in your BAG.",
+	"2 of 3: Play it at a dino until it falls ASLEEP.",
+	"3 of 3: It's ASLEEP! Run up and HOLD [E] next to it!",
 }
 
 local function caveEntrance(caveId: string?): Vector3?
@@ -1576,7 +1575,7 @@ local function renderJourney()
 		local tip = Levels.Tips[1 + math.floor(os.clock() / 7) % #Levels.Tips]
 		hint ..= ` Tip: {tip}`
 	elseif def.Kind == "Night" and isNight() then
-		hint = "It's night! Survive until dawn: stay inside the base walls, or hunt for x1.75 XP."
+		hint = "It's night! Hide in the base, or hunt for extra XP."
 	elseif def.Kind == "Dino" and not def.Biome then
 		hint = dinoHint()
 	elseif def.Kind == "Capture" then
@@ -1585,7 +1584,7 @@ local function renderJourney()
 		if stage == 2 then
 			for i, item in State.Hotbar or {} do
 				if item and item.Id == SLEEP_WEAPON then
-					hint = `Step 1 of 3: Hold your LULLABY CONCH (the pink shell): {key(`press [{i}]`, `tap slot {i}`)} on your gun bar.`
+					hint = `1 of 3: Take out your LULLABY CONCH: {key(`press [{i}]`, `tap slot {i}`)}.`
 					break
 				end
 			end
@@ -1596,7 +1595,7 @@ local function renderJourney()
 		if stage == 1 then
 			local need = SLEEP_COST - (player:GetAttribute("Credits") or 0)
 			if need > 0 then
-				hint ..= ` You need {need} more Credits: hunt dinos to earn them.`
+				hint ..= ` {need} coins to go!`
 			end
 		end
 	end
@@ -1683,6 +1682,11 @@ function TutorialUI.Find(def: any)
 	expandFor(EXPAND_SECONDS)
 	render()
 	sfx("TabletOpen", 1.2)
+end
+
+-- which arrow is on now (def.Key), so its owner can turn it off again (RideUI)
+function TutorialUI.FindingKey(): string?
+	return if finding then finding.Key else nil
 end
 
 function TutorialUI.StopFinding()

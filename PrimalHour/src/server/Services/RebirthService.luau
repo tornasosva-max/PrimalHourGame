@@ -236,7 +236,7 @@ local function buy(player: Player, data, id: any)
 		return result(false, "You already own it.")
 	end
 	if r.Tokens < item.Tokens then
-		return result(false, `You need {item.Tokens} Rebirth Tokens (you have {r.Tokens}). Rebirth at Level {Rebirth.MinLevel} to earn more!`)
+		return result(false, `You need {item.Tokens} Rebirth Tokens. You have {r.Tokens}.`)
 	end
 	r.Tokens -= item.Tokens
 	r.Items[id] = true
@@ -461,7 +461,7 @@ function RebirthService.Rebirth(player: Player): (boolean, string)
 	end
 	local level = LevelService.Explorer(data).Level
 	if level < Rebirth.MinLevel then
-		return false, `Rebirth unlocks at Explorer Level {Rebirth.MinLevel} (you are Level {level}).`
+		return false, `Rebirth opens at LEVEL {Rebirth.MinLevel}!`
 	end
 	local character = player.Character
 	if character and character:GetAttribute("Downed") then
@@ -516,7 +516,7 @@ function RebirthService.Rebirth(player: Player): (boolean, string)
 			player:LoadCharacter()
 			task.delay(4, function()
 				if player.Parent == Players then
-					RewardService.Toast(player, `REBIRTH {r.Count}! +{tokens} Rebirth Tokens. Spend them at the TIME MACHINE in the Command HQ.`, "Reward")
+					RewardService.Toast(player, `REBIRTH {r.Count}! +{tokens} Tokens. Go to the TIME MACHINE!`, "Reward")
 				end
 			end)
 		end

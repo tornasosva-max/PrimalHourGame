@@ -335,7 +335,7 @@ function RetentionUI.ClaimGift(i: number?)
 	-- (a box that isn't ready yet only says so; a ready one opens the gifts in order)
 	local tapped = GIFTS[i or index] or gift
 	if played < gift.Minutes * 60 - 6 or played < tapped.Minutes * 60 - 6 then
-		NotifyUI.Toast("Keep playing! This gift opens when its timer runs out.", "Info")
+		NotifyUI.Toast("Keep playing to open it!", "Info")
 		local t = tiles[i or index]
 		if t then
 			t.Card.Rotation = 4
@@ -536,7 +536,7 @@ function RetentionUI.Init()
 		Height = H,
 		Color = Color3.fromRGB(240, 165, 35),
 		Title = "FREE REWARDS!",
-		Subtitle = "Keep playing to open every gift! New gifts every day.",
+		Subtitle = "Keep playing to open them all!",
 		Icon = "Gift",
 		OnClose = RetentionUI.Close,
 	})

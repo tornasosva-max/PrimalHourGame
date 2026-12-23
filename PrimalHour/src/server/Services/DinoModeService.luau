@@ -193,7 +193,7 @@ local function invest(player: Player, data, species: string, stat: string)
 	end
 	local e = levelEntry(data, species)
 	if e.Points <= 0 then
-		return result(false, "No stat points. Level up by fighting as this dino.")
+		return result(false, "No points yet! Fight as this dino.")
 	end
 	if e[stat] >= Levels.StatMax then
 		return result(false, `{stat} is maxed.`)
@@ -470,20 +470,20 @@ local function inject(player: Player, data, species: string, theme: any)
 	-- v138: strong dinos wait for your Explorer Level (Config.Levels.DinoLevel: by danger; Magma dinos 20)
 	local needLevel = require(Shared.Config.Levels).DinoLevel(species)
 	if require(Services.LevelService).Level(player) < needLevel then
-		return result(false, `You can play as the {def.DisplayName} from Explorer Level {needLevel}. Keep exploring!`)
+		return result(false, `{def.DisplayName} opens at LEVEL {needLevel}!`)
 	end
 	if sessions[player] then
 		return result(false, "You are already a dino.")
 	end
 	if os.clock() < (deathCooldown[player] or 0) then
-		return result(false, `Your genome is recovering. Try again in {math.ceil(deathCooldown[player] - os.clock())} s.`)
+		return result(false, `Wait a bit! Try again in {math.ceil(deathCooldown[player] - os.clock())} s.`)
 	end
 	local count = 0
 	for _ in sessions do
 		count += 1
 	end
 	if count >= cap() then
-		return result(false, `Too many dinos out right now ({count}/{cap()}). More slots open at night.`)
+		return result(false, `Too many player dinos right now! Try again soon.`)
 	end
 	-- leave the outpost through the gate before transforming (dinos can't be inside)
 	local character = player.Character
@@ -511,7 +511,7 @@ local function inject(player: Player, data, species: string, theme: any)
 		end
 		require(Services.JourneyService).Progress(player, "Dino", 1, { Biome = themeBiome })
 	end)
-	return result(true, `You are a {formName}! Bite, use your 3 abilities, switch side and evolve.`)
+	return result(true, `You are a {formName}! Go bite something!`)
 end
 
 local function unlock(player: Player, data, species: string)
@@ -575,14 +575,14 @@ local function setSide(player: Player, side: any)
 	end
 	local wait = s.SideAt + DinoMode.SideSwitchCooldown - os.clock()
 	if wait > 0 then
-		return result(false, `Your instincts are settling. Switch again in {math.ceil(wait)} s.`)
+		return result(false, `Wait a bit! Switch again in {math.ceil(wait)} s.`)
 	end
 	s.Side = side
 	s.SideAt = os.clock()
 	applySide(player, s)
 	local cfg = DinoMode.Sides[side]
 	Net.Get("Feed"):FireAllClients({ Text = `{player.DisplayName} is now a {cfg.Name}`, Color = cfg.Color })
-	return result(true, if side == "Good" then "GUARDIAN: you protect Rangers and fight wild dinos." else "ROGUE: Rangers are prey, and they can hunt you back.")
+	return result(true, if side == "Good" then "GUARDIAN: you protect Rangers and fight wild dinos." else "BAD DINO! You and the Rangers can fight.")
 end
 
 -- Abilities -----------------------------------------------------------------------------------------------
@@ -1026,7 +1026,7 @@ function DinoModeService.Init()
 				return result(false, "You're not a dino.")
 			end
 			DinoModeService.Revert(player, false)
-			return result(true, `Serum flushed. Welcome back, Ranger. You can inject again in {DinoMode.RevertCooldown or 20} s.`)
+			return result(true, `You're human again!`)
 		end
 		if action == "SetSide" then
 			return setSide(player, species)

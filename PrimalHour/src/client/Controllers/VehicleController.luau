@@ -1,6 +1,5 @@
 -- VehicleController: driving runs on the driver's client (the server hands it network
--- ownership). Arcade raycast suspension: four springs keep the chassis floating at
--- ride height, throttle pushes along the ground, steering yaws, side-slip is damped.
+-- ownership). How it moves is in VehicleDrive (v166: no more flinging).
 -- Also: jeep gunner seat firing, flip (F) / horn (H), vehicle camera, wingsuit gliding.
 
 local Players = game:GetService("Players")
@@ -17,14 +16,14 @@ local State = require(Controllers.State)
 local ClientData = require(Controllers.ClientData)
 local CombatFx = require(Controllers.CombatFx)
 local CameraController = require(Controllers.CameraController)
+local VehicleDrive = require(Controllers.VehicleDrive)
 
 local player = Players.LocalPlayer
 
 local VehicleController = {}
 
-local params = RaycastParams.new()
+local params = RaycastParams.new() -- (the jeep gun's aim)
 params.FilterType = Enum.RaycastFilterType.Exclude
-params.IgnoreWater = false
 
 local function seatInfo(): (Seat?, Model?)
 	local character = player.Character
@@ -37,149 +36,31 @@ local function seatInfo(): (Seat?, Model?)
 	return nil, nil
 end
 
+-- the car you're driving, so it can get its own weight back when you step out
+local driven: Model? = nil
+local function stopDriving()
+	if driven then
+		VehicleDrive.Release(driven)
+		driven = nil
+	end
+end
+
 local function drive(model: Model, seat: VehicleSeat, dt: number)
-	local chassis = model.PrimaryPart :: BasePart
 	local def = Vehicles.List[model:GetAttribute("VehicleId")]
-	if not def or not chassis then
+	if not def or not model.PrimaryPart then
 		return
 	end
-	local wrecked = model:GetAttribute("Wrecked")
-	params.FilterDescendantsInstances = { model, player.Character }
-	local cf = chassis.CFrame
-	local size = def.Size
-	local mass = chassis.AssemblyMass
-	local gravity = workspace.Gravity
-	-- hold the chassis center exactly where the tires touch the ground (no floating)
-	local rest = model:GetAttribute("GroundOffset") or (def.Ride + size.Y / 2)
-	local grounded = 0
-	local onWater = false
-	local normalSum = Vector3.zero
-	local corners = {
-		Vector3.new(size.X / 2 - 0.5, 0, -size.Z / 2 + 1),
-		Vector3.new(-size.X / 2 + 0.5, 0, -size.Z / 2 + 1),
-		Vector3.new(size.X / 2 - 0.5, 0, size.Z / 2 - 1),
-		Vector3.new(-size.X / 2 + 0.5, 0, size.Z / 2 - 1),
-	}
-	-- springs sized for the whole assembly (riders included), so a full jeep sits at the same
-	-- height as an empty one
-	local stiffness = mass * gravity / 4 * 6
-	local damping = mass / 4 * 12
-	for _, offset in corners do
-		local origin = cf:PointToWorldSpace(offset)
-		local down = -cf.UpVector * (rest + 2)
-		local hit = workspace:Raycast(origin, down, params)
-		if hit then
-			grounded += 1
-			normalSum += hit.Normal
-			if hit.Material == Enum.Material.Water then
-				onWater = true
-			end
-			local compression = rest - hit.Distance
-			if compression > -0.4 then
-				local pointVel = chassis:GetVelocityAtPosition(origin)
-				local upVel = pointVel:Dot(cf.UpVector)
-				-- each wheel carries a quarter of the weight up front, so the ride height doesn't sag
-				-- under riders (a sagging car drops onto its skid plate and can't move)
-				local force = mass * gravity / 4 + compression * stiffness - upVel * damping
-				chassis:ApplyImpulseAtPosition(cf.UpVector * math.max(0, force) * dt, origin)
-			end
+	if driven ~= model then
+		stopDriving()
+		driven = model
+	end
+	local ignore: { Instance } = { model }
+	for _, p in Players:GetPlayers() do
+		if p.Character then
+			table.insert(ignore, p.Character)
 		end
 	end
-	-- the skid plate and hull are only for resting when parked: while driving they must never
-	-- brake the vehicle if they scrape a bump (local change; the driver's client runs the physics)
-	if not model:GetAttribute("SlickLocal") then
-		model:SetAttribute("SlickLocal", true)
-		-- the skid plate only exists so a parked vehicle rests at ride height; while driving the
-		-- springs hold it up, so it must not snag on bumps (local change: we own the physics)
-		local skid = model:FindFirstChild("Skid") :: BasePart?
-		if skid then
-			skid.CanCollide = false
-		end
-		local hull = model:FindFirstChild("Hull") :: BasePart?
-		if hull then
-			hull.CustomPhysicalProperties = PhysicalProperties.new(0.7, 0, 0.1, 100, 1)
-		end
-	end
-	-- Stability: a spring keeps the body level with the ground under it (or upright in the air),
-	-- so bumps, rocks and dino hits rock the vehicle instead of rolling it over.
-	if not wrecked then
-		local want = if grounded > 0 then normalSum.Unit else Vector3.yAxis
-		if want.Y < 0.5 then
-			want = Vector3.yAxis
-		end
-		local up = cf.UpVector
-		local axis = up:Cross(want)
-		local s = axis.Magnitude
-		if s > 1e-4 then
-			local angle = math.asin(math.clamp(s, 0, 1))
-			if up:Dot(want) < 0 then
-				angle = math.pi - angle
-			end
-			local ang = chassis.AssemblyAngularVelocity
-			local yawPart = Vector3.yAxis * ang.Y
-			local tilt = ang - yawPart
-			local strength = if grounded > 0 then 10 else 4
-			local target = axis.Unit * angle * strength
-			tilt += (target - tilt) * math.min(1, dt * 6)
-			chassis.AssemblyAngularVelocity = yawPart + tilt
-		end
-		-- no launches: hitting a rock or bump at speed can't fling the vehicle into the air
-		local v = chassis.AssemblyLinearVelocity
-		if grounded >= 2 and v.Y > 10 then
-			chassis.AssemblyLinearVelocity = Vector3.new(v.X, 10, v.Z)
-		end
-	end
-	if grounded == 0 or wrecked then
-		return
-	end
-	local throttle = seat.ThrottleFloat
-	local steer = seat.SteerFloat
-	local forward = cf.LookVector
-	local right = cf.RightVector
-	local vel = chassis.AssemblyLinearVelocity
-	local forwardSpeed = vel:Dot(forward)
-	local speedAbs = math.abs(forwardSpeed)
-	local grip = grounded / 4
-	local maxSpeed = def.MaxSpeed
-	if def.Terrain == "Water" and not onWater then
-		maxSpeed *= def.LandSpeedMultiplier or 0.2
-	elseif def.Terrain == "Land" and onWater then
-		maxSpeed *= 0.35
-	end
-	local accel = def.Accel
-	local braking = math.abs(throttle) > 0.05 and forwardSpeed * throttle < -1
-	if braking then
-		-- pressing against your direction of travel brakes hard before it reverses
-		local dv = math.min(speedAbs, accel * 2.4 * dt)
-		chassis:ApplyImpulse(-forward * math.sign(forwardSpeed) * dv * mass * grip)
-	elseif math.abs(throttle) > 0.05 then
-		local top = if throttle < 0 then maxSpeed * 0.4 else maxSpeed
-		if speedAbs < top then
-			-- engine power tapers off toward top speed (no instant launch), with extra low-end
-			-- torque so you can crawl out of ditches and up banks
-			local k = math.max(0.12, 1 - (speedAbs / top) ^ 2)
-			local lowEnd = if speedAbs < 8 then 1.7 else 1
-			chassis:ApplyImpulse(forward * throttle * accel * k * lowEnd * mass * dt * grip)
-		end
-	else
-		-- engine braking + rolling resistance when you let off the throttle
-		local dv = math.min(speedAbs, (5 + speedAbs * 0.35) * dt)
-		chassis:ApplyImpulse(-forward * math.sign(forwardSpeed) * dv * mass * grip)
-	end
-	-- tyre grip on slopes: cancel most of gravity's pull along and across the vehicle, so it
-	-- doesn't slide sideways off banks or roll back down a ditch you're climbing out of
-	local g = Vector3.new(0, -gravity, 0)
-	local hold = if math.abs(throttle) < 0.05 then 0.95 else 0.88
-	chassis:ApplyImpulse(-(forward * g:Dot(forward) * hold + right * g:Dot(right) * 0.9) * mass * dt * grip)
-	-- side-slip friction: tyres bite, a little slide only at high speed
-	local side = vel:Dot(right)
-	local bite = if speedAbs > maxSpeed * 0.7 then 9 else 14
-	chassis:ApplyImpulse(-right * side * mass * math.min(1, dt * bite) * grip)
-	-- steering (works better at speed, reverses when backing up)
-	local turnFactor = math.clamp(math.abs(forwardSpeed) / 12, 0, 1) * math.sign(forwardSpeed + 0.01)
-	local targetYaw = -steer * def.Turn * turnFactor
-	local ang = chassis.AssemblyAngularVelocity
-	chassis.AssemblyAngularVelocity = Vector3.new(ang.X * 0.9, ang.Y + (targetYaw - ang.Y) * math.min(1, dt * 8), ang.Z * 0.9)
+	VehicleDrive.Step(model, def, seat.ThrottleFloat, seat.SteerFloat, dt, ignore)
 end
 
 -- Wingsuit -------------------------------------------------------------------------------------------------
@@ -647,6 +528,7 @@ end
 
 function VehicleController.Init()
 	local lastGun = 0
+	local lastShove = 0
 	task.spawn(buildHud)
 	RunService.RenderStepped:Connect(function(dt)
 		animateVehicles(dt)
@@ -657,6 +539,8 @@ function VehicleController.Init()
 		updateHud(model)
 		if model and seat and seat:IsA("VehicleSeat") then
 			drive(model, seat, dt)
+		else
+			stopDriving()
 		end
 		-- vehicle camera profile
 		local want = if model then "Vehicle" else "Ranger"
@@ -670,6 +554,7 @@ function VehicleController.Init()
 			if def and def.Gun and gun and os.clock() - lastGun > 1 / def.Gun.FireRate then
 				lastGun = os.clock()
 				local cam = workspace.CurrentCamera.CFrame
+				params.FilterDescendantsInstances = { model, player.Character }
 				local origin = (gun:FindFirstChild("Muzzle") :: Attachment).WorldPosition
 				local aimHit = workspace:Raycast(cam.Position, cam.LookVector * def.Gun.Range, params)
 				local aim = if aimHit then aimHit.Position else cam.Position + cam.LookVector * def.Gun.Range
@@ -731,10 +616,15 @@ function VehicleController.Init()
 		end
 		force = math.clamp(force, 0, 30)
 		require(Controllers.SfxController).Fx("VehicleCrash", chassis, 0.9, 0.85, 150)
-		local mass = chassis.AssemblyMass
-		chassis:ApplyImpulse((dir.Unit * force * 0.8 + Vector3.new(0, force * 0.35, 0)) * mass)
-		local roll = chassis.CFrame.RightVector:Dot(dir.Unit)
-		chassis.AssemblyAngularVelocity += chassis.CFrame.LookVector * (if roll >= 0 then 1 else -1) * force * 0.04
+		-- v166: a bump along the ground, never up and never adding to the speed you're being pushed at
+		if os.clock() - lastShove < 1 then
+			return
+		end
+		lastShove = os.clock()
+		chassis.AssemblyLinearVelocity += dir.Unit * math.min(force * 0.5, 14)
+		pcall(function()
+			require(Controllers.CameraShake).AddTrauma(0.3)
+		end)
 	end)
 
 	-- (phones/tablets: HORN / FLIP / EXIT buttons live in UI/MobileControls)

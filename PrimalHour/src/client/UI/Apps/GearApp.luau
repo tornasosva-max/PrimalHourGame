@@ -173,8 +173,8 @@ refreshStrip = function()
 		s.Stroke.Thickness = if picked then 3.5 else 2.5
 	end
 	if hint then
-		hint.Text = if replaceSlot then `Now press SWAP on a gun above to put it in slot {replaceSlot}.`
-			else "Press EQUIP on a gun to put it on your bar. Click a slot to choose which one it replaces."
+		hint.Text = if replaceSlot then `Tap SWAP on a gun to put it in slot {replaceSlot}.`
+			else "Tap EQUIP to put a gun on your bar."
 	end
 end
 

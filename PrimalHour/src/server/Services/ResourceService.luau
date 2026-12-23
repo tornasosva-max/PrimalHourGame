@@ -80,11 +80,11 @@ local function onAmber(model: Model, player: Player)
 		return
 	end
 	if AmberCfg.RequiresGadget and not (player.Character and player.Character:GetAttribute("Equipped") == AmberCfg.RequiresGadget) then
-		RewardService.Toast(player, "Take out your PICKAXE first! It's on your utility bar.", "Warning")
+		RewardService.Toast(player, "Take out your PICKAXE first!", "Warning")
 		return
 	end
 	if require(Services.CargoService).SpaceFor(player, "Amber") <= 0 then
-		RewardService.Toast(player, "Your backpack is full of Amber. Sell it at a trader first.", "Danger")
+		RewardService.Toast(player, "Bag full! Go sell your Amber.", "Danger")
 		return
 	end
 	if model:GetAttribute("BeingMined") then
@@ -183,7 +183,7 @@ local function onFossil(model: Model, player: Player)
 		return
 	end
 	if require(Services.CargoService).SpaceFor(player, "Fossils") <= 0 then
-		RewardService.Toast(player, "No room for another fossil in your backpack. Sell first.", "Danger")
+		RewardService.Toast(player, "Bag full! Go sell your fossils.", "Danger")
 		return
 	end
 	model:SetAttribute("BeingDug", true)

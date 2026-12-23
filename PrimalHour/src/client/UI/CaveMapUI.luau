@@ -540,15 +540,15 @@ function CaveMapUI.Init()
 		if kind == "Discovered" then
 			local g = cave.Guardian
 			banner("CAVE DISCOVERED!" .. (if data.Credits then `   +{data.Credits} CR` else ""), cave.Name,
-				if g then `The {g.Name} guards the deepest chamber (★ on your map). Beat it to win the {g.Trophy}!` else "Explore it for rare ore!",
+				if g then `The {g.Name} is at the ★ on your map. Beat it!` else "Explore it for rare ore!",
 				cave.Crystal, 5.5)
 		elseif kind == "LiftUnlocked" then
 			banner("DEEP LIFT UNLOCKED!", cave.Name,
-				"A lift waits right here. Next time, ride it down from the Pickaxe Stand (GEAR tab) and skip the long walk!",
+				"You opened the lift! Ride it from the Pickaxe Stand.",
 				cave.Crystal, 6)
 		elseif kind == "Trophy" then
 			banner(`TROPHY WON!   +{data.Credits or 0} CR`, string.upper(data.Trophy or "TROPHY"),
-				`You beat the {data.Name}! Rare ore went to your materials. You have {data.Count or 1} of these. It comes back in a while.`,
+				`You beat the {data.Name}! You got rare ore!`,
 				GOLD, 6)
 		end
 	end)

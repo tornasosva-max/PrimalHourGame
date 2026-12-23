@@ -203,7 +203,7 @@ local function sniff()
 	pet:SetAttribute("RoarAt", workspace:GetServerTimeNow())
 	local ok, NotifyUI = pcall(require, script.Parent.Parent.UI.NotifyUI)
 	if ok then
-		NotifyUI.Toast(`Your pet sniffed out a {ore.Name}! Follow the sparkly trail.`, "Info")
+		NotifyUI.Toast(`Your pet found {ore.Name}! Follow the sparkles!`, "Info")
 	end
 	task.delay(7, function()
 		beam:Destroy()

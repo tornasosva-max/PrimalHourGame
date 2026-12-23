@@ -292,7 +292,7 @@ local function hatch(player: Player, nestIndex: any)
 		Name = EGG[species].Name,
 		Out = out,
 	})
-	return result(true, if out then "" else "Hatched! Bring it along in the Nursery when you have a free spot.")
+	return result(true, if out then "" else "Hatched! It's waiting in the Nursery.")
 end
 
 local function feed(player: Player, id: any)
@@ -327,7 +327,7 @@ local function toggle(player: Player, id: any)
 	end
 	if #n.Out >= slots(player) then
 		return result(false, if slots(player) < Nursery.PetSlotsWithPass
-			then "Only 1 dino can follow you. Put the other one away first (Pet Companion Plus lets 2 follow you)."
+			then "Only 1 dino can follow you. Put the other one away first."
 			else "2 dinos are already following you. Put one away first.")
 	end
 	table.insert(n.Out, id)

@@ -1,7 +1,7 @@
 -- HitFeedbackController: makes getting hit by a dino unmistakable.
 --  * red flash: a vignette on all four edges, strongest on the side the hit came from
 --  * screen shake scaled by damage and the attacker's size
---  * knockback away from the attacker (a short push on your own character)
+--  * a small nudge away from the attacker (Controllers.Knock: capped, never in a car, never twice in a row)
 --  * a low thud
 -- Triggered by the server's PlayerHit event (DinoService / DinoModeService).
 
@@ -60,25 +60,6 @@ local function flash(side: string?, strength: number)
 	end
 end
 
-local function knockback(root: BasePart, from: Vector3, power: number)
-	local away = Vector3.new(root.Position.X - from.X, 0, root.Position.Z - from.Z)
-	if away.Magnitude < 0.1 then
-		away = -root.CFrame.LookVector
-	end
-	local att = Instance.new("Attachment")
-	att.Parent = root
-	local lv = Instance.new("LinearVelocity")
-	lv.Attachment0 = att
-	lv.MaxForce = math.huge
-	lv.RelativeTo = Enum.ActuatorRelativeTo.World
-	lv.VectorVelocity = away.Unit * power + Vector3.new(0, math.clamp(power * 0.35, 8, 24), 0)
-	lv.Parent = root
-	task.delay(0.14, function()
-		lv:Destroy()
-		att:Destroy()
-	end)
-end
-
 local function thud(root: BasePart, strength: number)
 	local id = Audio.Sfx and Audio.Sfx.Footstep
 	if not id or id == "" then
@@ -127,7 +108,7 @@ local function onHit(from: any, damage: any, size: any)
 
 	-- knockback (not while driving, downed or in Dino Mode)
 	if Settings.Get("HitKnockback") ~= false and not hum.Sit and not character:GetAttribute("Downed") and not character:GetAttribute("IsDino") and hum.Health > 0 then
-		knockback(root, from, math.clamp(22 + damage * 0.7 + size * 1.6, 24, 80))
+		require(Controllers.Knock).Bite(from, damage, size)
 	end
 end
 

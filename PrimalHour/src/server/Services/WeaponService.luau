@@ -1060,7 +1060,7 @@ function WeaponService.RefreshBars(player: Player)
 							addedGun = true
 							RewardService.Toast(player, `{name} is on your gun bar! Press {slot} to use it.`, "Reward")
 						else
-							RewardService.Toast(player, `Your gun bar is full! Open your BAG to equip the {name}.`, "Info")
+							RewardService.Toast(player, `Your gun bar is full! Put the {name} on it in your BAG.`, "Info")
 						end
 					end
 				end

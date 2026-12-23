@@ -78,7 +78,7 @@ function LevelService.Check(player: Player, id: string): (boolean, string?)
 	if LevelService.Level(player) >= need then
 		return true, nil
 	end
-	return false, `{Levels.ItemName(id)} unlocks at Explorer Level {need}. Keep exploring to level up!`
+	return false, `{Levels.ItemName(id)} opens at LEVEL {need}!`
 end
 
 -- A level-gated feature ("Nursery", "Contracts").
@@ -481,7 +481,7 @@ function LevelService.BossBeaten(player: Player, bossId: string, biome: string?)
 		require(Services.JourneyService).BossBeaten(player)
 	end)
 	if Levels.FractureBosses[bossId] then
-		LevelService.UnlockBiome(player, "Fracture", "You helped beat a Magma boss. Something cracked open in the far corner of the map...")
+		LevelService.UnlockBiome(player, "Fracture", "Something cracked open far away...")
 	end
 end
 

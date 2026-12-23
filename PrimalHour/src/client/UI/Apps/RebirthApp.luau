@@ -276,7 +276,7 @@ local function playRewind(n: number)
 		t.Completed:Wait()
 		title.Text = `REBIRTH {n}!`
 		title.TextColor3 = GOLD
-		sub.Text = `Back to Level 1 with +{pct(Rebirth.Bonus(n))} XP and Credits for good. Spend your Rebirth Tokens at the TIME MACHINE!`
+		sub.Text = `You get +{pct(Rebirth.Bonus(n))} XP and coins forever! Go to the TIME MACHINE!`
 		sfx("LevelUpFanfare")
 		TweenService:Create(flash, TweenInfo.new(0.9), { BackgroundTransparency = 1 }):Play()
 	end)
@@ -346,7 +346,7 @@ local function openConfirm()
 	f.Parent = root
 	confirm = f
 	Cartoon.TitleText(f, `REBIRTH {n}?`, 32, { TextColor3 = CYAN, TextXAlignment = Enum.TextXAlignment.Center, Position = UDim2.fromOffset(0, 8), Size = UDim2.new(1, 0, 0, 36), ZIndex = 21 })
-	Cartoon.Text(f, "You start over at LEVEL 1, but stronger. Look what happens:", 17, { TextXAlignment = Enum.TextXAlignment.Center, Position = UDim2.fromOffset(0, 47), Size = UDim2.new(1, 0, 0, 22), ZIndex = 21 })
+	Cartoon.Text(f, "Start again at LEVEL 1, but stronger!", 17, { TextXAlignment = Enum.TextXAlignment.Center, Position = UDim2.fromOffset(0, 47), Size = UDim2.new(1, 0, 0, 22), ZIndex = 21 })
 	-- (the full rules are in Config.Rebirth.Keep / Lose / Gain)
 	column(f, 0, "YOU KEEP", GREEN, "Check", {
 		{ "Store", "Robux stuff, even coins you didn't spend" },
@@ -481,7 +481,7 @@ local function renderStatus()
 	ShopRow.Card(status, {
 		Id = "Status", Height = 118, Color = Color3.fromRGB(44, 78, 132), Glow = if title then title.Color else CYAN, Pic = "RebirthTokens", Count = if n > 0 then "x" .. n else nil,
 		Name = if n > 0 and title then `REBIRTH {n}: {title.Name} STAR!` else "START OVER, BUT STRONGER!",
-		Line = if ready then `You can do it now! Get +{pct(Rebirth.Bonus(n + 1))} coins and XP forever.` else `Reach level {Rebirth.MinLevel} to get +{pct(Rebirth.Bonus(n + 1))} coins and XP forever!`,
+		Line = if ready then `Ready! Get +{pct(Rebirth.Bonus(n + 1))} coins and XP forever.` else `Level {Rebirth.MinLevel}: +{pct(Rebirth.Bonus(n + 1))} coins and XP forever!`,
 		Bar = { lv, Rebirth.MinLevel, if ready then PicKit.GO else GOLD },
 		Facts = if n > 0 then { { "RebirthTokens", `{t} TOKEN{if t == 1 then "" else "S"}` }, { "Credits", `+{pct(Rebirth.Bonus(n))}`, GREEN } } else { { "RebirthTokens", `{t} TOKEN{if t == 1 then "" else "S"}` } },
 		Button = if ready then { Text = "REBIRTH!", Icon = "Rocket", Color = PicKit.GO, Shine = true, OnTap = openConfirm } else { Text = `LEVEL {Rebirth.MinLevel}`, Icon = "Lock", Color = PicKit.OFF },

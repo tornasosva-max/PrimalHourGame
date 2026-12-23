@@ -156,7 +156,7 @@ function CargoService.Add(player: Player, add: { [string]: number }, label: stri
 	mirror(player)
 	if next(lost) then
 		local pack = CargoService.Pack(player)
-		RewardService.Toast(player, `BACKPACK FULL ({pack.Name}). Head back and sell, or get a bigger pack at the Gear terminal.`, "Danger")
+		RewardService.Toast(player, `BAG FULL! Go sell it at the base.`, "Danger")
 		player:SetAttribute("PackFullAt", workspace:GetServerTimeNow())
 	end
 	-- pickup feed (v104): one row per item, each with its own picture. Not money yet: it's in
@@ -210,7 +210,7 @@ function CargoService.Sell(player: Player, mode: string)
 		return result(false, "Find a trader at a camp or the outpost.")
 	end
 	if CargoService.IsEmpty(player) then
-		return result(false, "Your cargo bag is empty. Go dig up some fossils and Amber.")
+		return result(false, "Your bag is empty! Go find fossils and Amber.")
 	end
 	local c = CargoService.Get(player)
 	local bonus = if player:GetAttribute("InCamp") then 1 + (Cfg.SellBonusAtCamp or 0) / 100 else 1
@@ -372,7 +372,7 @@ function CargoService.Init()
 		if root then
 			dropSatchel(root.Position, c, player.DisplayName, player.UserId)
 		end
-		RewardService.Toast(player, "Your bag dropped where you fell. Go back and grab it!", "Warning")
+		RewardService.Toast(player, "You dropped your bag! Go get it!", "Warning")
 	end)
 	local function onPlayer(p: Player)
 		mirror(p)

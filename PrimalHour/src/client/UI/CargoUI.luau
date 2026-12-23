@@ -130,7 +130,7 @@ function CargoUI.OpenTrader()
 
 	local empty = c.Amber <= 0 and c.Fossils <= 0 and c.Shards <= 0
 	if empty then
-		Cartoon.BodyText(body, "Your bag is empty! Dig fossils, mine Amber and loot dinos out in the valley, then bring it all back here.", 16, {
+		Cartoon.BodyText(body, "Your bag is empty! Go find fossils and Amber.", 16, {
 			TextXAlignment = Enum.TextXAlignment.Center,
 			Position = UDim2.fromOffset(20, 166),
 			Size = UDim2.new(1, -40, 0, 80),

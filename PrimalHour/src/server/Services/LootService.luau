@@ -197,7 +197,7 @@ local function atStation(player: Player): boolean
 end
 LootService.AtStation = atStation
 
-local STATION_MSG = "Go to the Crafting Station in the base to craft (across the runway from the Salvage Trader)."
+local STATION_MSG = "Go to the Crafting Station in the base!"
 
 actions.Kit = function(player, data, id)
 	local recipe = type(id) == "string" and Loot.Recipes[id]

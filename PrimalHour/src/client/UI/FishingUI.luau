@@ -689,7 +689,7 @@ local function cast()
 	end
 	local rod = rodDef()
 	if not rod then
-		say("You need a fishing rod! Get one at the Fishing Hut by the Shipwreck Bay camp.", Color3.fromRGB(255, 210, 120), 4)
+		say("You need a rod! Get one at the Fishing Hut.", Color3.fromRGB(255, 210, 120), 4)
 		return
 	end
 	if not castTarget then
@@ -697,7 +697,7 @@ local function cast()
 		return
 	end
 	if castZone == "Lava" and not rod.Heatproof then
-		say(`Your {rod.Name} would burn up! Lava needs a HEATPROOF rod (Obsidian Rod or better).`, Color3.fromRGB(255, 150, 90), 4)
+		say(`Too hot! You need an Obsidian Rod.`, Color3.fromRGB(255, 150, 90), 4)
 		return
 	end
 	-- v114: the rod has to be in your hands (utility bar). Tapping the pill takes it out.
@@ -707,7 +707,7 @@ local function cast()
 		busy = false
 		if slot then
 			sfx("UiClick", 1.1, 0.6)
-			say("Rod out! Now cast it (tap FISH, press B or click).", Color3.fromRGB(180, 230, 255), 3)
+			say("Now throw your line!", Color3.fromRGB(180, 230, 255), 3)
 		end
 		return
 	end

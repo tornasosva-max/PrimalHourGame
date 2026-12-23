@@ -263,8 +263,8 @@ local function onDna(d)
 				Lines = {
 					`You can now PLAY AS A {string.upper(d.Name or d.Species)}!`,
 					if d.Free
-						then "Go to the GENE LAB in the base and tap SEQUENCE. Your first dino is FREE!"
-						else "Go to the GENE LAB in the base and tap SEQUENCE to make its serum.",
+						then "Go to the GENE LAB. Your first dino is FREE!"
+						else "Go to the GENE LAB and tap SEQUENCE.",
 				},
 				Button = "AWESOME!",
 				Hold = 9,
@@ -284,7 +284,7 @@ local function onUnlocked(d)
 		Theme = d.Theme,
 		Lines = {
 			"Tap INJECT on its card to BECOME this dino!",
-			"Every look of it you met in the valley works: pick the one you like.",
+			"Pick the look you like!",
 		},
 		Button = "LET'S GO!",
 		Hold = 7,

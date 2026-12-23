@@ -228,7 +228,7 @@ function UltimateController.Init()
 			return Enum.ContextActionResult.Pass -- F flips vehicles while driving
 		end
 		if not player:GetAttribute("UltId") then
-			require(Controllers.Parent.UI.NotifyUI).Toast("No Ultimate equipped. Unlock one in the Skills app.", "Info")
+			require(Controllers.Parent.UI.NotifyUI).Toast("No Ultimate yet! Get one in SKILLS.", "Info")
 			return Enum.ContextActionResult.Sink
 		end
 		if (player:GetAttribute("UltCharge") or 0) < 1 then

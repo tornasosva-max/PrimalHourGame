@@ -1,12 +1,12 @@
--- SkillsApp: classes and their skill trees.
---  * Left: class roster (emblems). Click to view; buy or switch from the detail panel.
---  * Middle: the class's hex constellation. The class emblem sits at the top and three branches
---    fan out below it; each branch is three perks and an Ultimate (the big hex at the end).
---    Lit hexes are ranked, outlined hexes can be bought, dark hexes are still locked.
---  * Right: details for the selected class / skill with the action button.
+-- SkillsApp (rebuilt v166 "tap the +"): CLASSES (UI.ClassPicker) and SKILLS, two pages behind two tabs.
+-- SKILLS is as few words as possible, because the old one drowned kids in tiny text:
+--   * three tall columns, one per branch: four big pictures from top to bottom, the big one is the Ultimate
+--   * a green + on every picture you can upgrade right now, a lock on the ones that aren't open yet
+--   * one card on the right: big picture, name, ONE short line, a big green number, ONE button
+--   * a star badge says how many points you have
+-- The short lines come from Config.Classes (Say, Amount).
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
-local TweenService = game:GetService("TweenService")
 
 local Shared = ReplicatedStorage.Shared
 local Classes = require(Shared.Config.Classes)
@@ -19,277 +19,211 @@ local UIKit = require(UI.UIKit)
 local ShopKit = require(UI.ShopKit)
 local Cartoon = require(UI.Cartoon)
 local ClassPicker = require(UI.ClassPicker)
-local Theme = UIKit.Theme
-local CLAY = Color3.fromRGB(107, 59, 38)
-local GOLD_TEXT = Color3.fromRGB(255, 214, 110)
 
 local SkillsApp = {}
 local P = Classes.Progression
 
-local BRANCH_COLORS = { Color3.fromRGB(255, 150, 40), Color3.fromRGB(90, 180, 255), Color3.fromRGB(220, 80, 90) }
-local LOCKED = Color3.fromRGB(68, 36, 25)
+local WHITE = Color3.new(1, 1, 1)
+local CLAY = Color3.fromRGB(107, 59, 38)
+local DARK = Color3.fromRGB(62, 35, 24)
+local OFF = Color3.fromRGB(128, 114, 106)
+local LOCKED = Color3.fromRGB(74, 44, 33)
+local EMPTY = Color3.fromRGB(58, 34, 25)
+local BRANCH_COLORS = { Color3.fromRGB(255, 150, 40), Color3.fromRGB(70, 165, 255), Color3.fromRGB(235, 80, 100) }
+local BW, BH = 516, 452 -- the board is drawn at this size and scaled to fit
+local NODE_Y = { 78, 178, 278, 388 }
 
-local roster: ScrollingFrame
 local canvas: Frame
-local detail: GuiObject
-local header: TextLabel
-local viewing: string? = nil -- class shown in the tree (defaults to the active class)
-local selected: string? = nil -- node id selected in the tree ("" = the class itself)
+local detail: ImageLabel
+local badge: ImageLabel
+local badgeText: TextLabel
+local viewing: string? = nil -- class shown (the one you came from on the CLASSES page)
+local selected: string? = nil -- skill id
 
 local function classes()
 	return ClientData.Get("Classes") or { Active = "Ranger", Owned = {} }
 end
 
-local function fmt(n: number): string
-	local s = tostring(math.floor(n))
-	return (s:reverse():gsub("(%d%d%d)", "%1,"):reverse():gsub("^,", ""))
+local function capped(l: TextLabel, size: number): TextLabel
+	l.TextScaled = true
+	local c = Instance.new("UITextSizeConstraint")
+	c.MaxTextSize = size
+	c.Parent = l
+	return l
 end
 
-local function hexNode(parent: Instance, pos: UDim2, size: number, fillColor: Color3, ringColor: Color3?, ringAlpha: number): (ImageButton, ImageLabel)
+local function hex(parent: Instance, pos: UDim2, size: number, fill: Color3, ring: Color3, ringAlpha: number, z: number): (ImageButton, ImageLabel)
 	local b = Instance.new("ImageButton")
 	b.BackgroundTransparency = 1
 	b.AnchorPoint = Vector2.new(0.5, 0.5)
 	b.Position = pos
 	b.Size = UDim2.fromOffset(size, size)
 	b.Image = Icons.HexFill
-	b.ImageColor3 = fillColor
-	b.ZIndex = 3
+	b.ImageColor3 = fill
+	b.ZIndex = z + 1
 	b.Parent = parent
-	if ringColor then
-		local ring = Instance.new("ImageLabel")
-		ring.BackgroundTransparency = 1
-		ring.AnchorPoint = Vector2.new(0.5, 0.5)
-		ring.Position = UDim2.fromScale(0.5, 0.5)
-		ring.Size = UDim2.fromScale(1.22, 1.22)
-		ring.Image = Icons.HexRing
-		ring.ImageColor3 = ringColor
-		ring.ImageTransparency = ringAlpha
-		ring.ZIndex = 2
-		ring.Parent = b
-	end
+	local r = Instance.new("ImageLabel")
+	r.Name = "Ring"
+	r.BackgroundTransparency = 1
+	r.AnchorPoint = Vector2.new(0.5, 0.5)
+	r.Position = UDim2.fromScale(0.5, 0.5)
+	r.Size = UDim2.fromScale(1.2, 1.2)
+	r.Image = Icons.HexRing
+	r.ImageColor3 = ring
+	r.ImageTransparency = ringAlpha
+	r.ZIndex = z
+	r.Parent = b
 	local icon = Instance.new("ImageLabel")
 	icon.BackgroundTransparency = 1
 	icon.AnchorPoint = Vector2.new(0.5, 0.5)
-	icon.Position = UDim2.fromScale(0.5, 0.47)
-	icon.Size = UDim2.fromScale(0.62, 0.62)
-	icon.ZIndex = 4
+	icon.Position = UDim2.fromScale(0.5, 0.48)
+	icon.Size = UDim2.fromScale(0.68, 0.68)
+	icon.ZIndex = z + 2
 	icon.Parent = b
 	return b, icon
 end
 
-local function link(parent: Instance, a: Vector2, b: Vector2, color: Color3, lit: boolean)
-	local d = b - a
-	local f = Instance.new("Frame")
-	f.AnchorPoint = Vector2.new(0.5, 0.5)
-	f.Position = UDim2.fromOffset((a.X + b.X) / 2, (a.Y + b.Y) / 2)
-	f.Size = UDim2.fromOffset(d.Magnitude, if lit then 8 else 6)
-	f.Rotation = math.deg(math.atan2(d.Y, d.X))
-	f.BackgroundColor3 = if lit then color else Color3.fromRGB(97, 55, 36)
-	f.BackgroundTransparency = 0
-	f.BorderSizePixel = 0
-	f.ZIndex = 1
-	f.Parent = parent
-	UIKit.Corner(f, 4)
-	UIKit.Stroke(f, UIKit.INK, 2, 0)
-end
-
--- Detail panel ------------------------------------------------------------------------------------
-
-local function clearDetail()
-	for _, c in detail:GetChildren() do
-		if not c:IsA("UICorner") and not c:IsA("UIStroke") and not c:IsA("UIGradient") then
-			c:Destroy()
-		end
+-- the little dots: how often you upgraded it
+local function dots(parent: Instance, rank: number, max: number, color: Color3, size: number, pos: UDim2, z: number)
+	local row = Instance.new("Frame")
+	row.BackgroundTransparency = 1
+	row.AnchorPoint = Vector2.new(0.5, 0)
+	row.Position = pos
+	row.Size = UDim2.fromOffset(max * (size + 5), size)
+	row.ZIndex = z
+	row.Parent = parent
+	local list = Instance.new("UIListLayout")
+	list.FillDirection = Enum.FillDirection.Horizontal
+	list.HorizontalAlignment = Enum.HorizontalAlignment.Center
+	list.Padding = UDim.new(0, 5)
+	list.Parent = row
+	for r = 1, max do
+		local d = Instance.new("Frame")
+		d.Size = UDim2.fromOffset(size, size)
+		d.BackgroundColor3 = if r <= rank then color:Lerp(WHITE, 0.2) else EMPTY
+		d.BorderSizePixel = 0
+		d.ZIndex = z
+		d.Parent = row
+		UIKit.Corner(d, size)
+		UIKit.Stroke(d, UIKit.INK, 2, 0)
 	end
 end
 
-local function detailText(text: string, y: number, size: number, color: Color3?, font: Font?, height: number?): TextLabel
-	return UIKit.Label({
-		Text = text, TextSize = size, TextWrapped = true, TextYAlignment = Enum.TextYAlignment.Top,
-		TextColor3 = color or Theme.Text, FontFace = font or Theme.MonoRegular,
-		Position = UDim2.fromOffset(14, y), Size = UDim2.new(1, -28, 0, height or (size + 6)), Parent = detail,
-	})
-end
-
-local function actionButton(text: string, enabled: boolean, onClick: () -> ())
-	-- v141: a big glossy green button (grey when it can't be pressed)
-	local b, l = Cartoon.GlossButton({
-		Parent = detail,
-		Name = "Action",
-		Text = text,
-		Color = if enabled then Cartoon.GREEN else Color3.fromRGB(128, 114, 106),
-		AnchorPoint = Vector2.new(0.5, 1),
-		Position = UDim2.new(0.5, 0, 1, -12),
-		Size = UDim2.new(1, -24, 0, 46),
-		TextSize = 15,
-		ZIndex = 3,
-	})
-	l.TextWrapped = true
-	if enabled then
-		b.Activated:Connect(onClick)
-	end
-end
-
-local function showClassDetail(classId: string)
-	clearDetail()
-	local def = Classes.List[classId]
-	local data = classes()
-	local owned = data.Owned[classId]
-	Cartoon.Burst(detail, Color3.fromRGB(255, 205, 110), 156, { Position = UDim2.new(0.5, 0, 0, 56), ImageTransparency = 0.55 })
-	local emblem = Instance.new("ImageLabel")
-	emblem.BackgroundTransparency = 1
-	emblem.Position = UDim2.new(0.5, -44, 0, 12)
-	emblem.Size = UDim2.fromOffset(88, 88)
-	emblem.ZIndex = 2
-	emblem.Parent = detail
-	Icons.ClassImage(emblem, classId)
-	detailText(string.upper(def.Name), 102, 22, GOLD_TEXT, Theme.Title, 28).TextXAlignment = Enum.TextXAlignment.Center
-	detailText(string.upper(def.Tier), 131, 12, Color3.fromRGB(230, 210, 190), Theme.Mono).TextXAlignment = Enum.TextXAlignment.Center
-	detailText(def.Description, 154, 12, Theme.Text, nil, 70)
-	local branches = {}
-	for _, br in def.Branches do
-		table.insert(branches, br.Name)
-	end
-	detailText("BRANCHES: " .. table.concat(branches, " · "), 230, 11, Theme.TextDim, nil, 32)
-	if owned then
-		detailText(`CLASS RANK {owned.Level}  ·  {owned.Points} POINT(S)`, 270, 12, Color3.fromRGB(110, 220, 140))
-		local active = data.Active == classId
-		actionButton(if active then "ACTIVE CLASS" else "SWITCH TO THIS CLASS", not active, function()
-			ShopKit.Invoke("ClassAction" :: any, "SetActive", classId)
-		end)
-	else
-		local price = `{fmt(def.Cost)} CR` .. (if def.FossilCost then ` + {def.FossilCost} SHARDS` else "")
-		local lockedAt = ShopKit.LockedUntil(classId) -- v138 Explorer Level gates
-		if lockedAt then
-			ShopKit.LockVeil(emblem, lockedAt, 3)
-			detailText(`Opens at Explorer Level {lockedAt}. Then: {price}.`, 270, 12, Color3.fromRGB(255, 205, 70), nil, 34)
-			actionButton(`UNLOCKS AT LEVEL {lockedAt}`, false, function() end)
-		else
-			detailText("Not owned yet.", 270, 12, Theme.TextDim)
-			actionButton("UNLOCK  " .. price, true, function()
-				ShopKit.Invoke("ClassAction" :: any, "BuyClass", classId)
-			end)
-		end
-	end
-end
-
-local function showNodeDetail(classId: string, branchIndex: number, nodeIndex: number)
-	clearDetail()
-	local def = Classes.List[classId]
-	local branch = def.Branches[branchIndex]
-	local nd = branch.Nodes[nodeIndex]
+-- how this skill stands: rank, points already in its branch, open yet?, can I press UPGRADE now?
+local function stateOf(classId: string, b: number, n: number): (any, number, boolean, boolean)
 	local data = classes()
 	local entry = data.Owned[classId]
-	local rank = entry and entry.Nodes[nd.Id] or 0
-	local spent = 0
-	if entry then
-		for _, n in branch.Nodes do
-			spent += entry.Nodes[n.Id] or 0
-		end
-	end
-	local gate = P.BranchGates[nodeIndex]
-	local unlocked = entry ~= nil and spent >= gate
-	local color = BRANCH_COLORS[branchIndex]
-	local _, icon = hexNode(detail, UDim2.new(0.5, 0, 0, 56), 84, if rank > 0 then color else LOCKED, color, if rank > 0 then 0 else 0.5)
-	Icons.SkillImage(icon, if nd.Ultimate then "Ultimate" else nd.Stat)
-	detailText((if nd.Ultimate then "ULTIMATE · " else "") .. string.upper(branch.Name), 106, 11, color).TextXAlignment = Enum.TextXAlignment.Center
-	detailText(string.upper(nd.Name), 122, 19, Color3.new(1, 1, 1), Theme.Title, 44).TextXAlignment = Enum.TextXAlignment.Center
-	detailText(`RANK {rank} / {nd.MaxRank}`, 168, 12, if rank >= nd.MaxRank then Color3.fromRGB(110, 220, 140) else Theme.TextDim).TextXAlignment = Enum.TextXAlignment.Center
-	detailText(nd.Description, 192, 12, Theme.Text, nil, 80)
-	if nd.Ultimate then
-		detailText(`Cooldown {nd.Cooldown} s · activate with F`, 276, 11, Theme.TextDim)
-	end
+	local branch = Classes.List[classId].Branches[b]
+	local nd = branch.Nodes[n]
 	if not entry then
-		detailText("Unlock this class first.", 296, 11, Theme.Danger)
-		actionButton("CLASS LOCKED", false, function() end)
-		return
+		return nd, 0, false, false
 	end
-	if data.Active ~= classId then
-		actionButton("SWITCH TO THIS CLASS FIRST", true, function()
-			ShopKit.Invoke("ClassAction" :: any, "SetActive", classId)
-		end)
-		return
+	local spent = 0
+	for _, x in branch.Nodes do
+		spent += entry.Nodes[x.Id] or 0
 	end
-	if not unlocked then
-		detailText(`Needs {gate} points in {branch.Name} (have {spent}).`, 296, 11, Theme.Danger, nil, 30)
-		actionButton("LOCKED", false, function() end)
-	elseif nd.Ultimate and rank > 0 then
-		local equipped = entry.Ult == nd.Id
-		actionButton(if equipped then "EQUIPPED ON F" else "EQUIP ULTIMATE", not equipped, function()
-			ShopKit.Invoke("ClassAction" :: any, "EquipUlt", nd.Id)
-		end)
-	elseif rank >= nd.MaxRank then
-		actionButton("MAXED", false, function() end)
-	else
-		actionButton(`UPGRADE  (1 POINT · {entry.Points} LEFT)`, entry.Points > 0, function()
-			ShopKit.Invoke("ClassAction" :: any, "SpendPoint", nd.Id)
-		end)
-	end
+	local rank = entry.Nodes[nd.Id] or 0
+	local open = spent >= P.BranchGates[n]
+	return nd, rank, open, open and rank < nd.MaxRank and entry.Points > 0 and data.Active == classId
 end
 
--- Roster ------------------------------------------------------------------------------------------
-
-local function renderRoster()
-	for _, c in roster:GetChildren() do
-		if c:IsA("GuiButton") then
+local function showDetail(classId: string, b: number, n: number)
+	for _, c in detail:GetChildren() do
+		if c:GetAttribute("Mine") then
 			c:Destroy()
 		end
 	end
+	local body = Instance.new("Frame")
+	body.BackgroundTransparency = 1
+	body.Size = UDim2.fromScale(1, 1)
+	body:SetAttribute("Mine", true)
+	body.Parent = detail
+	local nd, rank, open, can = stateOf(classId, b, n)
 	local data = classes()
-	for i, id in Classes.Order do
-		local owned = data.Owned[id] ~= nil
-		-- v141: each class is a glossy chip; the one you're looking at is gold
-		local isView = id == (viewing or data.Active)
-		local b = Cartoon.Card(roster, if isView then Color3.fromRGB(255, 190, 60) elseif owned then CLAY else Color3.fromRGB(82, 50, 36), {
-			Name = id,
-			LayoutOrder = i,
-			Size = UDim2.fromOffset(58, 58),
-			SliceScale = 0.26,
-		}, true) :: any
-		Cartoon.Bouncy(b, 1.08, 0.94)
-		local em = Instance.new("ImageLabel")
-		em.BackgroundTransparency = 1
-		em.AnchorPoint = Vector2.new(0.5, 0.5)
-		em.Position = UDim2.fromScale(0.5, 0.5)
-		em.Size = UDim2.fromScale(0.84, 0.84)
-		em.Parent = b
-		Icons.ClassImage(em, id)
-		em.ImageTransparency = if owned then 0 else 0.55
-		if not owned then
-			Cartoon.Icon(b, "Lock", 20, { AnchorPoint = Vector2.new(1, 1), Position = UDim2.new(1, 2, 1, 2), ZIndex = 3 })
+	local entry = data.Owned[classId]
+	local color = BRANCH_COLORS[b]
+	Cartoon.Burst(body, color, 230, { Position = UDim2.new(0.5, 0, 0, 92), ImageTransparency = 0.5 })
+	local _, icon = hex(body, UDim2.new(0.5, 0, 0, 92), 124, if rank > 0 then color else LOCKED, color, if rank > 0 then 0 else 0.4, 2)
+	Icons.SkillImage(icon, if nd.Ultimate then "Ultimate" else nd.Stat)
+	capped(Cartoon.TitleText(body, string.upper(nd.Name), 26, { TextXAlignment = Enum.TextXAlignment.Center, Position = UDim2.fromOffset(12, 172), Size = UDim2.new(1, -24, 0, 32), ZIndex = 3 }), 26)
+	capped(Cartoon.Text(body, nd.Say, 18, { TextWrapped = true, TextXAlignment = Enum.TextXAlignment.Center, Position = UDim2.fromOffset(16, 208), Size = UDim2.new(1, -32, 0, 50), ZIndex = 3 }), 18)
+	if not nd.Ultimate then
+		capped(Cartoon.TitleText(body, Classes.Amount(nd, math.min(rank + 1, nd.MaxRank)), 44, { TextColor3 = Color3.fromRGB(140, 240, 110), TextXAlignment = Enum.TextXAlignment.Center,
+			Position = UDim2.fromOffset(12, 262), Size = UDim2.new(1, -24, 0, 50), ZIndex = 3 }), 44)
+	end
+	dots(body, rank, nd.MaxRank, color, 20, UDim2.new(0.5, 0, 0, 326), 3)
+
+	-- the one button
+	local text, tint, tap = "", OFF, nil :: (() -> ())?
+	local iconName: string? = nil
+	if not entry then
+		text, tint, tap = "GET THIS CLASS", Cartoon.GOLD, function()
+			SkillsApp.SelectTab("ClassPick")
 		end
-		if data.Active == id then
-			local tag = Cartoon.Card(b, Cartoon.GREEN, { AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, 7), Size = UDim2.fromOffset(52, 17), SliceScale = 0.12, ZIndex = 3 })
-			Cartoon.Text(tag, "ACTIVE", 10, { TextXAlignment = Enum.TextXAlignment.Center, Size = UDim2.fromScale(1, 1), ZIndex = 4 })
+	elseif data.Active ~= classId then
+		text, tint, tap = "USE THIS CLASS", Cartoon.GREEN, function()
+			ShopKit.Invoke("ClassAction" :: any, "SetActive", classId)
 		end
-		b.Activated:Connect(function()
-			viewing = id
-			selected = ""
-			renderRoster()
-			SkillsApp.RenderTree()
+	elseif nd.Ultimate and rank > 0 then
+		if entry.Ult == nd.Id then
+			text, iconName = "READY!", "Check"
+		else
+			text, tint, tap = "USE THIS ONE", Cartoon.GREEN, function()
+				ShopKit.Invoke("ClassAction" :: any, "EquipUlt", nd.Id)
+			end
+		end
+	elseif rank >= nd.MaxRank then
+		text, iconName = "MAX!", "Check"
+	elseif not open then
+		text, iconName = "TOP ONES FIRST", "Lock"
+	elseif can then
+		text, tint, tap = "UPGRADE!", Cartoon.GREEN, function()
+			ShopKit.Invoke("ClassAction" :: any, "SpendPoint", nd.Id)
+		end
+	else
+		text, iconName = "RANK UP FOR POINTS", nil
+	end
+	local btn, label = Cartoon.GlossButton({
+		Parent = body, Name = "Action", Text = text, Color = tint, Icon = iconName, IconSize = 28,
+		AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -48), Size = UDim2.new(1, -28, 0, 60), TextSize = 24, ZIndex = 3,
+	})
+	capped(label, 24)
+	if tap then
+		btn.Activated:Connect(tap)
+		Cartoon.Shine(btn, 2.6, 18)
+	end
+	-- start over: small, and only when there is something to give back
+	local used = false
+	if entry and data.Active == classId then
+		for _, r in entry.Nodes do
+			used = used or r > 0
+		end
+	end
+	if used then
+		local again, al = Cartoon.GlossButton({
+			Parent = body, Name = "StartOver", Text = `START OVER  {P.RespecCost}`, Color = Color3.fromRGB(150, 110, 230), Icon = "Coin", IconSize = 20,
+			AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -12), Size = UDim2.fromOffset(176, 30), TextSize = 13, ZIndex = 3,
+		})
+		capped(al, 13)
+		again.Activated:Connect(function()
+			ShopKit.Invoke("ClassAction" :: any, "Respec", "")
 		end)
 	end
 end
 
--- Tree --------------------------------------------------------------------------------------------
-
 function SkillsApp.RenderTree()
-	local oldBoard = canvas:FindFirstChild("Board")
-	if oldBoard then
-		oldBoard:Destroy()
+	local old = canvas:FindFirstChild("Board")
+	if old then
+		old:Destroy()
 	end
 	local data = classes()
 	local classId = viewing or data.Active
 	local def = Classes.List[classId]
 	local entry = data.Owned[classId]
-	header.Text = if entry
-		then `{string.upper(def.Name)}  ·  LEVEL {entry.Level}  ·  {entry.Points} SKILL POINT{if entry.Points == 1 then "" else "S"}`
-		else `{string.upper(def.Name)}  ·  NOT UNLOCKED`
-	-- The tree is drawn on a fixed-size board that is centred in the canvas and scaled to fit it.
-	-- (canvas.AbsoluteSize already includes the tablet's UIScale, so laying nodes out in it
-	-- directly pushed the tree off-centre and out of the clipped area, where nothing could be
-	-- clicked.)
-	local BW, BH = 540, 470
+	local points = if entry then entry.Points else 0
+	badge.ImageColor3 = if points > 0 then Color3.fromRGB(255, 184, 40) else CLAY
+	badgeText.Text = if points == 1 then "1 POINT!" elseif points > 0 then `{points} POINTS!` else string.upper(def.Name)
+
 	local inherited = 1
 	local p: Instance? = canvas
 	while p do
@@ -308,133 +242,104 @@ function SkillsApp.RenderTree()
 	board.Size = UDim2.fromOffset(BW, BH)
 	board.Parent = canvas
 	local fit = Instance.new("UIScale")
-	fit.Scale = math.clamp(math.min((logical.X - 12) / BW, (logical.Y - 8) / BH), 0.3, 1.4)
+	fit.Scale = math.clamp(math.min(logical.X / BW, logical.Y / BH), 0.3, 1.4)
 	fit.Parent = board
-	local W = BW
-	local cx = W / 2
-	local top = Vector2.new(cx, 46)
-	-- class emblem
-	local emblem = Instance.new("ImageButton")
-	emblem.BackgroundTransparency = 1
-	emblem.AnchorPoint = Vector2.new(0.5, 0.5)
-	emblem.Position = UDim2.fromOffset(top.X, top.Y)
-	emblem.Size = UDim2.fromOffset(84, 84)
-	emblem.ZIndex = 3
-	emblem.Parent = board
-	Icons.ClassImage(emblem, classId)
-	emblem.Activated:Connect(function()
-		selected = ""
-		showClassDetail(classId)
-	end)
-	-- branches fan out: left, middle, right; each node steps down and outward like a honeycomb
-	local spread = math.min(150, W * 0.3)
+
+	-- open on the first thing you can upgrade
+	local pickB, pickN = nil, nil
 	for b, branch in def.Branches do
-		local color = BRANCH_COLORS[b]
-		local dir = b - 2 -- -1, 0, 1
-		local spent = 0
-		if entry then
-			for _, nd in branch.Nodes do
-				spent += entry.Nodes[nd.Id] or 0
+		for n, nd in branch.Nodes do
+			if selected == nd.Id then
+				pickB, pickN = b, n
 			end
 		end
-		local prev = top
-		local prevLit = entry ~= nil
-		Cartoon.Text(board, string.upper(branch.Name), 14, { TextColor3 = color:Lerp(Color3.new(1, 1, 1), 0.25), TextXAlignment = Enum.TextXAlignment.Center,
-			AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.fromOffset(cx + dir * spread, 442), Size = UDim2.fromOffset(160, 18) })
-		for n, nd in branch.Nodes do
-			local rank = entry and entry.Nodes[nd.Id] or 0
-			local unlocked = entry ~= nil and spent >= P.BranchGates[n]
-			local x = cx + dir * (spread * (0.45 + n * 0.17)) + (if n % 2 == 0 then dir * -12 else 0)
-			local y = 46 + n * 84
-			local pos = Vector2.new(x, y)
-			link(board, prev, pos, color, rank > 0 and prevLit)
-			local size = if nd.Ultimate then 76 else 60
-			local fill = if rank > 0 then color:Lerp(Color3.new(0, 0, 0), 0.15) elseif unlocked then color:Lerp(Color3.new(0, 0, 0), 0.65) else LOCKED
-			local node, icon = hexNode(board, UDim2.fromOffset(x, y), size, fill, color, if rank > 0 then 0 elseif unlocked then 0.35 else 0.85)
+	end
+	for n = 1, 4 do
+		for b = 1, 3 do
+			local _, _, _, can = stateOf(classId, b, n)
+			if can and not pickB then
+				pickB, pickN = b, n
+			end
+		end
+	end
+	pickB, pickN = pickB or 1, pickN or 1
+	selected = def.Branches[pickB].Nodes[pickN].Id
+
+	for b, branch in def.Branches do
+		local color = BRANCH_COLORS[b]
+		local col = Cartoon.Card(board, DARK, { Name = "Path" .. b, Position = UDim2.fromOffset((b - 1) * 174, 0), Size = UDim2.fromOffset(168, BH), SliceScale = 0.32 })
+		capped(Cartoon.TitleText(col, string.upper(branch.Name), 19, { TextColor3 = color:Lerp(WHITE, 0.3), TextXAlignment = Enum.TextXAlignment.Center, Position = UDim2.fromOffset(10, 9), Size = UDim2.new(1, -20, 0, 24), ZIndex = 3 }), 19)
+		for n in branch.Nodes do
+			local nd, rank, open, can = stateOf(classId, b, n)
+			local y = NODE_Y[n]
+			if n > 1 then
+				local bar = Instance.new("Frame")
+				bar.AnchorPoint = Vector2.new(0.5, 0)
+				bar.Position = UDim2.new(0.5, 0, 0, NODE_Y[n - 1])
+				bar.Size = UDim2.fromOffset(12, y - NODE_Y[n - 1])
+				bar.BackgroundColor3 = if open then color else Color3.fromRGB(97, 62, 46)
+				bar.BorderSizePixel = 0
+				bar.ZIndex = 2
+				bar.Parent = col
+				UIKit.Stroke(bar, UIKit.INK, 2, 0)
+			end
+			local size = if nd.Ultimate then 92 else 70
+			local on = selected == nd.Id
+			local fill = if rank > 0 then color elseif open then color:Lerp(DARK, 0.6) else LOCKED
+			local node, icon = hex(col, UDim2.new(0.5, 0, 0, y), if on then size + 8 else size, fill, if on then WHITE else color, if on or rank > 0 then 0 elseif open then 0.3 else 0.8, 3)
+			node.Name = nd.Id
 			Icons.SkillImage(icon, if nd.Ultimate then "Ultimate" else nd.Stat)
-			icon.ImageTransparency = if unlocked or rank > 0 then 0 else 0.6
-			if selected == nd.Id then
-				local sel = Instance.new("UIScale")
-				sel.Scale = 1.12
-				sel.Parent = node
-			end
-			-- rank pips
-			local pips = Instance.new("Frame")
-			pips.BackgroundTransparency = 1
-			pips.AnchorPoint = Vector2.new(0.5, 0)
-			pips.Position = UDim2.new(0.5, 0, 1, -2)
-			pips.Size = UDim2.fromOffset(nd.MaxRank * 12, 9)
-			pips.ZIndex = 5
-			pips.Parent = node
-			local pl = Instance.new("UIListLayout")
-			pl.FillDirection = Enum.FillDirection.Horizontal
-			pl.HorizontalAlignment = Enum.HorizontalAlignment.Center
-			pl.Padding = UDim.new(0, 3)
-			pl.Parent = pips
-			for r = 1, nd.MaxRank do
-				local dot = Instance.new("Frame")
-				dot.Size = UDim2.fromOffset(9, 9)
-				dot.BackgroundColor3 = if r <= rank then color:Lerp(Color3.new(1, 1, 1), 0.2) else Color3.fromRGB(103, 55, 37)
-				dot.BorderSizePixel = 0
-				dot.ZIndex = 5
-				dot.Parent = pips
-				UIKit.Corner(dot, 5)
-				UIKit.Stroke(dot, UIKit.INK, 2, 0)
-			end
-			if nd.Ultimate and entry and entry.Ult == nd.Id then
-				local fTag = Cartoon.Text(node, "F", 14, { BackgroundTransparency = 0, BackgroundColor3 = Cartoon.GREEN,
-					TextXAlignment = Enum.TextXAlignment.Center, AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, 3, 0, -3), Size = UDim2.fromOffset(21, 21), ZIndex = 6 })
-				UIKit.Corner(fTag, 7)
-				UIKit.Stroke(fTag, UIKit.INK, 2, 0)
+			icon.ImageTransparency = if open or rank > 0 then 0 else 0.55
+			Cartoon.Bouncy(node, 1.08, 0.94)
+			dots(node, rank, nd.MaxRank, color, 10, UDim2.new(0.5, 0, 1, if on then -3 else 1), 6)
+			if can then
+				local plus = Instance.new("Frame")
+				plus.AnchorPoint = Vector2.new(0.5, 0.5)
+				plus.Position = UDim2.new(1, -4, 0, 10)
+				plus.Size = UDim2.fromOffset(28, 28)
+				plus.BackgroundColor3 = Cartoon.GREEN
+				plus.ZIndex = 7
+				plus.Parent = node
+				UIKit.Corner(plus, 14)
+				UIKit.Stroke(plus, UIKit.INK, 2.5, 0)
+				Cartoon.Text(plus, "+", 24, { TextXAlignment = Enum.TextXAlignment.Center, Size = UDim2.new(1, 0, 1, -2), ZIndex = 8 })
+			elseif not open then
+				Cartoon.Icon(node, "Lock", 26, { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(1, -8, 0, 14), ZIndex = 7 })
+			elseif nd.Ultimate and entry and entry.Ult == nd.Id then
+				Cartoon.Icon(node, "Check", 28, { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(1, -8, 0, 14), ZIndex = 7 })
 			end
 			node.Activated:Connect(function()
 				selected = nd.Id
 				SkillsApp.RenderTree()
-				showNodeDetail(classId, b, n)
 			end)
-			-- gentle pulse on hexes you can afford right now
-			if unlocked and rank < nd.MaxRank and entry and entry.Points > 0 and data.Active == classId and not (nd.Ultimate and rank > 0) then
-				local ring = node:FindFirstChildOfClass("ImageLabel")
-				if ring and ring.Image == Icons.HexRing then
-					TweenService:Create(ring, TweenInfo.new(0.9, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut, -1, true), { ImageTransparency = 0 }):Play()
-				end
-			end
-			prev = pos
-			prevLit = rank > 0
 		end
 	end
-	if selected == nil or selected == "" then
-		showClassDetail(classId)
-	end
+	showDetail(classId, pickB, pickN)
 end
 
 function SkillsApp.Build(app: Frame)
-	-- v142: two pages behind two tabs. CLASSES (UI.ClassPicker: you on a stand, spinning into each
-	-- class's gear, with its perks) opens first; SKILL TREE is the tree below.
 	local classPage = Instance.new("Frame")
 	classPage.Name = "ClassesPage"
 	classPage.BackgroundTransparency = 1
 	classPage.Size = UDim2.fromScale(1, 1)
 	classPage.Parent = app
-	local container = Instance.new("Frame")
-	container.Name = "TreePage"
-	container.BackgroundTransparency = 1
-	container.Position = UDim2.fromOffset(0, 8)
-	container.Size = UDim2.new(1, 0, 1, -8)
-	container.Visible = false
-	container.Parent = app
+	local tree = Instance.new("Frame")
+	tree.Name = "TreePage"
+	tree.BackgroundTransparency = 1
+	tree.Size = UDim2.fromScale(1, 1)
+	tree.Visible = false
+	tree.Parent = app
 	local function show(tab: string)
 		classPage.Visible = tab == "ClassPick"
-		container.Visible = tab == "SkillTree"
+		tree.Visible = tab == "SkillTree"
 		if tab == "SkillTree" then
 			ClassPicker.Hide()
-			renderRoster()
 			SkillsApp.RenderTree()
 		else
 			ClassPicker.Show()
 		end
 	end
-	local tabs, selectTab = Cartoon.TabRow(app, { { "ClassPick", "CLASSES" }, { "SkillTree", "SKILL TREE" } }, show, {
+	local tabs, selectTab = Cartoon.TabRow(app, { { "ClassPick", "CLASSES" }, { "SkillTree", "SKILLS" } }, show, {
 		Position = UDim2.fromOffset(8, 4),
 		Size = UDim2.fromOffset(250, 38),
 		Width = 120,
@@ -443,102 +348,48 @@ function SkillsApp.Build(app: Frame)
 	tabs.ZIndex = 5
 	-- the tab names shrink to fit on phones (the tablet is scaled down there)
 	for _, d in tabs:GetDescendants() do
-		if d:IsA("TextLabel") and (d.Text == "CLASSES" or d.Text == "SKILL TREE") then
-			d.TextScaled = true
+		if d:IsA("TextLabel") and (d.Text == "CLASSES" or d.Text == "SKILLS") then
 			d.TextWrapped = false
-			local cap = Instance.new("UITextSizeConstraint")
-			cap.MaxTextSize = 13
-			cap.Parent = d
+			capped(d, 14)
 		end
 	end
 	SkillsApp.SelectTab = selectTab
 	ClassPicker.Build(classPage, function(classId: string)
 		viewing = classId
-		selected = ""
+		selected = nil
 		selectTab("SkillTree")
 	end)
 
-	header = Cartoon.Text(container, "", 14, { TextColor3 = Color3.fromRGB(255, 236, 205), Position = UDim2.fromOffset(88, 36), Size = UDim2.new(1, -340, 0, 18), TextTruncate = Enum.TextTruncate.AtEnd })
+	badge = Cartoon.Card(tree, CLAY, { Name = "Points", Position = UDim2.fromOffset(268, 2), Size = UDim2.fromOffset(256, 42), SliceScale = 0.24 })
+	Cartoon.Icon(badge, "Skills", 32, { AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0, 10, 0.5, -1), ZIndex = 3 })
+	badgeText = capped(Cartoon.TitleText(badge, "", 22, { TextXAlignment = Enum.TextXAlignment.Center, Position = UDim2.fromOffset(46, 7), Size = UDim2.new(1, -58, 1, -16), ZIndex = 3 }), 22)
 
-	roster = Instance.new("ScrollingFrame")
-	roster.BackgroundTransparency = 1
-	roster.BorderSizePixel = 0
-	roster.Position = UDim2.fromOffset(10, 38)
-	roster.Size = UDim2.new(0, 70, 1, -46)
-	roster.ScrollBarThickness = 4
-	roster.ScrollBarImageColor3 = Color3.fromRGB(255, 205, 80)
-	roster.AutomaticCanvasSize = Enum.AutomaticSize.Y
-	roster.CanvasSize = UDim2.new()
-	roster.Parent = container
-	local rl = Instance.new("UIListLayout")
-	rl.Padding = UDim.new(0, 6)
-	rl.HorizontalAlignment = Enum.HorizontalAlignment.Center
-	rl.SortOrder = Enum.SortOrder.LayoutOrder
-	rl.Parent = roster
-	local pad = Instance.new("UIPadding")
-	pad.PaddingTop = UDim.new(0, 6)
-	pad.Parent = roster
-
-	-- v141: the tree sits on a dark rounded board with a soft warm glow; details on a glossy clay card
 	canvas = Instance.new("Frame")
-	canvas.BackgroundColor3 = Color3.fromRGB(34, 25, 22)
-	canvas.BackgroundTransparency = 0
-	canvas.ClipsDescendants = true
-	canvas.Position = UDim2.fromOffset(86, 58)
-	canvas.Size = UDim2.new(1, -320, 1, -66)
-	canvas.Parent = container
-	UIKit.Corner(canvas, 14)
-	UIKit.Stroke(canvas, UIKit.INK, 2.5, 0)
-	Cartoon.Glow(canvas, Color3.fromRGB(255, 185, 110), 400, { Name = "Backdrop", ImageTransparency = 0.8, Size = UDim2.fromScale(1.15, 1.15) })
+	canvas.Name = "Paths"
+	canvas.BackgroundTransparency = 1
+	canvas.Position = UDim2.fromOffset(8, 50)
+	canvas.Size = UDim2.new(1, -280, 1, -58)
+	canvas.Parent = tree
 
-	detail = Cartoon.Card(container, CLAY, { Name = "Detail", AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -10, 0, 10), Size = UDim2.new(0, 220, 1, -18), SliceScale = 0.32 })
+	detail = Cartoon.Card(tree, CLAY, { Name = "Detail", AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -8, 0, 4), Size = UDim2.new(0, 256, 1, -12), SliceScale = 0.32 })
 
-	local respec = Cartoon.GlossButton({
-		Parent = container,
-		Name = "Respec",
-		Text = `RESPEC {fmt(P.RespecCost)} CR`,
-		Color = Color3.fromRGB(150, 110, 230),
-		AnchorPoint = Vector2.new(1, 0),
-		Position = UDim2.new(1, -238, 0, 28),
-		Size = UDim2.fromOffset(136, 28),
-		TextSize = 12,
-	})
-	respec.Activated:Connect(function()
-		ShopKit.Invoke("ClassAction" :: any, "Respec", "")
-	end)
-
-	renderRoster()
-	task.defer(SkillsApp.RenderTree)
 	canvas:GetPropertyChangedSignal("AbsoluteSize"):Connect(function()
-		SkillsApp.RenderTree()
+		if tree.Visible then
+			SkillsApp.RenderTree()
+		end
 	end)
 	ClientData.Changed:Connect(function(key)
-		if key == "Classes" then
-			renderRoster()
+		if key == "Classes" and tree.Visible then
 			SkillsApp.RenderTree()
-			-- keep the open detail in sync
-			if selected and selected ~= "" then
-				local classId = viewing or classes().Active
-				for b, branch in Classes.List[classId].Branches do
-					for n, nd in branch.Nodes do
-						if nd.Id == selected then
-							showNodeDetail(classId, b, n)
-						end
-					end
-				end
-			end
 		end
 	end)
 end
 
 function SkillsApp.OnOpen()
 	viewing = nil
-	selected = ""
+	selected = nil
 	if SkillsApp.SelectTab then
 		SkillsApp.SelectTab("ClassPick")
-	elseif canvas then
-		renderRoster()
-		SkillsApp.RenderTree()
 	end
 end
 

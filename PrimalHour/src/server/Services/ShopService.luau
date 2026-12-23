@@ -163,7 +163,7 @@ actions.BuyConsumable = function(player, data, id, quantity)
 	ItemService.GiveConsumable(player, id, quantity)
 	ShopService.Purchased:Fire(player, "Consumable", id, costs)
 	-- v108: it drops into your UTILITY bar by itself (WeaponService.RefreshBars); G / H still work
-	local hint = if def.Thrown then " Press G to throw it, or find it on your utility bar." elseif def.Heal then " Press H to use it, or find it on your utility bar." else " It's on your utility bar (arrow next to your hotbar)."
+	local hint = if def.Thrown then " Press G to throw it!" elseif def.Heal then " Press H to use it!" else " It's on your utility bar (arrow next to your hotbar)."
 	return result(true, `+{quantity} {def.Name}.{hint}`)
 end
 

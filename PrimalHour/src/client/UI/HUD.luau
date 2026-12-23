@@ -476,7 +476,7 @@ local function updateUltMeter()
 		weapon.lastCharge = charge
 	end
 	if not name then
-		weapon.meterText.Text = "ULTIMATE: UNLOCK ONE IN CLASSES"
+		weapon.meterText.Text = "NO ULTIMATE YET"
 		weapon.meterText.TextSize = 11
 	elseif ready then
 		weapon.meterText.Text = `PRESS F: {name}!`
@@ -1794,7 +1794,7 @@ function HUD.Init()
 		end)()
 		quick.group.Parent.Visible = not State.DinoMode and not driving
 		if not HUD.Mobile then
-			wallet.frame.Position = if driving then UDim2.new(0.5, 0, 1, -86) else UDim2.new(0.5, 0, 1, -124)
+			wallet.frame.Position = if driving then UDim2.new(0.5, 0, 1, -106) else UDim2.new(0.5, 0, 1, -124)
 			quickBarFrame.Position = UDim2.new(0.5, 0, 1, -14)
 		else
 			-- v111 phones: the right-hand action buttons (RELOAD / AIM / FIRE) reach in toward the

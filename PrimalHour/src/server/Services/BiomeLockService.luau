@@ -176,10 +176,10 @@ local function warnLocked(player: Player, biome: string, pos: Vector3)
 	lastWarn[player] = os.clock()
 	local text
 	if biome == "Fracture" then
-		text = "A strange force pushes you back. Help beat a Magma night boss to open THE FRACTURE."
+		text = "Beat a Magma night boss to open THE FRACTURE!"
 	else
 		local need = Levels.Biomes[biome] or 1
-		text = `{string.upper(Levels.BiomeName(biome))} opens at Explorer Level {need}. You're Level {LevelService.Level(player)}: keep exploring!`
+		text = `{string.upper(Levels.BiomeName(biome))} opens at LEVEL {need}. You're {LevelService.Level(player)}!`
 	end
 	Net.Get("Notify"):FireClient(player, { Kind = "Warning", Text = text })
 	Net.Get("ItemFx"):FireClient(player, "BiomeLocked", pos, { Biome = biome, Level = Levels.Biomes[biome] })

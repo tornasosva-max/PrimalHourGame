@@ -114,7 +114,7 @@ function DigUI.Run(gui: ScreenGui, token: string, zoneSize: number, hitsNeeded: 
 
 	Cartoon.Icon(panel, "Fossil", 60, { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromOffset(18, 14), Rotation = -12, ZIndex = 6 })
 	Cartoon.TitleText(panel, "DIG UP THE FOSSIL!", 26, { Position = UDim2.fromOffset(52, 10), Size = UDim2.new(0.62, 0, 0, 30), ZIndex = 3 })
-	local status = Cartoon.BodyText(panel, "Tap when the brush is in the gold zone. White middle = PERFECT!", 13, {
+	local status = Cartoon.BodyText(panel, "Tap when the brush is in the GOLD!", 13, {
 		TextColor3 = Color3.new(1, 1, 1),
 		TextStrokeColor3 = INK,
 		TextStrokeTransparency = 0.45,

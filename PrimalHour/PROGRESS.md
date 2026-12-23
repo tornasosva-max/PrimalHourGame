@@ -3047,3 +3047,26 @@ no sync, no playtest, no place save. Test everything below as soon as Studio rec
   by hand (level 1 gets sent back). The compass was checked with the top bar's height put in by hand.
 - Not tested: a real phone, frame rate (this PC was too busy: ~7 fps even with all UI off), dawn, Blood Moon, magma, the bay,
   the toy area, storms, tablet Map / Pets / Settings pages.
+
+## v166 - no more flinging, a useful airboat, fewer words, softer bright spots (place version 456, saved, NOT published)
+- **Driving:** `client/Controllers/VehicleDrive` (new) drives every car; `VehicleController` only wraps it. The old code pushed the
+  car up with a spring that blew up in lag (2378 studs/s up). The new one follows the ground under four corners, limits how fast a
+  car can rise, climbs ledges (`Climb` in Config/Vehicles) and won't climb crates, rocks or trees.
+- **Dino hits:** `client/Controllers/Knock` (new) is the ONE place a hit moves your character: capped at 30 sideways / 24 up, a rest
+  time between pushes, nothing while seated or downed. New dino moves must keep using the server's `api.Knock`.
+- **Airboat:** spawns IN the river when the owner is within 168 studs of it (at the gate road from the base). 40 floating treasure
+  crates while an airboat is out (`BoatLootService`, numbers in `Vehicles.BoatLoot`), with an arrow to the nearest one. It drives
+  out of rivers and is light enough to float when parked.
+- **Finding any ride:** `client/UI/RideUI` (new): name + distance over the car and an arrow until you sit in it.
+- **Fewer words:** Skills tab rebuilt (3 columns of pictures; one short line, one number, one button; `Say` texts in
+  Config/Classes), class page shows 3 picture powers, about 110 messages shortened (Spanish too), controls card 6 rows,
+  map shows "???" for unfound places.
+- **Bright spots:** `LightBudget.Surfaces()` caps how light any block can be (.76), glowing blocks (.62) and lava (.42); it runs at
+  the end of `Apply()` and was run on the saved place. Time Gate see-through, geysers' glow 6 -> 1.5.
+- **Tested** in Studio playtests: airboat out of the river and 100+ studs over land (up speed max 16), crate gives coins, jeep 330 studs
+  with turns at 72 studs/s (up speed max 26, no fling), raptor + T-Rex bites and the strongest special pushes (under 1 stud on the
+  ground, about 3 in mid-jump), base by day, candy + magma at night, tablet Map / Items / Quests / Pets / Classes / Skills, and
+  HUD / Map / Classes / Skills on the iPhone 17 Pro simulator. No script errors.
+- **Not tested:** a real phone, two players, real lag, the Garage / Gear / Armory / Store pages after their words changed.
+- `StudioDeviceSimulatorService`: use SetDeviceAsync("iphone_17_pro") / StopSimulationAsync(). On that device a simulated click needs
+  the button's AbsolutePosition + (62, 20).

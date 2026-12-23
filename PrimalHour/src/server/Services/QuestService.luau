@@ -106,7 +106,7 @@ function QuestService.Record(player: Player, kind: string, info: { [string]: any
 			changed = true
 			if c.Progress >= def.Need then
 				c.Done = true
-				RewardService.Toast(player, `CONTRACT COMPLETE: {def.Text}. Claim it in the Quests app.`, "Reward")
+				RewardService.Toast(player, `CONTRACT COMPLETE: {def.Text}. Get your prize!`, "Reward")
 			end
 		end
 	end

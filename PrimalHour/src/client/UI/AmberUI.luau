@@ -297,7 +297,7 @@ local function start(token: string, needed: number, pos: Vector3)
 	})
 	Cartoon.Icon(header, "Amber", 56, { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0, 18, 0, 14), Rotation = -12, ZIndex = 4 })
 	Cartoon.TitleText(header, "TAP THE AMBER!", 24, { TextXAlignment = Enum.TextXAlignment.Center, Position = UDim2.fromOffset(0, 8), Size = UDim2.new(1, 0, 0, 28), ZIndex = 3 })
-	Cartoon.BodyText(header, if UserInputService.TouchEnabled and not UserInputService.KeyboardEnabled then "Tap each gem before the gold ring closes!" else "Click each gem before the gold ring closes! (or press Space)", 13, {
+	Cartoon.BodyText(header, if UserInputService.TouchEnabled and not UserInputService.KeyboardEnabled then "Tap each gem before the gold ring closes!" else "Click each gem in time!", 13, {
 		TextXAlignment = Enum.TextXAlignment.Center,
 		TextColor3 = Color3.new(1, 1, 1),
 		TextStrokeColor3 = UIKit.INK,

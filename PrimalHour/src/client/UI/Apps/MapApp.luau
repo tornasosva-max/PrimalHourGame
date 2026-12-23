@@ -356,7 +356,7 @@ local function updateLegend()
 		local open = biomeOpen(name)
 		-- v141: a locked row is shorter ("UNKNOWN") so it fits beside its lock chip without being cut
 		local chipW = if name == "Fracture" then 92 else 64
-		local text = if known then b.DisplayName elseif open then "UNKNOWN REGION" else "UNKNOWN"
+		local text = if known then b.DisplayName else "???"
 		Cartoon.Text(row, text, 13, { TextColor3 = if known then Color3.new(1, 1, 1) else Color3.fromRGB(195, 182, 168), TextTruncate = Enum.TextTruncate.AtEnd, Position = UDim2.fromOffset(28, 0), Size = UDim2.new(1, if open then -28 else -(34 + chipW), 1, 0) })
 		if not open then
 			-- v141: a little orange lock chip says what opens it
@@ -372,7 +372,7 @@ local function updateLegend()
 	for _ in ClientData.Get("FieldLogs") or {} do
 		logs += 1
 	end
-	statsLabel.Text = `LANDMARKS  {lm}/{#Landmarks}\nFIELD LOGS {logs}/{FieldLogs.Total}`
+	statsLabel.Text = `PLACES {lm}/{#Landmarks}\nLOGS {logs}/{FieldLogs.Total}`
 end
 
 local function pinVisible(pin: Instance): boolean

@@ -23,12 +23,12 @@ local GarageApp = {}
 
 local ORDER = { "MudRunner", "Wingsuit", "SwampAirboat", "RangerJeep", "HaulerTruck" }
 local PAINT_ORDER = { "Olive", "Sand", "Rust", "Arctic", "Midnight", "Safety", "Jungle", "Crimson" }
-local GOES = { Land = { "Map", "LAND" }, Water = { "Map", "WATER" }, Air = { "Rocket", "SKY" } }
+local GOES = { Land = { "Map", "LAND" }, Water = { "Map", "WATER + LAND" }, Air = { "Rocket", "SKY" } }
 -- one short line each
 local BLURB = {
 	MudRunner = "A super fast dirt bike!",
 	Wingsuit = "Jump off a cliff, then press JUMP again to fly!",
-	SwampAirboat = "Zooms on water. Slow on land.",
+	SwampAirboat = "Zooms on water! Drive into floating TREASURE for coins!",
 	RangerJeep = "Bring 3 friends! It has a big gun on the back.",
 	HaulerTruck = "Smashes dinos! Catch one next to it: +25% coins.",
 }

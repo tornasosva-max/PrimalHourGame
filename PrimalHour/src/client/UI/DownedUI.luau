@@ -130,15 +130,15 @@ end
 
 -- v154: one short tip about what got you, so dying teaches something
 local DANGER_TIPS = {
-	Docile = "Plant-eaters fight back when you hurt them. Step back after a few hits!",
-	Territorial = "This one guards its home. Back away and it calms down!",
-	Predator = "Hunters come in packs. Stay with friends, or fight near a camp!",
-	Mutant = "Mutants are tough! Get a stronger weapon at the ARMORY first.",
-	Apex = "Giant dinos need a team. Everyone shoot its HEAD!",
+	Docile = "Hit it a few times, then step back!",
+	Territorial = "Back away and it calms down!",
+	Predator = "These come in packs. Stay with friends!",
+	Mutant = "Get a stronger weapon at the ARMORY!",
+	Apex = "Bring friends and shoot its HEAD!",
 }
 local function tipFor(species: string?): string
 	if not species then
-		return "Watch your step out there! Heal up with a Bandage."
+		return "Use a Bandage to heal!"
 	end
 	local Dinos = require(Shared.Config.Dinos)
 	local def

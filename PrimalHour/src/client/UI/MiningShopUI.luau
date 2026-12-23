@@ -142,7 +142,7 @@ end
 
 local function drawForge()
 	local owned = ClientData.Get("Weapons") or {}
-	ShopRow.Tip(body, 0, "Sparkle", "Crystal guns! Find one when you mine, or make it here.", Color3.fromRGB(110, 60, 150))
+	ShopRow.Tip(body, 0, "Sparkle", "Find crystal guns when you mine, or make them here!", Color3.fromRGB(110, 60, 150))
 	local m = miningData()
 	local pickId = if m.Pickaxe and m.Pickaxe ~= "" then m.Pickaxe else "StonePick"
 	for i, wid in Mining.WeaponOrder do
@@ -266,7 +266,7 @@ local function drawSell()
 	ShopRow.Card(body, {
 		Order = -1, Id = "Geodes", Color = Color3.fromRGB(110, 62, 160), Glow = Color3.fromRGB(190, 110, 255), Pic = "Amethyst", Count = if geodes > 0 then "x" .. geodes else nil, Height = 108,
 		Name = if geodes > 0 then "MYSTERY ROCKS!" else "NO MYSTERY ROCKS YET",
-		Line = if geodes > 0 then "What's inside? Coins, amber, ore... or a crystal gun!" else "Sometimes one falls out when you mine. Rare ore drops more!",
+		Line = if geodes > 0 then "What's inside? Coins, amber, ore... or a crystal gun!" else "Mine ore to find some!",
 		Button = if geodes > 0 then { Text = "CRACK IT!", Icon = "Gift", Color = PicKit.GO, Shine = true, OnTap = function()
 			local res = call("Crack")
 			if res and res.Ok and res.Prize then
@@ -333,7 +333,7 @@ local function drawGear()
 			local open = (m.Lift or {})[here.Id] == true
 			ShopRow.Card(body, {
 				Order = 1, Id = "Lift", Color = ROCK:Lerp(here.Crystal, 0.3), Glow = here.Crystal, Pic = "Skull", Dark = not open, Height = 108,
-				Name = "LIFT TO THE CAVE BOSS", Line = if open then "Ride straight down to the boss!" else "Find the cave boss once to open it! Look for the star on your cave map.",
+				Name = "LIFT TO THE CAVE BOSS", Line = if open then "Ride straight down to the boss!" else "Find the cave boss to open it! It's the star on your map.",
 				Button = if open then { Text = "RIDE DOWN!", Icon = "Rocket", Color = PicKit.GO, Shine = true, OnTap = function()
 					-- (the panel closes by itself once you're away from the stand)
 					call("Lift")
@@ -352,7 +352,7 @@ local function drawGear()
 	local on = m.AutoSell == true
 	ShopRow.Card(body, {
 		Order = 4, Id = "AutoSell", Color = ROCK:Lerp(Color3.fromRGB(230, 170, 40), 0.28), Glow = Color3.fromRGB(255, 200, 70), Pic = "CoinStack", Height = 108,
-		Name = `AUTO-SELL IS {if on then "ON" else "OFF"}`, Line = "Sells your iron and jade by itself when you empty your bag.",
+		Name = `AUTO-SELL IS {if on then "ON" else "OFF"}`, Line = "Sells iron and jade for you!",
 		Button = { Text = if on then "TURN OFF" else "TURN ON", Icon = if on then "Close" else "Check", Color = if on then Cartoon.RED else PicKit.GO, OnTap = function()
 			call("AutoSell", not on)
 		end },

@@ -180,7 +180,7 @@ function settle(player: Player, data)
 			data.Weapons.LullabyConch = { Tier = 1 }
 			DataService.Replicate(player, "Weapons")
 			Net.Get("Notify"):FireClient(player, { Kind = "Pickup", Items = { { "LullabyConch", 1 } }, Sub = "A gift for your Journey", Text = "Lullaby Conch" })
-			RewardService.Toast(player, "FREE: a Lullaby Conch! Its song puts dinos to sleep so you can capture them", "Reward")
+			RewardService.Toast(player, "FREE Lullaby Conch! It puts dinos to sleep.", "Reward")
 		end
 	end
 	if def and satisfied(player, data, def) then

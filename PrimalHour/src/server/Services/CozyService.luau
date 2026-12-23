@@ -76,7 +76,7 @@ local function roast(player: Player)
 	if DayNightService.IsNight() then
 		local first = not cozy[player]
 		cozy[player] = true
-		RewardService.Toast(player, if first then `Yum, a toasty marshmallow! You're safe here. Stay till morning for a COZY NIGHT bonus!` else "Yum! Another marshmallow!", "Reward")
+		RewardService.Toast(player, if first then `Yum! Stay here till morning for a prize!` else "Yum! Another marshmallow!", "Reward")
 	else
 		RewardService.Toast(player, "Yum, a toasty marshmallow! Full health!", "Reward")
 	end
@@ -112,7 +112,7 @@ function CozyService.Init()
 			local LevelService = require(Services.LevelService)
 			for _, p in Players:GetPlayers() do
 				if p:GetAttribute("InSafeZone") ~= true and LevelService.Level(p) <= NEW_RANGER_LEVEL then
-					RewardService.Toast(p, "Night is here! Scared? The BASE and CAMPS are safe: dinos can't get in!", "Info")
+					RewardService.Toast(p, "It's night! The BASE and CAMPS are safe.", "Info")
 				end
 			end
 		elseif phase == "Dawn" then

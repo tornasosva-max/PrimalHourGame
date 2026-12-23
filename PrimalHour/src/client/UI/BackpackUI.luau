@@ -106,7 +106,7 @@ local function entries(which: string): { any }
 			local def = Fishing.Fish[id]
 			if n > 0 and def then
 				table.insert(list, { Id = id, Name = def.Name, Rarity = def.Rarity, Count = n, Kind = "Fish", Order = i,
-					Desc = `Caught in {if def.Zone == "Lava" then "the lava" else "the river"}. Sells for {def.Price} CR at a Fishing Hut.` })
+					Desc = `Sells for {def.Price} coins.` })
 			end
 		end
 	else
@@ -233,8 +233,8 @@ local function drawDetail(e)
 		end
 	end
 	if not e then
-		local empty = small(detail, if tab == "Fish" then "No fish yet! Find a fishing spot, face the water and press B."
-			elseif tab == "Materials" then "No materials yet. Dino kills, fossil digs, amber and fishing all drop them."
+		local empty = small(detail, if tab == "Fish" then "No fish yet! Go fishing!"
+			elseif tab == "Materials" then "Nothing yet! Beat dinos to get some."
 			else "Pick something on the left to see it here.", 14,
 			{ Position = UDim2.fromOffset(14, 0), Size = UDim2.new(1, -28, 1, 0), ZIndex = 3, TextXAlignment = Enum.TextXAlignment.Center })
 		empty.TextColor3 = Color3.fromRGB(200, 195, 180)
@@ -541,7 +541,7 @@ local function build()
 	Icons.UIImage(bag, "Backpacks")
 	bag.Parent = medal
 	Cartoon.TitleText(panel, "BACKPACK", 32, { Position = UDim2.fromOffset(80, 8), Size = UDim2.new(1, -200, 0, 38), ZIndex = 3 })
-	Cartoon.BodyText(panel, "Everything you carry. Equip gear, show off your fish!", 14, { Position = UDim2.fromOffset(82, 42), Size = UDim2.new(1, -200, 0, 18), ZIndex = 3, TextWrapped = false, TextColor3 = Color3.fromRGB(255, 232, 200), TextStrokeColor3 = Cartoon.INK, TextStrokeTransparency = 0.5 })
+	Cartoon.BodyText(panel, "All your stuff!", 14, { Position = UDim2.fromOffset(82, 42), Size = UDim2.new(1, -200, 0, 18), ZIndex = 3, TextWrapped = false, TextColor3 = Color3.fromRGB(255, 232, 200), TextStrokeColor3 = Cartoon.INK, TextStrokeTransparency = 0.5 })
 
 	local x = Cartoon.Card(panel, Cartoon.RED, {
 		Name = "Close",

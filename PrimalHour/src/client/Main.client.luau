@@ -70,6 +70,7 @@ local ORDER = {
 	UI.CaveMapUI,
 	UI.BackpackUI,
 	UI.TutorialUI,
+	UI.RideUI,
 	UI.Tablet,
 	UI.DailyRewardsUI,
 	UI.RetentionUI,

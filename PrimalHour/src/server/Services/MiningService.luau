@@ -448,7 +448,7 @@ actions.Start = function(player: Player, data, model)
 	end
 	-- v114: you have to be holding your pickaxe (utility bar)
 	if c:GetAttribute("Equipped") ~= "Pickaxe" then
-		return result(false, "Take out your PICKAXE first! It's on your utility bar.", { NeedTool = "Pickaxe" })
+		return result(false, "Take out your PICKAXE first!", { NeedTool = "Pickaxe" })
 	end
 	local other = model:GetAttribute("BeingMined")
 	if other and other ~= player.UserId then
@@ -474,7 +474,7 @@ actions.Start = function(player: Player, data, model)
 	end
 	local mm = miningData(data)
 	if pouchCount(mm) >= pouchCap(mm, player) then
-		return result(false, "Your ore pouch is full! Walk back to a Pickaxe Stand to empty it.", { PouchFull = true })
+		return result(false, "Bag full! Go to a Pickaxe Stand.", { PouchFull = true })
 	end
 	if sessions[player] then
 		endSession(player)
@@ -580,7 +580,7 @@ end
 
 -- The Pickaxe Stand ---------------------------------------------------------------------------------------
 
-local STAND_MSG = "Go to a Pickaxe Stand. There is one at the mouth of every cave in the mountains around the map."
+local STAND_MSG = "Go to a Pickaxe Stand! There's one at every cave."
 
 local function atStand(player: Player): boolean
 	local root = rootOf(player)
@@ -625,7 +625,7 @@ actions.Crack = function(player: Player, data)
 	end
 	local m = miningData(data)
 	if (m.Geodes or 0) <= 0 then
-		return result(false, "No geodes! Break ore veins in the caves to find some.")
+		return result(false, "No geodes yet! Mine ore to find some.")
 	end
 	m.Geodes -= 1
 	local total = 0
@@ -712,7 +712,7 @@ actions.Buy = function(player: Player, data, pickId)
 	m.Pickaxe = pickId
 	DataService.Replicate(player, "Mining")
 	Net.Get("ItemFx"):FireClient(player, "Crafted", Vector3.zero, { Id = pickId })
-	return result(true, `You got the {pick.Name}! Head down into the mines.`)
+	return result(true, `You got the {pick.Name}! Go mine!`)
 end
 
 actions.Craft = function(player: Player, data, pickId)
@@ -878,7 +878,7 @@ actions.AutoSell = function(player: Player, data, on)
 	local m = miningData(data)
 	m.AutoSell = on == true
 	DataService.Replicate(player, "Mining")
-	return result(true, if m.AutoSell then "Auto-sell ON: Ironstone and Jade sell when you empty your pouch." else "Auto-sell OFF.")
+	return result(true, if m.AutoSell then "Auto-sell is ON!" else "Auto-sell OFF.")
 end
 
 -- Empty the pouch into your materials (auto-selling the common ore if you turned that on).
@@ -1273,7 +1273,7 @@ actions.Lift = function(player: Player, data)
 		return result(false, "No lift here.")
 	end
 	if not m.Lift[cave.Id] then
-		return result(false, `Reach the Elder's chamber in {cave.Name} once (★ on your cave map) to unlock its Deep Lift.`)
+		return result(false, `Find the cave boss once (★ on your map) to open this lift.`)
 	end
 	local spot = liftSpots[cave.Id]
 	if not spot or player.Character:GetAttribute("IsDino") then
@@ -1283,7 +1283,7 @@ actions.Lift = function(player: Player, data)
 		endSession(player)
 	end
 	player.Character:PivotTo(CFrame.new(spot + Vector3.new(0, 4, 0)) * CFrame.Angles(0, math.atan2(cave.InDir.X, cave.InDir.Z) + math.pi, 0))
-	return result(true, `Down you go! The Deep Lift will bring you back up.`)
+	return result(true, `Down you go!`)
 end
 
 -- v116 trophy badge over your head (everyone sees it) ---------------------------------------------------------
@@ -1397,7 +1397,7 @@ function MiningService.StartBloom(caveId: string)
 	Net.Get("Announce"):FireAllClients({
 		Icon = "Star",
 		Text = `CRYSTAL BLOOM: {cave.Name}`,
-		Subtext = `Ore is bursting out of the walls for {math.floor(Mining.Bloom.Duration / 60)} minutes: +{Mining.Bloom.Bonus} ore per vein and fast regrowth!`,
+		Subtext = `Extra ore for {math.floor(Mining.Bloom.Duration / 60)} minutes!`,
 		Color = cave.Crystal,
 	})
 	Net.Get("Feed"):FireAllClients({ Text = `CRYSTAL BLOOM in {cave.Name}!`, Color = cave.Crystal })

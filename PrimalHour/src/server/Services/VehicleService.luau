@@ -59,6 +59,25 @@ local function setOwner(model: Model, player: Player?)
 	end
 end
 
+-- v166: near water, the airboat drops right next to you (same biome, so never behind a locked gate)
+local function waterNear(from: Vector3): Vector3?
+	local BoatLoot = require(Services.BoatLootService)
+	BoatLoot.Survey()
+	local OpenWater = BoatLoot.OpenWater
+	local biome = WorldShape.BiomeAt(from.X, from.Z)
+	for r = 12, 168, 12 do
+		local n = 6 + r // 12
+		for i = 1, n do
+			local a = i / n * math.pi * 2
+			local x, z = from.X + math.cos(a) * r, from.Z + math.sin(a) * r
+			if WorldShape.BiomeAt(x, z) == biome and OpenWater(x, z, 8) then
+				return Vector3.new(x, WorldShape.SeaLevel, z)
+			end
+		end
+	end
+	return nil
+end
+
 function VehicleService.Deploy(player: Player, id: string): any
 	local data = DataService.GetData(player)
 	local def = Vehicles.List[id]
@@ -66,10 +85,10 @@ function VehicleService.Deploy(player: Player, id: string): any
 		return result(false, "You don't own that vehicle.")
 	end
 	if def.Terrain == "Air" then
-		return result(false, "The wingsuit is always with you: jump off a cliff and press Jump again (Space).")
+		return result(false, "Jump off a cliff, then jump again to fly!")
 	end
 	if os.clock() - (lastDeploy[player] or 0) < Vehicles.DeployCooldown then
-		return result(false, "Garage is still prepping. Try again in a few seconds.")
+		return result(false, "Almost ready! Try again in a moment.")
 	end
 	lastDeploy[player] = os.clock()
 	VehicleService.Recall(player)
@@ -79,12 +98,23 @@ function VehicleService.Deploy(player: Player, id: string): any
 		return result(false, "Unavailable.")
 	end
 	model:SetAttribute("Owner", player.UserId)
+	local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart") :: BasePart?
 	local spawnAt = DEPLOY_POINT
-	if def.Terrain == "Water" then
-		-- airboats launch at the nearest river bank south-west of the outpost
-		spawnAt = Vector3.new(WorldShape.RiverX(700), WorldShape.RiverWater + 3, 700)
+	if def.Terrain == "Water" and root and player:GetAttribute("InMainBase") ~= true then
+		spawnAt = waterNear(root.Position) or DEPLOY_POINT
 	end
 	model:PivotTo(CFrame.new(spawnAt + Vector3.new(0, (model:GetAttribute("GroundOffset") or def.Size.Y) + 0.3, 0)))
+	if def.Terrain == "Water" then
+		-- light enough to float when nobody is in it (it used to sink to the river bed)
+		for _, d in model:GetDescendants() do
+			if d:IsA("BasePart") then
+				d.CustomPhysicalProperties = PhysicalProperties.new(if d.CanCollide then 0.25 else 0.01, 0.4, 0.1)
+			end
+		end
+	end
+	-- its owner always has it loaded, so the "YOUR BOAT" marker (UI/RideUI) works from anywhere
+	model.ModelStreamingMode = Enum.ModelStreamingMode.PersistentPerPlayer
+	model:AddPersistentPlayer(player)
 	model.Parent = folder
 	active[player] = model
 
@@ -94,7 +124,8 @@ function VehicleService.Deploy(player: Player, id: string): any
 		setOwner(model, driver)
 	end)
 	task.defer(setOwner, model, player)
-	return result(true, `{def.Name} deployed.`)
+	local close = root ~= nil and (root.Position - spawnAt).Magnitude < 40
+	return result(true, if close then "Your ride is here! Hop in!" else "Follow the arrow to your ride!")
 end
 
 function VehicleService.Buy(player: Player, id: string): any
@@ -172,7 +203,7 @@ function VehicleService.Damage(model: Model, amount: number, flipFrom: Vector3?,
 			else
 				local dir = (chassis.Position - flipFrom) * Vector3.new(1, 0, 1)
 				if dir.Magnitude > 0.1 then
-					chassis:ApplyImpulse((dir.Unit * flipForce + Vector3.new(0, flipForce * 0.6, 0)) * chassis.AssemblyMass)
+					chassis:ApplyImpulse(dir.Unit * math.min(flipForce, 12) * chassis.AssemblyMass) -- (v166: a nudge, it used to fly off)
 				end
 			end
 		end
@@ -221,7 +252,7 @@ local function addRepairPrompt(model: Model)
 	prompt.Triggered:Connect(function(player)
 		local hum = player.Character and player.Character:FindFirstChildOfClass("Humanoid")
 		if (hum and hum.SeatPart) or occupied() then
-			RewardService.Toast(player, "Everyone has to get out before you can repair it.", "Warning")
+			RewardService.Toast(player, "Everyone get out first!", "Warning")
 			return
 		end
 		local max = model:GetAttribute("MaxHealth") or 1

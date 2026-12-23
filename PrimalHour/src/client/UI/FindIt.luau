@@ -109,15 +109,15 @@ function FindIt.Where(id: string): any
 		return { Icon = "Pickaxe", Short = "Break amber", Title = if id == "Amber" then "MINE AMBER" else "FIND RESIN",
 			Hint = "Break the glowing ORANGE crystals with your pickaxe.", Label = "AMBER", Target = T.Amber }
 	elseif id == "FossilShards" then
-		return { Icon = "Fossil", Short = "Dig fossils", Title = "FIND SHARDS", Hint = "Dig up a FOSSIL and bring it to the trader at base.", Label = "FOSSIL", Target = T.Fossil }
+		return { Icon = "Fossil", Short = "Dig fossils", Title = "FIND SHARDS", Hint = "Dig up a FOSSIL and sell it at the base.", Label = "FOSSIL", Target = T.Fossil }
 	elseif id == "Credits" then
-		return { Icon = "Target", Short = "Hunt dinos", Title = "EARN COINS", Hint = "Every dino you beat pays coins. Selling amber pays too!", Label = "HUNT", Target = function()
+		return { Icon = "Target", Short = "Hunt dinos", Title = "EARN COINS", Hint = "Beat dinos or sell amber!", Label = "HUNT", Target = function()
 			return T.WildDino(nil)
 		end }
 	elseif id == "Scales" or id == "ApexTooth" then
 		local want = if id == "Scales" then TOUGH else TOP
 		return { Icon = "Target", Short = if id == "Scales" then "Hunt BIG dinos" else "Beat mutants", Title = if id == "Scales" then "HUNT BIG DINOS" else "BEAT A MUTANT",
-			Hint = if id == "Scales" then "Big meat-eaters drop hard scales. More of them come out at NIGHT." else "Only mutants and giant Apex dinos drop these. Look at NIGHT and bring friends!",
+			Hint = if id == "Scales" then "Beat big meat-eaters. Look at NIGHT!" else "Beat mutants and giant dinos at NIGHT!",
 			Label = "HUNT", Target = function()
 				return dino(function(d)
 					return want[d:GetAttribute("Danger")] == true
@@ -164,7 +164,7 @@ function FindIt.Where(id: string): any
 	elseif m and (m.Boss or id == "PrimalCore") then
 		local boss = m.Boss and NightBosses.List[m.Boss]
 		return { Icon = "Boss", Short = if boss then `Beat {boss.DisplayName}` else "Beat night bosses", Title = if boss then `BEAT {string.upper(boss.DisplayName)}` else "BEAT NIGHT BOSSES",
-			Hint = if boss then `A boss! It comes out at NIGHT in {biomeName(boss.Biome)}. Bring friends!` else "One boss comes out every NIGHT. Any of them can drop it!",
+			Hint = if boss then `A NIGHT boss in {biomeName(boss.Biome)}. Bring friends!` else "Beat any NIGHT boss!",
 			Label = if boss then string.upper(biomeName(boss.Biome)) else "BOSS", Target = function()
 				if boss and player:GetAttribute("Biome") ~= boss.Biome then
 					return T.GateInto(boss.Biome)
@@ -174,7 +174,7 @@ function FindIt.Where(id: string): any
 	end
 	-- Hide, Bones, Scrap: any dino
 	local name = if m then string.upper(m.Name) else "IT"
-	return { Icon = "Target", Short = "Hunt dinos", Title = `HUNT FOR {name}`, Hint = "Any dino can drop it. Follow the arrow and shoot!", Label = "HUNT", Target = function()
+	return { Icon = "Target", Short = "Hunt dinos", Title = `HUNT FOR {name}`, Hint = "Any dino can drop it!", Label = "HUNT", Target = function()
 		return T.WildDino(nil)
 	end }
 end

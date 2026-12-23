@@ -282,14 +282,14 @@ local Showcase = {
 		{ "ConsumableHeal", "BIG BANDAGES", "heal items heal more" },
 	} },
 	Wrangler = { Tagline = "TAMES THE WILD", Blurb = "Puts dinos to sleep and tames them.", Color = Color3.fromRGB(205, 140, 70), Perks = {
-		{ "SedationPower", "STRONG TRANQS", "dinos fall asleep faster" },
+		{ "SedationPower", "SLEEPY SONGS", "dinos fall asleep faster" },
 		{ "PetDamage", "TAME RAPTORS", "sleepy dinos become pets" },
 		{ "CaptureCredits", "CAPTURE CASH", "more Credits for captures" },
 	} },
 	PaleoEngineer = { Tagline = "BUILDS AND BLASTS", Blurb = "Turrets, electric fences and gadgets.", Color = Color3.fromRGB(65, 140, 235), Perks = {
 		{ "TurretPower", "TURRET POWER", "turrets hit harder" },
 		{ "GadgetCooldown", "QUICK GADGETS", "gadgets recharge faster" },
-		{ "AmberYield", "SALVAGE", "more Amber from deposits" },
+		{ "AmberYield", "MORE AMBER", "more Amber from deposits" },
 	} },
 	Tracker = { Tagline = "STRIKES FROM THE SHADOWS", Blurb = "Sneaks up and hits dinos hard.", Color = Color3.fromRGB(35, 165, 150), Perks = {
 		{ "Stealth", "SNEAKY", "dinos spot you later" },
@@ -299,24 +299,60 @@ local Showcase = {
 	PyroVulcanist = { Tagline = "PLAYS WITH FIRE", Blurb = "Fire weapons, and lava can't hurt you.", Color = Color3.fromRGB(250, 115, 30), Perks = {
 		{ "FireDamage", "HOTTER FIRE", "fire weapons hit harder" },
 		{ "DamageReduction", "LAVA PROOF", "walk on lava, no burns" },
-		{ "AmberYield", "FORGEHAND", "more Amber" },
+		{ "AmberYield", "MORE AMBER", "more Amber" },
 	} },
 	ApexHunter = { Tagline = "HUNTS THE BIGGEST", Blurb = "Huge damage to the biggest dinos.", Color = Color3.fromRGB(240, 185, 45), Perks = {
-		{ "ApexDamage", "BIG GAME", "huge damage to Apex dinos" },
+		{ "ApexDamage", "BIG DINO HUNTER", "huge damage to Apex dinos" },
 		{ "WeakPointDamage", "WEAK SPOTS", "weak spots take more" },
-		{ "DamageReduction", "GRIT", "take less damage" },
+		{ "DamageReduction", "TOUGH", "take less damage" },
 	} },
 	Chronoshifter = { Tagline = "BENDS TIME", Blurb = "Time powers: dash fast and slow time.", Color = Color3.fromRGB(150, 95, 235), Perks = {
-		{ "HealthRegen", "REWIND", "rewind your health" },
+		{ "HealthRegen", "FAST HEALING", "rewind your health" },
 		{ "SprintSpeed", "TIME DASH", "move faster" },
 		{ "UltCharge", "QUICK ULTIMATES", "ultimates charge faster" },
 	} },
 	Beastmaster = { Tagline = "NEVER HUNTS ALONE", Blurb = "A raptor buddy fights by your side.", Color = Color3.fromRGB(215, 80, 150), Perks = {
 		{ "PetDamage", "RAPTOR BUDDY", "a pet raptor fights too" },
-		{ "MaxHealth", "PACK BOND", "more health" },
-		{ "MeleeDamage", "FERAL", "melee hits harder" },
+		{ "MaxHealth", "MORE HEALTH", "more health" },
+		{ "MeleeDamage", "STRONG MELEE", "melee hits harder" },
 	} },
 }
+
+-- v166 what kids read (SkillsApp): one short line per skill, made from what it raises. The long
+-- Descriptions above are notes for us. Unit "s" = seconds, "HP" = health, everything else is a %.
+local SAY = {
+	WeaponDamage = "All weapons hit harder", RangedDamage = "Guns hit harder", MeleeDamage = "Melee hits harder",
+	WeakPointDamage = "Weak spots hurt more", ScopedDamage = "Long shots hit harder", FireDamage = "Fire hits harder",
+	ApexDamage = "Giant dinos take more damage", UnawareDamage = "Sneaky hits hurt more", PetDamage = "Pets hit harder",
+	SedationPower = "Dinos fall asleep faster", KillCredits = "More coins from dinos", CaptureCredits = "More coins for catching",
+	XPGain = "Your class ranks up faster", AmberYield = "More amber", MaxHealth = "More health", HealthRegen = "Heal by yourself",
+	DamageReduction = "Dinos hurt you less", SprintSpeed = "Run faster", MaxStamina = "Run for longer", StaminaRegen = "Catch your breath faster",
+	ReviveSpeed = "Pick friends up faster", BleedOutTime = "More time for friends to save you", GadgetCooldown = "Gadgets are ready sooner",
+	ScanRadius = "Your scanner sees farther", Stealth = "Dinos notice you later", ConsumableHeal = "Bandages heal more",
+	TurretPower = "Turrets hit harder", UltCharge = "Your Ultimate fills up faster",
+}
+local FLAG_SAY = { LavaImmune = "Lava can't burn you!", Tame = "Catch small dinos as pets!", HealOnKill = "Beating dinos heals you" }
+local ULT_SAY = {
+	EagleEye = "See every weak spot!", SecondWind = "Get back up by yourself!", Trailblazer = "Your team runs super fast!",
+	FieldHospital = "Drop a healing tent!", AdrenalSurge = "Heal and speed up your team!", Lazarus = "Pick up all your friends at once!",
+	Stampede = "A dino herd tramples everything!", SleepMist = "A sleepy cloud for dinos!", PackLeader = "2 raptors fight for you!",
+	Lockdown = "Trap dinos in a shock ring!", TurretDrop = "2 turrets drop from the sky!", Barrier = "A wall dinos can't pass!",
+	PredatorsEye = "See dinos through walls!", Vanish = "Dinos can't see you!", SnareField = "Drop 6 dino traps!",
+	Eruption = "Rain down lava bombs!", Inferno = "A ring of fire around you!", AshCloud = "A burning cloud blinds dinos!",
+	TrophyShot = "Your next shot is HUGE!", MarkPrey = "The biggest dino takes more damage!", Fortitude = "Almost nothing can hurt you!",
+	Rewind = "Go back 5 seconds in time!", TimeStop = "All dinos go slow-motion!", TimeHaste = "Super fast and super strong!",
+	AlphaRoar = "Your pet turns GIANT!", PackCall = "2 more raptors join you!", FeralLink = "Hit harder, and your pet heals you!",
+}
+-- "+10%", "+5 s", "+1.5 HP" for a skill at that rank
+local function amount(nd: any, rank: number): string
+	local v = nd.PerRank * rank
+	if nd.Stat == "BleedOutTime" then
+		return `+{v} s`
+	elseif nd.Stat == "HealthRegen" then
+		return `+{math.floor(v * 10 + 0.5) / 10} HP`
+	end
+	return `+{math.floor(v * 100 + 0.5)}%`
+end
 
 -- Lookup: node id -> { Class, BranchIndex, NodeIndex, Node }
 local NodeIndex = {}
@@ -329,6 +365,7 @@ for classId, class in Classes do
 	class.Blurb = show.Blurb or class.Description
 	for b, branch in class.Branches do
 		for n, nd in branch.Nodes do
+			nd.Say = if nd.Ultimate then ULT_SAY[nd.Id] or nd.Name else FLAG_SAY[nd.Flag or ""] or SAY[nd.Stat] or nd.Name
 			NodeIndex[classId .. "." .. nd.Id] = { Class = classId, Branch = b, Index = n, Node = nd }
 		end
 	end
@@ -338,6 +375,7 @@ return {
 	List = Classes,
 	Progression = Progression,
 	NodeIndex = NodeIndex,
+	Amount = amount,
 	Default = "Ranger",
 	Order = { "Ranger", "FieldMedic", "Wrangler", "PaleoEngineer", "Tracker", "PyroVulcanist", "ApexHunter", "Chronoshifter", "Beastmaster" },
 }

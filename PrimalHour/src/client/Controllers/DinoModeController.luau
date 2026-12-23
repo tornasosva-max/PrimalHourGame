@@ -685,7 +685,7 @@ function DinoModeController.Init()
 		elseif kind == "DinoHits" then
 			onHits(data)
 		elseif kind == "Knock" and data and typeof(data.Velocity) == "Vector3" then
-			impulse(data.Velocity)
+			require(script.Parent.Knock).Special(data.Velocity) -- (v166: capped, and never moves a car)
 		elseif kind == "RevealRangers" then
 			local made = {}
 			for _, p in Players:GetPlayers() do

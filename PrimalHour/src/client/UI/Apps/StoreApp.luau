@@ -202,8 +202,8 @@ local PACK_ROWS = {
 }
 
 local SERVER_ITEMS = {
-	ServerBoost = { Title = "SERVER BOOST", Text = "x1.5 Credits for EVERYONE in the server for 30 minutes!", Color = Color3.fromRGB(240, 170, 30), Icon = "Lightning" },
-	SummonBloodMoon = { Title = "SUMMON BLOOD MOON", Text = "Start a Blood Moon right now: scarier night, bigger rewards!", Color = Color3.fromRGB(215, 45, 55), Icon = "RedMoon" },
+	ServerBoost = { Title = "SERVER BOOST", Text = "x1.5 coins for EVERYONE for 30 minutes!", Color = Color3.fromRGB(240, 170, 30), Icon = "Lightning" },
+	SummonBloodMoon = { Title = "SUMMON BLOOD MOON", Text = "Start a Blood Moon now: bigger prizes!", Color = Color3.fromRGB(215, 45, 55), Icon = "RedMoon" },
 }
 
 -- Building blocks --------------------------------------------------------------------------------------
@@ -568,7 +568,7 @@ function StoreApp.Build(container: Frame)
 	end
 
 	-- SERVER-WIDE -------------------------------------------------------------------------------------------
-	y = header(y, "Server", "BOOSTS FOR ALL", Color3.fromRGB(225, 60, 60), "Everyone in the server gets it - they'll love you!")
+	y = header(y, "Server", "BOOSTS FOR ALL", Color3.fromRGB(225, 60, 60), "Everyone in the server gets it!")
 	local sw = math.floor((W - 12) / 2)
 	for i, key in { "ServerBoost", "SummonBloodMoon" } do
 		local s = SERVER_ITEMS[key]

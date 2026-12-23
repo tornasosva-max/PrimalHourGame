@@ -19,15 +19,15 @@ return {
 		SwampAirboat = {
 			Name = "Swamp Airboat", Cost = 15000, Seats = 2, Rarity = "Rare",
 			MaxSpeed = 85, Accel = 38, Turn = 2, Health = 300, Terrain = "Water",
-			Size = Vector3.new(7, 3, 13), Ride = 1.6, LandSpeedMultiplier = 0.15,
-			Description = "Fast on rivers and swamp. Crawls on dry land.",
+			Size = Vector3.new(7, 3, 13), Ride = 1.6, LandSpeedMultiplier = 0.6, Climb = 5, -- (v166: it hovers over land and river banks too, was 0.15)
+			Description = "Zooms on water. Hovers on land. Finds floating treasure!",
 		},
 		HaulerTruck = {
 			Name = "Hauler Truck", Cost = 50000, Seats = 3, Rarity = "Epic",
 			MaxSpeed = 50, Accel = 15, Turn = 1.3, Health = 1400, Terrain = "Land", Armored = true,
 			Size = Vector3.new(10, 6, 20), Ride = 3.5,
 			RamDamage = 120, CaptureBonus = 0.25, CaptureBonusRadius = 80,
-			Description = "Armored. Rams dinos. Captures made near it pay +25%.",
+			Description = "Smashes dinos! Catch one next to it: +25% coins.",
 		},
 		Wingsuit = {
 			Name = "Glider Wingsuit", Cost = 9000, Seats = 0, Rarity = "Rare", Terrain = "Air",
@@ -36,7 +36,7 @@ return {
 			MinSpeed = 32, MaxSpeed = 115,
 			DiveAccel = 70, -- speed gained per second while looking straight down
 			Drag = 0.35, -- pulls the speed back toward GlideSpeed
-			Description = "Jump off a cliff (or ride an erupting geyser), then press Space mid-air to glide. Look down to dive, up to climb.",
+			Description = "Jump off a cliff, then press Space to fly!",
 		},
 	},
 	-- Wingsuit sky course (v97). Updrafts: swirling wind columns (X/Z; the ground height is found by
@@ -85,6 +85,9 @@ return {
 		Crimson = Color3.fromRGB(212, 50, 62),
 	},
 	Stripes = { "None", "Racing", "Hazard", "Chronos" },
+	-- v166 floating treasure: only while someone has an airboat out, only an airboat can pick it up
+	-- (server BoatLootService; the marker is client UI/RideUI)
+	BoatLoot = { Count = 40, Respawn = 40, Reach = 13, Credits = 25, PerLevel = 3, GoldChance = 0.12, GoldTimes = 4, GoldAmber = 3 },
 	FlipDamageThreshold = 12, -- dinos this size or bigger can flip vehicles
 	RepairPerSecond = 80,
 	PaintCost = 250,

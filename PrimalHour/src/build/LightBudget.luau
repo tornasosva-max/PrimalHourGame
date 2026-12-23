@@ -72,6 +72,59 @@ local function isFire(l: Light): boolean
 	return p ~= nil and FIRE_NAMES[p.Name] == true
 end
 
+-- v166 surfaces: sunlight on a pure white block, or a pale glowing one, is drawn as flat white: no studs, no
+-- edges, and it hurts to look at. So no big plain block is lighter than LIGHT_CAP, and glowing (Neon) blocks
+-- get a deeper colour instead of a paler one. Same rule everywhere; running it again changes nothing.
+local LIGHT_CAP = 0.76
+local GROUND_CAP = 0.76
+local GLOW_LIGHT = 0.62
+local LAVA_LIGHT = 0.42 -- big flat sheets of it: deep orange, not a yellow lamp
+local LAVA_NAMES = { Lava = true, LavaFall = true, LavaPool = true, LavaSpill = true, Crack = true, Seam = true }
+
+local function lightness(c: Color3): number
+	return c.R * 0.3 + c.G * 0.59 + c.B * 0.11
+end
+
+local function dim(c: Color3, to: number): Color3
+	local k = to / lightness(c)
+	return Color3.new(c.R * k, c.G * k, c.B * k)
+end
+
+function LightBudget.Surfaces(roots: { Instance }?): { Pale: number, Glow: number }
+	roots = roots or { workspace:FindFirstChild("World"), workspace:FindFirstChild("Landscape") }
+	local report = { Pale = 0, Glow = 0 }
+	local n = 0
+	for _, root in roots :: { Instance } do
+		if root then
+			for _, d in root:GetDescendants() do
+				n += 1
+				if n % 4000 == 0 then
+					task.wait()
+				end
+				if d:IsA("BasePart") and not d:IsA("MeshPart") and d.Transparency < 0.95 then
+					local l = lightness(d.Color)
+					if d.Material == Enum.Material.Neon then
+						local top = if LAVA_NAMES[d.Name] then LAVA_LIGHT else GLOW_LIGHT
+						if l > top + 0.02 then
+							local h, s, v = d.Color:ToHSV()
+							local c = Color3.fromHSV(h, math.min(1, s * 1.35), v)
+							d.Color = if lightness(c) > top then dim(c, top) else c
+							report.Glow += 1
+						end
+					else
+						local cap = if d.Name == "Ground" or d.Name == "Floor" then GROUND_CAP else LIGHT_CAP
+						if l > cap + 0.01 then
+							d.Color = dim(d.Color, cap)
+							report.Pale += 1
+						end
+					end
+				end
+			end
+		end
+	end
+	return report
+end
+
 export type Report = { Lights: number, Merged: number, Clamped: number, Fires: number, Emitters: number }
 
 function LightBudget.Apply(roots: { Instance }?): Report
@@ -176,6 +229,7 @@ function LightBudget.Apply(roots: { Instance }?): Report
 			table.insert(b, e)
 		end
 	end
+	LightBudget.Surfaces(roots)
 	return report
 end
 

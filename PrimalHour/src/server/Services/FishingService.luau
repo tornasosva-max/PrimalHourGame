@@ -253,7 +253,7 @@ actions.Cast = function(player: Player, data, pos)
 	local rodId = f.Rod
 	local rod = Fishing.Rods[rodId]
 	if not rod or not f.Rods[rodId] then
-		return result(false, "You need a fishing rod! Buy one at the Fishing Hut by the river.", { NeedRod = true })
+		return result(false, "You need a rod! Get one at the Fishing Hut.", { NeedRod = true })
 	end
 	local c = player.Character
 	local root = rootOf(player)
@@ -270,14 +270,14 @@ actions.Cast = function(player: Player, data, pos)
 	end
 	-- v114: you have to be holding your rod (utility bar)
 	if c:GetAttribute("Equipped") ~= "FishingRod" then
-		return result(false, "Take out your FISHING ROD first! It's on your utility bar.", { NeedTool = "FishingRod" })
+		return result(false, "Take out your FISHING ROD first!", { NeedTool = "FishingRod" })
 	end
 	local zone, surface = zoneAt(pos.X, pos.Z)
 	if not zone then
 		return result(false, "Cast into water (or lava)!")
 	end
 	if zone == "Lava" and not rod.Heatproof then
-		return result(false, `Your {rod.Name} would burn! Lava fishing needs a HEATPROOF rod (Obsidian Rod or better).`, { NeedHeatproof = true })
+		return result(false, `Too hot! You need an Obsidian Rod.`, { NeedHeatproof = true })
 	end
 	local flat = Vector3.new(pos.X - root.Position.X, 0, pos.Z - root.Position.Z).Magnitude
 	if flat > Fishing.MaxCastDistance then
@@ -389,7 +389,7 @@ local function atHut(player: Player): boolean
 	local root = rootOf(player)
 	return root ~= nil and Fishing.NearHut(root.Position) ~= nil
 end
-local HUT_MSG = "Go to a Fishing Hut to do that (by the Shipwreck Bay camp, or the lava dock on the lava river in the Magma Fields)."
+local HUT_MSG = "Go to a Fishing Hut to do that!"
 
 actions.Buy = function(player: Player, data, rodId)
 	local rod = type(rodId) == "string" and Fishing.Rods[rodId]
@@ -414,7 +414,7 @@ actions.Buy = function(player: Player, data, rodId)
 	f.Rod = rodId
 	DataService.Replicate(player, "Fishing")
 	Net.Get("ItemFx"):FireClient(player, "Crafted", Vector3.zero, { Id = rodId })
-	return result(true, `You got the {rod.Name}! Walk to the water and press B to fish.`)
+	return result(true, `You got the {rod.Name}! Go fish!`)
 end
 
 actions.Craft = function(player: Player, data, rodId)

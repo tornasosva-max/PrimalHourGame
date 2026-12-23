@@ -81,12 +81,12 @@ local function advance(player: Player, finished: string)
 		if not data.Gadgets.Pickaxe then
 			data.Gadgets.Pickaxe = true
 			DataService.Replicate(player, "Gadgets")
-			RewardService.Toast(player, "Chronos issued you a Pickaxe. Amber deposits glow orange.", "Reward")
+			RewardService.Toast(player, "You got a Pickaxe! Look for orange crystals.", "Reward")
 		end
 	elseif nextStep == "Craft" then
 		-- enough Hide + Scrap that the first craft (a Bandage) always works
 		require(Services.LootService).AddMaterials(player, { Hide = 4, Scrap = 3 }, "Tutorial", true)
-		RewardService.Toast(player, "You salvaged some Hide and Scrap. Craft with it at the Crafting Station!", "Reward")
+		RewardService.Toast(player, "You got Hide and Scrap! Go craft with it.", "Reward")
 	elseif step + 1 == DONE then
 		RewardService.Grant(player, { Credits = 500 }, "Tutorial", { TimeOfDay = false })
 	end

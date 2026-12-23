@@ -173,7 +173,7 @@ actions.SpendPoint = function(player, data, nodeId)
 		return result(false, "Unknown skill.")
 	end
 	if entry.Points <= 0 then
-		return result(false, "No skill points. Level up your class to earn more.")
+		return result(false, "No points yet! Play to rank up.")
 	end
 	local rank = entry.Nodes[nodeId] or 0
 	if rank >= info.Node.MaxRank then

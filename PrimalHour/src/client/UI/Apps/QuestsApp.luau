@@ -169,7 +169,7 @@ local function renderJobs(): number
 	local f = card(y, 80, if gift then Color3.fromRGB(190, 110, 30) else CLAY)
 	picture(f, 54, Color3.fromRGB(255, 190, 60), "Gift")
 	Cartoon.TitleText(f, if gift then "YOUR DAILY GIFT IS READY!" else "DAILY GIFT", 24, { Position = UDim2.fromOffset(82, 12), Size = UDim2.fromOffset(470, 28), ZIndex = 3 })
-	Cartoon.Text(f, if streak.Count > 0 then `{streak.Count} day{if streak.Count == 1 then "" else "s"} in a row! Come back every day for better gifts.` else "Come back every day for better gifts!", 15, { TextColor3 = DIM, Position = UDim2.fromOffset(82, 44), Size = UDim2.fromOffset(480, 20), ZIndex = 3 })
+	Cartoon.Text(f, if streak.Count > 0 then `{streak.Count} day{if streak.Count == 1 then "" else "s"} in a row! Come back tomorrow!` else "Come back every day for better gifts!", 15, { TextColor3 = DIM, Position = UDim2.fromOffset(82, 44), Size = UDim2.fromOffset(480, 20), ZIndex = 3 })
 	button(f, if gift then "OPEN IT!" else "SEE GIFTS", if gift then PicKit.GO else PicKit.MINE, "Gift", function()
 		require(UI.DailyRewardsUI).Open()
 	end, gift)

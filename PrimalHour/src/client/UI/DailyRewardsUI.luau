@@ -198,11 +198,11 @@ local function render()
 		claimLabel.Text = `CLAIM DAY {s.Day}!`
 		claimButton.ImageColor3 = Cartoon.GREEN
 		claimButton.AutoButtonColor = false
-		footer.Text = "Come back every day! Miss a day and you start again at day 1."
+		footer.Text = "Come back every day for bigger prizes!"
 	else
 		claimLabel.Text = "SEE YOU TOMORROW!"
 		claimButton.ImageColor3 = GREY
-		footer.Text = "You got today's prize. A new one is waiting tomorrow!"
+		footer.Text = "New prize tomorrow!"
 	end
 end
 

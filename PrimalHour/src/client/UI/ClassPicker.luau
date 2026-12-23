@@ -35,11 +35,7 @@ local CLAY = Color3.fromRGB(107, 59, 38)
 local DARK = Color3.fromRGB(62, 35, 24)
 local ROW = Color3.fromRGB(84, 46, 31)
 local OFF = Color3.fromRGB(128, 114, 106)
-local TIER_COLORS = {
-	Starter = Color3.fromRGB(40, 155, 175),
-	Specialist = Color3.fromRGB(165, 80, 215),
-	Elite = Color3.fromRGB(225, 70, 50),
-}
+
 local BASE_YAW = math.rad(-20)
 local SPIN_TIME = 0.85
 
@@ -48,7 +44,7 @@ local grid: ScrollingFrame
 local creditsLabel: TextLabel
 local shardsLabel: TextLabel
 local nameLabel: TextLabel
-local tagLabel: TextLabel
+
 local underline: Frame
 local stageBurst: ImageLabel
 local vp: ViewportFrame
@@ -258,18 +254,6 @@ end
 
 -- Cards ------------------------------------------------------------------------------------------
 
-local function pill(parent: Instance, text: string, color: Color3, props: { [string]: any }): ImageLabel
-	local w = #text * 7 + 16
-	local p = Cartoon.Card(parent, color, { Size = UDim2.fromOffset(w, 20), SliceScale = 0.14, ZIndex = 4 })
-	for k, v in props do
-		(p :: any)[k] = v
-	end
-	local l = Cartoon.Text(p, text, 11, { TextXAlignment = Enum.TextXAlignment.Center, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.new(1, -6, 1, -4), TextScaled = true, ZIndex = p.ZIndex + 1 })
-	local cap = Instance.new("UITextSizeConstraint")
-	cap.MaxTextSize = 11
-	cap.Parent = l
-	return p
-end
 
 local function statusLine(parent: Instance, id: string, size: number)
 	local def = Classes.List[id]
@@ -297,7 +281,7 @@ local function statusLine(parent: Instance, id: string, size: number)
 		icon("Check", 1)
 		txt("EQUIPPED", Color3.fromRGB(125, 235, 120), 2)
 	elseif st == "Owned" then
-		txt("OWNED", Color3.fromRGB(150, 205, 255), 1)
+		txt("YOURS", Color3.fromRGB(150, 205, 255), 1)
 	elseif st == "Level" then
 		icon("Lock", 1)
 		txt(`LEVEL {lvl}`, Color3.fromRGB(255, 205, 70), 2)
@@ -352,7 +336,7 @@ local function renderGrid()
 		if st == "Level" then
 			em.ImageTransparency = 0.45
 		end
-		pill(art, string.upper(def.Tier), TIER_COLORS[def.Tier] or OFF, { AnchorPoint = Vector2.new(1, 1), Position = UDim2.new(1, -3, 1, -3) })
+
 		local name = Cartoon.Text(card, string.upper(def.Name), 13, { Position = UDim2.fromOffset(8, 83), Size = UDim2.new(1, -16, 0, 17), TextScaled = true })
 		local cap = Instance.new("UITextSizeConstraint")
 		cap.MaxTextSize = 13
@@ -387,7 +371,7 @@ local function refreshAction()
 			ShopKit.Invoke("ClassAction" :: any, "SetActive", id)
 		end
 	elseif st == "Level" then
-		text, icon = `OPENS AT LEVEL {lvl}`, "Lock"
+		text, icon = `LEVEL {lvl}`, "Lock"
 	elseif st == "Buy" then
 		text = `UNLOCK  {fmt(def.Cost)}` .. (if def.FossilCost then ` + {def.FossilCost} SHARDS` else "")
 		color, icon = Cartoon.GOLD, "Coin"
@@ -426,88 +410,38 @@ end
 
 -- Perks panel ------------------------------------------------------------------------------------
 
+-- v166: three big pictures with two or three words each, and one button. (The small print, the tier and the
+-- list of Ultimates are gone: too much to read.)
 local function renderPerks()
 	perkBody:ClearAllChildren()
 	local id = viewing
 	local def = Classes.List[id]
-	local st, lvl = statusOf(id)
-	-- emblem
-	local well = Instance.new("Frame")
-	well.BackgroundColor3 = DARK
-	well.Position = UDim2.fromOffset(14, 38)
-	well.Size = UDim2.fromOffset(78, 78)
-	well.ClipsDescendants = true
-	well.Parent = perkBody
-	UIKit.Corner(well, 12)
-	UIKit.Stroke(well, Cartoon.INK, 2.5, 0)
-	Cartoon.Burst(well, def.Color, 130, { ImageTransparency = 0.45 })
-	local em = Instance.new("ImageLabel")
-	em.BackgroundTransparency = 1
-	em.AnchorPoint = Vector2.new(0.5, 0.5)
-	em.Position = UDim2.fromScale(0.5, 0.5)
-	em.Size = UDim2.fromOffset(70, 70)
-	em.ZIndex = 2
-	em.Parent = well
-	Icons.ClassImage(em, id)
-	-- status + tier
-	local stText, stColor = "LOCKED", Color3.fromRGB(255, 95, 90)
-	if st == "Active" then
-		stText, stColor = "EQUIPPED", Color3.fromRGB(125, 235, 120)
-	elseif st == "Owned" then
-		stText, stColor = "OWNED", Color3.fromRGB(150, 205, 255)
-	elseif st == "Level" then
-		stText, stColor = `LEVEL {lvl}`, Color3.fromRGB(255, 205, 70)
-	end
-	Cartoon.TitleText(perkBody, stText, 24, { TextColor3 = stColor, Position = UDim2.fromOffset(102, 44), Size = UDim2.new(1, -112, 0, 28), TextScaled = true })
-	pill(perkBody, string.upper(def.Tier), TIER_COLORS[def.Tier] or OFF, { Position = UDim2.fromOffset(102, 80), Size = UDim2.fromOffset(#def.Tier * 9 + 22, 24) })
-	Cartoon.BodyText(perkBody, def.Blurb, 13, {
-		Position = UDim2.fromOffset(14, 124),
-		Size = UDim2.new(1, -28, 0, 38),
-		TextYAlignment = Enum.TextYAlignment.Top,
-		TextScaled = true,
-	})
-	-- three perk rows
 	for i, perk in def.Perks do
-		local row = Cartoon.Card(perkBody, ROW, { Position = UDim2.new(0, 10, 0, 166 + (i - 1) * 58), Size = UDim2.new(1, -20, 0, 52), SliceScale = 0.22 })
-		local tile = Cartoon.Card(row, def.Color, { Position = UDim2.fromOffset(6, 6), Size = UDim2.fromOffset(40, 40), SliceScale = 0.16, ZIndex = 2 })
+		local row = Cartoon.Card(perkBody, ROW, { Position = UDim2.new(0, 10, 0, 44 + (i - 1) * 128), Size = UDim2.new(1, -20, 0, 120), SliceScale = 0.26 })
+		local tile = Cartoon.Card(row, def.Color, { AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 8), Size = UDim2.fromOffset(70, 66), SliceScale = 0.22, ZIndex = 2 })
 		local ic = Instance.new("ImageLabel")
 		ic.BackgroundTransparency = 1
 		ic.AnchorPoint = Vector2.new(0.5, 0.5)
-		ic.Position = UDim2.fromScale(0.5, 0.5)
-		ic.Size = UDim2.fromOffset(34, 34)
+		ic.Position = UDim2.fromScale(0.5, 0.47)
+		ic.Size = UDim2.fromOffset(56, 56)
 		ic.ZIndex = 3
 		ic.Parent = tile
 		Icons.SkillImage(ic, perk[1])
-		local title = Cartoon.Text(row, perk[2], 15, { Position = UDim2.fromOffset(54, 6), Size = UDim2.new(1, -60, 0, 18), TextScaled = true, ZIndex = 2 })
+		local title = Cartoon.Text(row, perk[2], 18, { TextXAlignment = Enum.TextXAlignment.Center, Position = UDim2.fromOffset(8, 80), Size = UDim2.new(1, -16, 0, 26), TextScaled = true, ZIndex = 2 })
 		local cap = Instance.new("UITextSizeConstraint")
-		cap.MaxTextSize = 15
+		cap.MaxTextSize = 18
 		cap.Parent = title
-		Cartoon.BodyText(row, perk[3], 12, { Position = UDim2.fromOffset(54, 25), Size = UDim2.new(1, -60, 0, 22), TextColor3 = Color3.fromRGB(222, 206, 188), TextScaled = true, ZIndex = 2 })
 	end
-	-- the three Ultimates
-	local ults = {}
-	for _, br in def.Branches do
-		for _, nd in br.Nodes do
-			if nd.Ultimate then
-				table.insert(ults, string.upper(nd.Name))
-			end
-		end
-	end
-	local box = Cartoon.Card(perkBody, DARK, { Position = UDim2.fromOffset(10, 344), Size = UDim2.new(1, -20, 0, 66), SliceScale = 0.22 })
-	Cartoon.Icon(box, "Lightning", 22, { Position = UDim2.fromOffset(8, 6), ZIndex = 2 })
-	Cartoon.Text(box, "ULTIMATES", 13, { TextColor3 = Color3.fromRGB(255, 214, 90), Position = UDim2.fromOffset(34, 7), Size = UDim2.new(1, -40, 0, 18), ZIndex = 2 })
-	Cartoon.BodyText(box, table.concat(ults, "  ·  "), 12, { Position = UDim2.fromOffset(10, 29), Size = UDim2.new(1, -20, 0, 32), TextScaled = true, ZIndex = 2 })
-	-- to the skill tree
 	local tree = Cartoon.GlossButton({
 		Parent = perkBody,
 		Name = "Tree",
-		Text = "SKILL TREE",
+		Text = "SKILLS",
 		Color = Cartoon.BLUE,
-		Icon = "Blueprint",
+		Icon = "Skills",
 		AnchorPoint = Vector2.new(0.5, 1),
 		Position = UDim2.new(0.5, 0, 1, -12),
-		Size = UDim2.new(1, -24, 0, 44),
-		TextSize = 18,
+		Size = UDim2.new(1, -24, 0, 54),
+		TextSize = 24,
 	})
 	tree.Activated:Connect(function()
 		openTree(id)
@@ -537,7 +471,7 @@ select = function(id: string, quiet: boolean?)
 	viewing = id
 	local def = Classes.List[id]
 	nameLabel.Text = string.upper(def.Name)
-	tagLabel.Text = def.Tagline
+
 	TweenService:Create(underline, TweenInfo.new(0.25), { BackgroundColor3 = def.Color }):Play()
 	TweenService:Create(rim, TweenInfo.new(0.3), { Color = def.Color }):Play()
 	stageBurst.ImageColor3 = Cartoon.Lighten(def.Color, 0.55)
@@ -605,16 +539,13 @@ function ClassPicker.Build(container: Frame, onOpenTree: (string) -> ())
 	pad.PaddingBottom = UDim.new(0, 6)
 	pad.Parent = grid
 
-	-- name + tagline
+	-- name
 	local band = Cartoon.Card(page, DARK, { Name = "NameBand", Position = UDim2.fromOffset(268, 4), Size = UDim2.fromOffset(262, 76), SliceScale = 0.28 })
-	nameLabel = Cartoon.TitleText(band, "", 30, { TextXAlignment = Enum.TextXAlignment.Center, Position = UDim2.fromOffset(10, 6), Size = UDim2.new(1, -20, 0, 34), TextScaled = true, ZIndex = 2 })
+	nameLabel = Cartoon.TitleText(band, "", 30, { TextXAlignment = Enum.TextXAlignment.Center, Position = UDim2.fromOffset(10, 12), Size = UDim2.new(1, -20, 0, 40), TextScaled = true, ZIndex = 2 })
 	local nc = Instance.new("UITextSizeConstraint")
 	nc.MaxTextSize = 30
 	nc.Parent = nameLabel
-	tagLabel = Cartoon.Text(band, "", 12, { TextColor3 = Color3.fromRGB(205, 190, 175), TextXAlignment = Enum.TextXAlignment.Center, Position = UDim2.fromOffset(10, 41), Size = UDim2.new(1, -20, 0, 16), TextScaled = true, ZIndex = 2 })
-	local tc = Instance.new("UITextSizeConstraint")
-	tc.MaxTextSize = 13
-	tc.Parent = tagLabel
+
 	underline = Instance.new("Frame")
 	underline.AnchorPoint = Vector2.new(0.5, 0)
 	underline.Position = UDim2.new(0.5, 0, 0, 61)
@@ -719,7 +650,7 @@ function ClassPicker.Build(container: Frame, onOpenTree: (string) -> ())
 	local perks = Cartoon.Card(page, CLAY, { Name = "Perks", Position = UDim2.fromOffset(538, 4), Size = UDim2.new(1, -546, 0, 504), SliceScale = 0.32 })
 	local head = Cartoon.Card(perks, Cartoon.GOLD, { Position = UDim2.fromOffset(8, 6), Size = UDim2.new(1, -16, 0, 26), SliceScale = 0.14, ZIndex = 2 })
 	Cartoon.Icon(head, "Lightning", 22, { AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0, 6, 0.5, 0), ZIndex = 3 })
-	Cartoon.TitleText(head, "PERKS", 20, { Position = UDim2.fromOffset(32, 1), Size = UDim2.new(1, -40, 1, 0), ZIndex = 3 })
+	Cartoon.TitleText(head, "POWERS", 20, { Position = UDim2.fromOffset(32, 1), Size = UDim2.new(1, -40, 1, 0), ZIndex = 3 })
 	perkBody = Instance.new("Frame")
 	perkBody.Name = "Body"
 	perkBody.BackgroundTransparency = 1

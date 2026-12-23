@@ -739,7 +739,7 @@ local function done(data)
 	end
 	if data.PouchCap then
 		local full = data.Pouch >= data.PouchCap
-		Cartoon.Text(card, if full then `POUCH FULL ({data.Pouch}/{data.PouchCap}): go back to a Pickaxe Stand!` else `In your pouch: {data.Pouch}/{data.PouchCap}`, 12, { TextColor3 = if full then Color3.fromRGB(255, 130, 110) else Color3.fromRGB(220, 210, 200), Position = UDim2.fromOffset(92, 98), Size = UDim2.new(1, -100, 0, 14), ZIndex = 42 })
+		Cartoon.Text(card, if full then `BAG FULL! Go to a Pickaxe Stand!` else `In your pouch: {data.Pouch}/{data.PouchCap}`, 12, { TextColor3 = if full then Color3.fromRGB(255, 130, 110) else Color3.fromRGB(220, 210, 200), Position = UDim2.fromOffset(92, 98), Size = UDim2.new(1, -100, 0, 14), ZIndex = 42 })
 	end
 	sfx("LevelUp", 1.2, nil, 0.45)
 	task.delay(2.2, function()

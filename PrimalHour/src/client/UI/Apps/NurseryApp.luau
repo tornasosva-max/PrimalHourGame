@@ -203,7 +203,7 @@ local function showNest(index: number)
 	panel:Show({
 		Key = `Nest{index}{egg.Species}`, Name = string.upper(egg.Name) .. " EGG", Color = egg.Color, Egg = egg.Color, Nest = true,
 		Tag = if ready then "READY!" else nil,
-		Note = if ready then "It's moving! Tap HATCH!" else "It keeps warming up even when you're not playing.",
+		Note = if ready then "It's moving! Tap HATCH!" else "It warms up even when you're away!",
 		Bars = { { "Egg", "WARM", math.clamp(1 - left() / total, 0, 1), Color3.fromRGB(255, 165, 50) } },
 		Button = if ready then { Text = "HATCH!", Icon = "Egg", Color = PicKit.GO, Shine = true, OnTap = function()
 			hatch(index, egg)

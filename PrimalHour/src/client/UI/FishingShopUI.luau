@@ -219,7 +219,7 @@ local function drawLog()
 	ShopRow.Card(body, {
 		Order = 0, Color = Color3.fromRGB(45, 125, 85), Glow = Color3.fromRGB(110, 220, 150), Pic = "Journal", Height = 108,
 		Name = `YOU FOUND {kinds} OF {all} FISH!`,
-		Line = if nextMs then `Catch {nextMs.At - kinds} more new kind{if nextMs.At - kinds == 1 then "" else "s"} to get this:` else "You got them all! Now catch GOLDEN ones and giant ones!",
+		Line = if nextMs then `Catch {nextMs.At - kinds} more new kind{if nextMs.At - kinds == 1 then "" else "s"} to get this:` else "You got them all! Now catch GOLDEN ones!",
 		Bar = { kinds, if nextMs then nextMs.At else all, PicKit.GO },
 		Pay = if nextMs then { Credits = nextMs.Credits, Amber = nextMs.Amber } else nil,
 	})

@@ -111,11 +111,11 @@ end
 
 local function where(def): (string, string)
 	if def.BossDrop then
-		return "Boss", `A lucky drop from {def.BossDrop}. Beat it at night!`
+		return "Boss", `Beat {def.BossDrop} at night to get it!`
 	elseif def.FishDrop then
-		return "Fishing", "A super lucky catch. Better fishing rods find it more often!"
+		return "Fishing", "Go fishing! It's a super lucky catch."
 	end
-	return "Pickaxe", "A super lucky find when you mine. Or forge it at the Pickaxe Stand!"
+	return "Pickaxe", "Find it when you mine, or make it at the Pickaxe Stand!"
 end
 
 local function show(id: string)
@@ -168,7 +168,7 @@ local function show(id: string)
 	elseif needLevel > level() then
 		button = { Text = `OPENS AT LEVEL {needLevel}`, Icon = "Lock", Color = PicKit.OFF }
 	elseif state == "Locked" then
-		note = `You need its blueprint! Find the book page "{blueprintLog(id) or "?"}" out in the world.`
+		note = `Find the book page "{blueprintLog(id) or "?"}" first!`
 		button = { Text = "NEEDS BLUEPRINT", Icon = "Blueprint", Color = PicKit.OFF }
 	else
 		local cost = price(def)

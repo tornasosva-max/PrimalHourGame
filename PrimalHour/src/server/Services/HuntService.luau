@@ -190,7 +190,7 @@ local function onKilled(target: Model, killer: Player?, info)
 		end
 		Net.Get("Feed"):FireAllClients({ Text = `{string.upper(name)} HAS FALLEN`, Color = Color3.fromRGB(255, 80, 80) })
 		if bossId then
-			Net.Get("Announce"):FireAllClients({ Icon = "Sun", Text = string.upper(name) .. " IS DEAD", Subtext = "The night boss has been slain. Every hunter who helped gets paid.", Color = Color3.fromRGB(255, 200, 80) })
+			Net.Get("Announce"):FireAllClients({ Icon = "Sun", Text = string.upper(name) .. " IS DEAD", Subtext = "The night boss is beaten! Everyone who helped gets paid.", Color = Color3.fromRGB(255, 200, 80) })
 		end
 	elseif killer and (d.Owner or target:GetAttribute("Minion")) then
 		-- summoned pack dinos / boss minions: a small bounty, no DNA or journal credit (no farming)
@@ -303,9 +303,9 @@ function HuntService.CaptureEgg(player: Player, species: string, firstCatch: boo
 	local NurseryService = require(Services.NurseryService)
 	if NurseryService.GiveEgg(player, base) then
 		NurseryService.Publish(player)
-		Net.Get("Notify"):FireClient(player, { Kind = "RareDrop", Text = `{string.upper(egg.Name)} EGG! It's in your Dino Nursery (PETS): hatch it and raise your own!`, Rarity = egg.Rarity })
+		Net.Get("Notify"):FireClient(player, { Kind = "RareDrop", Text = `{string.upper(egg.Name)} EGG! Hatch it in PETS!`, Rarity = egg.Rarity })
 	else
-		RewardService.Toast(player, `It left an egg, but your nests are full! Hatch an egg in PETS to make room`, "Reward")
+		RewardService.Toast(player, `It left an egg, but your nests are full! Go to PETS.`, "Reward")
 	end
 end
 
@@ -362,7 +362,7 @@ local function onSlept(target: Model, sedatedBy: Player?)
 	target:SetAttribute("Capturable", true)
 	if sedatedBy then
 		-- (one sentence: phones show only the first one)
-		RewardService.Toast(sedatedBy, `{target:GetAttribute("DisplayName") or d.Def.DisplayName} is ASLEEP! Run over and hold E (or CAPTURE) to catch it`, "Reward")
+		RewardService.Toast(sedatedBy, `{target:GetAttribute("DisplayName") or d.Def.DisplayName} is ASLEEP! Go catch it!`, "Reward")
 	end
 end
 

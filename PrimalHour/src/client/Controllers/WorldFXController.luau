@@ -95,10 +95,10 @@ function WorldFXController.Init()
 		-- Time gate flicker (v145: 0.9..1.5 instead of 1..4, which strobed the whole yard)
 		for _, core in CollectionService:GetTagged("TimeGateCore") do
 			if core:IsA("BasePart") then
-				core.Transparency = 0.3 + math.random() * 0.5
+				core.Transparency = 0.62 + math.random() * 0.25 -- (v166: was 0.3-0.8, a white-hot wall)
 				local light = core:FindFirstChildOfClass("PointLight")
 				if light then
-					light.Brightness = 0.9 + math.random() * 0.6
+					light.Brightness = 0.45 + math.random() * 0.25
 				end
 			end
 		end
