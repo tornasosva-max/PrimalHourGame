@@ -3133,3 +3133,4 @@ can't see the dinos under a big one, better aim assist on phones.
   allowed"), so `tools/sync.luau` can't fetch. v169 went in as exact script edits through the MCP, then both sides
   were compared by hash.
 - Not play-tested: boss and cave music, zoom by real pinch / gamepad, camera on dinos other than the T-Rex.
+- PUBLISHED 2026-12-23 (place version 493 is live).
