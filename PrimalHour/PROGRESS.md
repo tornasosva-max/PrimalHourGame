@@ -3048,7 +3048,7 @@ no sync, no playtest, no place save. Test everything below as soon as Studio rec
 - Not tested: a real phone, frame rate (this PC was too busy: ~7 fps even with all UI off), dawn, Blood Moon, magma, the bay,
   the toy area, storms, tablet Map / Pets / Settings pages.
 
-## v166 - no more flinging, a useful airboat, fewer words, softer bright spots (place version 456, saved, NOT published)
+## v166 - no more flinging, a useful airboat, fewer words, softer bright spots (place version 456, published with v168)
 - **Driving:** `client/Controllers/VehicleDrive` (new) drives every car; `VehicleController` only wraps it. The old code pushed the
   car up with a spring that blew up in lag (2378 studs/s up). The new one follows the ground under four corners, limits how fast a
   car can rise, climbs ledges (`Climb` in Config/Vehicles) and won't climb crates, rocks or trees.
@@ -3071,7 +3071,7 @@ no sync, no playtest, no place save. Test everything below as soon as Studio rec
 - `StudioDeviceSimulatorService`: use SetDeviceAsync("iphone_17_pro") / StopSimulationAsync(). On that device a simulated click needs
   the button's AbsolutePosition + (62, 20).
 
-## v167 - the whole UI redesigned: new look, new loading screen, new pictures (place version 468, saved, NOT published)
+## v167 - the whole UI redesigned: new look, new loading screen, new pictures (place version 468, published with v168)
 - **Look:** navy wells inside one bright frame colour per window, thick ink outlines, big title font, a large picture poking out of
   each window's corner. Kit art is painted by `tools/paint_ui_kit.py`; everything goes through `client/UI/Cartoon`, `PicKit`,
   `ShopKit`. Never put a UICorner on Card / Btn / Bar 9-slice art.
@@ -3092,7 +3092,7 @@ no sync, no playtest, no place save. Test everything below as soon as Studio rec
   Studio and repo scripts matched by hash.
 - **Not tested:** a real phone, frame rate, two players, tablets, Spanish on screen, the class picker.
 
-## v168 - be a T-Rex for free, and dino attacks you can really see (place version 487, saved, NOT published)
+## v168 - be a T-Rex for free, and dino attacks you can really see (place version 487, PUBLISHED 2026-12-23: the live version)
 - **Free turn:** new players get a "BE A T-REX! FREE!" card right after the intro, before the tutorial (returning players without a
   dino get it too). One turn per player (`DinoFreeUsed` in the save), numbers in `DinoMode.Free`. Server: `freeTurn` in
   DinoModeService (action "FreeTurn", attributes `DinoFree` / `DinoFreeUntil`), prey keeps coming. Client: `UI/FreeDinoUI` (new):
