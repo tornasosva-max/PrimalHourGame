@@ -137,7 +137,7 @@ actions.BuyGadget = function(player, data, id)
 	local costs = { Credits = def.Cost }
 	local ok, missing = pay(player, data, costs, "Gadget:" .. id)
 	if not ok then
-		return result(false, "Not enough Credits.", missing)
+		return result(false, "Not enough Coins.", missing)
 	end
 	data.Gadgets[id] = true
 	DataService.Replicate(player, "Gadgets")
@@ -158,7 +158,7 @@ actions.BuyConsumable = function(player, data, id, quantity)
 	local costs = { Credits = def.Cost * quantity }
 	local ok, missing = pay(player, data, costs, "Consumable:" .. id)
 	if not ok then
-		return result(false, "Not enough Credits.", missing)
+		return result(false, "Not enough Coins.", missing)
 	end
 	ItemService.GiveConsumable(player, id, quantity)
 	ShopService.Purchased:Fire(player, "Consumable", id, costs)
@@ -200,7 +200,7 @@ actions.BuyBackpack = function(player, data, id)
 	local costs = { Credits = def.Cost }
 	local ok, missing = pay(player, data, costs, "Backpack:" .. id)
 	if not ok then
-		return result(false, "Not enough Credits.", missing)
+		return result(false, "Not enough Coins.", missing)
 	end
 	data.Backpacks[id] = true
 	data.Backpack = id -- wear it right away

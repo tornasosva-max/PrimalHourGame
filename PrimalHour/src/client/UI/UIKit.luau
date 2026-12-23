@@ -9,7 +9,7 @@ local Theme = require(ReplicatedStorage.Shared.Config.Game).Theme
 local UIKit = {}
 UIKit.Theme = Theme
 
-local INK = Color3.fromRGB(34, 22, 16)
+local INK = Color3.fromRGB(18, 16, 43)
 UIKit.INK = INK
 
 function UIKit.Corner(parent: Instance, radius: number?)
@@ -19,20 +19,9 @@ function UIKit.Corner(parent: Instance, radius: number?)
 	return corner
 end
 
--- v165: a hand-cut corner set: every corner a little different, so boxes don't look machine-made.
--- (`flip` mirrors it, so neighbours don't match). For boxes only: circles keep UIKit.Corner.
-function UIKit.HandCorner(parent: Instance, radius: number, flip: boolean?)
-	local corner = UIKit.Corner(parent, radius)
-	local a, b, c, d = 0.72, 1.3, 0.85, 1.42
-	if flip then
-		a, b, c, d = b, a, d, c
-	end
-	local function r(k: number): UDim
-		return UDim.new(0, math.floor(radius * k + 0.5))
-	end
-	corner.TopLeftRadius, corner.TopRightRadius = r(a), r(b)
-	corner.BottomRightRadius, corner.BottomLeftRadius = r(c), r(d)
-	return corner
+-- (v165 had uneven "hand-cut" corners here; v167 is clean and round again)
+function UIKit.HandCorner(parent: Instance, radius: number, _flip: boolean?)
+	return UIKit.Corner(parent, radius)
 end
 
 -- One outline per object: a second call re-colours the outline that is already there (v141: panels
@@ -60,13 +49,12 @@ function UIKit.Panel(props: { [string]: any }): Frame
 	for key, value in props do
 		(frame :: any)[key] = value
 	end
-	UIKit.HandCorner(frame, 12)
+	UIKit.Corner(frame, 14)
 	local sheen = Instance.new("UIGradient")
 	sheen.Rotation = 90
 	sheen.Color = ColorSequence.new({
 		ColorSequenceKeypoint.new(0, Color3.fromRGB(255, 255, 255)),
-		ColorSequenceKeypoint.new(0.5, Color3.fromRGB(246, 240, 236)),
-		ColorSequenceKeypoint.new(1, Color3.fromRGB(222, 206, 204)),
+		ColorSequenceKeypoint.new(1, Color3.fromRGB(196, 200, 236)),
 	})
 	sheen.Parent = frame
 	local ink = Instance.new("UIStroke")

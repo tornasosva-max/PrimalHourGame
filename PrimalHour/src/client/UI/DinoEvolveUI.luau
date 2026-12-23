@@ -28,8 +28,8 @@ local DinoEvolveUI = {}
 
 local STAT_ICON = { Speed = "SprintSpeed", Damage = "MeleeDamage", Durability = "DamageReduction" }
 local MAGENTA = Color3.fromRGB(200, 70, 190)
-local HEX_EMPTY = Color3.fromRGB(119, 72, 53)
-local GREY = Color3.fromRGB(134, 102, 86)
+local HEX_EMPTY = Color3.fromRGB(47, 60, 156)
+local GREY = Color3.fromRGB(69, 88, 194)
 local W, H = 600, 574
 
 local gui: ScreenGui
@@ -100,7 +100,7 @@ local function render()
 	refs.xpText.Text = if maxed then "MAX LEVEL!" else `{math.floor(xp)} / {need} XP`
 	refs.setXp(if maxed then 1 else xp / need)
 	local hasPoints = e.Points > 0
-	refs.pointsChip.ImageColor3 = if hasPoints then Cartoon.GOLD else Color3.fromRGB(87, 48, 31)
+	refs.pointsChip.ImageColor3 = if hasPoints then Cartoon.GOLD else Color3.fromRGB(31, 39, 111)
 	refs.points.Text = if hasPoints then `{e.Points} POINT{if e.Points == 1 then "" else "S"} TO SPEND! TAP A +` else "Earn XP as this dino to level up"
 	refs.pointsIcon.Visible = hasPoints
 	for _, st in DinoMode.Stats do
@@ -112,7 +112,7 @@ local function render()
 		r.plus.ImageColor3 = if canBuy then Cartoon.GREEN else GREY
 		r.hex.ImageColor3 = if v > 0 then st.Color:Lerp(Color3.new(0, 0, 0), 0.25) else HEX_EMPTY
 		r.ring.ImageColor3 = if canBuy then Cartoon.GOLD else st.Color
-		r.link.BackgroundColor3 = if v > 0 then st.Color else Color3.fromRGB(136, 96, 79)
+		r.link.BackgroundColor3 = if v > 0 then st.Color else Color3.fromRGB(66, 85, 189)
 		r.setFill(v / L.StatMax)
 	end
 end
@@ -229,7 +229,7 @@ local function build()
 	local spots = { Vector2.new(cx - 182, 88), Vector2.new(cx + 182, 88), Vector2.new(cx, 244) }
 	for i, st in DinoMode.Stats do
 		local p = spots[i]
-		local link = line(tree, center, p, Color3.fromRGB(136, 96, 79))
+		local link = line(tree, center, p, Color3.fromRGB(66, 85, 189))
 		local h, ring = hex(tree, UDim2.fromOffset(p.X, p.Y), 88, HEX_EMPTY, st.Color)
 		local icon = Instance.new("ImageLabel")
 		icon.BackgroundTransparency = 1

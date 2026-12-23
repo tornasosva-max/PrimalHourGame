@@ -24,11 +24,11 @@ local SkillsApp = {}
 local P = Classes.Progression
 
 local WHITE = Color3.new(1, 1, 1)
-local CLAY = Color3.fromRGB(107, 59, 38)
-local DARK = Color3.fromRGB(62, 35, 24)
-local OFF = Color3.fromRGB(128, 114, 106)
-local LOCKED = Color3.fromRGB(74, 44, 33)
-local EMPTY = Color3.fromRGB(58, 34, 25)
+local CLAY = Color3.fromRGB(39, 49, 135)
+local DARK = Color3.fromRGB(25, 30, 86)
+local OFF = Color3.fromRGB(79, 100, 203)
+local LOCKED = Color3.fromRGB(28, 35, 101)
+local EMPTY = Color3.fromRGB(24, 29, 84)
 local BRANCH_COLORS = { Color3.fromRGB(255, 150, 40), Color3.fromRGB(70, 165, 255), Color3.fromRGB(235, 80, 100) }
 local BW, BH = 516, 452 -- the board is drawn at this size and scaled to fit
 local NODE_Y = { 78, 178, 278, 388 }
@@ -277,7 +277,7 @@ function SkillsApp.RenderTree()
 				bar.AnchorPoint = Vector2.new(0.5, 0)
 				bar.Position = UDim2.new(0.5, 0, 0, NODE_Y[n - 1])
 				bar.Size = UDim2.fromOffset(12, y - NODE_Y[n - 1])
-				bar.BackgroundColor3 = if open then color else Color3.fromRGB(97, 62, 46)
+				bar.BackgroundColor3 = if open then color else Color3.fromRGB(38, 49, 133)
 				bar.BorderSizePixel = 0
 				bar.ZIndex = 2
 				bar.Parent = col

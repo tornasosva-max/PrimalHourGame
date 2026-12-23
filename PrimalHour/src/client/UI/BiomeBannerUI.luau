@@ -15,6 +15,7 @@ local Icons = require(Shared.Config.Icons)
 local State = require(script.Parent.Parent.Controllers.State)
 local UIKit = require(script.Parent.UIKit)
 local Cartoon = require(script.Parent.Cartoon)
+local Lanes = require(script.Parent.Lanes)
 local Theme = UIKit.Theme
 
 local BiomeBannerUI = {}
@@ -45,8 +46,12 @@ local function show(id: string)
 	card.Name = "BiomeBanner"
 	card.BackgroundTransparency = 1
 	card.AnchorPoint = Vector2.new(0.5, 0)
-	card.Position = UDim2.new(0.5, 0, 0, 96)
 	card.Size = UDim2.fromOffset(560, 120)
+	-- v167: just under the dial / compass / boss bar, never on top of them (the ribbon sticks out 18 px)
+	local function lane(): number
+		return Lanes.Top(gui, 280 * fit) + 10 + math.floor(18 * fit)
+	end
+	card.Position = UDim2.new(0.5, 0, 0, lane())
 	if mobile then
 		fit = math.clamp(workspace.CurrentCamera.ViewportSize.Y / 900, 0.36, 0.55)
 		card.AnchorPoint = Vector2.new(0.5, 1)
@@ -130,7 +135,15 @@ local function show(id: string)
 	TweenService:Create(scale, TweenInfo.new(0.45, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = fit }):Play()
 	medal.Rotation = -25
 	TweenService:Create(medal, TweenInfo.new(0.9, Enum.EasingStyle.Elastic, Enum.EasingDirection.Out), { Rotation = 0 }):Play()
-	task.delay(if mobile then HOLD - 1 else HOLD, function()
+	task.spawn(function()
+		local since = os.clock()
+		local hold = if mobile then HOLD - 1 else HOLD
+		while current == card and os.clock() - since < hold and not Lanes.Blocked("BiomeBanner") do
+			task.wait(0.15)
+			if not mobile and math.abs(lane() - card.Position.Y.Offset) > 2 and os.clock() - since > 0.5 then
+				card.Position = UDim2.new(0.5, 0, 0, lane()) -- (the boss bar turned up)
+			end
+		end
 		if current ~= card then
 			return
 		end
@@ -176,7 +189,8 @@ function BiomeBannerUI.Init()
 		pendingAt = os.clock() - SETTLE
 		while true do
 			task.wait(0.25)
-			if pending and pending ~= shownBiome and os.clock() - pendingAt >= SETTLE then
+			-- (v167: waits its turn while a menu, a level-up card or the day/night banner is up)
+			if pending and pending ~= shownBiome and os.clock() - pendingAt >= SETTLE and not Lanes.Blocked("BiomeBanner") then
 				local now = os.clock()
 				shownBiome = pending
 				if not lastShown[pending] or now - lastShown[pending] > REPEAT then

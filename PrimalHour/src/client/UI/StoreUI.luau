@@ -68,7 +68,7 @@ function StoreUI.ShowTopUp(missing: { [string]: number }, retry: () -> ())
 		Width = 440,
 		Height = 300,
 		Color = Color3.fromRGB(235, 170, 30),
-		Title = "NEED MORE CREDITS?",
+		Title = "NEED MORE COINS?",
 		Icon = "CoinStack",
 		OnClose = close,
 		Decor = false,
@@ -78,7 +78,7 @@ function StoreUI.ShowTopUp(missing: { [string]: number }, retry: () -> ())
 	Cartoon.Burst(body, Color3.fromRGB(255, 215, 90), 220, { Position = UDim2.fromOffset(80, 92), ImageTransparency = 0.6, ZIndex = 3 })
 	Cartoon.Icon(body, if def.Grant.Credits >= 25000 then "Chest" else "CoinStack", 96, { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromOffset(80, 92), ZIndex = 4 })
 	Cartoon.Text(body, `You need {comma(need)} more`, 18, { Position = UDim2.fromOffset(150, 18), Size = UDim2.new(1, -164, 0, 22), TextScaled = true, ZIndex = 4 })
-	Cartoon.Text(body, `+{comma(def.Grant.Credits)} CREDITS`, 26, { Position = UDim2.fromOffset(150, 50), Size = UDim2.new(1, -164, 0, 30), TextColor3 = Color3.fromRGB(255, 215, 90), TextScaled = true, ZIndex = 4 })
+	Cartoon.Text(body, `+{comma(def.Grant.Credits)} COINS`, 26, { Position = UDim2.fromOffset(150, 50), Size = UDim2.new(1, -164, 0, 30), TextColor3 = Color3.fromRGB(255, 215, 90), TextScaled = true, ZIndex = 4 })
 	Cartoon.BodyText(body, if def.Badge then `Includes {def.Badge} bonus! Your purchase finishes by itself.` else "Your purchase finishes by itself when they arrive.", 14, {
 		Position = UDim2.fromOffset(150, 86),
 		Size = UDim2.new(1, -164, 0, 40),

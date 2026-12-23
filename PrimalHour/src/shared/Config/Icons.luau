@@ -1,184 +1,115 @@
--- Icon sprite sheets (drawn by tools/paint_icons.py). Use Icons.ClassImage / Icons.SkillImage to
--- point an ImageLabel at the right cell.
+-- Every picture in the game (v167: tools/blender/icon_studio.py renders each one as a glossy 3D toy,
+-- tools/pack_icons.py puts them on sheets of 6 x 6 cells of 170 px). Use Icons.UIImage / ItemImage /
+-- ClassImage / SkillImage to point an ImageLabel at the right cell.
 
 local Icons = {
-	ClassSheet = "rbxassetid://99700756510035", -- 3x3 grid, 256px cells
-	SkillSheet = "rbxassetid://80133957934675", -- 8x4 grid, 128px cells
+	Sheets = {
+		"rbxassetid://124683101964420",
+		"rbxassetid://117747506520643",
+		"rbxassetid://117704545567627",
+		"rbxassetid://92048183162569",
+		"rbxassetid://108972923930627",
+		"rbxassetid://79590293188228",
+		"rbxassetid://132848889212997",
+	},
 	HexFill = "rbxassetid://109423391652186",
 	HexRing = "rbxassetid://115475081287262",
-	-- v94 cartoon UI icons (tools/paint_ui_icons.py): 8x4 grid of 128px full-colour icons
-	UISheet = "rbxassetid://124717913769805",
 	Stripes = "rbxassetid://134644436923585", -- tileable diagonal white stripes
-	-- v95 prehistoric kit (tools/paint_ui_prehistoric.py)
 	Pre = {
-		BtnStone = "rbxassetid://137598836009128", -- 256x96 grey stone slab, 9-slice (40,30,216,66), tinted
-		Frame = "rbxassetid://98014377693369", -- 512x512 stone tablet body, 9-slice (80,80,432,432)
-		FossilTile = "rbxassetid://122867722729582", -- 256 tileable dark clay with fossil imprints
-		BoneCorner = "rbxassetid://116505708581762", -- 192 top-left bone bracket
-		Vine = "rbxassetid://136433437130555", -- 512x128 hanging vine
-		Plank = "rbxassetid://138935925817832", -- 512x80 wood plank, 9-slice (48,16,464,64)
-		Medallion = "rbxassetid://85254402341686", -- 128 round stone disc (icon backdrop), tinted
+		Medallion = "rbxassetid://138152581592604", -- 256 round button (icon backdrop), tinted
 		Claws = "rbxassetid://78974889968118", -- 128 three claw slashes
-		FernBig = "rbxassetid://85974171901255", -- 256 fern cluster with a bone
-		-- v141 cartoon panel kit (tools/paint_ui_v141.py): white/grey art, tint with ImageColor3
-		Card = "rbxassetid://90460714819980", -- 256 glossy plastic card, 9-slice (48,48,208,208)
-		Pill = "rbxassetid://136853442937787", -- 128x64 stadium bar, 9-slice (32,31,96,33)
-		Ribbon = "rbxassetid://116163063495037", -- 512x128 banner with tails, 9-slice (120,20,392,108)
-		Sticker = "rbxassetid://135926348300221", -- 256 starburst badge
-		Burst = "rbxassetid://103488649156290", -- 512 sunburst rays, fading out
-		Glow = "rbxassetid://121879433493269", -- 256 soft round glow
-		-- v165: BtnStone, Medallion, Card, Pill, Ribbon and Sticker were repainted by tools/paint_ui_handmade.py
-		-- (hand-cut corners, brush ink, dry-brush paint); same sizes and slices as before
-		Shine = "rbxassetid://129015235877599", -- 64 two white brush strokes for a card's top-left corner
-		-- v155 toy-brick studs (tools/paint_ui_studs.py), white/grey, tinted
-		StudSide = "rbxassetid://137954433092567", -- 128x64 stud seen from the front (top edges of bricks)
-		StudTop = "rbxassetid://115375571826982", -- 128 stud seen from above (surface tile)
+		-- v167 comic-arcade kit (tools/paint_ui_kit.py): white/grey art, tint with ImageColor3
+		Card = "rbxassetid://82841911687861", -- 256 card, 9-slice (60,60,196,184)
+		Btn = "rbxassetid://134882952207263", -- 256 button with a fat 3D lip, 9-slice (60,60,196,164)
+		Window = "rbxassetid://127326334882229", -- 256 window frame, 9-slice (76,76,180,170)
+		Soft = "rbxassetid://73149382968100", -- 256 plain rounded box, 9-slice (50,50,206,206)
+		Pill = "rbxassetid://76186996018458", -- 128x64 stadium bar, 9-slice (32,31,96,33)
+		Ribbon = "rbxassetid://97509078448154", -- 512x128 slanted banner, 9-slice (120,20,392,108)
+		Sticker = "rbxassetid://111346473592436", -- 256 star badge
+		Burst = "rbxassetid://83812457432140", -- 512 sun rays, fading out
+		Glow = "rbxassetid://112884307594948", -- 256 soft round glow
+		Dots = "rbxassetid://110110894190509", -- 512x128 comic dots, shrinking downwards
+		StripesWide = "rbxassetid://77527465808127", -- 128 wide diagonal stripes (tile)
+		Pattern = "rbxassetid://91660979298781", -- 256 footprints and eggs (tile)
+		Shine = "rbxassetid://129015235877599",
 	},
-	-- v141 second cartoon icon sheet (tools/paint_ui_v141.py), 8x4 grid of 128px icons
-	UISheet2 = "rbxassetid://71237841529008",
 }
 
-local UI_ORDER = { "Map", "Journal", "Armory", "Gear", "Garage", "Skills", "GeneLab", "Quests",
-	"Store", "Settings", "Inventory", "Crafting", "Weapons", "Gadgets", "Consumables", "Backpacks",
-	"Melee", "Guns", "Boss", "All", "Bone", "Leaf", "Ammonite", "Footprint",
-	"Fern", "Coin", "Amber", "Heart", "Scrap", "Armor", "Egg", "Lock" }
-local uiIndex = {}
-for i, id in UI_ORDER do
-	uiIndex[id] = i - 1
+local CELL, COLS = 170, 6
+-- what is on each sheet, in order (tools/pack_icons.py prints this)
+local ORDER = {
+	"Map Journal Armory Gear Garage Skills GeneLab Quests Store Settings Crafting Weapons Gadgets Consumables Backpacks Melee Guns Boss All Bone Leaf Ammonite Footprint Fern Coin Amber Heart Scrap Armor Egg Lock Crown Gem Gift CoinStack Chest",
+	"Lightning Ticket Sparkle TwoX Magnet Blueprint Paw Loadouts ThumbsUp Check Close Clock Calendar Fire Skull Revive Bell Keyboard Info Warning Hourglass Speaker DinoHead Target Rocket Trophy Fossil Shard Hide Scales AncientResin ApexTooth KingFang ColossusPlate EmberScale ShadowPelt",
+	"LureCrystal IronShell MagmaHorn WraithVeil PrimalCore XP DNA Sun Moon Dusk BloodMoon Dawn Backpack Ammo Unknown PebbleMinnow MudSkipper SpottedGar Armorfish Coelacanth GlowgillEel Dunkleosteus TitanSturgeon SoggyBoot EmberMinnow CinderEel MagmaPuffer ObsidianPike PhoenixKoi MeltedHelmet SunkenChest FishBone ShimmerScale RiverPearl LeviathanScale MoltenScale",
+	"MagmaPearl ReedRod BoneRod ObsidianRod AmberRod LeviathanRod ReefRepeater RiptideRifle LeviathanRailgun Fishing LavaFishing IronOre JadeShard Sapphire Amethyst Sunstone VoidCrystal Mining Pickaxe StonePick IronPick SapphirePick AmethystPick SunstonePick VoidPick FencePost Flashbang GeodeCarbine PrismScatter SunstoneSaber VoidheartRailgun MedSyringe Adrenaline AutoTurret OreCart IroncladVest",
+	"JadeguardPlate GeodeCuirass SunforgedMail VoidcrystalAegis Nursery RiftPick EternityPick WeaponDamage ScopedDamage ApexDamage UnawareDamage SedationPower CaptureCredits HealthRegen DamageReduction SprintSpeed StaminaRegen ScanRadius Stealth ConsumableHeal UltCharge Ultimate Ranger Wrangler PaleoEngineer Tracker PyroVulcanist ApexHunter Beastmaster RiftRod EternityRod WindupKey SpringCoil MammothTusk FrostFeather HideVest",
+	"BonePlate ScaleMail ApexHarness TidescaleVest MagmafinPlate LeviathanScalemail ShadowWeave ColossusBulwark AbyssCarapace WraithShroud KingsMantle IronAegis ClockworkPlate BouncePadding WoollyCoat FrostfeatherMail WarlordPlate CinderMail PrimalWarplate ChronoVest ChronoPlate InfinityArmour Bandage MeatBait FernBundle SmokeBomb TarGrenade TripwireSnare FossilBrush NightVision MotionScanner ScentMask DinoCall GrappleHook FieldSatchel RangerPack",
+	"ExpeditionPack HaulerFrame ChronosVault Nest EggCompsognathus EggGallimimus EggVelociraptor EggPachycephalosaurus EggTriceratops EggUtahraptor EggTyrannusRex NestCompsognathus NestGallimimus NestVelociraptor NestPachycephalosaurus NestTriceratops NestUtahraptor NestTyrannusRex",
+}
+-- other names for the same picture
+local SAME = {
+	Credits = "Coin", FieldMedic = "Consumables", RedMoon = "BloodMoon", Inventory = "Chest", Crate = "Gift", Rebirth = "Hourglass",
+	MaxHealth = "Heart", GadgetCooldown = "Clock", FireDamage = "Fire", ReviveSpeed = "Revive", Chronoshifter = "Hourglass",
+	BleedOutTime = "Hourglass", WeakPointDamage = "Target", PetDamage = "Paw", KillCredits = "CoinStack", XPGain = "XP",
+	AmberYield = "Amber", MaxStamina = "Lightning", MeleeDamage = "Melee", RangedDamage = "Ammo", TurretPower = "AutoTurret",
+	FossilShards = "Shard", Shards = "Shard", Fossils = "Fossil", Day = "Sun", Night = "Moon", FishingRod = "ReedRod",
+}
+local where: { [string]: { number } } = {} -- name -> { sheet, x, y }
+for sheet, names in ORDER do
+	local i = 0
+	for name in string.gmatch(names, "%S+") do
+		where[name] = { sheet, (i % COLS) * CELL, math.floor(i / COLS) * CELL }
+		i += 1
+	end
 end
--- names that borrow another icon (v99)
-local UI_ALIAS = { Nursery = "Egg", Crate = "Coin", Rebirth = "Ammonite" } -- v139: the spiral of time
-for alias, id in UI_ALIAS do
-	uiIndex[alias] = uiIndex[id]
+for alias, name in SAME do
+	where[alias] = where[name]
 end
 
--- v141 sheet 2: store, rewards and status icons
-local UI2_ORDER = { "Crown", "Gem", "Gift", "CoinStack", "Chest", "Lightning", "RedMoon", "Ticket",
-	"Sparkle", "TwoX", "Magnet", "Blueprint", "Paw", "Loadouts", "ThumbsUp", "Check",
-	"Close", "Clock", "Calendar", "Fire", "Skull", "Revive", "Bell", "Keyboard",
-	"Info", "Warning", "Hourglass", "Speaker", "DinoHead", "Target", "Rocket", "Trophy" }
-local ui2Index = {}
-for i, id in UI2_ORDER do
-	ui2Index[id] = i - 1
+local function set(list: string): { [string]: boolean }
+	local out = {}
+	for name in string.gmatch(list, "%S+") do
+		out[name] = true
+	end
+	return out
+end
+-- menu pictures (Icons.UIImage) and pictures of things you can own (Icons.ItemImage). Screens ask
+-- HasUI / HasItem to decide between a picture and a 3D model, so the two lists stay apart.
+local UI = set(ORDER[1] .. " Inventory Nursery Crate Rebirth Lightning RedMoon Ticket Sparkle TwoX Magnet Blueprint Paw Loadouts ThumbsUp Check Close Clock Calendar Fire Skull Revive Bell Keyboard Info Warning Hourglass Speaker DinoHead Target Rocket Trophy")
+local ITEM = set("Credits Amber Fossil Shard Bone Scrap Egg Heart Trophy FossilShards Shards Fossils Day Night FishingRod "
+	.. "Hide Scales AncientResin ApexTooth KingFang ColossusPlate EmberScale ShadowPelt "
+	.. ORDER[3] .. " " .. ORDER[4]
+	.. " JadeguardPlate GeodeCuirass SunforgedMail VoidcrystalAegis RiftPick EternityPick RiftRod EternityRod WindupKey SpringCoil MammothTusk FrostFeather HideVest " .. ORDER[6] .. " " .. ORDER[7])
+
+local function point(label: ImageLabel, name: string, fallback: string)
+	local w = where[name] or where[fallback]
+	label.Image = Icons.Sheets[w[1]]
+	label.ImageRectSize = Vector2.new(CELL, CELL)
+	label.ImageRectOffset = Vector2.new(w[2], w[3])
 end
 
--- Points an ImageLabel at one cartoon UI icon (by name, e.g. "Armory", "Bone", "Crown").
+-- Points an ImageLabel at one menu picture (by name, e.g. "Armory", "Bone", "Crown").
 function Icons.UIImage(label: ImageLabel, name: string)
-	local i2 = if uiIndex[name] == nil then ui2Index[name] else nil
-	if i2 then
-		label.Image = Icons.UISheet2
-		label.ImageRectSize = Vector2.new(128, 128)
-		label.ImageRectOffset = Vector2.new((i2 % 8) * 128, math.floor(i2 / 8) * 128)
-		return
-	end
-	local i = uiIndex[name] or uiIndex.All
-	label.Image = Icons.UISheet
-	label.ImageRectSize = Vector2.new(128, 128)
-	label.ImageRectOffset = Vector2.new((i % 8) * 128, math.floor(i / 8) * 128)
+	point(label, name, "All")
 end
-
 function Icons.HasUI(name: string): boolean
-	return uiIndex[name] ~= nil or ui2Index[name] ~= nil
+	return UI[name] == true
 end
 
--- Item pictures (v104, tools/paint_item_icons.py): one unique cartoon icon for everything you can
--- pick up (currencies, cargo, crafting materials, boss trophies) + the day/night phase icons.
-Icons.ItemSheet = "rbxassetid://112849884402555" -- 8x4 grid, 128px cells
-local ITEM_ORDER = { "Credits", "Amber", "Fossil", "Shard", "Hide", "Bone", "Scales", "AncientResin",
-	"ApexTooth", "Scrap", "KingFang", "ColossusPlate", "EmberScale", "ShadowPelt", "LureCrystal", "IronShell",
-	"MagmaHorn", "WraithVeil", "PrimalCore", "XP", "Egg", "DNA", "Sun", "Moon",
-	"Dusk", "BloodMoon", "Dawn", "Backpack", "Heart", "Ammo", "Trophy", "Unknown" }
-local itemIndex = {}
-for i, id in ITEM_ORDER do
-	itemIndex[id] = i - 1
-end
--- other names for the same thing (currency keys, cargo keys, phases)
-local ITEM_ALIAS = { FossilShards = "Shard", Shards = "Shard", Fossils = "Fossil", Day = "Sun", Night = "Moon",
-	-- v131 night-boss materials without their own picture yet (the chip is tinted by the material colour)
-	WindupKey = "Scrap", SpringCoil = "Scrap", MammothTusk = "ApexTooth", FrostFeather = "WraithVeil" }
-for alias, id in ITEM_ALIAS do
-	itemIndex[alias] = itemIndex[id]
-end
-
--- Fishing pictures (v107, tools/paint_fish_icons.py): every fish, fishing material, rod, fishing gun.
-Icons.FishSheet = "rbxassetid://99123570747680" -- 8x4 grid, 128px cells
-local FISH_ORDER = { "PebbleMinnow", "MudSkipper", "SpottedGar", "Armorfish", "Coelacanth", "GlowgillEel", "Dunkleosteus", "TitanSturgeon",
-	"SoggyBoot", "EmberMinnow", "CinderEel", "MagmaPuffer", "ObsidianPike", "PhoenixKoi", "MeltedHelmet", "SunkenChest",
-	"FishBone", "ShimmerScale", "RiverPearl", "LeviathanScale", "MoltenScale", "MagmaPearl", "ReedRod", "BoneRod",
-	"ObsidianRod", "AmberRod", "LeviathanRod", "ReefRepeater", "RiptideRifle", "LeviathanRailgun", "Fishing", "LavaFishing" }
-local fishIndex = {}
-for i, id in FISH_ORDER do
-	fishIndex[id] = i - 1
-end
-fishIndex.FishingRod = fishIndex.ReedRod -- v114 the Fishing Rod tool (utility bar)
-
--- Mining pictures (v113, tools/paint_mine_icons.py): ore materials, pickaxes, crystal weapons, ore kits, armour.
-Icons.MineSheet = "rbxassetid://95007103378846" -- 8x4 grid, 128px cells
-local MINE_ORDER = { "IronOre", "JadeShard", "Sapphire", "Amethyst", "Sunstone", "VoidCrystal", "Mining", "Pickaxe",
-	"StonePick", "IronPick", "SapphirePick", "AmethystPick", "SunstonePick", "VoidPick", "FencePost", "Flashbang",
-	"GeodeCarbine", "PrismScatter", "SunstoneSaber", "VoidheartRailgun", "MedSyringe", "Adrenaline", "AutoTurret", "OreCart",
-	"IroncladVest", "JadeguardPlate", "GeodeCuirass", "SunforgedMail", "VoidcrystalAegis" }
-local mineIndex = {}
-for i, id in MINE_ORDER do
-	mineIndex[id] = i - 1
-end
--- v139 rebirth picks and rods borrow the closest painted picture (the 3D previews show the real look)
-mineIndex.RiftPick = mineIndex.AmethystPick
-mineIndex.EternityPick = mineIndex.SunstonePick
-fishIndex.RiftRod = fishIndex.ObsidianRod
-fishIndex.EternityRod = fishIndex.LeviathanRod
-
+-- ... at the picture of a thing: money, cargo, materials, fish, rods, ores, picks, armour, day phases
 function Icons.ItemImage(label: ImageLabel, id: string)
-	local mi = mineIndex[id]
-	if mi then
-		label.Image = Icons.MineSheet
-		label.ImageRectSize = Vector2.new(128, 128)
-		label.ImageRectOffset = Vector2.new((mi % 8) * 128, math.floor(mi / 8) * 128)
-		return
-	end
-	local f = fishIndex[id]
-	if f then
-		label.Image = Icons.FishSheet
-		label.ImageRectSize = Vector2.new(128, 128)
-		label.ImageRectOffset = Vector2.new((f % 8) * 128, math.floor(f / 8) * 128)
-		return
-	end
-	local i = itemIndex[id] or itemIndex.Unknown
-	label.Image = Icons.ItemSheet
-	label.ImageRectSize = Vector2.new(128, 128)
-	label.ImageRectOffset = Vector2.new((i % 8) * 128, math.floor(i / 8) * 128)
+	point(label, id, "Unknown")
 end
-
 function Icons.HasItem(id: string): boolean
-	return itemIndex[id] ~= nil or fishIndex[id] ~= nil or mineIndex[id] ~= nil
-end
-
-local CLASS_ORDER = { "Ranger", "FieldMedic", "Wrangler", "PaleoEngineer", "Tracker", "PyroVulcanist", "ApexHunter", "Chronoshifter", "Beastmaster" }
-local SKILL_ORDER = { "WeaponDamage", "RangedDamage", "MeleeDamage", "WeakPointDamage", "ScopedDamage", "FireDamage", "ApexDamage", "UnawareDamage",
-	"PetDamage", "SedationPower", "KillCredits", "CaptureCredits", "XPGain", "AmberYield", "MaxHealth", "HealthRegen",
-	"DamageReduction", "SprintSpeed", "MaxStamina", "StaminaRegen", "ReviveSpeed", "BleedOutTime", "GadgetCooldown", "ScanRadius",
-	"Stealth", "ConsumableHeal", "TurretPower", "UltCharge", "Ultimate" }
-
-local classIndex, skillIndex = {}, {}
-for i, id in CLASS_ORDER do
-	classIndex[id] = i - 1
-end
-for i, id in SKILL_ORDER do
-	skillIndex[id] = i - 1
+	return ITEM[id] == true
 end
 
 function Icons.ClassImage(label: ImageLabel, classId: string)
-	local i = classIndex[classId] or 0
-	label.Image = Icons.ClassSheet
-	label.ImageRectSize = Vector2.new(256, 256)
-	label.ImageRectOffset = Vector2.new((i % 3) * 256, math.floor(i / 3) * 256)
+	point(label, classId, "Ranger")
 end
 
 function Icons.SkillImage(label: ImageLabel, stat: string?)
-	local i = skillIndex[stat or "Ultimate"] or skillIndex.Ultimate
-	label.Image = Icons.SkillSheet
-	label.ImageRectSize = Vector2.new(128, 128)
-	label.ImageRectOffset = Vector2.new((i % 8) * 128, math.floor(i / 8) * 128)
+	point(label, stat or "Ultimate", "Ultimate")
 end
 
 return Icons

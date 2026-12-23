@@ -31,10 +31,10 @@ local ViewportInk = require(UI.ViewportInk)
 local ClassPicker = {}
 local player = Players.LocalPlayer
 
-local CLAY = Color3.fromRGB(107, 59, 38)
-local DARK = Color3.fromRGB(62, 35, 24)
-local ROW = Color3.fromRGB(84, 46, 31)
-local OFF = Color3.fromRGB(128, 114, 106)
+local CLAY = Color3.fromRGB(39, 49, 135)
+local DARK = Color3.fromRGB(25, 30, 86)
+local ROW = Color3.fromRGB(30, 38, 108)
+local OFF = Color3.fromRGB(79, 100, 203)
 
 local BASE_YAW = math.rad(-20)
 local SPIN_TIME = 0.85
@@ -524,7 +524,7 @@ function ClassPicker.Build(container: Frame, onOpenTree: (string) -> ())
 	grid.Position = UDim2.fromOffset(4, 90)
 	grid.Size = UDim2.fromOffset(258, 418)
 	grid.ScrollBarThickness = 6
-	grid.ScrollBarImageColor3 = Color3.fromRGB(255, 205, 80)
+	grid.ScrollBarImageColor3 = Color3.fromRGB(120, 140, 255)
 	grid.AutomaticCanvasSize = Enum.AutomaticSize.Y
 	grid.CanvasSize = UDim2.new()
 	grid.Parent = page
@@ -571,7 +571,7 @@ function ClassPicker.Build(container: Frame, onOpenTree: (string) -> ())
 		ColorSequenceKeypoint.new(0, Color3.fromRGB(110, 180, 230)),
 		ColorSequenceKeypoint.new(0.6, Color3.fromRGB(250, 222, 170)),
 		ColorSequenceKeypoint.new(0.61, Color3.fromRGB(214, 172, 112)),
-		ColorSequenceKeypoint.new(1, Color3.fromRGB(150, 108, 70)),
+		ColorSequenceKeypoint.new(1, Color3.fromRGB(78, 98, 202)),
 	})
 	sky.Rotation = 90
 	sky.Parent = stage
@@ -580,7 +580,7 @@ function ClassPicker.Build(container: Frame, onOpenTree: (string) -> ())
 	vp.Name = "You"
 	vp.BackgroundTransparency = 1
 	vp.Size = UDim2.fromScale(1, 1)
-	vp.Ambient = Color3.fromRGB(170, 160, 150)
+	vp.Ambient = Color3.fromRGB(138, 160, 237)
 	vp.LightColor = Color3.fromRGB(255, 246, 232)
 	vp.LightDirection = Vector3.new(0.35, -0.85, 0.6)
 	vp.Active = true
@@ -607,7 +607,7 @@ function ClassPicker.Build(container: Frame, onOpenTree: (string) -> ())
 	end
 	disc("Base", 0.34, 5.7, -0.86, Color3.fromRGB(238, 228, 208))
 	rim = disc("Rim", 0.36, 5.2, -0.52, Classes.List[viewing].Color)
-	disc("Top", 0.38, 4.75, -0.18, Color3.fromRGB(77, 47, 36))
+	disc("Top", 0.38, 4.75, -0.18, Color3.fromRGB(30, 37, 106))
 	Cartoon.Text(stage, "DRAG TO SPIN", 11, { TextXAlignment = Enum.TextXAlignment.Center, AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -6), Size = UDim2.fromOffset(160, 14), TextTransparency = 0.25, ZIndex = 3 })
 
 	-- drag to turn

@@ -132,7 +132,7 @@ local function onItemFx(kind: string, pos: any, data: any)
 		local progress = tonumber(data.Progress) or 0
 		sfx("AmberCrack", 0.9 + progress * 0.5, pos, 0.9)
 		chips(pos, 3, 16)
-		Vfx.Chip(pos + Vector3.new(0, 1.5, 0), nil, AMBER, Color3.fromRGB(120, 84, 50), 1 + progress * 0.5)
+		Vfx.Chip(pos + Vector3.new(0, 1.5, 0), nil, AMBER, Color3.fromRGB(53, 68, 166), 1 + progress * 0.5)
 		if progress > 0.5 then
 			Vfx.Sparkle(pos + Vector3.new(0, 1.5, 0), AMBER, 0.8, 3)
 		end
@@ -156,7 +156,7 @@ local function onItemFx(kind: string, pos: any, data: any)
 		sfx("AmberShatter", 1, pos, 1.1)
 		chips(pos, 12, 30, true)
 		local at = pos + Vector3.new(0, 1.5, 0)
-		Vfx.Shatter(at, { Color = AMBER, Scale = 1.3, Rock = Color3.fromRGB(120, 84, 50), Crystal = true })
+		Vfx.Shatter(at, { Color = AMBER, Scale = 1.3, Rock = Color3.fromRGB(53, 68, 166), Crystal = true })
 		Vfx.Shockwave(Vfx.Ground(pos) or pos, nil, 9, AMBER)
 		Vfx.Sparkle(at, Color3.fromRGB(255, 215, 120), 1.2, 10)
 	end

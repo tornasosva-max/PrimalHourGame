@@ -65,9 +65,9 @@ render = function()
 			local owned = (data.Gadgets or {})[id] == true
 			local slot = owned and Loadout.SlotOf(id)
 			ShopKit.Card(grid, {
-				Id = id, Title = string.upper(def.Name), Subtitle = def.Description, Rarity = def.Rarity,
+				Id = id, Pic = id, Title = string.upper(def.Name), Subtitle = def.Description, Rarity = def.Rarity,
 				Model = function() return ShopKit.ItemModel(id) end, Owned = owned, LayoutOrder = i,
-				ButtonText = if not owned then `BUY  {def.Cost} CR` elseif def.Passive then "WORKS ON ITS OWN" elseif slot then `ON UTILITY BAR · KEY {keyOf(slot)}` else "EQUIP",
+				ButtonText = if not owned then `BUY  {def.Cost} COINS` elseif def.Passive then "WORKS ON ITS OWN" elseif slot then `ON UTILITY BAR · KEY {keyOf(slot)}` else "EQUIP",
 				ButtonEnabled = not owned or (not def.Passive and not slot),
 				OnClick = function()
 					if owned then
@@ -86,10 +86,10 @@ render = function()
 			local count = (data.Consumables or {})[id] or 0
 			local slot = count > 0 and Loadout.SlotOf(id)
 			ShopKit.Card(grid, {
-				Id = id, Title = string.upper(def.Name),
+				Id = id, Pic = id, Title = string.upper(def.Name),
 				Subtitle = if slot then `Carrying {count}/{def.MaxStack} · on utility bar, key {keyOf(slot)}` else `Carrying {count}/{def.MaxStack}`,
 				Rarity = def.Rarity, Model = function() return ShopKit.ItemModel(id) end, Owned = count > 0, LayoutOrder = i,
-				ButtonText = if count < def.MaxStack then `BUY 1  {def.Cost} CR` else "FULL",
+				ButtonText = if count < def.MaxStack then `BUY 1  {def.Cost} COINS` else "FULL",
 				ButtonEnabled = count < def.MaxStack,
 				OnClick = function()
 					ShopKit.Invoke("Shop", "BuyConsumable", id, 1)
@@ -103,9 +103,9 @@ render = function()
 			local def = Backpacks.List[id]
 			local has = owned[id] == true
 			ShopKit.Card(grid, {
-				Id = id, Title = string.upper(def.Name), Subtitle = `{def.Amber} Amber · {def.Fossils} fossils`, Rarity = def.Rarity,
+				Id = id, Pic = id, Title = string.upper(def.Name), Subtitle = `{def.Amber} Amber · {def.Fossils} fossils`, Rarity = def.Rarity,
 				Model = function() return BackpackBuilder.Build(id) end, Owned = has, LayoutOrder = i,
-				ButtonText = if wearing == id then "WEARING" elseif has then "WEAR" else `BUY  {def.Cost} CR`,
+				ButtonText = if wearing == id then "WEARING" elseif has then "WEAR" else `BUY  {def.Cost} COINS`,
 				ButtonEnabled = wearing ~= id,
 				OnClick = function()
 					ShopKit.Invoke("Shop", if has then "EquipBackpack" else "BuyBackpack", id)
@@ -179,7 +179,6 @@ refreshStrip = function()
 end
 
 function GearApp.Build(container: Frame)
-	UIKit.Label({ Text = "GEAR", FontFace = Theme.Title, TextSize = 24, TextColor3 = Color3.fromRGB(255, 214, 110), TextStrokeColor3 = UIKit.INK, TextStrokeTransparency = 0, Position = UDim2.fromOffset(14, 6), Size = UDim2.new(0.5, 0, 0, 24), Parent = container })
 
 	local Cartoon = require(UI.Cartoon)
 	local _, selectTab = Cartoon.TabRow(container, {
@@ -193,15 +192,15 @@ function GearApp.Build(container: Frame)
 		end
 		tab = id
 		render()
-	end, { Position = UDim2.fromOffset(16, 38), Width = 168, Height = 36 })
+	end, { Position = UDim2.fromOffset(14, 6), Width = 178, Height = 44 })
 
 	grid = ShopKit.Grid(container, Vector2.new(160, 150))
-	grid.Position = UDim2.fromOffset(10, 90)
-	grid.Size = UDim2.new(1, -20, 1, -212)
+	grid.Position = UDim2.fromOffset(10, 60)
+	grid.Size = UDim2.new(1, -20, 1, -182)
 
 	-- the gun bar, as pictures
 	-- v141: the gun bar sits on a glossy clay card
-	local strip = Cartoon.Card(container, Color3.fromRGB(107, 59, 38), {
+	local strip = Cartoon.Card(container, Color3.fromRGB(39, 49, 135), {
 		Name = "GunBar",
 		AnchorPoint = Vector2.new(0, 1),
 		Position = UDim2.new(0, 10, 1, -10),
@@ -223,7 +222,7 @@ function GearApp.Build(container: Frame)
 		local b = Instance.new("TextButton")
 		b.Text = ""
 		b.AutoButtonColor = false
-		b.BackgroundColor3 = Color3.fromRGB(64, 35, 23)
+		b.BackgroundColor3 = Color3.fromRGB(25, 30, 87)
 		b.Size = UDim2.fromOffset(118, 72)
 		b.LayoutOrder = i
 		b.Parent = row
@@ -231,7 +230,7 @@ function GearApp.Build(container: Frame)
 		local stroke = UIKit.Stroke(b, UIKit.INK, 2.5, 0)
 		local slotGrad = Instance.new("UIGradient")
 		slotGrad.Rotation = 90
-		slotGrad.Color = ColorSequence.new(Color3.fromRGB(255, 255, 255), Color3.fromRGB(168, 141, 129))
+		slotGrad.Color = ColorSequence.new(Color3.fromRGB(255, 255, 255), Color3.fromRGB(119, 142, 229))
 		slotGrad.Parent = b
 		Cartoon.Bouncy(b, 1.05, 0.95)
 		local art = Instance.new("Frame")

@@ -27,9 +27,9 @@ local PICTURES = { "CoinStack", "MedSyringe", "Amber", "Flashbang", "CoinStack",
 local W, H = 920, 396
 local PAD = 14
 local ROW_W = W - 32 - PAD * 2 -- the window's inner well, minus padding
-local CLAY = Color3.fromRGB(137, 77, 49)
+local CLAY = Color3.fromRGB(53, 68, 166)
 local DONE_GREEN = Color3.fromRGB(78, 165, 84)
-local GREY = Color3.fromRGB(157, 124, 108)
+local GREY = Color3.fromRGB(99, 122, 218)
 
 local gui: ScreenGui
 local window: Frame
@@ -127,9 +127,9 @@ local function dayCard(day: number, reward: any, x: number, w: number, s)
 			ZIndex = 6,
 		}), 13)
 	elseif today then
-		Cartoon.Sticker(card, "NEW!", Cartoon.PINK, 54, {
+		Cartoon.Sticker(card, "NEW!", Cartoon.PINK, 46, {
 			AnchorPoint = Vector2.new(0.5, 0.5),
-			Position = UDim2.new(1, -6, 0, 4),
+			Position = UDim2.new(1, 0, 0, -6),
 			Rotation = 12,
 			ZIndex = 8,
 		})

@@ -52,7 +52,7 @@ local C = {
 	Store = Color3.fromRGB(255, 192, 40),
 	Hide = Color3.fromRGB(150, 160, 185),
 }
-local INK = Color3.fromRGB(34, 22, 16) -- v141: every button gets the cartoon ink outline
+local INK = Color3.fromRGB(18, 16, 43) -- v141: every button gets the cartoon ink outline
 
 -- id -> { Label, Color, Kind = "Round" | "Pill" }
 local DEFS = {

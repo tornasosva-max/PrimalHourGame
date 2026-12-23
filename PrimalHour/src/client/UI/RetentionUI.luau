@@ -37,14 +37,14 @@ local KIND_COLORS = {
 	Egg = Color3.fromRGB(150, 235, 110),
 }
 local KIND_ICONS = { Credits = "CoinStack", Amber = "Amber", FossilShards = "Shard", Egg = "Egg" }
-local KIND_NAMES = { Credits = "CREDITS", Amber = "AMBER", FossilShards = "SHARDS" }
+local KIND_NAMES = { Credits = "COINS", Amber = "AMBER", FossilShards = "SHARDS" }
 
 -- gift box looks
 local LOOK = {
-	Done = Color3.fromRGB(87, 65, 55),
+	Done = Color3.fromRGB(38, 49, 133),
 	Ready = Color3.fromRGB(70, 190, 80),
 	Next = Color3.fromRGB(235, 150, 40),
-	Later = Color3.fromRGB(136, 76, 49),
+	Later = Color3.fromRGB(53, 68, 166),
 }
 
 local GIFTS = Quests.PlayGifts
@@ -424,7 +424,7 @@ end
 local function addReward(line, i: number)
 	local color = KIND_COLORS[line.Kind] or CREAM
 	local rare = line.Rare == true
-	local row = Cartoon.Card(rewardList, if rare then Color3.fromRGB(95, 170, 60) else Color3.fromRGB(107, 59, 38), {
+	local row = Cartoon.Card(rewardList, if rare then Color3.fromRGB(95, 170, 60) else Color3.fromRGB(39, 49, 135), {
 		Name = "Reward",
 		LayoutOrder = i,
 		SliceScale = 0.22,
@@ -598,7 +598,7 @@ function RetentionUI.Init()
 	end
 
 	-- FREE CRATE -----------------------------------------------------------------------------------
-	local crateCard = Cartoon.Card(body, Color3.fromRGB(79, 44, 29), {
+	local crateCard = Cartoon.Card(body, Color3.fromRGB(29, 36, 103), {
 		Name = "CrateCard",
 		Position = UDim2.fromOffset(10, 236),
 		Size = UDim2.new(1, -20, 0, 172),

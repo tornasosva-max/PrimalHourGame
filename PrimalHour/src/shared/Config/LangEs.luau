@@ -6,6 +6,16 @@
 -- Kid-friendly Spanish ("tú"), short words. Dino and item names stay in English.
 
 local Exact = {
+	["GOOD MORNING!"] = "¡BUENOS DÍAS!", ["The scary dinos go to sleep."] = "Los dinos feroces se van a dormir.",
+	["DAY TIME!"] = "¡ES DE DÍA!", ["Go and explore!"] = "¡Sal a explorar!", ["ALMOST NIGHT!"] = "¡CASI DE NOCHE!", ["Go home or get ready!"] = "¡Vuelve a casa o prepárate!",
+	["NIGHT TIME!"] = "¡ES DE NOCHE!", ["Big scary dinos! More coins!"] = "¡Dinos feroces! ¡Más monedas!", ["BLOOD MOON!"] = "¡LUNA DE SANGRE!",
+	["Super scary dinos! Double coins!"] = "¡Dinos súper feroces! ¡Monedas dobles!", ["Everyone who helped gets a prize!"] = "¡Premio para todos los que ayudaron!",
+	["PARTS"] = "PIEZAS", ["FAR AWAY"] = "MUY LEJOS",
+	["TOOLS"] = "COSAS", ["KEYS"] = "TECLAS", ["MORE KEYS"] = "MÁS TECLAS", ["LESS"] = "MENOS", ["DRIVING"] = "CONDUCIR", ["BUTTONS"] = "BOTONES",
+	["NOT YET"] = "AÚN NO", ["PLAY!"] = "¡JUGAR!", ["CLASS"] = "CLASE", ["GEAR"] = "EQUIPO", ["TABLET"] = "TABLETA", ["JOBS"] = "TAREAS",
+	["EMPTY NEST"] = "NIDO VACÍO", ["WEARING"] = "PUESTO", ["YOURS"] = "TUYO", ["TRADER"] = "COMERCIANTE", ["LEAVE"] = "SALIR", ["STOP"] = "PARAR",
+	["NEED MORE COINS?"] = "¿MÁS MONEDAS?", ["COINS EARNED"] = "MONEDAS GANADAS", ["SELL FOSSILS, KEEP AMBER"] = "VENDER FÓSILES, GUARDAR ÁMBAR",
+	["Sell your stuff for coins!"] = "¡Vende tus cosas por monedas!", ["KEEP"] = "GUARDAR",
 	["New prize tomorrow!"] = "¡Mañana hay otro premio!",
 	-- Skills (v166) ------------------------------------------------------------------------------------
 	["SKILLS"] = "TALENTOS", ["POWERS"] = "PODERES", ["UPGRADE!"] = "¡MEJORAR!", ["MAX!"] = "¡MÁXIMO!",
@@ -39,7 +49,7 @@ local Exact = {
 	["UTILITY"] = "EXTRA",
 	["+ ADD"] = "+ AÑADIR",
 	["AMBER"] = "ÁMBAR",
-	["CREDITS"] = "CRÉDITOS",
+	["COINS"] = "MONEDAS",
 	["FOSSILS"] = "FÓSILES",
 	["SHARDS"] = "FRAGMENTOS",
 	["BACKPACK"] = "MOCHILA",
@@ -92,7 +102,7 @@ local Exact = {
 	["MINE AMBER"] = "MINA ÁMBAR",
 	["SELL YOUR AMBER"] = "VENDE TU ÁMBAR",
 	["CRAFT SOMETHING"] = "FABRICA ALGO",
-	["SPEND YOUR CREDITS"] = "GASTA TUS CRÉDITOS",
+	["SPEND YOUR COINS"] = "GASTA TUS MONEDAS",
 	["BECOME A DINOSAUR"] = "CONVIÉRTETE EN DINOSAURIO",
 	["GATE"] = "PUERTA",
 	["DINO"] = "DINO",
@@ -128,7 +138,7 @@ local Exact = {
 	["WELCOME, RANGER"] = "¡BIENVENIDO, GUARDABOSQUES!",
 	["You're stuck in a valley full of dinosaurs!"] = "¡Estás atrapado en un valle lleno de dinosaurios!",
 	["HUNT"] = "CAZA",
-	["Shoot dinos. Earn Credits!"] = "Dispara a los dinos. ¡Gana Créditos!",
+	["Shoot dinos. Earn Coins!"] = "Dispara a los dinos. ¡Gana monedas!",
 	["SELL & CRAFT"] = "VENDE Y FABRICA",
 	["Sell amber at the base. Craft cool gear."] = "Vende ámbar en la base. Fabrica equipo genial.",
 	["UPGRADE & EVOLVE"] = "MEJORA Y EVOLUCIONA",
@@ -287,6 +297,15 @@ local Exact = {
 	["DAILY REWARDS"] = "PREMIOS DIARIOS",
 	["Log in every day for bigger and bigger prizes!"] = "¡Entra cada día para ganar premios cada vez más grandes!",
 	["TODAY"] = "HOY",
+	["COINS!"] = "¡MONEDAS!",
+	["HEALS"] = "CURAS",
+	["BOMBS"] = "BOMBAS",
+	["MORE COINS!"] = "¡MÁS MONEDAS!",
+	["SUPER CHEST"] = "SÚPER COFRE",
+	["LEVEL UP!"] = "¡SUBES DE NIVEL!",
+	["NEW PLACE OPEN!"] = "¡NUEVO LUGAR ABIERTO!",
+	["NEW STUFF IN THE SHOPS!"] = "¡COSAS NUEVAS EN LAS TIENDAS!",
+	["Go explore!"] = "¡Ve a explorar!",
 	["CLAIM ME!"] = "¡RECLÁMAME!",
 	["SOON"] = "PRONTO",
 	["NEW!"] = "¡NUEVO!",
@@ -402,7 +421,7 @@ local function Patterns(T: (string) -> string, Up: (string) -> string)
 			return `Primero consigue la CARACOLA DE CUNA en la ARMERÍA ({n} monedas).`
 		end },
 		{ "^(.-) (%d+) coins to go!$", function(a, n)
-			return `{T(a)} Te faltan {n} Créditos: caza dinos para ganarlos.`
+			return `{T(a)} Te faltan {n} monedas: caza dinos para ganarlos.`
 		end },
 		-- death screen
 		{ "^The (.+) got you!$", function(who)
@@ -414,18 +433,18 @@ local function Patterns(T: (string) -> string, Up: (string) -> string)
 		{ "^TIP: (.+)$", function(tip)
 			return `CONSEJO: {T(tip)}`
 		end },
-		{ "^BLEEDING OUT (%d+:%d+)$", function(t)
+		{ "^HANG ON! (%d+:%d+)$", function(t)
 			return `¡AGUANTA! {t}`
 		end },
 		{ "^REVIVE NOW  (.+)$", function(price)
 			return `REVIVIR YA  {price}`
 		end },
 		-- rewards
-		{ "^%+(%d[%d,]*) Credits$", function(n)
-			return `+{n} Créditos`
+		{ "^%+(%d[%d,]*) Coins$", function(n)
+			return `+{n} monedas`
 		end },
-		{ "^(%d[%d,]*) Credits$", function(n)
-			return `{n} Créditos`
+		{ "^(%d[%d,]*) Coins$", function(n)
+			return `{n} monedas`
 		end },
 		{ "^(%d[%d,]*) Amber$", function(n)
 			return `{n} Ámbar`
@@ -457,7 +476,7 @@ local function Patterns(T: (string) -> string, Up: (string) -> string)
 		{ "^Played today: (%d+) min$", function(n)
 			return `Hoy jugaste: {n} min`
 		end },
-		{ "^%+(%d+) (%u+)$", function(n, kind)
+		{ "^%+(%d[%d,]*) (%u+)$", function(n, kind)
 			return `+{n} {T(kind)}`
 		end },
 		{ "^GIFT (%d+/%d+)$", function(n)

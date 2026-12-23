@@ -13,7 +13,7 @@ local Game = {
 
 	-- Currencies that exist in the game. Keys must match the data template.
 	Currencies = {
-		Credits = { Short = "CR", Color = Color3.fromRGB(255, 196, 70) },
+		Credits = { Short = "coins", Color = Color3.fromRGB(255, 196, 70) },
 		Amber = { Short = "AMB", Color = Color3.fromRGB(255, 140, 30) },
 		FossilShards = { Short = "FS", Color = Color3.fromRGB(190, 205, 220) },
 	},
@@ -22,13 +22,14 @@ local Game = {
 	-- body font (Fredoka One) and a chunky title font (Luckiest Guy). The old names Mono and MonoRegular
 	-- stay so every screen keeps working; they are no longer monospace.
 	Theme = {
-		Panel = Color3.fromRGB(72, 38, 28), -- warm red clay (v165: was a grey brown)
-		PanelLight = Color3.fromRGB(122, 68, 40),
-		Accent = Color3.fromRGB(255, 140, 30), -- bright orange
-		Text = Color3.fromRGB(255, 248, 232),
-		TextDim = Color3.fromRGB(255, 218, 160),
-		Danger = Color3.fromRGB(235, 55, 60),
-		Ink = Color3.fromRGB(34, 22, 16),
+		-- v167 comic-arcade look: royal navy, sunny yellow, candy colours
+		Panel = Color3.fromRGB(33, 42, 122),
+		PanelLight = Color3.fromRGB(56, 72, 184),
+		Accent = Color3.fromRGB(255, 200, 40),
+		Text = Color3.fromRGB(255, 255, 255),
+		TextDim = Color3.fromRGB(176, 196, 255),
+		Danger = Color3.fromRGB(255, 62, 82),
+		Ink = Color3.fromRGB(18, 16, 43),
 		Mono = Font.new("rbxasset://fonts/families/FredokaOne.json"),
 		MonoRegular = Font.new("rbxasset://fonts/families/FredokaOne.json"),
 		Body = Font.new("rbxasset://fonts/families/FredokaOne.json"),

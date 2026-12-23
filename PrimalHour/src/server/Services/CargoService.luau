@@ -225,7 +225,7 @@ function CargoService.Sell(player: Player, mode: string)
 	CargoService.Sold:Fire(player, c, mode)
 	local parts = {}
 	if granted.Credits then
-		table.insert(parts, `{granted.Credits} CR`)
+		table.insert(parts, `{granted.Credits} Coins`)
 	end
 	if granted.Amber then
 		table.insert(parts, `{granted.Amber} Amber`)

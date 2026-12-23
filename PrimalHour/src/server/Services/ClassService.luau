@@ -219,7 +219,7 @@ actions.Respec = function(player, data)
 		return result(false, "Nothing to reset.")
 	end
 	if data.Currencies.Credits < P.RespecCost then
-		return result(false, "Not enough Credits.", { Credits = P.RespecCost - data.Currencies.Credits })
+		return result(false, "Not enough Coins.", { Credits = P.RespecCost - data.Currencies.Credits })
 	end
 	DataService.SpendCurrency(player, "Credits", P.RespecCost, "Respec")
 	entry.Points += spent

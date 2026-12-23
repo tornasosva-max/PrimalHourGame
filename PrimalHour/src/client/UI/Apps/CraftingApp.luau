@@ -82,13 +82,13 @@ local function showKit(id: string)
 	local gives = r.Gives or 1
 	local color = PicKit.Rarity(item.Rarity)
 	panel:Show({
-		Key = "Kit" .. id, Name = string.upper(item.Name), Color = color, Model = kitModel(id),
+		Key = "Kit" .. id, Name = string.upper(item.Name), Color = color, Model = kitModel(id), Pic = PicKit.PicOf(id),
 		Tag = if gives > 1 then `GET {gives}!` else nil,
 		Facts = PicKit.KitFacts(id),
 		Need = PicKit.Cost(r.Cost), OnMissing = findMissing(r.Cost),
 		Button = if n >= max then { Text = `BAG FULL ({n})`, Icon = "ThumbsUp", Color = PicKit.MINE } else makeButton(r.Cost, function()
 			if ShopKit.Invoke("Craft", "Kit", id).Ok then
-				PicKit.Yay({ Title = `+{gives} {string.upper(item.Name)}!`, Model = kitModel(id), Color = color })
+				PicKit.Yay({ Title = `+{gives} {string.upper(item.Name)}!`, Model = kitModel(id), Pic = PicKit.PicOf(id), Color = color })
 			end
 		end),
 	})
@@ -115,12 +115,12 @@ local function showArmor(id: string)
 		need = PicKit.Cost(def.Cost)
 		button = makeButton(def.Cost, function()
 			if ShopKit.Invoke("Craft", "Craft", id).Ok then
-				PicKit.Yay({ Title = string.upper(def.Name) .. "!", Sub = `+{def.HP} HEALTH`, Model = armorModel(id), Color = color, Sound = "ArmorEquip" })
+				PicKit.Yay({ Title = string.upper(def.Name) .. "!", Sub = `+{def.HP} HEALTH`, Model = armorModel(id), Pic = PicKit.PicOf(id), Color = color, Sound = "ArmorEquip" })
 			end
 		end)
 	end
 	panel:Show({
-		Key = "Armor" .. id, Name = string.upper(def.Name), Color = color, Model = armorModel(id),
+		Key = "Armor" .. id, Name = string.upper(def.Name), Color = color, Model = armorModel(id), Pic = PicKit.PicOf(id),
 		Tag = if equipped == id then "WEARING" elseif owned[id] then "YOURS" else nil,
 		TagColor = Cartoon.GREEN,
 		Facts = PicKit.ArmorFacts(def),
@@ -174,7 +174,7 @@ local function render()
 				first = first or id
 				list:Tile({
 					Id = id, Name = string.upper(def.Name), Color = PicKit.Rarity(def.Rarity),
-					Model = if kits then kitModel(id) else armorModel(id),
+					Model = if kits then kitModel(id) else armorModel(id), Pic = PicKit.PicOf(id),
 					Look = if full then "Mine" else g[1],
 					Count = if n > 0 then `x{n}` else nil,
 					Missing = if g[1] == "Next" then missing else nil,
@@ -191,7 +191,7 @@ local function render()
 			local def = Loot.Armor[id]
 			first = first or id
 			list:Tile({
-				Id = id, Name = string.upper(def.Name), Color = PicKit.Rarity(def.Rarity), Model = armorModel(id),
+				Id = id, Name = string.upper(def.Name), Color = PicKit.Rarity(def.Rarity), Model = armorModel(id), Pic = PicKit.PicOf(id),
 				Look = if equipped == id then "On" else "Mine",
 				OnTap = function()
 					select(id)

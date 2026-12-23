@@ -12,8 +12,8 @@ local Kit = require(script.Parent.Kit)
 local Overlay = {}
 Overlay.__index = Overlay
 
-local SUB_FONT = Font.new("rbxasset://fonts/families/Michroma.json")
-local NAME_FONT = Font.new("rbxasset://fonts/families/Sarpanch.json", Enum.FontWeight.Heavy)
+local SUB_FONT = Font.new("rbxasset://fonts/families/FredokaOne.json")
+local NAME_FONT = Font.new("rbxasset://fonts/families/LuckiestGuy.json")
 local ORANGE = Color3.fromRGB(255, 150, 60)
 local HOLD_TIME = 1.2
 
@@ -135,19 +135,18 @@ function Overlay.new(playerGui: PlayerGui): Overlay
 	skip.Name = "Skip"
 	skip.Text = ""
 	skip.AutoButtonColor = false
-	skip.BackgroundColor3 = Color3.fromRGB(20, 20, 24)
-	skip.BackgroundTransparency = 0.35
-	skip.Size = UDim2.new(0, 190, 0.7, 0)
+	skip.BackgroundColor3 = Color3.fromRGB(66, 78, 204)
+	skip.Size = UDim2.new(0, 210, 0.7, 0)
 	skip.AnchorPoint = Vector2.new(1, 0.5)
 	skip.Position = UDim2.new(1, if phone then -72 else -18, 0.5, 0)
 	skip.ZIndex = 13
 	skip.Parent = self.Bottom
 	local corner = Instance.new("UICorner")
-	corner.CornerRadius = UDim.new(0, 6)
+	corner.CornerRadius = UDim.new(0, 14)
 	corner.Parent = skip
 	local fill = frame(skip, { Name = "Fill", BackgroundColor3 = ORANGE, BackgroundTransparency = 0.15, Size = UDim2.fromScale(0, 1), ZIndex = 13 })
 	local fc = Instance.new("UICorner")
-	fc.CornerRadius = UDim.new(0, 6)
+	fc.CornerRadius = UDim.new(0, 14)
 	fc.Parent = fill
 	local hint = "HOLD SPACE TO SKIP"
 	pcall(function()
@@ -165,10 +164,10 @@ function Overlay.new(playerGui: PlayerGui): Overlay
 		Name = "Hint",
 		Text = hint,
 		TextXAlignment = Enum.TextXAlignment.Center,
-		Size = UDim2.new(1, -16, 0.5, 0),
-		Position = UDim2.new(0, 8, 0.25, 0),
+		Size = UDim2.new(1, -20, 0.44, 0),
+		Position = UDim2.new(0, 10, 0.28, 0),
 		ZIndex = 14,
-		TextTransparency = 0.35,
+
 	})
 	self.Skip = skip
 	self.SkipFill = fill
@@ -267,6 +266,9 @@ end
 function Overlay.NameCard(self: Overlay, name: string, sub: string, hold: number)
 	task.spawn(function()
 		local bar = self.BarSize
+		-- v167: the place caption sits in the same corner; on a slow device it could still be typing
+		self._captionId = (self._captionId or 0) + 1
+		self.Line1.Text, self.Line2.Text = "", ""
 		self.CardName.Text = name
 		self.CardSub.Text = sub
 		self.Card.Position = UDim2.new(-0.5, 0, 1 - bar - 0.17, 0)

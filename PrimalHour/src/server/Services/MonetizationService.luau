@@ -91,7 +91,7 @@ local function grantProduct(player: Player, key: string): boolean
 			DownedService.Revive(player, nil)
 			RewardService.Toast(player, "Medevac drone revived you.", "Reward")
 		else
-			RewardService.Grant(player, Products.ReviveFallback, "Purchase", { TimeOfDay = false, Exact = true, Text = "REVIVE REFUNDED AS CREDITS" })
+			RewardService.Grant(player, Products.ReviveFallback, "Purchase", { TimeOfDay = false, Exact = true, Text = "REVIVE REFUNDED AS COINS" })
 		end
 		return true
 	elseif def.Action == "ServerBoost" then
@@ -99,7 +99,7 @@ local function grantProduct(player: Player, key: string): boolean
 		local current = math.max(now, ReplicatedStorage:GetAttribute("BoostUntil") or 0)
 		ReplicatedStorage:SetAttribute("BoostUntil", current + def.Duration)
 		ReplicatedStorage:SetAttribute("BoostBy", player.DisplayName)
-		announce("SERVER BOOST", `{player.DisplayName} boosted Credits ×{def.Multiplier} for everyone (30 min)`, "Sun", Color3.fromRGB(255, 200, 60))
+		announce("SERVER BOOST", `{player.DisplayName} boosted Coins ×{def.Multiplier} for everyone (30 min)`, "Sun", Color3.fromRGB(255, 200, 60))
 		return true
 	elseif def.Action == "BloodMoon" then
 		local now = os.clock()

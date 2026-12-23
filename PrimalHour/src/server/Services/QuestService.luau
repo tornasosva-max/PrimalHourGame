@@ -184,7 +184,7 @@ local function claimStreak(player: Player, data)
 	if reward.Cosmetic and not data.Cosmetics.Owned[reward.Cosmetic] then
 		data.Cosmetics.Owned[reward.Cosmetic] = true
 		DataService.Replicate(player, "Cosmetics")
-		RewardService.Toast(player, "Chronos Cache: Amber Stalker outfit unlocked!", "Reward")
+		RewardService.Toast(player, "SUPER CHEST! You got the Amber Stalker outfit!", "Reward")
 	end
 	DataService.Replicate(player, "DailyStreak")
 	publishStreak(player, data)

@@ -144,7 +144,7 @@ end
 
 -- The confirm screen: exactly what you keep, lose and get (PROGRESSION_PLAN.md section 12).
 Rebirth.Keep = {
-	"Everything bought with Robux (game passes, and bought Credits / Amber / Shards you haven't spent)",
+	"Everything bought with Robux (game passes, and bought Coins / Amber / Shards you haven't spent)",
 	"Rebirth Tokens, Rebirth gear and your rebirth count",
 	"Classes you own (back to Class Rank 1 with no skill points: rank them up again)",
 	"Dino Mode species and Nursery pets (back to level 1)",
@@ -153,14 +153,14 @@ Rebirth.Keep = {
 }
 Rebirth.Lose = {
 	"Explorer Level and XP (back to Level 1, biomes open again by level)",
-	"Earned Credits, Amber and Fossil Shards",
+	"Earned Coins, Amber and Fossil Shards",
 	"Shop weapons and their upgrades, armour, pickaxes, rods",
 	"Vehicles, backpacks, gadgets, consumables and materials",
 	"Map, landmarks and Field Logs (explore again for XP again)",
 }
 Rebirth.Gain = {
 	"+%d Rebirth Tokens",
-	"+25%% XP and Credits for good (now +%d%%)",
+	"+25%% XP and Coins for good (now +%d%%)",
 	"A rebirth star next to your name",
 }
 

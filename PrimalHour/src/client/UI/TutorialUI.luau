@@ -220,7 +220,7 @@ local STEPS: { Step } = {
 		Target = craftingTarget,
 	},
 	{
-		Title = "SPEND YOUR CREDITS", Label = "ARMORY", Icon = "Armory",
+		Title = "SPEND YOUR COINS", Label = "ARMORY", Icon = "Armory",
 		Hint = function()
 			return `Go to the ARMORY and {key("press [E]", "tap the button")} to buy a better weapon!`
 		end,
@@ -733,7 +733,7 @@ local function buildTracker()
 	-- v141: a glossy clay card with a coloured tab on top (orange tutorial / the biome's colour on the
 	-- Journey), ink-outlined text, chunky step pips and little key-cap buttons
 	local Cartoon = require(UI.Cartoon)
-	tracker = Cartoon.Card(gui, Color3.fromRGB(97, 54, 35), { Name = "Tracker", Position = UDim2.fromOffset(18, 70), Size = UDim2.fromOffset(360, 118), SliceScale = 0.42 }) :: any
+	tracker = Cartoon.Card(gui, Color3.fromRGB(35, 44, 123), { Name = "Tracker", Position = UDim2.fromOffset(18, 70), Size = UDim2.fromOffset(370, 126), SliceScale = 0.42 }) :: any
 	local scale = Instance.new("UIScale")
 	scale.Parent = tracker
 	local function rescale()
@@ -773,7 +773,7 @@ local function buildTracker()
 	refs.stepLabel = UIKit.Label({
 		Text = "",
 		FontFace = Theme.Display,
-		TextSize = 12,
+		TextSize = 15,
 		TextColor3 = Color3.new(1, 1, 1),
 		TextStrokeColor3 = UIKit.INK,
 		TextStrokeTransparency = 0,
@@ -828,8 +828,8 @@ local function buildTracker()
 	refs.hint = UIKit.Label({
 		Text = "",
 		FontFace = Theme.Body,
-		TextSize = 14,
-		TextColor3 = Color3.fromRGB(255, 240, 215),
+		TextSize = 17,
+		TextColor3 = Color3.fromRGB(226, 230, 255),
 		TextWrapped = true,
 		TextYAlignment = Enum.TextYAlignment.Top,
 		Position = UDim2.fromOffset(14, 46),
@@ -839,7 +839,7 @@ local function buildTracker()
 	})
 	-- v138 the level bar on "Reach Level N" Journey goals (where the step pips are)
 	local xpBack = Instance.new("Frame")
-	xpBack.BackgroundColor3 = Color3.fromRGB(40, 30, 26)
+	xpBack.BackgroundColor3 = Color3.fromRGB(22, 25, 72)
 	xpBack.BorderSizePixel = 0
 	xpBack.Position = UDim2.new(0, 14, 1, -21)
 	xpBack.Size = UDim2.new(1, -150, 0, 10)
@@ -860,8 +860,8 @@ local function buildTracker()
 	for i = 1, #STEPS do
 		local pip = Instance.new("Frame")
 		pip.BorderSizePixel = 0
-		pip.Position = UDim2.new(0, 14 + (i - 1) * 40, 1, -20)
-		pip.Size = UDim2.fromOffset(34, 9)
+		pip.Position = UDim2.new(0, 14 + (i - 1) * 34, 1, -20)
+		pip.Size = UDim2.fromOffset(28, 9)
 		pip.ZIndex = 2
 		pip.Parent = tracker
 		UIKit.Corner(pip, 5)
@@ -871,14 +871,14 @@ local function buildTracker()
 	refs.distance = UIKit.Label({
 		Text = "",
 		FontFace = Theme.Display,
-		TextSize = 12,
+		TextSize = 16,
 		TextColor3 = ORANGE,
 		TextStrokeColor3 = UIKit.INK,
 		TextStrokeTransparency = 0,
 		TextXAlignment = Enum.TextXAlignment.Right,
 		AnchorPoint = Vector2.new(1, 1),
-		Position = UDim2.new(1, -14, 1, -11),
-		Size = UDim2.fromOffset(120, 14),
+		Position = UDim2.new(1, -14, 1, -9),
+		Size = UDim2.fromOffset(120, 18),
 		ZIndex = 2,
 		Parent = tracker,
 	})
@@ -887,23 +887,23 @@ local function buildTracker()
 		local b = Instance.new("TextButton")
 		b.Text = text
 		b.FontFace = Theme.Display
-		b.TextSize = 11
+		b.TextSize = 14
 		b.TextColor3 = textColor
 		b.BackgroundColor3 = color
 		b.AutoButtonColor = true
 		b.AnchorPoint = Vector2.new(1, 0)
 		b.Position = UDim2.new(1, x, 0, -9)
-		b.Size = UDim2.fromOffset(w, 20)
+		b.Size = UDim2.fromOffset(w, 24)
 		b.ZIndex = 3
 		b.Parent = tracker
 		UIKit.Corner(b, 10)
 		UIKit.Stroke(b, UIKit.INK, 2, 0)
 		return b
 	end
-	local skip = capButton("SKIP", Color3.fromRGB(245, 240, 225), UIKit.INK, 54, -10)
+	local skip = capButton("SKIP", Color3.new(1, 1, 1), UIKit.INK, 60, -10)
 	refs.skip = skip
 	-- v138 optional Journey goals (bosses, Elders) can be skipped
-	local skipStep = capButton("SKIP GOAL", Color3.fromRGB(170, 110, 55), Color3.new(1, 1, 1), 78, -70)
+	local skipStep = capButton("SKIP GOAL", Color3.fromRGB(84, 106, 207), Color3.new(1, 1, 1), 94, -76)
 	skipStep.TextStrokeColor3 = UIKit.INK
 	skipStep.TextStrokeTransparency = 0
 	skipStep.Visible = false
@@ -1000,7 +1000,7 @@ local function buildWaypoint()
 	bg.AnchorPoint = Vector2.new(0.5, 0.5)
 	bg.Position = UDim2.fromScale(0.5, 0.5)
 	bg.Size = UDim2.fromOffset(52, 52)
-	bg.BackgroundColor3 = Color3.fromRGB(69, 38, 25)
+	bg.BackgroundColor3 = Color3.fromRGB(26, 32, 92)
 	bg.BackgroundTransparency = 0.25
 	bg.Parent = edgeArrow
 	UIKit.Corner(bg, 26)
@@ -1121,7 +1121,7 @@ local function card(title: string, subtitle: string, tiles: { { string } }, butt
 	ws.Color = INK
 	ws.Thickness = 2.5
 	ws.Parent = well
-	Cartoon.StudFace(well, Color3.fromRGB(168, 105, 76), { Transparency = 0.86, Inset = 6, Stud = 30 })
+	Cartoon.StudFace(well, Color3.fromRGB(83, 104, 206), { Transparency = 0.86, Inset = 6, Stud = 30 })
 
 	-- the title: big gold letters, rocking gently
 	local titleLabel = Cartoon.TitleText(panel, title, 46, {
@@ -1175,7 +1175,7 @@ local function card(title: string, subtitle: string, tiles: { { string } }, butt
 	local x0 = (W - (n * w + (n - 1) * gap)) / 2
 	for i, t in tiles do
 		local color = TILE_COLORS[(i - 1) % #TILE_COLORS + 1]
-		local tile = Cartoon.Card(panel, color:Lerp(Color3.fromRGB(87, 48, 31), 0.5), {
+		local tile = Cartoon.Card(panel, color:Lerp(Color3.fromRGB(31, 39, 111), 0.5), {
 			Name = "Tile" .. i,
 			AnchorPoint = Vector2.new(0.5, 0.5),
 			Position = UDim2.fromOffset(x0 + (i - 1) * (w + gap) + w / 2, ty + th / 2),
@@ -1183,7 +1183,7 @@ local function card(title: string, subtitle: string, tiles: { { string } }, butt
 			SliceScale = 0.42,
 			ZIndex = 23,
 		})
-		Cartoon.StudTop(tile, color:Lerp(Color3.fromRGB(87, 48, 31), 0.5), { Width = 24, Inset = 34 })
+		Cartoon.StudTop(tile, color:Lerp(Color3.fromRGB(31, 39, 111), 0.5), { Width = 24, Inset = 34 })
 		local hop = Instance.new("UIScale")
 		hop.Scale = 0
 		hop.Parent = tile
@@ -1386,9 +1386,9 @@ local function setLook(kind: string?)
 	refs.pill.BackgroundColor3 = accent
 	beam.Color = ColorSequence.new(accent)
 	refs.skip.Text = if finding then "STOP" elseif journey then "HIDE" else "SKIP"
-	tracker.Size = UDim2.fromOffset(360, if journey then 134 else 118)
+	tracker.Size = UDim2.fromOffset(370, if journey then 146 else 126)
 	local inL, inR = badgePads()
-	refs.hint.Size = UDim2.new(1, -28 - inL - inR, 0, if journey then 56 else 40)
+	refs.hint.Size = UDim2.new(1, -28 - inL - inR, 0, if journey then 64 else 44)
 	if not journey then
 		refs.skipStep.Visible = false
 		refs.xpBack.Visible = false
@@ -1438,16 +1438,16 @@ applyCompact = function(force: boolean?)
 		refs.distance.TextSize = 15
 	else
 		refs.titleFit.MinTextSize = 12
-		tracker.Size = UDim2.fromOffset(360, if journey then 134 else 118)
+		tracker.Size = UDim2.fromOffset(370, if journey then 146 else 126)
 		refs.hint.Visible = true
 		refs.title.Position = UDim2.fromOffset(14 + inL, 18)
 		refs.title.Size = UDim2.new(1, -28 - inL - inR, 0, 26)
 		refs.hint.Position = UDim2.fromOffset(14 + inL, 46)
-		refs.hint.Size = UDim2.new(1, -28 - inL - inR, 0, if journey then 56 else 40)
+		refs.hint.Size = UDim2.new(1, -28 - inL - inR, 0, if journey then 64 else 44)
 		refs.distance.AnchorPoint = Vector2.new(1, 1)
-		refs.distance.Position = UDim2.new(1, -14, 1, -11)
-		refs.distance.Size = UDim2.fromOffset(120, 14)
-		refs.distance.TextSize = 12
+		refs.distance.Position = UDim2.new(1, -14, 1, -9)
+		refs.distance.Size = UDim2.fromOffset(120, 18)
+		refs.distance.TextSize = 16
 		if not journey then
 			for _, pip in refs.pips do
 				pip.Visible = true
@@ -1507,7 +1507,7 @@ end
 local function welcome()
 	-- (v153: a few big words per box; kids don't read paragraphs)
 	card("WELCOME, RANGER", "You're stuck in a valley full of dinosaurs!", {
-		{ "HUNT", "Shoot dinos. Earn Credits!", "Target" },
+		{ "HUNT", "Shoot dinos. Earn Coins!", "Target" },
 		{ "SELL & CRAFT", "Sell amber at the base. Craft cool gear.", "CoinStack" },
 		{ "BECOME A DINO!", "Collect a dino's DNA, then PLAY AS IT!", "DinoHead" },
 	}, "LET'S GO", function()
@@ -1520,7 +1520,7 @@ end
 local function finished()
 	showTracker(false)
 	journeyBlocked = true -- (the Journey starts after the "you're ready" card)
-	burst("TRAINING COMPLETE", "+500 Credits")
+	burst("TRAINING COMPLETE", "+500 Coins")
 	sfx("LevelUp")
 	task.delay(2.2, function()
 		-- wait until the tablet is closed and the level-up card is gone (v153: one card at a time)
@@ -1605,7 +1605,7 @@ local function renderJourney()
 	refs.markerText.Text = journeyLabel(def)
 	for i, pip in refs.pips do
 		pip.Visible = i <= #chapter.Steps and not isLevel
-		pip.BackgroundColor3 = if i < s then Color3.fromRGB(120, 220, 120) elseif i == s then accent else Color3.fromRGB(168, 108, 76)
+		pip.BackgroundColor3 = if i < s then Color3.fromRGB(120, 220, 120) elseif i == s then accent else Color3.fromRGB(86, 107, 208)
 	end
 	refs.skipStep.Visible = def.Optional == true
 end
@@ -1724,7 +1724,7 @@ function render()
 	setGoalIcon(def.Icon)
 	refs.markerText.Text = def.Label
 	for i, pip in refs.pips do
-		pip.BackgroundColor3 = if i < s then Color3.fromRGB(120, 220, 120) elseif i == s then ORANGE else Color3.fromRGB(168, 108, 76)
+		pip.BackgroundColor3 = if i < s then Color3.fromRGB(120, 220, 120) elseif i == s then ORANGE else Color3.fromRGB(86, 107, 208)
 	end
 end
 
@@ -1937,7 +1937,7 @@ function TutorialUI.Init()
 			local r = if type(reward) == "table" then reward else {}
 			queueBurst(function()
 				sfx("Reward", 1.1)
-				burst("GOAL COMPLETE!", `{def and def.Title or ""}   +{r.XP or 0} XP   +{r.Credits or 0} CR`)
+				burst("GOAL COMPLETE!", `{def and def.Title or ""}   +{r.XP or 0} XP   +{r.Credits or 0} Coins`)
 			end)
 		elseif kind == "ChapterDone" and type(c) == "number" then
 			local chapter = JourneyConfig.Chapters[c]
@@ -1945,7 +1945,7 @@ function TutorialUI.Init()
 			local last = c >= #JourneyConfig.Chapters
 			queueBurst(function()
 				sfx("LevelUp")
-				burst(if last then "JOURNEY COMPLETE!" else "CHAPTER COMPLETE!", `{chapter and chapter.Name or ""}   +{b.Credits or 0} CREDITS`)
+				burst(if last then "JOURNEY COMPLETE!" else "CHAPTER COMPLETE!", `{chapter and chapter.Name or ""}   +{b.Credits or 0} COINS`)
 			end)
 		end
 	end)

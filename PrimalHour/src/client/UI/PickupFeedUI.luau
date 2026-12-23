@@ -26,7 +26,7 @@ local MAX_ROWS = 6
 
 -- name + colour for everything that isn't a crafting material
 local ITEMS = {
-	Credits = { Name = "Credits", Color = Color3.fromRGB(255, 196, 70) },
+	Credits = { Name = "Coins", Color = Color3.fromRGB(255, 196, 70) },
 	Amber = { Name = "Amber", Color = Color3.fromRGB(255, 140, 30) },
 	FossilShards = { Name = "Fossil Shards", Color = Color3.fromRGB(150, 185, 225) },
 	Shard = { Name = "Fossil Shard", Plural = "Fossil Shards", Color = Color3.fromRGB(150, 185, 225) },
@@ -84,7 +84,9 @@ end
 
 local function setText(row)
 	local label = if row.Amount == 1 then row.Name else row.Plural
-	row.Title.Text = `+{row.Amount} {label}`
+	-- (all capitals: the title font mixes big and small letters otherwise; 13500 -> 13,500)
+	local n = string.reverse((string.gsub(string.reverse(tostring(row.Amount)), "(%d%d%d)", "%1,")))
+	row.Title.Text = `+{(string.gsub(n, "^,", ""))} {string.upper(label)}`
 end
 
 local function remove(row, instant: boolean?)
@@ -305,6 +307,21 @@ function PickupFeedUI.Init()
 	end
 	workspace.CurrentCamera:GetPropertyChangedSignal("ViewportSize"):Connect(rescale)
 	rescale()
+	if not mobile then
+		-- v167 PC: step to the left of the KEYS card while that's open
+		task.spawn(function()
+			while gui.Parent do
+				local keys = Players.LocalPlayer.PlayerGui:FindFirstChild("PH_Controls")
+				local card = keys and keys.Enabled and keys:FindFirstChild("Card")
+				local x = 14
+				if card and card.Visible and card.AbsoluteSize.X > 0 then
+					x = math.max(14, gui.AbsoluteSize.X - card.AbsolutePosition.X + 10)
+				end
+				list.Position = UDim2.new(1, -x, 0.56, 0)
+				task.wait(0.25)
+			end
+		end)
+	end
 	if mobile then
 		-- follow the bottom of the money strip (it moves with the HUD scale)
 		game:GetService("RunService").Heartbeat:Connect(function()

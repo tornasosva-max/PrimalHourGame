@@ -58,29 +58,31 @@ local function buildDial()
 	frame.Size = UDim2.fromOffset(250, 56)
 	frame.Parent = gui
 
+	-- v167: just the sun (or moon), the word, the time left and a bar
 	local slab = Cartoon.Card(frame, PHASE_LOOK.Sun.Slab, {
 		Name = "Slab",
 		AnchorPoint = Vector2.new(1, 0.5),
 		Position = UDim2.new(1, 0, 0.5, 0),
-		Size = UDim2.new(1, -20, 0, 50),
-		SliceScale = 0.3,
+		Size = UDim2.new(1, -24, 0, 52),
+		SliceScale = 0.38,
 		ZIndex = 1,
 	})
 
-	local medal, icon = Cartoon.ItemMedal(frame, 62, PHASE_LOOK.Sun.Slab, "Sun")
+	local medal, icon = Cartoon.ItemMedal(frame, 74, PHASE_LOOK.Sun.Slab, "Sun")
 	medal.AnchorPoint = Vector2.new(0, 0.5)
-	medal.Position = UDim2.new(0, -6, 0.5, 0)
+	medal.Position = UDim2.new(0, -8, 0.5, 0)
 
-	local name = Cartoon.TitleText(frame, "DAY", 20, { Name = "Phase", Position = UDim2.fromOffset(62, 5), Size = UDim2.new(1, -74, 0, 22), ZIndex = 3 })
-	local countdown = Cartoon.Text(frame, "", 12, { Name = "Countdown", TextColor3 = Cartoon.CREAM, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromOffset(62, 25), Size = UDim2.new(1, -74, 0, 14), ZIndex = 3 })
+	local name = Cartoon.TitleText(frame, "DAY", 21, { Name = "Phase", Position = UDim2.fromOffset(68, 8), Size = UDim2.new(1, -140, 0, 22), TextScaled = true, ZIndex = 3 })
+	local ncap = Instance.new("UITextSizeConstraint")
+	ncap.MaxTextSize = 21
+	ncap.Parent = name
+	local countdown = Cartoon.Text(frame, "", 19, { Name = "Countdown", FontFace = UIKit.Theme.Title, TextXAlignment = Enum.TextXAlignment.Right, AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -14, 0, 8), Size = UDim2.fromOffset(62, 22), ZIndex = 3 })
 
 	local track, setBar = Cartoon.Bar(frame, PHASE_LOOK.Sun.Bar, {
-		Position = UDim2.new(0, 62, 1, -16),
-		Size = UDim2.new(1, -76, 0, 10),
+		Position = UDim2.new(0, 66, 0, 33),
+		Size = UDim2.new(1, -78, 0, 13),
 		ZIndex = 3,
 	})
-	UIKit.Corner(track, 5)
-	UIKit.Stroke(track, Cartoon.INK, 2, 0)
 	local clip = track:FindFirstChild("Clip")
 	local fill = clip and clip:FindFirstChild("Fill")
 
@@ -117,7 +119,7 @@ local function updateDial()
 	end
 	dial.Name.Text = if bloodMoon then "BLOOD MOON" else string.upper(info.Name)
 	dial.Name.TextColor3 = if bloodMoon then Color3.fromRGB(255, 200, 200) else Color3.new(1, 1, 1)
-	dial.Countdown.Text = `{string.upper(info.NextName)} IN {Clock.FormatTime(info.Remaining)}`
+	dial.Countdown.Text = Clock.FormatTime(info.Remaining)
 	dial.SetBar(info.Progress)
 end
 
@@ -128,8 +130,38 @@ end
 -- and a shine sweeping across while it's up.
 local BANNER_ICON = { Star = "Trophy" } -- announcement icons that borrow another picture
 
-local function playBanner(data)
+-- v167: a banner never lands on something else. It waits while a menu / level-up card is open, sits just
+-- under whatever is at the top of the screen (dial, compass, boss bar, goal strip) and leaves early if a
+-- menu opens.
+local Lanes = require(script.Parent.Lanes)
+
+local function blocked(): boolean
+	return Lanes.Blocked("PhaseBanner")
+end
+
+local function lane(halfWidth: number): number
+	return Lanes.Top(gui, halfWidth) + 10
+end
+
+local playBanner
+local function nextBanner()
+	bannerBusy = false
+	local nextData = table.remove(bannerQueue, 1)
+	if nextData then
+		task.spawn(playBanner, nextData)
+	end
+end
+
+playBanner = function(data)
 	bannerBusy = true
+	local since = os.clock()
+	while blocked() do
+		if os.clock() - since > 30 then
+			nextBanner() -- (old news by now)
+			return
+		end
+		task.wait(0.25)
+	end
 
 	local color = data.Color or Color3.fromRGB(235, 140, 40)
 	-- very bright colours get a little darker so the white letters stay easy to read
@@ -145,7 +177,8 @@ local function playBanner(data)
 		ZIndex = 1,
 	})
 	local fit = Instance.new("UIScale")
-	fit.Scale = math.clamp(workspace.CurrentCamera.ViewportSize.X / 1000, 0.62, 1)
+	local Device = require(script.Parent.Parent.Controllers.Device)
+	fit.Scale = if Device.IsMobile() then math.clamp(workspace.CurrentCamera.ViewportSize.X / 1350, 0.5, 0.8) else math.max(Device.HudScale(), 0.8)
 	fit.Parent = banner
 
 	Cartoon.Burst(banner, Cartoon.Lighten(base, 0.55), 176, { Position = UDim2.fromOffset(64, 58), ImageTransparency = 0.45, ZIndex = 2 })
@@ -166,7 +199,7 @@ local function playBanner(data)
 	cap.MaxTextSize = 38
 	cap.MinTextSize = 14
 	cap.Parent = title
-	Cartoon.BodyText(banner, data.Subtitle, 17, {
+	Cartoon.BodyText(banner, data.Subtitle, 20, {
 		Position = UDim2.fromOffset(122, 58),
 		Size = UDim2.new(1, -138, 0, 46),
 		TextYAlignment = Enum.TextYAlignment.Top,
@@ -181,24 +214,29 @@ local function playBanner(data)
 	medal.Rotation = -30
 	TweenService:Create(medal, TweenInfo.new(1, Enum.EasingStyle.Elastic, Enum.EasingDirection.Out), { Rotation = 0 }):Play()
 
+	local half = 270 * fit.Scale
+	local y = lane(half)
 	local slideIn = TweenService:Create(banner, TweenInfo.new(0.65, Enum.EasingStyle.Back, Enum.EasingDirection.Out), {
-		Position = UDim2.new(0.5, 0, 0, 96), -- below the dial + compass
+		Position = UDim2.new(0.5, 0, 0, y),
 	})
 	slideIn:Play()
 	slideIn.Completed:Wait()
-	task.wait(4.5)
-	local slideOut = TweenService:Create(banner, TweenInfo.new(0.5, Enum.EasingStyle.Quad, Enum.EasingDirection.In), {
-		Position = UDim2.new(0.5, 0, 0, -170),
+	local shownAt = os.clock()
+	while os.clock() - shownAt < 4 and not blocked() do
+		task.wait(0.15)
+		local now = lane(half) -- (the boss bar may turn up a moment later)
+		if math.abs(now - y) > 2 then
+			y = now
+			TweenService:Create(banner, TweenInfo.new(0.25), { Position = UDim2.new(0.5, 0, 0, y) }):Play()
+		end
+	end
+	local slideOut = TweenService:Create(banner, TweenInfo.new(0.4, Enum.EasingStyle.Quad, Enum.EasingDirection.In), {
+		Position = UDim2.new(0.5, 0, 0, -190),
 	})
 	slideOut:Play()
 	slideOut.Completed:Wait()
 	banner:Destroy()
-
-	bannerBusy = false
-	local nextData = table.remove(bannerQueue, 1)
-	if nextData then
-		task.spawn(playBanner, nextData)
-	end
+	nextBanner()
 end
 
 function PhaseUI.ShowBanner(data: { Icon: string, Title: string, Subtitle: string, Color: Color3? })

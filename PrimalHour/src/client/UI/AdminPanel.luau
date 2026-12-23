@@ -625,7 +625,7 @@ function AdminPanel.Init()
 		local tabGui = Instance.new("ScreenGui")
 		tabGui.Name = "PH_AdminTab"
 		tabGui.ResetOnSpawn = false
-		tabGui.DisplayOrder = gui.DisplayOrder
+		tabGui.DisplayOrder = 5 -- (v167: with the HUD, so windows open over it)
 		tabGui.IgnoreGuiInset = true
 		tabGui.ScreenInsets = Enum.ScreenInsets.DeviceSafeInsets
 		tabGui.Parent = gui.Parent

@@ -57,7 +57,7 @@ function ShopKit.Preview(parent: Instance, model: Model?, zoom: number?, still: 
 	local vp = Instance.new("ViewportFrame")
 	vp.BackgroundTransparency = 1
 	vp.Size = UDim2.fromScale(1, 1)
-	vp.Ambient = Color3.fromRGB(160, 160, 150)
+	vp.Ambient = Color3.fromRGB(134, 156, 235)
 	vp.LightColor = Color3.fromRGB(255, 245, 230)
 	vp.LightDirection = Vector3.new(-1, -1, -1)
 	vp.Parent = parent
@@ -94,6 +94,7 @@ export type CardOptions = {
 	Subtitle: string?,
 	Rarity: string?,
 	Model: (Model | () -> Model?)?, -- v145: may be a function, so a reused card never builds a model
+	Pic: string?, -- v167: a painted picture instead of the model
 	Price: string?,
 	ButtonText: string?,
 	ButtonEnabled: boolean?,
@@ -132,7 +133,7 @@ function ShopKit.LockVeil(parent: GuiObject, level: number, zIndex: number?): Fr
 	local z = zIndex or 4
 	local veil = Instance.new("Frame")
 	veil.Name = "LevelLock"
-	veil.BackgroundColor3 = Color3.fromRGB(34, 22, 16)
+	veil.BackgroundColor3 = Color3.fromRGB(18, 16, 43)
 	veil.BackgroundTransparency = 0.25
 	veil.BorderSizePixel = 0
 	veil.Size = UDim2.fromScale(1, 1)
@@ -169,8 +170,8 @@ end
 
 -- v141: the cartoon shop card (same look as the Store): a glossy clay card, the 3D preview on sun rays
 -- in the rarity's colour, a rarity pill, the name in bold white and a big glossy button.
-local CLAY = Color3.fromRGB(107, 59, 38)
-local OFF = Color3.fromRGB(134, 102, 86)
+local CLAY = Color3.fromRGB(39, 49, 135)
+local OFF = Color3.fromRGB(69, 88, 194)
 
 -- v145: card grids are updated in place instead of rebuilt.
 --   ShopKit.BeginCards(grid)  -- before an app's render loop (instead of destroying every card)
@@ -243,7 +244,7 @@ function ShopKit.Card(parent: Instance, o: CardOptions): Frame
 			return old :: any
 		end
 	end
-	if type(o.Model) == "function" then
+	if type(o.Model) == "function" and not o.Pic then
 		o = table.clone(o)
 		o.Model = (o.Model :: any)()
 	end
@@ -285,7 +286,15 @@ function ShopKit.Card(parent: Instance, o: CardOptions): Frame
 	local rays = Cartoon.Burst(art, Color3.new(1, 1, 1), 260, { ImageTransparency = 0.82 })
 	rays.SizeConstraint = Enum.SizeConstraint.RelativeXX
 	rays.Size = UDim2.fromScale(1.5, 1.5)
-	ShopKit.Preview(art, o.Model)
+	if o.Pic then
+		local pic = Cartoon.ItemMedal(art, 10, Color3.new(1, 1, 1), o.Pic)
+		pic.AnchorPoint = Vector2.new(0.5, 0.5)
+		pic.Position = UDim2.fromScale(0.5, 0.56)
+		pic.Size = UDim2.fromScale(0.82, 0.82)
+		pic.SizeConstraint = Enum.SizeConstraint.RelativeYY
+	else
+		ShopKit.Preview(art, o.Model :: any)
+	end
 	-- rarity pill
 	local tag = UIKit.Label({
 		Text = string.upper(o.Rarity or "Common"),
@@ -333,7 +342,7 @@ function ShopKit.Card(parent: Instance, o: CardOptions): Frame
 	title.Name = "Title"
 	if o.Subtitle then
 		Cartoon.BodyText(card, o.Subtitle, 12, {
-			TextColor3 = Color3.fromRGB(240, 225, 205),
+			TextColor3 = Cartoon.CREAM,
 			TextYAlignment = Enum.TextYAlignment.Top,
 			Position = UDim2.new(0, 10, 1, -71),
 			Size = UDim2.new(1, -20, 0, 30),
@@ -405,7 +414,7 @@ function ShopKit.Grid(parent: Instance, cell: Vector2): ScrollingFrame
 	grid.BackgroundTransparency = 1
 	grid.BorderSizePixel = 0
 	grid.ScrollBarThickness = 8
-	grid.ScrollBarImageColor3 = Color3.fromRGB(255, 205, 80) -- v141 a chunky gold scrollbar
+	grid.ScrollBarImageColor3 = Color3.fromRGB(120, 140, 255)
 	grid.AutomaticCanvasSize = Enum.AutomaticSize.Y
 	grid.CanvasSize = UDim2.new()
 	grid.Parent = parent

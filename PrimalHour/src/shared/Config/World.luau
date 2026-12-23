@@ -112,7 +112,7 @@ return {
 
 	-- Cargo: Amber + fossils you dig up are carried until you sell them at a base ---------------
 	Cargo = {
-		AmberSellPrice = 22, -- Credits per Amber when you choose "sell everything for Credits"
+		AmberSellPrice = 22, -- Credits per Amber when you choose "sell everything for Coins"
 		LoseOnDeath = true,
 		SatchelSeconds = 240, -- your dropped cargo satchel stays this long where you died (v154: 150 -> 240, you can get it back)
 		SellBonusAtCamp = 0, -- extra % at biome camps (0 = same price everywhere)

@@ -26,7 +26,7 @@ local TUCK = {
 	{ "PH_HUD", "Root", "Compass" },
 	{ "PH_HUD", "Root", "Wallet" },
 	{ "PH_HUD", "Root", "Launch" },
-	{ "PH_HUD", "Root", "LaunchDecor" },
+
 	{ "PH_HUD", "Root", "Squad" },
 	{ "PH_HUD", "Root", "Feed" },
 	{ "PH_HUD", "Root", "Vitals", "Class" },
@@ -119,7 +119,7 @@ function HideUI.Init()
 		Parent = gui,
 		Name = "HideButton",
 		Text = "HIDE UI [U]",
-		Color = Cartoon.BLUE,
+		Color = Color3.fromRGB(66, 78, 204),
 		Size = UDim2.fromOffset(118, 30),
 		TextSize = 14,
 	})

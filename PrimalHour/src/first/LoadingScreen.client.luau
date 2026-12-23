@@ -1,13 +1,12 @@
 -- PRIMAL HOUR loading screen (ReplicatedFirst, runs before everything else).
--- v113 redesign: a cinematic flyover of the valley (gentle handheld sway, warm colour grade,
--- vignette, embers drifting up) behind a painted logo that slams in over a slowly turning
--- sunburst. A stone + amber progress bar with scrolling stripes and a dino footprint at its tip,
--- sliding tip cards, and a big pulsing DEPLOY button. Everything sits on one design "stage"
--- (1000 x 620) scaled to the screen, so phones get the same layout, just smaller.
--- v141: the game's new cartoon kit: glossy clay cards for the bar and tips, Luckiest Guy titles,
--- a big glossy green DEPLOY on a soft glow, and one turning sunburst image (was 16 frames).
+-- v167: a painted cartoon world (sunset, volcano, jungle in three layers that drift apart) with a
+-- T-Rex in a ranger hat, a Triceratops and a baby hatching, the big 3D logo on a turning sunburst, a
+-- fat candy bar with a raptor running on top of it, one short tip, and a huge green PLAY button.
+-- Everything in the middle sits on one design "stage" (1000 x 620) scaled to the screen, so phones get
+-- the same layout, just smaller. The 3D world behind it isn't drawn at all (the camera looks at the
+-- sky), so loading is lighter than the old camera flight over the valley.
 -- Loads: the place, the server, your save, your character, then preloads textures, icons and
--- sounds. When done you press DEPLOY (or it goes by itself) and PH_Loaded is set.
+-- sounds. When done you press PLAY (or it goes by itself) and PH_Loaded is set.
 
 local ContentProvider = game:GetService("ContentProvider")
 local ContextActionService = game:GetService("ContextActionService")
@@ -26,46 +25,51 @@ pcall(function()
 	ReplicatedFirst:RemoveDefaultLoadingScreen()
 end)
 
--- art (copied from Config.Icons: Shared isn't replicated yet when this runs)
-local LOGO = "rbxassetid://98873566723897" -- tools/paint_logo.py
-local STRIPES = "rbxassetid://134644436923585"
-local MEDALLION = "rbxassetid://101748873017767"
-local UISHEET = "rbxassetid://124717913769805"
-local UI_ICONS = { Footprint = 23, Bone = 20, Fern = 24, Amber = 26, Ammonite = 22, Leaf = 21, Coin = 25, Egg = 30 }
--- v141 cartoon kit (tools/paint_ui_v141.py), the same art as the game's new windows and buttons
-local CARD = "rbxassetid://85977653655454" -- glossy plastic card, 9-slice (48,48,208,208)
-local BURST = "rbxassetid://103488649156290" -- sunburst rays, fading out
-local GLOW = "rbxassetid://121879433493269" -- soft round glow
+local TitleCard = require(script.Parent:WaitForChild("TitleCard"))
 
-local ORANGE = Color3.fromRGB(255, 132, 30)
-local AMBER = Color3.fromRGB(255, 196, 40)
-local INK = Color3.fromRGB(34, 22, 16)
-local CREAM = Color3.fromRGB(255, 240, 215)
-local CLAY = Color3.fromRGB(86, 67, 57)
-local GREEN = Color3.fromRGB(70, 200, 85)
--- v141 fonts (same as the game's theme): Luckiest Guy titles, Gotham Heavy labels, Fredoka body
+-- art (tools/paint_backdrop.py, tools/blender/key_art.py; the kit pictures are copied from
+-- Config.Icons: Shared isn't replicated yet when this runs)
+local SKY = "rbxassetid://101745352056046"
+local HILLS = "rbxassetid://74212652380825"
+local JUNGLE = "rbxassetid://129095633223867"
+local REX = "rbxassetid://135947723143834" -- 825 x 900
+local TRIKE = "rbxassetid://81922415147393" -- 608 x 720
+local BABY = "rbxassetid://103609127413427" -- 409 x 560
+local RAPTOR = "rbxassetid://90590164704677" -- 385 x 640
+local STRIPES = "rbxassetid://77527465808127"
+local ICONS = "rbxassetid://124683101964420" -- Config.Icons sheet 1: 6 x 6 cells of 170 px
+local ICON_AT = { Skills = 5, GeneLab = 6, Weapons = 11, Guns = 16, Boss = 17, Footprint = 22, Coin = 24, Amber = 25, Armor = 28, Egg = 29, Gem = 32, Gift = 33 }
+local BTN = "rbxassetid://134882952207263" -- 9-slice (60,60,196,164)
+local SOFT = "rbxassetid://73149382968100" -- 9-slice (50,50,206,206)
+local BURST = "rbxassetid://83812457432140"
+local GLOW = "rbxassetid://112884307594948"
+
+local INK = Color3.fromRGB(18, 16, 43)
+local GLASS = Color3.fromRGB(24, 24, 92)
+local GOLD = Color3.fromRGB(255, 206, 50)
+local GREEN = Color3.fromRGB(56, 214, 74)
+local WHITE = Color3.new(1, 1, 1)
 local TITLE = Font.new("rbxasset://fonts/families/LuckiestGuy.json")
-local DISPLAY = Font.new("rbxasset://fonts/families/FredokaOne.json") -- (v163: the game's font, was Gotham)
 local BODY = Font.new("rbxasset://fonts/families/FredokaOne.json")
 
 local TIPS = {
-	{ "Amber", "Your backpack only holds so much Amber. When it's full, sell it at a trader." },
-	{ "Egg", "Wear a dino down in a fight, then play the Lullaby Conch until it falls asleep and capture it for 1.5x the Credits of a kill." },
-	{ "Bone", "Nights pay more, and the Blood Moon pays the most. Everything hunts you then!" },
-	{ "Leaf", "Hit the glowing weak points for heavy bonus damage." },
-	{ "Ammonite", "Each class has its own skill tree. Spend your points in the tablet." },
-	{ "Coin", "Log in every day for a Daily Supply crate. Day 7 is the Chronos Cache!" },
-	{ "Fern", "Grab a rod at a Fishing Hut. Rare catches can even be guns!" },
-	{ "Footprint", "Every biome has a cave in its mountain. The Magma Depths hide the rarest ores... and the meanest dinos!" },
-	{ "Bone", "Craft armour at the Crafting Station from dino loot, fish scales or cave ores." },
-	{ "Egg", "Collect DNA and you can play as a dinosaur yourself in the Gene Lab." },
+	{ "Amber", "Bag full? Go sell your Amber!" },
+	{ "Egg", "Catch dinos to get more coins!" },
+	{ "Boss", "Night is scary... but it pays more!" },
+	{ "Weapons", "Shoot the glowing spots!" },
+	{ "Skills", "Pick a class and get cool skills!" },
+	{ "Gift", "Come back every day for free gifts!" },
+	{ "Guns", "Go fishing! You can even catch a gun!" },
+	{ "Gem", "Caves are full of shiny gems!" },
+	{ "Armor", "Make armour out of dino stuff!" },
+	{ "GeneLab", "Find DNA and turn INTO a dino!" },
 }
 
 local function uiIcon(label: ImageLabel, name: string)
-	local i = UI_ICONS[name] or 0
-	label.Image = UISHEET
-	label.ImageRectSize = Vector2.new(128, 128)
-	label.ImageRectOffset = Vector2.new((i % 8) * 128, math.floor(i / 8) * 128)
+	local i = ICON_AT[name] or 22
+	label.Image = ICONS
+	label.ImageRectSize = Vector2.new(170, 170)
+	label.ImageRectOffset = Vector2.new((i % 6) * 170, math.floor(i / 6) * 170)
 end
 
 local function stroke(parent: Instance, thick: number, col: Color3?, transp: number?)
@@ -84,98 +88,116 @@ local function corner(parent: Instance, r: number)
 	c.Parent = parent
 end
 
+local function image(parent: Instance, id: string, z: number, props: { [string]: any }?): ImageLabel
+	local i = Instance.new("ImageLabel")
+	i.BackgroundTransparency = 1
+	i.Image = id
+	i.AnchorPoint = Vector2.new(0.5, 0.5)
+	i.ZIndex = z
+	for k, v in props or {} do
+		(i :: any)[k] = v
+	end
+	i.Parent = parent
+	return i
+end
+
+local function text(parent: Instance, str: string, font: Font, size: number, z: number, props: { [string]: any }?): TextLabel
+	local l = Instance.new("TextLabel")
+	l.BackgroundTransparency = 1
+	l.Text = str
+	l.FontFace = font
+	l.TextSize = size
+	l.TextColor3 = WHITE
+	l.ZIndex = z
+	for k, v in props or {} do
+		(l :: any)[k] = v
+	end
+	l.Parent = parent
+	stroke(l, math.clamp(size * 0.1, 1.5, 6))
+	return l
+end
+
 ---------------------------------------------------------------------------------------------
--- Screen effects (full screen, behind the stage)
+-- The painted world (full screen, behind the stage)
 ---------------------------------------------------------------------------------------------
 local gui = Instance.new("ScreenGui")
 gui.Name = "PH_Loading"
 gui.IgnoreGuiInset = true
-gui.ScreenInsets = Enum.ScreenInsets.None -- (v159: bars + shading reach the real screen edges on phones; the content is centred)
+gui.ScreenInsets = Enum.ScreenInsets.None -- (v159: reaches the real screen edges on phones; the content is centred)
 gui.ResetOnSpawn = false
 gui.DisplayOrder = 1000
 gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
 gui.Parent = playerGui
 
 local root = Instance.new("Frame")
-root.BackgroundTransparency = 1
+root.BackgroundColor3 = WHITE
+root.BorderSizePixel = 0
 root.Size = UDim2.fromScale(1, 1)
+root.ClipsDescendants = true
 root.Parent = gui
+-- the sky's own colours, so the screen looks right even before the first picture is there
+local skyGrad = Instance.new("UIGradient")
+skyGrad.Rotation = 90
+skyGrad.Color = ColorSequence.new({
+	ColorSequenceKeypoint.new(0, Color3.fromRGB(42, 31, 158)),
+	ColorSequenceKeypoint.new(0.25, Color3.fromRGB(90, 47, 214)),
+	ColorSequenceKeypoint.new(0.42, Color3.fromRGB(194, 63, 208)),
+	ColorSequenceKeypoint.new(0.58, Color3.fromRGB(255, 95, 143)),
+	ColorSequenceKeypoint.new(0.76, Color3.fromRGB(255, 190, 80)),
+	ColorSequenceKeypoint.new(1, Color3.fromRGB(16, 100, 90)),
+})
+skyGrad.Parent = root
 
-local blackout = Instance.new("Frame")
-blackout.BackgroundColor3 = Color3.fromRGB(14, 8, 6)
-blackout.BorderSizePixel = 0
-blackout.Size = UDim2.fromScale(1, 1)
-blackout.ZIndex = 1
-blackout.Parent = root
+-- one 16:9 picture frame that always covers the screen, standing on its bottom edge
+local world = Instance.new("Frame")
+world.Name = "World"
+world.BackgroundTransparency = 1
+world.AnchorPoint = Vector2.new(0.5, 1)
+world.Position = UDim2.fromScale(0.5, 1)
+world.ZIndex = 1
+world.Parent = root
+local full = { Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromScale(1, 1) }
+image(world, SKY, 1, full)
+local rays = image(world, BURST, 2, { Position = UDim2.fromScale(0.5, 0.573), Size = UDim2.fromScale(1.3, 1.3), SizeConstraint = Enum.SizeConstraint.RelativeXX, ImageColor3 = Color3.fromRGB(255, 236, 170), ImageTransparency = 0.55 })
+local hills = image(world, HILLS, 3, full)
+local jungle = image(world, JUNGLE, 5, full)
+jungle.Size = UDim2.fromScale(1.04, 1.04)
 
-local function gradientFrame(color: Color3, rotation: number, keys: { { number } }, z: number)
-	local f = Instance.new("Frame")
-	f.BackgroundColor3 = color
-	f.BorderSizePixel = 0
-	f.Size = UDim2.fromScale(1, 1)
-	f.ZIndex = z
-	f.Parent = root
-	local g = Instance.new("UIGradient")
-	g.Rotation = rotation
-	local seq = {}
-	for _, k in keys do
-		table.insert(seq, NumberSequenceKeypoint.new(k[1], k[2]))
-	end
-	g.Transparency = NumberSequence.new(seq)
-	g.Parent = f
-	return f
+-- the stars of the show: { picture, width/height, x, bottom y, height (of the screen) }
+local actors = {}
+for i, a in { { REX, 825 / 900, 0.165, 0.985, 0.6 }, { TRIKE, 608 / 720, 0.86, 0.985, 0.5 } } do
+	local img = image(root, a[1], 4, { Name = "Dino" .. i, AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.fromScale(a[3], a[4]) })
+	table.insert(actors, { F = img, Aspect = a[2], X = a[3], Y = a[4], H = a[5], W = 0, Hh = 0, Phase = i * 1.7 })
 end
--- warm sunset grade (top), dark floor (bottom), dark side edges = vignette
-gradientFrame(Color3.fromRGB(255, 120, 40), 90, { { 0, 0.55 }, { 0.35, 0.92 }, { 1, 1 } }, 2)
-gradientFrame(Color3.fromRGB(10, 4, 2), 90, { { 0, 1 }, { 0.45, 0.85 }, { 0.75, 0.45 }, { 1, 0.1 } }, 2)
-gradientFrame(Color3.fromRGB(10, 4, 2), 0, { { 0, 0.25 }, { 0.22, 1 }, { 0.78, 1 }, { 1, 0.25 } }, 2)
+-- (the world frame is 1, the dinos stand between its hills and its jungle)
+jungle.Parent = root
+jungle.ZIndex = 5
+-- the baby peeks over the bushes, in front of everything
+local baby = image(root, BABY, 6, { Name = "Baby", AnchorPoint = Vector2.new(0.5, 1) })
+table.insert(actors, { F = baby, Aspect = 409 / 560, X = 0.965, Y = 1.0, H = 0.27, W = 0, Hh = 0, Phase = 5 })
 
--- thin letterbox bars with an ember-glow edge
-local letterbox = {}
-for _, anchorY in { 0, 1 } do
-	local b = Instance.new("Frame")
-	b.BackgroundColor3 = Color3.fromRGB(8, 4, 2)
-	b.BorderSizePixel = 0
-	b.AnchorPoint = Vector2.new(0, anchorY)
-	b.Position = UDim2.fromScale(0, anchorY)
-	b.Size = UDim2.new(1, 0, 0.06, 0)
-	b.ZIndex = 3
-	b.Parent = root
-	local line = Instance.new("Frame")
-	line.BackgroundColor3 = ORANGE
-	line.BorderSizePixel = 0
-	line.AnchorPoint = Vector2.new(0.5, if anchorY == 0 then 0 else 1)
-	line.Position = UDim2.fromScale(0.5, if anchorY == 0 then 1 else 0)
-	line.Size = UDim2.new(1, 0, 0, 2)
-	line.ZIndex = 3
-	line.Parent = b
-	local lg = Instance.new("UIGradient")
-	lg.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(0.5, 0.1), NumberSequenceKeypoint.new(1, 1) })
-	lg.Parent = line
-	table.insert(letterbox, b)
-end
-
--- embers drifting up across the whole screen
-local emberLayer = Instance.new("Frame")
-emberLayer.BackgroundTransparency = 1
-emberLayer.Size = UDim2.fromScale(1, 1)
-emberLayer.ZIndex = 3
-emberLayer.Parent = root
+-- fireflies drifting up
 local embers = {}
-for i = 1, 26 do
-	local e = Instance.new("Frame")
-	e.BorderSizePixel = 0
-	e.AnchorPoint = Vector2.new(0.5, 0.5)
-	e.BackgroundColor3 = if i % 3 == 0 then AMBER else ORANGE
-	e.ZIndex = 3
-	corner(e, 99)
-	e.Parent = emberLayer
-	local glow = stroke(e, 2, Color3.fromRGB(255, 90, 20), 0.5)
-	embers[i] = { F = e, Glow = glow, X = math.random(), Y = math.random(), Speed = 0.03 + math.random() * 0.06, Size = 2 + math.random() * 4, Phase = math.random() * 6, Sway = 0.004 + math.random() * 0.01 }
+for i = 1, 16 do
+	local e = image(root, GLOW, 6, { ImageColor3 = if i % 3 == 0 then Color3.fromRGB(255, 170, 230) else Color3.fromRGB(255, 240, 150) })
+	embers[i] = { F = e, X = math.random(), Y = math.random(), Speed = 0.02 + math.random() * 0.045, Size = 12 + math.random() * 16, Phase = math.random() * 6, Sway = 0.006 + math.random() * 0.012 }
 end
+-- a soft dark floor so the bar and the tip are easy to read
+local floorShade = Instance.new("Frame")
+floorShade.BackgroundColor3 = Color3.fromRGB(14, 12, 50)
+floorShade.BorderSizePixel = 0
+floorShade.AnchorPoint = Vector2.new(0, 1)
+floorShade.Position = UDim2.fromScale(0, 1)
+floorShade.Size = UDim2.fromScale(1, 0.42)
+floorShade.ZIndex = 7
+floorShade.Parent = root
+local fs = Instance.new("UIGradient")
+fs.Rotation = 90
+fs.Transparency = NumberSequence.new(1, 0.45)
+fs.Parent = floorShade
 
 ---------------------------------------------------------------------------------------------
--- The stage: the title, bar, tips and deploy button, laid out at 1000 x 620 and scaled
+-- The stage: the title, bar, tips and PLAY button, laid out at 1000 x 620 and scaled
 ---------------------------------------------------------------------------------------------
 local stage = Instance.new("Frame")
 stage.Name = "Stage"
@@ -183,336 +205,163 @@ stage.BackgroundTransparency = 1
 stage.AnchorPoint = Vector2.new(0.5, 0.5)
 stage.Position = UDim2.fromScale(0.5, 0.5)
 stage.Size = UDim2.fromOffset(1000, 620)
-stage.ZIndex = 5
+stage.ZIndex = 8
 stage.Parent = root
 local stageScale = Instance.new("UIScale")
 stageScale.Parent = stage
 
--- sunburst behind the logo (v141: one painted sunburst image that turns, was 16 frames)
-local rays = Instance.new("ImageLabel")
-rays.Name = "Rays"
-rays.BackgroundTransparency = 1
-rays.Image = BURST
-rays.ImageColor3 = Color3.fromRGB(255, 205, 120)
-rays.ImageTransparency = 0.4
-rays.AnchorPoint = Vector2.new(0.5, 0.5)
-rays.Position = UDim2.fromOffset(500, 175)
-rays.Size = UDim2.fromOffset(1100, 1100)
-rays.ZIndex = 4
-rays.Parent = stage
-local glowDisc = Instance.new("ImageLabel")
-glowDisc.Name = "Glow"
-glowDisc.BackgroundTransparency = 1
-glowDisc.Image = GLOW
-glowDisc.ImageColor3 = Color3.fromRGB(255, 185, 90)
-glowDisc.AnchorPoint = Vector2.new(0.5, 0.5)
-glowDisc.Position = UDim2.fromOffset(500, 175)
-glowDisc.Size = UDim2.fromOffset(860, 480)
-glowDisc.ZIndex = 4
-glowDisc.Parent = stage
-
-local logo = Instance.new("ImageLabel")
-logo.Name = "Logo"
-logo.BackgroundTransparency = 1
-logo.Image = LOGO
-logo.AnchorPoint = Vector2.new(0.5, 0.5)
-logo.Position = UDim2.fromOffset(500, 175)
-logo.Size = UDim2.fromOffset(760, 285)
-logo.ZIndex = 6
-logo.ImageTransparency = 1
-logo.Parent = stage
-local logoScale = Instance.new("UIScale")
-logoScale.Scale = 2.2
-logoScale.Parent = logo
--- v144: the new, more serious title (TitleCard, also the end of the opening cutscene) takes the
--- painted logo's place. The old logo stays hidden so nothing that animated it has to change.
-logo.Visible = false
-local TitleCard = require(script.Parent:WaitForChild("TitleCard"))
 local titleHolder = Instance.new("Frame")
 titleHolder.Name = "TitleHolder"
 titleHolder.BackgroundTransparency = 1
 titleHolder.AnchorPoint = Vector2.new(0.5, 0.5)
-titleHolder.Position = UDim2.fromOffset(500, 196)
+titleHolder.Position = UDim2.fromOffset(500, 174)
 titleHolder.Size = UDim2.fromOffset(760, 330)
 titleHolder.ZIndex = 6
 titleHolder.Parent = stage
 local title = TitleCard.new(titleHolder, { ZIndex = 6 })
-title:SetScale(0.76)
+title:SetScale(0.78)
 
-local kicker = Instance.new("TextLabel")
-kicker.BackgroundColor3 = Color3.fromRGB(30, 16, 10)
-kicker.BackgroundTransparency = 0.25
-kicker.Text = "CHRONOS EXPEDITION  ·  CRETACEOUS ZONE"
-kicker.FontFace = DISPLAY
-kicker.TextSize = 15
-kicker.TextColor3 = AMBER
-kicker.AnchorPoint = Vector2.new(0.5, 1)
-kicker.Position = UDim2.fromOffset(500, 24)
-kicker.Size = UDim2.fromOffset(400, 28)
-kicker.ZIndex = 6
-kicker.TextTransparency = 1
-kicker.BackgroundTransparency = 1
-corner(kicker, 14)
-kicker.Parent = stage
-
-local subtitle = Instance.new("TextLabel")
-subtitle.BackgroundTransparency = 1
-subtitle.Text = "HUNT  ·  CAPTURE  ·  SURVIVE THE NIGHT"
-subtitle.FontFace = TITLE
-subtitle.TextSize = 32
-subtitle.TextColor3 = CREAM
-subtitle.AnchorPoint = Vector2.new(0.5, 0)
-subtitle.Position = UDim2.fromOffset(500, 316)
-subtitle.Size = UDim2.fromOffset(760, 36)
-subtitle.ZIndex = 6
-subtitle.TextTransparency = 1
-subtitle.Parent = stage
-local subStroke = stroke(subtitle, 3.5, INK, 1)
-subtitle.Visible = false -- v144: the title card carries its own line ("SURVIVE THE UNKNOWN")
-
--- progress: status line, stone slab with an amber bar, scrolling stripes, footprint at the tip
-local status = Instance.new("TextLabel")
-status.BackgroundTransparency = 1
-status.Text = "CONNECTING"
-status.FontFace = DISPLAY
-status.TextSize = 20
-status.TextColor3 = CREAM
-status.TextXAlignment = Enum.TextXAlignment.Left
-status.Position = UDim2.fromOffset(222, 384)
-status.Size = UDim2.fromOffset(460, 24)
-status.ZIndex = 6
-status.TextTruncate = Enum.TextTruncate.AtEnd
-status.Parent = stage
-stroke(status, 2.5, INK, 0)
-local percent = Instance.new("TextLabel")
-percent.BackgroundTransparency = 1
-percent.Text = "0%"
-percent.FontFace = TITLE
-percent.TextSize = 28
-percent.TextColor3 = AMBER
-percent.TextXAlignment = Enum.TextXAlignment.Right
-percent.Position = UDim2.fromOffset(678, 382)
-percent.Size = UDim2.fromOffset(100, 26)
-percent.ZIndex = 6
-percent.Parent = stage
-stroke(percent, 2.5, INK, 0)
-
--- v141: a glossy clay card holding a dark rounded track
-local barSlab = Instance.new("ImageLabel")
-barSlab.BackgroundTransparency = 1
-barSlab.Image = CARD
-barSlab.ScaleType = Enum.ScaleType.Slice
-barSlab.SliceCenter = Rect.new(48, 48, 208, 208)
-barSlab.SliceScale = 0.26
-barSlab.ImageColor3 = CLAY
-barSlab.Position = UDim2.fromOffset(210, 412)
-barSlab.Size = UDim2.fromOffset(580, 46)
-barSlab.ZIndex = 6
+-- the bar: a dark rounded track, a sunny fill with moving stripes, the raptor running along the top
+local BAR_X, BAR_Y, BAR_W, BAR_H = 240, 456, 520, 42
+local barSlab = Instance.new("Frame")
+barSlab.Name = "Bar"
+barSlab.BackgroundColor3 = Color3.fromRGB(38, 40, 130)
+barSlab.BorderSizePixel = 0
+barSlab.Position = UDim2.fromOffset(BAR_X, BAR_Y)
+barSlab.Size = UDim2.fromOffset(BAR_W, BAR_H)
+barSlab.ZIndex = 7
 barSlab.Parent = stage
-local track = Instance.new("Frame")
-track.BackgroundColor3 = Color3.fromRGB(40, 30, 27)
-track.BorderSizePixel = 0
-track.Position = UDim2.fromOffset(14, 12)
-track.Size = UDim2.new(1, -28, 1, -24)
-track.ZIndex = 7
-track.ClipsDescendants = true
-track.Parent = barSlab
-corner(track, 10)
-stroke(track, 2, INK, 0)
+corner(barSlab, BAR_H / 2)
+stroke(barSlab, 6)
 local fill = Instance.new("Frame")
-fill.BackgroundColor3 = ORANGE
+fill.BackgroundColor3 = WHITE
 fill.BorderSizePixel = 0
-fill.Size = UDim2.fromScale(0, 1)
+fill.Position = UDim2.fromOffset(4, 4)
+fill.Size = UDim2.new(0, BAR_H - 8, 1, -8)
 fill.ZIndex = 8
-fill.ClipsDescendants = true
-fill.Parent = track
-corner(fill, 10)
+fill.Parent = barSlab
+corner(fill, (BAR_H - 8) / 2)
 local fillGrad = Instance.new("UIGradient")
 fillGrad.Rotation = 90
-fillGrad.Color = ColorSequence.new({ ColorSequenceKeypoint.new(0, Color3.fromRGB(255, 230, 120)), ColorSequenceKeypoint.new(0.5, Color3.fromRGB(255, 150, 40)), ColorSequenceKeypoint.new(1, Color3.fromRGB(200, 80, 20)) })
+fillGrad.Color = ColorSequence.new({ ColorSequenceKeypoint.new(0, Color3.fromRGB(255, 240, 120)), ColorSequenceKeypoint.new(0.5, Color3.fromRGB(255, 200, 40)), ColorSequenceKeypoint.new(0.51, Color3.fromRGB(255, 170, 20)), ColorSequenceKeypoint.new(1, Color3.fromRGB(255, 130, 20)) })
 fillGrad.Parent = fill
-local stripes = Instance.new("ImageLabel")
-stripes.BackgroundTransparency = 1
-stripes.Image = STRIPES
-stripes.ImageTransparency = 0.8
-stripes.ScaleType = Enum.ScaleType.Tile
-stripes.TileSize = UDim2.fromOffset(28, 28)
-stripes.Size = UDim2.new(0, 1200, 1, 0)
-stripes.ZIndex = 9
-stripes.Parent = fill
-local foot = Instance.new("ImageLabel")
-foot.BackgroundTransparency = 1
-foot.AnchorPoint = Vector2.new(0.5, 0.5)
-foot.Position = UDim2.new(0, 210 + 14, 0, 412 + 23)
-foot.Size = UDim2.fromOffset(50, 50)
-foot.ZIndex = 10
-foot.Parent = stage
-uiIcon(foot, "Footprint")
+local stripeClip = Instance.new("Frame")
+stripeClip.BackgroundTransparency = 1
+stripeClip.ClipsDescendants = true
+stripeClip.Position = UDim2.fromOffset(9, 0)
+stripeClip.Size = UDim2.new(1, -18, 1, 0)
+stripeClip.ZIndex = 9
+stripeClip.Parent = fill
+local stripes = image(stripeClip, STRIPES, 9, { AnchorPoint = Vector2.zero, ImageTransparency = 0.72, ScaleType = Enum.ScaleType.Tile, TileSize = UDim2.fromOffset(44, 44), Size = UDim2.new(0, 700, 1, 0) })
+local percent = text(barSlab, "0%", TITLE, 26, 11, { Size = UDim2.fromScale(1, 1), Position = UDim2.fromOffset(0, 1) })
+-- (the picture faces left: a negative rect flips it so it runs to the right)
+local foot = image(stage, RAPTOR, 10, { Name = "Runner", AnchorPoint = Vector2.new(0.5, 1), Size = UDim2.fromOffset(62, 103), ImageRectOffset = Vector2.new(385, 0), ImageRectSize = Vector2.new(-385, 640) })
+local status = text(stage, "LOADING", BODY, 20, 7, { AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.fromOffset(500, 506), Size = UDim2.fromOffset(500, 24) })
 
--- tip card
-local tipCard = Instance.new("ImageLabel")
-tipCard.BackgroundTransparency = 1
-tipCard.Image = CARD
-tipCard.ScaleType = Enum.ScaleType.Slice
-tipCard.SliceCenter = Rect.new(48, 48, 208, 208)
-tipCard.SliceScale = 0.32
-tipCard.ImageColor3 = CLAY
-tipCard.AnchorPoint = Vector2.new(0.5, 0)
-tipCard.Position = UDim2.fromOffset(500, 528)
-tipCard.Size = UDim2.fromOffset(700, 74)
-tipCard.ZIndex = 6
-tipCard.Parent = stage
-local tipMedal = Instance.new("ImageLabel")
-tipMedal.BackgroundTransparency = 1
-tipMedal.Image = MEDALLION
-tipMedal.ImageColor3 = Color3.fromRGB(255, 205, 110)
-tipMedal.AnchorPoint = Vector2.new(0.5, 0.5)
-tipMedal.Position = UDim2.new(0, 22, 0.5, 0)
-tipMedal.Size = UDim2.fromOffset(84, 84)
-tipMedal.ZIndex = 7
-tipMedal.Parent = tipCard
-local tipIcon = Instance.new("ImageLabel")
-tipIcon.BackgroundTransparency = 1
-tipIcon.AnchorPoint = Vector2.new(0.5, 0.5)
-tipIcon.Position = UDim2.fromScale(0.5, 0.5)
-tipIcon.Size = UDim2.fromScale(0.66, 0.66)
-tipIcon.ZIndex = 8
-tipIcon.Parent = tipMedal
-local tipHead = Instance.new("TextLabel")
-tipHead.BackgroundTransparency = 1
-tipHead.Text = "RANGER TIP"
-tipHead.FontFace = TITLE
-tipHead.TextSize = 18
-tipHead.TextColor3 = AMBER
-tipHead.TextXAlignment = Enum.TextXAlignment.Left
-tipHead.Position = UDim2.fromOffset(78, 8)
-tipHead.Size = UDim2.new(1, -96, 0, 18)
-tipHead.ZIndex = 7
-tipHead.Parent = tipCard
-stroke(tipHead, 2, INK, 0)
-local tipText = Instance.new("TextLabel")
-tipText.BackgroundTransparency = 1
-tipText.Text = ""
-tipText.FontFace = BODY
-tipText.TextSize = 17
-tipText.TextWrapped = true
-tipText.TextColor3 = CREAM
-tipText.TextXAlignment = Enum.TextXAlignment.Left
-tipText.TextYAlignment = Enum.TextYAlignment.Top
-tipText.Position = UDim2.fromOffset(78, 28)
-tipText.Size = UDim2.new(1, -96, 0, 42)
-tipText.ZIndex = 7
-tipText.Parent = tipCard
-stroke(tipText, 1.5, INK, 0.2)
+-- one short tip
+local tipCard = image(stage, SOFT, 7, { Name = "Tip", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.fromOffset(500, 546), Size = UDim2.fromOffset(560, 60), ImageColor3 = GLASS, ImageTransparency = 0.2, ScaleType = Enum.ScaleType.Slice, SliceCenter = Rect.new(50, 50, 206, 206), SliceScale = 0.55 })
+local tipIcon = image(tipCard, ICONS, 8, { Position = UDim2.new(0, 30, 0.5, -3), Size = UDim2.fromOffset(88, 88) })
+local tipText = text(tipCard, "", BODY, 25, 8, { Position = UDim2.fromOffset(78, 0), Size = UDim2.new(1, -92, 1, 0), TextScaled = true })
+local tipCap = Instance.new("UITextSizeConstraint")
+tipCap.MaxTextSize = 25
+tipCap.Parent = tipText
 
--- DEPLOY (hidden until loaded): v141 a big glossy green button on a soft glow
-local deployGlow = Instance.new("ImageLabel")
-deployGlow.BackgroundTransparency = 1
-deployGlow.Image = GLOW
-deployGlow.ImageColor3 = Color3.fromRGB(190, 255, 120)
-deployGlow.ImageTransparency = 0.35
-deployGlow.AnchorPoint = Vector2.new(0.5, 0.5)
-deployGlow.Position = UDim2.fromOffset(500, 440)
-deployGlow.Size = UDim2.fromOffset(560, 230)
-deployGlow.ZIndex = 7
-deployGlow.Visible = false
-deployGlow.Parent = stage
+-- PLAY (hidden until loaded)
+local deployGlow = image(stage, GLOW, 7, { ImageColor3 = Color3.fromRGB(200, 255, 130), ImageTransparency = 0.2, Position = UDim2.fromOffset(500, 456), Size = UDim2.fromOffset(620, 280), Visible = false })
 local deploy = Instance.new("ImageButton")
 deploy.Name = "Deploy"
 deploy.BackgroundTransparency = 1
 deploy.AutoButtonColor = false
-deploy.Image = CARD
+deploy.Image = BTN
 deploy.ScaleType = Enum.ScaleType.Slice
-deploy.SliceCenter = Rect.new(48, 48, 208, 208)
-deploy.SliceScale = 0.6
+deploy.SliceCenter = Rect.new(60, 60, 196, 164)
+deploy.SliceScale = 0.72
 deploy.ImageColor3 = GREEN
 deploy.AnchorPoint = Vector2.new(0.5, 0.5)
-deploy.Position = UDim2.fromOffset(500, 440)
-deploy.Size = UDim2.fromOffset(380, 104)
-deploy.ZIndex = 8
+deploy.Position = UDim2.fromOffset(500, 456)
+deploy.Size = UDim2.fromOffset(360, 116)
+deploy.ZIndex = 9
 deploy.Visible = false
 deploy.Parent = stage
 local deployScale = Instance.new("UIScale")
 deployScale.Parent = deploy
-local deployText = Instance.new("TextLabel")
-deployText.BackgroundTransparency = 1
-deployText.Text = "DEPLOY!"
-deployText.FontFace = TITLE
-deployText.TextSize = 60
-deployText.TextColor3 = Color3.new(1, 1, 1)
-deployText.Size = UDim2.fromScale(1, 1)
-deployText.Position = UDim2.fromOffset(0, 2)
-deployText.ZIndex = 10
-deployText.Parent = deploy
-stroke(deployText, 5, INK, 0)
+text(deploy, "PLAY!", TITLE, 72, 11, { Position = UDim2.fromOffset(0, 5), Size = UDim2.new(1, 0, 1, -14) })
 -- a white shine sweeping across (a gradient on a rounded frame, so it stays inside the button)
 local shine = Instance.new("Frame")
 shine.BorderSizePixel = 0
-shine.BackgroundColor3 = Color3.new(1, 1, 1)
-shine.Position = UDim2.fromOffset(6, 6)
-shine.Size = UDim2.new(1, -12, 1, -14)
-shine.ZIndex = 9
+shine.BackgroundColor3 = WHITE
+shine.Position = UDim2.fromOffset(9, 9)
+shine.Size = UDim2.new(1, -18, 1, -34)
+shine.ZIndex = 10
 shine.Parent = deploy
-corner(shine, 24)
+corner(shine, 30)
 local shineGrad = Instance.new("UIGradient")
 shineGrad.Rotation = 18
 shineGrad.Transparency = NumberSequence.new({
 	NumberSequenceKeypoint.new(0, 1),
 	NumberSequenceKeypoint.new(0.42, 1),
-	NumberSequenceKeypoint.new(0.5, 0.5),
+	NumberSequenceKeypoint.new(0.5, 0.45),
 	NumberSequenceKeypoint.new(0.58, 1),
 	NumberSequenceKeypoint.new(1, 1),
 })
 shineGrad.Offset = Vector2.new(-1, 0)
 shineGrad.Parent = shine
-local hint = Instance.new("TextLabel")
-hint.BackgroundTransparency = 1
-hint.Text = ""
-hint.FontFace = BODY
-hint.TextSize = 18
-hint.TextColor3 = CREAM
-hint.AnchorPoint = Vector2.new(0.5, 0)
-hint.Position = UDim2.fromOffset(500, 500)
-hint.Size = UDim2.fromOffset(500, 20)
-hint.ZIndex = 8
-hint.Visible = false
-hint.Parent = stage
-stroke(hint, 1.5, INK, 0.2)
+local hint = text(stage, "", BODY, 19, 9, { AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.fromOffset(500, 518), Size = UDim2.fromOffset(500, 22), Visible = false })
 
 local function layout()
-	local vp = (workspace.CurrentCamera and workspace.CurrentCamera.ViewportSize) or Vector2.new(1280, 720)
-	stageScale.Scale = math.clamp(math.min(vp.X / 1060, vp.Y / 660), 0.32, 1.45)
-	local short = vp.Y < 560
-	for _, b in letterbox do
-		b.Size = UDim2.new(1, 0, if short then 0.035 else 0.06, 0)
+	-- (this gui reaches the real edges of a phone, the camera's ViewportSize stops at the notch)
+	local vp = if gui.AbsoluteSize.X > 0 then gui.AbsoluteSize else Vector2.new(1280, 720)
+	stageScale.Scale = math.clamp(math.min(vp.X / 1060, vp.Y / 660), 0.32, 1.6)
+	local w = math.max(vp.X, vp.Y * 16 / 9)
+	world.Size = UDim2.fromOffset(w, w * 9 / 16)
+	jungle.AnchorPoint = Vector2.new(0.5, 1)
+	jungle.Size = UDim2.fromOffset(w * 1.04, w * 1.04 * 9 / 16)
+	local base = math.min(vp.Y, vp.X * 0.62)
+	for _, a in actors do
+		a.Hh = base * a.H
+		a.W = a.Hh * a.Aspect
 	end
 end
 layout()
-local layoutConn = workspace.CurrentCamera and workspace.CurrentCamera:GetPropertyChangedSignal("ViewportSize"):Connect(layout)
+local layoutConn = gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(layout)
 
--- the title entrance: logo slams in, the rays and the glow bloom, the lines fade up
+-- the logo comes in as soon as its two pictures are there
 task.spawn(function()
-	task.wait(0.4)
-	task.delay(0.45, function()
-		TweenService:Create(kicker, TweenInfo.new(0.5), { TextTransparency = 0, BackgroundTransparency = 0.3 }):Play()
+	pcall(function()
+		local wait_ = {}
+		for _, id in { TitleCard.Art.Primal, TitleCard.Art.Hour, TitleCard.Art.Clock } do
+			local d = Instance.new("Decal")
+			d.Texture = id
+			table.insert(wait_, d)
+		end
+		local done = false
+		task.spawn(function()
+			ContentProvider:PreloadAsync(wait_)
+			done = true
+		end)
+		local t0 = os.clock()
+		while not done and os.clock() - t0 < 5 do
+			task.wait(0.05)
+		end
 	end)
-	title:PlayIntro() -- the letters slam in, claw marks, then the subtitle (silent here)
+	title:PlayIntro()
 end)
 
--- tips: slide out, swap, slide in
+-- tips: pop out, swap, pop in
 task.spawn(function()
 	local i = math.random(1, #TIPS)
+	local tipScale = Instance.new("UIScale")
+	tipScale.Parent = tipCard
 	while gui.Parent do
 		local t = TIPS[i]
 		uiIcon(tipIcon, t[1])
 		tipText.Text = t[2]
-		tipCard.Position = UDim2.fromOffset(500, 560)
-		tipCard.ImageTransparency = 1
-		TweenService:Create(tipCard, TweenInfo.new(0.45, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Position = UDim2.fromOffset(500, 528), ImageTransparency = 0 }):Play()
+		tipScale.Scale = 0.6
+		tipIcon.Rotation = -30
+		TweenService:Create(tipScale, TweenInfo.new(0.4, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = 1 }):Play()
+		TweenService:Create(tipIcon, TweenInfo.new(0.8, Enum.EasingStyle.Elastic, Enum.EasingDirection.Out), { Rotation = 0 }):Play()
 		i = i % #TIPS + 1
-		task.wait(6.5)
-		TweenService:Create(tipCard, TweenInfo.new(0.3), { Position = UDim2.fromOffset(500, 560), ImageTransparency = 1 }):Play()
-		task.wait(0.3)
+		task.wait(5)
 	end
 end)
 
@@ -563,62 +412,16 @@ ContextActionService:BindActionAtPriority("PH_LoadingSink", sink, false, 3000,
 	Enum.UserInputType.MouseButton1, Enum.UserInputType.MouseButton2)
 
 ---------------------------------------------------------------------------------------------
--- Camera flyover: slow drifting shots over the valley with a little handheld sway
+-- The 3D world is hidden behind the painting: look straight up so the phone doesn't draw it
 ---------------------------------------------------------------------------------------------
-local SHOTS = {
-	-- { from, to, look-at } (studs). Looks at the target while drifting from -> to.
-	{ Vector3.new(260, 120, 700), Vector3.new(150, 105, 660), Vector3.new(0, 30, 930) }, -- the outpost (v130: from the front)
-	{ Vector3.new(-430, 60, 420), Vector3.new(-520, 52, 330), Vector3.new(-610, 14, 340) }, -- down the river
-	{ Vector3.new(950, 360, 300), Vector3.new(950, 340, -200), Vector3.new(0, 0, -100) }, -- wide over the valley
-	{ Vector3.new(240, 95, -640), Vector3.new(120, 80, -720), Vector3.new(-40, 40, -1060) }, -- lava fields to the cave
-	{ Vector3.new(500, 120, -300), Vector3.new(640, 100, -360), Vector3.new(600, 30, -450) }, -- the swamp
-	{ Vector3.new(-380, 140, -200), Vector3.new(-520, 120, -330), Vector3.new(-650, 10, -450) }, -- tar pits
-}
-local SHOT_TIME = 8
-
--- StreamingEnabled: ask the server to stream in the areas the flyover looks at
-task.spawn(function()
-	for _, shot in SHOTS do
-		pcall(function()
-			player:RequestStreamAroundAsync(shot[3]:Lerp(shot[1], 0.4), 8)
-		end)
-	end
-end)
-
 local camera = workspace.CurrentCamera
-local function aboveGround(p: Vector3): Vector3
-	local params = RaycastParams.new()
-	params.FilterType = Enum.RaycastFilterType.Exclude
-	local hit = workspace:Raycast(Vector3.new(p.X, 1200, p.Z), Vector3.new(0, -1600, 0), params)
-	if hit and hit.Position.Y + 30 > p.Y then
-		return Vector3.new(p.X, hit.Position.Y + 30, p.Z)
-	end
-	return p
-end
-
-local shotIndex, shotStart = 1, os.clock()
-local fixed: { Vector3 } = {}
-local function shotCFrame(): CFrame
-	local shot = SHOTS[shotIndex]
-	local t = math.clamp((os.clock() - shotStart) / SHOT_TIME, 0, 1)
-	local e = t * t * (3 - 2 * t)
-	local pos = shot[1]:Lerp(shot[2], e)
-	if not fixed[shotIndex] then
-		fixed[shotIndex] = aboveGround(pos) - pos
-	end
-	pos += fixed[shotIndex]
-	-- handheld sway + a slow roll
-	local c = os.clock()
-	local sway = Vector3.new(math.sin(c * 0.7) * 0.8, math.sin(c * 0.9 + 1) * 0.5, math.cos(c * 0.6) * 0.8)
-	return CFrame.lookAt(pos + sway, shot[3]) * CFrame.Angles(0, 0, math.sin(c * 0.35) * 0.02)
-end
-
 local fader = Instance.new("Frame")
-fader.BackgroundColor3 = Color3.fromRGB(8, 4, 2)
+fader.BackgroundColor3 = Color3.fromRGB(12, 10, 40)
 fader.BackgroundTransparency = 1
 fader.BorderSizePixel = 0
 fader.Size = UDim2.fromScale(1, 1)
 fader.ZIndex = 4
+fader.Visible = false
 fader.Parent = root
 
 local flying = true
@@ -628,46 +431,42 @@ RunService:BindToRenderStep("PH_LoadingCamera", Enum.RenderPriority.Camera.Value
 	end
 	camera = workspace.CurrentCamera
 	camera.CameraType = Enum.CameraType.Scriptable
-	local elapsed = os.clock() - shotStart
-	camera.FieldOfView = 58 + math.clamp(elapsed / SHOT_TIME, 0, 1) * 6 -- slow push
-	if elapsed > SHOT_TIME then
-		shotIndex = shotIndex % #SHOTS + 1
-		shotStart = os.clock()
-		fader.BackgroundTransparency = 0
-		TweenService:Create(fader, TweenInfo.new(0.9), { BackgroundTransparency = 1 }):Play()
-	elseif elapsed > SHOT_TIME - 0.6 then
-		fader.BackgroundTransparency = 1 - (elapsed - (SHOT_TIME - 0.6)) / 0.6
-	end
-	camera.CFrame = shotCFrame()
+	camera.CFrame = CFrame.lookAt(Vector3.new(0, 400, 930), Vector3.new(0, 1000, 929))
 end)
 
--- every frame: rays turn, the logo breathes, embers rise, the stripes scroll, the button pulses
+-- every frame: the layers drift, the dinos breathe and hop, the raptor runs, the button pulses
 local progress, shown = 0, 0
 local animConn = RunService.RenderStepped:Connect(function(dt)
 	local c = os.clock()
-	rays.Rotation = (c * 6) % 360
-	logo.Rotation = math.sin(c * 0.8) * 0.8
-	logo.Position = UDim2.fromOffset(500, 175 + math.sin(c * 1.3) * 4)
-	glowDisc.ImageTransparency = 0.25 + math.sin(c * 1.7) * 0.08
+	rays.Rotation = (c * 5) % 360
+	hills.Position = UDim2.fromScale(0.5 + math.sin(c * 0.25) * 0.004, 0.5)
+	jungle.Position = UDim2.fromScale(0.5 + math.sin(c * 0.25) * 0.014, 1.012)
+	for _, a in actors do
+		-- squash and stretch, with a hop now and then
+		local s = math.sin(c * 2.6 + a.Phase) * 0.018
+		local h = math.max(0, math.sin((c + a.Phase) * 1.1)) ^ 24
+		a.F.Size = UDim2.fromOffset(a.W * (1 - s), a.Hh * (1 + s + h * 0.03))
+		a.F.Position = UDim2.fromScale(a.X, a.Y - h * 0.035)
+		a.F.Rotation = math.sin(c * 1.3 + a.Phase) * 1.2
+	end
 	for _, e in embers do
 		e.Y -= e.Speed * dt
 		if e.Y < -0.05 then
 			e.Y = 1.05
 			e.X = math.random()
 		end
-		local x = e.X + math.sin(c * 1.4 + e.Phase) * e.Sway
-		e.F.Position = UDim2.fromScale(x, e.Y)
+		e.F.Position = UDim2.fromScale(e.X + math.sin(c * 1.2 + e.Phase) * e.Sway, e.Y)
 		e.F.Size = UDim2.fromOffset(e.Size, e.Size)
-		local flicker = 0.25 + 0.35 * (0.5 + 0.5 * math.sin(c * 6 + e.Phase * 3))
-		e.F.BackgroundTransparency = flicker + (1 - math.clamp(e.Y * 1.4, 0, 1)) * 0.5
+		e.F.ImageTransparency = 0.25 + 0.4 * (0.5 + 0.5 * math.sin(c * 4 + e.Phase * 3))
 	end
-	stripes.Position = UDim2.fromOffset(-((c * 40) % 28) - 28, 0)
+	stripes.Position = UDim2.fromOffset(((c * 50) % 44) - 44, 0)
 	-- the bar eases toward the real progress so it always moves smoothly
 	shown += (progress - shown) * math.min(1, dt * 6)
-	fill.Size = UDim2.fromScale(shown, 1)
-	local w = 580 - 28
-	foot.Position = UDim2.fromOffset(210 + 14 + w * shown, 435 + math.abs(math.sin(c * 7)) * -6)
-	foot.Rotation = 90 + math.sin(c * 7) * 12
+	local min = BAR_H - 8
+	local w = min + (BAR_W - 8 - min) * shown
+	fill.Size = UDim2.new(0, w, 1, -8)
+	foot.Position = UDim2.fromOffset(BAR_X + 4 + w - 14, BAR_Y + 2 - math.abs(math.sin(c * 9)) * 9)
+	foot.Rotation = 6 + math.sin(c * 18) * 5
 	if deploy.Visible then
 		deployScale.Scale = 1 + math.sin(c * 4) * 0.035
 		shineGrad.Offset = Vector2.new(((c * 0.8) % 3) - 1, 0) -- sweeps across, then rests off the edge
@@ -678,7 +477,7 @@ end)
 -- Loading steps
 ---------------------------------------------------------------------------------------------
 local dots = 0
-local baseText = "CONNECTING"
+local baseText = "LOADING"
 task.spawn(function()
 	while gui.Parent and not deploy.Visible do
 		dots = dots % 3 + 1
@@ -700,36 +499,33 @@ local function waitUntil(fn: () -> boolean, timeout: number)
 	end
 end
 
-setProgress(0.03, "Connecting to the expedition")
+setProgress(0.03, "Loading")
 if not game:IsLoaded() then
 	game.Loaded:Wait()
 end
-setProgress(0.15, "Unrolling the map")
+setProgress(0.15, "Drawing the map")
 waitUntil(function()
 	return workspace:FindFirstChildOfClass("Terrain") ~= nil and #workspace:GetChildren() > 3
 end, 20)
--- reveal the world behind the title
-TweenService:Create(blackout, TweenInfo.new(1.6), { BackgroundTransparency = 1 }):Play()
-
-setProgress(0.25, "Waking up base camp")
+setProgress(0.25, "Waking up the dinos")
 waitUntil(function()
 	return ReplicatedStorage:GetAttribute("ServerReady") == true
 end, 30)
 local shared = ReplicatedStorage:WaitForChild("Shared", 30)
 
-setProgress(0.35, "Finding your ranger file")
+setProgress(0.35, "Finding your stuff")
 waitUntil(function()
 	return player:GetAttribute("DataLoaded") == true
 end, 40)
 
-setProgress(0.45, "Lacing up your boots")
+setProgress(0.45, "Putting on your boots")
 waitUntil(function()
 	local c = player.Character
 	return c ~= nil and c:FindFirstChild("HumanoidRootPart") ~= nil
 end, 30)
 
 -- preload textures, icons and sounds in batches so the bar moves
-setProgress(0.5, "Painting the jungle")
+setProgress(0.5, "Growing the jungle")
 local assets: { any } = {}
 for _, v in MaterialService:GetDescendants() do
 	if v:IsA("MaterialVariant") then
@@ -802,11 +598,11 @@ local function preload(list: { any }, from: number, to: number, text: string, is
 	end
 end
 
-preload(assets, 0.5, 0.68, "Painting the jungle", false)
-preload(images, 0.68, 0.76, "Sharpening the claws", false)
-preload(sounds, 0.76, 0.94, "Tuning the roars", true)
+preload(assets, 0.5, 0.68, "Growing the jungle", false)
+preload(images, 0.68, 0.76, "Brushing dino teeth", false)
+preload(sounds, 0.76, 0.94, "Practising roars", true)
 
-setProgress(0.97, "Charging the wrist tablet")
+setProgress(0.97, "Almost there")
 waitUntil(function()
 	return playerGui:FindFirstChild("PH_HUD") ~= nil or os.clock() - preloadStart > 6
 end, 8)
@@ -814,7 +610,7 @@ setProgress(1, "Ready")
 task.wait(0.35)
 
 ---------------------------------------------------------------------------------------------
--- DEPLOY
+-- PLAY
 ---------------------------------------------------------------------------------------------
 barSlab.Visible = false
 foot.Visible = false
@@ -825,7 +621,7 @@ deployGlow.Visible = true
 deployScale.Scale = 0.2
 TweenService:Create(deployScale, TweenInfo.new(0.5, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = 1 }):Play()
 hint.Visible = true
-hint.Text = if UserInputService.TouchEnabled then "Tap to jump into the valley" else "Click DEPLOY or press SPACE"
+hint.Text = if UserInputService.PreferredInput == Enum.PreferredInput.Touch then "" else "or press SPACE"
 
 local deployed = false
 local done = Instance.new("BindableEvent")
@@ -849,11 +645,11 @@ keyConn:Disconnect()
 -- squash the button, punch the logo, fade to black, hand the camera back, fade in on the player
 deploy.Active = false
 TweenService:Create(deployScale, TweenInfo.new(0.12), { Scale = 0.88 }):Play()
-TweenService:Create(logoScale, TweenInfo.new(0.5, Enum.EasingStyle.Back, Enum.EasingDirection.In), { Scale = 1.5 }):Play()
-TweenService:Create(logo, TweenInfo.new(0.5), { ImageTransparency = 1 }):Play()
+
 title:FadeOut(0.45)
 local black = TweenService:Create(fader, TweenInfo.new(0.5), { BackgroundTransparency = 0 })
 fader.ZIndex = 50
+fader.Visible = true
 black:Play()
 task.wait(0.55)
 fader.BackgroundTransparency = 0
@@ -868,8 +664,9 @@ if not player.PlayerScripts:FindFirstChild("Client") then
 	camera.CameraType = Enum.CameraType.Custom
 end
 
+root.BackgroundTransparency = 1
 for _, child in root:GetChildren() do
-	if child ~= fader then
+	if child ~= fader and child:IsA("GuiObject") then
 		child.Visible = false
 	end
 end

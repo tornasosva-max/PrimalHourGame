@@ -52,7 +52,7 @@ function OrdersKit.Draw(body: Instance, board: string, remote: string, close: ()
 				end)
 			end)
 		end
-		ShopRow.Tip(body, 0, "Hourglass", "Getting today's orders...", Color3.fromRGB(112, 79, 60))
+		ShopRow.Tip(body, 0, "Hourglass", "Getting today's orders...", Color3.fromRGB(49, 62, 159))
 		return
 	end
 	local list = Orders.For(board, player.UserId, rec.Day, rec.Ctx or 0)
@@ -92,7 +92,7 @@ function OrdersKit.Draw(body: Instance, board: string, remote: string, close: ()
 			end }
 		end
 		ShopRow.Card(body, {
-			Order = i, Id = "Order" .. i, Color = if isDone then Color3.fromRGB(62, 82, 60) else Color3.fromRGB(87, 59, 46):Lerp(color, 0.35), Glow = color, Pic = o.Item,
+			Order = i, Id = "Order" .. i, Color = if isDone then Color3.fromRGB(62, 82, 60) else Color3.fromRGB(36, 45, 125):Lerp(color, 0.35), Glow = color, Pic = o.Item,
 			Name = want, Line = Orders.Names[o.Tier],
 			Bar = { if isDone then o.Need else have, o.Need, if isDone or have >= o.Need then PicKit.GO else Color3.fromRGB(255, 170, 50) },
 			Pay = { Credits = o.Credits, Amber = o.Amber },

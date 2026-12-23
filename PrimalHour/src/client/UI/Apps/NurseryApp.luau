@@ -176,7 +176,7 @@ local function hatch(index: number, egg)
 	if invoke("Hatch", index).Ok then
 		hatched = index
 		NurseryApp.Render()
-		PicKit.Yay({ Title = `IT'S A {string.upper(egg.Name)}!`, Sub = "Your baby dino is here!", Egg = egg.Color, Model = dinoModel(egg, 0.45), Color = egg.Color, Sound = "LevelUp", Time = 2.6 })
+		PicKit.Yay({ Title = `IT'S A {string.upper(egg.Name)}!`, Sub = "Your baby dino is here!", Egg = egg.Species, Model = dinoModel(egg, 0.45), Color = egg.Color, Sound = "LevelUp", Time = 2.6 })
 	end
 end
 
@@ -201,7 +201,7 @@ local function showNest(index: number)
 	end
 	local ready = left() <= 0
 	panel:Show({
-		Key = `Nest{index}{egg.Species}`, Name = string.upper(egg.Name) .. " EGG", Color = egg.Color, Egg = egg.Color, Nest = true,
+		Key = `Nest{index}{egg.Species}`, Name = string.upper(egg.Name) .. " EGG", Color = egg.Color, Egg = egg.Species, Nest = true,
 		Tag = if ready then "READY!" else nil,
 		Note = if ready then "It's moving! Tap HATCH!" else "It warms up even when you're away!",
 		Bars = { { "Egg", "WARM", math.clamp(1 - left() / total, 0, 1), Color3.fromRGB(255, 165, 50) } },
@@ -315,7 +315,7 @@ local function nestTile(i: number, nest)
 		Key = `{nest.Species or ""}{nest.HatchAt or 0}`,
 		Art = function(art: Frame)
 			-- a straw nest with the egg sitting in it
-			local shape = PicKit.Egg(art, egg and egg.Color, 96, 2, true)
+			local shape = PicKit.Egg(art, egg and egg.Species, 88, 2, true)
 			shape.Position = UDim2.fromScale(0.5, 0.46)
 			if not egg then
 				timers[id] = nil
@@ -415,7 +415,7 @@ function NurseryApp.Render()
 			Id = id, Name = string.upper(egg.Name), Color = egg.Color, Look = "Plain", Level = lv,
 			Price = { "Credits", PicKit.Num(egg.Credits), ok },
 			Art = function(art: Frame)
-				local e = PicKit.Egg(art, egg.Color, 84, 2)
+				local e = PicKit.Egg(art, egg.Species, 82, 2)
 				e.Position = UDim2.fromScale(0.5, 0.42)
 			end,
 			OnTap = function()

@@ -503,7 +503,7 @@ function RebirthService.Rebirth(player: Player): (boolean, string)
 	Net.Get("Announce"):FireAllClients({
 		Icon = "Star",
 		Text = `{string.upper(player.DisplayName)} REBIRTHED!`,
-		Subtext = `Rebirth {r.Count}: back to Level 1 with +{bonus}% XP and Credits for good.`,
+		Subtext = `Rebirth {r.Count}: back to Level 1 with +{bonus}% XP and Coins for good.`,
 		Color = Rebirth.Color,
 	})
 	Net.Get("Feed"):FireAllClients({ Text = `{player.DisplayName} rebirthed (Rebirth {r.Count})!`, Color = Rebirth.Color })

@@ -48,7 +48,7 @@ local ICON = {
 local COLOR = {
 	Kill = Color3.fromRGB(225, 75, 60), Capture = Color3.fromRGB(95, 190, 90), Photo = Color3.fromRGB(80, 160, 240),
 	SupplyDrop = Color3.fromRGB(235, 150, 50), Landmark = Color3.fromRGB(80, 160, 240), Amber = Color3.fromRGB(255, 160, 40),
-	Fossil = Color3.fromRGB(180, 165, 140), EarnCredits = Color3.fromRGB(255, 200, 50), ApexDamage = Color3.fromRGB(220, 80, 60),
+	Fossil = Color3.fromRGB(144, 166, 239), EarnCredits = Color3.fromRGB(255, 200, 50), ApexDamage = Color3.fromRGB(220, 80, 60),
 	SurviveNight = Color3.fromRGB(95, 85, 180), Mine = Color3.fromRGB(120, 130, 150), Perfect = Color3.fromRGB(120, 130, 150),
 	Guardian = Color3.fromRGB(170, 70, 190), Cave = Color3.fromRGB(120, 110, 150),
 }
@@ -67,7 +67,7 @@ end
 local function rewards(parent: Instance, r: any, x: number, y: number, size: number)
 	local row = Instance.new("Frame")
 	row.Name = "Rewards"
-	row.BackgroundColor3 = Color3.fromRGB(55, 29, 20)
+	row.BackgroundColor3 = Color3.fromRGB(23, 27, 77)
 	row.AutomaticSize = Enum.AutomaticSize.X
 	row.Position = UDim2.fromOffset(x, y)
 	row.Size = UDim2.fromOffset(0, size + 6)
@@ -338,10 +338,10 @@ local function boardCard(board: any, x: number, y: number, color: Color3)
 			break
 		end
 		local ry = 39 + (r - 1) * 28
-		PicKit.Badge(f, tostring(r), nil, MEDAL[r] or Color3.fromRGB(136, 87, 65), 24, 3, { Position = UDim2.fromOffset(28, ry + 12) })
+		PicKit.Badge(f, tostring(r), nil, MEDAL[r] or Color3.fromRGB(60, 77, 179), 24, 3, { Position = UDim2.fromOffset(28, ry + 12) })
 		Cartoon.Text(f, tostring(entry.Name), 17, { TextTruncate = Enum.TextTruncate.AtEnd, Position = UDim2.fromOffset(48, ry), Size = UDim2.fromOffset(200, 24), ZIndex = 3 }).TextXAlignment = Enum.TextXAlignment.Left
 		local n = tonumber(entry.Value)
-		Cartoon.Text(f, (if n then PicKit.Num(n) else tostring(entry.Value)) .. (if board.Suffix == " CR" then "" else board.Suffix), 17, { TextColor3 = GOLD, TextXAlignment = Enum.TextXAlignment.Right, Position = UDim2.fromOffset(236, ry), Size = UDim2.fromOffset(124, 24), ZIndex = 3 })
+		Cartoon.Text(f, (if n then PicKit.Num(n) else tostring(entry.Value)) .. (if board.Suffix == " Coins" then "" else board.Suffix), 17, { TextColor3 = GOLD, TextXAlignment = Enum.TextXAlignment.Right, Position = UDim2.fromOffset(236, ry), Size = UDim2.fromOffset(124, 24), ZIndex = 3 })
 	end
 end
 
@@ -353,7 +353,7 @@ local function renderTop(): number
 		timer.Text = `starts again in {Calendar.Format(Calendar.WeekEndsAt() - workspace:GetServerTimeNow())}`
 	end)
 	y += 40
-	local prizes = card(y, 74, Color3.fromRGB(170, 115, 35))
+	local prizes = card(y, 74, Color3.fromRGB(86, 107, 208))
 	Cartoon.TitleText(prizes, "PRIZES", 22, { Position = UDim2.fromOffset(18, 22), Size = UDim2.fromOffset(90, 30), ZIndex = 3 })
 	for i, p in Quests.WeeklyPrizes do
 		local x = 116 + (i - 1) * 214
@@ -414,7 +414,7 @@ function QuestsApp.Build(container: Frame)
 	body.BackgroundTransparency = 1
 	body.BorderSizePixel = 0
 	body.ScrollBarThickness = 8
-	body.ScrollBarImageColor3 = Color3.fromRGB(255, 205, 80)
+	body.ScrollBarImageColor3 = Color3.fromRGB(120, 140, 255)
 	body.Position = UDim2.fromOffset(10, 56)
 	body.Size = UDim2.new(1, -18, 1, -62)
 	body.Parent = container

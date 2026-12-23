@@ -87,14 +87,14 @@ local function showLandmarkCard(def, granted)
 		ZIndex = 2,
 	})
 	if granted and granted.Credits then
-		local chip = Cartoon.Card(card, Color3.fromRGB(74, 41, 27), {
+		local chip = Cartoon.Card(card, Color3.fromRGB(27, 34, 98), {
 			Position = UDim2.fromOffset(110, 120),
 			Size = UDim2.fromOffset(130, 28),
 			SliceScale = 0.2,
 			ZIndex = 2,
 		})
 		Cartoon.Icon(chip, "Coin", 24, { AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0, 4, 0.5, 0), ZIndex = 3 })
-		Cartoon.Text(chip, `+{granted.Credits} CR`, 15, {
+		Cartoon.Text(chip, `+{granted.Credits} Coins`, 15, {
 			TextColor3 = Color3.fromRGB(255, 215, 80),
 			Position = UDim2.fromOffset(32, 0),
 			Size = UDim2.new(1, -36, 1, 0),

@@ -48,13 +48,13 @@ local Weekly = {
 -- Daily supply streak (claimed from the Daily Supply window). Miss a day and it restarts at
 -- day 1. Icon = a skill-sheet icon id (Config.Icons) for the card.
 local Streak = {
-	{ Title = "Field Pay", Text = "250 Credits", Credits = 250, Icon = "KillCredits" },
-	{ Title = "Med Kit", Text = "2 Med-Syringes", Items = { MedSyringe = 2 }, Credits = 100, Icon = "ConsumableHeal" },
-	{ Title = "Amber Haul", Text = "30 Amber", Amber = 30, Icon = "AmberYield" },
-	{ Title = "Ordnance", Text = "2 Flashbangs + 1 Tar Grenade", Items = { Flashbang = 2, TarGrenade = 1 }, Credits = 150, Icon = "Ultimate" },
-	{ Title = "Hazard Pay", Text = "1,000 Credits", Credits = 1000, Icon = "KillCredits" },
-	{ Title = "Fossil Shards", Text = "5 Fossil Shards", FossilShards = 5, Icon = "XPGain" },
-	{ Title = "Chronos Cache", Text = "2,500 CR + 10 Shards + 50 Amber", Credits = 2500, FossilShards = 10, Amber = 50, Cosmetic = "Outfit_AmberStalker", Icon = "Ultimate", Big = true },
+	{ Title = "Coins!", Text = "250 Coins", Credits = 250, Icon = "KillCredits" },
+	{ Title = "Heals", Text = "2 Med-Syringes", Items = { MedSyringe = 2 }, Credits = 100, Icon = "ConsumableHeal" },
+	{ Title = "Amber", Text = "30 Amber", Amber = 30, Icon = "AmberYield" },
+	{ Title = "Bombs", Text = "2 Flashbangs + 1 Tar Bomb", Items = { Flashbang = 2, TarGrenade = 1 }, Credits = 150, Icon = "Ultimate" },
+	{ Title = "More Coins!", Text = "1,000 Coins", Credits = 1000, Icon = "KillCredits" },
+	{ Title = "Shards", Text = "5 Fossil Shards", FossilShards = 5, Icon = "XPGain" },
+	{ Title = "Super Chest", Text = "2,500 Coins + 10 Shards + 50 Amber", Credits = 2500, FossilShards = 10, Amber = 50, Cosmetic = "Outfit_AmberStalker", Icon = "Ultimate", Big = true },
 }
 return {
 	DailyPool = DailyPool,
@@ -71,7 +71,7 @@ return {
 		{ Id = "BiggestKill", Title = "BIGGEST KILL", Stat = "BiggestKill", Suffix = " size" },
 		{ Id = "Captures", Title = "MOST CAPTURES", Stat = "Captures", Suffix = "" },
 		{ Id = "NightsSurvived", Title = "NIGHTS SURVIVED", Stat = "NightsSurvived", Suffix = "" },
-		{ Id = "CreditsEarned", Title = "CREDITS EARNED", Stat = "CreditsEarned", Suffix = " CR" },
+		{ Id = "CreditsEarned", Title = "COINS EARNED", Stat = "CreditsEarned", Suffix = " Coins" },
 		{ Id = "Rebirths", Title = "MOST REBIRTHS", Stat = "Rebirths", Suffix = "", Positive = true }, -- v139 (only players who rebirthed)
 	},
 	-- v99 Weekly boards: reset every Monday 00:00 UTC (Modules/Calendar). Stats live in

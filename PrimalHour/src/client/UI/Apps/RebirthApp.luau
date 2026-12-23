@@ -511,13 +511,13 @@ local function show(item)
 		button = if ok then { Text = "GET IT!", Pic = "RebirthTokens", Color = PicKit.GO, Shine = true, OnTap = function()
 			if ShopKit.Invoke("Rebirth", "Buy", item.Id).Ok then
 				sfx("Purchase")
-				PicKit.Yay({ Title = name .. "!", Sub = "Only rebirth heroes have this!", Model = modelOf(item), Color = CYAN })
+				PicKit.Yay({ Title = name .. "!", Sub = "Only rebirth heroes have this!", Model = modelOf(item), Pic = PicKit.PicOf(item.Id), Color = CYAN })
 			end
 		end } else { Text = "REBIRTH FOR TOKENS", Icon = "Lock", Color = PicKit.OFF }
 	end
 	panel:Show({
 		Key = item.Id, Name = name, Color = CYAN, Tag = if mine then "YOURS" else nil, TagColor = Cartoon.GREEN,
-		Model = modelOf(item),
+		Model = modelOf(item), Pic = PicKit.PicOf(item.Id),
 		Facts = { { "Sparkle", BLURB[item.Id] or "REBIRTH GEAR" } },
 		Need = need, NeedTitle = "IT COSTS",
 		Note = if level() < Rebirth.FullPowerLevel then `Grows with you! Full power at level {Rebirth.FullPowerLevel}.` else nil,
@@ -544,7 +544,7 @@ function renderShop()
 				picked = item
 			end
 			list:Tile({
-				Id = item.Id, Name = nameOf(item), Color = CYAN, Zoom = 0.66, Model = modelOf(item),
+				Id = item.Id, Name = nameOf(item), Color = CYAN, Zoom = 0.66, Model = modelOf(item), Pic = PicKit.PicOf(item.Id),
 				Look = if g[1] == "Ready" then "Ready" elseif g[1] == "Yours" then (if isEquipped(item) then "On" else "Mine") else "Plain",
 				Price = if g[1] == "Yours" then nil else { "RebirthTokens", tostring(item.Tokens), have >= item.Tokens },
 				OnTap = function()

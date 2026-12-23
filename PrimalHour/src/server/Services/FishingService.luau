@@ -408,7 +408,7 @@ actions.Buy = function(player: Player, data, rodId)
 		return result(false, why or "Locked.")
 	end
 	if not DataService.SpendCurrency(player, "Credits", rod.Buy, "Rod:" .. rodId) then
-		return result(false, "Not enough Credits.")
+		return result(false, "Not enough Coins.")
 	end
 	f.Rods[rodId] = true
 	f.Rod = rodId
@@ -448,10 +448,10 @@ actions.Craft = function(player: Player, data, rodId)
 		return result(false, "Missing: " .. table.concat(lacking, ", "))
 	end
 	if (data.Currencies.Credits or 0) < credits then
-		return result(false, "Not enough Credits.")
+		return result(false, "Not enough Coins.")
 	end
 	if credits > 0 and not DataService.SpendCurrency(player, "Credits", credits, "Rod:" .. rodId) then
-		return result(false, "Not enough Credits.")
+		return result(false, "Not enough Coins.")
 	end
 	for id, n in rod.Cost do
 		if id ~= "Credits" then

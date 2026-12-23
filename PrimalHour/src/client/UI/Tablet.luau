@@ -86,8 +86,7 @@ local function refreshButtons()
 	local id = currentApp or ""
 	local color = Cartoon.Colors[id]
 	if color and bodySlab and headerMedal then
-		bodySlab.ImageColor3 = Cartoon.Lighten(color, 0.18) -- (the stone art + shading darken it; keep it bright)
-		headerMedal.ImageColor3 = Cartoon.Lighten(color, 0.45)
+		bodySlab.ImageColor3 = color
 	end
 	if headerIcon and currentApp then
 		if Icons.HasUI(id) then
@@ -299,8 +298,8 @@ function Tablet._rebuildBar()
 			LayoutOrder = i,
 			Size = UDim2.new(1, -10, 0, tileH),
 			Vertical = true,
-			IconSize = math.floor(tileH * 0.6),
-			TextSize = 15,
+			IconSize = math.floor(tileH * 0.68),
+			TextSize = 16,
 			Corner = 12,
 		})
 		local medal = b:FindFirstChild("Medallion")
@@ -351,7 +350,7 @@ function Tablet.Init()
 	backdrop.Name = "Backdrop"
 	backdrop.Text = ""
 	backdrop.AutoButtonColor = false
-	backdrop.BackgroundColor3 = Color3.fromRGB(6, 8, 6)
+	backdrop.BackgroundColor3 = Color3.fromRGB(12, 10, 44)
 	backdrop.BackgroundTransparency = 1
 	backdrop.Size = UDim2.fromScale(1, 1)
 	backdrop.Parent = gui
@@ -388,30 +387,12 @@ function Tablet.Init()
 	rescale()
 	workspace.CurrentCamera:GetPropertyChangedSignal("ViewportSize"):Connect(rescale)
 
-	-- v141: the same look as the game's new pop-up windows: a chunky slab painted in the open app's
-	-- colour, a big medallion with the app's picture, its name in bold cartoon letters, a red X and a
-	-- dark screen with faint fossil prints. Ferns and a few fossils peek in around the edges.
-	local Pre = Icons.Pre
-	local function img(name: string, image: string, props: { [string]: any }): ImageLabel
-		local i = Instance.new("ImageLabel")
-		i.Name = name
-		i.BackgroundTransparency = 1
-		i.Image = image
-		i.Interactable = false
-		for k, v in props do
-			(i :: any)[k] = v
-		end
-		i.Parent = props.Parent or device
-		return i
-	end
+	-- v167: the same look as every other window: a frame in the open app's colour with comic dots, its
+	-- picture popping out of the corner, a chunky title, a red X on the corner, a deep navy screen.
 	local slab = Cartoon.Slab(device, Cartoon.Colors.Map, 0.6)
 	slab.Name = "Body"
-	slab.ZIndex = 0
 	slab.Interactable = false
 	bodySlab = slab
-	-- v155: a toy brick: studs along the top edge and over the header, in the open app's colour
-	Cartoon.StudTop(slab, Cartoon.Colors.Map, { Width = 28, Inset = 90 })
-	Cartoon.StudFace(slab, Cartoon.Colors.Map, { Position = UDim2.fromOffset(14, 12), Size = UDim2.new(1, -28, 0, 44), Transparency = 0.5, Stud = 24, Follow = 0.2 })
 
 	content = Instance.new("Frame")
 	content.Name = "Content"
@@ -421,40 +402,29 @@ function Tablet.Init()
 	content.Size = UDim2.new(1, -184, 1, -86)
 	content.ClipsDescendants = true
 	content.Parent = device
-	UIKit.HandCorner(content, 16)
+	UIKit.Corner(content, 20)
 	local cs = UIKit.Stroke(content, Cartoon.INK, 3, 0)
 	cs.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
-	img("Fossils", Pre.FossilTile, { Parent = content, ScaleType = Enum.ScaleType.Tile, TileSize = UDim2.fromOffset(300, 300), Size = UDim2.fromScale(1, 1), ZIndex = 0, ImageTransparency = 0.55 })
+	Cartoon.Pattern(content, 0.94)
 
-	-- the open app's picture on a big medallion, and its name in big cartoon letters
-	headerMedal = img("Medallion", Pre.Medallion, { Position = UDim2.fromOffset(-14, -18), Size = UDim2.fromOffset(88, 88), ZIndex = 9 })
-	headerIcon = Cartoon.Icon(headerMedal, "Map", 66, { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.48), ZIndex = 10 })
+	-- the open app's picture, big, hanging over the corner
+	headerMedal = Instance.new("ImageLabel")
+	headerMedal.Name = "Medallion"
+	headerMedal.BackgroundTransparency = 1
+	headerMedal.Position = UDim2.fromOffset(-24, -30)
+	headerMedal.Size = UDim2.fromOffset(108, 108)
+	headerMedal.ZIndex = 9
+	headerMedal.Interactable = false
+	headerMedal.Parent = device
+	headerIcon = Cartoon.Icon(headerMedal, "Map", 108, { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), ZIndex = 10 })
 	headerIcon.Interactable = false
-	titleLabel = Cartoon.TitleText(device, "", 34, { Position = UDim2.fromOffset(84, 12), Size = UDim2.new(1, -330, 0, 42), TextScaled = true, ZIndex = 4 })
+	Cartoon.Alive(headerIcon)
+	titleLabel = Cartoon.TitleText(device, "", 34, { Position = UDim2.fromOffset(92, 14), Size = UDim2.new(1, -190, 0, 40), TextScaled = true, ZIndex = 4 })
 	local tcap = Instance.new("UITextSizeConstraint")
 	tcap.MaxTextSize = 34
 	tcap.Parent = titleLabel
-	Cartoon.Text(device, "PRIMAL HOUR", 14, {
-		TextColor3 = Color3.fromRGB(255, 214, 110),
-		TextXAlignment = Enum.TextXAlignment.Right,
-		AnchorPoint = Vector2.new(1, 0),
-		Position = UDim2.new(1, -78, 0, 23),
-		Size = UDim2.fromOffset(160, 20),
-		ZIndex = 4,
-	})
 
-	-- close: the red X button of the new windows
-	local close = Cartoon.Card(device, Cartoon.RED, {
-		Name = "Close",
-		AnchorPoint = Vector2.new(1, 0),
-		Position = UDim2.new(1, -12, 0, 10),
-		Size = UDim2.fromOffset(52, 46),
-		SliceScale = 0.3,
-		ZIndex = 10,
-	}, true) :: any
-	Cartoon.Icon(close, "Close", 32, { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.48), ZIndex = 11 })
-	Cartoon.Bouncy(close, 1.12)
-	close.Activated:Connect(Tablet.Close)
+	Cartoon.CloseButton(device, Tablet.Close, 10)
 
 	appBar = Instance.new("Frame")
 	appBar.Name = "AppBar"
@@ -472,21 +442,6 @@ function Tablet.Init()
 	barPad.PaddingTop = UDim.new(0, 2)
 	barPad.Parent = appBar
 
-	-- ferns growing in from the bottom corners, a few small fossils and leaves around the edges
-	img("FernLeft", Pre.FernBig, { AnchorPoint = Vector2.new(0, 1), Position = UDim2.new(0, -26, 1, 22), Size = UDim2.fromOffset(150, 150), ZIndex = 9 })
-	img("FernRight", Pre.FernBig, { AnchorPoint = Vector2.new(1, 1), Position = UDim2.new(1, 30, 1, 26), Size = UDim2.fromOffset(130, 130), Rotation = 8, ZIndex = 9 })
-	local decor = Cartoon.Decorate(device, {
-		{ "Leaf", 1, 1, -150, 14, 44, -30 },
-		{ "Ammonite", 0, 0, 14, 118, 40, 0 },
-		{ "Footprint", 1, 0, -14, 160, 34, 20 },
-		{ "Bone", 0, 1, 190, 14, 50, 12 },
-	}, 9)
-	local ammonite: GuiObject? = nil
-	for _, d in decor:GetChildren() do
-		if d:IsA("GuiObject") and d.Position.X.Scale == 0 and d.Position.Y.Offset == 118 then
-			ammonite = d
-		end
-	end
 
 	setStandMode = function(on: boolean)
 		standMode = on
@@ -496,9 +451,7 @@ function Tablet.Init()
 		content.Position = UDim2.fromOffset(if on then 24 else 160, 62)
 		content.Size = UDim2.new(1, if on then -48 else -184, 1, -86)
 		appBar.Visible = not on
-		if ammonite then
-			ammonite.Visible = not on -- it sits where the screen's edge is in stand mode
-		end
+
 		rescale()
 	end
 	Tablet._rebuildBar()

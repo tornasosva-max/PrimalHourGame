@@ -33,7 +33,7 @@ local player = Players.LocalPlayer
 local FishingUI = {}
 
 local RARITY_COLOR = {
-	Junk = Color3.fromRGB(157, 126, 108),
+	Junk = Color3.fromRGB(100, 123, 219),
 	Common = Color3.fromRGB(175, 185, 195),
 	Uncommon = Color3.fromRGB(90, 190, 90),
 	Rare = Color3.fromRGB(60, 140, 240),
@@ -341,19 +341,19 @@ local function catchCard(c)
 			local word = Fishing.SizeWord(c.Size or 1)
 			table.insert(bits, (if word ~= "" then word .. " " else "") .. Fishing.KgText(c.Kg))
 		end
-		table.insert(bits, if def.Rarity == "Junk" then `junk, sells for {def.Price} CR` else `{string.upper(def.Rarity)} · sells for {def.Price} CR`)
+		table.insert(bits, if def.Rarity == "Junk" then `junk, sells for {def.Price} Coins` else `{string.upper(def.Rarity)} · sells for {def.Price} Coins`)
 		sub = table.concat(bits, "  ·  ")
 		local tags = {}
 		if c.Golden then
 			table.insert(tags, "GOLDEN FISH! +AMBER")
 		end
 		if c.NewSpecies then
-			table.insert(tags, `NEW IN YOUR FISH BOOK! +{c.NewSpecies.Credits or 0} CR`)
+			table.insert(tags, `NEW IN YOUR FISH BOOK! +{c.NewSpecies.Credits or 0} Coins`)
 		elseif c.Record then
 			table.insert(tags, "NEW RECORD! Your biggest one yet")
 		end
 		if c.Trophy then
-			table.insert(tags, `TROPHY BONUS +{c.Trophy} CR`)
+			table.insert(tags, `TROPHY BONUS +{c.Trophy} Coins`)
 		end
 		if #tags > 0 then
 			local tag = Cartoon.Text(card, table.concat(tags, "   "), 15, { FontFace = Cartoon.Title, Position = UDim2.fromOffset(140, 124), Size = UDim2.new(1, -156, 0, 22), TextXAlignment = Enum.TextXAlignment.Left, TextColor3 = Color3.fromRGB(255, 220, 90), ZIndex = 3 })
@@ -365,7 +365,7 @@ local function catchCard(c)
 	elseif c.Kind == "Gun" then
 		sub = `{string.upper(c.Rarity)} GUN! It's in your Armory!`
 	else
-		sub = "Sunken treasure! Credits inside!"
+		sub = "Sunken treasure! Coins inside!"
 	end
 	Cartoon.Text(card, sub, 15, { Position = UDim2.fromOffset(140, 78), Size = UDim2.new(1, -150, 0, 34), TextWrapped = true, TextXAlignment = Enum.TextXAlignment.Left, TextYAlignment = Enum.TextYAlignment.Top, ZIndex = 3 })
 	uiBurst(gui, UDim2.fromScale(0.5, 0.33), { color, Color3.fromRGB(255, 255, 255), Color3.fromRGB(255, 230, 90) }, if c.Rarity == "Mythic" or c.Rarity == "Legendary" then 60 else 24, 260)
@@ -769,9 +769,9 @@ local function refreshPill()
 			icon = if zone == "Lava" then "LavaFishing" else "Fishing"
 			color = if zone == "Lava" then LAVA else WATER
 			if not rod then
-				text, color = "NEED A ROD (FISHING HUT)", Color3.fromRGB(134, 104, 86)
+				text, color = "NEED A ROD (FISHING HUT)", Color3.fromRGB(71, 91, 197)
 			elseif zone == "Lava" and not rod.Heatproof then
-				text, color = "NEED A HEATPROOF ROD", Color3.fromRGB(134, 104, 86)
+				text, color = "NEED A HEATPROOF ROD", Color3.fromRGB(71, 91, 197)
 			elseif not holdingRod() then
 				text = if UserInputService.TouchEnabled and not UserInputService.KeyboardEnabled then "TAP: TAKE OUT ROD" else "TAKE OUT ROD  [B]"
 			else
@@ -781,7 +781,7 @@ local function refreshPill()
 			local lava = near == "Lava"
 			show, text = true, if lava then "FACE THE LAVA TO FISH" else "FACE THE WATER TO FISH"
 			icon = if lava then "LavaFishing" else "Fishing"
-			color = if lava then Color3.fromRGB(140, 80, 60) else Color3.fromRGB(80, 110, 140)
+			color = if lava then Color3.fromRGB(57, 73, 173) else Color3.fromRGB(80, 110, 140)
 		end
 	end
 	if state == "Reel" then

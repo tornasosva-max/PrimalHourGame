@@ -32,7 +32,7 @@ local player = Players.LocalPlayer
 local BackpackUI = {}
 
 local RARITY_COLOR = {
-	Junk = Color3.fromRGB(168, 137, 119),
+	Junk = Color3.fromRGB(115, 138, 228),
 	Common = Color3.fromRGB(175, 180, 185),
 	Uncommon = Color3.fromRGB(90, 200, 110),
 	Rare = Color3.fromRGB(80, 150, 255),
@@ -41,12 +41,12 @@ local RARITY_COLOR = {
 	Mythic = Color3.fromRGB(255, 60, 70),
 	Rebirth = Color3.fromRGB(70, 235, 255),
 }
-local LEATHER = Color3.fromRGB(125, 85, 50)
+local LEATHER = Color3.fromRGB(55, 70, 169)
 local GREEN = Color3.fromRGB(70, 175, 75)
 local BLUE = Color3.fromRGB(60, 140, 230)
 local GOLD = Color3.fromRGB(230, 170, 40)
-local GREY = Color3.fromRGB(128, 114, 106)
-local CLAY = Color3.fromRGB(107, 59, 38) -- v141 card colour
+local GREY = Color3.fromRGB(79, 100, 203)
+local CLAY = Color3.fromRGB(39, 49, 135) -- v141 card colour
 local RARITY_RANK = { Junk = 0, Common = 1, Uncommon = 2, Rare = 3, Epic = 4, Legendary = 5, Mythic = 6, Rebirth = 7 }
 
 local W, H = 760, 430
@@ -153,7 +153,7 @@ end
 -- Pictures --------------------------------------------------------------------------------------------
 
 local function render(parent: Instance, id: string, size: number, color: Color3)
-	if Icons.HasItem(id) then
+	if Icons.HasItem(id) and not require(Shared.Config.Weapons).List[id] then
 		local medal = Cartoon.ItemMedal(parent, size, color, id)
 		medal.AnchorPoint = Vector2.new(0.5, 0)
 		medal.Position = UDim2.new(0.5, 0, 0, 6)
@@ -527,7 +527,7 @@ local function build()
 	local medal = Instance.new("ImageLabel")
 	medal.BackgroundTransparency = 1
 	medal.Image = Icons.Pre.Medallion
-	medal.ImageColor3 = Color3.fromRGB(230, 190, 130)
+	medal.ImageTransparency = 1
 	medal.Position = UDim2.fromOffset(-14, -22)
 	medal.Size = UDim2.fromOffset(84, 84)
 	medal.ZIndex = 6
@@ -536,7 +536,7 @@ local function build()
 	bag.BackgroundTransparency = 1
 	bag.AnchorPoint = Vector2.new(0.5, 0.5)
 	bag.Position = UDim2.fromScale(0.5, 0.5)
-	bag.Size = UDim2.fromScale(0.8, 0.8)
+	bag.Size = UDim2.fromScale(1.1, 1.1)
 	bag.ZIndex = 7
 	Icons.UIImage(bag, "Backpacks")
 	bag.Parent = medal
@@ -557,9 +557,9 @@ local function build()
 
 	local _, sel = Cartoon.TabRow(panel, {
 		{ "Guns", "GUNS", "Guns" },
-		{ "Utility", "UTILITY", "Gadgets" },
+		{ "Utility", "TOOLS", "Gadgets" },
 		{ "Fish", "FISH", "Fishing" },
-		{ "Materials", "MATERIALS", "Crafting" },
+		{ "Materials", "PARTS", "Crafting" },
 	}, function(id)
 		if id ~= tab then
 			selected = nil
@@ -578,7 +578,7 @@ local function build()
 	grid.Position = UDim2.fromOffset(6, 6)
 	grid.Size = UDim2.new(1, -12, 1, -12)
 	grid.ScrollBarThickness = 7
-	grid.ScrollBarImageColor3 = Color3.fromRGB(255, 205, 80)
+	grid.ScrollBarImageColor3 = Color3.fromRGB(120, 140, 255)
 	grid.AutomaticCanvasSize = Enum.AutomaticSize.Y
 	grid.CanvasSize = UDim2.new()
 	grid.ZIndex = 3

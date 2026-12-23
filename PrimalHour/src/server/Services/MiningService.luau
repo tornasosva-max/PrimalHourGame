@@ -604,10 +604,10 @@ local function pay(player: Player, data, cost: { [string]: number }, reason: str
 		return false, "Missing: " .. table.concat(lacking, ", ")
 	end
 	if (data.Currencies.Credits or 0) < credits then
-		return false, "Not enough Credits."
+		return false, "Not enough Coins."
 	end
 	if credits > 0 and not DataService.SpendCurrency(player, "Credits", credits, reason) then
-		return false, "Not enough Credits."
+		return false, "Not enough Coins."
 	end
 	for id, n in cost do
 		if id ~= "Credits" then
@@ -706,7 +706,7 @@ actions.Buy = function(player: Player, data, pickId)
 		return result(false, why or "Locked.")
 	end
 	if pick.Buy > 0 and not DataService.SpendCurrency(player, "Credits", pick.Buy, "Pickaxe:" .. pickId) then
-		return result(false, "Not enough Credits.")
+		return result(false, "Not enough Coins.")
 	end
 	m.Pickaxes[pickId] = true
 	m.Pickaxe = pickId
@@ -828,7 +828,7 @@ actions.Sell = function(player: Player, data, which)
 	end
 	DataService.Replicate(player, "Materials")
 	RewardService.Grant(player, { Credits = total }, "OreSold", { TimeOfDay = false, Text = `Sold {count} ore` })
-	return result(true, `Sold {count} for {total} Credits!`)
+	return result(true, `Sold {count} for {total} Coins!`)
 end
 
 -- v115: pouch, headlamp and auto-sell upgrades at the stand ------------------------------------------------

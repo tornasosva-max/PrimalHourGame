@@ -193,7 +193,7 @@ local function startGlide()
 	if not shownFlyTip then
 		shownFlyTip = true
 		pcall(function()
-			require(Controllers.Parent.UI.NotifyUI).Toast("Look DOWN to dive faster, look UP to climb. Glide off a geyser and fly through the glowing rings for Credits!", "Info")
+			require(Controllers.Parent.UI.NotifyUI).Toast("Look DOWN to dive faster, look UP to climb. Glide off a geyser and fly through the glowing rings for Coins!", "Info")
 		end)
 	end
 	require(Controllers.SfxController).Fx("UltRush", root, 0.8, 0.8, 80) -- the suit snaps open

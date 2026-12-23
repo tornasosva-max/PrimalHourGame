@@ -44,8 +44,8 @@ local RARITY_COLOR = {
 	Mythic = Color3.fromRGB(255, 70, 170),
 	Rebirth = Color3.fromRGB(70, 235, 255),
 }
-local ROCK = Color3.fromRGB(88, 78, 80)
-local CAVE = Color3.fromRGB(96, 70, 120)
+local ROCK = Color3.fromRGB(44, 57, 151)
+local CAVE = Color3.fromRGB(146, 74, 232)
 
 local gui: ScreenGui
 local panel: Frame
@@ -291,7 +291,7 @@ local function drawSell()
 			})
 		end
 	end
-	ShopRow.Tip(body, 99, "Info", if any then "Keep some ore to make pickaxes and armour!" else "No ore to sell. Go in the cave and mine some!", Color3.fromRGB(150, 110, 40))
+	ShopRow.Tip(body, 99, "Info", if any then "Keep some ore to make pickaxes and armour!" else "No ore to sell. Go in the cave and mine some!", Color3.fromRGB(75, 95, 200))
 end
 
 -- GEAR (v115): ore pouch, headlamp, auto-sell and your cave trophies -------------------------------------
@@ -365,7 +365,7 @@ local function drawGear()
 		local g = cave.Guardian
 		local n = trophies[cave.Id] or 0
 		ShopRow.Card(body, {
-			Order = 5 + i, Id = "Trophy" .. cave.Id, Color = if n > 0 then Color3.fromRGB(160, 110, 35) else ROCK, Glow = if n > 0 then Color3.fromRGB(255, 205, 70) else nil,
+			Order = 5 + i, Id = "Trophy" .. cave.Id, Color = if n > 0 then Color3.fromRGB(78, 98, 202) else ROCK, Glow = if n > 0 then Color3.fromRGB(255, 205, 70) else nil,
 			Pic = "Trophy", Dark = n <= 0, Count = if n > 0 then "x" .. n else nil,
 			Name = if n > 0 or found[cave.Id] then string.upper(g.Trophy) else "SECRET TROPHY",
 			Line = if n > 0 then `You beat the {g.Name}!` elseif found[cave.Id] then `Beat the {g.Name} in {cave.Name}.` else "Find this cave first!",
@@ -444,8 +444,7 @@ local function build()
 
 	Cartoon.Slab(panel, CAVE, 0.6)
 	local inner = Instance.new("Frame")
-	inner.BackgroundColor3 = Color3.fromRGB(30, 24, 36)
-	inner.BackgroundTransparency = 0.15
+	inner.BackgroundColor3 = Cartoon.WELL
 	inner.Position = UDim2.fromOffset(16, 112)
 	inner.Size = UDim2.new(1, -32, 1, -128)
 	inner.ZIndex = 2
@@ -502,7 +501,7 @@ local function build()
 	body.Position = UDim2.fromOffset(8, 8)
 	body.Size = UDim2.new(1, -16, 1, -16)
 	body.ScrollBarThickness = 7
-	body.ScrollBarImageColor3 = Color3.fromRGB(200, 150, 255)
+	body.ScrollBarImageColor3 = Color3.fromRGB(120, 140, 255)
 	body.AutomaticCanvasSize = Enum.AutomaticSize.Y
 	body.CanvasSize = UDim2.new()
 	body.ZIndex = 3

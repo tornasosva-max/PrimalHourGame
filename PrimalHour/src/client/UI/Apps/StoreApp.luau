@@ -39,7 +39,7 @@ local OWNED = Color3.fromRGB(150, 150, 150)
 local W = 760 -- content width inside the scroll list (design units)
 local X0 = 4
 
-type PassInfo = { Perks: { string }, Ribbon: string?, Color: Color3, Model: () -> Model }
+type PassInfo = { Perks: { string }, Ribbon: string?, Color: Color3, Model: (() -> Model)?, Art: { any }? }
 
 local function comma(n: number): string
 	local s = tostring(math.floor(n))
@@ -77,20 +77,6 @@ local function part(m: Model, size: Vector3, cf: CFrame, color: Color3, material
 	return p
 end
 
-local function crown(): Model
-	local m = newModel()
-	local gold = Color3.fromRGB(255, 196, 60)
-	part(m, Vector3.new(1.2, 4, 4), CFrame.Angles(0, 0, math.rad(90)), gold, Enum.Material.Foil, Enum.PartType.Cylinder)
-	part(m, Vector3.new(1.25, 3.4, 3.4), CFrame.new(0, 0.05, 0) * CFrame.Angles(0, 0, math.rad(90)), Color3.fromRGB(120, 20, 30), Enum.Material.Fabric, Enum.PartType.Cylinder)
-	for i = 1, 5 do
-		local a = i / 5 * math.pi * 2
-		local cf = CFrame.new(math.cos(a) * 1.75, 1.2, math.sin(a) * 1.75) * CFrame.Angles(0, -a + math.pi / 2, 0)
-		part(m, Vector3.new(0.35, 1.6, 0.9), cf, gold, Enum.Material.Foil)
-		part(m, Vector3.one * 0.45, cf * CFrame.new(0, 1, 0), Color3.fromRGB(255, 240, 200), Enum.Material.Neon, Enum.PartType.Ball)
-		part(m, Vector3.one * 0.4, CFrame.new(math.cos(a + 0.6) * 2.02, 0, math.sin(a + 0.6) * 2.02), if i % 2 == 0 then Color3.fromRGB(60, 160, 255) else Color3.fromRGB(230, 40, 60), Enum.Material.Glass, Enum.PartType.Ball)
-	end
-	return m
-end
 
 local function combine(models: { { any } }): Model
 	local m = newModel()
@@ -119,36 +105,14 @@ local function raptor(): Model
 	return if ok and m then m else newModel()
 end
 
-local function magnet(): Model
-	local m = newModel()
-	local red = Color3.fromRGB(210, 40, 40)
-	part(m, Vector3.new(3, 0.8, 0.8), CFrame.new(0, 2.4, 0), red)
-	part(m, Vector3.new(0.8, 2.6, 0.8), CFrame.new(-1.1, 1.1, 0), red)
-	part(m, Vector3.new(0.8, 2.6, 0.8), CFrame.new(1.1, 1.1, 0), red)
-	part(m, Vector3.new(0.82, 0.6, 0.82), CFrame.new(-1.1, -0.4, 0), Color3.fromRGB(220, 220, 230), Enum.Material.Metal)
-	part(m, Vector3.new(0.82, 0.6, 0.82), CFrame.new(1.1, -0.4, 0), Color3.fromRGB(220, 220, 230), Enum.Material.Metal)
-	for i = 1, 4 do
-		part(m, Vector3.new(0.45, 0.8, 0.45), CFrame.new(-1.5 + i * 0.6, -1.6 - (i % 2) * 0.4, 0.2) * CFrame.Angles(0.3, i, 0.4), AMBER, Enum.Material.Neon)
-	end
-	return m
-end
-
-local function blueprint(): Model
-	local m = newModel()
-	part(m, Vector3.new(5, 0.1, 3.4), CFrame.Angles(math.rad(-20), 0, 0), Color3.fromRGB(40, 90, 180))
-	for i = -3, 3 do
-		part(m, Vector3.new(4.6, 0.12, 0.04), CFrame.Angles(math.rad(-20), 0, 0) * CFrame.new(0, 0.01, i * 0.45), Color3.fromRGB(200, 225, 255), Enum.Material.Neon)
-	end
-	return combine({ { m, CFrame.new() }, { item("GlacierLance"), CFrame.new(0, 0.7, 0) * CFrame.Angles(0, math.rad(90), 0) } })
-end
 
 local PASSES: { [string]: PassInfo } = {
 	ChronosVIP = {
-		Perks = { "+25% Credits from everything", "Supply drops stay on your map", "Gold VIP tag + VIP lounge" },
-		Ribbon = "MOST POPULAR", Color = GOLD, Model = crown,
+		Perks = { "+25% Coins from everything", "Supply drops stay on your map", "Gold VIP tag + VIP lounge" },
+		Ribbon = "MOST POPULAR", Color = GOLD, Art = { { "Crown", 190, 0, 6 } },
 	},
 	DoubleHunt = {
-		Perks = { "2x Credits from every kill", "Stacks with VIP" },
+		Perks = { "2x Coins from every kill", "Stacks with VIP" },
 		Ribbon = "BEST FOR GRINDING", Color = Color3.fromRGB(240, 80, 60),
 		Model = function()
 			return combine({ { item("MoltenCoreRifle"), CFrame.Angles(0, 0, math.rad(25)) }, { item("AuroraBeam"), CFrame.new(0, 0, 0.6) * CFrame.Angles(0, 0, math.rad(-25)) } })
@@ -156,11 +120,11 @@ local PASSES: { [string]: PassInfo } = {
 	},
 	AmberMagnet = {
 		Perks = { "+50% Amber from everything", "Upgrade weapons twice as fast" },
-		Color = Color3.fromRGB(240, 140, 35), Model = magnet,
+		Color = Color3.fromRGB(240, 140, 35), Art = { { "Amber", 62, -62, 26 }, { "Amber", 62, 62, 26 }, { "Magnet", 118, 0, -2 } },
 	},
 	BlueprintArchive = {
 		Perks = { "Buy any weapon right away", "No blueprint hunting needed" },
-		Ribbon = "BEST DEAL", Color = Color3.fromRGB(70, 150, 240), Model = blueprint,
+		Ribbon = "BEST DEAL", Color = Color3.fromRGB(70, 150, 240), Art = { { "Blueprint", 130, 0, 0 } },
 	},
 	PetCompanionPlus = {
 		Perks = { "A second pet slot", "Two dinos fight beside you" },
@@ -172,13 +136,7 @@ local PASSES: { [string]: PassInfo } = {
 	ExtraLoadouts = {
 		Perks = { "3 more saved loadouts", "Swap kits in one click" },
 		Color = Color3.fromRGB(160, 100, 235),
-		Model = function()
-			return combine({
-				{ item("LeafbladeMachete"), CFrame.new(-1, 0, 0) * CFrame.Angles(0, 0, math.rad(30)) },
-				{ item("BambooPopper"), CFrame.new(0, 0.3, 0.5) },
-				{ item("LollipopHammer"), CFrame.new(1, 0, -0.5) * CFrame.Angles(0, 0, math.rad(-30)) },
-			})
-		end,
+		Art = { { "Loadouts", 128, 0, 0 } },
 	},
 }
 local PASS_ORDER = { "DoubleHunt", "AmberMagnet", "BlueprintArchive", "PetCompanionPlus", "ExtraLoadouts" }
@@ -197,7 +155,7 @@ local PACK_ART = {
 }
 
 local PACK_ROWS = {
-	{ Id = "Credits", Title = "CREDITS", Color = GOLD, Keys = { "Credits1", "Credits2", "Credits3", "Credits4", "Credits5" }, Note = "Bigger packs = more bonus Credits" },
+	{ Id = "Credits", Title = "COINS", Color = GOLD, Keys = { "Credits1", "Credits2", "Credits3", "Credits4", "Credits5" }, Note = "Bigger packs = more bonus Coins" },
 	{ Id = "Amber", Title = "AMBER & FOSSILS", Color = AMBER, Keys = { "Amber1", "Amber2", "Fossil1", "Fossil2" }, Note = "Upgrade weapons and unlock rare gear" },
 }
 
@@ -228,7 +186,7 @@ end
 local function well(parent: Instance, x: number, y: number, w: number, h: number, color: Color3, rays: boolean?): Frame
 	local f = Instance.new("Frame")
 	f.Name = "Art"
-	f.BackgroundColor3 = color:Lerp(Color3.fromRGB(30, 20, 14), 0.62)
+	f.BackgroundColor3 = Cartoon.Lighten(color, 0.28)
 	f.Position = UDim2.fromOffset(x, y)
 	f.Size = UDim2.fromOffset(w, h)
 	f.ClipsDescendants = true
@@ -240,11 +198,11 @@ local function well(parent: Instance, x: number, y: number, w: number, h: number
 	s.Parent = f
 	local g = Instance.new("UIGradient")
 	g.Rotation = 90
-	g.Color = ColorSequence.new(Color3.fromRGB(255, 255, 255), Color3.fromRGB(150, 150, 150))
+	g.Color = ColorSequence.new(Color3.fromRGB(255, 255, 255), Color3.fromRGB(212, 206, 226))
 	g.Parent = f
 	if rays ~= false then
 		-- sized to the short side so the rays never poke past the rounded corners
-		Cartoon.Burst(f, Cartoon.Lighten(color, 0.35), math.min(w, h) * 1.25, { ImageTransparency = 0.55, ZIndex = 1 })
+		Cartoon.Burst(f, Cartoon.Lighten(color, 0.75), math.min(w, h) * 1.25, { ImageTransparency = 0.55, ZIndex = 1 })
 	end
 	return f
 end
@@ -418,7 +376,7 @@ function StoreApp.Build(container: Frame)
 	-- tab row
 	local tabs = {
 		{ "Passes", "PASSES", "Crown", Color3.fromRGB(150, 90, 230) },
-		{ "Credits", "CREDITS", "CoinStack", Color3.fromRGB(235, 165, 25) },
+		{ "Credits", "COINS", "CoinStack", Color3.fromRGB(235, 165, 25) },
 		{ "Amber", "AMBER", "Amber", AMBER },
 		{ "Server", "BOOSTS", "Lightning", Color3.fromRGB(225, 60, 60) },
 		{ "Free", "FREE", "Gift", Color3.fromRGB(55, 150, 240) },
@@ -457,7 +415,7 @@ function StoreApp.Build(container: Frame)
 	scroll.BackgroundTransparency = 1
 	scroll.BorderSizePixel = 0
 	scroll.ScrollBarThickness = 8
-	scroll.ScrollBarImageColor3 = Color3.fromRGB(255, 200, 80)
+	scroll.ScrollBarImageColor3 = Color3.fromRGB(120, 140, 255)
 	scroll.VerticalScrollBarInset = Enum.ScrollBarInset.ScrollBar
 	scroll.Position = UDim2.fromOffset(12, 62)
 	scroll.Size = UDim2.new(1, -20, 1, -66)
@@ -472,7 +430,7 @@ function StoreApp.Build(container: Frame)
 		sectionY.Passes = 0
 		local c = card(X0, y + 14, W, 214, GOLD, buyPass(key))
 		local art = well(c, 14, 14, 250, 186, Color3.fromRGB(255, 170, 30))
-		preview(art, info.Model(), 0.85)
+		iconArt(art, info.Art :: any)
 		Cartoon.Icon(art, "Sparkle", 40, { Position = UDim2.fromOffset(8, 8), ZIndex = 5 })
 		Cartoon.TitleText(c, "CHRONOS VIP", 44, { Position = UDim2.fromOffset(282, 16), Size = UDim2.fromOffset(330, 48), ZIndex = 4 })
 		perks(c, info.Perks, 284, 72, 340, 17)
@@ -497,7 +455,11 @@ function StoreApp.Build(container: Frame)
 		local cx, cy = X0 + rowOffset + col * (cw + gap2), y + row * (ch + 30)
 		local c = card(cx, cy, cw, ch, info.Color, buyPass(key))
 		local art = well(c, 12, 14, cw - 24, 138, info.Color)
-		preview(art, info.Model())
+		if info.Art then
+			iconArt(art, info.Art)
+		elseif info.Model then
+			preview(art, info.Model())
+		end
 		local name = Cartoon.Text(c, string.upper(def.Name), 20, {
 			TextXAlignment = Enum.TextXAlignment.Center,
 			TextWrapped = true,
@@ -546,7 +508,7 @@ function StoreApp.Build(container: Frame)
 				TextScaled = true,
 				ZIndex = 4,
 			})
-			Cartoon.BodyText(c, if kind == "Credits" then "CREDITS" elseif kind == "Amber" then "AMBER" else "FOSSIL SHARDS", 14, {
+			Cartoon.BodyText(c, if kind == "Credits" then "COINS" elseif kind == "Amber" then "AMBER" else "FOSSIL SHARDS", 14, {
 				TextXAlignment = Enum.TextXAlignment.Center,
 				Position = UDim2.fromOffset(4, 158),
 				Size = UDim2.new(1, -8, 0, 18),
@@ -602,8 +564,8 @@ function StoreApp.Build(container: Frame)
 	box.ClearTextOnFocus = false
 	box.FontFace = Cartoon.Body
 	box.TextSize = 22
-	box.TextColor3 = Color3.fromRGB(60, 40, 30)
-	box.PlaceholderColor3 = Color3.fromRGB(170, 150, 130)
+	box.TextColor3 = Color3.fromRGB(26, 31, 90)
+	box.PlaceholderColor3 = Color3.fromRGB(127, 150, 232)
 	box.TextXAlignment = Enum.TextXAlignment.Left
 	box.Position = UDim2.fromOffset(58, 6)
 	box.Size = UDim2.new(1, -68, 1, -14)
@@ -636,7 +598,7 @@ function StoreApp.Build(container: Frame)
 	})
 	local function refreshGroup()
 		local claimed = ClientData.Get("GroupRewardClaimed") == true
-		groupLabel.Text = if claimed then "GROUP GIFT CLAIMED" else `LIKE + JOIN: {comma(Products.GroupReward.Credits)} CR`
+		groupLabel.Text = if claimed then "GROUP GIFT CLAIMED" else `LIKE + JOIN: {comma(Products.GroupReward.Credits)} Coins`
 		group.ImageColor3 = if claimed then OWNED else Color3.fromRGB(55, 150, 240)
 	end
 	refreshGroup()

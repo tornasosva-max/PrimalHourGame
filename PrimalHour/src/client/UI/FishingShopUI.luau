@@ -35,7 +35,7 @@ local player = Players.LocalPlayer
 local FishingShopUI = {}
 
 local RARITY_COLOR = {
-	Junk = Color3.fromRGB(168, 137, 119),
+	Junk = Color3.fromRGB(115, 138, 228),
 	Common = Color3.fromRGB(190, 200, 210),
 	Uncommon = Color3.fromRGB(100, 205, 100),
 	Rare = Color3.fromRGB(70, 150, 245),
@@ -44,9 +44,9 @@ local RARITY_COLOR = {
 	Mythic = Color3.fromRGB(245, 70, 90),
 	Rebirth = Color3.fromRGB(70, 235, 255),
 }
-local WOOD = Color3.fromRGB(120, 78, 44)
-local SEA = Color3.fromRGB(30, 110, 160)
-local GREY = Color3.fromRGB(110, 110, 105)
+local WOOD = Color3.fromRGB(49, 62, 159)
+local SEA = Color3.fromRGB(24, 150, 226)
+local GREY = Color3.fromRGB(69, 88, 194)
 
 local gui: ScreenGui
 local panel: Frame
@@ -115,7 +115,7 @@ local function drawSell()
 	end
 
 	ShopRow.Card(body, {
-		Order = 0, Id = "SellAll", Color = Color3.fromRGB(185, 130, 35), Glow = Color3.fromRGB(255, 200, 70), Pic = "Fishing",
+		Order = 0, Id = "SellAll", Color = Color3.fromRGB(104, 128, 222), Glow = Color3.fromRGB(255, 200, 70), Pic = "Fishing",
 		Name = if count > 0 then `YOU HAVE {count} FISH!` else "NO FISH YET",
 		Line = if count > 0 then nil else "Go to the water and press the fishing button!",
 		Pay = if count > 0 then { Credits = total } else nil,
@@ -247,7 +247,7 @@ local function drawLog()
 		tile.BackgroundTransparency = 1
 		tile.LayoutOrder = i
 		tile.Parent = grid
-		Cartoon.Card(tile, if known then WOOD:Lerp(color, 0.3) else Color3.fromRGB(87, 73, 64), { Name = "Slab", Size = UDim2.fromScale(1, 1), SliceScale = 0.32 })
+		Cartoon.Card(tile, if known then WOOD:Lerp(color, 0.3) else Color3.fromRGB(41, 53, 143), { Name = "Slab", Size = UDim2.fromScale(1, 1), SliceScale = 0.32 })
 		local medal, icon = Cartoon.ItemMedal(tile, 80, if known then color else GREY, id)
 		medal.AnchorPoint = Vector2.new(0.5, 0)
 		medal.Position = UDim2.new(0.5, 0, 0, 8)
@@ -341,8 +341,7 @@ local function build()
 
 	Cartoon.Slab(panel, SEA, 0.6)
 	local inner = Instance.new("Frame")
-	inner.BackgroundColor3 = Color3.fromRGB(28, 40, 48)
-	inner.BackgroundTransparency = 0.15
+	inner.BackgroundColor3 = Cartoon.WELL
 	inner.Position = UDim2.fromOffset(16, 112)
 	inner.Size = UDim2.new(1, -32, 1, -128)
 	inner.ZIndex = 2
@@ -398,7 +397,7 @@ local function build()
 	body.Position = UDim2.fromOffset(8, 8)
 	body.Size = UDim2.new(1, -16, 1, -16)
 	body.ScrollBarThickness = 7
-	body.ScrollBarImageColor3 = Color3.fromRGB(120, 200, 240)
+	body.ScrollBarImageColor3 = Color3.fromRGB(120, 140, 255)
 	body.AutomaticCanvasSize = Enum.AutomaticSize.Y
 	body.CanvasSize = UDim2.new()
 	body.ZIndex = 3

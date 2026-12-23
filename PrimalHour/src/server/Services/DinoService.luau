@@ -2076,8 +2076,8 @@ function DinoService.SpawnApex(species: string?)
 		apexPins[model] = MapPinService.Add("Apex", pos, { Label = def.DisplayName, Color = Color3.fromRGB(200, 20, 40) })
 		Net.Get("Announce"):FireAllClients({
 			Icon = "BloodMoon",
-			Text = string.upper(def.DisplayName) .. " HAS AWOKEN",
-			Subtext = `An Apex predator stalks {BiomesConfig.List[biome].DisplayName}. Hunt it as a squad.`,
+			Text = string.upper(def.DisplayName) .. " IS AWAKE!",
+			Subtext = `Go to {BiomesConfig.List[biome].DisplayName}! Bring friends!`,
 			Color = Color3.fromRGB(220, 40, 50),
 		})
 	end
@@ -2320,11 +2320,11 @@ function DinoService.SpawnNightBoss(id: string?, bloodMoon: boolean?): Model?
 	ReplicatedStorage:SetAttribute("NightBossPos", pos)
 	Net.Get("Announce"):FireAllClients({
 		Icon = "BloodMoon",
-		Text = string.upper(cfg.DisplayName) .. " HAS RISEN",
-		Subtext = `{cfg.Title}. It's in {biomeName}. Its health grows with every hunter.`,
+		Text = string.upper(cfg.DisplayName) .. " IS HERE!",
+		Subtext = `Go to {biomeName}! Bring friends!`,
 		Color = cfg.Color,
 	})
-	Net.Get("Feed"):FireAllClients({ Text = `NIGHT BOSS: {cfg.DisplayName} has risen in {biomeName}!`, Color = cfg.Color })
+	Net.Get("Feed"):FireAllClients({ Text = `NIGHT BOSS: {cfg.DisplayName} is in {biomeName}!`, Color = cfg.Color })
 	EffectsService.ShakeAt(pos, 0.6, 2000)
 	-- the boss roars as it rises (DinoClient / SfxController react to RoarAt)
 	task.delay(1.5, function()

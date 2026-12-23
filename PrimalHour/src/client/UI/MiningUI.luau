@@ -38,7 +38,7 @@ local player = Players.LocalPlayer
 local MiningUI = {}
 
 local INK = Cartoon.INK
-local STONE = Color3.fromRGB(70, 64, 66)
+local STONE = Color3.fromRGB(36, 46, 126)
 local GOLD = Color3.fromRGB(255, 225, 120)
 local RARITY = {
 	Common = Color3.fromRGB(200, 200, 200), Uncommon = Color3.fromRGB(110, 220, 120), Rare = Color3.fromRGB(80, 160, 255),
@@ -404,7 +404,7 @@ local function buildPanel(res)
 	local pouchFull = (res.Pouch or 0) >= (res.PouchCap or 1) - 1
 	local pouchLbl = Cartoon.Text(holder, `POUCH {res.Pouch or 0}/{res.PouchCap or "?"}`, 13, { TextColor3 = if pouchFull then Color3.fromRGB(255, 120, 100) else Color3.fromRGB(230, 220, 200), Position = UDim2.new(0, 18, 1, -30), Size = UDim2.fromOffset(110, 16), ZIndex = 6 })
 	pouchLbl.TextStrokeTransparency = 0.3
-	local streakBox = frame({ AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 0, -4), Size = UDim2.fromOffset(250, 34), BackgroundColor3 = Color3.fromRGB(40, 30, 20), BackgroundTransparency = 0.1, ZIndex = 6, Visible = false, Parent = holder })
+	local streakBox = frame({ AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 0, -4), Size = UDim2.fromOffset(250, 34), BackgroundColor3 = Color3.fromRGB(21, 25, 71), BackgroundTransparency = 0.1, ZIndex = 6, Visible = false, Parent = holder })
 	round(streakBox, 17)
 	UIKit.Stroke(streakBox, GOLD, 2.5, 0)
 	local streakLbl = Cartoon.Text(streakBox, "", 18, { TextXAlignment = Enum.TextXAlignment.Center, TextColor3 = GOLD, Size = UDim2.fromScale(1, 1), ZIndex = 7 })
@@ -771,7 +771,7 @@ function MiningUI.Init()
 		if kind == "Done" then
 			done(data)
 		elseif kind == "Deposited" then
-			NotifyUI.Toast(if (data.Sold or 0) > 0 then `Pouch emptied! Auto-sold {data.Sold} ore for {data.Credits} Credits.` else "Pouch emptied into your materials!", "Info")
+			NotifyUI.Toast(if (data.Sold or 0) > 0 then `Pouch emptied! Auto-sold {data.Sold} ore for {data.Credits} Coins.` else "Pouch emptied into your materials!", "Info")
 		elseif kind == "Ended" then
 			local s = session
 			if s and s.Token == data.Token then

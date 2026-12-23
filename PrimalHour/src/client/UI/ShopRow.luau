@@ -19,7 +19,7 @@ local ShopKit = require(UI.ShopKit)
 local ShopRow = {}
 
 local WHITE = Color3.new(1, 1, 1)
-local WELL = Color3.fromRGB(44, 33, 38)
+local WELL = Color3.fromRGB(23, 27, 78)
 local LINE = Color3.fromRGB(235, 224, 210)
 local RIGHT = 236 -- the price + button column
 

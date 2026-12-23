@@ -78,7 +78,7 @@ local function buildDowned()
 	medal.Parent = panel
 	Cartoon.Icon(medal, "Skull", 60, { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.48), ZIndex = 4 })
 	Cartoon.TitleText(panel, "DOWNED!", 40, { TextXAlignment = Enum.TextXAlignment.Center, Position = UDim2.fromOffset(40, 6), Size = UDim2.new(1, -80, 0, 42), ZIndex = 2 })
-	downedTimer = Cartoon.Text(panel, "BLEEDING OUT 0:30", 16, { TextXAlignment = Enum.TextXAlignment.Center, Position = UDim2.fromOffset(20, 48), Size = UDim2.new(1, -40, 0, 18), ZIndex = 2 })
+	downedTimer = Cartoon.Text(panel, "HANG ON! 0:30", 16, { TextXAlignment = Enum.TextXAlignment.Center, Position = UDim2.fromOffset(20, 48), Size = UDim2.new(1, -40, 0, 18), ZIndex = 2 })
 	local _, set = Cartoon.Bar(panel, Color3.fromRGB(255, 220, 90), { Position = UDim2.fromOffset(24, 70), Size = UDim2.new(1, -48, 0, 20), ZIndex = 2 })
 	setBleed = set
 	local mobile = require(Controllers.Device).IsMobile()
@@ -161,7 +161,7 @@ end
 local function showDeath(species: string?, respawnSeconds: number)
 	local screen = Instance.new("Frame")
 	screen.Name = "KnockedOut"
-	screen.BackgroundColor3 = Color3.fromRGB(30, 14, 12)
+	screen.BackgroundColor3 = Color3.fromRGB(18, 19, 55)
 	screen.BackgroundTransparency = 1
 	screen.Size = UDim2.fromScale(1, 1)
 	screen.ZIndex = 50
@@ -259,7 +259,7 @@ function DownedUI.Init()
 		if downed then
 			local untilTime = character:GetAttribute("DownedUntil") or 0
 			local left = math.max(0, untilTime - workspace:GetServerTimeNow())
-			downedTimer.Text = string.format("BLEEDING OUT 0:%02d", math.ceil(left))
+			downedTimer.Text = string.format("HANG ON! 0:%02d", math.ceil(left))
 			setBleed(left / GameConfig.Downed.BleedOutSeconds)
 			if UserInputService:IsKeyDown(Enum.KeyCode.X) or State.MobileGiveUp then
 				giveUpHeld += dt

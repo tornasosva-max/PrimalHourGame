@@ -30,11 +30,11 @@ local DayNight = {
 
 	-- Banner shown when a phase begins.
 	Banners = {
-		Dawn = { Icon = "Sun", Title = "DAYBREAK", Subtitle = "Night hunters retreat to their dens. Safe window to loot." },
-		Day = { Icon = "Sun", Title = "DAYLIGHT", Subtitle = "The valley wakes. Herds on the move." },
-		Dusk = { Icon = "Dusk", Title = "DUSK", Subtitle = "Night is falling. Return or prepare." },
-		Night = { Icon = "Moon", Title = "NIGHTFALL", Subtitle = "Apex predators are hunting. Rewards x1.75." },
-		BloodMoon = { Icon = "BloodMoon", Title = "BLOOD MOON", Subtitle = "The valley runs red. Rewards x2. Apex predators guaranteed." },
+		Dawn = { Icon = "Sun", Title = "GOOD MORNING!", Subtitle = "The scary dinos go to sleep." },
+		Day = { Icon = "Sun", Title = "DAY TIME!", Subtitle = "Go and explore!" },
+		Dusk = { Icon = "Dusk", Title = "ALMOST NIGHT!", Subtitle = "Go home or get ready!" },
+		Night = { Icon = "Moon", Title = "NIGHT TIME!", Subtitle = "Big scary dinos! More coins!" },
+		BloodMoon = { Icon = "BloodMoon", Title = "BLOOD MOON!", Subtitle = "Super scary dinos! Double coins!" },
 	},
 
 	-- Lighting presets. Every numeric/color field is blended between keyframes.

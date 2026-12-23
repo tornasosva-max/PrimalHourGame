@@ -20,17 +20,17 @@ local ClientData = require(Controllers.ClientData)
 local UIKit = require(UI.UIKit)
 local Cartoon = require(UI.Cartoon)
 local Theme = UIKit.Theme
-local CLAY = Color3.fromRGB(107, 59, 38)
+local CLAY = Color3.fromRGB(39, 49, 135)
 local GOLD_TEXT = Color3.fromRGB(255, 214, 110)
-local FOG_A = Color3.fromRGB(104, 114, 140) -- v141: soft storm-cloud fog
-local FOG_B = Color3.fromRGB(136, 146, 172)
+local FOG_A = Color3.fromRGB(74, 80, 186) -- soft violet-blue clouds
+local FOG_B = Color3.fromRGB(112, 122, 226)
 
 local MapApp = {}
 
 local RES = WorldConfig.Map.TerrainResolution
 local GRID = WorldConfig.Map.Grid
 local HALF = WorldShape.Half
-local MAP_SIZE = 500
+local MAP_SIZE = 480
 
 local fogCells: { Frame } = {}
 local revealed = ""
@@ -108,14 +108,14 @@ local function buildTerrain(canvas: Frame)
 			else
 				local edge = math.max(math.abs(x), math.abs(z)) / HALF
 				if edge > 0.88 and h > 60 then
-					base = Color3.fromRGB(70, 68, 64)
+					base = Color3.fromRGB(37, 47, 130)
 				end
 				color = base:Lerp(Color3.new(1, 1, 1), (band % 2) * 0.08):Lerp(Color3.new(0, 0, 0), math.clamp(0.25 - h / 600, 0, 0.25))
 				-- contour line where the band changes to the right or below
 				local right = heights[j * RES + math.min(i + 1, RES - 1) + 1]
 				local below = heights[math.min(j + 1, RES - 1) * RES + i + 1]
 				if math.floor(right / BAND) ~= band or math.floor(below / BAND) ~= band then
-					color = color:Lerp(Color3.fromRGB(32, 21, 17), 0.45)
+					color = color:Lerp(Color3.fromRGB(19, 21, 60), 0.45)
 				end
 			end
 			local cell = Instance.new("Frame")
@@ -243,7 +243,7 @@ local function buildIcons(canvas: Frame)
 	end
 
 	for _, def in Landmarks do
-		local f = icon(iconLayer, "Diamond", Color3.fromRGB(120, 120, 110), 12, 11)
+		local f = icon(iconLayer, "Diamond", Color3.fromRGB(80, 101, 204), 12, 11)
 		f.Position = worldToMap(def.Pos.X, def.Pos.Y)
 		Cartoon.Text(f, "", 11, { Name = "Label", TextXAlignment = Enum.TextXAlignment.Center, AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 1, 3), Size = UDim2.fromOffset(130, 13), Rotation = -45, ZIndex = 12 })
 		landmarkIcons[def.Id] = { Frame = f, Def = def }
@@ -259,7 +259,7 @@ local function buildIcons(canvas: Frame)
 			badge.AnchorPoint = Vector2.new(0.5, 0.5)
 			badge.Position = worldToMap(b.Center.X, b.Center.Y)
 			badge.Size = UDim2.fromOffset(34, 34)
-			badge.BackgroundColor3 = Color3.fromRGB(24, 20, 16)
+			badge.BackgroundColor3 = Color3.fromRGB(18, 20, 57)
 			badge.BackgroundTransparency = 0.15
 			badge.ZIndex = 16
 			badge.Parent = iconLayer
@@ -297,7 +297,7 @@ local function updateLandmarkIcons()
 		local discovered = found[id] ~= nil
 		local x, z = entry.Def.Pos.X, entry.Def.Pos.Y
 		entry.Frame.Visible = discovered or isRevealed(x, z)
-		entry.Frame.BackgroundColor3 = if discovered then Cartoon.GOLD else Color3.fromRGB(120, 120, 110)
+		entry.Frame.BackgroundColor3 = if discovered then Cartoon.GOLD else Color3.fromRGB(80, 101, 204)
 		entry.Frame.Label.Text = if discovered then entry.Def.Name else "?"
 	end
 end
@@ -310,7 +310,7 @@ local function updateCaveIcons()
 		entry.Frame.BackgroundColor3 = if known then entry.Cave.Crystal else Color3.fromRGB(60, 56, 58)
 		entry.Mark.Text = if known then "▼" else "?"
 		entry.Label.Text = if known then entry.Cave.Name else "CAVE ?"
-		entry.Label.TextColor3 = if known then entry.Cave.Crystal:Lerp(Color3.new(1, 1, 1), 0.4) else Color3.fromRGB(170, 165, 160)
+		entry.Label.TextColor3 = if known then entry.Cave.Crystal:Lerp(Color3.new(1, 1, 1), 0.4) else Color3.fromRGB(143, 165, 239)
 	end
 end
 
@@ -464,10 +464,10 @@ end
 
 function MapApp.Build(container: Frame)
 	-- v141: the map sits in a glossy wooden frame; the regions list and the map key on a clay card
-	Cartoon.Card(container, Color3.fromRGB(170, 115, 60), { Name = "MapFrame", Position = UDim2.fromOffset(4, 4), Size = UDim2.fromOffset(MAP_SIZE + 20, MAP_SIZE + 20), SliceScale = 0.3 })
+	Cartoon.Card(container, Color3.fromRGB(90, 112, 211), { Name = "MapFrame", Position = UDim2.fromOffset(4, 4), Size = UDim2.fromOffset(MAP_SIZE + 20, MAP_SIZE + 20), SliceScale = 0.3 })
 	local canvas = Instance.new("Frame")
 	canvas.Name = "Canvas"
-	canvas.BackgroundColor3 = Color3.fromRGB(56, 30, 20)
+	canvas.BackgroundColor3 = Color3.fromRGB(23, 27, 78)
 	canvas.BorderSizePixel = 0
 	canvas.Position = UDim2.fromOffset(14, 14)
 	canvas.Size = UDim2.fromOffset(MAP_SIZE, MAP_SIZE)

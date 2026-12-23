@@ -117,7 +117,17 @@ end
 LevelUI.ItemKind = itemKind
 
 -- A picture for any gated id: its own icon where it has one, otherwise the shop's icon.
-function LevelUI.ItemIcon(parent: Instance, id: string, size: number): ImageLabel
+function LevelUI.ItemIcon(parent: Instance, id: string, size: number): ImageLabel | ViewportFrame
+	-- v167: guns and swords show the real thing (one still 3D picture), not the same toy gun every time
+	if Weapons.List[id] then
+		local ShopKit = require(UI.ShopKit)
+		local model = ShopKit.ItemModel(id)
+		if model then
+			local vp = ShopKit.Preview(parent, model, 0.6, true)
+			vp.Size = UDim2.fromOffset(size * 1.5, size)
+			return vp
+		end
+	end
 	if Classes.List[id] then
 		local img = Instance.new("ImageLabel")
 		img.BackgroundTransparency = 1
@@ -211,7 +221,7 @@ local function fadeOut(holder: Frame)
 	for _, d in holder:GetDescendants() do
 		if d:IsA("TextLabel") then
 			tween(d, 0.35, { TextTransparency = 1, TextStrokeTransparency = 1 })
-		elseif d:IsA("ImageLabel") then
+		elseif d:IsA("ImageLabel") or d:IsA("ViewportFrame") then
 			tween(d, 0.35, { ImageTransparency = 1 })
 		elseif d:IsA("UIStroke") then
 			tween(d, 0.35, { Transparency = 1 })
@@ -299,7 +309,7 @@ local function showCard(o: CardOpts): number
 		-- v141: a glossy card in the biome's colour with sun rays behind the name
 		local slab = Cartoon.Card(band, color, { Name = "Slab", Size = UDim2.fromScale(1, 1), SliceScale = 0.5, ZIndex = 3 })
 		Cartoon.Burst(band, Cartoon.Lighten(color, 0.6), 300, { ImageTransparency = 0.6, ZIndex = 3 })
-		text(band, "NEW BIOME UNLOCKED!", 20, { Position = UDim2.fromOffset(0, 10), Size = UDim2.new(1, 0, 0, 24), ZIndex = 4 })
+		text(band, "NEW PLACE OPEN!", 20, { Position = UDim2.fromOffset(0, 10), Size = UDim2.new(1, 0, 0, 24), ZIndex = 4 })
 		text(band, string.upper(Levels.BiomeName(o.Biome)), 46, { FontFace = Cartoon.Title, Position = UDim2.fromOffset(0, 34), Size = UDim2.new(1, 0, 0, 52), ZIndex = 4 })
 		Cartoon.Shine(slab, 2.2, 24)
 		local bs = Instance.new("UIScale")
@@ -322,7 +332,7 @@ local function showCard(o: CardOpts): number
 
 	local items = o.Items or {}
 	if #items > 0 then
-		text(holder, "NEW GEAR  ·  IN THE SHOPS NOW", 18, {
+		text(holder, "NEW STUFF IN THE SHOPS!", 18, {
 			TextColor3 = GOLD,
 			AnchorPoint = Vector2.new(0.5, 0),
 			Position = UDim2.new(0.5, 0, 0, y),
@@ -354,7 +364,7 @@ local function showCard(o: CardOpts): number
 			tile.LayoutOrder = i
 			tile.ZIndex = 3
 			tile.Parent = row
-			Cartoon.Card(tile, Color3.fromRGB(114, 69, 41), { Name = "Slab", Size = UDim2.fromScale(1, 1), SliceScale = 0.32, ZIndex = 3 })
+			Cartoon.Card(tile, Color3.fromRGB(43, 55, 148), { Name = "Slab", Size = UDim2.fromScale(1, 1), SliceScale = 0.32, ZIndex = 3 })
 			local icon = LevelUI.ItemIcon(tile, id, 54)
 			icon.AnchorPoint = Vector2.new(0.5, 0)
 			icon.Position = UDim2.new(0.5, 0, 0, 8)
@@ -407,6 +417,12 @@ local function showCard(o: CardOpts): number
 		y += 44
 	end
 	holder.Size = UDim2.fromOffset(W, y)
+	-- v167: starts under the dial / boss bar instead of over them
+	local top = require(script.Parent.Lanes).Top(gui, W / 2 * fit) + 16
+	local push = top - (holder.Position.Y.Scale * gui.AbsoluteSize.Y - y * fit / 2)
+	if push > 0 then
+		holder.Position += UDim2.fromOffset(0, math.floor(push))
+	end
 	plate.Size = UDim2.new(1, 0, 0, y + 20)
 
 	tween(scale, 0.34, { Scale = fit }, Enum.EasingStyle.Back)
@@ -516,10 +532,10 @@ local function onMyLevelUp(data)
 	local maxed = level >= Levels.Max
 	local footer
 	if maxed then
-		footer = "You can REBIRTH now: visit the TIME MACHINE upstairs in the Command HQ for Rebirth Tokens and +25% XP and Credits for good."
+		footer = "You can REBIRTH now! Go to the TIME MACHINE upstairs in the HQ!"
 	elseif #items == 0 and not biome then
 		local at, what = LevelUI.NextUnlock(level)
-		footer = if at then `NEXT UNLOCK: LEVEL {at}  ·  {what}` else nil
+		footer = if at then `LEVEL {at}: {what}` else nil
 	end
 	enqueue(function()
 		Sfx.Fx("LevelUp")
@@ -539,7 +555,7 @@ local function onMyLevelUp(data)
 			Title = if maxed then `LEGEND  ·  LEVEL {level}` else `LEVEL {level}`,
 			Color = GOLD,
 			Biome = biome,
-			BiomeSub = if biome then "Its gates are open. Go explore!" else nil,
+			BiomeSub = if biome then "Go explore!" else nil,
 			Items = items,
 			Features = features,
 			Footer = footer,

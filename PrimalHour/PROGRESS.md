@@ -3070,3 +3070,24 @@ no sync, no playtest, no place save. Test everything below as soon as Studio rec
 - **Not tested:** a real phone, two players, real lag, the Garage / Gear / Armory / Store pages after their words changed.
 - `StudioDeviceSimulatorService`: use SetDeviceAsync("iphone_17_pro") / StopSimulationAsync(). On that device a simulated click needs
   the button's AbsolutePosition + (62, 20).
+
+## v167 - the whole UI redesigned: new look, new loading screen, new pictures (place version 468, saved, NOT published)
+- **Look:** navy wells inside one bright frame colour per window, thick ink outlines, big title font, a large picture poking out of
+  each window's corner. Kit art is painted by `tools/paint_ui_kit.py`; everything goes through `client/UI/Cartoon`, `PicKit`,
+  `ShopKit`. Never put a UICorner on Card / Btn / Bar 9-slice art.
+- **Pictures:** 234 on 7 sheets (`Config/Icons`), rendered as 3D toys in Blender (`tools/blender/icon_studio.py`, one recipe per
+  picture) and packed by `tools/pack_icons.py`. `PicKit.PicOf(id)` = the painted picture; guns and swords keep their real 3D model
+  (also on the level-up card).
+- **Loading screen:** `first/LoadingScreen.client` + `TitleCard`: sunset, T-Rex, Trike, baby in an egg, clock for the O. Art from
+  `tools/blender/key_art.py`, `tools/paint_backdrop.py`, `tools/prep_loading_art.py`. It measures its own ScreenGui, not the camera
+  (the camera stops at a phone's notch).
+- **Words:** Credits are called **Coins** everywhere the player can see (the code id is still `Credits`). Day / night / boss
+  messages, Trader, daily prizes and the level-up card are shorter; Spanish follows.
+- **`client/UI/Lanes` (new): one big card at a time.** Day/night banner, "now entering" card, level-up card and small messages ask
+  it for a free spot below the dial / compass / boss bar / goal strip, and wait for menus and each other. Small messages: 3 at most
+  (1 on phones), held back while a level-up card is up. New pop-ups in the middle of the screen should use it.
+- **Tested** in Studio playtests at 1365 x 768: loading, intro, HUD, day and night, level-up, area card, downed, all tablet pages,
+  Store, Crafting, Garage, Armory, Gene Lab, Journal, Rebirth, Gear, Trader, Pickaxe Stand, Fishing Hut (before its blue colour), daily prize. On the
+  iPhone 17 Pro simulator: loading, HUD, night boss, level-up, messages, Pets, Crafting, Classes, daily prize. No script errors.
+  Studio and repo scripts matched by hash.
+- **Not tested:** a real phone, frame rate, two players, tablets, Spanish on screen, the class picker.

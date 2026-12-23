@@ -39,7 +39,7 @@ function BossBarUI.Init()
 	-- v141: a dark red cartoon card with a skull medallion, the boss name in big letters, how far it
 	-- is, and a chunky red health bar
 	local Cartoon = require(UI.Cartoon)
-	local panel = Cartoon.Card(gui, Color3.fromRGB(110, 42, 38), {
+	local panel = Cartoon.Card(gui, Color3.fromRGB(168, 26, 62), {
 		Name = "BossBar",
 		AnchorPoint = Vector2.new(0.5, 0),
 		Position = UDim2.new(0.5, 0, 0, 54),
@@ -59,13 +59,13 @@ function BossBarUI.Init()
 	medal.Name = "Medallion"
 	medal.BackgroundTransparency = 1
 	medal.Image = require(ReplicatedStorage.Shared.Config.Icons).Pre.Medallion
-	medal.ImageColor3 = Color3.fromRGB(235, 130, 115)
+	medal.ImageTransparency = 1
 	medal.AnchorPoint = Vector2.new(0.5, 0.5)
 	medal.Position = UDim2.new(0, 10, 0.5, 0)
 	medal.Size = UDim2.fromOffset(64, 64)
 	medal.ZIndex = 3
 	medal.Parent = panel
-	Cartoon.Icon(medal, "Skull", 44, { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.48), ZIndex = 4 })
+	Cartoon.Icon(medal, "Skull", 72, { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.48), ZIndex = 4 })
 	local name = Cartoon.TitleText(panel, "", 17, {
 		TextColor3 = Color3.fromRGB(255, 225, 120),
 		Position = UDim2.fromOffset(48, 6),
@@ -76,7 +76,7 @@ function BossBarUI.Init()
 	local nameCap = Instance.new("UITextSizeConstraint")
 	nameCap.MaxTextSize = 17
 	nameCap.Parent = name
-	local dist = Cartoon.Text(panel, "", 13, {
+	local dist = Cartoon.Text(panel, "", 16, {
 		TextXAlignment = Enum.TextXAlignment.Right,
 		Position = UDim2.new(1, -80, 0, 8),
 		Size = UDim2.fromOffset(68, 16),
@@ -87,7 +87,7 @@ function BossBarUI.Init()
 		Size = UDim2.new(1, -60, 0, 22),
 		ZIndex = 2,
 	})
-	local hpText = Cartoon.Text(panel, "", 12, {
+	local hpText = Cartoon.Text(panel, "", 16, {
 		TextXAlignment = Enum.TextXAlignment.Center,
 		Position = UDim2.fromOffset(48, 30),
 		Size = UDim2.new(1, -60, 0, 20),
@@ -128,7 +128,7 @@ function BossBarUI.Init()
 	header.AutoButtonColor = true
 	header.Text = ""
 	header.LayoutOrder = 0
-	header.BackgroundColor3 = Color3.fromRGB(110, 42, 38)
+	header.BackgroundColor3 = Color3.fromRGB(168, 26, 62)
 	header.BackgroundTransparency = 0
 	header.Size = UDim2.new(1, 0, 0, HEADER_H + 6)
 	header.Parent = drops
@@ -271,12 +271,10 @@ function BossBarUI.Init()
 		if boss then
 			local hp, max = boss:GetAttribute("Health") or 0, boss:GetAttribute("MaxHealth") or 1
 			setHp(hp / max)
-			-- v131: its health grows with every player fighting it; show how many hunters it's sized for
-			local hunters = boss:GetAttribute("BossHunters") or 1
-			hpText.Text = string.format("%d / %d   %s", math.ceil(hp), math.floor(max), if hunters > 1 then `{hunters} hunters` else "solo")
+			hpText.Text = string.format("%d / %d", math.ceil(hp), math.floor(max))
 		else
 			setHp(1)
-			hpText.Text = "too far to scan"
+			hpText.Text = "FAR AWAY"
 		end
 	end)
 end

@@ -27,7 +27,7 @@ local Classes = {
 			{ Name = "Marksman", Nodes = {
 				node("SteadyBreath", "Steady Breath", "ScopedDamage", 0.05, "+5/10/15% damage with long-range weapons (Thorn Bow, Glacier Lance, Aurora Beam)."),
 				node("Bullseye", "Bullseye", "WeakPointDamage", 0.06, "+6/12/18% weak-point damage."),
-				node("BountyHunter", "Bounty Hunter", "KillCredits", 0.05, "+5/10/15% Credits from kills."),
+				node("BountyHunter", "Bounty Hunter", "KillCredits", 0.05, "+5/10/15% Coins from kills."),
 				ult("EagleEye", "Eagle Eye", "WeakSight", 90, "Highlights weak points on every dino in view for 10 s; weak-point hits deal +30%.", { Duration = 10, Bonus = 0.3 }),
 			} },
 			{ Name = "Survivor", Nodes = {
@@ -76,14 +76,14 @@ local Classes = {
 		Branches = {
 			{ Name = "Herd Master", Nodes = {
 				node("CalmVoice", "Calm Voice", "Stealth", 0.08, "Herbivores and territorials notice you 8/16/24% later."),
-				node("Rancher", "Rancher", "CaptureCredits", 0.08, "+8/16/24% Credits from captures."),
+				node("Rancher", "Rancher", "CaptureCredits", 0.08, "+8/16/24% Coins from captures."),
 				node("HerdSense", "Herd Sense", "ScanRadius", 0.15, "+15/30/45% Motion Scanner radius."),
 				ult("Stampede", "Stampede", "Stampede", 150, "Call a Parasaurolophus herd that tramples through dinos ahead of you.", { Count = 5, Damage = 150, Length = 120 }),
 			} },
 			{ Name = "Tranquilist", Nodes = {
 				node("HeavyDose", "Heavy Dose", "SedationPower", 0.12, "+12/24/36% sleepiness from every Lullaby Conch song."),
 				node("FastHands", "Fast Hands", "ScopedDamage", 0.05, "+5/10/15% damage with long-range weapons."),
-				node("DeepSleep", "Dream Catcher", "CaptureCredits", 0.06, "+6/12/18% Credits from captures."),
+				node("DeepSleep", "Dream Catcher", "CaptureCredits", 0.06, "+6/12/18% Coins from captures."),
 				ult("SleepMist", "Sleep Mist", "SedationBurst", 120, "A sleepy cloud: dinos within 25 studs get +80 sleepiness (almost asleep!).", { Radius = 25, Amount = 80 }),
 			} },
 			{ Name = "Tamer", Nodes = {
@@ -133,7 +133,7 @@ local Classes = {
 			{ Name = "Stalker", Nodes = {
 				node("Patience", "Patience", "WeakPointDamage", 0.06, "+6/12/18% weak-point damage."),
 				node("Fieldcraft", "Fieldcraft", "ScanRadius", 0.2, "+20/40/60% Motion Scanner radius."),
-				node("Hunter", "Trophy Tracker", "KillCredits", 0.05, "+5/10/15% Credits from kills."),
+				node("Hunter", "Trophy Tracker", "KillCredits", 0.05, "+5/10/15% Coins from kills."),
 				ult("Vanish", "Vanish", "Vanish", 110, "Dinos lose you completely for 10 s; your first shot from hiding deals double damage.", { Duration = 10 }),
 			} },
 			{ Name = "Trapper", Nodes = {
@@ -177,7 +177,7 @@ local Classes = {
 			{ Name = "Trophy", Nodes = {
 				node("BigGame", "Big Game", "ApexDamage", 0.1, "+10/20/30% damage to Apex dinos."),
 				node("HeavyCaliber", "Heavy Caliber", "ScopedDamage", 0.08, "+8/16/24% damage with long-range weapons."),
-				node("Taxidermist", "Taxidermist", "KillCredits", 0.08, "+8/16/24% Credits from kills."),
+				node("Taxidermist", "Taxidermist", "KillCredits", 0.08, "+8/16/24% Coins from kills."),
 				ult("TrophyShot", "Trophy Shot", "TrophyShot", 120, "Your next shot within 15 s deals triple weak-point damage.", { Duration = 15, Multiplier = 3 }),
 			} },
 			{ Name = "Prey Mark", Nodes = {
@@ -228,13 +228,13 @@ local Classes = {
 			{ Name = "Alpha", Nodes = {
 				node("Fangs", "Sharpened Fangs", "PetDamage", 0.12, "Your pet deals +12/24/36% damage."),
 				node("Command", "Command", "UltCharge", 0.1, "Ultimate charges 10/20/30% faster."),
-				node("Dominance", "Dominance", "KillCredits", 0.05, "+5/10/15% Credits from kills."),
+				node("Dominance", "Dominance", "KillCredits", 0.05, "+5/10/15% Coins from kills."),
 				ult("AlphaRoar", "Alpha Roar", "AlphaRoar", 150, "Your pet grows huge and deals triple damage for 15 s.", { Duration = 15, Scale = 2.5, Damage = 3 }),
 			} },
 			{ Name = "Pack", Nodes = {
 				node("PackHunter", "Pack Hunter", "PetDamage", 0.1, "Your pets deal +10/20/30% damage."),
 				node("Kinship", "Kinship", "MaxHealth", 0.06, "+6/12/18% max health."),
-				node("Herding", "Herding", "CaptureCredits", 0.08, "+8/16/24% Credits from captures."),
+				node("Herding", "Herding", "CaptureCredits", 0.08, "+8/16/24% Coins from captures."),
 				ult("PackCall", "Pack Call", "SummonPack", 120, "Two more raptors join your pet for 25 s. Using it again refreshes the pack (max 2).", { Species = "Velociraptor", Count = 2, Duration = 25 }),
 			} },
 			{ Name = "Feral", Nodes = {
@@ -284,7 +284,7 @@ local Showcase = {
 	Wrangler = { Tagline = "TAMES THE WILD", Blurb = "Puts dinos to sleep and tames them.", Color = Color3.fromRGB(205, 140, 70), Perks = {
 		{ "SedationPower", "SLEEPY SONGS", "dinos fall asleep faster" },
 		{ "PetDamage", "TAME RAPTORS", "sleepy dinos become pets" },
-		{ "CaptureCredits", "CAPTURE CASH", "more Credits for captures" },
+		{ "CaptureCredits", "CAPTURE CASH", "more Coins for captures" },
 	} },
 	PaleoEngineer = { Tagline = "BUILDS AND BLASTS", Blurb = "Turrets, electric fences and gadgets.", Color = Color3.fromRGB(65, 140, 235), Perks = {
 		{ "TurretPower", "TURRET POWER", "turrets hit harder" },

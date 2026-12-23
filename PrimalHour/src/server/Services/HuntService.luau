@@ -190,7 +190,7 @@ local function onKilled(target: Model, killer: Player?, info)
 		end
 		Net.Get("Feed"):FireAllClients({ Text = `{string.upper(name)} HAS FALLEN`, Color = Color3.fromRGB(255, 80, 80) })
 		if bossId then
-			Net.Get("Announce"):FireAllClients({ Icon = "Sun", Text = string.upper(name) .. " IS DEAD", Subtext = "The night boss is beaten! Everyone who helped gets paid.", Color = Color3.fromRGB(255, 200, 80) })
+			Net.Get("Announce"):FireAllClients({ Icon = "Sun", Text = string.upper(name) .. " IS BEATEN!", Subtext = "Everyone who helped gets a prize!", Color = Color3.fromRGB(255, 200, 80) })
 		end
 	elseif killer and (d.Owner or target:GetAttribute("Minion")) then
 		-- summoned pack dinos / boss minions: a small bounty, no DNA or journal credit (no farming)
@@ -233,7 +233,7 @@ local function onKilled(target: Model, killer: Player?, info)
 			data.Stats.Kills += 1
 			data.Stats.BiggestKill = math.max(data.Stats.BiggestKill, def.Size)
 		end
-		Net.Get("Feed"):FireAllClients({ Text = `{killer.DisplayName} killed a {def.DisplayName} (+{granted.Credits or credits} CR)`, Color = if weak then Color3.fromRGB(255, 150, 40) else nil })
+		Net.Get("Feed"):FireAllClients({ Text = `{killer.DisplayName} killed a {def.DisplayName} (+{granted.Credits or credits} Coins)`, Color = if weak then Color3.fromRGB(255, 150, 40) else nil })
 		HuntService.AddDNA(killer, species, 1, target:GetAttribute("Theme"))
 		HuntService.Killed:Fire(killer, species, isNight, false)
 	end
@@ -340,7 +340,7 @@ local function capture(target: Model, player: Player)
 	if not d.Owner and not target:GetAttribute("Minion") then
 		HuntService.AddDNA(player, species, 3, target:GetAttribute("Theme"))
 	end
-	Net.Get("Feed"):FireAllClients({ Text = `{player.DisplayName} captured a {def.DisplayName} (+{credits} CR)`, Color = Color3.fromRGB(90, 200, 255) })
+	Net.Get("Feed"):FireAllClients({ Text = `{player.DisplayName} captured a {def.DisplayName} (+{credits} Coins)`, Color = Color3.fromRGB(90, 200, 255) })
 	Net.Get("ItemFx"):FireAllClients("Capture", target:GetPivot().Position, { Size = def.Size })
 	HuntService.Captured:Fire(player, species, isNight)
 	task.delay(0.6, function()

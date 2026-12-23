@@ -1,11 +1,11 @@
--- HUD: the "Chronos wrist-tablet" field HUD.
---  bottom-left  vitals: heart-rate ring (health), stamina arc, armor pips, class + rank ring,
---               Explorer Level chip with its XP bar (v138)
---  bottom-right weapon card: name, ammo, tier stars, ultimate charge (F)
---  bottom-center 5-slot hex quick bar (expands on scroll / number keys, then fades)
---  top-center  compass strip (under the phase dial): N/E/S/W, landmarks, drops, teammates, pinged dinos
---  top-right   Credits / Amber / Fossil Shards with rolling counters and "+CR" ticker
---  left edge   squad health cards
+-- HUD (v167 comic-arcade look): bright pictures popping out of soft navy glass, almost no words.
+--  bottom-left  vitals: gold level star + XP bar, class name, big heart + health bar, lightning + stamina,
+--               armour shields (only while you wear some)
+--  bottom-right weapon card: name, stars, big ammo, F bubble + ultimate bar
+--  bottom-center 5 item tiles (their rarity glows from below), BAG on the left, flip button on the right
+--  top-center  compass strip (under the day dial): N/E/S/W, landmarks, drops, teammates, pinged dinos
+--  above the tiles: Credits / Amber / Fossils pills with rolling counters and a green +
+--  left edge   STORE + a 2-wide grid of launch tiles, squad health cards beside it
 --  right-middle kill/capture feed
 --  screen border threat pulse when something Predator+ is stalking you (player attribute "Threat")
 
@@ -40,65 +40,15 @@ local root: Frame
 
 -- Helpers ------------------------------------------------------------------------------------
 
--- A ring of N small segments; returns a setter(fraction, color).
-local function segmentRing(parent: Instance, radius: number, count: number, startDeg: number, sweepDeg: number, segSize: Vector2)
-	local segs = {}
-	for i = 1, count do
-		local a = math.rad(startDeg + (i - 0.5) / count * sweepDeg)
-		local s = Instance.new("Frame")
-		s.AnchorPoint = Vector2.new(0.5, 0.5)
-		s.Position = UDim2.new(0.5, math.cos(a) * radius, 0.5, math.sin(a) * radius)
-		s.Size = UDim2.fromOffset(segSize.X, segSize.Y)
-		s.Rotation = math.deg(a) + 90
-		s.BorderSizePixel = 0
-		s.Parent = parent
-		UIKit.Corner(s, 2)
-		segs[i] = s
-	end
-	return function(fraction: number, color: Color3)
-		local lit = fraction * count
-		for i, s in segs do
-			if i <= lit then
-				s.BackgroundColor3 = color
-				s.BackgroundTransparency = 0
-			elseif i - 1 < lit then
-				s.BackgroundColor3 = color
-				s.BackgroundTransparency = 1 - (lit - (i - 1))
-			else
-				s.BackgroundColor3 = Color3.fromRGB(70, 74, 64)
-				s.BackgroundTransparency = 0.35
-			end
-		end
-	end
-end
+local GLASS = Color3.fromRGB(20, 24, 80) -- the see-through navy behind HUD numbers
 
--- Hexagon made from three rotated rounded rectangles.
-local function hexagon(parent: Instance, size: number, color: Color3): Frame
-	local holder = Instance.new("Frame")
-	holder.BackgroundTransparency = 1
-	holder.Size = UDim2.fromOffset(size, size)
-	holder.Parent = parent
-	for _, rot in { 0, 60, 120 } do
-		local r = Instance.new("Frame")
-		r.Name = "Hex"
-		r.AnchorPoint = Vector2.new(0.5, 0.5)
-		r.Position = UDim2.fromScale(0.5, 0.5)
-		r.Size = UDim2.new(0.577, 0, 1, 0)
-		r.Rotation = rot
-		r.BackgroundColor3 = color
-		r.BorderSizePixel = 0
-		r.Parent = holder
-	end
-	return holder
-end
-
-local function setHexColor(hex: Frame, color: Color3, transparency: number)
-	for _, r in hex:GetChildren() do
-		if r.Name == "Hex" then
-			r.BackgroundColor3 = color
-			r.BackgroundTransparency = transparency
-		end
-	end
+-- a text size cap for scaled labels
+local function capText(l: TextLabel, max: number)
+	l.TextScaled = true
+	local c = Instance.new("UITextSizeConstraint")
+	c.MaxTextSize = max
+	c.MinTextSize = 5
+	c.Parent = l
 end
 
 -- Vitals -------------------------------------------------------------------------------------
@@ -106,9 +56,6 @@ end
 local vitals = {} :: any
 
 local function buildVitals()
-	-- v141 cartoon vitals: a big beating heart on a stone medallion with your health in it, a chunky
-	-- health bar, a stamina bar with five armour shields beside it, and the Explorer Level and class
-	-- chips as glossy cards
 	local Cartoon = require(UI.Cartoon)
 	local Icons = require(Shared.Config.Icons)
 	local frame = Instance.new("Frame")
@@ -116,113 +63,80 @@ local function buildVitals()
 	frame.BackgroundTransparency = 1
 	frame.AnchorPoint = Vector2.new(0, 1)
 	frame.Position = UDim2.new(0, 18, 1, -18)
-	frame.Size = UDim2.fromOffset(250, 150)
+	frame.Size = UDim2.fromOffset(290, 134)
 	frame.Parent = root
 
-	local dial = Instance.new("ImageLabel")
-	dial.Name = "Dial"
-	dial.BackgroundTransparency = 1
-	dial.Image = Icons.Pre.Medallion
-	dial.ImageColor3 = Color3.fromRGB(255, 178, 165)
-	dial.Size = UDim2.fromOffset(100, 100)
-	dial.Parent = frame
-	local heart = Cartoon.Icon(dial, "Heart", 76, { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0.5, 0, 0.5, -2), ZIndex = 2 })
-	local heartScale = Instance.new("UIScale")
-	heartScale.Parent = heart
-	vitals.heartScale = heartScale
-	vitals.hp = Cartoon.Text(dial, "100", 26, {
-		TextXAlignment = Enum.TextXAlignment.Center,
-		AnchorPoint = Vector2.new(0.5, 0.5),
-		Position = UDim2.new(0.5, 0, 0.5, -2),
-		Size = UDim2.fromOffset(90, 30),
-		TextScaled = true,
-		ZIndex = 3,
-	})
-	local hpCap = Instance.new("UITextSizeConstraint")
-	hpCap.MaxTextSize = 26
-	hpCap.Parent = vitals.hp
-	-- (the heart beats faster when you're hurt; the BPM number itself is hidden)
-	vitals.bpm = Cartoon.Text(dial, "", 10, { Visible = false })
+	-- the level: a gold star with the number in it, and the XP bar beside it
+	local chip = Instance.new("Frame")
+	chip.Name = "Explorer"
+	chip.BackgroundTransparency = 1
+	chip.Size = UDim2.fromOffset(290, 60)
+	chip.Parent = frame
+	local _, setXP = Cartoon.Bar(chip, Color3.fromRGB(255, 200, 40), { Name = "XP", Position = UDim2.fromOffset(40, 32), Size = UDim2.fromOffset(176, 18) })
+	local star = Instance.new("ImageLabel")
+	star.Name = "Star"
+	star.BackgroundTransparency = 1
+	star.Image = Icons.Pre.Sticker
+	star.ImageColor3 = Color3.fromRGB(255, 178, 20)
+	star.AnchorPoint = Vector2.new(0.5, 0.5)
+	star.Position = UDim2.fromOffset(28, 28)
+	star.Size = UDim2.fromOffset(74, 74)
+	star.ZIndex = 3
+	star.Parent = chip
+	vitals.explorerLevel = Cartoon.TitleText(star, "1", 28, { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.49), Size = UDim2.fromScale(0.56, 0.5), TextXAlignment = Enum.TextXAlignment.Center, ZIndex = 4 })
+	capText(vitals.explorerLevel, 28)
+	vitals.explorerCaption = Cartoon.Text(chip, "", 12, { FontFace = Theme.Title, TextXAlignment = Enum.TextXAlignment.Center, Position = UDim2.fromOffset(66, 33), Size = UDim2.fromOffset(146, 14), ZIndex = 4 })
+	vitals.explorerFill = setXP
+	vitals.explorerChip = chip
 
-	local hpBar, setHp = Cartoon.Bar(frame, Color3.fromRGB(90, 215, 90), { Name = "Health", Position = UDim2.fromOffset(0, 104), Size = UDim2.fromOffset(250, 24) })
+	-- who you are: class name + its rank
+	local badge = Instance.new("Frame")
+	badge.Name = "Class"
+	badge.BackgroundTransparency = 1
+	badge.Position = UDim2.fromOffset(68, 4)
+	badge.Size = UDim2.fromOffset(222, 24)
+	badge.Parent = frame
+	local row = Instance.new("UIListLayout")
+	row.FillDirection = Enum.FillDirection.Horizontal
+	row.VerticalAlignment = Enum.VerticalAlignment.Center
+	row.SortOrder = Enum.SortOrder.LayoutOrder
+	row.Padding = UDim.new(0, 8)
+	row.Parent = badge
+	vitals.className = Cartoon.Text(badge, "RANGER", 17, { FontFace = Theme.Title, AutomaticSize = Enum.AutomaticSize.X, Size = UDim2.fromOffset(0, 22), TextWrapped = false, LayoutOrder = 1, ZIndex = 3 })
+	vitals.className:SetAttribute("NoFit", true)
+	vitals.xp = Cartoon.Text(badge, "RANK 1", 13, { TextColor3 = Color3.fromRGB(255, 220, 90), AutomaticSize = Enum.AutomaticSize.X, Size = UDim2.fromOffset(0, 20), TextWrapped = false, LayoutOrder = 2, ZIndex = 3 })
+	vitals.xp:SetAttribute("NoFit", true)
+
+	-- health: the big beating heart hangs over the front of a fat bar
+	local hpBar, setHp = Cartoon.Bar(frame, Color3.fromRGB(80, 220, 80), { Name = "Health", Position = UDim2.fromOffset(26, 64), Size = UDim2.fromOffset(262, 36) })
 	local hpFill = (hpBar :: any).Clip.Fill
 	vitals.health = function(frac: number, color: Color3)
 		setHp(frac)
 		hpFill.ImageColor3 = color
 	end
-	local _, setStamina = Cartoon.Bar(frame, Color3.fromRGB(110, 200, 255), { Name = "Stamina", Position = UDim2.fromOffset(0, 132), Size = UDim2.fromOffset(160, 14) })
-	vitals.stamina = function(frac: number)
-		setStamina(frac)
-	end
+	local heart = Cartoon.Icon(frame, "Heart", 66, { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromOffset(28, 81), ZIndex = 6 })
+	local heartScale = Instance.new("UIScale")
+	heartScale.Parent = heart
+	vitals.heartScale = heartScale
+	vitals.hp = Cartoon.Text(frame, "100", 23, {
+		FontFace = Theme.Title,
+		TextXAlignment = Enum.TextXAlignment.Center,
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.fromOffset(166, 80),
+		Size = UDim2.fromOffset(120, 26),
+		ZIndex = 6,
+	})
 
-	-- armour: five little shields beside the stamina bar
-	local pips = Instance.new("Frame")
-	pips.BackgroundTransparency = 1
-	pips.Position = UDim2.fromOffset(168, 130)
-	pips.Size = UDim2.fromOffset(82, 18)
-	pips.Parent = frame
-	local layout = Instance.new("UIListLayout")
-	layout.FillDirection = Enum.FillDirection.Horizontal
-	layout.Padding = UDim.new(0, 3)
-	layout.Parent = pips
+	-- stamina: a lightning bolt and a blue bar
+	local _, setStamina = Cartoon.Bar(frame, Color3.fromRGB(50, 190, 255), { Name = "Stamina", Position = UDim2.fromOffset(28, 109), Size = UDim2.fromOffset(150, 20) })
+	Cartoon.Icon(frame, "Lightning", 38, { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromOffset(28, 119), ZIndex = 5 })
+	vitals.stamina = setStamina
+
+	-- armour: one shield per 20 armour, nothing at all when you wear none
 	vitals.pips = {}
 	for i = 1, 5 do
-		local p = Instance.new("Frame")
-		p.Size = UDim2.fromOffset(14, 16)
-		p.BorderSizePixel = 0
-		p.Parent = pips
-		UIKit.Corner(p, 5)
-		UIKit.Stroke(p, Cartoon.INK, 2, 0)
-		vitals.pips[i] = p
+		vitals.pips[i] = Cartoon.Icon(frame, "DamageReduction", 28, { Name = "Shield", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromOffset(196 + (i - 1) * 21, 119), ZIndex = 4 + i, Visible = false })
 	end
-
-	-- class badge: rank ring on a little medallion + the class name
-	local badge = Cartoon.Card(frame, Color3.fromRGB(104, 58, 37), { Name = "Class", Position = UDim2.fromOffset(108, 52), Size = UDim2.fromOffset(142, 46), SliceScale = 0.3 })
-	local ringHolder = Instance.new("ImageLabel")
-	ringHolder.Name = "Rank"
-	ringHolder.BackgroundTransparency = 1
-	ringHolder.Image = Icons.Pre.Medallion
-	ringHolder.ImageColor3 = Color3.fromRGB(168, 96, 60)
-	ringHolder.Position = UDim2.fromOffset(4, 3)
-	ringHolder.Size = UDim2.fromOffset(40, 40)
-	ringHolder.Parent = badge
-	vitals.levelRing = segmentRing(ringHolder, 16, 18, -90, 360, Vector2.new(3, 5))
-	vitals.level = Cartoon.Text(ringHolder, "1", 16, { TextXAlignment = Enum.TextXAlignment.Center, Size = UDim2.fromScale(1, 1), ZIndex = 4 })
-	vitals.className = Cartoon.Text(badge, "RANGER", 14, { Position = UDim2.fromOffset(50, 6), Size = UDim2.new(1, -58, 0, 18), TextScaled = true, ZIndex = 2 })
-	local nameCap = Instance.new("UITextSizeConstraint")
-	nameCap.MaxTextSize = 14
-	nameCap.Parent = vitals.className
-	vitals.xp = Cartoon.BodyText(badge, "CLASS RANK", 12, { Position = UDim2.fromOffset(50, 25), Size = UDim2.new(1, -58, 0, 14), TextColor3 = Color3.fromRGB(255, 205, 150), TextWrapped = false, ZIndex = 2 })
-
-	-- v138 Explorer Level chip (LevelService): the account's level, above the class badge
-	local chip = Cartoon.Card(frame, Color3.fromRGB(255, 184, 40), { Name = "Explorer", Position = UDim2.fromOffset(108, 2), Size = UDim2.fromOffset(142, 46), SliceScale = 0.3 })
-	-- "LV 7" big on the left, "EXPLORER" small on the right, the XP bar underneath
-	vitals.explorerLevel = Cartoon.TitleText(chip, "LV 1", 20, { Position = UDim2.fromOffset(12, 6), Size = UDim2.fromOffset(64, 24), ZIndex = 2 })
-	vitals.explorerCaption = Cartoon.Text(chip, "EXPLORER", 10, {
-		TextXAlignment = Enum.TextXAlignment.Right,
-		Position = UDim2.fromOffset(70, 11),
-		Size = UDim2.fromOffset(60, 12),
-		TextScaled = true,
-		ZIndex = 2,
-	})
-	local track = Instance.new("Frame")
-	track.BackgroundColor3 = Color3.fromRGB(110, 62, 20)
-	track.BorderSizePixel = 0
-	track.Position = UDim2.fromOffset(12, 34)
-	track.Size = UDim2.new(1, -24, 0, 7)
-	track.ZIndex = 2
-	track.Parent = chip
-	UIKit.Corner(track, 4)
-	UIKit.Stroke(track, Cartoon.INK, 1.5, 0)
-	local fill = Instance.new("Frame")
-	fill.BackgroundColor3 = Color3.fromRGB(255, 250, 190)
-	fill.BorderSizePixel = 0
-	fill.Size = UDim2.fromScale(0, 1)
-	fill.ZIndex = 3
-	fill.Parent = track
-	UIKit.Corner(fill, 4)
-	vitals.explorerFill = fill
-	vitals.explorerChip = chip
 	vitals.frame = frame
 end
 
@@ -247,23 +161,24 @@ local function popXP(amount: number)
 			TextSize = 18,
 			TextColor3 = Color3.fromRGB(255, 220, 110),
 			TextStrokeTransparency = 0.2,
-			Position = UDim2.fromOffset(150, 4),
+			Position = UDim2.fromOffset(222, 30),
 			Size = UDim2.fromOffset(120, 22),
+			ZIndex = 6,
 			Parent = vitals.explorerChip,
 		})
 		xpPop.label = l
 	end
 	local label = l :: TextLabel
 	label.Text = `+{xpPop.amount} XP`
-	label.Position = UDim2.fromOffset(150, 14)
+	label.Position = UDim2.fromOffset(222, 40)
 	label.TextTransparency = 0
 	label.TextStrokeTransparency = 0
 	label.TextStrokeColor3 = UIKit.INK
 	xpPop.until_ = now + 1.6
-	TweenService:Create(label, TweenInfo.new(0.25, Enum.EasingStyle.Back), { Position = UDim2.fromOffset(150, 4) }):Play()
+	TweenService:Create(label, TweenInfo.new(0.25, Enum.EasingStyle.Back), { Position = UDim2.fromOffset(222, 30) }):Play()
 	task.delay(1.6, function()
 		if xpPop.label == label and os.clock() >= xpPop.until_ - 0.05 then
-			TweenService:Create(label, TweenInfo.new(0.4), { TextTransparency = 1, TextStrokeTransparency = 1, Position = UDim2.fromOffset(150, -8) }):Play()
+			TweenService:Create(label, TweenInfo.new(0.4), { TextTransparency = 1, TextStrokeTransparency = 1, Position = UDim2.fromOffset(222, 16) }):Play()
 			task.delay(0.45, function()
 				if xpPop.label == label then
 					label:Destroy()
@@ -284,14 +199,9 @@ local function updateExplorer()
 	end
 	local xp = player:GetAttribute("ExplorerXP") or 0
 	local need = player:GetAttribute("ExplorerNeed") or 0
-	vitals.explorerLevel.Text = `LV {level}`
-	if need > 0 then
-		vitals.explorerFill.Size = UDim2.fromScale(math.clamp(xp / need, 0, 1), 1)
-		vitals.explorerCaption.Text = "EXPLORER"
-	else
-		vitals.explorerFill.Size = UDim2.fromScale(1, 1)
-		vitals.explorerCaption.Text = "MAX LEVEL"
-	end
+	vitals.explorerLevel.Text = tostring(level)
+	vitals.explorerFill(if need > 0 then math.clamp(xp / need, 0, 1) else 1)
+	vitals.explorerCaption.Text = if need > 0 then "" else "MAX"
 	local total = Levels.TotalTo(level) + xp
 	if lastExplorerTotal and total > lastExplorerTotal and level < Levels.Max then
 		popXP(total - lastExplorerTotal)
@@ -317,15 +227,13 @@ local function updateVitals(dt: number)
 	vitals.stamina(State.Stamina or 1, Color3.fromRGB(110, 200, 255))
 	vitals.hp.Text = if downed then "DOWN" else tostring(math.ceil(frac * 100))
 	local bpm = if downed then 160 else math.floor(70 + (1 - frac) * 90)
-	vitals.bpm.Text = `{bpm} BPM`
 	beatTime += dt * bpm / 60
 	local beat = math.max(0, math.sin(beatTime * math.pi * 2)) ^ 8
-	vitals.heartScale.Scale = 1 + beat * 0.22
+	vitals.heartScale.Scale = 1 + beat * 0.16
 
 	local armor = (character and character:GetAttribute("Armor")) or 0
 	for i, p in vitals.pips do
-		local filled = armor >= i * 20 - 10
-		p.BackgroundColor3 = if filled then Color3.fromRGB(120, 200, 255) else Color3.fromRGB(60, 64, 56)
+		p.Visible = armor >= i * 20 - 10
 	end
 end
 
@@ -340,11 +248,10 @@ local function updateClass()
 	if not entry or not def then
 		return
 	end
-	local need = Classes.Progression.XPForLevel(entry.Level)
 	vitals.className.Text = string.upper(def.Name)
-	vitals.level.Text = tostring(entry.Level)
+
 	vitals.xp.Text = `RANK {entry.Level}` -- v138: class levels are Class Ranks (the account has the Explorer Level)
-	vitals.levelRing(math.clamp(entry.XP / need, 0, 1), Theme.Accent)
+
 end
 
 -- Weapon card -------------------------------------------------------------------------------------
@@ -352,52 +259,59 @@ end
 local weapon = {} :: any
 
 local function buildWeaponCard()
-	-- v141: a glossy clay card: weapon name + gold stars, the ammo count in big letters, the F
-	-- medallion with its charge ring, and a chunky ULTIMATE bar
 	local Cartoon = require(UI.Cartoon)
 	local Icons = require(Shared.Config.Icons)
-	local card = Cartoon.Card(root, Color3.fromRGB(97, 54, 35), { Name = "WeaponCard", AnchorPoint = Vector2.new(1, 1), Position = UDim2.new(1, -18, 1, -18), Size = UDim2.fromOffset(260, 134), SliceScale = 0.42 })
-	weapon.name = Cartoon.Text(card, "UNARMED", 16, { Position = UDim2.fromOffset(16, 11), Size = UDim2.new(1, -94, 0, 18), TextScaled = true, ZIndex = 2 })
-	local nameCap = Instance.new("UITextSizeConstraint")
-	nameCap.MaxTextSize = 16
-	nameCap.Parent = weapon.name
-	weapon.stars = Cartoon.Text(card, "", 14, { TextColor3 = Color3.fromRGB(255, 205, 60), Position = UDim2.fromOffset(16, 30), Size = UDim2.new(1, -94, 0, 15), ZIndex = 2 })
-	weapon.ammo = Cartoon.TitleText(card, "--", 40, { Position = UDim2.fromOffset(16, 44), Size = UDim2.fromOffset(110, 44), ZIndex = 2 })
-	weapon.reserve = Cartoon.BodyText(card, "", 17, {
-		Position = UDim2.fromOffset(126, 60),
-		Size = UDim2.fromOffset(64, 22),
-		TextWrapped = false,
-		TextStrokeColor3 = Cartoon.INK,
-		TextStrokeTransparency = 0.4,
-		ZIndex = 2,
-	})
+	local card = Cartoon.Soft(root, GLASS, { Name = "WeaponCard", AnchorPoint = Vector2.new(1, 1), Position = UDim2.new(1, -18, 1, -18), Size = UDim2.fromOffset(250, 126), SliceScale = 0.5 })
+	weapon.name = Cartoon.Text(card, "UNARMED", 19, { FontFace = Theme.Title, Position = UDim2.fromOffset(16, 10), Size = UDim2.new(1, -32, 0, 22), ZIndex = 2 })
+	capText(weapon.name, 19)
+	-- the big number
+	local row = Instance.new("Frame")
+	row.Name = "AmmoRow"
+	row.BackgroundTransparency = 1
+	row.Position = UDim2.fromOffset(16, 30)
+	row.Size = UDim2.new(1, -32, 0, 52)
+	row.ZIndex = 2
+	row.Parent = card
+	local rl = Instance.new("UIListLayout")
+	rl.FillDirection = Enum.FillDirection.Horizontal
+	rl.VerticalAlignment = Enum.VerticalAlignment.Center
+	rl.SortOrder = Enum.SortOrder.LayoutOrder
+	rl.Padding = UDim.new(0, 8)
+	rl.Parent = row
+	weapon.ammo = Cartoon.Text(row, "--", 46, { FontFace = Theme.Title, AutomaticSize = Enum.AutomaticSize.X, Size = UDim2.fromOffset(0, 50), TextWrapped = false, LayoutOrder = 1, ZIndex = 2 })
+	weapon.ammo:SetAttribute("NoFit", true)
+	weapon.reserve = Cartoon.Text(row, "", 20, { AutomaticSize = Enum.AutomaticSize.X, Size = UDim2.fromOffset(0, 30), TextColor3 = Theme.TextDim, TextWrapped = false, LayoutOrder = 2, ZIndex = 2 })
+	weapon.reserve:SetAttribute("NoFit", true)
+	weapon.stars = Cartoon.Text(card, "", 17, { TextColor3 = Color3.fromRGB(255, 205, 40), TextXAlignment = Enum.TextXAlignment.Right, AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -14, 0, 48), Size = UDim2.fromOffset(100, 20), ZIndex = 2 })
 
+	-- the F bubble at the front of the ultimate bar
 	local ult = Instance.new("ImageLabel")
 	ult.Name = "Ult"
 	ult.BackgroundTransparency = 1
 	ult.Image = Icons.Pre.Medallion
-	ult.ImageColor3 = Color3.fromRGB(168, 97, 60)
-	ult.AnchorPoint = Vector2.new(1, 0)
-	ult.Position = UDim2.new(1, -12, 0, 12)
-	ult.Size = UDim2.fromOffset(66, 66)
+	ult.ImageColor3 = Cartoon.PURPLE
+	ult.AnchorPoint = Vector2.new(0.5, 0.5)
+	ult.Position = UDim2.fromOffset(32, 101)
+	ult.Size = UDim2.fromOffset(52, 52)
+	ult.ZIndex = 8
 	ult.Parent = card
-	weapon.ultRing = segmentRing(ult, 26, 24, -90, 360, Vector2.new(4, 8))
-	weapon.ultKey = Cartoon.Text(ult, "F", 24, { TextXAlignment = Enum.TextXAlignment.Center, Size = UDim2.fromScale(1, 1), ZIndex = 4 })
+	weapon.ultBubble = ult
+	weapon.ultKey = Cartoon.Text(ult, "F", 26, { FontFace = Theme.Title, TextXAlignment = Enum.TextXAlignment.Center, Size = UDim2.new(1, 0, 1, -3), ZIndex = 9 })
 	weapon.ultKeyScale = Instance.new("UIScale")
-	weapon.ultKeyScale.Parent = weapon.ultKey
+	weapon.ultKeyScale.Parent = ult
 
-	-- ULTIMATE meter: fills as you hurt and kill dinos; flashes "PRESS F" when full
+	-- ULTIMATE bar: fills as you hurt and kill dinos; pulses when it's ready
 	local meter = Instance.new("Frame")
 	meter.Name = "UltMeter"
-	meter.BackgroundColor3 = Color3.fromRGB(40, 30, 26)
+	meter.BackgroundColor3 = Color3.fromRGB(38, 46, 126)
 	meter.BorderSizePixel = 0
-	meter.Position = UDim2.fromOffset(12, 94)
-	meter.Size = UDim2.new(1, -24, 0, 28)
+	meter.Position = UDim2.fromOffset(34, 87)
+	meter.Size = UDim2.new(1, -48, 0, 28)
 	meter.ClipsDescendants = true
 	meter.ZIndex = 2
 	meter.Parent = card
 	UIKit.Corner(meter, 14)
-	weapon.meterStroke = UIKit.Stroke(meter, Cartoon.INK, 2.5, 0)
+	weapon.meterStroke = UIKit.Stroke(meter, Cartoon.INK, 3, 0)
 	local fill = Instance.new("Frame")
 	fill.Name = "Fill"
 	fill.BackgroundColor3 = Color3.new(1, 1, 1)
@@ -408,9 +322,9 @@ local function buildWeaponCard()
 	UIKit.Corner(fill, 14)
 	local grad = Instance.new("UIGradient")
 	grad.Color = ColorSequence.new({
-		ColorSequenceKeypoint.new(0, Color3.fromRGB(255, 110, 30)),
-		ColorSequenceKeypoint.new(0.5, Color3.fromRGB(255, 190, 50)),
-		ColorSequenceKeypoint.new(1, Color3.fromRGB(255, 240, 130)),
+		ColorSequenceKeypoint.new(0, Color3.fromRGB(150, 70, 255)),
+		ColorSequenceKeypoint.new(0.5, Color3.fromRGB(255, 80, 190)),
+		ColorSequenceKeypoint.new(1, Color3.fromRGB(255, 190, 60)),
 	})
 	grad.Parent = fill
 	-- glossy top half
@@ -423,17 +337,7 @@ local function buildWeaponCard()
 	gloss.ZIndex = 3
 	gloss.Parent = fill
 	UIKit.Corner(gloss, 6)
-	-- notches every 25%
-	for i = 1, 3 do
-		local n = Instance.new("Frame")
-		n.BackgroundColor3 = Color3.fromRGB(0, 0, 0)
-		n.BackgroundTransparency = 0.6
-		n.BorderSizePixel = 0
-		n.Position = UDim2.new(i / 4, -1, 0, 4)
-		n.Size = UDim2.new(0, 2, 1, -8)
-		n.ZIndex = 4
-		n.Parent = meter
-	end
+
 	local flash = Instance.new("Frame")
 	flash.Name = "Flash"
 	flash.BackgroundColor3 = Color3.new(1, 1, 1)
@@ -443,11 +347,14 @@ local function buildWeaponCard()
 	flash.ZIndex = 5
 	flash.Parent = meter
 	UIKit.Corner(flash, 14)
-	local text = Cartoon.Text(meter, "ULTIMATE  0%", 14, {
+	local text = Cartoon.Text(meter, "0%", 16, {
+		FontFace = Theme.Title,
 		TextXAlignment = Enum.TextXAlignment.Center,
-		Size = UDim2.fromScale(1, 1),
+		Position = UDim2.fromOffset(28, 4),
+		Size = UDim2.new(1, -38, 1, -8),
 		ZIndex = 6,
 	})
+	capText(text, 16)
 	weapon.meter, weapon.meterFill, weapon.meterGrad, weapon.meterFlash, weapon.meterText = meter, fill, grad, flash, text
 	weapon.lastCharge = 0
 	weapon.card = card
@@ -475,16 +382,7 @@ local function updateUltMeter()
 		end
 		weapon.lastCharge = charge
 	end
-	if not name then
-		weapon.meterText.Text = "NO ULTIMATE YET"
-		weapon.meterText.TextSize = 11
-	elseif ready then
-		weapon.meterText.Text = `PRESS F: {name}!`
-		weapon.meterText.TextSize = 14
-	else
-		weapon.meterText.Text = `ULTIMATE  {math.floor(charge * 100)}%`
-		weapon.meterText.TextSize = 14
-	end
+	weapon.meterText.Text = if not name then "NOT YET" elseif ready then `{name}!` else `{math.floor(charge * 100)}%`
 	-- ready: the bar shimmers, the border glows and the F key bounces
 	local t = os.clock()
 	if ready and name then
@@ -492,11 +390,11 @@ local function updateUltMeter()
 		local pulse = (math.sin(t * 6) + 1) / 2
 		weapon.meterStroke.Color = Color3.fromRGB(255, 200, 60):Lerp(Color3.fromRGB(255, 255, 220), pulse)
 		weapon.meterStroke.Thickness = 2.5 + pulse * 1.5
-		weapon.ultKeyScale.Scale = 1 + pulse * 0.25
+		weapon.ultKeyScale.Scale = 1 + pulse * 0.2
 	else
 		weapon.meterGrad.Offset = Vector2.zero
 		weapon.meterStroke.Color = UIKit.INK
-		weapon.meterStroke.Thickness = 2.5
+		weapon.meterStroke.Thickness = 3
 		weapon.ultKeyScale.Scale = 1
 	end
 end
@@ -516,14 +414,13 @@ local function updateWeaponCard()
 		else
 			weapon.ammo.Text = tostring(info.Ammo)
 			weapon.ammo.TextColor3 = if info.MaxAmmo and info.Ammo <= math.ceil(info.MaxAmmo * 0.25) then Theme.Danger else Theme.Text
-			weapon.reserve.Text = if info.Reserve then "/ " .. tostring(info.Reserve) else ""
+			weapon.reserve.Text = if info.Reserve then "/" .. tostring(info.Reserve) else ""
 		end
 		local tier = info.Tier or 1
-		weapon.stars.Text = string.rep("★", tier) .. string.rep("☆", 5 - tier)
+		weapon.stars.Text = string.rep("★", tier)
 	end
 	local charge = State.UltCharge or 0
-	weapon.ultRing(charge, if charge >= 1 then Color3.fromRGB(255, 205, 60) else Color3.fromRGB(255, 150, 60))
-	weapon.ultKey.TextColor3 = if charge >= 1 then Color3.fromRGB(255, 215, 80) else Color3.new(1, 1, 1)
+	weapon.ultBubble.ImageColor3 = if charge >= 1 then Color3.fromRGB(255, 180, 30) else Color3.fromRGB(150, 90, 245)
 end
 
 -- Quick bar ---------------------------------------------------------------------------------------
@@ -536,7 +433,16 @@ local SLOT_W, SLOT_H, SLOT_GAP = 92, 92, 8
 local Items = require(Shared.Modules.Items)
 local ItemModels = require(Shared.Modules.ItemModels)
 
-local function itemViewport(parent: Instance, id: string): ViewportFrame?
+local function itemViewport(parent: Instance, id: string): GuiObject?
+	-- v167: heals, bombs and gadgets show their toy picture (guns: the real thing you hold)
+	local Icons = require(Shared.Config.Icons)
+	if Icons.HasItem(id) and not require(Shared.Config.Weapons).List[id] then
+		local pic = require(UI.Cartoon).ItemMedal(parent, 70, Color3.new(1, 1, 1), id)
+		pic.Name = "Render"
+		pic.AnchorPoint = Vector2.new(0.5, 0.5)
+		pic.Position = UDim2.new(0.5, 0, 0.5, -4)
+		return pic
+	end
 	local ok, model = pcall(ItemModels.Build, id)
 	if not ok or not model then
 		return nil
@@ -546,7 +452,7 @@ local function itemViewport(parent: Instance, id: string): ViewportFrame?
 	vp.BackgroundTransparency = 1
 	vp.AnchorPoint = Vector2.new(0.5, 0.5)
 	vp.Position = UDim2.new(0.5, 0, 0.5, -2)
-	vp.Size = UDim2.new(1, -6, 1, -22)
+	vp.Size = UDim2.new(1, -4, 1, -14)
 	vp.Ambient = Color3.fromRGB(215, 212, 200)
 	vp.LightColor = Color3.fromRGB(255, 248, 235)
 	vp.LightDirection = Vector3.new(-0.6, -1, -0.4)
@@ -592,6 +498,7 @@ local function buildQuickBar()
 	quick.title:SetAttribute("NoFit", true)
 	quick.title.Visible = false -- the money strip sits right on top of the slots; the tile shows the name
 
+	local CartoonKit = require(UI.Cartoon)
 	quick.slots = {}
 	for i = 1, 5 do
 		local x = (i - 1) * (SLOT_W + SLOT_GAP)
@@ -605,20 +512,16 @@ local function buildQuickBar()
 		-- v141: a warm clay tile with a thick ink outline (gold when it's the one in your hands)
 		local slot = Instance.new("Frame")
 		slot.Name = "Tile"
-		slot.BackgroundColor3 = Color3.fromRGB(79, 44, 29)
-		slot.BackgroundTransparency = 0.08
+		slot.BackgroundColor3 = GLASS
+		slot.BackgroundTransparency = 0.25
 		slot.BorderSizePixel = 0
 		slot.Size = UDim2.fromScale(1, 1)
 		slot.ClipsDescendants = true
 		slot.Parent = holder
-		UIKit.HandCorner(slot, 14, i % 2 == 0)
-		local stroke = UIKit.Stroke(slot, UIKit.INK, 2.5, 0)
-		local grad = Instance.new("UIGradient")
-		grad.Rotation = 90
-		grad.Color = ColorSequence.new(Color3.fromRGB(255, 255, 255), Color3.fromRGB(226, 212, 214))
-		grad.Parent = slot
+		UIKit.Corner(slot, 20)
+		local stroke = UIKit.Stroke(slot, UIKit.INK, 3, 0)
 
-		-- gold glow behind the active item
+		-- the item's rarity glows up from the bottom (gold while it's in your hands)
 		local glow = Instance.new("Frame")
 		glow.Name = "Glow"
 		glow.BackgroundColor3 = Color3.fromRGB(255, 190, 50)
@@ -627,43 +530,18 @@ local function buildQuickBar()
 		glow.BackgroundTransparency = 1
 		glow.ZIndex = 1
 		glow.Parent = slot
-		UIKit.Corner(glow, 14)
+		UIKit.Corner(glow, 20)
 		local gg = Instance.new("UIGradient")
 		gg.Rotation = -90
-		gg.Transparency = NumberSequence.new(0.35, 1)
+		gg.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.1), NumberSequenceKeypoint.new(0.75, 1), NumberSequenceKeypoint.new(1, 1) })
 		gg.Parent = glow
 
-		-- rarity stripe along the bottom
-		local rarity = Instance.new("Frame")
-		rarity.Name = "Rarity"
-		rarity.BorderSizePixel = 0
-		rarity.AnchorPoint = Vector2.new(0.5, 1)
-		rarity.Position = UDim2.new(0.5, 0, 1, -3)
-		rarity.Size = UDim2.new(1, -16, 0, 4)
-		rarity.BackgroundColor3 = Theme.TextDim
-		rarity.ZIndex = 4
-		rarity.Parent = slot
-		UIKit.Corner(rarity, 2)
-
-		-- key badge: a little cream key cap
-		local key = Instance.new("TextLabel")
-		key.Name = "Key"
-		key.Text = tostring(i)
-		key.FontFace = Theme.Display
-		key.TextSize = 13
-		key.TextColor3 = UIKit.INK
-		key.BackgroundColor3 = Color3.fromRGB(245, 240, 225)
-		key.Position = UDim2.fromOffset(6, 6)
-		key.Size = UDim2.fromOffset(20, 20)
-		key.ZIndex = 5
+		local key = CartoonKit.Text(slot, tostring(i), 16, { Name = "Key", FontFace = Theme.Title, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromOffset(10, 5), Size = UDim2.fromOffset(20, 20), ZIndex = 5 })
 		key:SetAttribute("NoFit", true)
-		key.Parent = slot
-		UIKit.Corner(key, 6)
-		UIKit.Stroke(key, UIKit.INK, 2, 0)
-
-		local count = UIKit.Label({ Text = "", FontFace = Theme.Display, TextSize = 15, TextColor3 = Color3.fromRGB(255, 205, 60), TextStrokeColor3 = UIKit.INK, TextStrokeTransparency = 0, TextXAlignment = Enum.TextXAlignment.Right, AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -7, 0, 6), Size = UDim2.fromOffset(44, 18), ZIndex = 5, Parent = slot })
-		local name = UIKit.Label({ Text = "", FontFace = Theme.Display, TextSize = 11, TextColor3 = Color3.fromRGB(235, 222, 200), TextStrokeColor3 = UIKit.INK, TextStrokeTransparency = 0, TextXAlignment = Enum.TextXAlignment.Center, AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -9), Size = UDim2.new(1, -10, 0, 14), TextTruncate = Enum.TextTruncate.AtEnd, ZIndex = 5, Parent = slot })
-		local empty = UIKit.Label({ Text = "+ ADD", FontFace = Theme.Display, TextSize = 12, TextColor3 = Color3.fromRGB(168, 112, 80), TextXAlignment = Enum.TextXAlignment.Center, Size = UDim2.fromScale(1, 1), ZIndex = 3, Parent = slot })
+		local count = CartoonKit.Text(slot, "", 17, { Name = "Count", FontFace = Theme.Title, TextColor3 = Color3.fromRGB(255, 214, 60), TextXAlignment = Enum.TextXAlignment.Right, AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -9, 0, 5), Size = UDim2.fromOffset(50, 20), ZIndex = 5 })
+		local name = CartoonKit.Text(slot, "", 14, { Name = "ItemName", TextXAlignment = Enum.TextXAlignment.Center, AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -6), Size = UDim2.new(1, -10, 0, 16), TextWrapped = false, ZIndex = 5 })
+		capText(name, 14)
+		local empty = CartoonKit.Text(slot, "+", 40, { Name = "Empty", FontFace = Theme.Title, TextColor3 = Color3.fromRGB(110, 132, 235), TextStrokeTransparency = 1, TextXAlignment = Enum.TextXAlignment.Center, Size = UDim2.new(1, 0, 1, -4), ZIndex = 3 })
 
 		local scale = Instance.new("UIScale")
 		scale.Parent = holder
@@ -687,7 +565,7 @@ local function buildQuickBar()
 			State.Set("RequestSlot", { Slot = i + offset, At = os.clock() })
 			HUD.PokeQuickBar()
 		end)
-		quick.slots[i] = { Holder = holder, Frame = slot, Stroke = stroke, Glow = glow, Rarity = rarity, Key = key, Count = count, Name = name, Empty = empty, Scale = scale, Id = nil, Render = nil }
+		quick.slots[i] = { Holder = holder, Frame = slot, Stroke = stroke, Glow = glow, Key = key, Count = count, Name = name, Empty = empty, Scale = scale, Id = nil, Render = nil }
 	end
 	quick.group = group
 	quick.lastActivity = 0
@@ -697,40 +575,36 @@ local function buildQuickBar()
 	local Cartoon = require(UI.Cartoon)
 	local Icons = require(Shared.Config.Icons)
 	local PAGE = {
-		Guns = { Text = "GUNS", Icon = "Guns", Color = Color3.fromRGB(70, 140, 75) },
-		Utility = { Text = "UTILITY", Icon = "Gadgets", Color = Color3.fromRGB(50, 140, 220) },
+		Guns = { Text = "GUNS", Icon = "Guns", Color = Color3.fromRGB(48, 200, 84) },
+		Utility = { Text = "TOOLS", Icon = "Gadgets", Color = Color3.fromRGB(38, 140, 255) },
 	}
 	quick.Page = PAGE
 
-	local function sideButton(name: string, x: number, anchorX: number): (TextButton, ImageLabel, ImageLabel, TextLabel, ImageLabel)
+	local function sideButton(name: string, x: number, anchorX: number): (TextButton, ImageLabel, ImageLabel, TextLabel)
 		local b = Instance.new("TextButton")
 		b.Name = name
 		b.Text = ""
 		b.AutoButtonColor = false
 		b.BackgroundTransparency = 1
 		b.AnchorPoint = Vector2.new(anchorX, 0)
-		b.Position = UDim2.fromOffset(x, 36)
-		b.Size = UDim2.fromOffset(66, SLOT_H)
+		b.Position = UDim2.fromOffset(x, 46)
+		b.Size = UDim2.fromOffset(76, SLOT_H - 10)
 		b.Parent = bar
-		-- v141: a glossy card like the slots next to it
-		local slab = Cartoon.Card(b, Color3.fromRGB(112, 89, 74), { Name = "Slab", Size = UDim2.fromScale(1, 1), SliceScale = 0.3, ZIndex = 1 })
+		local slab = Cartoon.Card(b, Cartoon.GOLD, { Name = "Slab", Size = UDim2.fromScale(1, 1), SliceScale = 0.42, ZIndex = 1 })
+		slab.Image = Icons.Pre.Btn
+		slab.SliceCenter = Rect.new(60, 60, 196, 164)
+		-- a big picture popping out of the top
 		local icon = Instance.new("ImageLabel")
 		icon.Name = "Icon"
 		icon.BackgroundTransparency = 1
-		icon.AnchorPoint = Vector2.new(0.5, 0)
-		icon.Position = UDim2.new(0.5, 0, 0, 6)
-		icon.Size = UDim2.fromOffset(40, 40)
+		icon.AnchorPoint = Vector2.new(0.5, 0.5)
+		icon.Position = UDim2.new(0.5, 0, 0, 24)
+		icon.Size = UDim2.fromOffset(68, 68)
 		icon.ZIndex = 3
 		icon.Parent = b
-		local arrow = Instance.new("ImageLabel")
-		arrow.Name = "Arrow"
-		arrow.BackgroundTransparency = 1
-		arrow.AnchorPoint = Vector2.new(0.5, 0.5)
-		arrow.Position = UDim2.new(0.5, 0, 0, 60)
-		arrow.Size = UDim2.fromOffset(26, 20)
-		arrow.ZIndex = 3
-		arrow.Parent = b
-		local label = Cartoon.Text(b, "", 11, { AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -4), Size = UDim2.new(1, -4, 0, 14), TextXAlignment = Enum.TextXAlignment.Center, ZIndex = 3 })
+		Cartoon.Alive(icon)
+		local label = Cartoon.Text(b, "", 16, { FontFace = Theme.Title, AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -11), Size = UDim2.new(1, -8, 0, 17), TextXAlignment = Enum.TextXAlignment.Center, ZIndex = 4 })
+		capText(label, 16)
 		label:SetAttribute("NoFit", true)
 		local scale = Instance.new("UIScale")
 		scale.Parent = b
@@ -746,61 +620,28 @@ local function buildQuickBar()
 		b.MouseButton1Up:Connect(function()
 			TweenService:Create(scale, TweenInfo.new(0.12, Enum.EasingStyle.Back), { Scale = 1.05 }):Play()
 		end)
-		return b, slab, icon, label, arrow
-	end
-
-	-- a chunky arrow drawn from frames (no image needed): a bar and a head
-	local function drawArrow(holder: ImageLabel, color: Color3)
-		for _, c in holder:GetChildren() do
-			c:Destroy()
-		end
-		local shaft = Instance.new("Frame")
-		shaft.BorderSizePixel = 0
-		shaft.BackgroundColor3 = color
-		shaft.AnchorPoint = Vector2.new(0, 0.5)
-		shaft.Position = UDim2.fromScale(0, 0.5)
-		shaft.Size = UDim2.new(0.6, 0, 0, 6)
-		shaft.ZIndex = 4
-		shaft.Parent = holder
-		UIKit.Corner(shaft, 3)
-		UIKit.Stroke(shaft, Cartoon.INK, 1.5, 0)
-		for _, s in { -1, 1 } do
-			local h = Instance.new("Frame")
-			h.BorderSizePixel = 0
-			h.BackgroundColor3 = color
-			h.AnchorPoint = Vector2.new(1, 0.5)
-			h.Position = UDim2.new(1, 0, 0.5, s * 4)
-			h.Size = UDim2.fromOffset(14, 6)
-			h.Rotation = s * 40
-			h.ZIndex = 4
-			h.Parent = holder
-			UIKit.Corner(h, 3)
-			UIKit.Stroke(h, Cartoon.INK, 1.5, 0)
-		end
+		return b, slab, icon, label
 	end
 
 	local barW = 5 * SLOT_W + 4 * SLOT_GAP
-	local flip, flipSlab, flipIcon, flipLabel, flipArrow = sideButton("FlipBar", barW + SLOT_GAP + 2, 0)
-	local bag, bagSlab, bagIcon, bagLabel, bagArrow = sideButton("Backpack", -SLOT_GAP - 2, 1)
+	local flip, flipSlab, flipIcon, flipLabel = sideButton("FlipBar", barW + SLOT_GAP + 4, 0)
+	local bag, bagSlab, bagIcon, bagLabel = sideButton("Backpack", -SLOT_GAP - 4, 1)
 	Icons.UIImage(bagIcon, "Backpacks")
 	bagLabel.Text = "BAG"
-	bagSlab.ImageColor3 = Color3.fromRGB(165, 100, 55)
-	drawArrow(bagArrow, Color3.fromRGB(255, 220, 150))
-	bagArrow.Rotation = 180 -- points left, away from the bar
-	quick.flip = { Button = flip, Slab = flipSlab, Icon = flipIcon, Label = flipLabel, Arrow = flipArrow }
-	drawArrow(flipArrow, Color3.fromRGB(255, 255, 255))
+	bagSlab.ImageColor3 = Color3.fromRGB(255, 150, 30)
+	quick.flip = { Button = flip, Slab = flipSlab, Icon = flipIcon, Label = flipLabel }
 	-- [E] key badge: E flips the bar too, so you never have to free the mouse (v109)
-	local keyBadge = Instance.new("Frame")
+	local keyBadge = Instance.new("ImageLabel")
 	keyBadge.Name = "KeyE"
-	keyBadge.BackgroundColor3 = Color3.fromRGB(245, 240, 225)
-	keyBadge.AnchorPoint = Vector2.new(1, 0)
-	keyBadge.Position = UDim2.new(1, 4, 0, -6)
-	keyBadge.Size = UDim2.fromOffset(22, 22)
+	keyBadge.BackgroundTransparency = 1
+	keyBadge.Image = Icons.Pre.Medallion
+	keyBadge.ImageColor3 = Color3.fromRGB(70, 90, 210)
+	keyBadge.AnchorPoint = Vector2.new(0.5, 0.5)
+	keyBadge.Position = UDim2.new(1, -4, 0, 4)
+	keyBadge.Size = UDim2.fromOffset(28, 28)
 	keyBadge.ZIndex = 5
 	keyBadge.Parent = flip
-	UIKit.Corner(keyBadge, 6)
-	UIKit.Stroke(keyBadge, Cartoon.INK, 2, 0)
-	local keyText = Cartoon.Text(keyBadge, "E", 14, { Size = UDim2.fromScale(1, 1), TextXAlignment = Enum.TextXAlignment.Center, TextColor3 = Cartoon.INK, TextStrokeTransparency = 1, ZIndex = 6 })
+	local keyText = Cartoon.Text(keyBadge, "E", 14, { FontFace = Theme.Title, Size = UDim2.new(1, 0, 1, -2), TextXAlignment = Enum.TextXAlignment.Center, ZIndex = 6 })
 	keyText:SetAttribute("NoFit", true)
 	quick.flip.KeyBadge = keyBadge
 
@@ -838,7 +679,7 @@ local function buildQuickBar()
 			Icons.UIImage(flipIcon, other.Icon)
 			flipLabel.Text = other.Text
 			flipSlab.ImageColor3 = other.Color
-			flipArrow.Rotation = 0
+			flipIcon.Rotation = 0
 			local me = PAGE[page]
 			Icons.UIImage(tabIcon, me.Icon)
 			tabText.Text = me.Text
@@ -854,7 +695,7 @@ local function buildQuickBar()
 		-- the slots drop and fade, the bar swaps, then they pop back up
 		local down = TweenService:Create(group, TweenInfo.new(0.14, Enum.EasingStyle.Quad, Enum.EasingDirection.In), { Position = UDim2.fromOffset(0, 40), GroupTransparency = 1 })
 		down:Play()
-		TweenService:Create(flipArrow, TweenInfo.new(0.28, Enum.EasingStyle.Back), { Rotation = 360 }):Play()
+		TweenService:Create(flipIcon, TweenInfo.new(0.12), { Rotation = 25 }):Play()
 		down.Completed:Wait()
 		apply()
 		group.Position = UDim2.fromOffset(0, 40)
@@ -904,20 +745,18 @@ local function updateQuickBar()
 		end
 		local info = id and Items.Get(id)
 		local rarityColor = info and Items.RarityColors[info.Def.Rarity or "Common"] or Color3.fromRGB(70, 72, 64)
-		slot.Rarity.BackgroundColor3 = rarityColor
 		slot.Empty.Visible = item == nil
-		slot.Name.Text = if item then string.upper(item.Name) else ""
-		slot.Name.TextColor3 = if active then Color3.new(1, 1, 1) else Color3.fromRGB(235, 222, 200)
+		-- (only the item in your hands shows its name: five names in a row is a lot of reading)
+		slot.Name.Text = if active then string.upper(item.Name) else ""
 		slot.Count.Text = if item and item.Count then `x{item.Count}` else ""
-		slot.Count.TextColor3 = if item and item.Count == 0 then Theme.Danger else Color3.fromRGB(255, 205, 60)
-		slot.Stroke.Color = if active then Color3.fromRGB(255, 205, 60) else UIKit.INK
-		slot.Stroke.Thickness = if active then 3.5 else 2.5
-		slot.Stroke.Transparency = 0
-		slot.Glow.BackgroundTransparency = if active then 0 else 1
-		slot.Key.BackgroundColor3 = if active then Color3.fromRGB(255, 205, 60) else Color3.fromRGB(245, 240, 225)
-		slot.Key.TextColor3 = UIKit.INK
-		slot.Frame.BackgroundTransparency = if item then 0.04 else 0.22
-		TweenService:Create(slot.Holder, TweenInfo.new(0.15, Enum.EasingStyle.Quad), { Position = UDim2.fromOffset((i - 1) * (SLOT_W + SLOT_GAP), if active then 28 else 36) }):Play()
+		slot.Count.TextColor3 = if item and item.Count == 0 then Theme.Danger else Color3.fromRGB(255, 214, 60)
+		slot.Stroke.Color = if active then Color3.fromRGB(255, 214, 50) else UIKit.INK
+		slot.Stroke.Thickness = if active then 4.5 else 3
+		slot.Glow.BackgroundColor3 = if active then Color3.fromRGB(255, 176, 20) else rarityColor
+		slot.Glow.BackgroundTransparency = if item then 0 else 1
+		slot.Key.TextColor3 = if active then Color3.fromRGB(255, 220, 70) else Color3.new(1, 1, 1)
+		slot.Frame.BackgroundTransparency = if item then 0.2 else 0.45
+		TweenService:Create(slot.Holder, TweenInfo.new(0.15, Enum.EasingStyle.Quad), { Position = UDim2.fromOffset((i - 1) * (SLOT_W + SLOT_GAP), if active then 26 else 36) }):Play()
 		slot.Scale.Scale = if active then 1.06 else 1
 		if active then
 			activeName = string.upper(item.Name)
@@ -939,38 +778,41 @@ local COMPASS_W = 460 -- 320 on phones (see applyMobileLayout)
 local COMPASS_FOV = 180
 
 local function buildCompass()
-	-- v141: a chunky clay pill with an ink outline and bold N / E / S / W
+	-- a soft navy strip that fades away at both ends, with a gold pointer in the middle
 	local strip = Instance.new("Frame")
 	strip.Name = "Compass"
 	strip.AnchorPoint = Vector2.new(0.5, 0)
 	strip.Position = UDim2.new(0.5, 0, 0, 114)
 	strip.Size = UDim2.fromOffset(COMPASS_W, 30)
-	strip.BackgroundColor3 = Color3.fromRGB(69, 38, 25)
-	strip.BackgroundTransparency = 0.18
+	strip.BackgroundColor3 = GLASS
+	strip.BackgroundTransparency = 0.25
 	strip.BorderSizePixel = 0
 	strip.ClipsDescendants = true
 	strip.Parent = root
-	UIKit.Corner(strip, 15)
-	UIKit.Stroke(strip, UIKit.INK, 2.5, 0)
+	local fade = Instance.new("UIGradient")
+	fade.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(0.25, 0), NumberSequenceKeypoint.new(0.75, 0), NumberSequenceKeypoint.new(1, 1) })
+	fade.Parent = strip
 	local center = Instance.new("Frame")
-	center.AnchorPoint = Vector2.new(0.5, 0)
+	center.AnchorPoint = Vector2.new(0.5, 0.5)
 	center.Position = UDim2.fromScale(0.5, 0)
-	center.Size = UDim2.new(0, 4, 0, 10)
+	center.Size = UDim2.fromOffset(14, 14)
+	center.Rotation = 45
 	center.BackgroundColor3 = Color3.fromRGB(255, 205, 60)
 	center.BorderSizePixel = 0
 	center.ZIndex = 5
 	center.Parent = strip
-	UIKit.Corner(center, 2)
+	UIKit.Corner(center, 3)
+	UIKit.Stroke(center, UIKit.INK, 2, 0)
 	compass.strip = strip
 	compass.ticks = {}
 	for deg = 0, 345, 15 do
 		local isCardinal = deg % 90 == 0
-		local label = if isCardinal then ({ [0] = "N", [90] = "E", [180] = "S", [270] = "W" })[deg] else (if deg % 45 == 0 then tostring(deg) else "|")
+		local label = if isCardinal then ({ [0] = "N", [90] = "E", [180] = "S", [270] = "W" })[deg] else (if deg % 45 == 0 then "•" else "·")
 		local t = UIKit.Label({
 			Text = label,
-			FontFace = if isCardinal then Theme.Display else Theme.Body,
-			TextSize = if isCardinal then 17 else 11,
-			TextColor3 = if deg == 0 then Color3.fromRGB(255, 120, 90) elseif isCardinal then Color3.new(1, 1, 1) else Theme.TextDim,
+			FontFace = if isCardinal then Theme.Title else Theme.Body,
+			TextSize = if isCardinal then 20 else 16,
+			TextColor3 = if deg == 0 then Color3.fromRGB(255, 205, 60) elseif isCardinal then Color3.new(1, 1, 1) else Theme.TextDim,
 			TextStrokeColor3 = UIKit.INK,
 			TextStrokeTransparency = if isCardinal then 0 else 0.6,
 			TextXAlignment = Enum.TextXAlignment.Center,
@@ -1025,6 +867,9 @@ local function updateCompass()
 		t.Visible = x ~= nil
 		if x then
 			t.Position = UDim2.fromOffset(x, 17)
+			local edge = math.clamp((math.abs(x / COMPASS_W - 0.5) - 0.3) / 0.18, 0, 1)
+			t.TextTransparency = edge
+			t.TextStrokeTransparency = math.max(edge, 0.2)
 		end
 	end
 	local origin = cam.Position
@@ -1110,45 +955,34 @@ local function buildWallet()
 	layout.Parent = frame
 	wallet.frame = frame
 	wallet.rows = {}
-	-- v104: chunky painted stone chips, each with its own picture (coin stack / amber / fossil shards)
-	-- v141: a green "+" on each one opens the Store right at its packs
+	-- v167: a big picture, the number and a green + (opens the Store at its packs). No names: the
+	-- picture says it.
 	local Cartoon = require(UI.Cartoon)
-	local NAMES = { Credits = "CREDITS", Amber = "AMBER", FossilShards = "FOSSILS" }
 	local STORE_PART = { Credits = "Credits", Amber = "Amber", FossilShards = "Amber" }
 	for i, kind in { "Credits", "Amber", "FossilShards" } do
 		local def = GameConfig.Currencies[kind]
 		local chip = Instance.new("Frame")
 		chip.Name = kind
 		chip.BackgroundTransparency = 1
-		chip.Size = UDim2.fromOffset(i == 1 and 226 or 186, 46)
+		chip.Size = UDim2.fromOffset(if i == 1 then 184 else 146, 46)
 		chip.LayoutOrder = i
 		chip.Parent = frame
-		-- v141: glossy cards, like the hotbar under them
-		Cartoon.Card(chip, Cartoon.Darken(def.Color, 0.16), {
-			Name = "Slab",
-			AnchorPoint = Vector2.new(1, 0.5),
-			Position = UDim2.new(1, 0, 0.5, 0),
-			Size = UDim2.new(1, -16, 0, 42),
-			SliceScale = 0.3,
-			ZIndex = 1,
-		})
-		local medal = Cartoon.ItemMedal(chip, 50, def.Color, kind)
+		Cartoon.Soft(chip, GLASS, { Name = "Slab", AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, 0, 0.5, 0), Size = UDim2.new(1, -18, 0, 38), SliceScale = 0.36, ImageTransparency = 0.22, ZIndex = 1 })
+		local medal, picture = Cartoon.ItemMedal(chip, 54, def.Color, kind)
 		medal.AnchorPoint = Vector2.new(0, 0.5)
-		medal.Position = UDim2.new(0, -4, 0.5, 0)
-		Cartoon.Text(chip, NAMES[kind] or def.Short, 11, { TextColor3 = Cartoon.Lighten(def.Color, 0.6), TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromOffset(52, 6), Size = UDim2.new(1, -96, 0, 12), ZIndex = 3 })
-		local value = Cartoon.Text(chip, "0", 22, { TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromOffset(52, 18), Size = UDim2.new(1, -96, 0, 24), TextScaled = true, ZIndex = 3 })
-		local vcap = Instance.new("UITextSizeConstraint")
-		vcap.MaxTextSize = 22
-		vcap.Parent = value
+		medal.Position = UDim2.new(0, -4, 0.5, -1)
+		Cartoon.Alive(picture)
+		local value = Cartoon.Text(chip, "0", 23, { FontFace = Theme.Title, TextXAlignment = Enum.TextXAlignment.Center, AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0, 50, 0.5, 0), Size = UDim2.new(1, -88, 0, 26), ZIndex = 3 })
+		capText(value, 23)
 		local plus = Cartoon.GlossButton({
 			Parent = chip,
 			Name = "Buy",
 			Text = "+",
-			Color = Color3.fromRGB(70, 205, 80),
+			Color = Cartoon.GREEN,
 			AnchorPoint = Vector2.new(1, 0.5),
-			Position = UDim2.new(1, -5, 0.5, 0),
-			Size = UDim2.fromOffset(34, 32),
-			TextSize = 26,
+			Position = UDim2.new(1, 3, 0.5, 0),
+			Size = UDim2.fromOffset(36, 36),
+			TextSize = 27,
 			ZIndex = 4,
 		})
 		plus.Activated:Connect(function()
@@ -1195,14 +1029,14 @@ end
 local LAUNCH = {
 	-- v141: the Robux store is the first and biggest tile (gold, sun rays, VIP sticker, a shine)
 	{ App = "Store", Label = "STORE", Big = true },
-	{ App = "Map", Label = "MAP", Key = "M", Icon = "ScanRadius" },
-	{ App = "Skills", Label = "CLASSES", Key = "T", Icon = "XPGain" },
+	{ App = "Map", Label = "MAP", Key = "M" },
+	{ App = "Skills", Label = "CLASS" },
 	-- (v140: GEAR is a shop now, so it only opens at the Gear stands)
-	{ App = "Inventory", Label = "ITEMS", Key = "I", Icon = "DamageReduction" },
-	{ App = "Quests", Label = "QUESTS", Key = "T", Icon = "CaptureCredits", Dot = "StreakClaimable" },
-	{ App = "Nursery", Label = "PETS", Key = "T", Icon = "PetDamage", Dot = "NurseryDot" },
+	{ App = "Inventory", Label = "ITEMS", Key = "I" },
+	{ App = "Quests", Label = "QUESTS", Dot = "StreakClaimable" },
+	{ App = "Nursery", Label = "PETS", Dot = "NurseryDot" },
 	-- (v154: FREE REWARDS: the playtime gifts + the 4-hour crate in one window)
-	{ App = "Crate", Label = "GIFTS", Key = "T", Icon = "AmberYield", Crate = true, UiIcon = "Gift" },
+	{ App = "Crate", Label = "GIFTS", Crate = true, UiIcon = "Gift" },
 }
 
 -- Opens the Robux store, optionally scrolled to a part of it ("Credits", "Amber", "Free"...).
@@ -1227,27 +1061,31 @@ local function storeTile(parent: Instance, order: number): GuiButton
 	holder.AutoButtonColor = false
 	holder.BackgroundTransparency = 1
 	holder.LayoutOrder = order
-	holder.Size = UDim2.fromOffset(88, 88)
+	holder.Size = UDim2.fromOffset(144, 74)
 	holder.Parent = parent
-	Cartoon.Burst(holder, Color3.fromRGB(255, 214, 90), 176, { ImageTransparency = 0.2, ZIndex = 1 })
-	local body = Cartoon.Card(holder, Color3.fromRGB(255, 192, 40), { Size = UDim2.fromScale(1, 1), SliceScale = 0.36, ZIndex = 2 })
-	Cartoon.Glow(holder, Color3.fromRGB(255, 255, 220), 70, { Position = UDim2.new(0.5, 0, 0, 34), ImageTransparency = 0.3, ZIndex = 3 })
-	Cartoon.Icon(holder, "Store", 58, { AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 2), ZIndex = 4 })
-	Cartoon.Text(holder, "STORE", 18, {
+	Cartoon.Burst(holder, Color3.fromRGB(255, 226, 90), 210, { ImageTransparency = 0.25, ZIndex = 1 })
+	local body = Cartoon.Card(holder, Cartoon.PINK, { Size = UDim2.fromScale(1, 1), SliceScale = 0.44, ZIndex = 2 })
+	body.Image = require(Shared.Config.Icons).Pre.Btn
+	body.SliceCenter = Rect.new(60, 60, 196, 164)
+	Cartoon.Alive(Cartoon.Icon(holder, "Store", 82, { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0, 34, 0.5, -10), ZIndex = 4 }))
+	Cartoon.Text(holder, "STORE", 23, {
+		FontFace = Theme.Title,
 		TextXAlignment = Enum.TextXAlignment.Center,
-		AnchorPoint = Vector2.new(0.5, 1),
-		Position = UDim2.new(0.5, 0, 1, -5),
-		Size = UDim2.new(1, -6, 0, 20),
+		AnchorPoint = Vector2.new(1, 0.5),
+		Position = UDim2.new(1, -8, 0.5, -4),
+		Size = UDim2.fromOffset(74, 26),
+		TextScaled = true,
+		TextWrapped = false,
 		ZIndex = 5,
 	})
-	Cartoon.Sticker(holder, "VIP", Cartoon.RED, 40, { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(1, -2, 0, 4), Rotation = 14, ZIndex = 7 })
-	Cartoon.Shine(body, 3.2, 20)
+	Cartoon.Sticker(holder, "VIP", Cartoon.GOLD, 44, { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(1, -6, 0, 4), Rotation = 14, ZIndex = 7 })
+	Cartoon.Shine(body, 3.2, 22)
 	Cartoon.Bouncy(holder, 1.1)
 	task.spawn(function()
 		while holder.Parent do
 			task.wait(6 + math.random() * 2)
 			if holder.Parent and parent:IsA("GuiObject") and parent.Visible and root.Visible then
-				holder.Rotation = -9
+				holder.Rotation = -7
 				TweenService:Create(holder, TweenInfo.new(0.7, Enum.EasingStyle.Elastic), { Rotation = 0 }):Play()
 			end
 		end
@@ -1257,7 +1095,7 @@ end
 
 local launchFrame: Frame
 local launchScale: UIScale
-local launchDeco: Frame
+
 
 -- v153: only ONE red dot on the column at a time (the most useful one), so a dot means "tap me next"
 -- instead of being wallpaper. The free crate first, then the daily prize, then pets.
@@ -1291,20 +1129,18 @@ local function buildLaunch()
 	frame.BackgroundTransparency = 1
 	frame.AnchorPoint = Vector2.new(0, 0.5)
 	frame.Position = UDim2.new(0, 12, 0.45, 0)
-	frame.Size = UDim2.fromOffset(88, 88 + (#LAUNCH - 1) * 68 + 4)
+	frame.Size = UDim2.fromOffset(148, 80 + 3 * 78)
 	frame.Parent = root
 	launchScale = Instance.new("UIScale")
 	launchScale.Parent = frame
-	local layout = Instance.new("UIListLayout")
-	layout.Padding = UDim.new(0, 6)
-	layout.SortOrder = Enum.SortOrder.LayoutOrder
-	layout.HorizontalAlignment = Enum.HorizontalAlignment.Center
-	layout.Parent = frame
-	-- v94: chunky cartoon tiles, one colour each, a painted icon + the name (and the key to press)
+	-- v167: STORE on top, then two neat columns of candy tiles
 	local Cartoon = require(script.Parent.Cartoon)
 	for i, entry in LAUNCH do
 		if entry.Big then
-			storeTile(frame, i).Activated:Connect(function()
+			local store = storeTile(frame, i)
+			store.AnchorPoint = Vector2.new(0.5, 0.5)
+			store.Position = UDim2.fromOffset(74, 37)
+			store.Activated:Connect(function()
 				HUD.OpenStore()
 			end)
 			continue
@@ -1316,23 +1152,15 @@ local function buildLaunch()
 			Icon = entry.UiIcon or (if Icons.HasUI(entry.App) then entry.App else nil),
 			Color = Cartoon.Colors[entry.App],
 			LayoutOrder = i,
-			Size = UDim2.fromOffset(62, 62),
+			Size = UDim2.fromOffset(68, 68),
 			Vertical = true,
-			IconSize = 38,
-			TextSize = 12,
-			Key = if entry.Key ~= "T" then entry.Key else nil,
-			Corner = 12,
+			IconSize = 46,
+			TextSize = 14,
+			Key = entry.Key,
 			Bright = true,
 		})
-		-- v142: longer names (CLASSES) shrink to fit the small tile instead of being cut off
-		for _, d in tile:GetDescendants() do
-			if d:IsA("TextLabel") and d.Text == entry.Label then
-				d.TextScaled = true
-				local cap = Instance.new("UITextSizeConstraint")
-				cap.MaxTextSize = 12
-				cap.Parent = d
-			end
-		end
+		tile.AnchorPoint = Vector2.new(0.5, 0.5)
+		tile.Position = UDim2.fromOffset(36 + (i % 2) * 76, 80 + ((i - 2) // 2) * 78 + 41)
 		if entry.Dot then
 			local dot = Instance.new("Frame")
 			dot.BackgroundColor3 = Theme.Accent
@@ -1409,29 +1237,6 @@ local function buildLaunch()
 			require(script.Parent.Tablet).Open(entry.App)
 		end)
 	end
-	-- a fern and a fossil bone tucked behind the column
-	-- (a sibling frame, so the list layout doesn't treat the decor as a tile)
-	local deco = Instance.new("Frame")
-	deco.Name = "LaunchDecor"
-	deco.BackgroundTransparency = 1
-	deco.AnchorPoint = frame.AnchorPoint
-	deco.Position = frame.Position
-	deco.Size = frame.Size
-	deco.ZIndex = 0
-	deco.Parent = root
-	launchDeco = deco
-	local decoScale = Instance.new("UIScale")
-	decoScale.Parent = deco
-	launchScale:GetPropertyChangedSignal("Scale"):Connect(function()
-		decoScale.Scale = launchScale.Scale
-	end)
-	frame:GetPropertyChangedSignal("Visible"):Connect(function()
-		deco.Visible = frame.Visible
-	end)
-	Cartoon.Decorate(deco, {
-		{ "Fern", 0, 1, -6, 30, 52, -15 },
-		{ "Bone", 1, 0, 6, -16, 38, 30 },
-	}, 0)
 end
 
 -- Squad cards ----------------------------------------------------------------------------------------
@@ -1441,7 +1246,7 @@ local function buildSquad()
 	local frame = Instance.new("Frame")
 	frame.Name = "Squad"
 	frame.BackgroundTransparency = 1
-	frame.Position = UDim2.new(0, 108, 0.32, 0)
+	frame.Position = UDim2.new(0, 172, 0.32, 0)
 	frame.Size = UDim2.fromOffset(170, 300)
 	frame.Parent = root
 	local layout = Instance.new("UIListLayout")
@@ -1464,7 +1269,7 @@ local function updateSquad()
 			local panel = UIKit.Panel({ Size = UDim2.fromOffset(170, 40), BackgroundTransparency = 0.12, Parent = squad.frame })
 			local name = UIKit.Label({ Text = other.DisplayName, FontFace = Theme.Display, TextSize = 13, TextStrokeColor3 = UIKit.INK, TextStrokeTransparency = 0, Position = UDim2.fromOffset(10, 4), Size = UDim2.new(1, -20, 0, 15), TextTruncate = Enum.TextTruncate.AtEnd, Parent = panel })
 			local track = Instance.new("Frame")
-			track.BackgroundColor3 = Color3.fromRGB(40, 30, 26)
+			track.BackgroundColor3 = Color3.fromRGB(22, 25, 72)
 			track.BorderSizePixel = 0
 			track.Position = UDim2.fromOffset(10, 23)
 			track.Size = UDim2.new(1, -20, 0, 9)
@@ -1516,7 +1321,7 @@ end
 
 function HUD.FeedEntry(text: string, color: Color3?)
 	-- v150 phones: no kill feed. It sat in the middle of the screen and only repeated what the
-	-- "+75 Credits" pickup toast already says.
+	-- "+75 Coins" pickup toast already says.
 	if HUD.Mobile then
 		return
 	end
@@ -1678,7 +1483,7 @@ function HUD.Init()
 			walletScale.Scale = 1
 			quickScale.Scale = 1
 			squad.frame.AnchorPoint = Vector2.new(0, 0)
-			squad.frame.Position = UDim2.new(0, 108, 0.32, 0)
+			squad.frame.Position = UDim2.new(0, 172, 0.32, 0)
 			feedFrame.AnchorPoint = Vector2.new(1, 0.5)
 			feedFrame.Position = UDim2.new(1, -16, 0.42, 0)
 			feedLayout.HorizontalAlignment = Enum.HorizontalAlignment.Right
@@ -1697,8 +1502,7 @@ function HUD.Init()
 			launchFrame.AnchorPoint = Vector2.zero
 			launchFrame.Position = UDim2.fromOffset(12, top / s)
 			launchScale.Scale = k
-			launchDeco.AnchorPoint = Vector2.zero
-			launchDeco.Position = launchFrame.Position
+
 		end
 		launchFrame.Visible = not mobile -- the MENU / MAP buttons replace the side column
 		for _, slot in quick.slots do

@@ -171,7 +171,7 @@ local function bigCard(o: BigOpts)
 	scale.Scale = 0
 	scale.Parent = holder
 
-	local slab = Cartoon.Card(holder, o.Color:Lerp(Color3.fromRGB(30, 24, 20), 0.55), { Name = "Slab", Size = UDim2.fromScale(1, 1), SliceScale = 0.5 })
+	local slab = Cartoon.Card(holder, o.Color:Lerp(Color3.fromRGB(20, 22, 62), 0.55), { Name = "Slab", Size = UDim2.fromScale(1, 1), SliceScale = 0.5 })
 	slab.ZIndex = 1
 	local burst = Cartoon.Burst(holder, Cartoon.Lighten(o.Color, 0.5), 420, { ImageTransparency = 0.55, Position = UDim2.new(0.5, 0, 0, 190), ZIndex = 2 })
 	task.spawn(function()

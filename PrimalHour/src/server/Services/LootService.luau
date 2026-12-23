@@ -261,10 +261,10 @@ actions.Craft = function(player, data, id)
 		return result(false, "Missing: " .. table.concat(lacking, ", "))
 	end
 	if (data.Currencies.Credits or 0) < credits then
-		return result(false, "Not enough Credits.", { Credits = credits - (data.Currencies.Credits or 0) })
+		return result(false, "Not enough Coins.", { Credits = credits - (data.Currencies.Credits or 0) })
 	end
 	if credits > 0 and not DataService.SpendCurrency(player, "Credits", credits, "Craft:" .. id) then
-		return result(false, "Not enough Credits.")
+		return result(false, "Not enough Coins.")
 	end
 	for mid, n in mats do
 		data.Materials[mid] -= n

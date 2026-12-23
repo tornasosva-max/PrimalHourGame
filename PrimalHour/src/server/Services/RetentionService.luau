@@ -130,7 +130,7 @@ local function claimCrate(player: Player)
 	player:SetAttribute("CrateReadyAt", data.FreeCrate.NextAt)
 
 	local grant = { Credits = math.random(cfg.Credits[1], cfg.Credits[2]) }
-	local lines = { { Kind = "Credits", Text = `{grant.Credits} Credits` } }
+	local lines = { { Kind = "Credits", Text = `{grant.Credits} Coins` } }
 	if math.random() < cfg.Amber[1] then
 		grant.Amber = math.random(cfg.Amber[2], cfg.Amber[3])
 		table.insert(lines, { Kind = "Amber", Text = `{grant.Amber} Amber` })
@@ -153,7 +153,7 @@ local function claimCrate(player: Player)
 			table.insert(lines, { Kind = "Egg", Text = `A {string.upper(name)} EGG! It's in your Nursery.`, Rare = true })
 		else
 			grant.Credits += cfg.EggFallbackCredits
-			table.insert(lines, { Kind = "Egg", Text = `A {name} egg (nests full: +{cfg.EggFallbackCredits} Credits)`, Rare = true })
+			table.insert(lines, { Kind = "Egg", Text = `A {name} egg (nests full: +{cfg.EggFallbackCredits} Coins)`, Rare = true })
 		end
 	end
 	RewardService.Grant(player, grant, "FreeCrate", { TimeOfDay = false, Exact = true, Text = "FREE SUPPLY CRATE" })
@@ -340,8 +340,8 @@ function RetentionService.Init()
 		local pct = math.floor(Quests.SquadBonusPerFriend * 100 + 0.5)
 		for _, other in Players:GetPlayers() do
 			if other ~= player and areFriends(player, other) then
-				RewardService.Toast(player, `Your friend {other.DisplayName} is here! +{pct}% Credits while you play together.`, "Reward")
-				RewardService.Toast(other, `Your friend {player.DisplayName} just joined! +{pct}% Credits while you play together.`, "Reward")
+				RewardService.Toast(player, `Your friend {other.DisplayName} is here! +{pct}% Coins while you play together.`, "Reward")
+				RewardService.Toast(other, `Your friend {player.DisplayName} just joined! +{pct}% Coins while you play together.`, "Reward")
 			end
 		end
 	end)

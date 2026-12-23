@@ -146,7 +146,7 @@ function VehicleService.Buy(player: Player, id: string): any
 		return result(false, "Visit the Garage terminal at the outpost.")
 	end
 	if data.Currencies.Credits < def.Cost then
-		return result(false, "Not enough Credits.", { Credits = def.Cost - data.Currencies.Credits })
+		return result(false, "Not enough Coins.", { Credits = def.Cost - data.Currencies.Credits })
 	end
 	DataService.SpendCurrency(player, "Credits", def.Cost, "Vehicle:" .. id)
 	data.Vehicles[id] = { Paint = "Olive", Stripe = "Chronos" }
@@ -167,7 +167,7 @@ function VehicleService.Paint(player: Player, id: string, paint: any, stripe: an
 		return result(true, "No change.")
 	end
 	if not DataService.SpendCurrency(player, "Credits", Vehicles.PaintCost, "Paint") then
-		return result(false, "Not enough Credits.", { Credits = Vehicles.PaintCost - data.Currencies.Credits })
+		return result(false, "Not enough Coins.", { Credits = Vehicles.PaintCost - data.Currencies.Credits })
 	end
 	entry.Paint = paint
 	entry.Stripe = stripe

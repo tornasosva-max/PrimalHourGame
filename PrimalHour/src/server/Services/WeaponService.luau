@@ -960,7 +960,7 @@ function WeaponService.Upgrade(player: Player, weaponId: any): (boolean, string)
 	end
 	local costs = { Amber = Weapons.Upgrades.AmberCost[nextTier], Credits = Weapons.Upgrades.CreditCost[nextTier] }
 	if not DataService.SpendCosts(player, costs, "Upgrade:" .. weaponId) then
-		return false, "Not enough Amber or Credits."
+		return false, "Not enough Amber or Coins."
 	end
 	data.Weapons[weaponId].Tier = nextTier
 	DataService.Replicate(player, "Weapons")

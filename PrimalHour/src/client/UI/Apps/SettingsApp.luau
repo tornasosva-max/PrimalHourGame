@@ -12,7 +12,7 @@ local SettingsController = require(Controllers.SettingsController)
 local UIKit = require(UI.UIKit)
 local Cartoon = require(UI.Cartoon)
 local Theme = UIKit.Theme
-local CLAY = Color3.fromRGB(107, 59, 38)
+local CLAY = Color3.fromRGB(39, 49, 135)
 local GOLD_TEXT = Color3.fromRGB(255, 214, 110)
 
 local SettingsApp = {}
@@ -41,7 +41,7 @@ local function slider(parent: Instance, def, order: number)
 	track.Name = "Track"
 	track.Text = ""
 	track.AutoButtonColor = false
-	track.BackgroundColor3 = Color3.fromRGB(40, 30, 27)
+	track.BackgroundColor3 = Color3.fromRGB(22, 25, 72)
 	track.Position = UDim2.new(0, 18, 0, 35)
 	track.Size = UDim2.new(1, -36, 0, 13)
 	track.Parent = row
@@ -121,7 +121,7 @@ local function toggle(parent: Instance, def, order: number)
 	UIKit.Stroke(pill, UIKit.INK, 2.5, 0)
 	local pillText = Cartoon.Text(pill, "", 15, { TextXAlignment = Enum.TextXAlignment.Center, Size = UDim2.fromScale(1, 1) })
 	local function show(v: boolean)
-		pill.BackgroundColor3 = if v then Cartoon.GREEN else Color3.fromRGB(130, 116, 108)
+		pill.BackgroundColor3 = if v then Cartoon.GREEN else Color3.fromRGB(82, 103, 205)
 		pillText.Text = if v then "ON" else "OFF"
 	end
 	refreshers[def.Key] = show
@@ -175,7 +175,7 @@ function SettingsApp.Build(container: Frame)
 	scroll.CanvasSize = UDim2.new()
 	scroll.AutomaticCanvasSize = Enum.AutomaticSize.Y
 	scroll.ScrollBarThickness = 6
-	scroll.ScrollBarImageColor3 = Color3.fromRGB(255, 205, 80)
+	scroll.ScrollBarImageColor3 = Color3.fromRGB(120, 140, 255)
 	scroll.Parent = container
 	local layout = Instance.new("UIListLayout")
 	layout.Padding = UDim.new(0, 8)

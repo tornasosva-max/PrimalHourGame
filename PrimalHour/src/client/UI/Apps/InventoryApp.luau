@@ -93,7 +93,7 @@ local function showArmor(id: string)
 		end }
 	end
 	panel:Show({
-		Key = "Armor" .. id, Name = string.upper(def.Name), Color = PicKit.Rarity(def.Rarity), Model = armorModel(id),
+		Key = "Armor" .. id, Name = string.upper(def.Name), Color = PicKit.Rarity(def.Rarity), Model = armorModel(id), Pic = PicKit.PicOf(id),
 		Tag = if equipped == id then "WEARING" elseif owned[id] then "YOURS" else nil,
 		TagColor = Cartoon.GREEN,
 		Facts = PicKit.ArmorFacts(def),
@@ -169,7 +169,7 @@ local function renderArmor(): string?
 		local def = Loot.Armor[id]
 		first = first or id
 		list:Tile({
-			Id = id, Name = string.upper(def.Name), Color = PicKit.Rarity(def.Rarity), Model = armorModel(id), Look = look, Missing = missing,
+			Id = id, Name = string.upper(def.Name), Color = PicKit.Rarity(def.Rarity), Model = armorModel(id), Pic = PicKit.PicOf(id), Look = look, Missing = missing,
 			OnTap = function()
 				select(id)
 			end,

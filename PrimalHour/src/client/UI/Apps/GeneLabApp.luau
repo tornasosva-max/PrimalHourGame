@@ -151,7 +151,7 @@ local function show(form)
 		else
 			local function make()
 				if ShopKit.Invoke("DinoMode", "Unlock", species).Ok then
-					PicKit.Yay({ Title = `YOU MADE IT!`, Sub = `Now you can play as {form.Name}!`, Model = dinoModel(form), Color = rarity.Color, Egg = rarity.Color, Sound = "LevelUp", Time = 2.6 })
+					PicKit.Yay({ Title = `YOU MADE IT!`, Sub = `Now you can play as {form.Name}!`, Model = dinoModel(form), Color = rarity.Color, Pic = nil, Egg = rarity.Color, Sound = "LevelUp", Time = 2.6 })
 				end
 			end
 			if canPay then
@@ -289,12 +289,12 @@ function GeneLabApp.Build(container: Frame)
 		local pref = player:GetAttribute("DinoSide") or player:GetAttribute("PreferredDinoSide") or DinoMode.DefaultSide
 		for side, s in sides do
 			local on = pref == side
-			s.Button.ImageColor3 = if on then DinoMode.Sides[side].Color else Color3.fromRGB(114, 73, 58)
+			s.Button.ImageColor3 = if on then DinoMode.Sides[side].Color else Color3.fromRGB(46, 59, 154)
 			s.Label.TextTransparency = if on then 0 else 0.35
 		end
 	end
 	for i, s in { { "Good", "GOOD DINO", "helps people", "Heart" }, { "Bad", "BAD DINO", "hunts people", "Skull" } } do
-		local b = Cartoon.Card(container, Color3.fromRGB(114, 73, 58), {
+		local b = Cartoon.Card(container, Color3.fromRGB(46, 59, 154), {
 			Name = "Side" .. s[1], Position = UDim2.new(1, -298 + (i - 1) * 147, 0, 444), Size = UDim2.fromOffset(141, 50), SliceScale = 0.25,
 		}, true) :: any
 		Cartoon.Bouncy(b, 1.05, 0.94)

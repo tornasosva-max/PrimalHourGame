@@ -28,7 +28,7 @@ end
 -- v141 cartoon toasts: a glossy pill tinted by kind, a little picture on the left, bold white text
 -- with the ink outline. One pop-in tween and one fade-out tween each (nothing per frame).
 local KIND_LOOK = {
-	Info = { Color3.fromRGB(107, 59, 38), "Info" },
+	Info = { Color3.fromRGB(39, 49, 135), "Info" },
 	Warning = { Color3.fromRGB(235, 140, 40), "Warning" },
 	Danger = { Color3.fromRGB(215, 60, 55), "Warning" },
 	Drop = { Color3.fromRGB(230, 165, 30), "Gift" },
@@ -91,7 +91,32 @@ local function rareBanner(text: string)
 	end)
 end
 
+-- v167: little messages wait until the level-up card is gone (the newest three)
+local held: { { string } } = {}
+local function levelCard(): boolean
+	local fxGui = Players.LocalPlayer.PlayerGui:FindFirstChild("PH_LevelFx")
+	return fxGui ~= nil and fxGui:FindFirstChild("LevelCard") ~= nil
+end
+
 function NotifyUI.Toast(text: string, kind: string?)
+	if levelCard() then
+		table.insert(held, { text, kind or "Info" })
+		if #held > 3 then
+			table.remove(held, 1)
+		elseif #held == 1 then
+			task.spawn(function()
+				repeat
+					task.wait(0.2)
+				until not levelCard()
+				local list = held
+				held = {}
+				for _, t in list do
+					NotifyUI.Toast(t[1], t[2])
+				end
+			end)
+		end
+		return
+	end
 	local Cartoon = require(script.Parent.Cartoon)
 	local look = KIND_LOOK[kind or "Info"] or KIND_LOOK.Info
 	-- v163: every message pops with a sound (unless whatever caused it just made one)
@@ -216,49 +241,39 @@ function NotifyUI.Init()
 	layout.HorizontalAlignment = Enum.HorizontalAlignment.Center
 	layout.Padding = UDim.new(0, 6)
 	layout.Parent = toastStack
-	-- v147 phones: toasts used to pop up right under the crosshair, in the middle of the fight. Now
-	-- they sit at the top, just under the Journey strip (or the compass when that's hidden), small,
-	-- and only the newest two show.
-	if require(script.Parent.Parent.Controllers.Device).IsMobile() then
-		local toastScale = Instance.new("UIScale")
-		toastScale.Parent = toastStack
-		local GuiService = game:GetService("GuiService")
-		-- (AbsolutePosition is measured from below the top bar in every ScreenGui, the same space
-		-- this gui's offsets use, so no inset maths is needed)
-		local function topLane(): number
-			local pg = Players.LocalPlayer:FindFirstChild("PlayerGui")
-			local bottom = 0
-			for _, path in { { "PH_Tutorial", "Tracker" }, { "PH_Tutorial", "JourneyPill" }, { "PH_HUD", "Root", "Compass" } } do
-				local node: Instance? = pg
-				for _, name in path do
-					node = node and node:FindFirstChild(name)
-				end
-				if node and node:IsA("GuiObject") and node.Visible and node.AbsoluteSize.Y > 0 then
-					bottom = math.max(bottom, node.AbsolutePosition.Y + node.AbsoluteSize.Y)
-				end
-			end
-			return if bottom > 0 then bottom + 6 else 70
-		end
-		task.spawn(function()
-			while gui.Parent do
-				local h = workspace.CurrentCamera.ViewportSize.Y - GuiService:GetGuiInset().Y
-				toastScale.Scale = math.clamp(h / 600, 0.5, 0.75) -- (v150: a bit smaller)
-				toastStack.Position = UDim2.new(0.5, 0, 0, math.floor(topLane()))
-				task.wait(0.2)
-			end
-		end)
-		toastStack.ChildAdded:Connect(function()
-			local toasts = {}
-			for _, c in toastStack:GetChildren() do
-				if c:IsA("GuiObject") then
-					table.insert(toasts, c)
-				end
-			end
-			for i = 1, #toasts - 1 do -- (oldest first: children keep their add order; v150: newest ONE only)
-				toasts[i]:Destroy()
-			end
-		end)
+	-- v147 phones: small, at the top, newest one only. v167: every screen - under whatever is up there
+	-- (dial, compass, boss bar, goal strip, a big card), and never a tower of them: 3 on a computer.
+	local toastScale = Instance.new("UIScale")
+	toastScale.Parent = toastStack
+	local Lanes = require(script.Parent.Lanes)
+	local function place()
+		toastStack.Visible = not levelCard()
+		local h = gui.AbsoluteSize.Y
+		toastScale.Scale = if MOBILE then math.clamp(h / 600, 0.5, 0.75) else math.max(require(script.Parent.Parent.Controllers.Device).HudScale(), 0.8)
+		local y = Lanes.Top(gui, 220 * toastScale.Scale, true) + if MOBILE then 6 else 12
+		toastStack.Position = UDim2.new(0.5, 0, 0, math.min(y, math.floor(h * 0.72)))
 	end
+	toastStack.ChildAdded:Connect(function()
+		place()
+		local toasts = {}
+		for _, c in toastStack:GetChildren() do
+			if c:IsA("GuiObject") then
+				table.insert(toasts, c)
+			end
+		end
+		local most = if MOBILE then 1 else 3
+		for i = 1, #toasts - most do -- (oldest first: children keep their add order)
+			toasts[i]:Destroy()
+		end
+	end)
+	task.spawn(function()
+		while gui.Parent do
+			if toastStack:FindFirstChild("Toast") then
+				place()
+			end
+			task.wait(0.2)
+		end
+	end)
 
 	chipLayer = Instance.new("Frame")
 	chipLayer.BackgroundTransparency = 1

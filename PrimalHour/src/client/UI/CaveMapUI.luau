@@ -146,7 +146,7 @@ local function build(cave): Built?
 	local glow = cave.Crystal
 	local floorCol = Color3.fromRGB(54, 50, 56):Lerp(cave.Crystal, 0.1)
 	local chamberCol = Color3.fromRGB(66, 60, 64):Lerp(cave.Crystal, 0.16)
-	local lairCol = Color3.fromRGB(92, 48, 44)
+	local lairCol = Color3.fromRGB(33, 42, 116)
 	local EDGE = 3
 	local function piece(parts, anchor: Vector2, x: number, y: number, w: number, h: number, color: Color3, r: number?)
 		local edge = frame({ AnchorPoint = anchor, Position = UDim2.fromOffset(x, y), Size = UDim2.fromOffset(w + EDGE * 2, h + EDGE * 2),
@@ -448,7 +448,7 @@ function CaveMapUI.Init()
 	sc.Scale = if mobile then math.clamp(workspace.CurrentCamera.ViewportSize.Y / 760, 0.55, 0.85) else 1
 	sc.Parent = holder
 	-- name plate
-	local plate = frame({ AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 0), Size = UDim2.fromOffset(RING - 10, 24), BackgroundColor3 = Color3.fromRGB(28, 22, 24), BackgroundTransparency = 0.1, ZIndex = 4, Parent = holder })
+	local plate = frame({ AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 0), Size = UDim2.fromOffset(RING - 10, 24), BackgroundColor3 = Color3.fromRGB(19, 21, 61), BackgroundTransparency = 0.1, ZIndex = 4, Parent = holder })
 	round(plate, 8)
 	UIKit.Stroke(plate, INK, 2, 0)
 	title = Cartoon.Text(plate, "", 14, { TextXAlignment = Enum.TextXAlignment.Center, TextColor3 = GOLD, Size = UDim2.fromScale(1, 1), ZIndex = 5 })
@@ -491,13 +491,13 @@ function CaveMapUI.Init()
 	UIKit.Stroke(rim, INK, 3, 0)
 	local inner = frame({ AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.new(1, -6, 1, -6), BackgroundTransparency = 1, ZIndex = 20, Parent = rim })
 	round(inner)
-	UIKit.Stroke(inner, Color3.fromRGB(168, 104, 60), 1.5, 0.3)
+	UIKit.Stroke(inner, Color3.fromRGB(80, 101, 204), 1.5, 0.3)
 	local deeper = Cartoon.Text(rim, "▲ DEEPER", 10, { TextXAlignment = Enum.TextXAlignment.Center, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0.5, 0, 0, 0), Size = UDim2.fromOffset(70, 14), TextColor3 = Color3.fromRGB(230, 220, 200), ZIndex = 21 })
 	deeper.BackgroundTransparency = 0
-	deeper.BackgroundColor3 = Color3.fromRGB(28, 22, 24)
+	deeper.BackgroundColor3 = Color3.fromRGB(19, 21, 61)
 	round(deeper, 6)
 	-- depth gauge under the map
-	local gauge = frame({ AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, RING + 36), Size = UDim2.fromOffset(RING - 30, 16), BackgroundColor3 = Color3.fromRGB(28, 22, 24), BackgroundTransparency = 0.1, ClipsDescendants = true, ZIndex = 4, Parent = holder })
+	local gauge = frame({ AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, RING + 36), Size = UDim2.fromOffset(RING - 30, 16), BackgroundColor3 = Color3.fromRGB(19, 21, 61), BackgroundTransparency = 0.1, ClipsDescendants = true, ZIndex = 4, Parent = holder })
 	round(gauge, 6)
 	UIKit.Stroke(gauge, INK, 2, 0)
 	depthFill = frame({ Size = UDim2.fromScale(0, 1), BackgroundColor3 = GOLD, BackgroundTransparency = 0.35, ZIndex = 5, Parent = gauge })
@@ -539,7 +539,7 @@ function CaveMapUI.Init()
 		end
 		if kind == "Discovered" then
 			local g = cave.Guardian
-			banner("CAVE DISCOVERED!" .. (if data.Credits then `   +{data.Credits} CR` else ""), cave.Name,
+			banner("CAVE DISCOVERED!" .. (if data.Credits then `   +{data.Credits} Coins` else ""), cave.Name,
 				if g then `The {g.Name} is at the ★ on your map. Beat it!` else "Explore it for rare ore!",
 				cave.Crystal, 5.5)
 		elseif kind == "LiftUnlocked" then
@@ -547,7 +547,7 @@ function CaveMapUI.Init()
 				"You opened the lift! Ride it from the Pickaxe Stand.",
 				cave.Crystal, 6)
 		elseif kind == "Trophy" then
-			banner(`TROPHY WON!   +{data.Credits or 0} CR`, string.upper(data.Trophy or "TROPHY"),
+			banner(`TROPHY WON!   +{data.Credits or 0} Coins`, string.upper(data.Trophy or "TROPHY"),
 				`You beat the {data.Name}! You got rare ore!`,
 				GOLD, 6)
 		end

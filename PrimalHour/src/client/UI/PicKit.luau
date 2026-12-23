@@ -35,14 +35,14 @@ local PicKit = {}
 
 local WHITE = Color3.new(1, 1, 1)
 local BLACK = Color3.new(0, 0, 0)
-local CLAY = Color3.fromRGB(107, 59, 38)
+local CLAY = Color3.fromRGB(39, 49, 135)
 PicKit.CLAY = CLAY
 PicKit.GO = Color3.fromRGB(80, 205, 80) -- you can do it now
 PicKit.ALMOST = Color3.fromRGB(240, 134, 36) -- close: go and find the rest
 PicKit.LATER = Color3.fromRGB(104, 66, 158) -- far away
 PicKit.MINE = Color3.fromRGB(60, 140, 225) -- you own it
 PicKit.FIND = Color3.fromRGB(255, 140, 40)
-PicKit.OFF = Color3.fromRGB(128, 114, 106)
+PicKit.OFF = Color3.fromRGB(79, 100, 203)
 PicKit.GOOD = Color3.fromRGB(140, 245, 150)
 PicKit.BAD = Color3.fromRGB(255, 130, 115)
 
@@ -57,6 +57,15 @@ local COLOR = {
 	DNA = Color3.fromRGB(230, 90, 215), RebirthTokens = Color3.fromRGB(70, 235, 255),
 }
 local PIC = { RebirthTokens = "Ammonite" }
+
+-- v167: the painted picture of a thing you can own (armour, heals, gadgets, bags, picks, rods), or nil when
+-- it only has its 3D model (guns and swords keep that: it's exactly what you'll hold)
+function PicKit.PicOf(id: string): string?
+	if Icons.HasItem(id) and not require(Shared.Config.Weapons).List[id] then
+		return id
+	end
+	return nil
+end
 
 function PicKit.Short(id: string): string
 	local m = Loot.Materials[id]
@@ -277,7 +286,7 @@ function PicKit.Slots(parent: Instance, list: { any }, opts: { [string]: any }?)
 		b.ZIndex = z
 		b.Parent = row
 		local well = Instance.new("Frame")
-		well.BackgroundColor3 = if ok then Color3.fromRGB(62, 130, 62) else Color3.fromRGB(77, 40, 28)
+		well.BackgroundColor3 = if ok then Color3.fromRGB(62, 130, 62) else Color3.fromRGB(27, 34, 98)
 		well.Size = UDim2.fromOffset(size, size)
 		well.ZIndex = z
 		well.Parent = b
@@ -364,13 +373,15 @@ function PicKit.Stage(parent: Instance, o: { [string]: any }): Frame
 	brick.AnchorPoint = Vector2.new(0.5, 1)
 	brick.BackgroundColor3 = color:Lerp(BLACK, 0.25)
 	brick.BorderSizePixel = 0
-	brick.Position = UDim2.new(0.5, 0, 1, 6)
-	brick.Size = UDim2.new(0.62, 0, 0, 24)
-	brick.ZIndex = z + 1
+	brick.Position = UDim2.new(0.5, 0, 1, 26)
+	brick.Size = UDim2.new(0.86, 0, 0, 74)
+	brick.ZIndex = z
 	brick.Parent = art
-	UIKit.Corner(brick, 6)
-	UIKit.Stroke(brick, UIKit.INK, 2.5, 0)
-	Cartoon.StudTop(brick, color:Lerp(BLACK, 0.2), { Width = 22, ZIndex = z + 1, Inset = 10 })
+	local round = UIKit.Corner(brick, 6)
+	round.CornerRadius = UDim.new(0.5, 0)
+	brick.BackgroundColor3 = color:Lerp(WHITE, 0.35)
+	brick.BackgroundTransparency = 0.35
+	UIKit.Stroke(brick, color:Lerp(WHITE, 0.6), 4, 0.35)
 	-- twinkles
 	for i, p in { { 0.14, 0.24, 24 }, { 0.87, 0.18, 30 }, { 0.82, 0.62, 20 }, { 0.17, 0.66, 18 } } do
 		local s = Cartoon.Icon(art, "Sparkle", p[3], { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(p[1], p[2]), ZIndex = z + 1, ImageTransparency = 0.1 })
@@ -378,8 +389,8 @@ function PicKit.Stage(parent: Instance, o: { [string]: any }): Frame
 	end
 	if o.Egg or o.Nest then
 		local egg = PicKit.Egg(art, o.Egg, 10, z + 2, o.Nest)
-		egg.Position = UDim2.fromScale(0.5, 0.46)
-		egg.Size = UDim2.fromScale(1.05, 1.05)
+		egg.Position = UDim2.fromScale(0.5, 0.47)
+		egg.Size = UDim2.fromScale(0.86, 0.86)
 		egg.SizeConstraint = Enum.SizeConstraint.RelativeYY
 	elseif o.Pic then
 		local pic = PicKit.Pic(art, o.Pic, 10, { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.45), Size = UDim2.fromScale(0.72, 0.72), SizeConstraint = Enum.SizeConstraint.RelativeYY, ZIndex = z + 2 })
@@ -411,7 +422,7 @@ local LOOK = {
 local function buildTile(o: any, cell: Vector2): ImageButton
 	local dark = o.Look == "Later" or o.Level ~= nil
 	local color: Color3 = LOOK[o.Look] or CLAY
-	local tile = Cartoon.Card(nil, color, { Name = o.Id, SliceScale = 0.3, Size = UDim2.fromOffset(cell.X, cell.Y), Studs = "Top" }, true) :: any
+	local tile = Cartoon.Card(nil, color, { Name = o.Id, SliceScale = 0.34, Size = UDim2.fromOffset(cell.X, cell.Y) }, true) :: any
 	Cartoon.Bouncy(tile, 1.04, 0.94)
 	local art = Instance.new("Frame")
 	art.Name = "Art"
@@ -430,7 +441,8 @@ local function buildTile(o: any, cell: Vector2): ImageButton
 	elseif o.Pic then
 		local pic = PicKit.Pic(art, o.Pic, 10, { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromScale(0.88, 0.88), ZIndex = 2 })
 		if dark then
-			pic.ImageColor3 = Color3.fromRGB(54, 24, 88)
+			-- (things with a 3D model too: you can still see what it is, just not lit up yet)
+			pic.ImageColor3 = if o.Model then Color3.fromRGB(150, 140, 185) else Color3.fromRGB(54, 24, 88)
 		end
 	elseif o.Model then
 		local model = o.Model()
@@ -447,7 +459,7 @@ local function buildTile(o: any, cell: Vector2): ImageButton
 		TextScaled = true, TextWrapped = true,
 		TextColor3 = if dark then Color3.fromRGB(236, 216, 255) else WHITE,
 		TextXAlignment = Enum.TextXAlignment.Center,
-		Position = UDim2.new(0, 7, 1, -37), Size = UDim2.new(1, -14, 0, 31), ZIndex = 3,
+		Position = UDim2.new(0, 7, 1, -38), Size = UDim2.new(1, -14, 0, 28), ZIndex = 3,
 	})
 	local cap = Instance.new("UITextSizeConstraint")
 	cap.MaxTextSize = 16
@@ -495,14 +507,20 @@ local function buildTile(o: any, cell: Vector2): ImageButton
 		local m = PicKit.Medal(tile, o.Missing, 42, 5, { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(1, -21, 1, -50) })
 		badge(m, "!", nil, Color3.fromRGB(235, 60, 50), 20, 8, { Position = UDim2.fromScale(0.92, 0.1) })
 	end
+	-- (on its own frame: a UICorner on the 9-slice card would round every slice of the picture)
+	local ringBox = Instance.new("Frame")
+	ringBox.Name = "RingBox"
+	ringBox.BackgroundTransparency = 1
+	ringBox.Size = UDim2.fromScale(1, 1)
+	ringBox.Parent = tile
+	UIKit.Corner(ringBox, 17)
 	local ring = Instance.new("UIStroke")
 	ring.Name = "Ring"
 	ring.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
-	ring.Color = Color3.fromRGB(255, 235, 120)
-	ring.Thickness = 4
+	ring.Color = Color3.new(1, 1, 1)
+	ring.Thickness = 4.5
 	ring.Enabled = false
-	ring.Parent = tile
-	UIKit.Corner(tile, 12)
+	ring.Parent = ringBox
 	return tile
 end
 
@@ -513,7 +531,7 @@ function PicKit.List(parent: Instance, o: { [string]: any })
 	scroll.BackgroundTransparency = 1
 	scroll.BorderSizePixel = 0
 	scroll.ScrollBarThickness = 8
-	scroll.ScrollBarImageColor3 = Color3.fromRGB(255, 205, 80)
+	scroll.ScrollBarImageColor3 = Color3.fromRGB(120, 140, 255)
 	scroll.AutomaticCanvasSize = Enum.AutomaticSize.Y
 	scroll.CanvasSize = UDim2.new()
 	scroll.Position = o.Position
@@ -645,7 +663,7 @@ function PicKit.List(parent: Instance, o: { [string]: any })
 	function self:Select(id: string?)
 		self.Selected = id
 		for tid, rec in tiles do
-			local ring = rec.Tile:FindFirstChild("Ring")
+			local ring = rec.Tile:FindFirstChild("Ring", true)
 			if ring then
 				ring.Enabled = tid == id
 			end
@@ -775,7 +793,7 @@ function PicKit.Panel(parent: Instance, o: { [string]: any })
 			local w = IN / n
 			-- the road behind the pictures
 			local road = Instance.new("Frame")
-			road.BackgroundColor3 = Color3.fromRGB(64, 34, 23)
+			road.BackgroundColor3 = Color3.fromRGB(25, 30, 86)
 			road.Position = UDim2.fromOffset(12 + math.floor(w / 2), y + 24)
 			road.Size = UDim2.fromOffset(math.floor(w * (n - 1)), 7)
 			road.ZIndex = z + 2
@@ -785,7 +803,7 @@ function PicKit.Panel(parent: Instance, o: { [string]: any })
 				local cx = math.floor(12 + w * (i - 0.5))
 				local c = Instance.new("Frame")
 				c.AnchorPoint = Vector2.new(0.5, 0.5)
-				c.BackgroundColor3 = if st[4] == "now" then Color3.fromRGB(255, 190, 50) elseif st[4] == "done" then Color3.fromRGB(75, 165, 70) else Color3.fromRGB(62, 48, 52)
+				c.BackgroundColor3 = if st[4] == "now" then Color3.fromRGB(255, 190, 50) elseif st[4] == "done" then Color3.fromRGB(75, 165, 70) else Color3.fromRGB(29, 36, 103)
 				c.Position = UDim2.fromOffset(cx, y + 24)
 				c.Size = UDim2.fromOffset(st[2] + 8, st[2] + 8)
 				c.ZIndex = z + 3
@@ -816,7 +834,7 @@ function PicKit.Panel(parent: Instance, o: { [string]: any })
 			l.Parent = row
 			for i, f in s.Facts do
 				local chip = Instance.new("Frame")
-				chip.BackgroundColor3 = f[3] or Color3.fromRGB(72, 38, 27)
+				chip.BackgroundColor3 = f[3] or Color3.fromRGB(26, 32, 93)
 				chip.AutomaticSize = Enum.AutomaticSize.X
 				chip.LayoutOrder = i
 				chip.Size = UDim2.fromOffset(30, 30)
@@ -1012,61 +1030,25 @@ function PicKit.Yay(o: { [string]: any })
 	end)
 end
 
--- A blocky egg with spots in its dino's colour (Nursery tiles, nests, the hatching pop-up).
--- nest = it sits in a straw nest; color nil = just the empty nest. Returns a frame you can shake (Rotation).
-local LAYERS = { 0.9, 1.35, 1.6, 1.7, 1.7, 1.55, 1.3, 1.0, 0.6 }
-local SPOTS = { { 2, 20 }, { 3, 130 }, { 4, 250 }, { 5, 60 }, { 5, 185 }, { 6, 310 }, { 7, 100 }, { 7, 225 }, { 4, 345 } }
-function PicKit.EggModel(color: Color3?, nest: boolean?): Model
-	local m = Instance.new("Model")
-	m.Name = "Egg"
-	local function block(cf: CFrame, size: Vector3, c: Color3)
-		local p = Instance.new("Part")
-		p.Anchored = true
-		p.CanCollide = false
-		p.CastShadow = false
-		p.Material = Enum.Material.SmoothPlastic
-		p.Color = c
-		p.Size = size
-		p.CFrame = cf
-		p.Parent = m
-	end
-	if color then
-		local shell = color:Lerp(WHITE, 0.5)
-		for i, w in LAYERS do
-			local y = i * 0.27
-			block(CFrame.new(0, y, 0), Vector3.new(w, 0.27, w * 0.6), shell)
-			block(CFrame.new(0, y, 0), Vector3.new(w * 0.6, 0.27, w), shell)
-			block(CFrame.new(0, y, 0), Vector3.new(w * 0.84, 0.27, w * 0.84), shell)
-		end
-		for _, s in SPOTS do
-			local r = LAYERS[s[1]] * 0.46
-			block(CFrame.new(0, s[1] * 0.27, 0) * CFrame.Angles(0, math.rad(s[2]), 0) * CFrame.new(0, 0, r), Vector3.new(0.42, 0.36, 0.14), color:Lerp(BLACK, 0.12))
-		end
-	end
-	if nest then
-		for ring = 0, 1 do
-			for i = 1, 10 do
-				local a = math.rad(i * 36 + ring * 18)
-				local straw = if (i + ring) % 3 == 0 then Color3.fromRGB(150, 100, 45) elseif (i + ring) % 3 == 1 then Color3.fromRGB(205, 155, 75) else Color3.fromRGB(180, 128, 58)
-				block(CFrame.Angles(0, a, 0) * CFrame.new(0, ring * 0.3 + 0.05, 1.05 + ring * 0.15) * CFrame.Angles(0, 0, math.rad(if i % 2 == 0 then 9 else -9)), Vector3.new(0.9, 0.34, 0.42), straw)
+-- An egg picture (Nursery tiles, nests, the hatching pop-up). what = the dino's species, or a colour (the
+-- nearest egg); nest = it sits in a straw nest; what nil = just the empty nest. You can shake it (Rotation).
+local EGGS = {
+	Compsognathus = Color3.fromRGB(164, 234, 44), Gallimimus = Color3.fromRGB(220, 210, 180), Velociraptor = Color3.fromRGB(76, 196, 255),
+	Pachycephalosaurus = Color3.fromRGB(10, 183, 154), Triceratops = Color3.fromRGB(255, 132, 18), Utahraptor = Color3.fromRGB(148, 64, 255), TyrannusRex = Color3.fromRGB(255, 47, 61),
+}
+function PicKit.Egg(parent: Instance, what: (string | Color3)?, size: number, z: number, nest: boolean?): ImageLabel
+	local species = if type(what) == "string" then what else nil
+	if typeof(what) == "Color3" then
+		local best = math.huge
+		for id, c in EGGS do
+			local d = Vector3.new(c.R - what.R, c.G - what.G, c.B - what.B).Magnitude
+			if d < best then
+				best, species = d, id
 			end
 		end
-		block(CFrame.new(0, -0.05, 0), Vector3.new(1.9, 0.3, 1.9), Color3.fromRGB(125, 84, 40))
 	end
-	return m
-end
-
-function PicKit.Egg(parent: Instance, color: Color3?, size: number, z: number, nest: boolean?): Frame
-	local e = Instance.new("Frame")
+	local e = PicKit.Pic(parent, if not species then "Nest" else (if nest then "Nest" else "Egg") .. species, size, { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), ZIndex = z })
 	e.Name = "EggArt"
-	e.BackgroundTransparency = 1
-	e.AnchorPoint = Vector2.new(0.5, 0.5)
-	e.Position = UDim2.fromScale(0.5, 0.5)
-	e.Size = UDim2.fromOffset(size, size)
-	e.ZIndex = z
-	e.Parent = parent
-	local vp = ShopKit.Preview(e, PicKit.EggModel(color, nest), if nest then 0.85 else 0.78, true)
-	vp.ZIndex = z
 	return e
 end
 

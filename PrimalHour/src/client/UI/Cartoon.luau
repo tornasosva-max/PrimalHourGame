@@ -18,7 +18,7 @@ local Theme = UIKit.Theme
 
 local Cartoon = {}
 
-Cartoon.INK = Color3.fromRGB(34, 22, 16)
+Cartoon.INK = Color3.fromRGB(18, 16, 43)
 
 Cartoon.Colors = {
 	-- tablet apps
@@ -88,28 +88,6 @@ function Cartoon.Icon(parent: Instance, name: string, size: number, props: { [st
 	return img
 end
 
--- v165 hand-made touches ---------------------------------------------------------------------------
--- The little white brush strokes in a card's top-left corner. Its own picture, so it stays white on any
--- colour. `px` = its size.
-local function brushShine(parent: GuiObject, px: number, z: number)
-	local s = Instance.new("ImageLabel")
-	s.Name = "BrushShine"
-	s.BackgroundTransparency = 1
-	s.Image = Icons.Pre.Shine
-	s.ImageTransparency = 0.12
-	s.Position = UDim2.fromOffset(math.floor(px * 0.36), math.floor(px * 0.3)) -- (inside the ink line)
-	s.Size = UDim2.fromOffset(math.floor(px * 1.15), math.floor(px * 1.15))
-	s.ZIndex = z
-	s.Active = false
-	s.Interactable = false
-	s.Parent = parent
-	if parent:IsA("ImageLabel") or parent:IsA("ImageButton") then
-		local img = parent :: ImageLabel
-		img:GetPropertyChangedSignal("ImageTransparency"):Connect(function()
-			s.ImageTransparency = math.max(0.12, img.ImageTransparency)
-		end)
-	end
-end
 
 -- Is it really on screen? (every parent visible, its ScreenGui on)
 local function onScreen(gui: GuiObject): boolean
@@ -161,22 +139,6 @@ local function alive(icon: GuiObject)
 end
 Cartoon.Alive = alive
 
--- "Stuck on by hand": a small tilt that is always the same for the same name. Never inside something that
--- scrolls or clips (Roblox doesn't clip rotated things).
-local function handTilt(gui: GuiObject, name: string): number
-	local node = gui.Parent
-	while node and not node:IsA("LayerCollector") do
-		if node:IsA("GuiObject") and node.ClipsDescendants then
-			return 0
-		end
-		node = node.Parent
-	end
-	local h = 0
-	for i = 1, #name do
-		h = (h * 31 + string.byte(name, i)) % 997
-	end
-	return if h % 2 == 0 then 1 + (h % 10) / 10 else -1 - (h % 10) / 10
-end
 
 export type ButtonOptions = {
 	Parent: Instance,
@@ -207,7 +169,7 @@ local function inkOutline(l: TextLabel, size: number)
 	stroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Contextual
 	stroke.LineJoinMode = Enum.LineJoinMode.Round
 	stroke.Color = l.TextStrokeColor3
-	stroke.Thickness = math.clamp(size * 0.085, 1.25, 3.2) * (1 - base * 0.5)
+	stroke.Thickness = math.clamp(size * 0.1, 1.4, 4) * (1 - base * 0.5)
 	stroke.Transparency = base
 	stroke.Parent = l
 	l.TextStrokeTransparency = 1
@@ -241,8 +203,18 @@ local function label(parent: Instance, text: string, size: number, props: { [str
 	return l
 end
 
--- v95: every button is a chunky carved-stone slab painted in its own colour, with the picture on a
--- round stone medallion and the name in bold white. Selected = bright, a little bigger, claw marks.
+-- Puts the kit's button / card art on an image: right slices, and never more corner than there is height.
+local function cardArt(img: ImageLabel, button: boolean, sliceScale: number, h: number)
+	img.Image = if button then Icons.Pre.Btn else Icons.Pre.Card
+	img.ScaleType = Enum.ScaleType.Slice
+	img.SliceCenter = if button then Rect.new(60, 60, 196, 164) else Rect.new(60, 60, 196, 184)
+	local need = if button then 154 else 134
+	img.SliceScale = if h > 0 then math.min(sliceScale, h / need) else sliceScale
+end
+
+-- v167: a candy button with a fat 3D lip. The picture is big and pops out of it (no disc behind it),
+-- the name is in the chunky title font. Picked = full colour with a white ring; the others sink back
+-- into the navy, so you always see where you are.
 function Cartoon.Button(o: ButtonOptions): (TextButton, (boolean) -> ())
 	local color = o.Color or Cartoon.Colors[o.Name or ""] or Theme.Accent
 	local size = o.Size or UDim2.fromOffset(150, 46)
@@ -257,25 +229,15 @@ function Cartoon.Button(o: ButtonOptions): (TextButton, (boolean) -> ())
 	b.ClipsDescendants = false
 	b.Parent = o.Parent
 
-	-- v141: a glossy plastic card (the Store's look) instead of the v95 carved stone
 	local slab = Instance.new("ImageLabel")
 	slab.Name = "Slab"
 	slab.BackgroundTransparency = 1
-	slab.Image = Icons.Pre.Card
-	slab.ScaleType = Enum.ScaleType.Slice
-	slab.SliceCenter = Rect.new(48, 48, 208, 208)
-	slab.SliceScale = math.clamp(h / 150, 0.18, 0.45)
+	cardArt(slab, true, math.clamp(h / 170, 0.2, 0.42), h)
 	slab.Size = UDim2.fromScale(1, 1)
 	slab.Parent = b
-	if h >= 30 and (o.Vertical or not o.Icon) then
-		brushShine(slab, math.clamp(math.floor(h * 0.3), 11, 24), 1) -- (with an icon at the left it would be under it)
-	end
-	local tilt = if o.Vertical then handTilt(b, b.Name) else 0
-	b.Rotation = tilt
 
-	-- the selected button wears a white ring (v141, was claw marks)
 	local ringCorner = Instance.new("UICorner")
-	ringCorner.CornerRadius = UDim.new(0, math.floor(48 * slab.SliceScale * 0.7))
+	ringCorner.CornerRadius = UDim.new(0, math.floor(52 * slab.SliceScale))
 	ringCorner.Parent = b
 	local ring = Instance.new("UIStroke")
 	ring.Name = "Ring"
@@ -285,36 +247,38 @@ function Cartoon.Button(o: ButtonOptions): (TextButton, (boolean) -> ())
 	ring.Enabled = false
 	ring.Parent = b
 
-	local medal: ImageLabel? = nil
+	-- (still called Medallion: screens look it up to put their own picture in)
 	local function medallion(px: number, anchor: Vector2, pos: UDim2)
-		local m = Instance.new("ImageLabel")
+		local m = Instance.new("Frame")
 		m.Name = "Medallion"
 		m.BackgroundTransparency = 1
-		m.Image = Icons.Pre.Medallion
 		m.AnchorPoint = anchor
 		m.Position = pos
 		m.Size = UDim2.fromOffset(px, px)
 		m.ZIndex = 2
 		m.Parent = b
 		if o.Icon then
-			alive(Cartoon.Icon(m, o.Icon, math.floor(px * 0.86), { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.48), ZIndex = 3 }))
+			alive(Cartoon.Icon(m, o.Icon, px, { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), ZIndex = 3 }))
 		end
-		medal = m
 	end
 
 	local textSize = o.TextSize or (if o.Vertical then 12 else 14)
 	if o.Vertical then
-		local px = o.IconSize or math.floor(h * 0.6)
-		medallion(px, Vector2.new(0.5, 0), UDim2.new(0.5, 0, 0, 2))
-		label(b, o.Text, textSize, { TextXAlignment = Enum.TextXAlignment.Center, AnchorPoint = Vector2.new(0, 1), Position = UDim2.new(0, 2, 1, -2), Size = UDim2.new(1, -4, 0, textSize + 2), ZIndex = 3 })
+		local px = math.floor((o.IconSize or math.floor(h * 0.6)) * 1.2)
+		medallion(px, Vector2.new(0.5, 1), UDim2.new(0.5, 0, 1, -math.floor(textSize * 0.95) - math.floor(26 * slab.SliceScale * 0.6)))
+		local l = label(b, o.Text, textSize, { FontFace = Theme.Title, TextXAlignment = Enum.TextXAlignment.Center, TextScaled = true, TextWrapped = false, AnchorPoint = Vector2.new(0, 1), Position = UDim2.new(0, 1, 1, -math.floor(26 * slab.SliceScale * 0.55)), Size = UDim2.new(1, -2, 0, textSize + 3), ZIndex = 4 })
+		local cap = Instance.new("UITextSizeConstraint")
+		cap.MaxTextSize = textSize
+		cap.MinTextSize = 5
+		cap.Parent = l
 	else
 		local x = 10
 		if o.Icon then
-			local px = o.IconSize or (h + 6)
-			medallion(px, Vector2.new(0, 0.5), UDim2.new(0, -6, 0.5, 0))
-			x = px - 2
+			local px = math.floor((o.IconSize or (h + 6)) * 1.02)
+			medallion(px, Vector2.new(0, 0.5), UDim2.new(0, -5, 0.5, -3))
+			x = px - 1
 		end
-		local l = label(b, o.Text, textSize, { TextXAlignment = Enum.TextXAlignment.Left, TextWrapped = false, TextScaled = true, Position = UDim2.new(0, x, 0.5, 0), AnchorPoint = Vector2.new(0, 0.5), Size = UDim2.new(1, -x - 8, 0, textSize + 2), ZIndex = 3 })
+		local l = label(b, o.Text, textSize, { FontFace = Theme.Title, TextXAlignment = if o.Icon then Enum.TextXAlignment.Left else Enum.TextXAlignment.Center, TextWrapped = false, TextScaled = true, Position = UDim2.new(0, x, 0.5, -math.floor(13 * slab.SliceScale)), AnchorPoint = Vector2.new(0, 0.5), Size = UDim2.new(1, -x - 8, 0, textSize + 2), ZIndex = 3 })
 		-- long names shrink a little instead of wrapping onto two lines
 		local cap = Instance.new("UITextSizeConstraint")
 		cap.MaxTextSize = textSize
@@ -342,13 +306,7 @@ function Cartoon.Button(o: ButtonOptions): (TextButton, (boolean) -> ())
 	local hovered = false
 	local function paint()
 		local on = selected or o.Bright or hovered
-		-- (v165: the others used to be mixed with grey, which made whole menus look faded. Now they are
-		-- just a deeper shade of their own colour)
-		local c = if on then color else darken(color, 0.24)
-		slab.ImageColor3 = c
-		if medal then
-			medal.ImageColor3 = lighten(color, if on then 0.6 else 0.42)
-		end
+		slab.ImageColor3 = if on then color else color:Lerp(Color3.fromRGB(66, 78, 204), 0.88)
 		ring.Enabled = selected
 	end
 	local function tweenTo(s: number, t: number?)
@@ -364,8 +322,8 @@ function Cartoon.Button(o: ButtonOptions): (TextButton, (boolean) -> ())
 		paint()
 		tweenTo(if selected then 1.07 else 1.05)
 		-- a little wiggle so it feels alive
-		b.Rotation = tilt - 4
-		TweenService:Create(b, TweenInfo.new(0.45, Enum.EasingStyle.Elastic), { Rotation = tilt }):Play()
+		b.Rotation = -4
+		TweenService:Create(b, TweenInfo.new(0.45, Enum.EasingStyle.Elastic), { Rotation = 0 }):Play()
 	end)
 	b.MouseLeave:Connect(function()
 		hovered = false
@@ -381,67 +339,99 @@ function Cartoon.Button(o: ButtonOptions): (TextButton, (boolean) -> ())
 	paint()
 	return b, setSelected
 end
--- Fossils, leaves and ferns tucked around a panel's edges (they hang over the edge a little and
--- never catch clicks). spots: { { Icon, AnchorX, AnchorY, OffsetX, OffsetY, Size, Rotation } }
-Cartoon.EDGE_DECOR = {
-	{ "Fern", 0, 1, -18, 12, 64, -20 },
-	{ "Leaf", 0, 1, 18, 18, 44, 30 },
-	{ "Bone", 1, 1, 10, 14, 50, -15 },
-	{ "Fern", 1, 1, -26, 16, 56, 18 },
-	{ "Ammonite", 1, 0, 14, -14, 40, 0 },
-	{ "Leaf", 0, 0, -14, -12, 38, -40 },
-}
-
-function Cartoon.Decorate(frame: GuiObject, spots: { any }?, zIndex: number?): Frame
+-- (v167: the ferns, leaves and bones round every panel are gone. Kept so callers still work.)
+Cartoon.EDGE_DECOR = {}
+function Cartoon.Decorate(frame: GuiObject, _spots: { any }?, _zIndex: number?): Frame
 	local holder = Instance.new("Frame")
 	holder.Name = "Decor"
 	holder.BackgroundTransparency = 1
-	holder.Size = UDim2.fromScale(1, 1)
-	holder.ZIndex = zIndex or 5
-	holder.Active = false
-	holder.Interactable = false -- (v114) a full-size overlay must never eat clicks meant for the buttons under it
+	holder.Size = UDim2.fromOffset(0, 0)
+	holder.Visible = false
 	holder.Parent = frame
-	for _, s in spots or Cartoon.EDGE_DECOR do
-		local img = Cartoon.Icon(holder, s[1], s[6], {
-			AnchorPoint = Vector2.new(0.5, 0.5),
-			Position = UDim2.new(s[2], s[4], s[3], s[5]),
-			Rotation = s[7] or 0,
-			ZIndex = zIndex or 5,
-			Active = false,
-		})
-		img.Interactable = false
-	end
 	return holder
 end
 
 -- v104 HUD pieces ---------------------------------------------------------------------------------
 
--- A painted stone slab (9-slice) filling `parent`, tinted `color`, with a top-light gradient.
+-- The window frame (9-slice) filling `parent`, tinted `color`, with comic dots over its header.
 function Cartoon.Slab(parent: Instance, color: Color3, sliceScale: number?): ImageLabel
 	local slab = Instance.new("ImageLabel")
 	slab.Name = "Slab"
 	slab.BackgroundTransparency = 1
-	slab.Image = Icons.Pre.BtnStone
+	slab.Image = Icons.Pre.Window
 	slab.ScaleType = Enum.ScaleType.Slice
-	slab.SliceCenter = Rect.new(40, 30, 216, 66)
-	slab.SliceScale = sliceScale or 0.45
+	slab.SliceCenter = Rect.new(76, 76, 180, 170)
+	slab.SliceScale = (sliceScale or 0.45) * 0.9
 	slab.Size = UDim2.fromScale(1, 1)
 	slab.ImageColor3 = color
 	slab.Parent = parent
-	local grad = Instance.new("UIGradient")
-	grad.Rotation = 90
-	grad.Color = ColorSequence.new(Color3.new(1, 1, 1), Color3.fromRGB(222, 212, 220))
-	grad.Parent = slab
+	Cartoon.Dots(slab, { Position = UDim2.fromOffset(14, 14), Size = UDim2.new(1, -28, 0, 64) })
 	return slab
 end
 
--- A round stone medallion holding one item picture (Icons.ItemImage). Returns medallion, icon.
-function Cartoon.ItemMedal(parent: Instance, size: number, color: Color3, itemId: string): (ImageLabel, ImageLabel)
+-- A plain rounded see-through box (HUD panels that sit over the world).
+function Cartoon.Soft(parent: Instance?, color: Color3, props: { [string]: any }?): ImageLabel
+	local s = Instance.new("ImageLabel")
+	s.Name = "Soft"
+	s.BackgroundTransparency = 1
+	s.Image = Icons.Pre.Soft
+	s.ImageColor3 = color
+	s.ImageTransparency = 0.28
+	s.ScaleType = Enum.ScaleType.Slice
+	s.SliceCenter = Rect.new(50, 50, 206, 206)
+	s.SliceScale = 0.4
+	for k, v in props or {} do
+		(s :: any)[k] = v
+	end
+	s.Parent = parent
+	return s
+end
+
+-- Comic dots fading downwards (window headers, big cards).
+function Cartoon.Dots(surface: GuiObject, props: { [string]: any }?): ImageLabel
+	local d = Instance.new("ImageLabel")
+	d.Name = "Dots"
+	d.BackgroundTransparency = 1
+	d.Image = Icons.Pre.Dots
+	d.ImageTransparency = 0.82
+	d.ScaleType = Enum.ScaleType.Tile
+	d.TileSize = UDim2.new(0, 256, 1, 0)
+	d.ZIndex = surface.ZIndex
+	d.Active = false
+	d.Interactable = false
+	for k, v in props or {} do
+		(d :: any)[k] = v
+	end
+	d.Parent = surface
+	return d
+end
+
+-- A faint tile of footprints and eggs over a dark surface.
+function Cartoon.Pattern(surface: GuiObject, transparency: number?, props: { [string]: any }?): ImageLabel
+	local d = Instance.new("ImageLabel")
+	d.Name = "Pattern"
+	d.BackgroundTransparency = 1
+	d.Image = Icons.Pre.Pattern
+	d.ImageColor3 = Color3.fromRGB(150, 170, 255)
+	d.ImageTransparency = transparency or 0.92
+	d.ScaleType = Enum.ScaleType.Tile
+	d.TileSize = UDim2.fromOffset(150, 150)
+	d.Size = UDim2.fromScale(1, 1)
+	d.ZIndex = surface.ZIndex
+	d.Active = false
+	d.Interactable = false
+	for k, v in props or {} do
+		(d :: any)[k] = v
+	end
+	d.Parent = surface
+	return d
+end
+
+-- One item picture (Icons.ItemImage) in a clear holder. Returns holder, icon.
+function Cartoon.ItemMedal(parent: Instance, size: number, _color: Color3, itemId: string): (ImageLabel, ImageLabel)
 	local medal = Instance.new("ImageLabel")
 	medal.Name = "Medallion"
 	medal.BackgroundTransparency = 1
-	medal.Image = Icons.Pre.Medallion
-	medal.ImageColor3 = lighten(color, 0.45)
 	medal.Size = UDim2.fromOffset(size, size)
 	medal.ZIndex = 2
 	medal.Parent = parent
@@ -450,7 +440,7 @@ function Cartoon.ItemMedal(parent: Instance, size: number, color: Color3, itemId
 	icon.BackgroundTransparency = 1
 	icon.AnchorPoint = Vector2.new(0.5, 0.5)
 	icon.Position = UDim2.fromScale(0.5, 0.5)
-	icon.Size = UDim2.fromScale(0.86, 0.86)
+	icon.Size = UDim2.fromScale(1, 1)
 	icon.ZIndex = 3
 	Icons.ItemImage(icon, itemId)
 	icon.Parent = medal
@@ -494,7 +484,8 @@ function Cartoon.TabRow(parent: Instance, tabs: { any }, onSelect: (string) -> (
 			Color = Cartoon.Colors[t[1]],
 			LayoutOrder = i,
 			Size = UDim2.fromOffset(o.Width or 150, o.Height or 36),
-			TextSize = 13,
+			TextSize = if (o.Height or 36) >= 40 then 19 else 15,
+			IconSize = (o.Height or 36) - 1, -- (stays inside: the row sits right under the window's edge)
 		})
 		setters[t[1]] = set
 		b.Activated:Connect(function()
@@ -513,15 +504,15 @@ end
 Cartoon.Title = Theme.Title or Theme.Display
 Cartoon.Body = Theme.Body or Theme.Mono
 
-local CREAM = Color3.fromRGB(255, 244, 222)
-Cartoon.CREAM = CREAM
-Cartoon.WELL = Color3.fromRGB(58, 28, 30) -- the dark inside of windows and cards
-Cartoon.GREEN = Color3.fromRGB(60, 208, 70)
-Cartoon.GOLD = Color3.fromRGB(255, 196, 40)
-Cartoon.PINK = Color3.fromRGB(240, 70, 150)
-Cartoon.RED = Color3.fromRGB(225, 60, 60)
-Cartoon.BLUE = Color3.fromRGB(55, 150, 240)
-Cartoon.PURPLE = Color3.fromRGB(150, 90, 230)
+local CREAM = Color3.fromRGB(226, 234, 255)
+Cartoon.CREAM = CREAM -- (v167: a cool near-white, for small text on navy)
+Cartoon.WELL = Color3.fromRGB(23, 28, 86) -- the dark inside of windows and cards
+Cartoon.GREEN = Color3.fromRGB(56, 214, 74)
+Cartoon.GOLD = Color3.fromRGB(255, 200, 36)
+Cartoon.PINK = Color3.fromRGB(255, 78, 160)
+Cartoon.RED = Color3.fromRGB(255, 58, 78)
+Cartoon.BLUE = Color3.fromRGB(38, 134, 255)
+Cartoon.PURPLE = Color3.fromRGB(156, 84, 255)
 
 local function apply(inst: Instance, props: { [string]: any }?)
 	for k, v in props or {} do
@@ -535,38 +526,19 @@ function Cartoon.Card(parent: Instance?, color: Color3, props: { [string]: any }
 	local c = Instance.new(if button then "ImageButton" else "ImageLabel") :: any
 	c.Name = "Card"
 	c.BackgroundTransparency = 1
-	c.Image = Icons.Pre.Card
 	c.ImageColor3 = color
-	c.ScaleType = Enum.ScaleType.Slice
-	c.SliceCenter = Rect.new(48, 48, 208, 208)
-	c.SliceScale = 0.4
 	if button then
 		c.AutoButtonColor = false
 	end
-	-- v155: Studs = "Top" (studs on the top edge), "Face" (studs over the card), "Both", or false.
-	-- Big cards (tiles, shop items, reward days) get studs on top by themselves.
-	local studs = props and props.Studs
-	if studs ~= nil then
-		local p = table.clone(props :: any)
-		p.Studs = nil
-		props = p
+	local slice = 0.4
+	for k, v in props or {} do
+		if k == "SliceScale" then
+			slice = v
+		elseif k ~= "Studs" then -- (v167: no studs on the UI any more)
+			c[k] = v
+		end
 	end
-	apply(c, props)
-	if studs == nil and c.Size.Y.Offset >= 90 and c.Size.X.Offset >= 70 and c.Size.Y.Scale == 0 then
-		studs = "Top"
-	end
-	if studs == "Top" or studs == "Both" then
-		local h = if c.Size.Y.Offset > 0 then c.Size.Y.Offset else 80
-		local sw = math.clamp(math.floor(h * 0.12), 14, 22)
-		Cartoon.StudTop(c, color, { Width = sw, Inset = math.floor(sw * 0.7) })
-	end
-	if studs == "Face" or studs == "Both" then
-		Cartoon.StudFace(c, lighten(color, 0.15), { Transparency = 0.7, Inset = 12, Stud = 22 })
-	end
-	local ch = c.Size.Y.Offset
-	if button and ch >= 26 and c.ImageTransparency < 0.5 then
-		brushShine(c, math.clamp(math.floor(ch * 0.3), 10, 26), c.ZIndex)
-	end
+	cardArt(c, button == true, slice, if c.Size.Y.Scale == 0 then c.Size.Y.Offset else 0)
 	c.Parent = parent
 	return c
 end
@@ -587,23 +559,15 @@ function Cartoon.TitleText(parent: Instance, text: string, size: number, props: 
 	l.Active = false
 	apply(l, props)
 	inkOutline(l, size * 1.4)
-	-- v165: big titles sit a touch crooked, like hand lettering (not where they'd be clipped)
-	if size >= 26 and l.Rotation == 0 then
-		task.defer(function() -- (after the caller has put it on the screen)
-			if l.Parent and handTilt(l, "title") ~= 0 then
-				l.Rotation = -1.5
-			end
-		end)
-	end
-	-- v155: a warm shine down the letters (top white, bottom a touch of gold)
+	-- a sunny shine down the letters (top white, bottom a touch of gold)
 	if size >= 20 then
 		local g = Instance.new("UIGradient")
 		g.Name = "TitleShine"
 		g.Rotation = 90
 		g.Color = ColorSequence.new({
 			ColorSequenceKeypoint.new(0, Color3.new(1, 1, 1)),
-			ColorSequenceKeypoint.new(0.5, Color3.new(1, 1, 1)),
-			ColorSequenceKeypoint.new(1, Color3.fromRGB(255, 220, 150)),
+			ColorSequenceKeypoint.new(0.55, Color3.new(1, 1, 1)),
+			ColorSequenceKeypoint.new(1, Color3.fromRGB(255, 226, 120)),
 		})
 		g.Parent = l
 	end
@@ -682,7 +646,7 @@ function Cartoon.GlossButton(o: GlossOptions): (ImageButton, TextLabel)
 		Position = o.Position or UDim2.new(),
 		AnchorPoint = o.AnchorPoint or Vector2.zero,
 		LayoutOrder = o.LayoutOrder or 0,
-		SliceScale = math.clamp(h / 130, 0.22, 0.5),
+		SliceScale = math.clamp(h / 155, 0.18, 0.5),
 		ZIndex = o.ZIndex or 1,
 	}, true) :: any
 	local x = 0
@@ -693,11 +657,11 @@ function Cartoon.GlossButton(o: GlossOptions): (ImageButton, TextLabel)
 	end
 	local ts = o.TextSize or math.floor(h * 0.42)
 	local l = label(b, o.Text, ts, {
-		FontFace = o.Font or Theme.Display,
+		FontFace = o.Font or Theme.Title,
 		TextXAlignment = Enum.TextXAlignment.Center,
 		AnchorPoint = Vector2.new(0, 0.5),
-		Position = UDim2.new(0, x + 4, 0.5, -2),
-		Size = UDim2.new(1, -x - 8, 0, ts + 4),
+		Position = UDim2.new(0, x + 8, 0.5, -math.floor(h * 0.05)),
+		Size = UDim2.new(1, -x - 18, 0, ts + 4),
 		TextScaled = true,
 		ZIndex = (o.ZIndex or 1) + 1,
 	})
@@ -706,10 +670,7 @@ function Cartoon.GlossButton(o: GlossOptions): (ImageButton, TextLabel)
 	cap.MinTextSize = 8
 	cap.Parent = l
 	Cartoon.Bouncy(b)
-	-- v155: big buttons are toy bricks with studs on top
-	if h >= 34 then
-		Cartoon.StudTop(b, o.Color or Cartoon.GREEN, { Width = math.clamp(math.floor(h * 0.34), 12, 22) })
-	end
+
 	b.Parent = o.Parent
 	return b, l
 end
@@ -774,7 +735,7 @@ function Cartoon.Bar(parent: Instance, color: Color3, props: { [string]: any }?)
 	track.Name = "Bar"
 	track.BackgroundTransparency = 1
 	track.Image = Icons.Pre.Pill
-	track.ImageColor3 = Color3.fromRGB(82, 46, 31)
+	track.ImageColor3 = Color3.fromRGB(38, 46, 126)
 	track.ScaleType = Enum.ScaleType.Slice
 	track.SliceCenter = Rect.new(32, 31, 96, 33)
 	track.Size = UDim2.fromOffset(200, 22)
@@ -892,193 +853,19 @@ function Cartoon.Glow(parent: Instance, color: Color3, size: number, props: { [s
 	return b
 end
 
--- v155 toy-brick studs ----------------------------------------------------------------------------
--- Our own studs (Icons.Pre.StudSide / StudTop), tinted to the brick's colour. Both only re-lay out
--- when the brick's real (unscaled) size changes, never per frame, and never catch clicks.
-
--- The size of `gui` without the UIScales above it (pop-in / fit-to-screen / hover wobbles).
-local function unscaledSize(gui: GuiObject): Vector2
-	local k = 1
-	local node: Instance? = gui
-	while node and not node:IsA("LayerCollector") do
-		for _, c in node:GetChildren() do
-			if c:IsA("UIScale") then
-				k *= c.Scale
-			end
-		end
-		node = node.Parent
-	end
-	return gui.AbsoluteSize / (if k > 0.01 then k else 1)
-end
-
--- The layer for a stud piece: the gui's own ZIndex on Global-layered screens (most of ours: equal
--- ZIndex draws children after their parent), 0 on Sibling-layered ones (under the other children).
-local function layerZ(piece: GuiObject, surface: GuiObject, explicit: number?): number
-	if explicit then
-		return explicit
-	end
-	local sg = piece:FindFirstAncestorWhichIsA("ScreenGui")
-	if sg and sg.ZIndexBehavior == Enum.ZIndexBehavior.Sibling then
-		return 0
-	end
-	return surface.ZIndex
-end
-
-local function noClicks(g: GuiObject)
-	g.Active = false
-	g.Interactable = false
-end
-
-export type StudOptions = {
-	Width: number?, -- one stud's width in px
-	Spacing: number?, -- centre to centre
-	Inset: number?, -- clear space at both ends
-	Overlap: number?, -- px pushed down into the brick's top edge
-	ZIndex: number?,
-	Color: Color3?,
-	Count: number?, -- a fixed number of studs
-}
-
--- A row of studs sticking up from the top edge of `brick` (a window, card or button), like a toy brick.
-function Cartoon.StudTop(brick: GuiObject, color: Color3, o: StudOptions?): Frame
-	local opt = o or {}
-	local w = opt.Width or 22
-	local h = math.floor(w * 0.5 + 0.5)
-	local spacing = opt.Spacing or w * 1.9
-	local inset = opt.Inset or math.floor(w * 0.9)
+-- (v155 toy-brick studs: gone from the UI in v167. StudTop draws nothing, StudFace is a faint pattern.)
+function Cartoon.StudTop(brick: GuiObject, _color: Color3, _o: any?): Frame
 	local row = Instance.new("Frame")
 	row.Name = "StudTop"
 	row.BackgroundTransparency = 1
-	row.Position = UDim2.new(0, inset, 0, -h + (opt.Overlap or math.ceil(h * 0.25) + 2))
-	row.Size = UDim2.new(1, -2 * inset, 0, h)
-	row.ZIndex = opt.ZIndex or brick.ZIndex
-	noClicks(row)
+	row.Size = UDim2.fromOffset(0, 0)
+	row.Visible = false
 	row.Parent = brick
-	local tint = opt.Color or lighten(color, 0.1)
-	local count = -1
-	-- v156: the studs stay on the FLAT part of the top edge. Before, the end studs' centres sat at
-	-- the inset, so half of each hung out over the rounded corner and looked like it was floating.
-	-- Now the row starts after the corner radius and every stud sits fully inside the row.
-	local function cornerRadius(): number
-		local r = 0
-		if brick:IsA("ImageLabel") or brick:IsA("ImageButton") then
-			local img = brick :: ImageLabel
-			if img.ScaleType == Enum.ScaleType.Slice then
-				r = img.SliceCenter.Min.X * img.SliceScale
-			end
-		end
-		local uc = brick:FindFirstChildOfClass("UICorner")
-		if uc then
-			r = math.max(r, uc.CornerRadius.Offset + uc.CornerRadius.Scale * unscaledSize(brick).Y)
-		end
-		return r
-	end
-	local function layout()
-		local z = layerZ(row, brick, opt.ZIndex)
-		if row.ZIndex ~= z then
-			row.ZIndex = z
-			for _, s in row:GetChildren() do
-				(s :: GuiObject).ZIndex = z
-			end
-		end
-		local edge = math.max(inset, math.ceil(cornerRadius() * 0.85) + 2)
-		row.Position = UDim2.new(0, edge, 0, -h + (opt.Overlap or math.ceil(h * 0.25) + 2))
-		row.Size = UDim2.new(1, -2 * edge, 0, h)
-		local free = unscaledSize(brick).X - 2 * edge
-		local n = opt.Count or math.max(1, math.floor((free - w) / spacing + 1.0001))
-		if free < w then
-			n = 0 -- too small for even one stud on the flat part: none, rather than one on a corner
-		end
-		if n == count then
-			return
-		end
-		count = n
-		row:ClearAllChildren()
-		for i = 1, n do
-			local s = Instance.new("ImageLabel")
-			s.Name = "Stud"
-			s.BackgroundTransparency = 1
-			s.Image = Icons.Pre.StudSide
-			s.ImageColor3 = tint
-			-- anchor = position: the first stud's left edge and the last stud's right edge sit exactly
-			-- at the ends of the row, never past them
-			local f = if n == 1 then 0.5 else (i - 1) / (n - 1)
-			s.AnchorPoint = Vector2.new(f, 0)
-			s.Position = UDim2.fromScale(f, 0)
-			s.Size = UDim2.fromOffset(w, h)
-			s.ZIndex = row.ZIndex
-			noClicks(s)
-			s.Parent = row
-		end
-	end
-	layout()
-	brick:GetPropertyChangedSignal("AbsoluteSize"):Connect(layout)
-	-- a card that changes colour or fades (ready / locked states) takes its studs along
-	if not opt.Color and (brick:IsA("ImageLabel") or brick:IsA("ImageButton")) then
-		local img = brick :: ImageLabel
-		local function repaint()
-			tint = lighten(img.ImageColor3, 0.1)
-			for _, s in row:GetChildren() do
-				(s :: ImageLabel).ImageColor3 = tint;
-				(s :: ImageLabel).ImageTransparency = img.ImageTransparency
-			end
-		end
-		img:GetPropertyChangedSignal("ImageColor3"):Connect(repaint)
-		img:GetPropertyChangedSignal("ImageTransparency"):Connect(repaint)
-	end
 	return row
 end
-
-export type FaceOptions = {
-	Stud: number?, -- one stud cell in px
-	Inset: number?,
-	Position: UDim2?,
-	Size: UDim2?,
-	Transparency: number?,
-	ZIndex: number?,
-	Follow: number?, -- follow the surface's ImageColor3, lightened by this much
-}
-
--- Studs seen from above, tiled over a surface (a whole number of studs, so none are cut in half).
-function Cartoon.StudFace(surface: GuiObject, color: Color3, o: FaceOptions?): ImageLabel
+function Cartoon.StudFace(surface: GuiObject, _color: Color3, o: any?): ImageLabel
 	local opt = o or {}
-	local cell = opt.Stud or 26
-	local inset = opt.Inset or 10
-	local img = Instance.new("ImageLabel")
-	img.Name = "StudFace"
-	img.BackgroundTransparency = 1
-	img.Image = Icons.Pre.StudTop
-	img.ImageColor3 = color
-	img.ImageTransparency = opt.Transparency or 0.55
-	img.ScaleType = Enum.ScaleType.Tile
-	img.Position = opt.Position or UDim2.fromOffset(inset, inset)
-	img.Size = opt.Size or UDim2.new(1, -2 * inset, 1, -2 * inset)
-	img.ZIndex = opt.ZIndex or surface.ZIndex
-	noClicks(img)
-	img.Parent = surface
-	local nx, ny = -1, -1
-	local function layout()
-		img.ZIndex = layerZ(img, surface, opt.ZIndex)
-		local s = unscaledSize(img)
-		local x, y = math.max(1, math.floor(s.X / cell + 0.5)), math.max(1, math.floor(s.Y / cell + 0.5))
-		if x ~= nx or y ~= ny then
-			nx, ny = x, y
-			img.TileSize = UDim2.fromScale(1 / x, 1 / y)
-		end
-	end
-	layout()
-	img:GetPropertyChangedSignal("AbsoluteSize"):Connect(layout)
-	-- Follow: the studs take the surface's colour (lightened) whenever it changes (the tablet's slab
-	-- is painted in the open app's colour)
-	if opt.Follow and (surface:IsA("ImageLabel") or surface:IsA("ImageButton")) then
-		local s = surface :: ImageLabel
-		local function repaint()
-			img.ImageColor3 = lighten(s.ImageColor3, opt.Follow :: number)
-		end
-		repaint()
-		s:GetPropertyChangedSignal("ImageColor3"):Connect(repaint)
-	end
-	return img
+	return Cartoon.Pattern(surface, 0.94, { Position = opt.Position or UDim2.fromOffset(6, 6), Size = opt.Size or UDim2.new(1, -12, 1, -12), ZIndex = opt.ZIndex or surface.ZIndex })
 end
 
 -- Pops a window open: a quick grow from 85% with a little overshoot. Uses the window's own UIScale
@@ -1133,8 +920,25 @@ export type WindowOptions = {
 	HeaderHeight: number?,
 }
 
--- A big pop-up window in the stone-slab style of the shops: tinted slab, big medallion, title,
--- subtitle, red X, and a dark inner well for the content. Returns { Frame, Body, Close, Title, Sub }.
+-- A red X that hangs on a window's top-right corner.
+function Cartoon.CloseButton(panel: Instance, onClose: () -> (), z: number?, size: number?): ImageButton
+	local s = size or 54
+	local xb = Cartoon.Card(panel, Cartoon.RED, {
+		Name = "Close",
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.new(1, -20, 0, 20),
+		Size = UDim2.fromOffset(s, s),
+		SliceScale = 0.34,
+		ZIndex = z or 9,
+	}, true) :: any
+	Cartoon.Icon(xb, "Close", math.floor(s * 0.6), { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0.5, 0, 0.5, -3), ZIndex = (z or 9) + 1 })
+	Cartoon.Bouncy(xb, 1.12)
+	xb.Activated:Connect(onClose)
+	return xb
+end
+
+-- A big pop-up window: a frame in its own colour with comic dots, a big picture popping out of the
+-- corner, a chunky title, a red X on the corner and a deep navy inside. { Frame, Body, Close, Title, Sub }.
 function Cartoon.Window(o: WindowOptions)
 	local panel = Instance.new("Frame")
 	panel.Name = o.Name or "Window"
@@ -1144,56 +948,44 @@ function Cartoon.Window(o: WindowOptions)
 	panel.Size = UDim2.fromOffset(o.Width, o.Height)
 	panel.Parent = o.Parent
 	Cartoon.FitToScreen(panel, o.Width + 40, o.Height + 40)
-	local slab = Cartoon.Slab(panel, o.Color, 0.6)
+	Cartoon.Slab(panel, o.Color, 0.6)
 	local head = o.HeaderHeight or (if o.Subtitle then 78 else 62)
-	-- v155: a toy-brick window: studs along the top edge, studs over the header, a studded baseplate inside
-	Cartoon.StudTop(panel, o.Color, { Width = 26, ZIndex = 2, Inset = 70 })
-	Cartoon.StudFace(slab, lighten(o.Color, 0.2), { Position = UDim2.fromOffset(14, 12), Size = UDim2.new(1, -28, 0, head - 20), Transparency = 0.5, Stud = 24 })
 	local well = Instance.new("Frame")
 	well.Name = "Body"
 	well.BackgroundColor3 = Cartoon.WELL
-	well.BackgroundTransparency = 0.04
+	well.BorderSizePixel = 0
 	well.Position = UDim2.fromOffset(16, head)
-	well.Size = UDim2.new(1, -32, 1, -head - 16)
+	well.Size = UDim2.new(1, -32, 1, -head - 20)
 	well.ZIndex = 2
 	well.Parent = panel
-	UIKit.HandCorner(well, 15)
+	UIKit.Corner(well, 20)
 	local ws = Instance.new("UIStroke")
 	ws.Color = Cartoon.INK
-	ws.Thickness = 2.5
+	ws.Thickness = 3
 	ws.Parent = well
-	Cartoon.StudFace(well, Color3.fromRGB(168, 105, 76), { Transparency = 0.88, Inset = 6, Stud = 30 })
-	local x = 22
+	Cartoon.Pattern(well, 0.94, { Position = UDim2.fromOffset(6, 6), Size = UDim2.new(1, -12, 1, -12) })
+	local x = 26
 	if o.Icon then
-		local medal = Instance.new("ImageLabel")
-		medal.Name = "Medallion"
-		medal.BackgroundTransparency = 1
-		medal.Image = Icons.Pre.Medallion
-		medal.ImageColor3 = lighten(o.Color, 0.45)
-		medal.Position = UDim2.fromOffset(-16, -20)
-		medal.Size = UDim2.fromOffset(84, 84)
-		medal.ZIndex = 6
-		medal.Parent = panel
-		alive(Cartoon.Icon(medal, o.Icon, 68, { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.48), ZIndex = 7 }))
-		x = 76
+		alive(Cartoon.Icon(panel, o.Icon, 100, { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromOffset(32, 26), ZIndex = 7 }))
+		x = 90
 	end
-	local title = Cartoon.TitleText(panel, o.Title, 32, {
-		Position = UDim2.fromOffset(x, if o.Subtitle then 8 else 14),
-		Size = UDim2.new(1, -x - 70, 0, 36),
+	local title = Cartoon.TitleText(panel, o.Title, 34, {
+		Position = UDim2.fromOffset(x, if o.Subtitle then 9 else 14),
+		Size = UDim2.new(1, -x - 60, 0, 36),
 		TextScaled = true,
 		ZIndex = 3,
 	})
 	local tcap = Instance.new("UITextSizeConstraint")
-	tcap.MaxTextSize = 32
+	tcap.MaxTextSize = 34
 	tcap.Parent = title
 	local sub: TextLabel? = nil
 	if o.Subtitle then
-		sub = Cartoon.BodyText(panel, o.Subtitle, 14, {
-			Position = UDim2.fromOffset(x + 2, 44),
-			Size = UDim2.new(1, -x - 74, 0, 20),
-			TextColor3 = lighten(o.Color, 0.75),
+		sub = Cartoon.BodyText(panel, o.Subtitle, 15, {
+			Position = UDim2.fromOffset(x + 2, 46),
+			Size = UDim2.new(1, -x - 64, 0, 20),
+			TextColor3 = Color3.new(1, 1, 1),
 			TextStrokeColor3 = Cartoon.INK,
-			TextStrokeTransparency = 0.6,
+			TextStrokeTransparency = 0.5,
 			TextWrapped = false,
 			TextTruncate = Enum.TextTruncate.AtEnd,
 			ZIndex = 3,
@@ -1201,25 +993,7 @@ function Cartoon.Window(o: WindowOptions)
 	end
 	local close: GuiButton? = nil
 	if o.OnClose then
-		local xb = Cartoon.Card(panel, Cartoon.RED, {
-			Name = "Close",
-			AnchorPoint = Vector2.new(1, 0),
-			Position = UDim2.new(1, -12, 0, 12),
-			Size = UDim2.fromOffset(46, 42),
-			SliceScale = 0.3,
-			ZIndex = 5,
-		}, true) :: any
-		Cartoon.Icon(xb, "Close", 30, { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.48), ZIndex = 6 })
-		Cartoon.Bouncy(xb, 1.1)
-		xb.Activated:Connect(o.OnClose)
-		close = xb
-	end
-	if o.Decor ~= false then
-		Cartoon.Decorate(panel, {
-			{ "Leaf", 0, 1, -10, 10, 46, 20 },
-			{ "Fern", 1, 1, -20, 14, 56, 15 },
-			{ "Bone", 1, 0, 18, 60, 40, -30 },
-		}, 8)
+		close = Cartoon.CloseButton(panel, o.OnClose, 9)
 	end
 	return { Frame = panel, Body = well, Close = close, Title = title, Sub = sub }
 end

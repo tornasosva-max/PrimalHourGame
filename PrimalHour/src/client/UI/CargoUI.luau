@@ -50,8 +50,8 @@ local function refreshPill()
 	barFill.BackgroundColor3 = if full then Color3.fromRGB(230, 70, 60) elseif k > 0.75 then Color3.fromRGB(255, 190, 60) else Color3.fromRGB(255, 150, 30)
 	barText.Text = `{c.Amber} / {capA}`
 	local extra = `{c.Fossils} / {capF} fossils`
-	if c.Value > 0 then
-		extra ..= `  ·  ~{c.Value} CR`
+	if c.Value > 0 and not pillShort then
+		extra ..= `  ·  ~{c.Value} Coins`
 	end
 	fossilText.Text = if full then (if pillShort then "FULL! GO SELL" else "BAG FULL! SELL AT A TRADER") else extra
 	fossilText.TextColor3 = if full then Color3.fromRGB(255, 150, 140) else Color3.new(1, 1, 1)
@@ -70,8 +70,8 @@ end
 
 -- v141: the Salvage Trader is a big cartoon window: a row card per thing you carry (picture, count,
 -- what it's worth) and big glossy buttons to cash in or sell.
-local TRADER = Color3.fromRGB(175, 110, 55)
-local ROW = Color3.fromRGB(107, 59, 38)
+local TRADER = Color3.fromRGB(87, 109, 209)
+local ROW = Color3.fromRGB(39, 49, 135)
 local GOLD_TEXT = Color3.fromRGB(255, 214, 110)
 
 function CargoUI.OpenTrader()
@@ -84,8 +84,8 @@ function CargoUI.OpenTrader()
 		Width = 440,
 		Height = 400,
 		Color = TRADER,
-		Title = "SALVAGE TRADER",
-		Subtitle = "Turn what you found out there into Credits!",
+		Title = "TRADER",
+		Subtitle = "Sell your stuff for coins!",
 		Icon = "Amber",
 		OnClose = closeWindow,
 	})
@@ -112,10 +112,10 @@ function CargoUI.OpenTrader()
 			AnchorPoint = Vector2.new(0, 0.5),
 			Position = UDim2.new(0.42, 0, 0.5, 0),
 			Size = UDim2.new(0.18, 0, 0, 26),
-			TextColor3 = if count > 0 then Color3.new(1, 1, 1) else Color3.fromRGB(170, 150, 140),
+			TextColor3 = if count > 0 then Color3.new(1, 1, 1) else Color3.fromRGB(128, 151, 233),
 			ZIndex = 4,
 		})
-		Cartoon.Text(r, worth, 13, {
+		Cartoon.Text(r, worth, 15, {
 			TextColor3 = GOLD_TEXT,
 			TextXAlignment = Enum.TextXAlignment.Right,
 			AnchorPoint = Vector2.new(1, 0),
@@ -124,9 +124,9 @@ function CargoUI.OpenTrader()
 			ZIndex = 4,
 		})
 	end
-	row(1, "Fossil", "FOSSILS", c.Fossils, if c.Fossils > 0 then `{fossilCr} CR` else "-")
-	row(2, "Amber", "AMBER", c.Amber, if c.Amber > 0 then `keep it, or {c.Amber * price} CR` else "-")
-	row(3, "Shard", "SHARDS", c.Shards, if c.Shards > 0 then "go in your bank" else "-")
+	row(1, "Fossil", "FOSSILS", c.Fossils, if c.Fossils > 0 then `{fossilCr} Coins` else "-")
+	row(2, "Amber", "AMBER", c.Amber, if c.Amber > 0 then `{c.Amber * price} Coins` else "-")
+	row(3, "Shard", "SHARDS", c.Shards, if c.Shards > 0 then "KEEP" else "-")
 
 	local empty = c.Amber <= 0 and c.Fossils <= 0 and c.Shards <= 0
 	if empty then
@@ -140,11 +140,11 @@ function CargoUI.OpenTrader()
 		local cash = Cartoon.GlossButton({
 			Parent = body,
 			Name = "CashIn",
-			Text = "CASH IN: FOSSILS TO CR, KEEP AMBER",
+			Text = "SELL FOSSILS, KEEP AMBER",
 			Color = Cartoon.GOLD,
 			Position = UDim2.fromOffset(12, 166),
 			Size = UDim2.new(1, -24, 0, 44),
-			TextSize = 16,
+			TextSize = 19,
 			ZIndex = 4,
 		})
 		cash.Activated:Connect(function()
@@ -156,11 +156,11 @@ function CargoUI.OpenTrader()
 		local sell = Cartoon.GlossButton({
 			Parent = body,
 			Name = "SellAll",
-			Text = `SELL EVERYTHING: {c.Value} CR`,
+			Text = `SELL ALL: {c.Value} COINS`,
 			Color = Cartoon.GREEN,
 			Position = UDim2.fromOffset(12, 216),
 			Size = UDim2.new(1, -24, 0, 44),
-			TextSize = 16,
+			TextSize = 19,
 			ZIndex = 4,
 		})
 		Cartoon.Shine(sell, 3.5, 14)
@@ -175,7 +175,7 @@ function CargoUI.OpenTrader()
 		Parent = body,
 		Name = "Leave",
 		Text = "LEAVE",
-		Color = Color3.fromRGB(128, 114, 106),
+		Color = Color3.fromRGB(79, 100, 203),
 		AnchorPoint = Vector2.new(0.5, 1),
 		Position = UDim2.new(0.5, 0, 1, -8),
 		Size = UDim2.fromOffset(150, 32),
@@ -276,17 +276,16 @@ function CargoUI.Init()
 	pill.Visible = false
 	pill.Parent = gui
 	-- v141: a glossy leather card
-	Cartoon.Card(pill, Color3.fromRGB(150, 95, 55), {
+	Cartoon.Soft(pill, Color3.fromRGB(24, 24, 92), {
 		Name = "Slab",
 		AnchorPoint = Vector2.new(1, 0.5),
 		Position = UDim2.new(1, 0, 0.5, 0),
 		Size = UDim2.new(1, -22, 1, -4),
-		SliceScale = 0.3,
 		ZIndex = 1,
 	})
-	local medal = Cartoon.ItemMedal(pill, 60, Color3.fromRGB(150, 95, 55), "Backpack")
+	local medal = Cartoon.ItemMedal(pill, 72, Color3.fromRGB(67, 86, 191), "Backpack")
 	medal.AnchorPoint = Vector2.new(0, 0.5)
-	medal.Position = UDim2.new(0, -6, 0.5, 0)
+	medal.Position = UDim2.new(0, -14, 0.5, 0)
 	local function miniIcon(id: string, y: number)
 		local img = Instance.new("ImageLabel")
 		img.BackgroundTransparency = 1
@@ -301,11 +300,11 @@ function CargoUI.Init()
 	pillScale.Parent = pill
 	local Device = require(script.Parent.Parent.Controllers.Device)
 	local mobilePill = Device.IsMobile()
-	pillShort = mobilePill
+	pillShort = true -- (v167: the big short numbers everywhere)
 	if not mobilePill then
 		-- v163 PC: the same size as the rest of the HUD
 		local function fit()
-			pillBase = Device.HudScale()
+			pillBase = Device.HudScale() * 1.2
 			pillScale.Scale = pillBase
 		end
 		fit()
@@ -335,7 +334,7 @@ function CargoUI.Init()
 			end
 		end)
 	end
-	local pillTitle = Cartoon.Text(pill, "BACKPACK", 12, { TextXAlignment = Enum.TextXAlignment.Left, TextColor3 = Color3.fromRGB(255, 225, 180), Position = UDim2.fromOffset(62, 4), Size = UDim2.new(1, -74, 0, 14), ZIndex = 4 })
+
 	local amberIcon = miniIcon("Amber", 19)
 	local track = Instance.new("Frame")
 	track.BackgroundColor3 = Cartoon.INK
@@ -360,8 +359,7 @@ function CargoUI.Init()
 	barText = Cartoon.Text(track, "", 12, { TextXAlignment = Enum.TextXAlignment.Center, Size = UDim2.fromScale(1, 1), ZIndex = 6 })
 	local fossilIcon = miniIcon("Fossil", 43)
 	fossilText = Cartoon.Text(pill, "", 12, { TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromOffset(88, 46), Size = UDim2.new(1, -100, 0, 16), TextTruncate = Enum.TextTruncate.AtEnd, ZIndex = 4 })
-	if mobilePill then
-		pillTitle.Visible = false
+	do
 		amberIcon.Size = UDim2.fromOffset(26, 26)
 		amberIcon.Position = UDim2.fromOffset(58, 6)
 		track.Position = UDim2.fromOffset(88, 8)
@@ -395,7 +393,7 @@ function CargoUI.Init()
 	end)
 	-- walk away and the window closes
 	game:GetService("RunService").Heartbeat:Connect(function()
-		if window and player:GetAttribute("InSafeZone") ~= true then
+		if window and (State.Downed or player:GetAttribute("InSafeZone") ~= true) then
 			closeWindow()
 		end
 	end)
