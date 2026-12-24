@@ -3274,4 +3274,5 @@ fire, enemies with roles, head can be hit, no knockback, raids = whole buildings
 - Better axe and pick: no recipe; only from iron chests (tier 2) and golden chests (tier 3), by luck.
 - Checked in Studio: 374 scripts compile, real clicks on PC, phone simulator, one raid played to the chest with test damage, beds (night 2 -> 6
   with three), crate, spikes + walls, leaving a raid, one big attack. NOT checked: two or more players, a whole run by hand, and the
-  lobby / open world with the shared-code changes (test them before their next publish). Not published yet (v175 + v176).
+  lobby / open world with the shared-code changes (test them before their next publish).
+- **Published** 2026-12-24 12:23 (v175 + v176 together) over the Survival place 116862601856811. Lobby and open world were not touched.
