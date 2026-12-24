@@ -32,7 +32,7 @@ function Items.Owns(data, id: string): boolean
 	if info.Kind == "Weapon" then
 		return data.Weapons[id] ~= nil
 	elseif id == "Pickaxe" then
-		return true -- everyone has at least the Stone Pick
+		return not require(script.Parent.Place).IsSurvival -- everyone has at least the Stone Pick (v174: a run has its own)
 	elseif id == "FishingRod" then
 		local f = data.Fishing
 		return f ~= nil and type(f.Rods) == "table" and next(f.Rods) ~= nil

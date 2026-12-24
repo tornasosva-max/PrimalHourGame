@@ -131,7 +131,7 @@ local function stepDark(dt: number)
 	end
 end
 
--- Everybody carries a small lantern at night: you always see your own feet, never far
+-- At night you always see your own feet, never far: for more there is the flashlight (Controllers/RunHands)
 local lamps: { [Player]: PointLight } = {}
 local function stepLamps()
 	local night = RS:GetAttribute("DN_Phase") == "Night"
@@ -145,8 +145,8 @@ local function stepLamps()
 			lamp = Instance.new("PointLight")
 			lamp.Name = "RunLamp"
 			lamp.Color = Color3.fromRGB(255, 208, 140)
-			lamp.Range = 34
-			lamp.Brightness = 1.5
+			lamp.Range = 17
+			lamp.Brightness = 0.9
 			lamp.Shadows = false
 			lamp.Parent = root
 			lamps[p] = lamp
@@ -305,7 +305,7 @@ local function buildSigns()
 	table.clear(signs)
 	signSeed = RS:GetAttribute("RunSeed")
 	sign(Vector3.new(0, 52, 0), "Sun", "HOME", Color3.fromRGB(255, 220, 90), 75, 900, function()
-		return true
+		return (RS:GetAttribute("Run_Chewers") or 0) == 0 -- (else the dino alarm hangs there: RunHands)
 	end)
 	for i, l in RunShape.Layout().Landmarks do
 		local def = Config.Raids[l.Id]

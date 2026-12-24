@@ -2,6 +2,7 @@
 --   * stay out in the dark too long and it comes: first it only stands there and looks at you...
 --   * ...then it runs. Get back into the light and it stops at the edge, roars and is gone.
 --   * after a bite it holds back for a moment, so there is always a chance to get away
+--   * v174: shine your flashlight right at it for a second and it runs (that costs a lot of battery)
 -- One at a time for the whole team; it goes for whoever has been in the dark the longest.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -70,6 +71,7 @@ local function spawnFor(player: Player)
 	local born = os.clock()
 	local phase = "Watch"
 	local phaseAt = born
+	local beam, beamAt = 0, os.clock()
 	local function go(name: string)
 		phase, phaseAt = name, os.clock()
 		m:SetAttribute("Stalk", name)
@@ -89,6 +91,24 @@ local function spawnFor(player: Player)
 			return true
 		end
 		if not r or not DinoService.ValidTarget(player, dd) or os.clock() - born > 45 then
+			go("Gone")
+			return true
+		end
+		-- the flashlight right in its face
+		local step = math.min(0.3, os.clock() - beamAt)
+		beamAt = os.clock()
+		local shining: Player? = nil
+		for _, p in Run.Alive() do
+			if Run.Shines(p, dd.Root.Position) then
+				shining = p
+			end
+		end
+		beam = if shining then beam + step else math.max(0, beam - step)
+		if shining and beam > 1.3 then
+			Run.P(shining).Battery = math.max(1, Run.P(shining).Battery - 22)
+			Run.PublishPlayer(shining)
+			Net.Get("Run"):FireAllClients("Scared", { Pos = dd.Root.Position })
+			m:SetAttribute("RoarAt", workspace:GetServerTimeNow())
 			go("Gone")
 			return true
 		end

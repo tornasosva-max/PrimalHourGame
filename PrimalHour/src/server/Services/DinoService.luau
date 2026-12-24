@@ -628,6 +628,9 @@ local function detectionRange(d: Dino, player: Player): number
 	if c and (c:GetAttribute("VanishUntil") or 0) > now() then
 		return 0
 	end
+	if SURVIVAL and not d.Hunter then
+		range = math.min(range, require(ReplicatedStorage.Shared.Config.Survival).Wild.Sight) -- v174: they leave you alone until you come close
+	end
 	if c then
 		range *= 1 - math.clamp(c:GetAttribute("Stealth") or 0, 0, 0.6)
 	end

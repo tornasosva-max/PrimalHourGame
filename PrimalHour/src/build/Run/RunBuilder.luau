@@ -354,7 +354,8 @@ function RunBuilder.BuildAsync(seed: number): Built
 		Amber = spots(rng, math.floor(Nodes.Amber * 0.35), taken, 14, 55, 140),
 		Scrap = spots(rng, math.floor(Nodes.Scrap * 0.4), taken, 14, 52, 140),
 		Berries = spots(rng, math.floor(Nodes.Berries * 0.4), taken, 14, 52, 140),
-		Chests = spots(rng, 3, taken, 22, 60, 140),
+		Chests = spots(rng, 5, taken, 20, 56, 136),
+		Battery = spots(rng, 4, taken, 14, 52, 140),
 	}
 	for kind, list in found do
 		for _, p in spots(rng, Nodes[kind] - #list, taken, 15, 140, R) do

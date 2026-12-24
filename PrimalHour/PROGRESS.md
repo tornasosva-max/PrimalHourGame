@@ -3205,3 +3205,25 @@ ending, Endless. Players keep today's game until everything is ready; the start 
 - Studio: do not start a second Studio while one is open (the computer-use open_application call did that): Roblox
   dropped the sign-in and Publish As only said "Fetch failed" until the owner signed in again.
 - Still to do: names of the two places, server sizes (all 50; wanted Lobby 24, Survival 5; needs universe.place:write).
+
+## v174 - Survival plays like a survival game: axe, dragging, grinder, no guns (2026-12-23, NOT published yet)
+The owner's list, all built (format like 99 Nights; map, names, dinos and models are our own):
+- **Calm days.** No wild dinos at all until the light was made bigger once; then 3-5 that only bite when you come close (`Wild.Count`, `Sight`).
+- **Start gear:** Old Axe, Old Pickaxe, flashlight, a sack for 5. No gun. Run tools live in `Config/Weapons` (RunAxe1-3, RunPick1-3), only
+  defined in the survival place, so the open-world shop never sees them.
+- **Breaking things** (`Services/Survival/Gather`): axe = trees (they fall over, 2-5 logs, half the time a seed), pickaxe = amber rocks
+  (3 pieces), both = scrap piles. Rocks and scrap grow back at sunrise.
+- **Real things** (`Services/Survival/Loose`, models in `shared/Modules/RunItems`): E = into the sack, hold the mouse = drag, X = DROP one,
+  Z = flashlight, B = second bar page (E no longer flips the bar there). Phones: TAKE / CARRY / LET GO / DROP buttons. The owner of a dragged
+  thing moves it on the client (`Controllers/RunHands`), the server only allows it. At rest things are anchored and you walk through them.
+- **Big lamp** eats wood (6) and amber (13). **Grinder** (new, in camp) turns wood (1) and scrap (3) into gears, the workbench money.
+- **Chests by distance** (`ChestRings` 140 / 262 studs): Wood, Iron, Gold. A better axe / pickaxe / sack / light / armour replaces the old one.
+- **Raids** start only with the red button (hold E) next to the gold chest. Prize: gun by chance (`RaidGun`), else better gear.
+- **First night** = tiny Compsognathus only, most go for the lamp. Over the lamp: dino head, how many, falling amber (`Run_Chewers`).
+- **Flashlight** drains; batteries lie around (14 a map); one second of light in its face sends the Stalker away (costs 22 %).
+- **Armour** in chests (rare): more health, less damage. **Seeds:** DROP = plant, about 3 minutes to a tree you can chop.
+- **Tested** in Studio, one player, PC and iPhone 17 Pro simulator: everything above except the last growth step and chopping a grown tree;
+  the raid waves were ended by the test hook. A simple bot with the first axe killed 6 of the 10 first-night dinos in 40 s without trouble.
+- **Not tested:** 2+ players (two people grabbing one log!), a real phone, nights 3+ with an axe only, the boss with an axe.
+- Testing notes: `screen_capture` does not show AlwaysOnTop billboards. `require` from `execute_luau` gets its OWN copy of a module, so
+  use real input or `RunTest`. This laptop needs 10-40 s for a map when Studio and the game run together.

@@ -1,5 +1,6 @@
 -- RunUI (v171, survival place only): what you see during a run. Pictures first, very few words:
---   * the run card: night + hearts, the light (amber) bar, your bag, your food
+--   * the run card: night + hearts, the light (amber) bar, the team's gears, your food
+--   * v174: the sack bar over your quick bar: what you carry, DROP, the flashlight with its battery
 --   * one hint chip under the clock (raid left / bag full / fuel low / too dark)
 --   * the workbench, the prize card, the "back at sunrise" screen while you watch friends, the end screen
 -- Everything comes from Run_ attributes and the "Run" remote (Services/SurvivalService).
@@ -17,6 +18,7 @@ local Config = require(Shared.Config.Survival)
 local Consumables = require(Shared.Config.Consumables)
 local Weapons = require(Shared.Config.Weapons)
 local Net = require(Shared.Modules.Net)
+local RunItems = require(Shared.Modules.RunItems)
 
 local UI = script.Parent
 local Controllers = UI.Parent.Controllers
@@ -98,17 +100,15 @@ local function buildCard()
 		card.Hearts[i] = Cartoon.Icon(c, "Heart", 26, { AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -10 - (i - 1) * 27, 0, 12), Visible = false })
 	end
 	-- the light
-	card.FuelIcon = Cartoon.Icon(c, "Amber", 36, { AnchorPoint = MID, Position = UDim2.fromOffset(28, 66) })
+	card.FuelIcon = Cartoon.Icon(c, "Fire", 36, { AnchorPoint = MID, Position = UDim2.fromOffset(28, 66) })
 	local bar, setFuel = Cartoon.Bar(c, AMBER, { Name = "Fuel", Position = UDim2.fromOffset(52, 54), Size = UDim2.fromOffset(188, 24) })
 	card.FuelBar, card.SetFuel = bar, setFuel
 	card.FuelText = Cartoon.Text(bar, "", 15, { TextXAlignment = CENTER, Size = UDim2.fromScale(1, 1), ZIndex = 3 })
-	-- the bag
-	card.BagIcon = Cartoon.Icon(c, "Backpack", 36, { AnchorPoint = MID, Position = UDim2.fromOffset(28, 104) })
-	card.BagText = Cartoon.TitleText(c, "0/10", 20, { Position = UDim2.fromOffset(52, 92), Size = UDim2.fromOffset(72, 26) })
-	Cartoon.Icon(c, "Amber", 24, { AnchorPoint = MID, Position = UDim2.fromOffset(142, 104) })
-	card.BagAmber = Cartoon.TitleText(c, "0", 18, { Position = UDim2.fromOffset(156, 93), Size = UDim2.fromOffset(30, 24) })
-	Cartoon.Icon(c, "Scrap", 24, { AnchorPoint = MID, Position = UDim2.fromOffset(198, 104) })
-	card.BagScrap = Cartoon.TitleText(c, "0", 18, { Position = UDim2.fromOffset(212, 93), Size = UDim2.fromOffset(30, 24) })
+	-- the gears of the team, and what the next big step costs
+	card.GearIcon = Cartoon.Icon(c, "Scrap", 36, { AnchorPoint = MID, Position = UDim2.fromOffset(28, 104) })
+	card.Gears = Cartoon.TitleText(c, "0", 24, { Position = UDim2.fromOffset(54, 90), Size = UDim2.fromOffset(80, 30) })
+	card.NextIcon = Cartoon.Icon(c, "Sun", 28, { AnchorPoint = MID, Position = UDim2.fromOffset(160, 104) })
+	card.Next = Cartoon.TitleText(c, "", 18, { Position = UDim2.fromOffset(178, 92), Size = UDim2.fromOffset(62, 26) })
 	-- food
 	card.FoodIcon = Cartoon.Icon(c, "MeatBait", 36, { AnchorPoint = MID, Position = UDim2.fromOffset(28, 142) })
 	local food, setFood = Cartoon.Bar(c, Color3.fromRGB(255, 110, 70), { Name = "Food", Position = UDim2.fromOffset(52, 132), Size = UDim2.fromOffset(188, 20) })
@@ -153,12 +153,14 @@ local function refreshCard()
 	card.SetFuel(f)
 	card.FuelText.Text = if RS:GetAttribute("Run_Dark") then "NO LIGHT!" else ""
 	card.FuelBar.Clip.Fill.ImageColor3 = if f < 0.25 then RED else AMBER
-	local amber, scrap, bag = player:GetAttribute("Run_Amber") or 0, player:GetAttribute("Run_Scrap") or 0, player:GetAttribute("Run_Bag") or 10
-	card.BagText.Text = `{amber + scrap}/{bag}`
-	card.BagText.TextColor3 = if amber + scrap >= bag then RED else Color3.new(1, 1, 1)
-	card.BagAmber.Text, card.BagScrap.Text = tostring(amber), tostring(scrap)
-	if changed("bag", amber + scrap) then
-		pop(card.BagIcon)
+	local gears = RS:GetAttribute("Run_Gears") or 0
+	local cost = Config.Generator[RS:GetAttribute("Run_Level") or 1].Cost
+	card.Gears.Text = tostring(gears)
+	card.NextIcon.Visible = cost ~= nil
+	card.Next.Text = if cost then `{math.min(gears, cost)}/{cost}` else ""
+	card.Next.TextColor3 = if cost and gears >= cost then Color3.fromRGB(120, 255, 120) else Color3.new(1, 1, 1)
+	if changed("gears", gears) then
+		pop(card.GearIcon)
 	end
 	local food = player:GetAttribute("Food") or 100
 	card.SetFood(food / 100)
@@ -168,11 +170,219 @@ local function refreshCard()
 	end
 end
 
+-- The sack bar -------------------------------------------------------------------------------------------------
+
+local sack: any = { Tiles = {} }
+local SLOT = 50
+
+local function sackList(): { string }
+	local s = player:GetAttribute("Run_Sack") or ""
+	return if s == "" then {} else string.split(s, ",")
+end
+RunUI.SackList = sackList
+
+local function dropKind(kind: string?)
+	require(Controllers.RunHands).Drop(kind)
+end
+
+local function buildSack()
+	local f = holder(gui, { Name = "Sack", AnchorPoint = Vector2.new(0.5, 1), Size = UDim2.fromOffset(620, 64) })
+	sack.Root = f
+	local row = Instance.new("UIListLayout")
+	row.FillDirection = Enum.FillDirection.Horizontal
+	row.HorizontalAlignment = Enum.HorizontalAlignment.Center
+	row.VerticalAlignment = Enum.VerticalAlignment.Center
+	row.SortOrder = Enum.SortOrder.LayoutOrder
+	row.Padding = UDim.new(0, 8)
+	row.Parent = f
+	-- the flashlight: tap it, or Z
+	local lamp = Cartoon.Card(f, Color3.fromRGB(78, 88, 150), { Name = "Lamp", LayoutOrder = 1, Size = UDim2.fromOffset(92, 58), SliceScale = 0.3 }, true) :: any
+	sack.Lamp = lamp
+	local pic = holder(lamp, { Position = UDim2.fromOffset(4, -4), Size = UDim2.fromOffset(52, 50), ZIndex = 3 })
+	sack.LampPicture = pic
+	sack.Spare = Cartoon.TitleText(lamp, "", 18, { TextXAlignment = Enum.TextXAlignment.Right, Position = UDim2.fromOffset(50, 6), Size = UDim2.fromOffset(36, 22), ZIndex = 4 })
+	local _, setBattery = Cartoon.Bar(lamp, Color3.fromRGB(110, 240, 110), { Name = "Battery", AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -9), Size = UDim2.new(1, -18, 0, 13), ZIndex = 4 })
+	sack.SetBattery = setBattery
+	Cartoon.Bouncy(lamp)
+	lamp.Activated:Connect(function()
+		require(Controllers.RunHands).ToggleLight()
+	end)
+	sack.Key1 = Cartoon.Text(lamp, "Z", 14, { TextXAlignment = CENTER, AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(1, -18, 0, 26), Size = UDim2.fromOffset(20, 16), TextColor3 = GOLD, ZIndex = 4 })
+	-- what you carry
+	sack.Slots = Cartoon.Soft(f, GLASS, { Name = "Slots", LayoutOrder = 2, Size = UDim2.fromOffset(5 * (SLOT + 6) + 10, SLOT + 12), SliceScale = 0.4, ImageTransparency = 0.15 })
+	local grid = Instance.new("UIListLayout")
+	grid.FillDirection = Enum.FillDirection.Horizontal
+	grid.HorizontalAlignment = Enum.HorizontalAlignment.Center
+	grid.VerticalAlignment = Enum.VerticalAlignment.Center
+	grid.SortOrder = Enum.SortOrder.LayoutOrder
+	grid.Padding = UDim.new(0, 6)
+	grid.Parent = sack.Slots
+	-- DROP
+	local drop, dropText = Cartoon.GlossButton({ Parent = f, Name = "Drop", LayoutOrder = 3, Text = "DROP", Color = Color3.fromRGB(255, 120, 40), Size = UDim2.fromOffset(112, 58), TextSize = 23 })
+	drop.LayoutOrder = 3
+	sack.Drop, sack.DropText = drop, dropText
+	sack.Key2 = Cartoon.Text(drop, "X", 14, { TextXAlignment = CENTER, AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -5, 0, 2), Size = UDim2.fromOffset(20, 16), TextColor3 = GOLD, ZIndex = 6 })
+	drop.Activated:Connect(function()
+		dropKind(nil)
+	end)
+	local s = Instance.new("UIScale")
+	s.Parent = f
+	-- phones: what lies in front of you. TAKE it into the sack, or CARRY it in your hands
+	local act = holder(gui, { Name = "Act", AnchorPoint = Vector2.new(1, 1), Size = UDim2.fromOffset(330, 64), Visible = false })
+	sack.Act = act
+	local actRow = Instance.new("UIListLayout")
+	actRow.FillDirection = Enum.FillDirection.Horizontal
+	actRow.HorizontalAlignment = Enum.HorizontalAlignment.Right
+	actRow.SortOrder = Enum.SortOrder.LayoutOrder
+	actRow.Padding = UDim.new(0, 10)
+	actRow.Parent = act
+	local carry = Cartoon.GlossButton({ Parent = act, Name = "Carry", Text = "CARRY", Color = Color3.fromRGB(60, 140, 255), Size = UDim2.fromOffset(140, 62), TextSize = 25 })
+	carry.LayoutOrder = 1
+	local take = Cartoon.GlossButton({ Parent = act, Name = "Take", Text = "TAKE", Color = Cartoon.GREEN, Size = UDim2.fromOffset(140, 62), TextSize = 25 })
+	take.LayoutOrder = 2
+	sack.Carry = carry
+	carry.Activated:Connect(function()
+		require(Controllers.RunHands).Carry()
+	end)
+	take.Activated:Connect(function()
+		require(Controllers.RunHands).Take()
+	end)
+	local s2 = Instance.new("UIScale")
+	s2.Parent = act
+	local function place()
+		local vp = workspace.CurrentCamera.ViewportSize
+		if Device.IsMobile() then
+			s.Scale = math.clamp(vp.Y / 610, 0.54, 1) * 0.92
+		else
+			s.Scale = Device.HudScale()
+		end
+		-- right on top of the quick bar, wherever that is
+		local bar = player.PlayerGui:FindFirstChild("QuickBar", true) :: GuiObject?
+		local tile = bar and bar:FindFirstChild("Slot1", true) :: GuiObject?
+		if bar and tile and tile.AbsoluteSize.Y > 0 then
+			local y = tile.AbsolutePosition.Y + GuiService:GetGuiInset().Y
+			f.Position = UDim2.fromOffset(bar.AbsolutePosition.X + bar.AbsoluteSize.X / 2, math.min(y, vp.Y - 40) - 14 * s.Scale)
+		else
+			f.Position = UDim2.new(0.5, 0, 1, -132 * s.Scale)
+		end
+		if Device.IsMobile() then
+			-- the big round buttons are on the right: end just before them, DROP on the free side
+			local pads = player.PlayerGui:FindFirstChild("PH_MobileControls")
+			local sprint = pads and pads:FindFirstChild("Sprint") :: GuiObject?
+			if sprint and sprint.AbsoluteSize.X > 0 then
+				f.AnchorPoint = Vector2.new(1, 1)
+				row.HorizontalAlignment = Enum.HorizontalAlignment.Right
+				f.Position = UDim2.new(0, sprint.AbsolutePosition.X - 8, f.Position.Y.Scale, f.Position.Y.Offset)
+			end
+			drop.LayoutOrder = 0
+			s2.Scale = s.Scale
+			act.Position = UDim2.new(f.Position.X.Scale, f.Position.X.Offset, f.Position.Y.Scale, f.Position.Y.Offset - 72 * s.Scale)
+		end
+	end
+	sack.Place = place
+	place()
+end
+
+local function refreshSack()
+	local list = sackList()
+	local size = player:GetAttribute("Run_Bag") or 5
+	local each = if Device.IsMobile() then 5 else 10 -- (up to this size every thing has its own box)
+	local key = table.concat(list, ",") .. size
+	if key ~= sack.Key then
+		local more = #list > (sack.Count or 0)
+		sack.Key, sack.Count = key, #list
+		for _, t in sack.Tiles do
+			t:Destroy()
+		end
+		table.clear(sack.Tiles)
+		-- up to ten: one box per thing. A bigger sack: one box per kind, with a number
+		local boxes: { any } = {}
+		if size <= each then
+			for i = 1, size do
+				boxes[i] = { Kind = list[i], N = 1 }
+			end
+		else
+			local by = {}
+			for _, kind in list do
+				if by[kind] then
+					by[kind].N += 1
+				else
+					by[kind] = { Kind = kind, N = 1 }
+					table.insert(boxes, by[kind])
+				end
+			end
+		end
+		local small = if #boxes > 5 then 36 else SLOT
+		for i, b in boxes do
+			local t = Instance.new("TextButton")
+			t.Name = b.Kind or "Empty"
+			t.Text = ""
+			t.AutoButtonColor = false
+			t.LayoutOrder = i
+			t.BackgroundColor3 = if b.Kind then Color3.fromRGB(92, 106, 200) else Color3.fromRGB(38, 46, 110)
+			t.BackgroundTransparency = if b.Kind then 0.1 else 0.35
+			t.Size = UDim2.fromOffset(small, small)
+			t.ZIndex = 2
+			t.Parent = sack.Slots
+			local c = Instance.new("UICorner")
+			c.CornerRadius = UDim.new(0, 12)
+			c.Parent = t
+			local st = Instance.new("UIStroke")
+			st.Color, st.Thickness, st.ApplyStrokeMode = Color3.fromRGB(18, 16, 43), 2.5, Enum.ApplyStrokeMode.Border
+			st.Parent = t
+			if b.Kind then
+				RunItems.Picture(t, b.Kind, small, { ZIndex = 3 })
+				if b.N > 1 then
+					Cartoon.TitleText(t, tostring(b.N), 20, { TextXAlignment = Enum.TextXAlignment.Right, AnchorPoint = Vector2.new(1, 1), Position = UDim2.new(1, -3, 1, 0), Size = UDim2.fromOffset(40, 22), ZIndex = 5 })
+				end
+				t.Activated:Connect(function()
+					dropKind(b.Kind)
+				end)
+			end
+			table.insert(sack.Tiles, t)
+		end
+		local w = math.max(1, #boxes) * (small + 6) + 10
+		if size > each then
+			local n = Cartoon.TitleText(sack.Slots, `{#list}/{size}`, 20, { TextXAlignment = CENTER, LayoutOrder = 99, Size = UDim2.fromOffset(64, 40), ZIndex = 3 })
+			table.insert(sack.Tiles, n)
+			w += 70
+		end
+		sack.Slots.Size = UDim2.fromOffset(w, SLOT + 12)
+		if more and sack.Tiles[math.min(#list, #boxes)] then
+			pop(sack.Tiles[math.min(#list, #boxes)], 1.4)
+		end
+	end
+	-- DROP says what it will do
+	local hands = require(Controllers.RunHands)
+	local last = list[#list]
+	sack.DropText.Text = if hands.Holding then "LET GO" elseif last == "Seed" then "PLANT" else "DROP"
+	sack.Drop.Visible = hands.Holding ~= nil or #list > 0
+	local seen = if Device.IsMobile() then hands.Target() else nil
+	sack.Act.Visible = seen ~= nil
+	sack.Carry.Visible = seen ~= "Battery"
+	-- the flashlight
+	local tier = player:GetAttribute("Run_Light") or 1
+	if tier ~= sack.LampTier then
+		sack.LampTier = tier
+		sack.LampPicture:ClearAllChildren()
+		require(UI.HUD).ItemPicture(sack.LampPicture, Config.Lights[tier].Id)
+	end
+	local charge = (player:GetAttribute("Run_Battery") or 100) / 100
+	sack.SetBattery(charge)
+	local spare = player:GetAttribute("Run_Spare") or 0
+	sack.Spare.Text = if spare > 0 then "+" .. spare else ""
+	sack.Lamp.ImageColor3 = if player:GetAttribute("Run_LightOn") then Color3.fromRGB(255, 196, 50) elseif charge <= 0 and spare == 0 then Color3.fromRGB(150, 50, 60) else Color3.fromRGB(78, 88, 150)
+	local keys = not Device.IsMobile()
+	sack.Key1.Visible, sack.Key2.Visible = keys, keys
+	sack.Root.Visible = RS:GetAttribute("Run_State") == "Play" and not player:GetAttribute("Run_Dead") and not State.Downed and not State.DinoMode
+	sack.Place()
+end
+
 -- Hint chip ----------------------------------------------------------------------------------------------------
 
 local hint: any = {}
 local function buildHint()
-	local c = Cartoon.Soft(gui, GLASS, { Name = "Hint", AnchorPoint = Vector2.new(0.5, 0), Size = UDim2.fromOffset(330, 50), Visible = false, ImageTransparency = 0.12 })
+	local c = Cartoon.Soft(gui, GLASS, { Name = "Hint", AnchorPoint = Vector2.new(0.5, 0), Size = UDim2.fromOffset(410, 50), Visible = false, ImageTransparency = 0.12 })
 	hint.Root = c
 	hint.Icon = Cartoon.Icon(c, "Amber", 50, { AnchorPoint = MID, Position = UDim2.new(0, 22, 0.5, 0), ZIndex = 3 })
 	hint.Text = Cartoon.TitleText(c, "", 23, { TextXAlignment = CENTER, Position = UDim2.fromOffset(48, 0), Size = UDim2.new(1, -62, 1, 0), TextScaled = true })
@@ -250,12 +460,38 @@ local function showHint(icon: string?, text: string, color: Color3)
 	end
 end
 
+-- the first steps, until the light has been made bigger once
+local learned: { [string]: boolean } = {}
+local function firstSteps(): (string?, string, Color3)
+	local list = sackList()
+	local level = RS:GetAttribute("Run_Level") or 1
+	if level > 1 then
+		return nil, "", GOLD
+	end
+	local gears, cost = RS:GetAttribute("Run_Gears") or 0, Config.Generator[1].Cost
+	if #list > 0 or require(Controllers.RunHands).Holding then
+		learned.Got = true
+	end
+	if gears >= cost then
+		return "Crafting", "WORKBENCH: MORE LIGHT!", Color3.fromRGB(130, 255, 130)
+	elseif not learned.Got then
+		return "Pickaxe", "CHOP TREES! MINE AMBER!", GOLD
+	elseif #list > 0 and not learned.Fed then
+		return "Fire", "FEED THE BIG LAMP!", AMBER
+	elseif learned.Fed and #list > 0 and not learned.Ground then
+		return "Scrap", "GRIND WOOD AND SCRAP!", GOLD
+	elseif learned.Ground then
+		return "Scrap", `GEARS: {gears}/{cost}`, GOLD
+	end
+	return nil, "", GOLD
+end
+
 local function refreshHint()
 	local raid = RS:GetAttribute("Run_Raid")
 	local danger = player:GetAttribute("Run_Danger") or 0
-	local amber, scrap, bag = player:GetAttribute("Run_Amber") or 0, player:GetAttribute("Run_Scrap") or 0, player:GetAttribute("Run_Bag") or 10
+	local chewers = RS:GetAttribute("Run_Chewers") or 0
 	local fuel, max = RS:GetAttribute("Run_Fuel") or 0, RS:GetAttribute("Run_FuelMax") or 100
-	if RS:GetAttribute("Run_State") ~= "Play" or player:GetAttribute("Run_Dead") then
+	if RS:GetAttribute("Run_State") ~= "Play" or player:GetAttribute("Run_Dead") or gui:FindFirstChild("Prize") then
 		showHint(nil, "", GOLD)
 	elseif danger > 0.3 then
 		showHint("Moon", "RUN TO THE LIGHT!", RED)
@@ -265,16 +501,19 @@ local function refreshHint()
 		local def = Config.Raids[raid]
 		local left = RS:GetAttribute("Run_RaidLeft") or 0
 		showHint(def.Icon, if left > 0 then `{left} LEFT!` else "GET READY!", def.Color)
+	elseif chewers > 0 then
+		showHint("DinoHead", "DINOS EAT YOUR LIGHT!", RED)
 	elseif RS:GetAttribute("Run_Dark") then
-		showHint("Amber", "BRING AMBER!", RED)
+		showHint("Fire", "BRING WOOD OR AMBER!", RED)
 	elseif fuel / max < 0.25 then
-		showHint("Amber", "THE LIGHT NEEDS AMBER!", AMBER)
+		showHint("Fire", "THE LIGHT NEEDS WOOD!", AMBER)
 	elseif (player:GetAttribute("Food") or 100) <= Config.Hunger.Low then
 		showHint("MeatBait", "EAT SOMETHING!", Color3.fromRGB(255, 130, 90))
-	elseif amber + scrap >= bag then
-		showHint("Backpack", "BAG FULL! GO HOME!", GOLD)
+	elseif #sackList() >= (player:GetAttribute("Run_Bag") or 5) and learned.Fed then
+		showHint("Backpack", "SACK FULL! GO HOME!", GOLD)
 	else
-		showHint(nil, "", GOLD)
+		local icon, text, color = firstSteps()
+		showHint(icon, text, color)
 	end
 end
 
@@ -291,7 +530,12 @@ local function floatText(pos: Vector3, icon: string, text: string)
 	b.Adornee = at
 	b.Parent = gui
 	local f = holder(b, { Size = UDim2.fromScale(1, 1) })
-	Cartoon.Icon(f, icon, 42, { AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.fromScale(0.05, 0.5) })
+	local where = { AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.fromScale(0.05, 0.5) }
+	if Config.Items[icon] then
+		RunItems.Picture(f, icon, 42, where) -- (a thing you picked up: the thing itself)
+	else
+		Cartoon.Icon(f, icon, 42, where)
+	end
 	Cartoon.TitleText(f, text, 30, { Position = UDim2.fromOffset(52, 4), Size = UDim2.new(1, -52, 1, -8) })
 	pop(f, 0.4)
 	TweenService:Create(b, TweenInfo.new(0.9, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), { StudsOffsetWorldSpace = Vector3.new(0, 4, 0) }):Play()
@@ -301,6 +545,8 @@ local function floatText(pos: Vector3, icon: string, text: string)
 	end)
 end
 
+RunUI.Float = floatText
+
 -- Workbench ---------------------------------------------------------------------------------------------------------
 
 local bench: any = nil
@@ -308,11 +554,12 @@ local bench: any = nil
 local function benchCost(entry: any): number?
 	if entry.Id == "Light" then
 		return Config.Generator[RS:GetAttribute("Run_Level") or 1].Cost
-	elseif entry.Id == "Bag" then
-		return if (player:GetAttribute("Run_Bag") or 10) >= Config.Bag.Max then nil else entry.Cost
+	elseif entry.Costs then
+		local tier = if entry.Id == "Sack" then table.find(Config.Sacks, player:GetAttribute("Run_Bag") or 5) or 1 else player:GetAttribute("Run_" .. entry.Id) or 1
+		return entry.Costs[tier]
 	elseif entry.Id == "Gun" then
 		local slot = State.Hotbar[State.ActiveSlot]
-		local owned = slot and (ClientData.Get("Weapons") or {})[slot.Id]
+		local owned = slot and Weapons.List[slot.Id] and not Weapons.List[slot.Id].Tool and (ClientData.Get("Weapons") or {})[slot.Id]
 		local tier = owned and owned.Tier or 1
 		return if not owned or tier >= 5 then nil else entry.Cost * tier
 	end
@@ -331,7 +578,7 @@ local function refreshBench()
 	if not bench then
 		return
 	end
-	local have = RS:GetAttribute("Run_Scrap") or 0
+	local have = RS:GetAttribute("Run_Gears") or 0
 	bench.Have.Text = tostring(have)
 	for _, t in bench.Tiles do
 		local cost = benchCost(t.Entry)
@@ -343,7 +590,17 @@ local function refreshBench()
 		t.Cost.Size = UDim2.new(1, if cost then -66 else 0, 0, 28)
 		t.Cost.TextXAlignment = if cost then Enum.TextXAlignment.Left else CENTER
 		t.Cost.TextSize = if cost then 24 else 16
-		t.Picture.ImageTransparency = if cost then 0 else 0.4
+		-- (the axe and the pickaxe show the one you would get)
+		if t.Tool then
+			local id = Config.Tools[t.Entry.Id][math.min(3, (player:GetAttribute("Run_" .. t.Entry.Id) or 1) + 1)]
+			if t.Shown ~= id then
+				t.Shown = id
+				t.Tool:ClearAllChildren()
+				require(UI.HUD).ItemPicture(t.Tool, id)
+			end
+		else
+			t.Picture.ImageTransparency = if cost then 0 else 0.4
+		end
 	end
 end
 
@@ -366,7 +623,8 @@ local function openBench()
 	g.Parent = grid
 	for i, entry in Config.Bench do
 		local b = Cartoon.Card(grid, Cartoon.GREEN, { Name = entry.Id, LayoutOrder = i, SliceScale = 0.34, ZIndex = 3 }, true) :: any
-		local pic = Cartoon.Icon(b, entry.Icon or entry.Item, 82, { AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 6), ZIndex = 4 })
+		local tool = Config.Tools[entry.Id] and holder(b, { AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 4), Size = UDim2.fromOffset(112, 92), ZIndex = 4 })
+		local pic = tool or Cartoon.Icon(b, entry.Icon or entry.Item, 82, { AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 6), ZIndex = 4 })
 		local name = Cartoon.TitleText(b, entry.Name, 17, { TextXAlignment = CENTER, Position = UDim2.fromOffset(4, 90), Size = UDim2.new(1, -8, 0, 24), ZIndex = 4 })
 		name.TextScaled = true
 		local cap = Instance.new("UITextSizeConstraint")
@@ -380,13 +638,13 @@ local function openBench()
 		Cartoon.Bouncy(b)
 		b.Activated:Connect(function()
 			local price = benchCost(entry)
-			if price and (RS:GetAttribute("Run_Scrap") or 0) >= price then
+			if price and (RS:GetAttribute("Run_Gears") or 0) >= price then
 				Net.Get("Run"):FireServer("Craft", entry.Id)
 			else
 				SfxController.Fx("Warning", nil, 0.6)
 			end
 		end)
-		bench.Tiles[i] = { Entry = entry, Card = b, Cost = cost, CostIcon = costIcon, Picture = pic }
+		bench.Tiles[i] = { Entry = entry, Card = b, Cost = cost, CostIcon = costIcon, Picture = pic, Tool = tool }
 	end
 	refreshBench()
 	Cartoon.PopIn(w.Frame)
@@ -399,16 +657,19 @@ local function prize(data: any)
 	local h = holder(gui, { Name = "Prize", AnchorPoint = MID, Position = UDim2.fromScale(0.5, 0.36), Size = UDim2.fromOffset(460, 300) })
 	Cartoon.FitToScreen(h, 460, if Device.IsMobile() then 560 else 430, 20)
 	Cartoon.Burst(h, data.Color or GOLD, 460, { AnchorPoint = MID, Position = UDim2.fromScale(0.5, 0.45), ImageTransparency = 0.25 })
-	local id = data.Gun
-	local def = id and Weapons.List[id]
-	Cartoon.TitleText(h, if def then "NEW GUN!" else "YOU WIN!", 44, { TextXAlignment = CENTER, Size = UDim2.new(1, 0, 0, 50), TextColor3 = GOLD, ZIndex = 4 })
-	if def then
+	Cartoon.TitleText(h, data.Title or "YOU WIN!", 44, { TextXAlignment = CENTER, Size = UDim2.new(1, 0, 0, 50), TextColor3 = GOLD, ZIndex = 4 })
+	if data.Item then
 		local f = holder(h, { AnchorPoint = MID, Position = UDim2.fromScale(0.5, 0.46), Size = UDim2.fromOffset(230, 150), ZIndex = 3 })
-		require(UI.HUD).ItemPicture(f, id)
-		Cartoon.TitleText(h, string.upper(def.Name), 32, { TextXAlignment = CENTER, Position = UDim2.fromOffset(0, 212), Size = UDim2.new(1, 0, 0, 40), ZIndex = 4 })
+		local pic = require(UI.HUD).ItemPicture(f, data.Item)
+		if pic and pic:IsA("ImageLabel") then -- (the small round pictures: make them big here)
+			pic.Size = UDim2.fromOffset(140, 140)
+		end
+		Cartoon.TitleText(h, string.upper(data.Name or ""), 32, { TextXAlignment = CENTER, Position = UDim2.fromOffset(0, 212), Size = UDim2.new(1, 0, 0, 40), ZIndex = 4 })
 	end
-	Cartoon.Icon(h, "Coin", 40, { AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(0.5, -6, 0, 254), ZIndex = 4 })
-	Cartoon.TitleText(h, `+{data.Coins}`, 28, { Position = UDim2.new(0.5, 0, 0, 257), Size = UDim2.fromOffset(160, 34), ZIndex = 4 })
+	if data.Coins then
+		Cartoon.Icon(h, "Coin", 40, { AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(0.5, -6, 0, 254), ZIndex = 4 })
+		Cartoon.TitleText(h, `+{data.Coins}`, 28, { Position = UDim2.new(0.5, 0, 0, 257), Size = UDim2.fromOffset(160, 34), ZIndex = 4 })
+	end
 	Cartoon.PopIn(h, 0.3)
 	SfxController.Fx("RareDrop")
 	task.delay(4.2, function()
@@ -578,7 +839,7 @@ end
 
 -- Messages from the server --------------------------------------------------------------------------------------------------
 
-local ICON = { Amber = "Amber", Scrap = "Scrap", Meat = "MeatBait", Berries = "MeatBait", DNA = "DNA" }
+local ICON = { Amber = "Amber", Scrap = "Scrap", Meat = "MeatBait", Berries = "MeatBait", DNA = "DNA", Seed = "Seed", Battery = "Battery", Wood = "Wood" }
 local on: { [string]: (any) -> () } = {}
 
 function on.Got(d)
@@ -587,14 +848,38 @@ function on.Got(d)
 	SfxController.Fx(if d.Kind == "Amber" then "AmberTap" elseif d.Kind == "Scrap" then "MetalClang" else "Pickup", nil, 0.6)
 end
 function on.Loot(d)
-	local def = Consumables[d.Item]
-	floatText(d.Pos, d.Item, "+1")
-	NotifyUI.Toast(def and def.Name or d.Item, "Reward")
+	floatText(d.Pos, d.Item, `+{d.N or 1}`)
+	NotifyUI.Toast(d.Name or d.Item, "Reward")
 	SfxController.Fx("Reward", nil, 0.7)
 end
-function on.Full()
-	pop(card.BagIcon, 1.6)
+local function no(text: string)
+	NotifyUI.Toast(text, "Warning")
 	SfxController.Fx("Warning", nil, 0.5)
+end
+function on.Full()
+	pop(sack.Slots, 1.2)
+	no("Your sack is full!")
+end
+function on.FireFull()
+	no("The lamp is full!")
+end
+function on.WrongTool(d)
+	no(if d.Need == "Axe" then "Use your axe!" else "Use your pickaxe!")
+end
+function on.NoPlant()
+	no("You can't plant here!")
+end
+function on.NoBattery()
+	no("Battery empty! Find a new one!")
+end
+function on.NewBattery()
+	pop(sack.Lamp, 1.3)
+	SfxController.Fx("Equip")
+end
+function on.Toss(d) -- (Controllers/RunHands shows it flying)
+	if d.By == player.UserId then
+		learned[if d.Where == "Fire" then "Fed" else "Ground"] = true
+	end
 end
 function on.Bench()
 	openBench()
@@ -646,7 +931,7 @@ function on.Go(d)
 	if d.Endless then
 		RunUI.Title("KEEP GOING!", "How far can you get?")
 	elseif not State.Cinematic then
-		RunUI.Title(`SURVIVE {d.Of} NIGHTS!`, "Bring amber to the light!")
+		RunUI.Title(`SURVIVE {d.Of} NIGHTS!`, "Chop wood and keep the light on!")
 	end
 end
 function on.LevelUp(d)
@@ -656,22 +941,12 @@ end
 function on.LightsOut()
 	sound("PowerDown")
 	sound("GenDown", 0.8)
-	require(UI.PhaseUI).ShowBanner({ Icon = "Amber", Title = "LIGHTS OUT!", Subtitle = "Bring amber, quick!", Color = RED })
+	require(UI.PhaseUI).ShowBanner({ Icon = "Amber", Title = "LIGHTS OUT!", Subtitle = "Bring wood or amber, quick!", Color = RED })
 end
 function on.LightsOn()
 	sound("PowerUp")
 end
-function on.DropOff(d)
-	SfxController.Fx("Purchase", Vector3.new(-5, 26, 0), 0.8)
-	if d.Player == player then
-		if d.Amber > 0 then
-			floatText(Vector3.new(-5, 28, 0), "Amber", `+{d.Amber}`)
-		end
-		if d.Scrap > 0 then
-			floatText(Vector3.new(0, 31, 0), "Scrap", `+{d.Scrap}`)
-		end
-	end
-end
+
 function on.RaidStart(d)
 	sound("TrailerHit", 0.6)
 	require(UI.PhaseUI).ShowBanner({ Icon = d.Icon, Title = d.Name .. "!", Subtitle = "Beat them all!", Color = d.Color })
@@ -706,6 +981,7 @@ function RunUI.Init()
 	gui = screenGui("PH_Run", 9)
 	top = screenGui("PH_RunTop", 70)
 	buildCard()
+	buildSack()
 	buildHint()
 	Net.Get("Run").OnClientEvent:Connect(function(kind, data)
 		local fn = on[kind]
@@ -730,6 +1006,7 @@ function RunUI.Init()
 		end
 		acc = 0
 		refreshCard()
+		refreshSack()
 		checkBuilt()
 		refreshHint()
 		refreshBench()

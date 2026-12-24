@@ -1076,6 +1076,45 @@ DEFS.SapphirePick = crystalPick(Color3.fromRGB(104, 82, 64), Color3.fromRGB(58, 
 DEFS.AmethystPick = crystalPick(Color3.fromRGB(92, 66, 110), Color3.fromRGB(104, 58, 138), Color3.fromRGB(126, 100, 156), Color3.fromRGB(162, 132, 188), Color3.fromRGB(174, 84, 248), Color3.fromRGB(216, 148, 255), 3)
 DEFS.SunstonePick = crystalPick(Color3.fromRGB(206, 154, 66), Color3.fromRGB(120, 66, 34), Color3.fromRGB(216, 166, 66), Color3.fromRGB(244, 206, 110), Color3.fromRGB(255, 192, 44), Color3.fromRGB(255, 236, 142), 6)
 
+-- v174 survival: the axes. The head sits at the far end of the haft, its edge pointing down (-Y) like the pick's
+-- striking tip, so the same swing works for both.
+local function axeOf(haft: Color3, grip: Color3, head: Color3, edge: Color3, size: number, extra: ((Color3) -> ())?)
+	return {
+		Hold = "Melee",
+		Muzzle = Vector3.new(0, -1.1, PICK_Z),
+		Build = function()
+			pickHaft(haft, grip)
+			box(0.44, 0.56, 0.66 * size, at(0, 0.05, PICK_Z), head) -- the eye on the haft
+			box(0.4, 0.42, 0.4, at(0, 0.5, PICK_Z), BlockKit.Shade(head, 0.82)) -- the back of the head
+			for k = 0, 2 do -- the blade: wider with every step
+				box(0.34 - k * 0.07, 0.3 * size, (0.72 + k * 0.34) * size, at(0, -0.34 - k * 0.27 * size, PICK_Z), head)
+			end
+			box(0.09, 0.2 * size, 1.62 * size, at(0, -0.52 - 0.72 * size, PICK_Z), edge) -- bright edge
+			if extra then
+				extra(edge)
+			end
+		end,
+	}
+end
+DEFS.RunAxe1 = axeOf(Color3.fromRGB(150, 104, 62), Color3.fromRGB(176, 140, 92), Color3.fromRGB(134, 128, 124), Color3.fromRGB(196, 192, 186), 0.92, function()
+	for i = -1, 1 do
+		box(0.5, 0.12, 0.74, at(0, 0.06 + i * 0.2, PICK_Z) * rz(i * 14), Color3.fromRGB(214, 186, 128)) -- rope round the stone
+	end
+end)
+DEFS.RunAxe2 = axeOf(RED, INK, Color3.fromRGB(96, 116, 146), WHITE, 1.1, function()
+	box(0.3, 0.3, 0.14, at(0, 0.5, PICK_Z - 0.24), YELLOW)
+	rod(0.24, 0.36, at(0, 0, -2.0), YELLOW)
+end)
+DEFS.RunAxe3 = axeOf(Color3.fromRGB(92, 60, 44), Color3.fromRGB(120, 40, 40), BONE, Color3.fromRGB(255, 150, 40), 1.3, function(edge)
+	-- a dino jaw: teeth along the back and a glowing amber edge
+	for i = -1, 1 do
+		spike(at(0, 0.68, PICK_Z + i * 0.3), 0.24, 0.26, 0.42, WHITE)
+	end
+	glow(0.36, 0.26, 0.26, at(0, -0.2, PICK_Z), edge)
+	glow(0.11, 0.14, 1.9, at(0, -0.52 - 0.86 * 1.3, PICK_Z), edge)
+	rod(0.24, 0.38, at(0, 0, -2.0), GOLD)
+end)
+
 DEFS.VoidPick = {
 	Hold = "Gadget",
 	Muzzle = Vector3.new(0, -1.5, PICK_Z + 0.35), -- the striking tip
@@ -1185,6 +1224,29 @@ DEFS.FractureCannon = rebirthOf("AmberCannon")
 
 DEFS.RiftPick = crystalPick(Color3.fromRGB(40, 48, 100), Color3.fromRGB(66, 88, 170), Color3.fromRGB(190, 205, 235), Color3.fromRGB(150, 172, 214), TIME.Glow, Color3.fromRGB(170, 245, 255), 3)
 DEFS.EternityPick = crystalPick(Color3.fromRGB(230, 180, 70), Color3.fromRGB(34, 38, 78), Color3.fromRGB(255, 205, 80), Color3.fromRGB(255, 240, 190), TIME.Glow, Color3.fromRGB(170, 245, 255), 5)
+-- v174 survival pickaxes: the mine's picks, swung like a weapon; and the flashlights
+for id, from in { RunPick1 = "StonePick", RunPick2 = "IronPick", RunPick3 = "SunstonePick" } do
+	local def = table.clone(DEFS[from])
+	def.Hold = "Melee"
+	DEFS[id] = def
+end
+for i, look in { { Color3.fromRGB(250, 178, 40), 0.9 }, { Color3.fromRGB(60, 150, 240), 1.1 }, { Color3.fromRGB(240, 80, 200), 1.3 } } do
+	DEFS["RunLight" .. i] = {
+		Hold = "Gadget",
+		Muzzle = Vector3.new(0, 0, -1),
+		Build = function()
+			local s = look[2]
+			drum(1.2 * s, 0.4 * s, at(0, 0, 0.1), INK)
+			box(0.46 * s, 0.12 * s, 0.5 * s, at(0, 0.16 * s, 0.1), look[1])
+			drum(0.5 * s, 0.66 * s, at(0, 0, -0.7 * s), look[1])
+			drum(0.16 * s, 0.76 * s, at(0, 0, -0.96 * s), DARKG)
+			glow(0.44 * s, 0.44 * s, 0.08, at(0, 0, -1.06 * s), Color3.fromRGB(255, 246, 200))
+			for k = 2, i do
+				box(0.5 * s, 0.5 * s, 0.1, at(0, 0, 0.1 + k * 0.22), look[1])
+			end
+		end,
+	}
+end
 DEFS.RiftRod = fishingRod(Color3.fromRGB(66, 88, 170), Color3.fromRGB(34, 38, 78), Color3.fromRGB(196, 210, 238), TIME.Glow, NEON)
 DEFS.EternityRod = fishingRod(Color3.fromRGB(240, 190, 70), Color3.fromRGB(34, 38, 78), Color3.fromRGB(255, 236, 170), TIME.Glow, NEON)
 

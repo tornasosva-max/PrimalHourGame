@@ -37,6 +37,9 @@ local player = Players.LocalPlayer
 
 local CombatController = {}
 
+-- v174 survival: picking up a log with the mouse comes before swinging (Controllers/RunHands sets it)
+CombatController.BeforeFire = nil :: ((boolean) -> boolean)?
+
 local ammo: { [string]: { Ammo: number, Magazine: number?, ReloadUntil: number } } = {}
 local firing = false
 local lastFire: { [string]: number } = {}
@@ -901,6 +904,10 @@ function CombatController.Init()
 	end)
 
 	Actions.Bind("PH_Fire", function(_, inputState)
+		if CombatController.BeforeFire and CombatController.BeforeFire(inputState == Enum.UserInputState.Begin) then
+			firing = false
+			return Enum.ContextActionResult.Pass
+		end
 		if inputState == Enum.UserInputState.Begin then
 			firing = true
 			spinAt = os.clock()

@@ -162,12 +162,18 @@ end
 
 -- Chests ---------------------------------------------------------------------------------------------------
 
--- kind "Gold" (raid prize) or "Wood". The lid is its own model "Lid" that the client swings open.
+-- kind "Raid" (the big prize of a landmark), or by how deep in the map it stands: "Wood", "Iron", "Gold".
+-- The lid is its own model "Lid" that the client swings open.
+local CHESTS = {
+	Raid = { 1.45, C.Purple, C.Gold }, Wood = { 1, C.Wood, C.SteelDark },
+	Iron = { 1.12, C.Blue, RGB(196, 206, 222) }, Gold = { 1.26, C.Red, C.Gold },
+}
 function RunProps.Chest(parent: Instance, cf: CFrame, kind: string): Model
-	local gold = kind == "Gold"
-	local s = if gold then 1.45 else 1
-	local p = pen(parent, if gold then "GoldChest" else "Chest", cf)
-	local body, trim = if gold then C.Purple else C.Wood, if gold then C.Gold else C.SteelDark
+	local look = CHESTS[kind]
+	local gold = kind == "Raid" or kind == "Gold"
+	local s = look[1]
+	local p = pen(parent, kind .. "Chest", cf)
+	local body, trim = look[2], look[3]
 	local base = p:Box(-1.7 * s, 0, -1.1 * s, 1.7 * s, 1.5 * s, 1.1 * s, body, { studs = false })
 	for _, x in { -1.45, 1.45 } do
 		p:Trim(V(0.5 * s, 1.56 * s, 2.36 * s), CF(x * s, 0.78 * s, 0), trim)
@@ -192,6 +198,70 @@ function RunProps.Chest(parent: Instance, cf: CFrame, kind: string): Model
 	if gold then
 		p:Light(inside, C.Gold, 14, 1.2)
 	end
+	BlockKit.Ink(p.Model)
+	return p.Model
+end
+
+-- the big red button that starts a raid (v174)
+function RunProps.RaidButton(parent: Instance, cf: CFrame): Model
+	local p = pen(parent, "RaidButton", cf)
+	p:Drum(0, 0, 0, 4.4, 0.6, C.StoneDark)
+	local base = p:Drum(0, 0.6, 0, 2.6, 2, C.SteelDark)
+	for k = 0, 3 do -- yellow and black warning stripes
+		p:Trim(V(2.12, 0.42, 2.12), CF(0, 0.95 + k * 0.42, 0), if k % 2 == 0 then C.Yellow else C.Ink)
+	end
+	p:Drum(0, 2.6, 0, 3.2, 0.5, C.Steel)
+	local cap = p:At(V(2, 1, 2), CF(0, 3.5, 0), RGB(255, 50, 50), { studs = false, mat = NEON, deco = true, name = "Cap" })
+	p:Light(cap, C.Red, 16, 1.6)
+	p.Model.PrimaryPart = base
+	BlockKit.Ink(p.Model)
+	return p.Model
+end
+
+-- the grinder (v174): wood and scrap go in at the top, gears come out at the front
+function RunProps.Grinder(parent: Instance, cf: CFrame): Model
+	local p = pen(parent, "Grinder", cf)
+	local base = p:Box(-3.4, 0, -2.6, 3.4, 0.8, 2.6, C.StoneDark)
+	p:Box(-2.8, 0.8, -2, 2.8, 4, 2, C.Blue)
+	p:Box(-3, 1.2, -2.2, 3, 1.8, 2.2, C.SteelDark, { studs = false })
+	for _, x in { -2.9, 2.9 } do
+		p:Box(x - 0.4, 0.8, -2.3, x + 0.4, 5.2, 2.3, C.Yellow)
+	end
+	-- the funnel: four walls that lean out
+	for _, k in { { 0, -2.5, 0.45, 0 }, { 0, 2.5, -0.45, 0 }, { -3.1, 0, 0, 0.45 }, { 3.1, 0, 0, -0.45 } } do
+		local wide = k[1] == 0
+		p:At(if wide then V(7.4, 2.4, 0.5) else V(0.5, 2.4, 5.6), CF(k[1], 5.9, k[2]) * ANG(-k[3], 0, k[4]), if wide then C.Orange else Shade(C.Orange, 0.88), { studs = false })
+	end
+	-- two toothed rollers down in the funnel (the client spins them)
+	for i, z in { -0.9, 0.9 } do
+		local roller = Instance.new("Model")
+		roller.Name = "Roller"
+		roller.Parent = p.Model
+		local axle = p:At(V(5, 0.9, 0.9), CF(0, 5, z), C.Steel, { studs = false, deco = true, parent = roller, name = "Axle" })
+		for k = 0, 4 do
+			p:At(V(0.4, 1.7, 0.4), CF(-2 + k, 5, z) * ANG(k * 0.7 + i, 0, 0), C.SteelDark, { studs = false, deco = true, parent = roller })
+			p:At(V(0.4, 0.4, 1.7), CF(-2 + k, 5, z) * ANG(k * 0.7 + i, 0, 0), C.SteelDark, { studs = false, deco = true, parent = roller })
+		end
+		roller.PrimaryPart = axle
+	end
+	-- the chute and a tray of gears
+	p:At(V(2.6, 0.4, 2), CF(0, 2.3, -2.9) * ANG(-0.5, 0, 0), C.Steel, { studs = false })
+	p:Box(-1.9, 0.8, -4.6, 1.9, 1.1, -2.6, C.WoodDark, { studs = false })
+	for _, g in { { -0.8, 1.4, -3.7, 0.2 }, { 0.6, 1.4, -3.4, 0.9 }, { 0, 1.7, -4, 0.5 } } do
+		local w = CF(g[1], g[2], g[3]) * ANG(0.2, g[4], 0)
+		for k = 0, 2 do
+			p:Trim(V(1.5, 0.34, 0.4 + k * 0.01), w * ANG(0, k * math.pi / 3, 0), C.Gold)
+		end
+		p:Trim(V(0.5, 0.5, 0.5), w, C.GoldDark)
+	end
+	-- the sign: what goes in
+	for _, x in { -2.6, 2.6 } do
+		p:Box(x - 0.25, 5.2, 2.3, x + 0.25, 10.2, 2.8, C.SteelDark, { studs = false })
+	end
+	local board = p:Box(-3.8, 8, 2.2, 3.8, 10.6, 2.9, C.Navy, { studs = false, name = "Board" })
+	p:Sign(board, Enum.NormalId.Front, "GRINDER", C.Yellow, 26)
+	p:Sign(board, Enum.NormalId.Back, "GRINDER", C.Yellow, 26)
+	p.Model.PrimaryPart = base
 	BlockKit.Ink(p.Model)
 	return p.Model
 end

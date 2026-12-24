@@ -1,6 +1,6 @@
--- Survival/Raids (v171): the raid landmarks. Every landmark has a locked gold chest. Open it and its guards
--- come in waves; beat them all and the chest springs open: a new gun for everybody who is there, scrap, amber,
--- coins, and at the Dino Lab a DNA drop that turns you into a dino. Leave or fall, and the raid starts over.
+-- Survival/Raids (v171): the raid landmarks. Every landmark has a locked gold chest and (v174) a big red button.
+-- Nothing at all happens until somebody presses it: then its guards come in waves; beat them all and the chest
+-- springs open: a gun or better gear for everybody who is there, scrap, amber, coins, and at the Dino Lab a DNA drop that turns you into a dino. Leave or fall, and the raid starts over.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local ServerScriptService = game:GetService("ServerScriptService")
@@ -8,6 +8,7 @@ local ServerScriptService = game:GetService("ServerScriptService")
 local Shared = ReplicatedStorage.Shared
 local Config = require(Shared.Config.Survival)
 local Net = require(Shared.Modules.Net)
+local Weapons = require(Shared.Config.Weapons)
 local Services = ServerScriptService.Server.Services
 local DinoService = require(Services.DinoService)
 local MapPinService = require(Services.MapPinService)
@@ -81,7 +82,7 @@ local function spawnWave(r: Raid)
 			local m = Run.SpawnDino(species, pos, {
 				Group = group, Index = i,
 				Health = Config.RaidHealth[r.Info.Ring] * (1 + 0.3 * math.max(0, #players - 1)),
-				Bite = 0.65 + r.Info.Ring * 0.1,
+				Bite = 0.3 + r.Info.Ring * 0.15, -- (v174: you come with an axe, not a gun)
 			})
 			if m then
 				m:SetAttribute("Raid", r.Info.Index)
@@ -98,10 +99,22 @@ local function spawnWave(r: Raid)
 	tell("RaidWave", r, { Wave = r.Wave, Waves = waves(r) })
 end
 
+-- the red button goes down and turns green
+local function press(r: Raid, down: boolean)
+	local cap = (r.Prompt.Parent :: any).Parent:FindFirstChild("Cap") :: BasePart?
+	if cap then
+		local up = cap:GetAttribute("Up") or cap.Position.Y
+		cap:SetAttribute("Up", up)
+		cap.Position = Vector3.new(cap.Position.X, up - (if down then 0.45 else 0), cap.Position.Z)
+		cap.Color = if down then Color3.fromRGB(80, 220, 90) else Color3.fromRGB(255, 50, 50)
+	end
+end
+
 local function reset(r: Raid, lost: boolean)
 	clearMobs(r)
 	r.State, r.Wave, r.EmptySince = "Ready", 0, nil
 	r.Prompt.Enabled = true
+	press(r, false)
 	publish(r)
 	if lost then
 		tell("RaidLost", r)
@@ -118,10 +131,17 @@ local function win(r: Raid)
 	end
 	Run.Stats.Raids += 1
 	local pos = r.Info.Chest.Position
+	local Gather = require(Services.Survival.Gather)
 	for _, p in near(r, 130) do
-		local gun = Run.GiveGun(p, Config.Guns[r.Info.Ring])
-		Run.Bank(p, Config.Pay.Raid * r.Info.Ring)
-		Net.Get("Run"):FireClient(p, "Prize", { Gun = gun, Raid = r.Def.Name, Coins = Config.Pay.Raid * r.Info.Ring, Color = r.Def.Color })
+		local card = nil
+		if math.random() < Config.RaidGun[r.Info.Ring] then
+			local gun = Run.GiveGun(p, Config.Guns[r.Info.Ring])
+			card = if gun then { Item = gun, Name = Weapons.List[gun].Name, Title = "NEW GUN!" } else nil
+		end
+		card = card or Gather.Prize(p, r.Info.Ring) or { Title = "YOU WIN!" }
+		card.Coins, card.Color = Config.Pay.Raid * r.Info.Ring, r.Def.Color
+		Run.Bank(p, card.Coins)
+		Net.Get("Run"):FireClient(p, "Prize", card)
 	end
 	Run.Drop("Scrap", pos, 6 + r.Info.Ring * 3)
 	Run.Drop("Amber", pos, 4 + r.Info.Ring * 2)
@@ -143,6 +163,7 @@ local function start(r: Raid, player: Player)
 	end
 	r.State, r.Wave, r.EmptySince = "Fight", 1, nil
 	r.Prompt.Enabled = false
+	press(r, true)
 	r.Busy = true
 	tell("RaidStart", r, { By = player.DisplayName, Waves = waves(r) })
 	publish(r)
@@ -200,23 +221,24 @@ function Raids.Step()
 	end
 end
 
-function Raids.Setup(run: any, landmarks: { any }, makeChest: (Instance, CFrame, string) -> Model)
+function Raids.Setup(run: any, landmarks: { any }, makeChest: (Instance, CFrame, string) -> Model, makeButton: (Instance, CFrame) -> Model)
 	Run = run
 	Raids.Clear()
 	for i, info in landmarks do
 		local def = Config.Raids[info.Id]
 		info.Model:SetAttribute("Index", i)
 		info.Model:AddTag("RunLandmark")
-		local chest = makeChest(info.Model, info.Chest, "Gold")
+		local chest = makeChest(info.Model, info.Chest, "Raid")
 		chest:AddTag("RunChest")
+		local button = makeButton(info.Model, info.Chest * CFrame.new(0, 0, -6.5))
 		local prompt = Instance.new("ProximityPrompt")
 		prompt.Name = "Raid"
-		prompt.ActionText = "OPEN!"
+		prompt.ActionText = "START RAID!"
 		prompt.ObjectText = def.Name
-		prompt.HoldDuration = 0.8
-		prompt.MaxActivationDistance = 11
+		prompt.HoldDuration = 1
+		prompt.MaxActivationDistance = 10
 		prompt.RequiresLineOfSight = false
-		prompt.Parent = chest.PrimaryPart
+		prompt.Parent = button.PrimaryPart
 		local r: Raid = { Info = info, Def = def, State = "Ready", Wave = 0, Mobs = {}, Chest = chest, Prompt = prompt, Pin = nil, Busy = false, EmptySince = nil }
 		prompt.Triggered:Connect(function(player)
 			start(r, player)

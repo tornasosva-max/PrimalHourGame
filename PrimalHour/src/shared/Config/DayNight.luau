@@ -194,7 +194,7 @@ if require(script.Parent.Parent.Modules.Place).IsSurvival then
 	DayNight.StartProgress = 0
 	DayNight.BloodMoon.Chance = 0
 	DayNight.Banners.Dawn = { Icon = "Sun", Title = "YOU MADE IT!", Subtitle = "A new day!" }
-	DayNight.Banners.Day = { Icon = "Sun", Title = "GO EXPLORE!", Subtitle = "Find amber and scrap!" }
+	DayNight.Banners.Day = { Icon = "Sun", Title = "GO EXPLORE!", Subtitle = "Chop wood, mine amber, find chests!" }
 	DayNight.Banners.Dusk = { Icon = "Dusk", Title = "GO HOME!", Subtitle = "It gets dark soon!" }
 	DayNight.Banners.Night = { Icon = "Moon", Title = "THEY ARE COMING!", Subtitle = "Stay in the light!" }
 	DayNight.Banners.BloodMoon = { Icon = "BloodMoon", Title = "BLOOD MOON!", Subtitle = "So many dinos!" }

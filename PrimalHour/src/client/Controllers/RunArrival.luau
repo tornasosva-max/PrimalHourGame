@@ -360,7 +360,7 @@ function RunArrival.Play()
 	-- (the run may be on already: a friend was faster)
 	if ReplicatedStorage:GetAttribute("Run_State") == "Play" then
 		task.wait(0.9)
-		require(Controllers.Parent.UI.RunUI).Title(`SURVIVE {Config.Nights} NIGHTS!`, "Bring amber to the light!")
+		require(Controllers.Parent.UI.RunUI).Title(`SURVIVE {Config.Nights} NIGHTS!`, "Chop wood and keep the light on!")
 	end
 end
 

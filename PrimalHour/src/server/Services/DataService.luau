@@ -63,6 +63,10 @@ local function freshRun(save)
 	data.IntroSeen = true
 	data.DinoFreeUsed = true
 	data.DinoTried = true
+	-- v174: no guns at the start of a run, only an old axe and an old pickaxe
+	data.Weapons = { RunAxe1 = { Tier = 1 }, RunPick1 = { Tier = 1 } }
+	data.Hotbar = { "RunAxe1", "RunPick1", "", "", "" }
+	data.ToolsOnBar = { Pickaxe = true, FishingRod = true }
 	return data
 end
 

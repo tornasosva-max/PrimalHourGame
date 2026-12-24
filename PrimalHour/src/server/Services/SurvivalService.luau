@@ -1,11 +1,12 @@
 -- SurvivalService (v171): one co-op survival run. A new random map, a camp with an amber generator, and
 -- thirty nights. Rules in short:
---   * by day find amber (fuel), scrap (to build), berries and chests; walk up to the generator and your bag
---     empties itself. Raid landmarks (Survival/Raids) hold the good guns.
+--   * v174: you start with an axe, a pickaxe, a flashlight and a sack for five things, and no gun. Trees, amber
+--     rocks and scrap piles break into real pieces (Survival/Gather, Survival/Loose): carry or drag them to
+--     the machine (fuel) or the grinder (gears, the money of the workbench). Chests hold better gear.
 --   * the generator makes a circle of light and holds the dark fog back. Level it up at the workbench: more
---     light, and the fog lets go of more land.
---   * at night dinos storm the camp (some only want to chew on the generator). Fuel gone = lights out, and
---     then the Stalker (Survival/Stalker) comes.
+--     light, and the fog lets go of more land. Raid landmarks (Survival/Raids) hold the good guns.
+--   * no wild dinos at all before the first level up, only a few after it. At night dinos storm the camp and
+--     most of them chew on the generator. Fuel gone = lights out, and then the Stalker (Survival/Stalker) comes.
 --   * down: a friend can pick you up. Dead: you're back at sunrise, or at once while the team has hearts
 --     left. Everybody down = the run is over.
 --   * every sunrise pays coins into the real save (DataService.GetSave); everything else is only for the run.
@@ -39,6 +40,8 @@ local HuntService = require(Services.HuntService)
 local ItemService = require(Services.ItemService)
 local MapPinService = require(Services.MapPinService)
 local RewardService = require(Services.RewardService)
+local Gather = require(Services.Survival.Gather)
+local Loose = require(Services.Survival.Loose)
 local Raids = require(Services.Survival.Raids)
 local Stalker = require(Services.Survival.Stalker)
 
@@ -56,14 +59,14 @@ local Run: any = {
 	Night = 1, -- the night that comes next / is on now
 	IsNight = false,
 	Dark = false, -- the generator is out
-	Level = 1, Fuel = 0, Amber = 0, Scrap = 0, Lives = 0,
+	Level = 1, Fuel = 0, Gears = 0, Lives = 0,
 	Stats = { Kills = 0, Raids = 0 },
 }
 SurvivalService.Run = Run
 
 local map: any = nil -- RunBuilder's result
 local ring: Model? = nil
-local pouch: { [number]: any } = {} -- [UserId] = { Amber, Scrap, Bag, Food, Coins, Dead, DeadAt }
+local pouch: { [number]: any } = {} -- [UserId] = { Sack, gear tiers, Battery, Food, Coins, Dead }
 local runMobs: { [Model]: string } = {} -- "Wild" | "Attack" | "Boss"
 local drops: { [Model]: any } = {}
 local nodes: { any } = {}
@@ -87,11 +90,16 @@ end
 local function P(player: Player): any
 	local p = pouch[player.UserId]
 	if not p then
-		p = { Amber = 0, Scrap = 0, Bag = Config.Bag.Size, Food = Config.Hunger.Max, Coins = 0, Dead = false }
+		p = {
+			Sack = {}, SackTier = 1, Axe = 1, Pick = 1, Armor = 0,
+			Light = 1, Battery = 100, Spare = 0, On = false,
+			Food = Config.Hunger.Max, Coins = 0, Dead = false,
+		}
 		pouch[player.UserId] = p
 	end
 	return p
 end
+Run.P = P
 
 function Run.Alive(): { Player }
 	local out = {}
@@ -139,20 +147,28 @@ local function publish()
 	RS:SetAttribute("Run_Level", Run.Level)
 	RS:SetAttribute("Run_Light", Run.LightRadius())
 	RS:SetAttribute("Run_Open", Run.Open())
-	RS:SetAttribute("Run_Amber", Run.Amber)
-	RS:SetAttribute("Run_Scrap", Run.Scrap)
+	RS:SetAttribute("Run_Gears", Run.Gears)
 	RS:SetAttribute("Run_Lives", Run.Lives)
 	RS:SetAttribute("Run_Dark", Run.Dark)
 end
 
 local function publishPlayer(player: Player)
 	local p = P(player)
-	player:SetAttribute("Run_Amber", p.Amber)
-	player:SetAttribute("Run_Scrap", p.Scrap)
-	player:SetAttribute("Run_Bag", p.Bag)
+	player:SetAttribute("Run_Sack", table.concat(p.Sack, ","))
+	player:SetAttribute("Run_Bag", Config.Sacks[p.SackTier])
+	player:SetAttribute("Run_Axe", p.Axe)
+	player:SetAttribute("Run_Pick", p.Pick)
+	player:SetAttribute("Run_Light", p.Light)
+	player:SetAttribute("Run_LightOn", p.On)
+	player:SetAttribute("Run_Battery", math.ceil(p.Battery))
+	player:SetAttribute("Run_Spare", p.Spare)
 	player:SetAttribute("Food", math.round(p.Food))
 	player:SetAttribute("Run_Dead", p.Dead or nil)
 end
+Run.PublishPlayer = publishPlayer
+Run.Plant = Gather.Plant
+Run.AddBattery = Gather.AddBattery
+Run.Shines = Gather.Shines
 
 -- Generator ------------------------------------------------------------------------------------------------
 
@@ -221,16 +237,22 @@ local function setDark(on: boolean)
 	fire(if on then "LightsOut" else "LightsOn")
 end
 
--- amber from the pile goes into the tank whenever there is room for a whole lump
-local function feed()
-	local max = gen().Fuel
-	while Run.Amber > 0 and Run.Fuel <= max - Config.AmberFuel do
-		Run.Amber -= 1
-		Run.Fuel += Config.AmberFuel
-	end
+function Run.FuelMax(): number
+	return gen().Fuel
+end
+
+function Run.AddFuel(n: number)
+	Run.Fuel = math.min(gen().Fuel, Run.Fuel + n)
 	if Run.Fuel > 0 and Run.Dark then
 		setDark(false)
 	end
+	showFuel()
+	publish()
+end
+
+function Run.AddGears(n: number)
+	Run.Gears += n
+	publish()
 end
 
 local function burn(dt: number)
@@ -238,7 +260,6 @@ local function burn(dt: number)
 	local rate = (if Run.IsNight then Config.Burn.Night else Config.Burn.Day)
 	rate *= (1 + Config.Burn.PerPlayer * (n - 1)) * (1 + Config.Burn.PerNight * (Run.Night - 1))
 	Run.Fuel = math.max(0, Run.Fuel - rate * dt)
-	feed()
 	if Run.Fuel <= 0 then
 		setDark(true)
 	end
@@ -246,22 +267,6 @@ local function burn(dt: number)
 	publish()
 end
 
--- walk up to the generator and your bag empties itself
-local function dropOff(player: Player)
-	local p = P(player)
-	if p.Amber + p.Scrap <= 0 then
-		return
-	end
-	local amber, scrap = p.Amber, p.Scrap
-	Run.Amber += amber
-	Run.Scrap += scrap
-	p.Amber, p.Scrap = 0, 0
-	feed()
-	showFuel()
-	publish()
-	publishPlayer(player)
-	fire("DropOff", { Player = player, Amber = amber, Scrap = scrap })
-end
 
 -- Prizes -----------------------------------------------------------------------------------------------------
 
@@ -288,7 +293,7 @@ function Run.GiveGun(player: Player, pool: { string }): string?
 	if #free == 0 then
 		-- has them all: the gun in hand gets a level instead
 		for id, w in data.Weapons do
-			if (w.Tier or 1) < 5 then
+			if (w.Tier or 1) < 5 and not Weapons.List[id].Tool then
 				w.Tier = (w.Tier or 1) + 1
 				DataService.Replicate(player, "Weapons")
 				return id
@@ -302,17 +307,19 @@ function Run.GiveGun(player: Player, pool: { string }): string?
 	return id
 end
 
--- Things on the ground: walk over them ------------------------------------------------------------------------
+-- Meat and DNA: walk over them (everything else is a real thing, Survival/Loose) -----------------------------------
 
 local LOOK = {
-	Amber = { Color3.fromRGB(240, 128, 24), Enum.Material.Neon, V3(1.1, 1.5, 1.1) },
-	Scrap = { Color3.fromRGB(140, 150, 168), Enum.Material.Metal, V3(1.4, 0.6, 1.4) },
 	Meat = { Color3.fromRGB(198, 66, 52), Enum.Material.SmoothPlastic, V3(1.9, 1.1, 1.3) },
 	DNA = { Color3.fromRGB(214, 96, 255), Enum.Material.Neon, V3(1.3, 2.6, 1.3) },
 }
 local dropFolder: Folder
 
 function Run.Drop(kind: string, pos: Vector3, amount: number, extra: any?)
+	if Config.Items[kind] then
+		Loose.Burst(kind, amount, pos)
+		return
+	end
 	local look = LOOK[kind]
 	for i = 1, amount do
 		local count = 0
@@ -352,9 +359,6 @@ function Run.Drop(kind: string, pos: Vector3, amount: number, extra: any?)
 	end
 end
 
-local function room(p: any): number
-	return p.Bag - p.Amber - p.Scrap
-end
 
 local function eat(player: Player, amount: number)
 	local p = P(player)
@@ -379,15 +383,7 @@ local function pickUps()
 				if root and (root.Position - d.Pos).Magnitude < 7.5 then
 					local p = P(player)
 					local took = false
-					if d.Kind == "Amber" or d.Kind == "Scrap" then
-						if room(p) > 0 then
-							p[d.Kind] += 1
-							took = true
-						elseif t - (p.FullAt or 0) > 5 then
-							p.FullAt = t
-							Net.Get("Run"):FireClient(player, "Full")
-						end
-					elseif d.Kind == "Meat" then
+					if d.Kind == "Meat" then
 						if p.Food < Config.Hunger.Max - 8 then
 							eat(player, Config.Hunger.Meat)
 							took = true
@@ -411,7 +407,7 @@ local function pickUps()
 	end
 end
 
--- Amber, scrap, berries, chests on the map -----------------------------------------------------------------------
+-- Berries (the rest of what lies on the map: Survival/Gather) -------------------------------------------------------
 
 local function setNode(node: any, full: boolean)
 	node.Full = full
@@ -429,37 +425,13 @@ local function grab(node: any, player: Player)
 	end
 	local p = P(player)
 	local pos = node.Model:GetPivot().Position + V3(0, 2, 0)
-	if node.Kind == "Berries" then
-		if p.Food > Config.Hunger.Max - 5 then
-			toast(player, "You are full!")
-			return
-		end
-		eat(player, Config.Hunger.Berry)
-		setNode(node, false)
-		Net.Get("Run"):FireClient(player, "Got", { Kind = "Berries", Pos = pos, N = 1 })
-		return
-	elseif node.Kind == "Chests" then
-		setNode(node, false)
-		node.Model:SetAttribute("Open", true)
-		local id = Config.SmallLoot[rng:NextInteger(1, #Config.SmallLoot)]
-		if not ItemService.GiveConsumable(player, id, 1) then
-			id = "Bandage"
-			ItemService.GiveConsumable(player, id, 1)
-		end
-		Net.Get("Run"):FireClient(player, "Loot", { Item = id, Pos = pos })
-		Run.Drop("Scrap", pos, rng:NextInteger(2, 4))
-		Run.Drop("Amber", pos, rng:NextInteger(1, 3))
+	if p.Food > Config.Hunger.Max - 5 then
+		toast(player, "You are full!")
 		return
 	end
-	local n = math.min(room(p), if node.Kind == "Amber" then Config.Nodes.AmberEach else Config.Nodes.ScrapEach)
-	if n <= 0 then
-		Net.Get("Run"):FireClient(player, "Full")
-		return
-	end
-	p[node.Kind] += n
+	eat(player, Config.Hunger.Berry)
 	setNode(node, false)
-	publishPlayer(player)
-	Net.Get("Run"):FireClient(player, "Got", { Kind = node.Kind, Pos = pos, N = n })
+	Net.Get("Run"):FireClient(player, "Got", { Kind = "Berries", Pos = pos, N = 1 })
 end
 
 local function placeNodes()
@@ -467,11 +439,10 @@ local function placeNodes()
 	local folder = Instance.new("Folder")
 	folder.Name = "RunNodes"
 	folder.Parent = workspace
-	local WORDS = { Amber = { "GRAB", "Amber" }, Scrap = { "GRAB", "Scrap" }, Berries = { "EAT", "Berries" }, Chests = { "OPEN", "Chest" } }
 	local function add(kind: string, model: Model)
 		local prompt = Instance.new("ProximityPrompt")
-		prompt.ActionText, prompt.ObjectText = WORDS[kind][1], WORDS[kind][2]
-		prompt.HoldDuration = if kind == "Chests" then 0.6 else 0.35
+		prompt.ActionText, prompt.ObjectText = "EAT", "Berries"
+		prompt.HoldDuration = 0.35
 		prompt.MaxActivationDistance = 10
 		prompt.RequiresLineOfSight = false
 		prompt.Parent = model.PrimaryPart
@@ -481,35 +452,19 @@ local function placeNodes()
 		end)
 		table.insert(nodes, node)
 	end
-	for _, p in map.Spots.Amber do
-		add("Amber", RunProps.AmberNode(folder, p, rng))
-	end
-	for _, p in map.Spots.Scrap do
-		add("Scrap", RunProps.ScrapPile(folder, p, rng))
-	end
 	for _, p in map.Spots.Berries do
 		add("Berries", RunProps.BerryBush(folder, p, rng))
 	end
-	for _, p in map.Spots.Chests do
-		local m = RunProps.Chest(folder, CFrame.new(p) * CFrame.Angles(0, rng:NextInteger(0, 3) * math.pi / 2, 0), "Wood")
-		CollectionService:AddTag(m, "RunChest")
-		add("Chests", m)
-	end
-	for _, l in map.Landmarks do
-		if l.Small then
-			local m = RunProps.Chest(folder, l.Small, "Wood")
-			CollectionService:AddTag(m, "RunChest")
-			add("Chests", m)
-		end
-	end
+	Gather.Setup(map, folder)
 end
 
 local function regrow()
 	for _, node in nodes do
-		if not node.Full and node.Kind ~= "Chests" and rng:NextNumber() < Config.Nodes.Refill then
+		if not node.Full and rng:NextNumber() < Config.Nodes.Refill then
 			setNode(node, true)
 		end
 	end
+	Gather.Regrow()
 end
 
 -- Dinos --------------------------------------------------------------------------------------------------------
@@ -552,18 +507,24 @@ local function randomPoint(r0: number, r1: number, around: Vector3?): Vector3?
 	return nil
 end
 
--- a few wild ones by day, out of sight of everybody
+-- a few wild ones by day, out of sight of everybody. None before the light has been made bigger once (v174)
 local function wild()
 	if Run.IsNight then
 		return
 	end
 	local W = Config.Wild
-	if countMobs("Wild") >= W.Base + W.PerPlayer * (#Players:GetPlayers() - 1) then
+	local most = W.Count[Run.Level]
+	if most == 0 or countMobs("Wild") >= math.floor(most + W.PerPlayer * (#Players:GetPlayers() - 1)) then
 		return
 	end
-	local p = randomPoint(85, Run.Open() - 8)
+	local p = randomPoint(95, Run.Open() - 8)
 	if not p then
 		return
+	end
+	for _, l in map.Landmarks do -- (never at a raid place: nothing happens there until you press the button)
+		if ((l.CFrame.Position - p) * FLAT).Magnitude < 70 then
+			return
+		end
 	end
 	for _, player in Run.Alive() do
 		local root = Run.Root(player)
@@ -595,6 +556,8 @@ local function chewer(m: Model, bored: boolean?)
 		return
 	end
 	local lastBite = 0
+	local drain = Config.DinoDrain * 1.4 * (if m:GetAttribute("Species") == "Compsognathus" then 0.5 else 1)
+	d.Chewer = true
 	d.Brain = function(dd): boolean
 		-- nothing left to chew on (or it only came here because nobody was standing): back to the hunt
 		if (Run.Dark or bored) and #standing() > 0 then
@@ -621,7 +584,7 @@ local function chewer(m: Model, bored: boolean?)
 				m:SetAttribute("AttackStyle", "Bite")
 				m:SetAttribute("AttackAt", workspace:GetServerTimeNow())
 				if not Run.Dark and not bored then
-					Run.Fuel = math.max(0, Run.Fuel - Config.DinoDrain * 1.4)
+					Run.Fuel = math.max(0, Run.Fuel - drain)
 					fire("Chew", { Pos = dd.Root.Position })
 				end
 			end
@@ -695,12 +658,24 @@ local function sendPack()
 			if target then
 				DinoService.Hunt(m, target)
 			end
-			if not target or rng:NextNumber() < 0.4 then
+			if not target or rng:NextNumber() < A.AtFire then
 				chewer(m)
 			end
 		end
 	end
 	fire("Pack", { Pos = p, Species = k.Id })
+end
+
+-- how many are eating the light right now (the client shows them over the machine)
+local function countChewers()
+	local n = 0
+	for m, kind in runMobs do
+		local d = kind ~= "Wild" and DinoService.Get(m)
+		if d and not d.Dead and d.Brain and d.Chewer and (d.Root.Position * FLAT).Magnitude < 13 + (m:GetAttribute("Size") or 6) * 0.45 then
+			n += 1
+		end
+	end
+	RS:SetAttribute("Run_Chewers", n)
 end
 
 local function hunters()
@@ -746,7 +721,7 @@ local function onKill(target: Model, killer: Player?, d: any)
 				local base = (require(Shared.Config.Dinos).List[cfg.Species] or {}).Base or "TyrannusRex"
 				save.DinoDNA[base] = (save.DinoDNA[base] or 0) + Config.Pay.BossDNA
 			end
-			Net.Get("Run"):FireClient(p, "Prize", { Gun = gun, Raid = "BOSS PRIZE", Coins = Config.Pay.Boss, Color = Color3.fromRGB(255, 90, 70) })
+			Net.Get("Run"):FireClient(p, "Prize", { Item = gun, Name = gun and Weapons.List[gun].Name, Title = if gun then "NEW GUN!" else "BOSS BEATEN!", Coins = Config.Pay.Boss, Color = Color3.fromRGB(255, 90, 70) })
 		end
 		Run.Drop("Scrap", pos, 16)
 		Run.Drop("Amber", pos, 14)
@@ -775,13 +750,13 @@ end
 local function costOf(player: Player, entry: any): number?
 	if entry.Id == "Light" then
 		return gen().Cost
-	elseif entry.Id == "Bag" then
-		return if P(player).Bag >= Config.Bag.Max then nil else entry.Cost
+	elseif entry.Costs then
+		return entry.Costs[Gather.Tier(player, entry.Id)]
 	elseif entry.Id == "Gun" then
 		local id = require(Services.WeaponService).GetEquipped(player)
 		local data = DataService.GetData(player)
 		local w = id and data and data.Weapons[id]
-		if not w or (w.Tier or 1) >= 5 then
+		if not w or (w.Tier or 1) >= 5 or Weapons.List[id].Tool then
 			return nil
 		end
 		return entry.Cost * (w.Tier or 1)
@@ -807,22 +782,21 @@ local function craft(player: Player, id: any)
 	if not cost then
 		return
 	end
-	if Run.Scrap < cost then
-		toast(player, "Not enough scrap!", "Warning")
+	if Run.Gears < cost then
+		toast(player, "Not enough gears!", "Warning")
 		return
 	end
 	if entry.Item and not ItemService.GiveConsumable(player, entry.Item, entry.Give) then
 		toast(player, "You can't carry more!", "Warning")
 		return
 	end
-	Run.Scrap -= cost
+	Run.Gears -= cost
 	if id == "Light" then
 		setLevel(Run.Level + 1)
 		EffectsService.ShakeAt(Vector3.zero, 0.5, 160)
 		fire("LevelUp", { Level = Run.Level, By = player.DisplayName, Open = gen().Open })
-	elseif id == "Bag" then
-		P(player).Bag += Config.Bag.Step
-		publishPlayer(player)
+	elseif entry.Costs then
+		Gather.Give(player, id, Gather.Tier(player, id) + 1)
 	elseif id == "Gun" then
 		local gun = require(Services.WeaponService).GetEquipped(player)
 		local data = DataService.GetData(player)
@@ -940,14 +914,10 @@ local function onDied(player: Player)
 		return
 	end
 	p.Dead = true
+	p.On = false
 	-- what you carried stays where you fell
 	local root = Run.Root(player)
-	local at = if root then root.Position else Vector3.zero
-	local amber, scrap = p.Amber, p.Scrap
-	p.Amber, p.Scrap = 0, 0
-	publishPlayer(player)
-	Run.Drop("Amber", at, math.min(amber, 12))
-	Run.Drop("Scrap", at, math.min(scrap, 12))
+	Loose.Spill(player, if root then root.Position else Vector3.zero)
 	local life = Run.Lives > 0
 	if life then
 		Run.Lives -= 1
@@ -1037,6 +1007,8 @@ end
 local function clearRun()
 	Raids.Clear()
 	Stalker.Clear()
+	Loose.Clear()
+	Gather.Clear()
 	for m in DinoService.All() do
 		DinoService.Despawn(m)
 	end
@@ -1075,10 +1047,13 @@ local function build()
 	map = require(ServerStorage.Build.Run.RunBuilder).BuildAsync(seed)
 	print(`[Survival] map {seed}: {map.Report.Blocks} blocks, {map.Report.Plants} plants, {map.Report.Seconds} s`)
 	local RunProps = require(ServerStorage.Build.Run.RunProps)
-	Raids.Setup(Run, map.Landmarks, RunProps.Chest)
+	Raids.Setup(Run, map.Landmarks, RunProps.Chest, RunProps.RaidButton)
 	Stalker.Setup(Run)
+	Loose.Setup(Run)
+	RunProps.Grinder(map.Camp.Model, map.Camp.CFrame * CFrame.new(Config.Grinder.Pos) * CFrame.Angles(0, -1.77, 0))
 	placeNodes()
-	Run.Night, Run.Level, Run.Fuel, Run.Amber, Run.Scrap = 1, 1, Config.StartFuel, 0, 0
+	Run.Night, Run.Level, Run.Fuel, Run.Gears = 1, 1, Config.StartFuel, 0
+	RS:SetAttribute("Run_Chewers", 0)
 	Run.Dark, Run.IsNight = false, false
 	Run.Stats = { Kills = 0, Raids = 0 }
 	attack.Points = 0
@@ -1132,6 +1107,9 @@ local function restart()
 	build()
 	for _, p in Players:GetPlayers() do
 		p:SetAttribute("Run_Kills", nil)
+		for _, a in { "ArmorHP", "ArmorDR", "ArmorId" } do
+			p:SetAttribute(a, nil)
+		end
 		task.spawn(respawn, p)
 	end
 	task.wait(1)
@@ -1155,6 +1133,10 @@ local function slowStep(dt: number)
 			player:SetAttribute("Food", math.round(p.Food))
 		end
 	end
+	for _, player in Players:GetPlayers() do
+		Gather.Drain(player, dt)
+	end
+	Gather.Step()
 	burn(dt)
 	wild()
 end
@@ -1163,6 +1145,7 @@ function SurvivalService.Init()
 	dropFolder = Instance.new("Folder")
 	dropFolder.Name = "RunDrops"
 	dropFolder.Parent = workspace
+	Gather.Init(Run)
 	build()
 
 	HuntService.RunKill = onKill
@@ -1178,6 +1161,10 @@ function SurvivalService.Init()
 			-- (a dino turn ends where it was; everybody else starts at the camp)
 			if root and (root.Position * FLAT).Magnitude < 16 and Run.State ~= "Build" then
 				putAtCamp(player)
+			end
+			task.wait(0.5) -- (after ClassService has set the health)
+			if character.Parent then
+				Gather.WearArmor(player)
 			end
 		end)
 		if player.Character then
@@ -1201,9 +1188,19 @@ function SurvivalService.Init()
 		task.delay(0.5, checkOver)
 	end)
 
-	Net.OnServerEvent("Run", 5, 8, function(player, what, id)
+	Net.OnServerEvent("Run", 10, 16, function(player, what, id)
 		if what == "Craft" then
 			craft(player, id)
+		elseif what == "Grab" then
+			Loose.Grab(player, id)
+		elseif what == "LetGo" then
+			Loose.LetGo(player)
+		elseif what == "Take" then
+			Loose.Take(player, id)
+		elseif what == "Drop" then
+			Loose.Drop(player, id)
+		elseif what == "Light" then
+			Gather.SetLight(player, id)
 		elseif what == "Ready" then
 			-- the first one through the arrival starts the clock
 			ready[player] = true
@@ -1253,11 +1250,10 @@ function SurvivalService.Init()
 		if fast >= 0.2 then
 			fast = 0
 			pickUps()
+			Loose.Step(0.2)
 			for _, player in standing() do
 				local root = Run.Root(player)
-				if root and (root.Position * FLAT).Magnitude < 14 then
-					dropOff(player)
-				elseif root and root.Position.Y < -30 then
+				if root and root.Position.Y < -30 then
 					putAtCamp(player) -- (fell out of the world)
 				end
 			end
@@ -1267,6 +1263,7 @@ function SurvivalService.Init()
 			acc = 0
 			Raids.Step()
 			Stalker.Step(step)
+			countChewers()
 			if Run.IsNight then
 				hunters()
 				local info = DayNightService.GetPhaseInfo()
@@ -1286,12 +1283,55 @@ end
 
 -- Tests (Studio): SurvivalService.Test.Give(player, 10, 10) ...
 SurvivalService.Test = {
-	Give = function(player: Player, amber: number, scrap: number)
-		Run.Amber += amber
-		Run.Scrap += scrap
-		feed()
-		publish()
+	Give = function(_player: Player, fuel: number, gears: number)
+		Run.AddFuel(fuel)
+		Run.AddGears(gears)
 	end,
+	Sack = function(player: Player, list: { string })
+		P(player).Sack = list
+		publishPlayer(player)
+	end,
+	Gear = function(player: Player, what: string, tier: number)
+		return Gather.Give(player, what, tier)
+	end,
+	Loose = function(kind: string, pos: Vector3, n: number)
+		Loose.Burst(kind, n, pos)
+	end,
+	Count = function()
+		local kinds = {}
+		for _, t in Loose.All() do
+			kinds[t.Kind] = (kinds[t.Kind] or 0) + 1
+		end
+		local b = {}
+		for _, x in Gather.Breaks do
+			b[x.Kind] = (b[x.Kind] or 0) + 1
+		end
+		local c = {}
+		for _, x in Gather.Chests do
+			c[x.Tier] = (c[x.Tier] or 0) + 1
+		end
+		return { Loose = kinds, Breaks = b, Chests = c }
+	end,
+	Nearest = function(kind: string, from: Vector3)
+		local best, bd = nil, math.huge
+		for _, x in Gather.Breaks do
+			local d = (x.Pos - from).Magnitude
+			if x.Kind == kind and x.Full and d < bd then
+				best, bd = x.Pos, d
+			end
+		end
+		return best
+	end,
+	OpenChest = function(player: Player, tier: string)
+		for _, c in Gather.Chests do
+			if c.Tier == tier and not c.Open then
+				Gather.Open(c, player)
+				return c.Model:GetPivot().Position
+			end
+		end
+		return nil
+	end,
+	Plant = Gather.Plant,
 	RaidWinWave = function(id: string)
 		local r = Raids.Get(id)
 		for _, m in r and r.Mobs or {} do
@@ -1319,7 +1359,7 @@ SurvivalService.Test = {
 		for m, k in runMobs do
 			table.insert(mobs, `{k}:{m:GetAttribute("Species") or m.Name}:{math.round(m:GetAttribute("Health") or 0)}@{math.round(m:GetPivot().Position.X)},{math.round(m:GetPivot().Position.Y)},{math.round(m:GetPivot().Position.Z)}`)
 		end
-		return { State = Run.State, Night = Run.Night, Fuel = Run.Fuel, Amber = Run.Amber, Scrap = Run.Scrap, Lives = Run.Lives, Dark = Run.Dark, Points = attack.Points, Mobs = mobs }
+		return { State = Run.State, Night = Run.Night, Fuel = Run.Fuel, Gears = Run.Gears, Chewers = RS:GetAttribute("Run_Chewers"), Lives = Run.Lives, Dark = Run.Dark, Points = attack.Points, Mobs = mobs }
 	end,
 	Level = setLevel, Finish = finish, Respawn = respawn, Pack = sendPack, Map = function()
 		return map

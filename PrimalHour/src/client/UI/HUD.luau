@@ -645,6 +645,9 @@ local function buildQuickBar()
 	keyBadge.Parent = flip
 	local keyText = Cartoon.Text(keyBadge, "E", 14, { FontFace = Theme.Title, Size = UDim2.new(1, 0, 1, -2), TextXAlignment = Enum.TextXAlignment.Center, ZIndex = 6 })
 	keyText:SetAttribute("NoFit", true)
+	if SURVIVAL then
+		keyText.Text = "B" -- (E takes things there, all the time)
+	end
 	quick.flip.KeyBadge = keyBadge
 
 	-- which bar you're looking at: a little tab on top of the first slot
@@ -1508,6 +1511,9 @@ function HUD.Init()
 		end
 		launchFrame.Visible = not mobile and not SURVIVAL -- the MENU / MAP buttons replace the side column
 		wallet.frame.Visible = not SURVIVAL
+		if SURVIVAL then
+			quick.bag.Visible = false -- (v174: the sack bar of UI/RunUI is your bag there)
+		end
 		for _, slot in quick.slots do
 			slot.Key.Visible = not mobile -- no number keys on a touch screen
 		end
@@ -1563,13 +1569,13 @@ function HUD.Init()
 		if n >= 1 and n <= 5 then
 			HUD.PokeQuickBar()
 		end
-		if input.KeyCode == Enum.KeyCode.E and not processed then
+		if input.KeyCode == (if SURVIVAL then Enum.KeyCode.B else Enum.KeyCode.E) and not processed then
 			for prompt in ePrompts do
 				if not prompt.Parent or not prompt.Enabled then
 					ePrompts[prompt] = nil
 				end
 			end
-			if next(ePrompts) or State.CaptureAvailable or State.DinoMode or State.Vehicle ~= nil or State.InteractNear
+			if (next(ePrompts) and not SURVIVAL) or State.CaptureAvailable or State.DinoMode or State.Vehicle ~= nil or State.InteractNear
 				or State.TabletOpen or State.Cinematic or not root.Visible then
 				return
 			end

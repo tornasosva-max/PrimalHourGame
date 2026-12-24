@@ -447,6 +447,26 @@ local RenamedBlueprints = {
 	AmberCannon = "MeteorMortar",
 }
 
+-- v174: the axes and pickaxes of a survival run. They only exist in that place, so the open world's shops and
+-- lists never see them. Tool / ToolTier: what they break (Services/Survival/Gather).
+if require(script.Parent.Parent.Modules.Place).IsSurvival then
+	local function tool(kind: string, tier: number, name: string, rarity: string, damage: number, time: number, trail: Color3, width: number)
+		return {
+			Name = name, Category = "Melee", Mode = "Melee", Rarity = rarity, Cost = 0, Short = string.upper(string.sub(kind, 1, 3)),
+			Tool = kind, ToolTier = tier, Anim = "Heavy", Trail = trail, MeleeWidth = width,
+			Role = if kind == "Axe" then "Chops trees and dinos." else "Breaks amber.",
+			Stats = { Damage = damage, SwingTime = time, Range = 8 },
+		}
+	end
+	local C = Color3.fromRGB
+	Weapons.RunAxe1 = tool("Axe", 1, "Old Axe", "Common", 20, 0.52, C(226, 214, 190), 8)
+	Weapons.RunAxe2 = tool("Axe", 2, "Strong Axe", "Rare", 34, 0.48, C(120, 200, 255), 9)
+	Weapons.RunAxe3 = tool("Axe", 3, "Dino Axe", "Epic", 60, 0.45, C(255, 150, 50), 10)
+	Weapons.RunPick1 = tool("Pick", 1, "Old Pickaxe", "Common", 13, 0.52, C(226, 214, 190), 7)
+	Weapons.RunPick2 = tool("Pick", 2, "Iron Pickaxe", "Rare", 22, 0.48, C(170, 200, 230), 8)
+	Weapons.RunPick3 = tool("Pick", 3, "Sun Pickaxe", "Epic", 40, 0.45, C(255, 200, 60), 9)
+end
+
 -- The shop order: biome by biome, cheapest first (ArmoryApp, Stands).
 local BiomeOrder = { "Fernwood", "Riverbend", "TarPits", "Redstone", "Mirelight", "Cinder" }
 local ShopOrder = {}
