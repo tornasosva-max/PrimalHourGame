@@ -19,7 +19,11 @@ local nextBig = 0
 local nextBite = 0
 
 -- your own root, when it can be pushed right now
+local SURVIVAL = require(game:GetService("ReplicatedStorage").Shared.Modules.Place).IsSurvival
 local function body(): BasePart?
+	if SURVIVAL then
+		return nil -- (v176: in a run a hit never moves you, or you could not fight back with an axe)
+	end
 	local c = Players.LocalPlayer.Character
 	local hum = c and c:FindFirstChildOfClass("Humanoid")
 	local root = c and c:FindFirstChild("HumanoidRootPart") :: BasePart?

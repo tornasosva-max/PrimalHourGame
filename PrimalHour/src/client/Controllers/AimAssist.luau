@@ -194,6 +194,14 @@ function AimAssist.SwingTarget(target: Vector3, from: Vector3, reach: number): V
 			local dot = if to.Magnitude > 1 and look.Magnitude > 0.01 then to.Unit:Dot(look.Unit) else 1
 			if gap < reach + 4 and dot > 0.35 and gap - dot * 6 < bestScore then
 				best, bestScore = at, gap - dot * 6
+				-- v176: looking at its head? Then the swing goes for the head
+				local skull = m:FindFirstChild("Skull", true)
+				if skull and skull:IsA("BasePart") then
+					local cam = workspace.CurrentCamera.CFrame
+					if (skull.Position - cam.Position).Unit:Dot(cam.LookVector) > (at - cam.Position).Unit:Dot(cam.LookVector) then
+						best = skull.Position
+					end
+				end
 			end
 		end
 	end

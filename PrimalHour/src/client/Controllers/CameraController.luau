@@ -45,7 +45,11 @@ local lastYaw = yaw
 
 local pivot: Vector3? = nil
 local offset = Cfg.Profiles.Ranger.Offset
-local zoom = 1
+local SURVIVAL = require(game:GetService("ReplicatedStorage").Shared.Modules.Place).IsSurvival
+if SURVIVAL then
+	CameraController.Zoom = 1.2 -- (v176: a run starts a little further back, and everybody can zoom)
+end
+local zoom = CameraController.Zoom
 local pitchBias = 0
 local inputYaw, inputPitch = 0, 0 -- how far the player turned the view by hand since AimAssist last asked
 local distance = offset.Magnitude
@@ -140,8 +144,8 @@ local function bindInput()
 		if input.KeyCode == Enum.KeyCode.Thumbstick2 then
 			gamepadLook = Vector2.new(input.Position.X, input.Position.Y)
 		elseif input.UserInputType == Enum.UserInputType.Touch and activeTouches[input] then
-			-- v169: two fingers = pinch to zoom (dinos), and then neither of them turns the view
-			if State.DinoMode then
+			-- v169: two fingers = pinch to zoom (dinos, and v176 everybody in a run), and then neither of them turns the view
+			if State.DinoMode or SURVIVAL then
 				local other = nil
 				for t in activeTouches do
 					if t ~= input then
@@ -238,6 +242,8 @@ local function update(dt: number)
 		-- (zoomed in: less to the side, so the head never fills the screen)
 		baseOffset *= CameraController.DinoScale * Vector3.new(math.min(zoom, 1), zoom, zoom)
 		bias = if CameraController.LevelView then 0 else math.rad(profile.PitchBias or 0)
+	elseif SURVIVAL and not State.Aiming and State.CameraProfile == "Ranger" then
+		baseOffset *= Vector3.new(math.min(zoom, 1), 0.6 + 0.4 * zoom, zoom)
 	end
 	pitchBias += (bias - pitchBias) * alpha(4, dt)
 	local targetOffset = Vector3.new(baseOffset.X * side, baseOffset.Y, baseOffset.Z)

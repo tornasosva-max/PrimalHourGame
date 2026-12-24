@@ -390,7 +390,7 @@ local Upgrades = {
 }
 
 -- Weak-point damage multipliers by hit zone. Dino parts carry attribute Zone.
-local WeakPoints = { Head = 2, Belly = 1.5, Crest = 1.75, Tail = 0.8, Body = 1 }
+local WeakPoints = if require(script.Parent.Parent.Modules.Place).IsSurvival then { Head = 1.5, Belly = 1, Crest = 1.5, Tail = 1, Body = 1 } else { Head = 2, Belly = 1.5, Crest = 1.75, Tail = 0.8, Body = 1 }
 local WeakPointCreditBonus = 0.25 -- +25% payout when the killing blow is a weak-point hit
 
 -- Returns stats with the tier bonus applied.

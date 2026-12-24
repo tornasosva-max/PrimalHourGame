@@ -202,22 +202,6 @@ function RunProps.Chest(parent: Instance, cf: CFrame, kind: string): Model
 	return p.Model
 end
 
--- the big red button that starts a raid (v174)
-function RunProps.RaidButton(parent: Instance, cf: CFrame): Model
-	local p = pen(parent, "RaidButton", cf)
-	p:Drum(0, 0, 0, 4.4, 0.6, C.StoneDark)
-	local base = p:Drum(0, 0.6, 0, 2.6, 2, C.SteelDark)
-	for k = 0, 3 do -- yellow and black warning stripes
-		p:Trim(V(2.12, 0.42, 2.12), CF(0, 0.95 + k * 0.42, 0), if k % 2 == 0 then C.Yellow else C.Ink)
-	end
-	p:Drum(0, 2.6, 0, 3.2, 0.5, C.Steel)
-	local cap = p:At(V(2, 1, 2), CF(0, 3.5, 0), RGB(255, 50, 50), { studs = false, mat = NEON, deco = true, name = "Cap" })
-	p:Light(cap, C.Red, 16, 1.6)
-	p.Model.PrimaryPart = base
-	BlockKit.Ink(p.Model)
-	return p.Model
-end
-
 -- the grinder (v174): wood and scrap go in at the top, gears come out at the front
 function RunProps.Grinder(parent: Instance, cf: CFrame): Model
 	local p = pen(parent, "Grinder", cf)
@@ -560,370 +544,423 @@ function RunProps.Camp(parent: Instance, cf: CFrame): { [string]: any }
 	end
 	return { Model = p.Model, Fire = fire, Bench = bench, Spawns = spawns, CFrame = cf }
 end
--- Landmarks ------------------------------------------------------------------------------------------------
--- Each returns { Model, Chest = CFrame of the gold chest, Doors = { where the guards come from } }
+-- Raid buildings (v176) --------------------------------------------------------------------------------------
+-- One floor plan, six looks. Three rooms one behind the other, each with a den left and right (that is where
+-- they come from) and a gate to the next room; behind the last one the vault with the chest.
+--      z -25 entrance | room 1 | -8 gate | room 2 | 9 gate | room 3 | 26 gate | vault | 33        (x -17 .. 17)
+-- Everything in the model "Roof" is hidden on your own screen while you are inside (SurvivalController).
+-- Survival/Raids runs them with RunProps.Fort.
 
-local function namePost(p: any, id: string, x: number, z: number, yaw: number)
-	local def = Config.Raids[id]
-	local r = CF(x, 0, z) * ANG(0, yaw, 0)
-	for _, s in { -3.4, 3.4 } do
-		p:At(V(0.8, 7, 0.8), r * CF(s, 3.5, 0), C.WoodDark, { studs = false })
+local HALF, HIGH, DOOR, DOORH = 17, 12, 4.5, 8.5
+RunProps.Fort = { Walls = { -25, -8, 9, 26 }, Back = 33, Half = HALF, Vault = 6, Dens = { -16.5, 0.5, 17.5 } }
+local ROCK, ROCKD = RGB(98, 86, 100), RGB(76, 68, 82)
+
+type Look = {
+	Wall: Color3, Wall2: Color3, Trim: Color3, Roof: Color3, Floor: { Color3 }, Gate: Color3, Lamp: Color3, LampGlow: Color3?,
+	Smooth: boolean?, Cover: (any, number, number, Random) -> (), Dress: (any, Random) -> (), Top: (any, Random) -> (),
+}
+
+local function boxes(p: any, x: number, z: number, rng: Random)
+	p:Crate(x, 0.15, z, 3.4, rng:NextNumber(-0.2, 0.2), if rng:NextNumber() < 0.4 then C.Blue else nil)
+	p:Crate(x + 2.4, 0.15, z + 1.6, 2.2, rng:NextNumber(0, 1))
+	if rng:NextNumber() < 0.6 then
+		p:Crate(x + 0.1, 3.55, z, 2, rng:NextNumber(0, 1), C.Red)
 	end
-	local b = p:At(V(9, 2.8, 0.7), r * CF(0, 5.6, -0.3), Shade(def.Color, 0.62), { studs = false })
-	p:At(V(9.5, 0.5, 1), r * CF(0, 7.2, -0.3), C.WoodLight)
-	p:At(V(9.5, 0.5, 1), r * CF(0, 4, -0.3), C.WoodLight)
-	p:Sign(b, Enum.NormalId.Front, def.Name, C.White, 26)
 end
 
-local Build: { [string]: (any, Random) -> any } = {}
+local function pillar(col: Color3, top: Color3): (any, number, number, Random) -> ()
+	return function(p, x, z)
+		p:Box(x - 2, 0.1, z - 2, x + 2, 1.1, z + 2, top)
+		p:Drum(x, 1.1, z, 3, 8, col)
+		p:Box(x - 1.9, 9.1, z - 1.9, x + 1.9, 10, z + 1.9, top)
+	end
+end
 
-function Build.Nest(p: any, rng: Random)
-	-- a horseshoe of rocks, open at the front
-	for i = 0, 8 do
-		local a = -0.35 + i / 8 * (math.pi + 0.7)
-		local h = 6 + math.sin(i / 8 * math.pi) * 8
-		p:Boulder(math.cos(a) * 19, math.sin(a) * 18, 8.5, h, rng:NextNumber(0, 1.5), if i % 2 == 0 then C.Stone else C.StoneDark)
+local function egg(p: any, x: number, z: number, s: number, spot: Color3, rng: Random)
+	local r = CF(x, 0.5, z) * ANG(rng:NextNumber(-0.15, 0.15), rng:NextNumber(0, 3), rng:NextNumber(-0.15, 0.15))
+	p:At(V(2.6, 2.6, 2.6) * s, r * CF(0, 1.3 * s, 0), C.Bone, { studs = false })
+	p:At(V(2, 3.7, 2) * s, r * CF(0, 1.9 * s, 0), C.White, { studs = false })
+	for k = 0, 3 do
+		p:Trim(V(0.8, 0.8, 0.16) * s, r * ANG(0, k * math.pi / 2, 0) * CF((k % 2 - 0.5) * 0.8 * s, (1 + k * 0.3) * s, -1.32 * s), spot)
 	end
-	-- the nest: rings of crossed logs
-	for ring = 0, 2 do
-		for i = 0, 11 do
-			local a = (i + ring * 0.5) / 12 * math.pi * 2
-			local rad = 9.4 + ring * 0.5
-			p:At(V(6.6, 1.1, 1.1), CF(math.cos(a) * rad, 0.5 + ring * 0.95, 3 + math.sin(a) * rad) * ANG(0, -a + math.pi / 2 + 0.22, rng:NextNumber(-0.09, 0.09)), ({ C.Wood, C.WoodDark, C.WoodLight })[(i + ring) % 3 + 1])
+end
+
+local function crystal(p: any, cf: CFrame, w: number, h: number, bright: boolean)
+	p:At(V(w, h, w), cf * CF(0, h / 2, 0), if bright then C.Amber else C.AmberDark, { studs = false, mat = NEON, name = "Crystal" })
+	p:At(V(w * 0.6, h * 0.16, w * 0.6), cf * CF(0, h * 1.08, 0), C.Yellow, { studs = false, mat = NEON, deco = true })
+end
+
+local function sandbags(p: any, x: number, z: number, _rng: Random)
+	for row = 0, 2 do
+		for k = -1, 1 do
+			p:At(V(2.3, 1, 1.7), CF(x + k * 2.2 + row % 2 * 0.9, 0.65 + row * 0.95, z), if (k + row) % 2 == 0 then C.BoneDark else Shade(C.BoneDark, 0.88), { studs = false })
 		end
 	end
-	p:Drum(0, 0, 3, 18, 0.9, C.Dirt)
-	-- giant eggs with coloured spots
-	local spots = { RGB(255, 120, 70), RGB(70, 190, 255), RGB(140, 230, 80), RGB(230, 100, 230), C.Yellow }
-	for i, e in { { -5, 2, 1 }, { 4.8, 1, 1.15 }, { -3.4, 7.4, 1.2 }, { 4.4, 7, 0.95 }, { 0.6, -2.4, 0.9 } } do
-		local s, r = e[3], CF(e[1], 0.9, e[2]) * ANG(rng:NextNumber(-0.15, 0.15), rng:NextNumber(0, 3), rng:NextNumber(-0.15, 0.15))
-		p:At(V(2.6, 2.6, 2.6) * s, r * CF(0, 1.3 * s, 0), C.Bone, { studs = false })
-		p:At(V(2, 3.7, 2) * s, r * CF(0, 1.9 * s, 0), C.White, { studs = false })
-		for k = 0, 3 do
-			p:Trim(V(0.8, 0.8, 0.16) * s, r * ANG(0, k * math.pi / 2, 0) * CF((k % 2 - 0.5) * 0.8 * s, (1 + k * 0.3) * s, -1.32 * s), spots[i])
+end
+
+local LOOKS: { [string]: Look } = {}
+
+LOOKS.Nest = {
+	Wall = RGB(122, 92, 68), Wall2 = RGB(88, 64, 48), Trim = RGB(204, 194, 168), Roof = RGB(168, 140, 92), Floor = { RGB(112, 88, 68), RGB(98, 76, 60) }, Gate = C.BoneDark, Lamp = C.Yellow,
+	Cover = function(p, x, z, rng)
+		egg(p, x, z, 1.35, C.Orange, rng)
+		egg(p, x + 2.6, z + 1.4, 0.9, C.Teal, rng)
+		for k = 0, 4 do
+			local a = k / 5 * math.pi * 2
+			p:At(V(4.4, 0.9, 0.9), CF(x + 1 + math.cos(a) * 3, 0.5, z + 0.5 + math.sin(a) * 2.8) * ANG(0, -a + math.pi / 2 + 0.2, 0), if k % 2 == 0 then C.WoodLight else C.WoodDark)
 		end
-	end
-	-- a gate of giant ribs
-	for _, z in { -15, -19 } do
+	end,
+	Dress = function(p, rng)
+		for i, q in { { -14, -21 }, { 14, 5.5 }, { -14, 23 }, { 13.6, 23.4 } } do
+			egg(p, q[1], q[2], 1, ({ RGB(255, 120, 70), RGB(70, 190, 255), RGB(140, 230, 80), RGB(230, 100, 230) })[i], rng)
+		end
+		-- giant ribs in front of the door
 		for _, s in { -1, 1 } do
-			local pts = { V(s * 7.5, -0.5, z), V(s * 8.6, 6, z), V(s * 6, 11, z), V(s * 1.6, 13.4, z) }
+			local pts = { V(s * 8, -0.5, -29.5), V(s * 9, 6, -29.5), V(s * 6.4, 11, -29.5), V(s * 1.8, 13.6, -29.5) }
 			for k = 1, 3 do
 				p:Bar(pts[k], pts[k + 1] + (pts[k + 1] - pts[k]).Unit * 0.5, 1.5 - k * 0.2, if k % 2 == 0 then C.BoneDark else C.Bone, { studs = false })
 			end
 		end
-	end
-	for _, s in { { -14, -10 }, { 13, -13 }, { 10, 15 } } do
-		PropKit.Place("Fernwood", "FW_Bones", p.O * CF(s[1], 0, s[2]) * ANG(0, s[1], 0), p.Model)
-	end
-	p:Torch(-10.5, -14, 5.5)
-	p:Torch(10.5, -14, 5.5)
-	return { Chest = CF(0, 0.9, 4), Doors = { V(-16, 0, 6), V(16, 0, 6), V(0, 0, -22) } }
-end
+	end,
+	Top = function(p, rng)
+		-- a giant nest on the roof
+		for ring = 0, 2 do
+			for i = 0, 11 do
+				local a = (i + ring * 0.5) / 12 * math.pi * 2
+				local rad = 11 + ring * 0.6
+				p:At(V(7, 1.3, 1.3), CF(math.cos(a) * rad, 16.4 + ring * 1.1, math.sin(a) * rad) * ANG(0, -a + math.pi / 2 + 0.22, rng:NextNumber(-0.09, 0.09)), ({ C.Wood, C.WoodDark, C.WoodLight })[(i + ring) % 3 + 1])
+			end
+		end
+		for i, q in { { -4, 1, 2 }, { 4, -1, 2.3 }, { 0, 5.5, 1.8 } } do
+			local s = q[3]
+			p:At(V(2.6, 2.6, 2.6) * s, CF(q[1], 16 + 1.3 * s, q[2]) * ANG(0, i, 0), C.Bone, { studs = false })
+			p:At(V(2, 3.7, 2) * s, CF(q[1], 16 + 1.9 * s, q[2]) * ANG(0, i, 0), C.White, { studs = false })
+		end
+	end,
+}
 
-function Build.Plane(p: any, rng: Random)
-	p:At(V(24, 0.24, 36), CF(0, 0.02, 0) * ANG(0, 0.2, 0), C.Scorch, { deco = true })
-	-- front half: nose in the ground, open at the back; you walk in under the torn end
-	local function hull(r: CFrame, len: number, col: Color3, open: boolean)
-		p:At(V(9, 0.8, len), r * CF(0, 0, 0), Shade(C.Steel, 0.9)) -- floor
+LOOKS.Plane = {
+	Wall = RGB(108, 124, 146), Wall2 = RGB(62, 70, 90), Trim = RGB(214, 108, 34), Roof = RGB(70, 108, 146), Floor = { RGB(104, 108, 120), RGB(92, 96, 108) }, Gate = RGB(206, 158, 40), Lamp = C.White,
+	Smooth = true, Cover = boxes,
+	Dress = function(p, _rng)
+		-- an engine and a wheel to hide behind, stripes on the floor
+		p:At(V(3.4, 3.4, 6), CF(12, 2, 20) * ANG(0, 0.5, 0), C.SteelDark)
+		p:At(V(0.7, 8, 0.4), CF(12, 2.6, 20) * ANG(0, 0.5, 0) * CF(0, 0, -3.4) * ANG(0, 0, 0.5), C.Yellow, { studs = false, deco = true })
+		p:Drum(-12.4, 0.15, 21, 4.4, 1.6, C.Ink)
+		p:Drum(-12.4, 1.75, 21, 2, 0.5, C.Steel)
+		for _, z in { -21, -12.5, -4, 4.5, 13, 21.5 } do
+			p:At(V(0.8, 0.05, 4), CF(0, 0.2, z), C.Yellow, { deco = true, studs = false })
+		end
+	end,
+	Top = function(p, _rng)
+		-- the plane came down on the roof: nose over the entrance, tail in the air
+		local r = CF(0, 19.5, -4) * ANG(-0.14, 0.12, 0.08)
+		p:At(V(9, 8, 26), r, C.White)
+		p:At(V(9.2, 1.4, 26.1), r * CF(0, -0.6, 0), C.Orange, { studs = false })
+		p:At(V(7, 6, 4), r * CF(0, -0.4, -15), C.White)
+		p:At(V(5, 4, 3), r * CF(0, -0.8, -18), C.Orange)
+		p:At(V(7.4, 2.4, 1.6), r * CF(0, 2.6, -13.2), RGB(120, 205, 245), { studs = false, mat = GLASS, transp = 0.2 })
+		for k = -2, 2 do
+			p:At(V(9.3, 1.6, 1.6), r * CF(0, 1.9, k * 4.4), RGB(130, 210, 245), { studs = false, mat = GLASS, transp = 0.2 })
+		end
+		p:At(V(44, 1, 7), r * CF(0, -2.4, 0), Shade(C.White, 0.95))
+		p:At(V(6, 5.6, 9), r * CF(0, 0.8, 17), Shade(C.White, 0.94))
+		p:At(V(1, 9, 5), r * CF(0, 7, 19) * ANG(-0.25, 0, 0), C.Orange)
+		p:At(V(16, 0.8, 4), r * CF(0, 3, 19.5), C.White)
+		p:Fire(-13, 15.2, 2, 1.4, true)
+	end,
+}
+
+LOOKS.Temple = {
+	Wall = RGB(128, 122, 108), Wall2 = RGB(94, 90, 82), Trim = RGB(204, 156, 44), Roof = RGB(146, 140, 124), Floor = { RGB(140, 134, 118), RGB(122, 116, 102) }, Gate = C.GoldDark, Lamp = C.Teal,
+	Cover = pillar(C.StoneLight, C.GoldDark),
+	Dress = function(p, _rng)
 		for _, s in { -1, 1 } do
-			p:At(V(0.8, 6, len), r * CF(s * 5.1, 3.2, 0), col, { studs = false })
-			p:At(V(0.8, 2.2, len), r * CF(s * 4.5, 7, 0) * ANG(0, 0, s * 0.6), col, { studs = false })
-			p:At(V(0.2, 1, len - 0.6), r * CF(s * 5.55, 2.6, 0), C.Orange, { studs = false, deco = true })
-			for k = -len / 2 + 2.4, len / 2 - 2, 3.4 do
-				p:At(V(0.3, 1.6, 1.6), r * CF(s * 5.5, 5, k), RGB(130, 210, 245), { studs = false, deco = true, mat = GLASS, transp = 0.2 })
+			-- a stone dino head on each side of the entrance
+			p:Box(s * 8 - 1.6, 0, -30, s * 8 + 1.6, 4.4, -26.8, C.StoneDark)
+			local h = CF(s * 8, 4.4, -28.4)
+			p:At(V(2.6, 2.4, 2.6), h * CF(0, 1.2, 0.6), C.StoneLight, { studs = false })
+			p:At(V(2, 1.3, 2.2), h * CF(0, 1.1, -1.6), C.StoneLight)
+			p:At(V(1.9, 0.5, 2), h * CF(0, 0.1, -1.4), C.Stone, { studs = false })
+			for _, e in { -1.2, 1.2 } do
+				p:Glow(V(0.4, 0.5, 0.5), h * CF(e, 1.7, -0.3), C.Gold)
 			end
-		end
-		p:At(V(7.6, 0.8, len), r * CF(0, 8, 0), col)
-		if not open then
-			p:At(V(9.4, 7.6, 0.8), r * CF(0, 4, len / 2), col, { studs = false })
-		end
-	end
-	local front = CF(2, 0.5, -3) * ANG(-0.05, 0.35, 0.05)
-	hull(front, 17, C.White, true)
-	-- cockpit
-	p:At(V(9, 6.4, 3), front * CF(0, 3.2, -9.6), C.White)
-	p:At(V(7, 4.6, 2.4), front * CF(0, 2.6, -12), C.Orange)
-	p:At(V(7.6, 1.8, 1.4), front * CF(0, 5.6, -10.8), RGB(120, 205, 245), { studs = false, mat = GLASS, transp = 0.25 })
-	-- tail half, turned away
-	local back = CF(-8, 0.8, 15) * ANG(0.1, -0.5, -0.1)
-	hull(back, 11, Shade(C.White, 0.94), true)
-	p:At(V(1, 8, 5), back * CF(0, 11, 4) * ANG(-0.25, 0, 0), C.Orange)
-	p:At(V(16, 0.8, 4), back * CF(0, 7.6, 4.4), C.White)
-	-- wings: one still on, one stuck in the ground
-	p:At(V(19, 0.9, 6), front * CF(-14, 6, 0) * ANG(0, 0, 0.22), C.White)
-	p:At(V(3, 0.96, 6.1), front * CF(-21.6, 4.35, 0) * ANG(0, 0, 0.22), C.Orange)
-	p:At(V(6, 17, 0.9), CF(18, 6.5, 9) * ANG(0.2, 0.5, 0.35), C.White)
-	p:At(V(6.1, 3, 1), CF(18, 6.5, 9) * ANG(0.2, 0.5, 0.35) * CF(0, 7.1, 0), C.Orange)
-	-- engine with a bent propeller
-	local eng = front * CF(-13, 5.4, -3.4) * ANG(0, 0, 0.22)
-	p:At(V(3, 3, 5), eng, C.SteelDark)
-	p:At(V(0.7, 8, 0.4), eng * CF(0, 0, -2.9) * ANG(0, 0, 0.5), C.Yellow, { studs = false })
-	p:At(V(0.7, 7, 0.38), eng * CF(0, 0, -2.88) * ANG(0, 0, 2), C.Yellow, { studs = false })
-	p:Fire(-17, 5, -7, 1.3, true)
-	-- cargo all over the place
-	for _, s in { { 11, -12, 2.6, 0.3 }, { 13, -9, 2, 0.9 }, { 12, -11.4, 1.6, 0.2, 2.6 }, { -4, 6, 2.2, 0.6 }, { 6, 13, 2.6, 0.2 }, { 9, 16, 1.8, 0.8 }, { -17, 9, 2.4, 0.5 } } do
-		p:Crate(s[1], s[5] or 0, s[2], s[3], s[4], if rng:NextNumber() < 0.4 then C.Blue else C.Wood)
-	end
-	local lamp = p:Glow(V(1, 0.4, 2), front * CF(0, 7.4, 2), C.Red)
-	p:Light(lamp, C.Red, 18, 1.2)
-	return { Chest = front * CF(0, 0.4, -5) * ANG(0, math.pi, 0), Doors = { V(-14, 0, 6), V(16, 0, 2), V(4, 0, 20) } }
-end
-
-function Build.Temple(p: any, _rng: Random)
-	-- three steps up, with real stairs on the front
-	for k = 0, 2 do
-		local w = 17 - k * 3.6
-		p:Box(-w, k * 3.4, -w + 3, w, k * 3.4 + 3.4, w + 3, ({ C.StoneDark, C.Stone, C.StoneLight })[k + 1])
-		p:Box(-w - 0.3, k * 3.4 + 2.5, -w + 2.7, w + 0.3, k * 3.4 + 3.1, w + 3.3, Shade(C.Stone, 0.7), { studs = false })
-		for _, s in { -1, 1 } do -- moss
-			p:Box(s * w - 1.6, k * 3.4 + 3.4, w - 3 + k, s * w + 0.35, k * 3.4 + 3.75, w + 3.3, C.Moss)
-		end
-	end
-	for k = 0, 10 do
-		p:Box(-4, 0, -14.6 + k * 0.93 - 3.6, 4, (k + 1) * 0.93, -14.6 + (k + 1) * 0.93 - 3.6 + 0.02, if k % 2 == 0 then C.StoneLight else C.Stone)
-	end
-	p:Box(-4, 0, -8.1, 4, 10.2, -6, C.StoneLight)
-	for _, s in { -1, 1 } do
-		p:Box(s * 5 - 1, 0, -19, s * 5 + 1, 5.4, -6.4, C.StoneDark)
-		-- a stone dino head on each side of the stairs
-		local h = CF(s * 5, 5.4, -17)
-		p:At(V(2.6, 2.4, 2.6), h * CF(0, 1.2, 0.6), C.StoneLight, { studs = false })
-		p:At(V(2, 1.3, 2.2), h * CF(0, 1.1, -1.6), C.StoneLight)
-		p:At(V(1.9, 0.5, 2), h * CF(0, 0.1, -1.4), C.Stone, { studs = false })
-		p:Glow(V(0.4, 0.5, 0.5), h * CF(-1.2, 1.7, -0.3), C.Gold)
-		p:Glow(V(0.4, 0.5, 0.5), h * CF(1.2, 1.7, -0.3), C.Gold)
-	end
-	-- pillars and a broken roof with a golden skull
-	for _, o in { { -7, -3 }, { 7, -3 }, { -7, 9.6 }, { 7, 9.6 } } do
-		p:Drum(o[1], 10.2, o[2], 2.6, 7.4, C.Stone)
-		p:Box(o[1] - 1.7, 17.6, o[2] - 1.7, o[1] + 1.7, 18.4, o[2] + 1.7, C.Gold)
-	end
-	p:Box(-9.4, 18.4, -5.4, 9.4, 20.2, -0.6, C.StoneDark)
-	p:Box(-9.4, 18.4, 7.4, 4, 20.2, 12, C.StoneDark)
-	p:Box(-9.4, 18.4, -0.6, -5, 20.2, 7.4, C.Stone)
-	p:Box(-9.7, 19, -5.7, 9.7, 19.6, -5.3, C.Gold, { studs = false })
-	local s = CF(0, 20.2, -3.4)
-	-- a T-Rex skull: tall back, long snout with a step, open jaw full of teeth, deep dark holes
-	p:At(V(6, 4.6, 4.4), s * CF(0, 4, 2), C.Gold)
-	p:At(V(7, 1.2, 2), s * CF(0, 6, 2.2), C.GoldDark)
-	p:At(V(4.8, 3, 3.4), s * CF(0, 3.7, -1.7), C.Gold)
-	p:At(V(4, 2.3, 3.6), s * CF(0, 3.3, -5), C.Gold)
-	p:At(V(2.6, 0.7, 2.4), s * CF(0, 4.7, -4.6), C.GoldDark)
-	p:At(V(4.4, 1, 9.4), s * CF(0, 0.9, -2) * ANG(-0.13, 0, 0), C.GoldDark)
-	for _, x in { -1, 1 } do
-		p:At(V(0.7, 2.2, 1.3), s * CF(x * 2.4, 2, 1.6), C.GoldDark, { studs = false })
-		p:At(V(0.7, 2, 1.9), s * CF(x * 2.85, 4.5, 1.1), C.Ink, { studs = false, deco = true })
-		p:Glow(V(0.6, 0.8, 0.8), s * CF(x * 3, 4.4, 1), C.Red)
-		p:At(V(0.6, 1.3, 1.5), s * CF(x * 2.25, 4, -1.8), C.Ink, { studs = false, deco = true })
-		p:At(V(0.5, 0.7, 0.8), s * CF(x * 1.95, 3.9, -6), C.Ink, { studs = false, deco = true })
-		for k = 0, 4 do
-			p:Trim(V(0.55, if k % 2 == 0 then 1.4 else 0.9, 0.55), s * CF(x * 1.75, 1.95, -6.3 + k * 1.3), C.White)
-			if k < 4 then
-				p:Trim(V(0.45, 0.8, 0.45), s * CF(x * 1.75, 1.55, -5.8 + k * 1.3), C.White)
-			end
-		end
-	end
-	for x = -1, 1 do
-		p:Trim(V(0.55, 1.2, 0.5), s * CF(x * 1.1, 1.9, -6.6), C.White)
-	end
-	-- glowing footprints on the walls
-	for _, q in { { -11, 1.6 }, { 11, 1.6 }, { -10, 5 }, { 10, 5 } } do
-		local z = if q[2] < 3 then -14.1 else -10.5
-		for k = -1, 1 do
-			p:Glow(V(0.5, 1.1, 0.16), CF(q[1] + k * 0.75, q[2] + 0.3, z) * ANG(0, 0, -k * 0.35), C.Teal)
-		end
-		p:Glow(V(1.1, 0.8, 0.16), CF(q[1], q[2] - 0.6, z), C.Teal)
-	end
-	p:Torch(-13, -19, 5)
-	p:Torch(13, -19, 5)
-	return { Chest = CF(0, 10.2, 5), Doors = { V(-20, 0, 8), V(20, 0, 8), V(0, 0, -23) } }
-end
-
-function Build.Tower(p: any, _rng: Random)
-	-- four legs with cross braces
-	for _, x in { -1, 1 } do
-		for _, z in { -1, 1 } do
-			p:Bar(V(x * 7, -0.5, 8 + z * 7), V(x * 5, 25, 8 + z * 5), 1.4, C.WoodDark, { studs = false })
-		end
-		for k = 0, 2 do
-			local y = 1 + k * 8
-			p:Bar(V(x * 6.9, y, 1.4), V(x * 5.8, y + 7.6, 14), 0.7, C.Wood, { studs = false })
-			p:Bar(V(-6.6 * x, y, 8 + 6.8), V(5.8 * x, y + 7.6, 8 + 6), 0.7, C.Wood, { studs = false })
-		end
-	end
-	-- lookout
-	p:Box(-8, 25, 0, 8, 26, 5.2, C.WoodLight)
-	p:Box(-8, 25, 5.2, 8, 25.98, 16, C.WoodLight)
-	for _, w in { { -8, 0, 8, 0.7 }, { -8, 15.3, 8, 16 }, { -8, 0.7, -7.3, 15.3 }, { 7.3, 0.7, 8, 15.3 } } do
-		if w[2] == 0 then -- gap for the ladder
-			p:Box(-8, 26, 0, -2, 28.4, 0.7, C.Wood)
-			p:Box(2, 26, 0, 8, 28.4, 0.7, C.Wood)
-		else
-			p:Box(w[1], 26, w[2], w[3], 28.4, w[4], C.Wood)
-		end
-	end
-	for _, o in { { -7.4, 0.6 }, { 7.4, 0.6 }, { -7.4, 15.4 }, { 7.4, 15.4 } } do
-		p:Box(o[1] - 0.4, 28.4, o[2] - 0.4, o[1] + 0.4, 33, o[2] + 0.4, C.WoodDark, { studs = false })
-	end
-	for k = 0, 3 do
-		local w = 9.4 - k * 2.3
-		p:Box(-w, 33 + k * 1.3, 8 - w, w, 34.3 + k * 1.3, 8 + w, if k % 2 == 0 then C.Green else Shade(C.Green, 1.12))
-	end
-	local truss = Instance.new("TrussPart")
-	truss.Anchored = true
-	truss.Size = V(2, 28, 2)
-	truss.Color = C.WoodLight
-	truss.CFrame = p.O * CF(0, 14, -1.2)
-	truss.Name = "Ladder"
-	truss.Parent = p.Model
-	-- searchlight
-	p:At(V(2.4, 2.4, 2.6), CF(5, 30, 1) * ANG(-0.4, 0.4, 0), C.SteelDark)
-	local spot = p:Glow(V(1.9, 1.9, 0.3), CF(5, 30, 1) * ANG(-0.4, 0.4, 0) * CF(0, 0, -1.4), C.Yellow)
-	local sl = Instance.new("SpotLight")
-	sl.Range, sl.Angle, sl.Brightness, sl.Color, sl.Face = 60, 60, 2, C.Yellow, Enum.NormalId.Front
-	sl.Parent = spot
-	p:Box(-0.25, 38, 7.75, 0.25, 44, 8.25, C.Steel, { studs = false })
-	p:Box(0.25, 41, 7.9, 4.6, 43.8, 8.1, C.Orange, { studs = false, deco = true })
-	-- ranger hut under it
-	p:Box(-14, 0, -2, -7.8, 6, 6, C.Wood)
-	p:Box(-14.6, 6, -2.8, -7.2, 7, 6.8, C.Green)
-	p:Box(-13.8, 7, -1.6, -8, 7.9, 5.6, Shade(C.Green, 1.12))
-	p:Box(-12.4, 0, -2.3, -9.8, 4.6, -1.9, C.WoodDark, { studs = false })
-	p:Glow(V(0.3, 1.8, 2), CF(-7.7, 3.6, 2), C.Yellow)
-	-- sandbags in front
-	for _, s in { { -9, -12, 0.4 }, { 9, -12, -0.4 }, { 0, -15, 0 } } do
-		local r = CF(s[1], 0, s[2]) * ANG(0, s[3], 0)
-		for row = 0, 2 do
+			-- glowing footprints on the wall
 			for k = -1, 1 do
-				p:At(V(2.3, 1, 1.7), r * CF(k * 2.4 + row % 2 * 1.1, 0.5 + row * 0.95, 0), if (k + row) % 2 == 0 then C.BoneDark else Shade(C.BoneDark, 0.88), { studs = false })
+				p:Glow(V(0.5, 1.1, 0.16), CF(s * 13 + k * 0.75, 6.3, -25.8) * ANG(0, 0, -k * 0.35), C.Teal)
+			end
+			p:Glow(V(1.1, 0.8, 0.16), CF(s * 13, 5.4, -25.8), C.Teal)
+			p:Box(s * 15.4 - 1.2, 0.1, 22.6, s * 15.4 + 1.2, 5, 25, C.GoldDark)
+		end
+	end,
+	Top = function(p, _rng)
+		p:Box(-11, 16.4, -13, 11, 19, 13, C.Stone)
+		p:Box(-11.3, 17.6, -13.3, 11.3, 18.2, 13.3, C.Gold, { studs = false })
+		-- a T-Rex skull made of gold
+		local s = CF(0, 19, -8)
+		p:At(V(6, 4.6, 4.4), s * CF(0, 4, 2), C.Gold)
+		p:At(V(7, 1.2, 2), s * CF(0, 6, 2.2), C.GoldDark)
+		p:At(V(4.8, 3, 3.4), s * CF(0, 3.7, -1.7), C.Gold)
+		p:At(V(4, 2.3, 3.6), s * CF(0, 3.3, -5), C.Gold)
+		p:At(V(4.4, 1, 9.4), s * CF(0, 0.9, -2) * ANG(-0.13, 0, 0), C.GoldDark)
+		for _, x in { -1, 1 } do
+			p:At(V(0.7, 2.2, 1.3), s * CF(x * 2.4, 2, 1.6), C.GoldDark, { studs = false })
+			p:At(V(0.7, 2, 1.9), s * CF(x * 2.85, 4.5, 1.1), C.Ink, { studs = false, deco = true })
+			p:Glow(V(0.6, 0.8, 0.8), s * CF(x * 3, 4.4, 1), C.Red)
+			p:At(V(0.6, 1.3, 1.5), s * CF(x * 2.25, 4, -1.8), C.Ink, { studs = false, deco = true })
+			for k = 0, 4 do
+				p:Trim(V(0.55, if k % 2 == 0 then 1.4 else 0.9, 0.55), s * CF(x * 1.75, 1.95, -6.3 + k * 1.3), C.White)
 			end
 		end
-	end
-	p:Crate(12, 0, 6, 2.6, 0.2)
-	p:Crate(12.4, 0, 9.4, 2, 0.7, C.Red)
-	p:Crate(11.8, 2.6, 6, 1.7, 0.6)
-	p:Torch(-5, -9, 5)
-	p:Torch(5, -9, 5)
-	return { Chest = CF(0, 0, 8), Small = CF(4, 26, 12) * ANG(0, 0.8, 0), Doors = { V(-19, 0, 10), V(19, 0, 4), V(0, 0, 22) } }
-end
+	end,
+}
 
-function Build.Crystals(p: any, rng: Random)
-	-- a cave of dark rock with amber growing out of it
-	for i = 0, 10 do
-		local a = -0.5 + i / 10 * (math.pi + 1)
-		local h = 9 + math.sin(i / 10 * math.pi) * 9
-		p:Boulder(math.cos(a) * 18, 3 + math.sin(a) * 16, 9, h, rng:NextNumber(0, 1.5), if i % 2 == 0 then RGB(92, 80, 92) else RGB(76, 68, 82))
-	end
-	-- the roof
-	p:Box(-14, 13, 4, 14, 16.4, 20, RGB(92, 80, 92))
-	p:Box(-10, 16.4, 7, 11, 19, 19, RGB(76, 68, 82))
-	p:Box(-6, 19, 9, 5, 20.6, 17, C.Moss)
-	local function crystal(cf: CFrame, w: number, h: number, bright: boolean)
-		p:At(V(w, h, w), cf * CF(0, h / 2, 0), if bright then C.Amber else C.AmberDark, { studs = false, mat = NEON, name = "Crystal" })
-		p:At(V(w * 0.6, h * 0.16, w * 0.6), cf * CF(0, h * 1.08, 0), C.Yellow, { studs = false, mat = NEON, deco = true })
-	end
-	for i, k in { { -11, 8, 2.4, 9, 0.25 }, { -8.6, 11, 1.6, 6, 0.1 }, { 11, 9, 2.6, 10, -0.28 }, { 8.4, 12, 1.7, 6.6, -0.1 }, { -14, -3, 1.6, 5, 0.4 }, { 14, -4, 1.8, 5.6, -0.4 }, { -4, 15.6, 1.8, 7, 0.1 }, { 4.6, 15.8, 1.5, 5.4, -0.15 } } do
-		crystal(CF(k[1], -0.6, k[2]) * ANG(0, i * 0.7, 0) * ANG(0, 0, k[5]), k[3], k[4], i % 2 == 1)
-	end
-	for _, k in { { -5, 12.8, 8 }, { 3, 12.8, 11 }, { 7, 12.8, 6.4 } } do -- hanging ones
-		p:Glow(V(1.1, 3.4, 1.1), CF(k[1], k[2] - 1.4, k[3]) * ANG(0, k[1], 0.08), C.Amber)
-	end
-	-- the famous one: a block of amber with a mosquito in it
-	p:Drum(0, 0, 11, 6.4, 1.4, C.StoneDark)
-	p:At(V(4, 5, 4), CF(0, 4, 11) * ANG(0, 0.5, 0), C.Amber, { studs = false, mat = GLASS, transp = 0.35 })
-	p:Trim(V(0.6, 0.6, 1.8), CF(0, 4.2, 11) * ANG(0.2, 0.9, 0), C.Ink)
-	for _, s in { -1, 1 } do
-		p:Trim(V(1.4, 0.1, 0.6), CF(s * 0.8, 4.6, 11.2) * ANG(0, 0.9, s * 0.4), C.White)
-		p:Trim(V(0.1, 1.2, 0.1), CF(s * 0.5, 3.6, 11) * ANG(0, 0, s * 0.5), C.Ink)
-	end
-	local glow = p:Glow(V(0.4, 0.4, 0.4), CF(0, 8.4, 9), C.Amber)
-	p:Light(glow, C.Amber, 34, 1.8)
-	-- mine rails with a cart
-	for _, x in { 4.6, 7 } do
-		p:Box(x - 0.2, 0.3, -18, x + 0.2, 0.7, 8, C.Steel, { studs = false })
-	end
-	for z = -17.4, 7, 2.2 do
-		p:Box(3.8, 0.02, z - 0.4, 7.8, 0.3, z + 0.4, C.WoodDark, { studs = false })
-	end
-	p:Box(3.9, 1.3, -10, 7.7, 1.8, -4.6, C.SteelDark)
-	for _, w in { { 3.9, -10, 4.4, -4.6 }, { 7.2, -10, 7.7, -4.6 }, { 4.4, -10, 7.2, -9.5 }, { 4.4, -5.1, 7.2, -4.6 } } do
-		p:Box(w[1], 1.8, w[2], w[3], 3.9, w[4], C.Rust, { studs = false })
-	end
-	p:Glow(V(2.6, 1.6, 4.2), CF(5.8, 2.9, -7.3), C.AmberDark)
-	for _, w in { { 4.3, -9 }, { 7.3, -9 }, { 4.3, -5.6 }, { 7.3, -5.6 } } do
-		p:Box(w[1] - 0.3, 0.7, w[2] - 0.7, w[1] + 0.3, 1.9, w[2] + 0.7, C.Ink, { studs = false })
-	end
-	p:Torch(-8, -12, 5)
-	return { Chest = CF(-5, 0, 6) * ANG(0, -0.4, 0), Doors = { V(-9, 0, -20), V(12, 0, -18), V(0, 0, 2) } }
-end
-
-function Build.Lab(p: any, _rng: Random)
-	-- floor and walls of white panels, open in front, half the roof gone
-	p:Box(-15, 0, -8, 15, 0.8, 16, C.White)
-	p:Box(-15.4, 0, -8.4, 15.4, 0.5, 16.4, C.Purple, { studs = false })
-	for _, w in { { -15, 15, -11, 16, 9 }, { -11, 15, -4, 16, 9 }, { -4, 15, 4, 16, 9 }, { 4, 15, 11, 16, 7 }, { 11, 15, 15, 16, 5 }, { -15, 8, -14, 15, 9 }, { -15, -1, -14, 8, 7.5 }, { 14, 7, 15, 15, 5 }, { 14, -2, 15, 7, 3 } } do
-		p:Box(w[1], 0.8, w[2], w[3], w[5], w[4], C.White, { studs = false })
-		p:Box(w[1] - 0.06, 2.6, w[2] - 0.06, w[3] + 0.06, 3.4, w[4] + 0.06, C.Purple, { studs = false, deco = true })
-	end
-	p:Box(-15.4, 9, 6, 1, 10, 16.4, Shade(C.White, 0.92))
-	p:At(V(8, 1, 9), CF(6, 6.6, 11) * ANG(0.1, 0, -0.55), Shade(C.White, 0.92))
-	-- the DNA tank
-	p:Drum(0, 0.8, 9, 7, 1.4, C.SteelDark)
-	p:Drum(0, 11.4, 9, 7, 1.2, C.SteelDark)
-	p:At(V(4.6, 9.2, 4.6), CF(0, 6.8, 9), RGB(214, 170, 255), { studs = false, mat = GLASS, transp = 0.7 })
-	for k = 0, 9 do
-		local a, y = k * 0.62, 2.8 + k * 0.86
-		local x, z = math.cos(a) * 1.4, math.sin(a) * 1.4
-		p:Glow(V(0.8, 0.8, 0.8), CF(x, y, 9 + z), C.DNA)
-		p:Glow(V(0.8, 0.8, 0.8), CF(-x, y, 9 - z), C.Teal)
-		p:Trim(V(2.4, 0.22, 0.22), CF(0, y, 9) * ANG(0, -a, 0), C.White)
-	end
-	local glow = p:Glow(V(1, 0.2, 1), CF(0, 11.3, 9), C.DNA)
-	p:Light(glow, C.DNA, 32, 1.8)
-	-- broken pods with green goo
-	for _, x in { -10.5, 10 } do
-		p:Drum(x, 0.8, 11, 4.4, 1, C.SteelDark)
-		p:At(V(3, 4.6, 0.3), CF(x, 4, 12.4), RGB(180, 255, 200), { studs = false, mat = GLASS, transp = 0.5 })
-		p:At(V(0.3, 3, 2.4), CF(x + 1.5, 3.2, 11.2), RGB(180, 255, 200), { studs = false, mat = GLASS, transp = 0.5 })
-		p:Glow(V(3.4, 0.2, 3.2), CF(x, 1.86, 11), C.Goo)
-		p:Glow(V(2.4, 0.12, 5), CF(x, 0.88, 6.6) * ANG(0, 0.2, 0), C.Goo)
-		p:Glow(V(4, 0.1, 2.4), CF(x + 0.6, 0.87, 4), C.Goo)
-	end
-	-- desks with screens
-	for i, d in { { -11, 1, 1.57 }, { 10.6, 1, -1.57 } } do
-		local r = CF(d[1], 0.8, d[2]) * ANG(0, d[3], 0)
-		p:At(V(6, 0.5, 2.4), r * CF(0, 2.6, 0), C.Navy)
-		p:At(V(0.5, 2.4, 2), r * CF(-2.4, 1.2, 0), C.SteelDark, { studs = false })
-		p:At(V(0.5, 2.4, 2), r * CF(2.4, 1.2, 0), C.SteelDark, { studs = false })
-		for _, x in { -1.5, 1.5 } do
-			p:At(V(2.4, 1.8, 0.4), r * CF(x, 4, 0.5) * ANG(0, 0, if i == 1 and x > 0 then 0.3 else 0), C.Ink, { studs = false })
-			p:Glow(V(2, 1.4, 0.1), r * CF(x, 4, 0.26) * ANG(0, 0, if i == 1 and x > 0 then 0.3 else 0), if x > 0 then C.Red else C.Teal)
+LOOKS.Tower = {
+	Wall = C.WoodLight, Wall2 = C.Wood, Trim = C.Green, Roof = Shade(C.Green, 0.9), Floor = { C.Wood, Shade(C.Wood, 0.9) }, Gate = C.SteelDark, Lamp = C.Yellow,
+	Cover = sandbags,
+	Dress = function(p, rng)
+		boxes(p, 12, -21.5, rng)
+		boxes(p, -14, 22, rng)
+		for _, s in { -1, 1 } do
+			sandbags(p, s * 9, -30, rng)
 		end
-	end
-	-- claw marks on the back wall
-	for k = 0, 2 do
-		p:Trim(V(0.4, 4.4, 0.16), CF(-8 + k * 1.2, 5.6, 14.94) * ANG(0, 0, 0.4), C.Ink)
-	end
-	-- dish
-	p:Box(-9, 10, 12, -8, 14, 13, C.Steel, { studs = false })
-	p:At(V(6, 1, 6), CF(-8.5, 15, 12) * ANG(-0.7, 0, 0), C.White)
-	p:At(V(4, 0.6, 4), CF(-8.5, 15.4, 11.6) * ANG(-0.7, 0, 0), C.Purple)
-	p:Torch(-11, -14, 5)
-	p:Torch(11, -14, 5)
-	return { Chest = CF(0, 0.8, 1.5), Doors = { V(-20, 0, 4), V(20, 0, 2), V(0, 0, -22) } }
-end
+	end,
+	Top = function(p, _rng)
+		-- the lookout on four legs, with a light and a flag
+		for _, x in { -1, 1 } do
+			for _, z in { -1, 1 } do
+				p:Bar(V(x * 8, 15, z * 8), V(x * 6, 31, z * 6), 1.4, C.WoodDark, { studs = false })
+			end
+			p:Bar(V(-7.6, 17, x * 7.6), V(6.4, 29, x * 6.4), 0.7, C.Wood, { studs = false })
+			p:Bar(V(x * 7.6, 17, 7.6), V(x * 6.4, 29, -6.4), 0.7, C.Wood, { studs = false })
+		end
+		p:Box(-8, 31, -8, 8, 32, 8, C.WoodLight)
+		for _, w in { { -8, -8, 8, -7.3 }, { -8, 7.3, 8, 8 }, { -8, -7.3, -7.3, 7.3 }, { 7.3, -7.3, 8, 7.3 } } do
+			p:Box(w[1], 32, w[2], w[3], 34.4, w[4], C.Wood)
+		end
+		for _, x in { -7.2, 7.2 } do
+			for _, z in { -7.2, 7.2 } do
+				p:Box(x - 0.4, 34.4, z - 0.4, x + 0.4, 39, z + 0.4, C.WoodDark, { studs = false })
+			end
+		end
+		for k = 0, 3 do
+			local w = 9.4 - k * 2.3
+			p:Box(-w, 39 + k * 1.3, -w, w, 40.3 + k * 1.3, w, if k % 2 == 0 then C.Green else Shade(C.Green, 1.12))
+		end
+		p:Box(-0.25, 44, -0.25, 0.25, 50, 0.25, C.Steel, { studs = false })
+		p:Box(0.25, 47, -0.1, 4.6, 49.8, 0.1, C.Orange, { studs = false, deco = true })
+		local lamp = p:Glow(V(2, 2, 0.4), CF(4, 36, -8.2) * ANG(-0.4, 0, 0), C.Yellow)
+		p:Light(lamp, C.Yellow, 40, 1.2)
+	end,
+}
+
+LOOKS.Crystals = {
+	Wall = ROCK, Wall2 = ROCKD, Trim = C.AmberDark, Roof = ROCKD, Floor = { RGB(112, 100, 108), RGB(100, 90, 98) }, Gate = C.Rust, Lamp = C.Amber,
+	Cover = function(p, x, z, rng)
+		p:Boulder(x, z, 4.6, 4.4, rng:NextNumber(0, 1.5), ROCK)
+		crystal(p, CF(x + 2.6, 0, z + 1) * ANG(0, 0.6, -0.25), 1.2, 4, true)
+	end,
+	Dress = function(p, _rng)
+		for i, k in { { -15, -22, 1.6, 6, -0.12 }, { 15, -11, 1.8, 7, 0.12 }, { -15, 6, 1.7, 6, -0.12 }, { 15, 12, 2, 8, 0.12 }, { -14.6, 23.5, 2.2, 8, -0.1 }, { 14.6, 23.6, 1.8, 6, 0.1 }, { -9, -28, 2, 7, 0.2 }, { 9.6, -28, 2.4, 9, -0.2 } } do
+			crystal(p, CF(k[1], -0.4, k[2]) * ANG(0, i * 0.7, 0) * ANG(0, 0, k[5]), k[3], k[4], i % 2 == 1)
+		end
+		-- a block of amber with a mosquito in it
+		p:Drum(-11, 0.1, 13.6, 4.8, 1.2, C.StoneDark)
+		p:At(V(3.2, 4, 3.2), CF(-11, 3.3, 13.6) * ANG(0, 0.5, 0), C.Amber, { studs = false, mat = GLASS, transp = 0.35 })
+		p:Trim(V(0.5, 0.5, 1.5), CF(-11, 3.4, 13.6) * ANG(0.2, 0.9, 0), C.Ink)
+		for _, s in { -1, 1 } do
+			p:Trim(V(1.2, 0.1, 0.5), CF(-11 + s * 0.7, 3.8, 13.8) * ANG(0, 0.9, s * 0.4), C.White)
+		end
+		-- mine rails through the middle
+		for _, x in { -1.4, 1.4 } do
+			p:At(V(0.3, 0.3, 50), CF(x, 0.3, 0.5), C.Steel, { studs = false, deco = true })
+		end
+		for z = -23, 24, 2.6 do
+			p:At(V(4, 0.2, 0.8), CF(0, 0.2, z), C.WoodDark, { studs = false, deco = true })
+		end
+	end,
+	Top = function(p, rng)
+		for i = 0, 8 do
+			local a = i / 9 * math.pi * 2
+			local r = CF(math.cos(a) * 11, 13 + i % 3, math.sin(a) * 16) * ANG(0, rng:NextNumber(0, 1.5), 0)
+			p:At(V(12, 7, 12), r, if i % 2 == 0 then ROCK else ROCKD)
+			p:At(V(7, 3, 7), r * CF(0, 4.6, 0), if i % 3 == 0 then C.Moss else ROCK)
+		end
+		for i, k in { { -8, -10, 2.6, 12, 0.3 }, { 7, -14, 2, 9, -0.25 }, { 9, 8, 3, 14, -0.2 }, { -6, 12, 2.2, 10, 0.2 }, { 0, 0, 3.4, 16, 0 } } do
+			crystal(p, CF(k[1], 15, k[2]) * ANG(0, i, 0) * ANG(0, 0, k[5]), k[3], k[4], i % 2 == 1)
+		end
+	end,
+}
+
+LOOKS.Lab = {
+	Wall = RGB(170, 176, 194), Wall2 = RGB(116, 122, 146), Trim = C.Purple, Roof = RGB(184, 190, 206), Floor = { RGB(150, 154, 170), RGB(134, 138, 156) }, Gate = C.Purple, Lamp = C.DNA,
+	Smooth = true,
+	Cover = function(p, x, z, rng)
+		if rng:NextNumber() < 0.5 then -- a broken pod with green goo
+			p:Drum(x, 0.1, z, 4.4, 1, C.SteelDark)
+			p:Drum(x, 5.2, z, 4.4, 1, C.SteelDark)
+			p:At(V(3, 4.2, 3), CF(x, 3.1, z), RGB(150, 255, 170), { studs = false, mat = GLASS, transp = 0.35 })
+			p:Glow(V(4, 0.1, 2.4), CF(x + 1.6, 0.24, z + 2), C.Goo)
+		else -- a desk with screens
+			p:At(V(6, 0.5, 2.4), CF(x, 2.9, z), C.Navy)
+			for _, k in { -2.4, 2.4 } do
+				p:At(V(0.5, 2.7, 2), CF(x + k, 1.4, z), C.SteelDark, { studs = false })
+			end
+			p:At(V(4.4, 2.4, 0.2), CF(x, 1.5, z + 0.8), C.SteelDark, { studs = false })
+			for _, k in { -1.5, 1.5 } do
+				p:At(V(2.4, 1.8, 0.4), CF(x + k, 4.2, z), C.Ink, { studs = false })
+				p:Glow(V(2, 1.4, 0.1), CF(x + k, 4.2, z - 0.26), if k > 0 then C.Red else C.Teal)
+			end
+		end
+	end,
+	Dress = function(p, _rng)
+		-- the DNA tank
+		p:Drum(12, 0.1, 21.5, 5.4, 1.2, C.SteelDark)
+		p:Drum(12, 9.6, 21.5, 5.4, 1, C.SteelDark)
+		p:At(V(3.6, 8.4, 3.6), CF(12, 5.4, 21.5), RGB(214, 170, 255), { studs = false, mat = GLASS, transp = 0.6 })
+		for k = 0, 8 do
+			local a, y = k * 0.62, 1.9 + k * 0.84
+			p:Glow(V(0.7, 0.7, 0.7), CF(12 + math.cos(a) * 1.1, y, 21.5 + math.sin(a) * 1.1), C.DNA)
+			p:Glow(V(0.7, 0.7, 0.7), CF(12 - math.cos(a) * 1.1, y, 21.5 - math.sin(a) * 1.1), C.Teal)
+		end
+		for k = 0, 2 do -- claw marks
+			p:Trim(V(0.4, 4.4, 0.16), CF(-11 + k * 1.2, 5.6, 25.2) * ANG(0, 0, 0.4), C.Ink)
+		end
+	end,
+	Top = function(p, _rng)
+		p:Box(-8, 16.4, 2, 8, 19, 14, C.Purple)
+		p:Box(-9.4, 15, -10, -8.4, 20, -9, C.Steel, { studs = false })
+		p:At(V(9, 1.2, 9), CF(-9, 21, -9.5) * ANG(-0.7, 0, 0), C.White)
+		p:At(V(6, 0.8, 6), CF(-9, 21.6, -10) * ANG(-0.7, 0, 0), C.Purple)
+		-- a giant DNA spiral
+		for k = 0, 13 do
+			local a, y = k * 0.5, 20 + k * 1.15
+			local x, z = math.cos(a) * 3.2, math.sin(a) * 3.2
+			p:Glow(V(1.6, 1.6, 1.6), CF(x, y, 8 + z), C.DNA)
+			p:Glow(V(1.6, 1.6, 1.6), CF(-x, y, 8 - z), C.Teal)
+			p:Trim(V(5.4, 0.4, 0.4), CF(0, y, 8) * ANG(0, -a, 0), C.White)
+		end
+	end,
+}
+
+local COVERS = { { { -9, -13 }, { 8, -19 } }, { { 9.6, 4 }, { -8.6, -3.4 } }, { { -7.6, 18.4 }, { 7.4, 14 } } }
 
 function RunProps.Landmark(id: string, parent: Instance, cf: CFrame, rng: Random): { [string]: any }
 	local p = pen(parent, "Landmark_" .. id, cf)
-	local info = Build[id](p, rng)
-	namePost(p, id, -9.5, -23, 0.25)
-	return { Model = p.Model, Chest = cf * info.Chest, Small = info.Small and cf * info.Small, Doors = (function()
-		local out = {}
-		for _, d in info.Doors do
-			table.insert(out, cf * d)
+	local look = LOOKS[id]
+	local F = RunProps.Fort
+	local W = F.Walls
+	local wall = { studs = not look.Smooth }
+	-- floors
+	for k = 1, 3 do
+		p:Box(-HALF, -0.6, W[k], HALF, 0.12, W[k + 1], look.Floor[k % 2 + 1], { studs = not look.Smooth })
+	end
+	p:Box(-F.Vault, -0.6, W[4], F.Vault, 0.14, F.Back, look.Trim, { studs = false })
+	p:Box(-6, -0.6, W[1] - 4.5, 6, 0.1, W[1], look.Floor[1])
+	-- the side walls, in two colours, with thicker posts between the rooms
+	for _, s in { -1, 1 } do
+		p:Box(math.min(s * HALF, s * 18.4), 0, W[1] - 0.7, math.max(s * HALF, s * 18.4), HIGH, W[4] + 0.7, look.Wall, wall)
+		p:Box(math.min(s * 16.8, s * 18.6), 0, W[1] - 0.9, math.max(s * 16.8, s * 18.6), 1.6, W[4] + 0.9, look.Wall2, { studs = false })
+		for _, z in W do
+			p:Box(math.min(s * 16.3, s * 19), 0, z - 1.4, math.max(s * 16.3, s * 19), HIGH + 0.9, z + 1.4, look.Wall2, wall)
 		end
-		return out
-	end)() }
+	end
+	-- the walls across, each with a door
+	for i, z in W do
+		for _, s in { -1, 1 } do
+			p:Box(math.min(s * DOOR, s * HALF), 0, z - 0.7, math.max(s * DOOR, s * HALF), HIGH, z + 0.7, look.Wall, wall)
+			p:Box(math.min(s * DOOR, s * HALF), 0, z - 0.9, math.max(s * DOOR, s * HALF), 1.6, z + 0.9, look.Wall2, { studs = false })
+			p:Box(math.min(s * DOOR, s * 5.6), 0, z - 1.1, math.max(s * DOOR, s * 5.6), DOORH + 1, z + 1.1, look.Trim, { studs = false })
+		end
+		p:Box(-DOOR, DOORH, z - 0.7, DOOR, HIGH, z + 0.7, look.Wall, wall)
+		p:Box(-5.6, DOORH, z - 1.15, 5.6, DOORH + 1.05, z + 1.15, look.Trim, { studs = false })
+		if i < 4 then -- one lamp for every room
+			local x = if i % 2 == 0 then -11 else 11
+			p:Box(x - 0.6, 7.4, z + 0.7, x + 0.6, 7.9, z + 2, C.SteelDark, { studs = false, deco = true })
+			local lamp = p:Glow(V(1, 1.5, 1), CF(x, 8.7, z + 1.4), look.Lamp)
+			p:Light(lamp, look.Lamp:Lerp(Color3.new(1, 1, 1), 0.6), 26, 0.55)
+		end
+	end
+	-- the vault
+	for _, s in { -1, 1 } do
+		p:Box(math.min(s * F.Vault, s * 7.4), 0, W[4] + 0.7, math.max(s * F.Vault, s * 7.4), 9, F.Back + 1.4, look.Wall2, wall)
+	end
+	p:Box(-F.Vault, 0, F.Back, F.Vault, 9, F.Back + 1.4, look.Wall2, wall)
+	local shine = p:Glow(V(5, 0.4, 0.3), CF(0, 7.6, F.Back - 0.2), C.Gold)
+	p:Light(shine, C.Gold, 16, 1.4)
+	-- the dens: dark holes in the side walls, and a shed behind each
+	local dens = {}
+	for k, z in F.Dens do
+		dens[k] = {}
+		for _, s in { -1, 1 } do
+			p:Box(math.min(s * 18.4, s * 23.6), 0, z - 4, math.max(s * 18.4, s * 23.6), 8.4, z + 4, look.Wall2, wall)
+			p:At(V(0.5, 7, 6.4), CF(s * 16.85, 3.5, z), RGB(12, 10, 18), { studs = false, deco = true })
+			for _, q in { -3.6, 3.6 } do
+				p:At(V(0.9, 7.6, 0.9), CF(s * 16.75, 3.8, z + q), look.Trim, { studs = false, deco = true })
+			end
+			p:At(V(1, 1, 8.1), CF(s * 16.7, 7.6, z), look.Trim, { studs = false, deco = true })
+			for _, e in { -0.7, 0.7 } do -- something looks at you
+				p:Glow(V(0.12, 0.45, 0.6), CF(s * 16.55, 4.3, z + e), C.Red)
+			end
+			table.insert(dens[k], { From = cf * V(s * 20, 0, z), To = cf * V(s * 11.5, 0, z) })
+		end
+	end
+	-- things to hide behind
+	for _, room in COVERS do
+		for _, q in room do
+			look.Cover(p, q[1], q[2], rng)
+		end
+	end
+	look.Dress(p, rng)
+	-- the name over the entrance
+	local board = p:Box(-7.4, DOORH + 1.4, W[1] - 1.5, 7.4, HIGH + 1.4, W[1] - 0.8, Shade(Config.Raids[id].Color, 0.55), { studs = false })
+	p:Sign(board, Enum.NormalId.Front, Config.Raids[id].Name, C.White, 26)
+	p:Torch(-7.4, W[1] - 3.4, 6)
+	p:Torch(7.4, W[1] - 3.4, 6)
+	-- the gates: bars that sink into the ground
+	local gates = {}
+	for i = 2, 4 do
+		local z = W[i]
+		local g = Instance.new("Model")
+		g.Name = "Gate"
+		g.Parent = p.Model
+		local col = if i == 4 then C.Gold else look.Gate
+		local main = p:Box(-DOOR, 0.05, z - 0.3, DOOR, DOORH, z + 0.3, C.Ink, { studs = false, transp = 1, parent = g, name = "Solid" })
+		main.CastShadow = false
+		for k = -2, 2 do
+			p:At(V(0.8, DOORH, 0.8), CF(k * 1.9, DOORH / 2, z), col, { studs = false, deco = true, parent = g })
+		end
+		for _, y in { 1.6, 4.4, 7.2 } do
+			p:At(V(DOOR * 2, 0.6, 0.56), CF(0, y, z), Shade(col, 0.75), { studs = false, deco = true, parent = g })
+		end
+		p:At(V(2, 2, 1.3), CF(0, 4.4, z), if i == 4 then C.Yellow else C.Red, { studs = false, deco = true, parent = g, name = "Lock" })
+		g.PrimaryPart = main
+		gates[i] = g
+	end
+	-- the roof: hidden while you are inside
+	local before = {}
+	for _, d in p.Model:GetChildren() do
+		before[d] = true
+	end
+	p:Box(-19.6, HIGH + 0.9, W[1] - 2, 19.6, HIGH + 2.4, W[4] + 2, look.Roof)
+	p:Box(-14.6, HIGH + 2.4, W[1] + 3, 14.6, HIGH + 4.4, W[4] - 3, Shade(look.Roof, 1.1))
+	p:Box(-20, HIGH + 1.2, W[1] - 2.4, 20, HIGH + 1.8, W[4] + 2.4, look.Trim, { studs = false })
+	p:Box(-8, 9, W[4] + 2, 8, 10.2, F.Back + 2, look.Roof)
+	look.Top(p, rng)
+	local roof = Instance.new("Model")
+	roof.Name = "Roof"
+	for _, d in p.Model:GetChildren() do
+		if not before[d] then
+			d.Parent = roof
+		end
+	end
+	for _, d in roof:GetDescendants() do
+		if d:IsA("BasePart") then
+			d:AddTag("CameraIgnore")
+		end
+	end
+	roof.Parent = p.Model
+	return { Model = p.Model, Chest = cf * CF(0, 0.14, 30.2), Small = cf * CF(-14.4, 0.12, 5.4) * ANG(0, -math.pi / 2, 0), Dens = dens, Gates = gates }
 end
 
 return RunProps

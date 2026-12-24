@@ -49,7 +49,7 @@ local function capColour(c, x: number, z: number): Color3
 		end
 	elseif c.Mark then
 		local l = RunShape.Layout().Landmarks[c.Mark]
-		if (Vector2.new(x, z) - l.Pos).Magnitude < 20 then
+		if (Vector2.new(x, z) - l.Pos).Magnitude < 33 then
 			return pal.Path[(math.floor(x / 8) + math.floor(z / 8)) % 2 + 1]
 		end
 	elseif c.Trail then

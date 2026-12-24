@@ -182,6 +182,7 @@ local Tablet = lazy("Tablet")
 local HUDModule = lazy("HUD")
 local HideUI = lazy("HideUI")
 local Hands = lazy("RunHands")
+local Building = lazy("RunBuild")
 
 local jumpHeld = false
 local jumpPulse = false
@@ -210,7 +211,15 @@ local ACTIONS = {
 			callAction("PH_Aim", if State.Aiming then Enum.UserInputState.End else Enum.UserInputState.Begin, input)
 		end,
 	},
-	Reload = { down = function(input) callAction("PH_Reload", Enum.UserInputState.Begin, input) end },
+	Reload = {
+		down = function(input)
+			if SURVIVAL and Building().Active then
+				Building().Turn()
+			else
+				callAction("PH_Reload", Enum.UserInputState.Begin, input)
+			end
+		end,
+	},
 	Alt = {
 		down = function(input) callAction("PH_Alt", Enum.UserInputState.Begin, input) end,
 		up = function(input) callAction("PH_Alt", Enum.UserInputState.End, input) end,
@@ -270,8 +279,24 @@ local ACTIONS = {
 	Photo = { down = function(input) callAction("PH_Photo", Enum.UserInputState.Begin, input) end },
 	Take = { down = function() Hands().Take() end },
 	Drag = { down = function() Hands().Carry() end },
-	Eat = { down = function() Hands().EatNow() end },
-	Drop = { down = function() Hands().Drop() end },
+	Eat = {
+		down = function()
+			if Hands().HasRaw() and Hands().AtFire() then
+				Hands().Cook()
+			else
+				Hands().EatNow()
+			end
+		end,
+	},
+	Drop = {
+		down = function()
+			if Building().Active then
+				Building().Stop()
+			else
+				Hands().Drop()
+			end
+		end,
+	},
 	Store = { down = function() HUDModule().OpenStore() end },
 	Hide = { down = function() HideUI().Toggle() end },
 	Zoom = { down = function() Camera().NextZoom() end },
@@ -554,7 +579,12 @@ end
 local function refresh(b, ctx: string): boolean
 	local id = b.Id
 	local label, sub, lit, dim, cdFrac = DEFS[id].Label, "", false, false, 0
-	if id == "Fire" then
+	local building = if SURVIVAL and ctx == "Ranger" then Building().Active else nil
+	if building and (id == "Take" or id == "Drag" or id == "Eat" or id == "Aim" or id == "Ult" or (id == "Reload" and building.Hammer)) then
+		return false
+	elseif building and (id == "Fire" or id == "Reload" or id == "Drop") then
+		label = if id == "Reload" then "TURN" elseif id == "Drop" then "DONE" elseif building.Hammer then "REMOVE" else "BUILD"
+	elseif id == "Fire" then
 		local info = State.WeaponInfo
 		local color = b.Color
 		local itemId = activeItemId()
@@ -601,7 +631,9 @@ local function refresh(b, ctx: string): boolean
 			return false
 		end
 	elseif id == "Eat" then
-		if not Hands().CanEat() then
+		if Hands().HasRaw() and Hands().AtFire() then
+			label = "COOK"
+		elseif not Hands().CanEat() then
 			return false
 		end
 	elseif id == "Drop" then

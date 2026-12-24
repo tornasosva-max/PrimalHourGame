@@ -23,7 +23,7 @@ RunShape.Sea = SEA
 RunShape.Radius = 312 -- open ground out to here, then cliffs
 RunShape.Limit = 372 -- the map is built out to here
 RunShape.CampRadius = 42
-RunShape.PadRadius = 25
+RunShape.PadRadius = 36 -- (v176: the raid places are whole buildings now)
 
 export type Landmark = { Id: string, Ring: number, Pos: Vector2, Yaw: number }
 export type Layout = {
@@ -71,9 +71,9 @@ local function make(seed: number): Layout
 			local angle = turn + (i - 1) % 2 * math.pi + (ring - 1) * 1.05 + rng:NextNumber(-wide, wide)
 			p = Vector2.new(math.cos(angle), math.sin(angle)) * rng:NextNumber(span[1], span[2])
 			local mid = river.Off + math.sin(p:Dot(river.Dir) / river.Wave + river.Phase) * river.Amp
-			local good = math.abs(p:Dot(river.Side) - mid) >= 44
+			local good = math.abs(p:Dot(river.Side) - mid) >= 52
 			for _, other in landmarks do
-				good = good and (other.Pos - p).Magnitude > 70
+				good = good and (other.Pos - p).Magnitude > 86
 			end
 			if good then
 				break
@@ -84,11 +84,11 @@ local function make(seed: number): Layout
 		local along = p:Dot(river.Dir)
 		local mid = river.Off + math.sin(along / river.Wave + river.Phase) * river.Amp
 		local gap = side - mid
-		if math.abs(gap) < 44 then
-			p += river.Side * ((if gap >= 0 then 44 else -44) - gap)
+		if math.abs(gap) < 52 then
+			p += river.Side * ((if gap >= 0 then 52 else -52) - gap)
 		end
-		if p.Magnitude > 284 then
-			p = p.Unit * 284
+		if p.Magnitude > 270 then
+			p = p.Unit * 270
 		end
 		p = Vector2.new(math.round(p.X / CELL) * CELL, math.round(p.Y / CELL) * CELL)
 		-- the front looks at the camp, square to the grid
@@ -157,6 +157,11 @@ end
 local function compute(x: number, z: number)
 	local L = RunShape.Layout()
 	local d = math.sqrt(x * x + z * z)
+	for i, l in L.Landmarks do
+		if (Vector2.new(x, z) - l.Pos).Magnitude < RunShape.PadRadius then
+			return { H = LEVEL, Kind = "pad", Biome = Config.Land, Mark = i }
+		end
+	end
 	-- cliffs all round (decided on a coarse grid: big blocks, few parts)
 	local mx, mz = (math.floor(x / 16) + 0.5) * 16, (math.floor(z / 16) + 0.5) * 16
 	local md = math.sqrt(mx * mx + mz * mz) + noise(L, mx, mz, 70, 11) * 26
@@ -166,11 +171,6 @@ local function compute(x: number, z: number)
 	end
 	if d < RunShape.CampRadius then
 		return { H = LEVEL, Kind = "pad", Biome = Config.Land, Camp = true }
-	end
-	for i, l in L.Landmarks do
-		if (Vector2.new(x, z) - l.Pos).Magnitude < RunShape.PadRadius then
-			return { H = LEVEL, Kind = "pad", Biome = Config.Land, Mark = i }
-		end
 	end
 	local trail = RunShape.TrailDist(x, z)
 	local edge = riverEdge(L, x, z)
@@ -196,7 +196,7 @@ local function compute(x: number, z: number)
 	local gx, gz = (math.floor(x / 8) + 0.5) * 8, (math.floor(z / 8) + 0.5) * 8
 	local calm = math.clamp((trail - 8) / 14, 0, 1) * math.clamp((d - 56) / 20, 0, 1)
 	for _, l in L.Landmarks do
-		calm *= math.clamp(((Vector2.new(gx, gz) - l.Pos).Magnitude - 32) / 14, 0, 1)
+		calm *= math.clamp(((Vector2.new(gx, gz) - l.Pos).Magnitude - 40) / 14, 0, 1)
 	end
 	local n = noise(L, gx, gz, 62, 21) + 0.3 * noise(L, gx, gz, 24, 22)
 	if calm > 0.8 and n > 0.46 then

@@ -43,6 +43,9 @@ local HuntService = require(Services.HuntService)
 local ItemService = require(Services.ItemService)
 local MapPinService = require(Services.MapPinService)
 local RewardService = require(Services.RewardService)
+local Builds = require(Services.Survival.Builds)
+local DamageService = require(Services.DamageService)
+local Fighters = require(Services.Survival.Fighters)
 local Gather = require(Services.Survival.Gather)
 local Loose = require(Services.Survival.Loose)
 local Raids = require(Services.Survival.Raids)
@@ -67,6 +70,9 @@ local Run: any = {
 	IsNight = false,
 	Dark = false, -- the campfire is out
 	Level = 1, Fuel = 0, Gears = 0, Lives = 0,
+	Bench = 1, -- the workbench's own level (v176)
+	Has = {}, -- what stands in the camp: Has.Pot, Has.Clock ...
+	Skip = false, -- the next night is jumped over
 	Stats = { Kills = 0, Raids = 0 },
 }
 SurvivalService.Run = Run
@@ -141,7 +147,12 @@ function Run.LightRadius(): number
 end
 
 function Run.Lit(pos: Vector3): boolean
-	return (pos * FLAT).Magnitude < Run.LightRadius() + 2
+	return (pos * FLAT).Magnitude < Run.LightRadius() + 2 or Builds.Lit(pos) or Raids.Within(pos)
+end
+
+-- how far you can build (also while the fire is out)
+function Run.CampLight(): number
+	return gen().Light
 end
 
 function Run.Open(): number
@@ -160,6 +171,7 @@ local function publish()
 	RS:SetAttribute("Run_Lives", Run.Lives)
 	RS:SetAttribute("Run_Dark", Run.Dark)
 	RS:SetAttribute("Run_Beds", Run.Beds)
+	RS:SetAttribute("Run_Bench", Run.Bench)
 	local board = map and map.Camp.Bench:FindFirstChild("Board")
 	local sign = board and board:FindFirstChild("Counter", true)
 	if sign then
@@ -515,10 +527,17 @@ function Run.SpawnDino(species: string, pos: Vector3, o: { Group: any?, Index: n
 	if not m then
 		return nil
 	end
-	local hp = math.max(12, math.floor((m:GetAttribute("MaxHealth") or 50) * (o.Health or 1)))
+	local k = Config.Fight.Kinds[species] -- (v176: made for an axe, not for guns)
+	local hp = math.max(12, math.floor((k and k.Health or m:GetAttribute("MaxHealth") or 50) * (o.Health or 1)))
 	m:SetAttribute("MaxHealth", hp)
 	m:SetAttribute("Health", hp)
-	m:SetAttribute("Power", 1 + ((o.Bite or 1) - 1) / 0.6) -- (DinoService.damagePlayer: bite x (1 + (Power - 1) x 0.6))
+	if k and k.Role then
+		m:SetAttribute("Power", 1)
+		m:SetAttribute("Role", k.Role)
+		Fighters.Attach(m, o.Bite or 1)
+	else
+		m:SetAttribute("Power", 1 + ((o.Bite or 1) - 1) / 0.6) -- (DinoService.damagePlayer: bite x (1 + (Power - 1) x 0.6))
+	end
 	if o.Kind then
 		runMobs[m] = o.Kind
 	end
@@ -583,7 +602,7 @@ local function wild()
 		if roll <= 0 then
 			local group = {}
 			for i = 1, if id == "Compsognathus" then 3 elseif id == "Velociraptor" and Run.Night > 3 then 2 else 1 do
-				Run.SpawnDino(id, p + V3(i * 3, 0, 0), { Group = group, Index = i, Kind = "Wild", Health = 0.65 + 0.03 * Run.Night, Bite = 0.6 + 0.02 * Run.Night })
+				Run.SpawnDino(id, p + V3(i * 3, 0, 0), { Group = group, Index = i, Kind = "Wild", Health = 1 + 0.03 * (Run.Night - 1), Bite = 0.85 + 0.02 * Run.Night })
 			end
 			return
 		end
@@ -599,14 +618,14 @@ local function chewer(m: Model, bored: boolean?)
 	local lastBite = 0
 	local drain = Config.DinoDrain * 1.4 * (if m:GetAttribute("Species") == "Compsognathus" then 0.5 else 1)
 	d.Chewer = true
-	d.Brain = function(dd): boolean
+	d.Task = function(dd): boolean
 		-- nothing left to chew on (or it only came here because nobody was standing): back to the hunt
 		if (Run.Dark or bored) and #standing() > 0 then
-			dd.Brain = nil
+			dd.Task = nil
 			return false
 		end
 		if (m:GetAttribute("HurtAt") or 0) > workspace:GetServerTimeNow() - 1 then
-			dd.Brain = nil -- (hit it and it goes for you)
+			dd.Task = nil -- (hit it and it goes for you)
 			local who = Players:GetPlayerByUserId(m:GetAttribute("LastAttacker") or 0)
 			if who then
 				DinoService.Hunt(m, who)
@@ -616,7 +635,8 @@ local function chewer(m: Model, bored: boolean?)
 		local pos = dd.Root.Position * FLAT
 		local reach = 5 + (m:GetAttribute("Size") or 6) * 0.5
 		if pos.Magnitude > reach + 1.5 then
-			DinoService.MoveTo(dd, pos.Unit * reach, dd.Def.Speed.Run * 0.85)
+			local k = Config.Fight.Kinds[dd.Species]
+			Fighters.Go(dd, pos.Unit * reach, k and k.Speed or 12)
 		else
 			DinoService.Stop(dd)
 			DinoService.Face(dd, Vector3.zero)
@@ -659,6 +679,12 @@ local function planNight()
 	Run.NightKind = kind(Run.Nights, Run.Night)
 	RS:SetAttribute("Run_Tonight", Run.NightKind)
 	RS:SetAttribute("Run_Tomorrow", kind(Run.Nights + 1, Run.Night + 1 + Run.Beds))
+end
+
+function Run.SetBeds(n: number)
+	Run.Beds = n
+	planNight()
+	publish()
 end
 
 local function startNight(blood: boolean)
@@ -746,7 +772,7 @@ local function countChewers()
 	local n = 0
 	for m, kind in runMobs do
 		local d = kind ~= "Wild" and DinoService.Get(m)
-		if d and not d.Dead and d.Brain and d.Chewer and (d.Root.Position * FLAT).Magnitude < 13 + (m:GetAttribute("Size") or 6) * 0.45 then
+		if d and not d.Dead and d.Task and d.Chewer and (d.Root.Position * FLAT).Magnitude < 13 + (m:GetAttribute("Size") or 6) * 0.45 then
 			n += 1
 		end
 	end
@@ -757,7 +783,7 @@ local function hunters()
 	local alive = standing()
 	for m, kind in runMobs do
 		local d = kind ~= "Wild" and DinoService.Get(m)
-		if d and not d.Dead and not d.Brain and (not d.Target or not DinoService.ValidTarget(d.Target, d)) then
+		if d and not d.Dead and not d.Task and (not d.Target or not DinoService.ValidTarget(d.Target, d)) then
 			local best, bd = nil, math.huge
 			for _, p in alive do
 				local r = Run.Root(p)
@@ -830,9 +856,7 @@ end
 -- Workbench ----------------------------------------------------------------------------------------------------
 
 local function costOf(player: Player, entry: any): number?
-	if entry.Id == "Bed" then
-		return entry.Costs[Run.Beds + 1]
-	elseif entry.Costs then
+	if entry.Costs then
 		return entry.Costs[Gather.Tier(player, entry.Id)]
 	elseif entry.Id == "Gun" then
 		local id = require(Services.WeaponService).GetEquipped(player)
@@ -854,6 +878,16 @@ local function craft(player: Player, id: any)
 	if (root.Position - map.Camp.Bench:GetPivot().Position).Magnitude > 22 then
 		return
 	end
+	if id == "BenchUp" then -- v176: the bench itself gets better and can make more
+		local price = Config.BenchLevels[Run.Bench]
+		if price and Run.Gears >= price then
+			Run.Gears -= price
+			Run.Bench += 1
+			publish()
+			fire("BenchUp", { Level = Run.Bench })
+		end
+		return
+	end
 	local entry
 	for _, e in Config.Bench do
 		if e.Id == id then
@@ -861,7 +895,7 @@ local function craft(player: Player, id: any)
 		end
 	end
 	local cost = entry and costOf(player, entry)
-	if not cost or (entry.Fire and Run.Level < entry.Fire) then
+	if not cost or entry.Build or entry.Hammer or Run.Bench < (entry.Bench or 1) then
 		return
 	end
 	if Run.Gears < cost then
@@ -873,13 +907,7 @@ local function craft(player: Player, id: any)
 		return
 	end
 	Run.Gears -= cost
-	if id == "Bed" then
-		Run.Beds += 1
-		local at = map.Camp.CFrame * Config.Beds[Run.Beds]
-		require(ServerStorage.Build.Run.RunProps).Bed(map.Camp.Model, CFrame.lookAt(at, map.Camp.CFrame.Position), Run.Beds)
-		planNight()
-		fire("Bed", { Beds = Run.Beds, Pos = at })
-	elseif entry.Costs then
+	if entry.Costs then
 		Gather.Give(player, id, Gather.Tier(player, id) + 1)
 	elseif id == "Gun" then
 		local gun = require(Services.WeaponService).GetEquipped(player)
@@ -1050,6 +1078,8 @@ local function onDawn()
 	Run.Nights += 1
 	planNight()
 	regrow()
+	Builds.Dawn()
+	Raids.Dawn()
 	Trader.Day(Run.Night)
 	for _, p in Players:GetPlayers() do
 		local coins = Config.Pay.Coins + Config.Pay.PerNight * survived
@@ -1075,7 +1105,15 @@ local function onPhase(phase: string, old: string?, blood: boolean)
 	if map then
 		showFuel(true)
 	end
-	if phase == "Night" then
+	if phase == "Night" and Run.Skip then
+		Run.Skip = false
+		fire("Skipped")
+		task.delay(1.5, function() -- (the time gate: straight to the morning)
+			if Run.State == "Play" and Run.IsNight then
+				DayNightService.SetPhase("Dawn", 0)
+			end
+		end)
+	elseif phase == "Night" then
 		startNight(blood)
 	elseif was then
 		onDawn()
@@ -1092,6 +1130,8 @@ end
 
 local function clearRun()
 	Raids.Clear()
+	Builds.Setup(Run)
+	Fighters.Setup(Run, Builds)
 	Stalker.Clear()
 	Trader.Clear()
 	Loose.Clear()
@@ -1134,13 +1174,14 @@ local function build()
 	map = require(ServerStorage.Build.Run.RunBuilder).BuildAsync(seed)
 	print(`[Survival] map {seed}: {map.Report.Blocks} blocks, {map.Report.Plants} plants, {map.Report.Seconds} s`)
 	local RunProps = require(ServerStorage.Build.Run.RunProps)
-	Raids.Setup(Run, map.Landmarks, RunProps.Chest, RunProps.RaidButton)
+	Raids.Setup(Run, map.Landmarks, RunProps.Chest)
 	Stalker.Setup(Run)
 	Loose.Setup(Run)
 	Trader.Setup(Run, map)
 	placeNodes()
 	Run.Night, Run.Level, Run.Fuel, Run.Gears = 1, 1, Config.StartFuel, 0
 	Run.Nights, Run.Beds, Run.BossDone, Run.Endless = 1, 0, 0, false
+	Run.Bench = 1
 	planNight()
 	RS:SetAttribute("Run_Chewers", 0)
 	Run.Dark, Run.IsNight = false, false
@@ -1234,6 +1275,7 @@ function SurvivalService.Init()
 	dropFolder.Name = "RunDrops"
 	dropFolder.Parent = workspace
 	Gather.Init(Run)
+	Fighters.Init()
 	build()
 
 	HuntService.RunKill = onKill
@@ -1276,9 +1318,13 @@ function SurvivalService.Init()
 		task.delay(0.5, checkOver)
 	end)
 
-	Net.OnServerEvent("Run", 10, 16, function(player, what, id)
+	Net.OnServerEvent("Run", 12, 20, function(player, what, id, x, z, yaw)
 		if what == "Craft" then
 			craft(player, id)
+		elseif what == "Place" then
+			Builds.Place(player, id, x, z, yaw)
+		elseif what == "Unbuild" then
+			Builds.Unbuild(player, id)
 		elseif what == "Grab" then
 			Loose.Grab(player, id)
 		elseif what == "LetGo" then
@@ -1287,6 +1333,8 @@ function SurvivalService.Init()
 			Loose.Take(player, id)
 		elseif what == "Drop" then
 			Loose.Drop(player, id)
+		elseif what == "Cook" then
+			Loose.Cook(player)
 		elseif what == "Eat" then
 			Loose.Eat(player, id)
 		elseif what == "Trade" then
@@ -1345,6 +1393,7 @@ function SurvivalService.Init()
 			fast = 0
 			pickUps()
 			Loose.Step(0.2)
+			Builds.Step()
 			for _, player in standing() do
 				local root = Run.Root(player)
 				if root and root.Position.Y < -30 then
@@ -1437,11 +1486,54 @@ SurvivalService.Test = {
 			DinoService.Despawn(m)
 		end
 	end,
-	RaidStart = function(id: string, player: Player)
-		local r = Raids.Get(id)
-		if r then
-			Raids.Start(r, player)
+	RaidInfo = function(id: string?)
+		local out = {}
+		for _, r in Raids.All() do
+			if not id or r.Info.Id == id then
+				table.insert(out, { Id = r.Info.Id, Ring = r.Info.Ring, State = r.State, Stage = r.Stage, Group = r.Group, Mobs = #r.Mobs, Level = r.Level, CFrame = r.Info.CFrame, Chest = r.Info.Chest })
+			end
 		end
+		return out
+	end,
+	RaidDawn = Raids.Dawn,
+	-- a real hit on every dino around somebody (or in a raid)
+	HitAll = function(player: Player, amount: number, studs: number?): number
+		local n = 0
+		local root = Run.Root(player)
+		for m in DinoService.All() do
+			local d = DinoService.Get(m)
+			if root and d and not d.Dead and (d.Root.Position - root.Position).Magnitude < (studs or 45) then
+				DamageService.Apply(m, amount, { Player = player, Kind = "Melee", Zone = "Body" })
+				n += 1
+			end
+		end
+		return n
+	end,
+	Build = function(player: Player, id: string, x: number, z: number, yaw: number)
+		Builds.Place(player, id, x, z, yaw)
+		return #Builds.List
+	end,
+	Unbuild = Builds.Unbuild,
+	Builds = function()
+		local out = {}
+		for _, b in Builds.List do
+			table.insert(out, { Id = b.Id, Health = b.Health, Model = b.Model, Items = b.Items and #b.Items })
+		end
+		return out
+	end,
+	Bench = function(n: number)
+		Run.Bench = n
+		publish()
+	end,
+	Hunt = function(m: Model, player: Player)
+		DinoService.Hunt(m, player)
+	end,
+	Chew = function(m: Model)
+		runMobs[m] = "Attack"
+		chewer(m)
+	end,
+	RunState = function(key: string)
+		return Run[key]
 	end,
 	Phase = function(name: string, progress: number?)
 		DayNightService.SetPhase(name, progress or 0)

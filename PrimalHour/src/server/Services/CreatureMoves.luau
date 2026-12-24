@@ -3128,6 +3128,9 @@ local function setFor(d): { Move }?
 end
 
 function CreatureMoves.Has(d): boolean
+	if d.Model:GetAttribute("Role") then
+		return false -- (v176, survival: Survival/Fighters is all they do; nothing that throws or grabs you)
+	end
 	return setFor(d) ~= nil and not d.Owner and not d.Def.Cave and not d.Model:GetAttribute("Boss") and not d.Model:GetAttribute("Minion")
 end
 

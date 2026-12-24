@@ -175,6 +175,31 @@ function RunHands.CanEat(): boolean
 	return free() and (targetFood() ~= nil or ((player:GetAttribute("Food") or 100) < 80 and foodInSack()))
 end
 
+-- raw meat with you? (v176: E at the campfire cooks all of it)
+function RunHands.HasRaw(): boolean
+	local h = RunHands.Holding
+	if h and h.Parent and Config.Items[h:GetAttribute("Item") or ""].Cook then
+		return true
+	end
+	for _, k in string.split(player:GetAttribute("Run_Sack") or "", ",") do
+		if Config.Items[k] and Config.Items[k].Cook then
+			return true
+		end
+	end
+	return false
+end
+function RunHands.AtFire(): boolean
+	local r = myRoot()
+	return r ~= nil and (r.Position * FLAT).Magnitude < Config.CookStuds
+end
+function RunHands.Cook()
+	if RunHands.Holding then
+		RunHands.LetGo()
+	else
+		send("Cook")
+	end
+end
+
 function RunHands.EatFromSack()
 	send("Eat")
 end
@@ -255,7 +280,25 @@ end
 
 -- Flashlight --------------------------------------------------------------------------------------------------------------
 
-type Torch = { Root: BasePart, At: Attachment, Spot: SpotLight, Model: Model, Tier: number }
+type Torch = { Root: BasePart, At: Attachment, Spot: SpotLight, Model: Model, Tier: number, Cone: BasePart, Long: number }
+
+-- v176 the light you can see in the air: a soft cone, just as wide as what the flashlight reaches (it is also what
+-- scares the Stalker away)
+local CONE = 0.9
+local function makeCone(def: any): (BasePart, number)
+	local long = math.min(def.Range * 0.72, 40)
+	local wide = math.tan(math.rad(def.Angle / 2)) * long * 2
+	local models = RS:FindFirstChild("RunModels")
+	local made = models and models:FindFirstChild("LightCone") :: BasePart? -- (Build/PlaceSetup)
+	local p = if made then made:Clone() else Instance.new("Part")
+	p.Name = "TorchCone"
+	p.Anchored, p.CanCollide, p.CanQuery, p.CanTouch, p.CastShadow = true, false, false, false, false
+	p.Transparency = if made then CONE else 1
+	p.Size = Vector3.new(wide, long, wide)
+	p:AddTag("CameraIgnore")
+	p.Parent = fx
+	return p, long
+end
 local torches: { [Player]: Torch } = {}
 
 local function dropTorch(p: Player)
@@ -263,6 +306,7 @@ local function dropTorch(p: Player)
 	if t then
 		torches[p] = nil
 		t.At:Destroy()
+		t.Cone:Destroy()
 		t.Model:Destroy()
 	end
 end
@@ -302,7 +346,8 @@ local function stepTorches()
 			w.Part0, w.Part1 = torso :: BasePart, m.PrimaryPart
 			w.Parent = m.PrimaryPart
 			m.Parent = fx
-			torches[p] = { Root = root, At = at, Spot = s, Model = m, Tier = tier }
+			local cone, long = makeCone(def)
+			torches[p] = { Root = root, At = at, Spot = s, Model = m, Tier = tier, Cone = cone, Long = long }
 		end
 	end
 	for p in torches do
@@ -318,10 +363,13 @@ local function aimTorches()
 			local dir = if p == player then workspace.CurrentCamera.CFrame.LookVector else t.Root.CFrame.LookVector
 			local from = t.Root.Position + Vector3.new(0, 2, 0)
 			t.At.WorldCFrame = CFrame.lookAt(from + dir * 1.5, from + dir * 10)
+			local lamp = if t.Model.PrimaryPart then t.Model.PrimaryPart.Position else from
+			t.Cone.CFrame = CFrame.lookAlong(lamp + dir * (t.Long / 2), dir) * CFrame.Angles(math.pi / 2, 0, 0)
 			if p == player then
 				-- an almost empty battery flickers
 				local left = p:GetAttribute("Run_Battery") or 100
 				t.Spot.Enabled = left > 12 or (os.clock() * 7) % 1 > 0.25
+				t.Cone.Transparency = if t.Spot.Enabled then CONE else 1
 			end
 		end
 	end
@@ -593,6 +641,25 @@ function RunHands.Init()
 			RunHands.Take()
 		end
 	end)
+	local Build = require(Controllers.RunBuild)
+	-- the campfire's own bubble: COOK, only while you carry raw meat
+	local spot = Instance.new("Part")
+	spot.Name = "CookSpot"
+	spot.Size, spot.Transparency = Vector3.one, 1
+	spot.Anchored, spot.CanCollide, spot.CanQuery, spot.CanTouch, spot.CastShadow = true, false, false, false, false
+	spot.CFrame = CFrame.new(0, 26, 0)
+	spot.Parent = fx
+	local cook = prompt("Cook", "COOK MEAT", Enum.KeyCode.E, Enum.KeyCode.ButtonX)
+	cook.MaxActivationDistance = Config.CookStuds + 2
+	cook.ClickablePrompt = true
+	cook.Exclusivity = Enum.ProximityPromptExclusivity.AlwaysShow
+	cook.Parent = spot
+	cook.Triggered:Connect(function()
+		RunHands.Cook()
+	end)
+	RunService.Heartbeat:Connect(function()
+		cook.Enabled = free() and not Build.Active and target == nil and RunHands.HasRaw() and RunHands.AtFire()
+	end)
 	Actions.Bind("PH_RunFood", function(_, state)
 		if state == Enum.UserInputState.Begin and not State.Downed and free() then
 			if targetFood() then
@@ -621,7 +688,16 @@ function RunHands.Init()
 	end)
 
 	-- the mouse button on a thing drags it, everywhere else it swings
+	local wasBuilding = false
 	CombatController.BeforeFire = function(began: boolean): boolean
+		if Build.Active and began then -- (v176: the button puts it down)
+			wasBuilding = true
+			Build.Place()
+			return true
+		elseif wasBuilding and not began then
+			wasBuilding = false
+			return true
+		end
 		if touch() then
 			return false
 		end

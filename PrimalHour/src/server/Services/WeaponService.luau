@@ -575,6 +575,7 @@ end
 
 -- Melee / cone ------------------------------------------------------------------------------------
 
+local SURVIVAL = require(game:GetService("ReplicatedStorage").Shared.Modules.Place).IsSurvival
 local function overlapTargets(cf: CFrame, size: Vector3, player: Player): { [Model]: { Part: BasePart, Zone: string } }
 	local params = OverlapParams.new()
 	params.FilterType = Enum.RaycastFilterType.Exclude
@@ -625,7 +626,13 @@ local function swing(player: Player, weaponId: string, stats)
 		return
 	end
 	local cf = root.CFrame * CFrame.new(0, 0.5, -range / 2)
-	for target, hit in overlapTargets(cf, Vector3.new(width, 7, range), player) do
+	local tall = 7
+	if SURVIVAL then -- v176: heads sit higher and further forward than the old box reached
+		range += 2.5
+		tall = 13
+		cf = root.CFrame * CFrame.new(0, 3, -range / 2 + 0.5)
+	end
+	for target, hit in overlapTargets(cf, Vector3.new(width, tall, range), player) do
 		if hit.Zone == "Vine" then
 			if table.find(def.Effects or {}, "CutVines") then
 				local vine = target :: any

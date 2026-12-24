@@ -57,6 +57,8 @@ local SURVIVAL = {
 	Controllers.BossFx,
 	Controllers.CreatureFx,
 	Controllers.SurvivalController,
+	Controllers.RunFx,
+	Controllers.RunBuild,
 	Controllers.RunHands,
 	Controllers.RunArrival,
 	UI.ShopKit,

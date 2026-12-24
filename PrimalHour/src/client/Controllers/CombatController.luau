@@ -894,6 +894,14 @@ function CombatController.Init()
 				nextInRow(1)
 			elseif input.KeyCode == Enum.KeyCode.ButtonL1 then
 				nextInRow(-1)
+			elseif not State.DinoMode then -- v176: zoom with the keys Roblox players know (wheel: below, phones: pinch)
+				if input.KeyCode == Enum.KeyCode.I then
+					CameraController.AddZoom(1 / 1.3)
+				elseif input.KeyCode == Enum.KeyCode.O then
+					CameraController.AddZoom(1.3)
+				elseif input.KeyCode == Enum.KeyCode.ButtonR3 then
+					CameraController.NextZoom()
+				end
 			end
 			return
 		end
@@ -915,8 +923,8 @@ function CombatController.Init()
 		if processed or input.UserInputType ~= Enum.UserInputType.MouseWheel or State.TabletOpen or State.IsMouseFree() or State.DinoMode then
 			return -- (v169: as a dino the wheel zooms, see DinoModeController)
 		end
-		if SURVIVAL then
-			nextInRow(if input.Position.Z > 0 then -1 else 1)
+		if SURVIVAL then -- (v176: the wheel zooms, the number keys pick)
+			CameraController.AddZoom(1.13 ^ -math.clamp(input.Position.Z, -3, 3))
 			return
 		end
 		local offset = if State.BarPage == "Utility" then 5 else 0

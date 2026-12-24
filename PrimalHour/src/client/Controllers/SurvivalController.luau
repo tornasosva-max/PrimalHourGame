@@ -388,11 +388,54 @@ local function buildSigns()
 			end
 			for _, m in CollectionService:GetTagged("RunLandmark") do
 				if m:GetAttribute("Index") == i then
-					return m:GetAttribute("RaidState") == "Ready"
+					return m:GetAttribute("RaidState") ~= "Done"
 				end
 			end
 			return true
 		end)
+	end
+end
+
+-- v176 the radar: the closest chests nobody opened yet
+local blips: { any } = {}
+local function stepRadar(hide: boolean, at: Vector3)
+	local list = {}
+	if not hide and string.find(RS:GetAttribute("Run_Has") or "", "Radar") then
+		local open = RS:GetAttribute("Run_Open") or 92
+		for _, m in CollectionService:GetTagged("RunChest") do
+			if m:IsA("Model") and not m:GetAttribute("Open") and not m:GetAttribute("Raid") and m:IsDescendantOf(workspace) then
+				local pos = m:GetPivot().Position
+				local d = (pos - at).Magnitude
+				if (pos * Vector3.new(1, 0, 1)).Magnitude < open and d > 14 then
+					table.insert(list, { Pos = pos, D = d })
+				end
+			end
+		end
+		table.sort(list, function(a, b)
+			return a.D < b.D
+		end)
+	end
+	for i = 1, 4 do
+		local e = list[i]
+		if e and not blips[i] then
+			local p = Instance.new("Attachment")
+			p.Parent = workspace.Terrain
+			local b = Instance.new("BillboardGui")
+			b.Name = "PH_Blip"
+			b.AlwaysOnTop, b.LightInfluence = true, 0
+			b.Size = UDim2.fromOffset(60, 40)
+			b.Adornee = p
+			b.Parent = signGui
+			require(UI.Cartoon).Icon(b, "Chest", 24, { AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.fromScale(0.5, 0) })
+			blips[i] = { Pin = p, Gui = b, Text = require(UI.Plain).Text(b, "", 11, { Position = UDim2.fromOffset(0, 25), Size = UDim2.new(1, 0, 0, 13) }) }
+		end
+		if blips[i] then
+			blips[i].Gui.Enabled = e ~= nil
+			if e then
+				blips[i].Pin.WorldPosition = e.Pos + Vector3.new(0, 5, 0)
+				blips[i].Text.Text = tostring(math.floor(e.D / 5) * 5)
+			end
+		end
 	end
 end
 
@@ -406,6 +449,7 @@ local function stepSigns()
 		local d = ((s.Pos - at) * Vector3.new(1, 0, 1)).Magnitude
 		s.Gui.Enabled = not hide and d > s.Min and d < s.Max and s.Show()
 	end
+	stepRadar(hide, at)
 end
 
 -- The campfire's bar: level, how full, and how many dinos are putting it out right now

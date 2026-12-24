@@ -779,6 +779,9 @@ end
 -- from most of them.
 local function chaseSpeed(d: Dino, r: BasePart): number
 	local run = d.Def.Speed.Run
+	if SURVIVAL and not d.Model:GetAttribute("Boss") then
+		return math.min(run, 14) -- (v176: in a run you can always walk away from them)
+	end
 	local leaving = retreatSpeed(d, r)
 	if leaving > 4 and not d.Owner then
 		return math.max(run, math.min(leaving + 6, 23))
@@ -1306,7 +1309,7 @@ local FLEE_CAP = 18 -- studs/s (a Gallimimus used to bolt at 34; you sprint at 2
 local FLEE_BURST = 3.5 -- seconds of running before it gets tired
 local TIRED_TIME = 3.5 -- seconds it stands panting (a free shot / a free song)
 local function fleeSpeed(d: Dino): number
-	return math.min(d.Def.Speed.Run, FLEE_CAP)
+	return math.min(d.Def.Speed.Run, if SURVIVAL then 14 else FLEE_CAP)
 end
 
 -- Stampede: when one herd member is hurt, the whole herd flees.
@@ -2557,6 +2560,7 @@ DinoService.MoveTo = moveTo
 DinoService.Stop = stop
 DinoService.Face = face
 DinoService.Bite = tryAttack
+DinoService.Hurt = damagePlayer
 DinoService.Flee = flee
 DinoService.SetState = setState
 DinoService.ValidTarget = validTarget
@@ -2575,6 +2579,7 @@ function DinoService.SendHome(model: Model)
 	local d = dinos[model]
 	if d and not d.Dead then
 		d.Hunter, d.Brain, d.Target = nil, nil, nil
+		(d :: any).Task, (d :: any).Fort = nil, nil
 		setState(d, "Retreat")
 	end
 end

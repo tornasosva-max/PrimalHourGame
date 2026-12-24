@@ -76,9 +76,11 @@ local function runDinos(): { string }
 		add(k.Id)
 	end
 	for _, r in Run.Raids do
-		for _, wave in r.Waves do
-			for id in wave do
-				add(id)
+		for _, room in r.Rooms do
+			for _, group in room do
+				for id in group do
+					add(id)
+				end
 			end
 		end
 	end
@@ -93,6 +95,37 @@ local function runDinos(): { string }
 		end
 	end
 	return out
+end
+
+-- v176 the light of a flashlight as a cone you can see (client: Controllers/RunHands). A block with everything
+-- outside the cone cut away: tip up, 10 high, 10 wide
+local function lightCone(parent: Instance)
+	local H, R, N = 10, 5, 16
+	local tmp = Instance.new("Folder")
+	tmp.Parent = workspace
+	local function block(cf: CFrame, size: Vector3): Part
+		local p = Instance.new("Part")
+		p.Anchored, p.Size, p.CFrame = true, size, cf + Vector3.new(0, 400, 0)
+		p.Parent = tmp
+		return p
+	end
+	local base = block(CFrame.identity, Vector3.new(R * 2 + 4, H, R * 2 + 4))
+	local tip = Vector3.new(0, H / 2, 0)
+	local lean = math.atan(R / H)
+	local cut = {}
+	for i = 1, N do
+		local a = i / N * math.pi * 2
+		local out = Vector3.new(math.cos(a) * math.cos(lean), math.sin(lean), math.sin(a) * math.cos(lean))
+		table.insert(cut, block(CFrame.lookAt(tip + out * 20, tip), Vector3.new(40, 40, 40)))
+	end
+	local cone = base:SubtractAsync(cut, Enum.CollisionFidelity.Box, Enum.RenderFidelity.Precise)
+	tmp:Destroy()
+	cone.Name = "LightCone"
+	cone.UsePartColor = true
+	cone.Anchored, cone.CanCollide, cone.CanQuery, cone.CanTouch, cone.CastShadow = true, false, false, false, false
+	cone.Material, cone.Color, cone.Transparency = Enum.Material.Neon, Color3.fromRGB(255, 236, 170), 0.9
+	cone.CFrame = CFrame.new(0, -200, 0)
+	cone.Parent = parent
 end
 
 function PlaceSetup.DinosAsync(): number
@@ -144,6 +177,7 @@ function PlaceSetup.RunAsync(publish: boolean?): { [string]: any }
 		folder:ClearAllChildren()
 		folder.Parent = ReplicatedStorage
 		require(script.Parent.Run.RunProps).Helicopter(folder, CFrame.identity, false)
+		lightCone(folder)
 		local spawn = workspace:FindFirstChild("RunSpawn") or Instance.new("SpawnLocation")
 		spawn.Name = "RunSpawn"
 		spawn.Anchored, spawn.CanCollide, spawn.Transparency, spawn.Neutral, spawn.Duration = true, true, 1, true, 0 -- (the floor until the map is there)

@@ -3253,3 +3253,25 @@ The owner's list after playing v174, plus the plan from studying 99 Nights (form
 - The shared files DinoClient, DinoService, HUD, MobileControls, PhaseUI, CombatController, UltimateController and HitFeedbackController changed too:
   test the open world and the lobby again before their next publish.
 - Next: 4 lost scientists, more to build in camp, diamonds + starter classes, other lands and the ending.
+
+## v176 - real fights, raid buildings, building bench (survival)
+Owner's list: better axe/pick only from chests, dinos take a few hits, dinos you can outrun, flashlight cone, meat cooked at the
+fire, enemies with roles, head can be hit, no knockback, raids = whole buildings with stages, zoom back, workbench with beds and base building.
+- **Fighting** (`Services/Survival/Fighters.luau`, `Config.Survival.Fight`): every dino of the run has a role (model attribute `Role`):
+  Chase (runs and bites), Shoot (keeps far away and spits), Ram (marks a stripe, then charges), Tank (slow, a lot of health, marks a circle
+  and slams). Dinos with a Role never use `CreatureMoves` (no grabs or throws). First axe: 20 on the body, 30 on the head, up to 38 seen in play; a Velociraptor
+  (115) takes 4 hits. Speed cap 14 (you walk 17). Hits never push the player in survival (`Knock.luau`). Night bosses have axe-sized health.
+- **Zoom**: mouse wheel, pinch, I/O, R3 (`CameraController`, `CombatController`).
+- **Raids** (`Raids.luau`, `RunProps.Fort`): six buildings with one floor plan: 3 rooms, dens at the sides where the dinos come from, gates that
+  open when a room is empty, a treasure room with the chest. Walk in to start; everybody out = the room starts again. Roof hides while
+  you are inside. They come back stronger after 4 nights.
+- **Workbench** (`RunBuilds.luau` models + rules, `Builds.luau` server, `Controllers/RunBuild.luau` placing, `RunUI.luau` window): tabs CAMP
+  (beds: every night counts more days, berry farm, cook pot, clock, drill, time gate), BASE (wall, gate, spikes, crate, torch, strong wall,
+  radar, hammer, turret) and YOU. The bench has 4 levels, bought with scrap. Click = build, R = turn, X = done; phone: BUILD / TURN / DONE.
+  Dinos bite walls that are in the way, spikes hurt them.
+- **Cooking**: raw meat in the sack + standing at the fire = E / COOK cooks all of it.
+- **Flashlight cone**: `PlaceSetup` cuts it from blocks (`ReplicatedStorage.RunModels.LightCone`), so RunAsync must run before a publish.
+- Better axe and pick: no recipe; only from iron chests (tier 2) and golden chests (tier 3), by luck.
+- Checked in Studio: 374 scripts compile, real clicks on PC, phone simulator, one raid played to the chest with test damage, beds (night 2 -> 6
+  with three), crate, spikes + walls, leaving a raid, one big attack. NOT checked: two or more players, a whole run by hand, and the
+  lobby / open world with the shared-code changes (test them before their next publish). Not published yet (v175 + v176).

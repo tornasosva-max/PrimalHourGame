@@ -10,6 +10,7 @@ local RunService = game:GetService("RunService")
 
 local Shared = ReplicatedStorage.Shared
 local Config = require(Shared.Config.Survival)
+local Clock = require(Shared.Modules.DayNightClock)
 local Items = require(Shared.Modules.Items)
 local RunItems = require(Shared.Modules.RunItems)
 local RunShape = require(Shared.Modules.RunShape)
@@ -58,7 +59,13 @@ local function line(): (string, Color3)
 		return "Run to the fire!", R
 	elseif raid then
 		local left = RS:GetAttribute("Run_RaidLeft") or 0
-		return if left > 0 then `{left} left` else "Get ready!", Y
+		local state = RS:GetAttribute("Run_RaidState")
+		if state == "Open" then
+			return "Open the chest!", Y
+		elseif state == "Rest" then
+			return "The gate is open! Go on!", Y
+		end
+		return `Room {RS:GetAttribute("Run_RaidWave") or 1} of 3   💀 {left}`, Y
 	elseif (RS:GetAttribute("Run_Chewers") or 0) > 0 then
 		return "Dinos are at the fire!", R
 	elseif RS:GetAttribute("Run_Dark") then
@@ -68,7 +75,9 @@ local function line(): (string, Color3)
 	elseif root and open < RunShape.Radius and (root.Position * Vector3.new(1, 0, 1)).Magnitude > open - 9 then
 		return "Make the fire bigger to go further!", Y
 	elseif (player:GetAttribute("Food") or 100) <= Config.Hunger.Low then
-		return "You are hungry!", Y
+		return if require(Controllers.RunHands).HasRaw() then "Cook the meat at the fire!" else "You are hungry!", Y
+	elseif require(Controllers.RunHands).HasRaw() and phase ~= "Night" then
+		return "Cook the meat at the fire!", Y
 	elseif phase == "Night" then
 		return "", W
 	elseif RS:GetAttribute("Run_Tonight") == "Big" then
@@ -89,7 +98,12 @@ end
 
 local function refreshDay()
 	local night = RS:GetAttribute("DN_Phase") == "Night"
-	day.Text.Text = `{if night then "Night" else "Day"} {RS:GetAttribute("Run_Night") or 1}`
+	local time = ""
+	if string.find(RS:GetAttribute("Run_Has") or "", "Clock") then -- (the sun clock)
+		local info = Clock.GetPhaseInfo(Clock.GetCycleTime())
+		time = `   {if night then "🌙" else "☀️"} {Clock.FormatTime(info.Remaining)}`
+	end
+	day.Text.Text = `{if night then "Night" else "Day"} {RS:GetAttribute("Run_Night") or 1}{time}`
 	local text, color = line()
 	if day.Line.Text ~= text then
 		day.Line.Text = text

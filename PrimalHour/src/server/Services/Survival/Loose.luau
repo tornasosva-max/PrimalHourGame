@@ -318,7 +318,7 @@ function Loose.Eat(player: Player, m: any)
 	if not food then
 		return
 	end
-	if not Run.Eat(player, food * Config.FoodUnit) then
+	if not Run.Eat(player, food * Config.FoodUnit * (if Run.Has.Pot then Config.Builds.Pot.Food else 1)) then
 		return -- (not hungry: keep it)
 	end
 	if t then
@@ -328,6 +328,27 @@ function Loose.Eat(player: Player, m: any)
 		Run.PublishPlayer(player)
 	end
 	tell(player, "Ate", { Kind = kind, Pos = pos, N = food })
+end
+
+-- all the raw meat out of the sack into the fire (v176: one key at the campfire)
+function Loose.Cook(player: Player)
+	local root = free(player)
+	if not root or (root.Position * FLAT).Magnitude > Config.CookStuds + 2 then
+		return
+	end
+	local sack = Run.P(player).Sack
+	local n = 0
+	for i = #sack, 1, -1 do
+		local kind = sack[i]
+		if Config.Items[kind].Cook then
+			table.remove(sack, i)
+			task.delay(n * 0.22, feed, "Fire", kind, root.Position + Vector3.new(0, 1.5, 0), player)
+			n += 1
+		end
+	end
+	if n > 0 then
+		Run.PublishPlayer(player)
+	end
 end
 
 -- the trader's price: claws out of the sack

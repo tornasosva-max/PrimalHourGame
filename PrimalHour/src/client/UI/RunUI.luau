@@ -16,6 +16,7 @@ local Config = require(Shared.Config.Survival)
 local Consumables = require(Shared.Config.Consumables)
 local Weapons = require(Shared.Config.Weapons)
 local Net = require(Shared.Modules.Net)
+local RunBuilds = require(Shared.Modules.RunBuilds)
 local RunItems = require(Shared.Modules.RunItems)
 
 local UI = script.Parent
@@ -152,15 +153,21 @@ local function floatText(pos: Vector3, what: string, text: string)
 end
 RunUI.Float = floatText
 
--- Workbench: small tiles on the left, what you picked on the right --------------------------------------------------
+-- Workbench (v176): three tabs of small tiles, what you picked on the right, and the bench's own level on top ------------
 
 local bench: any = nil
-local picked = 1
+local tab = "Camp"
+local picks = { Camp = 1, Base = 1, You = 1 }
+local openBench: () -> ()
+
+local function building(): any
+	return require(Controllers.RunBuild)
+end
 
 -- the price now, or nil when there is nothing more to get
 local function benchCost(entry: any): number?
-	if entry.Id == "Bed" then
-		return entry.Costs[(RS:GetAttribute("Run_Beds") or 0) + 1]
+	if entry.Max and building().Count(entry.Id) >= entry.Max then
+		return nil
 	elseif entry.Costs then
 		local tier = if entry.Id == "Sack" then table.find(Config.Sacks, player:GetAttribute("Run_Bag") or 5) or 1 else player:GetAttribute("Run_" .. entry.Id) or 1
 		return entry.Costs[tier]
@@ -174,19 +181,15 @@ local function benchCost(entry: any): number?
 end
 
 local function locked(entry: any): boolean
-	return entry.Fire ~= nil and (RS:GetAttribute("Run_Level") or 1) < entry.Fire
+	return (RS:GetAttribute("Run_Bench") or 1) < (entry.Bench or 1)
 end
 
--- the picture of a bench entry (axe and pick: the one you would get)
+-- the picture of a bench entry (light, armour: the one you would get)
 local function artOf(parent: GuiObject, id: string, entry: any, size: number)
-	if id == "Bed" then
-		-- a tiny bed out of blocks
-		local C3 = Color3.fromRGB
-		local k = size / 60
-		for _, b in { { 6, 18, 6, 30, C3(120, 76, 44) }, { 48, 24, 6, 24, C3(120, 76, 44) }, { 8, 34, 44, 9, C3(150, 98, 56) }, { 10, 26, 42, 10, C3(222, 70, 60) }, { 12, 22, 13, 9, C3(250, 246, 236) } } do
-			local f = Plain.Box(parent, { BackgroundTransparency = 0, BackgroundColor3 = b[5], Position = UDim2.fromOffset(b[1] * k, b[2] * k), Size = UDim2.fromOffset(b[3] * k, b[4] * k), ZIndex = 3 })
-			Plain.Corner(f, 2)
-		end
+	if entry.Hammer then
+		Plain.Text(parent, "🔨", math.floor(size * 0.6), { Size = UDim2.fromScale(1, 1), ZIndex = 3 })
+	elseif entry.Build then
+		RunBuilds.Picture(parent, id, size, { AnchorPoint = MID, Position = UDim2.fromScale(0.5, 0.5), ZIndex = 3 })
 	elseif entry.Icon then
 		Cartoon.Icon(parent, entry.Icon, size * 0.86, { AnchorPoint = MID, Position = UDim2.fromScale(0.5, 0.5), ZIndex = 3 })
 	else
@@ -211,22 +214,31 @@ local function closeBench()
 	end
 end
 
+local function chosen(): any
+	return bench.Tiles[math.min(picks[tab], #bench.Tiles)].Entry
+end
+
+local GREY_BUTTON = Color3.fromRGB(70, 72, 84)
 local function refreshBench()
 	if not bench then
 		return
 	end
 	local have = RS:GetAttribute("Run_Gears") or 0
 	bench.Have.Text = `🔩 {have}`
+	-- the bench's own level
+	local level = RS:GetAttribute("Run_Bench") or 1
+	local up = Config.BenchLevels[level]
+	bench.UpText.Text = if up then `UPGRADE  🔩 {up}` else "BEST BENCH"
+	bench.Up.BackgroundColor3 = if up and have >= up then Plain.ORANGE else GREY_BUTTON
 	for i, t in bench.Tiles do
 		local cost, no = benchCost(t.Entry), locked(t.Entry)
-		t.Cost.Text = if no then `🔥 LEVEL {t.Entry.Fire}` elseif cost then `🔩 {cost}` else "MAX"
+		t.Cost.Text = if no then `LEVEL {t.Entry.Bench}` elseif t.Entry.Hammer then "" elseif cost then `🔩 {cost}` else "✔"
 		t.Cost.TextColor3 = if no or not cost then Plain.GREY elseif have >= cost then Color3.fromRGB(150, 255, 140) else Plain.WHITE
-		t.Shade.Visible = no or not cost
-		t.Edge.Transparency = if i == picked then 0 else 1
+		t.Shade.Visible = no
+		t.Edge.Transparency = if i == picks[tab] then 0 else 1
 	end
-	local entry = Config.Bench[picked]
-	local tier = player:GetAttribute("Run_" .. entry.Id) or 0
-	local key = picked .. "/" .. tostring(tier)
+	local entry = chosen()
+	local key = `{entry.Id}/{player:GetAttribute("Run_" .. entry.Id) or 0}`
 	if bench.Shown ~= key then
 		bench.Shown = key
 		bench.Art:ClearAllChildren()
@@ -236,57 +248,106 @@ local function refreshBench()
 	end
 	local cost = benchCost(entry)
 	local ok = cost ~= nil and have >= cost and not locked(entry)
-	bench.Make.BackgroundColor3 = if ok then Plain.GREEN else Color3.fromRGB(70, 72, 84)
-	bench.MakeText.Text = if locked(entry) then `NEEDS 🔥 LEVEL {entry.Fire}` elseif cost then `MAKE  🔩 {cost}` elseif entry.Id == "Gun" then "HOLD A GUN" else "YOU HAVE IT"
+	bench.Make.BackgroundColor3 = if ok then Plain.GREEN else GREY_BUTTON
+	bench.MakeText.Text = if locked(entry) then `NEEDS LEVEL {entry.Bench}`
+		elseif entry.Hammer then "USE"
+		elseif cost then `{if entry.Build then "BUILD" else "MAKE"}  🔩 {cost}`
+		elseif entry.Id == "Gun" then "HOLD A GUN"
+		else "YOU HAVE IT"
 end
 
-local function openBench()
-	if bench then
-		return
+local function fillTab()
+	for _, c in bench.Grid:GetChildren() do
+		if c:IsA("GuiObject") then
+			c:Destroy()
+		end
 	end
-	local w = Plain.Window(top, "WORKBENCH", 470, 292, closeBench)
-	bench = { Window = w, Tiles = {} }
-	State.SetMouseFree("Bench", true)
-	bench.Have = Plain.Text(w.Frame, "🔩 0", 18, { AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -52, 0, 10), Size = UDim2.fromOffset(120, 24), TextXAlignment = Enum.TextXAlignment.Right })
-	local grid = Plain.Box(w.Body, { Size = UDim2.fromOffset(292, 236) })
-	local g = Instance.new("UIGridLayout")
-	g.CellSize = UDim2.fromOffset(68, 86)
-	g.CellPadding = UDim2.fromOffset(6, 8)
-	g.SortOrder = Enum.SortOrder.LayoutOrder
-	g.Parent = grid
-	for i, entry in Config.Bench do
-		local b = Plain.Button(grid, 9, Color3.fromRGB(52, 55, 70), { Name = entry.Id, LayoutOrder = i, BackgroundTransparency = 0.25 })
+	bench.Tiles, bench.Shown = {}, nil
+	for id, b in bench.Tabs do
+		b.BackgroundColor3 = if id == tab then Plain.ORANGE else Color3.fromRGB(52, 55, 70)
+	end
+	for _, entry in Config.Bench do
+		if entry.Tab ~= tab then
+			continue
+		end
+		local i = #bench.Tiles + 1
+		local b = Plain.Button(bench.Grid, 9, Color3.fromRGB(52, 55, 70), { Name = entry.Id, LayoutOrder = i, BackgroundTransparency = 0.25 })
 		local edge = Plain.Line(b, Plain.YELLOW, 2)
 		local art = Plain.Box(b, { AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 3), Size = UDim2.fromOffset(60, 60) })
 		artOf(art, entry.Id, entry, 60)
 		local shade = Plain.Glass(b, 9, { Size = UDim2.fromScale(1, 1), BackgroundTransparency = 0.45, ZIndex = 4 })
 		local cost = Plain.Text(b, "", 12, { AnchorPoint = Vector2.new(0, 1), Position = UDim2.new(0, 0, 1, -4), Size = UDim2.new(1, 0, 0, 16), ZIndex = 5 })
 		b.Activated:Connect(function()
-			picked = i
+			picks[tab] = i
 			SfxController.Fx("Click", nil, 0.6)
 			refreshBench()
 		end)
 		bench.Tiles[i] = { Entry = entry, Cost = cost, Shade = shade, Edge = edge }
 	end
+	refreshBench()
+end
+
+function openBench()
+	if bench then
+		return
+	end
+	building().Stop()
+	local w = Plain.Window(top, "WORKBENCH", 544, 292, closeBench)
+	bench = { Window = w, Tiles = {}, Tabs = {} }
+	State.SetMouseFree("Bench", true)
+	bench.Have = Plain.Text(w.Frame, "🔩 0", 18, { AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -52, 0, 10), Size = UDim2.fromOffset(120, 24), TextXAlignment = Enum.TextXAlignment.Right })
+	for i, t in Config.BenchTabs do
+		local b = Plain.Button(w.Body, 8, Color3.fromRGB(52, 55, 70), { Name = "Tab" .. t.Id, Position = UDim2.fromOffset((i - 1) * 80, 0), Size = UDim2.fromOffset(74, 28) })
+		Plain.Text(b, t.Name, 14, { Size = UDim2.fromScale(1, 1) })
+		b.Activated:Connect(function()
+			if bench and tab ~= t.Id then
+				tab = t.Id
+				SfxController.Fx("Click", nil, 0.6)
+				fillTab()
+			end
+		end)
+		bench.Tabs[t.Id] = b
+	end
+	bench.Up = Plain.Button(w.Body, 8, Plain.ORANGE, { Name = "Upgrade", Position = UDim2.fromOffset(244, 0), Size = UDim2.fromOffset(120, 28) })
+	bench.UpText = Plain.Text(bench.Up, "", 13, { Size = UDim2.fromScale(1, 1) })
+	bench.Up.Activated:Connect(function()
+		local price = Config.BenchLevels[RS:GetAttribute("Run_Bench") or 1]
+		if price and (RS:GetAttribute("Run_Gears") or 0) >= price then
+			Net.Get("Run"):FireServer("Craft", "BenchUp")
+		elseif price then
+			SfxController.Fx("Warning", nil, 0.6)
+		end
+	end)
+	bench.Grid = Plain.Box(w.Body, { Position = UDim2.fromOffset(0, 38), Size = UDim2.fromOffset(364, 184) })
+	local g = Instance.new("UIGridLayout")
+	g.CellSize = UDim2.fromOffset(68, 86)
+	g.CellPadding = UDim2.fromOffset(6, 8)
+	g.SortOrder = Enum.SortOrder.LayoutOrder
+	g.Parent = bench.Grid
 	local side = Plain.Box(w.Body, { AnchorPoint = Vector2.new(1, 0), Position = UDim2.fromScale(1, 0), Size = UDim2.fromOffset(144, 236) })
 	bench.Art = Plain.Box(side, { AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 0), Size = UDim2.fromOffset(92, 92) })
 	bench.Name = Plain.Text(side, "", 17, { Position = UDim2.fromOffset(0, 94), Size = UDim2.new(1, 0, 0, 22) })
 	bench.Info = Plain.Text(side, "", 13, { Position = UDim2.fromOffset(0, 118), Size = UDim2.new(1, 0, 0, 52), TextColor3 = Plain.GREY, TextWrapped = true, TextYAlignment = Enum.TextYAlignment.Top })
-	bench.Make = Plain.Button(side, 10, Plain.GREEN, { AnchorPoint = Vector2.new(0, 1), Position = UDim2.new(0, 0, 1, -2), Size = UDim2.new(1, 0, 0, 42) })
+	bench.Make = Plain.Button(side, 10, Plain.GREEN, { Name = "Make", AnchorPoint = Vector2.new(0, 1), Position = UDim2.new(0, 0, 1, -2), Size = UDim2.new(1, 0, 0, 42) })
 	bench.MakeText = Plain.Text(bench.Make, "", 15, { Size = UDim2.fromScale(1, 1) })
 	bench.Make.Activated:Connect(function()
-		local entry = Config.Bench[picked]
+		local entry = chosen()
 		local price = benchCost(entry)
 		if price and not locked(entry) and (RS:GetAttribute("Run_Gears") or 0) >= price then
-			Net.Get("Run"):FireServer("Craft", entry.Id)
+			if entry.Build or entry.Hammer then
+				closeBench()
+				SfxController.Fx("Click", nil, 0.8, 1.2)
+				building().Start(entry)
+			else
+				Net.Get("Run"):FireServer("Craft", entry.Id)
+			end
 		else
 			SfxController.Fx("Warning", nil, 0.6)
 		end
 	end)
-	refreshBench()
+	fillTab()
 	SfxController.Fx("TabletOpen", nil, 0.5)
 end
-
 -- The trader: pick one of three -----------------------------------------------------------------------------------------
 
 local trade: any = nil
@@ -298,7 +359,7 @@ local function closeTrade()
 	end
 end
 
-local OFFER = { Axe = "BETTER AXE", Pick = "BETTER PICK", Sack = "BIGGER SACK", Light = "BETTER LIGHT", Bandage = "5 BANDAGES" }
+local OFFER = { Armor = "ARMOR", Sack = "BIGGER SACK", Light = "BETTER LIGHT", Bandage = "5 BANDAGES" }
 
 local function openTrade(data: any)
 	closeTrade()
@@ -317,7 +378,7 @@ local function openTrade(data: any)
 		local ok = not data.Done and claws >= data.Price
 		local b = Plain.Button(w.Body, 10, Color3.fromRGB(52, 55, 70), { Position = UDim2.fromOffset((i - 1) * 126, 28), Size = UDim2.fromOffset(120, 146), BackgroundTransparency = 0.25 })
 		local art = Plain.Box(b, { AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 4), Size = UDim2.fromOffset(76, 76) })
-		artOf(art, o.Id, { Tier = o.Tier, Icon = if o.Id == "Sack" then "Backpack" else nil, Item = "Bandage" }, 76)
+		artOf(art, o.Id, { Tier = o.Tier, Icon = if o.Id == "Sack" then "Backpack" elseif o.Id == "Armor" then "Shield" else nil, Item = "Bandage" }, 76)
 		Plain.Text(b, OFFER[o.Id] or o.Id, 13, { Position = UDim2.fromOffset(0, 82), Size = UDim2.new(1, 0, 0, 18) })
 		local price = Plain.Glass(b, 8, { AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -6), Size = UDim2.new(1, -12, 0, 32), BackgroundTransparency = 0, BackgroundColor3 = if ok then Plain.GREEN else Color3.fromRGB(70, 72, 84) })
 		RunItems.Picture(price, "Claw", 28, { AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(0.5, 2, 0.5, 0), ZIndex = 3 })
@@ -588,9 +649,24 @@ end
 function on.TraderGone()
 	closeTrade()
 end
-function on.Bed(d)
-	SfxController.Fx("PlaceDown", nil, 0.9)
-	Banner("NEW BED!", `Every night counts {d.Beds + 1} days!`, GOLD)
+function on.BuiltUp(d)
+	if d.Beds then
+		Banner("NEW BED!", `Every night counts {d.Beds + 1} days!`, GOLD)
+	end
+end
+function on.BenchUp(d)
+	sound("PowerUp")
+	Banner("BETTER WORKBENCH!", `Level {d.Level}: new things to build!`, GOLD)
+	if bench then
+		Plain.Pop(bench.Up, 1.25)
+	end
+end
+function on.SkipSet()
+	sound("PowerUp")
+	Banner("TIME GATE!", "The next night is skipped!", Color3.fromRGB(190, 130, 255))
+end
+function on.Skipped()
+	Banner("WHOOSH!", "The night is gone!", Color3.fromRGB(190, 130, 255))
 end
 function on.Built(d)
 	SfxController.Fx("Craft")
@@ -671,17 +747,32 @@ function on.LightsOn()
 	sound("PowerUp")
 end
 function on.RaidStart(d)
-	sound("TrailerHit", 0.6)
-	Banner(d.Name .. "!", "Beat them all!", d.Color)
+	if d.Room == 1 then
+		sound("TrailerHit", 0.6)
+		Banner(d.Name .. "!", if d.Level > 1 then `Level {d.Level}: they are stronger!` else "3 rooms. Beat them all!", d.Color)
+	else
+		sound("TrailerHit", 0.4)
+		Banner(`ROOM {d.Room}`, if d.Room == 3 then "The last one!" else "Here they come!", d.Color)
+	end
 end
-function on.RaidWave()
-	SfxController.Fx("BossRisen", nil, 0.35, 1.3)
+function on.RaidWave(d)
+	if d.Group > 1 then
+		SfxController.Fx("BossRisen", nil, 0.35, 1.3)
+	end
+end
+function on.Gate(d)
+	if d.Vault then
+		SfxController.Fx("LevelUpFanfare", nil, 0.5)
+	end
+end
+function on.RaidBack(d)
+	NotifyUI.Toast(`{d.Name} is full again!`, "Info")
 end
 function on.RaidWon()
 	SfxController.Fx("LevelUpFanfare", nil, 0.7)
 end
 function on.RaidLost()
-	NotifyUI.Toast("They won! Try again!", "Warning")
+	NotifyUI.Toast("The room starts over!", "Warning")
 end
 function on.DinoTurn(d)
 	if d.Player ~= player then
