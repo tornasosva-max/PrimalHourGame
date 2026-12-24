@@ -3302,8 +3302,8 @@ Owner's list of 20 fixes after playing v176.
   and down with dinos behind; flashlight, shift lock, Stalker phases, one scientist from cage to camp, real axe hits; PC and iPhone 17 Pro simulator.
 - **NOT checked:** two or more players, a real phone (speed!), a whole run by hand, the Stalker's sounds by ear, the hangar raid. Lobby and open world got shared changes
   (fonts, kill streak, sounds, camera, weapons): test them before their next publish.
-- Not published yet.
 - **Random maps, checked** (owner's question): 300 layouts put the places evenly all round the camp, 107 different raid line-ups. Two real runs in a row:
   0 of 31 chests and 0 of 30 berry bushes on the same spot. New: `RunShape.NewSeed` makes "play again" pick a map where every place is far from
   its last spot (60 runs: at least 92 studs, before that sometimes 0). A new server just rolls a random map. The fixed test map (`RunSeedForce`)
   works in Studio only. Always the same: the camp in the middle, how far out each kind of place is, the 12 other places, the insides of buildings.
+- **Published** 2026-12-24 15:20 (commit ae9de90) over the Survival place 116862601856811. Lobby and open world were not touched.
