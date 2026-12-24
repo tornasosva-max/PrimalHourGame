@@ -122,6 +122,7 @@ local function buildDowned()
 		TextSize = 22,
 		ZIndex = 3,
 	})
+	revive.Visible = not require(Shared.Modules.Place).IsSurvival -- (v171: in a run your friends pick you up)
 	Cartoon.Shine(revive, 2.2, 16)
 	revive.Activated:Connect(function()
 		require(UI.ShopKit).Invoke("Store", "Prompt", "Product", "ReviveHere")
@@ -274,6 +275,9 @@ function DownedUI.Init()
 	end)
 
 	Net.Get("PlayerDied").OnClientEvent:Connect(function(species, respawnSeconds)
+		if require(Shared.Modules.Place).IsSurvival then
+			return -- (RunUI has its own screen)
+		end
 		showDeath(species, respawnSeconds or GameConfig.Downed.RespawnSeconds)
 	end)
 end

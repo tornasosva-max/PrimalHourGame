@@ -76,6 +76,8 @@ export type Dino = {
 	Scripted: boolean?, -- driven by an ultimate (stampede), AI skipped
 	MoveLockUntil: number?, -- a dodge / pounce / back-off in progress (small dino skirmish moves)
 	LastHurtSeen: number?,
+	Hunter: boolean?, -- v171 survival: sent by the run, never gives up
+	Brain: ((any) -> boolean)?, -- v171 survival: runs before the normal AI; true = it handled this step
 }
 
 local dinos: { [Model]: Dino } = {}
@@ -112,7 +114,12 @@ local function caveGround(x: number, z: number, fromY: number): number?
 	return if hit then hit.Position.Y else nil
 end
 
+local SURVIVAL = require(ReplicatedStorage.Shared.Modules.Place).IsSurvival -- v171
+
 local function isWater(x: number, z: number): boolean
+	if SURVIVAL then
+		return false -- (the run's rivers are knee deep: dinos wade through)
+	end
 	return WorldShape.WaterLevel(x, z, WorldShape.Height(x, z)) ~= nil
 end
 
@@ -192,6 +199,13 @@ local function validTarget(player: Player, d: any?): boolean
 	end
 	if player:GetAttribute("InCamp") then
 		return false
+	end
+	-- v171: by day the wild ones leave the camp alone (attackers and raid guards are Hunters)
+	if SURVIVAL and d ~= nil and not d.Hunter and ReplicatedStorage:GetAttribute("DN_Phase") ~= "Night" then
+		local r = c:FindFirstChild("HumanoidRootPart") :: BasePart?
+		if r and Vector3.new(r.Position.X, 0, r.Position.Z).Magnitude < 42 then
+			return false
+		end
 	end
 	-- v156: a cave Elder only fights Rangers inside its own chamber, it never follows you out
 	if d ~= nil and d.Model ~= nil then
@@ -419,6 +433,9 @@ end
 
 -- Find a clear heading near `dir` for a step of `len`. Returns nil if boxed in.
 local function steer(d: Dino, dir: Vector3, len: number): Vector3?
+	if (d :: any).Ghost then
+		return dir -- (v171: the Stalker: nothing in the woods stops it)
+	end
 	local pos = d.Root.Position
 	local hip = d.Model:GetAttribute("HipHeight") or 3
 	local radius = bodyRadius(d) * 0.8
@@ -449,6 +466,9 @@ local function steer(d: Dino, dir: Vector3, len: number): Vector3?
 			end
 			return v
 		end
+	end
+	if SURVIVAL and d.Hunter then
+		return dir -- (boxed in between trees: an attack must never get stuck)
 	end
 	return nil
 end
@@ -1506,6 +1526,7 @@ local function think(d: Dino)
 	-- (v152: not in the middle of a fight - it used to run off and vanish while you were hunting it)
 	if d.State ~= "Retreat" and (phase == "Night" or phase == "Dawn") and not table.find(d.Def.Times, phase)
 		and d.Def.Danger ~= "Apex" and not d.Def.Cave and not d.Enraged and not model:GetAttribute("Boss") and not model:GetAttribute("Minion")
+		and not d.Hunter
 		and not provoked and (model:GetAttribute("Sedation") or 0) <= 0
 	then
 		d.Target = nil
@@ -1540,8 +1561,14 @@ local function think(d: Dino)
 		return
 	end
 
+	-- v171: a survival run can take the wheel (dinos chewing on the generator, the Stalker)
+	if d.Brain and d.Brain(d) then
+		return
+	end
+
 	-- night bosses always hunt like Apex predators, whatever species they're built on
-	local danger = if model:GetAttribute("Boss") then "Apex" else d.Def.Danger
+	-- (v171: so does everything a survival run sends at the camp)
+	local danger = if model:GetAttribute("Boss") then "Apex" elseif d.Hunter then "Predator" else d.Def.Danger
 	local bait = nearestBait(d)
 	if bait and not hurtRecently then
 		local dist = moveTo(d, (bait :: BasePart).Position, d.Def.Speed.Run * 0.8)
@@ -1736,14 +1763,14 @@ local function think(d: Dino)
 	if lineOfSight(d.Root.Position + Vector3.new(0, 2, 0), r.Position) then
 		d.LastSeenTarget = os.clock()
 	end
-	if os.clock() - d.LastSeenTarget > 12 or (dist > d.Def.Sight * 2.5 and not provoked) then
+	if not d.Hunter and (os.clock() - d.LastSeenTarget > 12 or (dist > d.Def.Sight * 2.5 and not provoked)) then
 		d.Target = nil
 		setState(d, "Return")
 		return
 	end
 	-- Predators (not mutants/apex) break off when badly hurt. v152: only at the very end (12%, was 20%),
 	-- and they limp away at a walk, so you can still finish the fight instead of chasing it across the map
-	if danger == "Predator" and model:GetAttribute("Health") / model:GetAttribute("MaxHealth") < 0.12 then
+	if danger == "Predator" and not d.Hunter and model:GetAttribute("Health") / model:GetAttribute("MaxHealth") < 0.12 then
 		setState(d, "Flee")
 		flee(d, r.Position, d.Def.Speed.Walk * 1.3)
 		return
@@ -2250,7 +2277,7 @@ local function rescaleBoss(model: Model, announce: boolean)
 	end
 end
 
-function DinoService.SpawnNightBoss(id: string?, bloodMoon: boolean?): Model?
+function DinoService.SpawnNightBoss(id: string?, bloodMoon: boolean?, run: { Pos: Vector3, Health: number, Subtext: string }?): Model?
 	if nightBoss and nightBoss.Parent and (nightBoss:GetAttribute("Health") or 0) > 0 then
 		return nil -- only one boss at a time
 	end
@@ -2260,7 +2287,7 @@ function DinoService.SpawnNightBoss(id: string?, bloodMoon: boolean?): Model?
 	if not cfg or not def then
 		return nil
 	end
-	local pos = bossSpot(cfg.Biome)
+	local pos = if run then run.Pos else bossSpot(cfg.Biome)
 	if not pos then
 		warn("[DinoService] no spot for the night boss")
 		return nil
@@ -2273,7 +2300,7 @@ function DinoService.SpawnNightBoss(id: string?, bloodMoon: boolean?): Model?
 	lastInBiome[cfg.Biome] = id
 	nightBoss = model
 	table.clear(hunters)
-	local hp = math.floor(cfg.Health * (if bloodMoon then NightBosses.BloodMoonHealth else 1))
+	local hp = math.floor((if run then run.Health else cfg.Health) * (if bloodMoon then NightBosses.BloodMoonHealth else 1))
 	model:SetAttribute("Boss", id)
 	model:SetAttribute("DisplayName", cfg.DisplayName)
 	model:SetAttribute("Danger", "Apex")
@@ -2334,10 +2361,12 @@ function DinoService.SpawnNightBoss(id: string?, bloodMoon: boolean?): Model?
 	Net.Get("Announce"):FireAllClients({
 		Icon = "BloodMoon",
 		Text = string.upper(cfg.DisplayName) .. " IS HERE!",
-		Subtext = `Go to {biomeName}! Bring friends!`,
+		Subtext = if run then run.Subtext else `Go to {biomeName}! Bring friends!`,
 		Color = cfg.Color,
 	})
-	Net.Get("Feed"):FireAllClients({ Text = `NIGHT BOSS: {cfg.DisplayName} is in {biomeName}!`, Color = cfg.Color })
+	if not run then
+		Net.Get("Feed"):FireAllClients({ Text = `NIGHT BOSS: {cfg.DisplayName} is in {biomeName}!`, Color = cfg.Color })
+	end
 	EffectsService.ShakeAt(pos, 0.6, 2000)
 	-- the boss roars as it rises (DinoClient / SfxController react to RoarAt)
 	task.delay(1.5, function()
@@ -2518,6 +2547,33 @@ local function updateThreat()
 	end
 end
 
+-- v171 what a survival run needs to drive dinos itself (Services/SurvivalService)
+DinoService.MoveTo = moveTo
+DinoService.Stop = stop
+DinoService.Face = face
+DinoService.Bite = tryAttack
+DinoService.Flee = flee
+DinoService.SetState = setState
+DinoService.ValidTarget = validTarget
+function DinoService.Hunt(model: Model, player: Player)
+	local d = dinos[model]
+	if d and not d.Dead then
+		d.Hunter = true
+		d.Target = player
+		d.LastSeenTarget = os.clock()
+		if d.State ~= "Attack" and d.State ~= "Stalk" then
+			setState(d, "Attack")
+		end
+	end
+end
+function DinoService.SendHome(model: Model)
+	local d = dinos[model]
+	if d and not d.Dead then
+		d.Hunter, d.Brain, d.Target = nil, nil, nil
+		setState(d, "Retreat")
+	end
+end
+
 function DinoService.Init()
 	folder = Instance.new("Folder")
 	folder.Name = "Dinos"
@@ -2538,7 +2594,9 @@ function DinoService.Init()
 			end
 		end
 	end)
-	task.spawn(spawnLoop)
+	if not SURVIVAL then -- (a run decides itself what lives on its map)
+		task.spawn(spawnLoop)
+	end
 	task.spawn(function()
 		while true do
 			task.wait(0.5)
@@ -2563,7 +2621,9 @@ function DinoService.Init()
 	-- One night boss every nightfall (Config.NightBosses: one of the two from a biome, in that biome)
 	DayNightService.PhaseChanged:Connect(function(phase, _, bloodMoon)
 		if phase == "Night" and #Players:GetPlayers() > 0 then
-			DinoService.SpawnNightBoss(nil, bloodMoon)
+			if not SURVIVAL then
+				DinoService.SpawnNightBoss(nil, bloodMoon)
+			end
 		elseif phase == "Dawn" or phase == "Day" then -- (Day too: an admin can skip straight to it)
 			for model, d in dinos do
 				if d.Def.Danger == "Apex" or d.Model:GetAttribute("Boss") then

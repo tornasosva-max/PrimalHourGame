@@ -3151,3 +3151,27 @@ ending, Endless. Players keep today's game until everything is ready; the start 
 - **Tested** in Studio playtests (computer size and iPhone 17 Pro simulator): loading, camera, pads, countdown, team card, tunnel, portal,
   class picker, no script errors. **Not tested:** real teleports (the places don't exist on Roblox yet), two players, a real phone.
 - Still to come in the lobby: daily gifts and the free T-Rex turn.
+
+## v171 - SURVIVAL MODE, step 2: the run itself, first land + first boss (2026-12-23, NOT published, not in the live place)
+- **Playing it in Studio:** `py PrimalHour/tools/make_place.py Survival`, open `places/Survival.rbxlx`, insert the kit model, run PlaceSetup
+  (same steps as the Lobby in v170), then Play.
+- **Numbers:** everything you may want to tune is in `Config/Survival` (clock, generator, bench costs, attacks, raids, Stalker, lives).
+- **Map** (`Modules/RunShape` = the plan from a seed, `build/Run/RunBuilder` + `RunProps` = the models): new seed every run; river, trails,
+  walls, camp in the middle, 6 raid landmarks in 3 rings (Dino Lab, Raptor Nest, Temple, Amber Cave, Lost Plane, Watchtower).
+  120 seeds checked: the two nearest landmarks are always within 130 studs, never closer than 70 to each other.
+- **Run** (`SurvivalService`, `Survival/Raids`, `Survival/Stalker`): Day = amber, scrap, berries, chests, raids. Night = packs spread over the
+  night, some chew on the generator. Generator empty = lights out. Workbench: light, bandage, trap, shock rod, turret, bag, gun.
+  Shared lives; no lives left = GAME OVER, PLAY AGAIN builds a new map (about 4-9 s). Night 5 = Thornjaw Rex.
+  DNA from a raid = a T-Rex turn of about 40 s. The Stalker hunts you in the dark and lets go in the light.
+- **Screen** (`RunArrival`, `SurvivalController`, `UI/RunUI`): arrival film (tunnel, helicopter, flying dino, crash), hold 1.2 s to skip; dark
+  block clouds round the lit land; one small card, one hint at a time, bench, prize card, end screen. What you build at the bench goes
+  straight into your hands, and your gun comes back when it stands.
+- **Other shared code touched:** DinoService (hunters walk through obstacles, wild dinos leave the camp alone by day), DownedService, DataService
+  (a run has its own bag), ItemService, WeaponService, HUD, MobileControls. The OPEN WORLD has not been re-tested with these yet: do that
+  before the next publish.
+- **Test hook:** in Studio only, `ServerStorage.RunTest:Invoke(name, ...)` -> `SurvivalService.Test`.
+- **Tested** in Studio, one player: film + skip, gathering, bench, turret, shock rod, all six raids to the end (waves ended by the test hook),
+  Stalker, blackout, dying, game over, play again, boss arriving, T-Rex turn. A bot with perfect aim lived through nights 1 and 3.
+  Screens looked at in 1366 x 768 and the iPhone 17 Pro simulator. Fog on / off = same frame rate (about 40 fps in Studio on the laptop).
+- **Not tested:** two or more players (reviving), a real phone, killing the boss, Blood Moon, starving, nights 6+, real teleports.
+- **Not built yet:** the other five lands and bosses, scientists, radio + helicopter ending, rewards to keep, Endless.

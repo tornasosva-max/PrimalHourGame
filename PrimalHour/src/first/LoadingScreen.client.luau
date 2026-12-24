@@ -639,6 +639,17 @@ local keyConn = UserInputService.InputBegan:Connect(function(input)
 	end
 end)
 task.delay(25, go) -- don't hold AFK players on the menu forever
+-- v171: a survival run starts by itself (you pressed GO in the lobby), and it has its own arrival
+local survival = (function()
+	local shared = game:GetService("ReplicatedStorage"):FindFirstChild("Shared")
+	local ok, place = pcall(function()
+		return require((shared :: any).Modules.Place)
+	end)
+	return ok and place.IsSurvival
+end)()
+if survival then
+	task.delay(0.1, go)
+end
 done.Event:Wait()
 keyConn:Disconnect()
 
@@ -685,7 +696,7 @@ local function waitAttr(name: string, timeout: number, want: any?): any
 	end
 	return player:GetAttribute(name)
 end
-if waitAttr("IntroSeen", 4) == false then
+if survival or waitAttr("IntroSeen", 4) == false then
 	player:SetAttribute("PH_IntroPlay", true)
 	if waitAttr("PH_IntroState", 15, "Playing") == "Playing" then
 		gui.Enabled = false

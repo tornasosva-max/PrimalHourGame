@@ -222,6 +222,7 @@ end
 consumableHandlers.TripwireSnare = function(player, def, aim)
 	local pos = groundAt(aim)
 	local p = placePart("Snare", pos, Vector3.new(4, 0.3, 4), Color3.fromRGB(140, 120, 90), Enum.Material.Fabric)
+	CollectionService:AddTag(p, "RunBuilt")
 	task.spawn(function()
 		local expires = os.clock() + 300
 		while p.Parent and os.clock() < expires do
@@ -246,6 +247,7 @@ local function deployModel(model: Model, sinkDepth: number)
 	local final = root.CFrame
 	-- parent first: WeldConstraints only hold once the parts are in the workspace, so moving the
 	-- anchored roots before that would leave the welded parts behind
+	CollectionService:AddTag(model, "RunBuilt") -- (a new survival run clears these)
 	model.Parent = workspace
 	local anchored = {}
 	for _, p in model:GetDescendants() do

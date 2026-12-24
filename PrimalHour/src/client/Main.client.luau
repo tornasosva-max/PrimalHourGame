@@ -28,7 +28,51 @@ local LOBBY = {
 	UI.LobbyUI,
 }
 
-local ORDER = if Place.IsLobby then LOBBY else {
+-- one survival run: fighting, dinos and the run's own screens; no shops, tablet or fishing
+local SURVIVAL = {
+	Controllers.ClientData,
+	UI.TextFit,
+	UI.FullBleed,
+	Controllers.AudioController,
+	Controllers.SfxController,
+	Controllers.GameSfxController,
+	Controllers.CameraShake,
+	Controllers.SettingsController,
+	Controllers.CameraController,
+	Controllers.MovementController,
+	Controllers.LowHealthController,
+	Controllers.HitFeedbackController,
+	Controllers.LightingController,
+	Controllers.WorldFXController,
+	Controllers.PerfController,
+	Controllers.CombatFx,
+	Controllers.ImpactFx,
+	Controllers.CombatController,
+	Controllers.PlayerPoseController,
+	Controllers.DinoClient,
+	Controllers.DinoLod,
+	Controllers.InkOutlines,
+	Controllers.UltimateController,
+	Controllers.DinoModeController,
+	Controllers.BossFx,
+	Controllers.CreatureFx,
+	Controllers.SurvivalController,
+	Controllers.RunArrival,
+	UI.ShopKit,
+	UI.NotifyUI,
+	UI.BossBarUI,
+	UI.UltimateUI,
+	UI.HUD,
+	UI.DownedUI,
+	UI.PhaseUI,
+	UI.Reticle,
+	UI.RunUI,
+	UI.Lang,
+	UI.MobileControls,
+	UI.HideUI,
+}
+
+local ORDER = if Place.IsLobby then LOBBY elseif Place.IsSurvival then SURVIVAL else {
 	Controllers.ClientData,
 	UI.TextFit,
 	UI.FullBleed,
@@ -99,7 +143,7 @@ local ORDER = if Place.IsLobby then LOBBY else {
 }
 
 -- Tablet apps register before the tablet builds its app bar.
-if not Place.IsLobby then
+if Place.IsWorld then
 	local Tablet = require(UI.Tablet)
 	for _, appModule in UI.Apps:GetChildren() do
 		if appModule:IsA("ModuleScript") then

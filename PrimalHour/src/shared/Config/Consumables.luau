@@ -1,6 +1,6 @@
 -- One-use consumables. MaxStack = how many you can carry. Thrown/placed items land where you aim.
 
-return {
+local Consumables = {
 	Bandage = { Name = "Bandage", Short = "BNDG", Cost = 40, MaxStack = 10, Heal = 25, UseTime = 2, Rarity = "Common" },
 	MedSyringe = { Name = "Med-Syringe", Short = "MED", Cost = 150, MaxStack = 5, Heal = 70, UseTime = 1, Rarity = "Uncommon" },
 	Adrenaline = { Name = "Adrenaline Shot", Short = "ADR", Cost = 120, MaxStack = 5, Duration = 12, SprintMultiplier = 1.2, UseTime = 0.5, Rarity = "Uncommon" },
@@ -13,3 +13,13 @@ return {
 	FencePost = { Name = "Electric Fence Post", Short = "FNC", Cost = 250, MaxStack = 4, Duration = 45, Health = 300, Dps = 20, Placed = true, Rarity = "Rare" },
 	AutoTurret = { Name = "Auto-Turret", Short = "TUR", Cost = 600, MaxStack = 2, Duration = 240, Damage = 8, FireRate = 4, Range = 80, Placed = true, Rarity = "Rare" },
 }
+
+-- v171: in a survival run what you build at the camp stands for a day and a night
+if require(script.Parent.Parent.Modules.Place).IsSurvival then
+	local Run = require(script.Parent.Survival)
+	local day = (Run.Clock.Dawn + Run.Clock.Day + Run.Clock.Dusk + Run.Clock.Night) * Run.DeployNights
+	Consumables.FencePost.Duration = day
+	Consumables.AutoTurret.Duration = day
+end
+
+return Consumables

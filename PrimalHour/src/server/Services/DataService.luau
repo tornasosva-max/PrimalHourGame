@@ -23,6 +23,12 @@ DataService.Replicated = Signal.new() -- (player, path) after a part of the data
 -- Keys never sent to the client.
 local PRIVATE_KEYS = { GrantedReceipts = true }
 
+-- v171 survival: everybody starts a run with nothing, so in the survival place every system works on a
+-- throwaway copy (runData). The real save is only touched by DataService.GetSave (SurvivalService pays the
+-- prizes into it every sunrise). Kept by UserId, so somebody who drops out gets their things back.
+local SURVIVAL = require(Shared.Modules.Place).IsSurvival
+local runData: { [number]: any } = {}
+
 local store = ProfileStore.New(GameConfig.DataStoreName, Template)
 local profiles: { [Player]: any } = {}
 local loadedWaiters: { [Player]: { thread } } = {}
@@ -46,6 +52,18 @@ local function snapshot(data)
 		end
 	end
 	return out
+end
+
+local function freshRun(save)
+	local data = deepCopy(Template)
+	data.Classes = deepCopy(save.Classes)
+	data.Explorer = deepCopy(save.Explorer)
+	data.Settings = save.Settings -- (shared on purpose: volume changes are kept)
+	data.Tutorial = 6
+	data.IntroSeen = true
+	data.DinoFreeUsed = true
+	data.DinoTried = true
+	return data
 end
 
 local function mirrorCurrencies(player: Player, data)
@@ -87,19 +105,23 @@ local function onPlayerAdded(player: Player)
 
 	profiles[player] = profile
 	player:SetAttribute("SessionStart", os.time())
+	if SURVIVAL then
+		runData[player.UserId] = runData[player.UserId] or freshRun(profile.Data)
+	end
+	local live = if SURVIVAL then runData[player.UserId] else profile.Data
 
-	mirrorCurrencies(player, profile.Data)
+	mirrorCurrencies(player, live)
 	player:SetAttribute("DataLoaded", true)
-	Net.Get("DataSnapshot"):FireClient(player, snapshot(profile.Data))
+	Net.Get("DataSnapshot"):FireClient(player, snapshot(live))
 
 	local waiters = loadedWaiters[player]
 	loadedWaiters[player] = nil
 	if waiters then
 		for _, thread in waiters do
-			task.spawn(thread, profile.Data)
+			task.spawn(thread, live)
 		end
 	end
-	DataService.ProfileLoaded:Fire(player, profile.Data)
+	DataService.ProfileLoaded:Fire(player, live)
 end
 
 local function onPlayerRemoving(player: Player)
@@ -183,7 +205,26 @@ end
 -- Returns the live data table, or nil if not loaded. Never hand this to the client.
 function DataService.GetData(player: Player)
 	local profile = profiles[player]
+	if SURVIVAL then
+		return profile and runData[player.UserId]
+	end
 	return profile and profile.Data
+end
+
+-- The real save (the same thing as GetData outside of a survival run).
+function DataService.GetSave(player: Player)
+	local profile = profiles[player]
+	return profile and profile.Data
+end
+
+-- A new run: everybody's run things are gone.
+function DataService.ResetRun()
+	table.clear(runData)
+	for player, profile in profiles do
+		runData[player.UserId] = freshRun(profile.Data)
+		mirrorCurrencies(player, runData[player.UserId])
+		Net.Get("DataSnapshot"):FireClient(player, snapshot(runData[player.UserId]))
+	end
 end
 
 function DataService.GetProfile(player: Player)

@@ -113,6 +113,9 @@ return {
 		Paid = { Credits = 0, Amber = 0, FossilShards = 0 }, -- bought with Robux and not spent yet (kept on rebirth)
 	},
 
+	-- v171 survival runs (SurvivalService)
+	Survival = { BestNight = 0, Runs = 0, Wins = 0, Raids = 0 },
+
 	-- Purchase ids already granted (idempotent ProcessReceipt, Phase 10). Capped list.
 	GrantedReceipts = {},
 

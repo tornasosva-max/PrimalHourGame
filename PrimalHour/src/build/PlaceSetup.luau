@@ -60,12 +60,48 @@ end
 -- the dinos a place needs: the lobby only shows a handful behind its windows
 local LOBBY_DINOS = { "Triceratops", "Parasaurolophus", "Gallimimus", "Ankylosaurus", "TyrannusRex", "Pteranodon", "Velociraptor", "BoingoBronto" }
 
+-- a survival run: everything Config.Survival can send, plus the Stalker and the flyer that hits the helicopter
+local function runDinos(): { string }
+	local Run = require(ReplicatedStorage.Shared.Config.Survival)
+	local out = { "Stalker", "Pteranodon", "TyrannusRex" }
+	local function add(id: string)
+		if not table.find(out, id) then
+			table.insert(out, id)
+		end
+	end
+	for id in Run.Wild.Table do
+		add(id)
+	end
+	for _, k in Run.Attack.Kinds do
+		add(k.Id)
+	end
+	for _, r in Run.Raids do
+		for _, wave in r.Waves do
+			for id in wave do
+				add(id)
+			end
+		end
+	end
+	for _, id in Run.DinoTurns do
+		add(id)
+	end
+	local Bosses = require(ReplicatedStorage.Shared.Config.NightBosses)
+	for _, b in Run.Bosses do
+		local def = (Bosses.List or Bosses)[b.Id]
+		if def and def.Species then
+			add(def.Species)
+		end
+	end
+	return out
+end
+
 function PlaceSetup.DinosAsync(): number
 	local BoxDino = require(script.Parent.Voxel.BoxDino)
 	local Dinos = require(ReplicatedStorage.Shared.Config.Dinos).List
 	local n = 0
+	local wanted = if Place.IsLobby then LOBBY_DINOS else runDinos()
 	for _, m in script.Parent.Voxel.BoxRigs:GetChildren() do
-		if Dinos[m.Name] and (not Place.IsLobby or table.find(LOBBY_DINOS, m.Name)) then
+		if Dinos[m.Name] and table.find(wanted, m.Name) then
 			BoxDino.Rig(m.Name)
 			n += 1
 			task.wait()
@@ -99,6 +135,21 @@ function PlaceSetup.RunAsync(publish: boolean?): { [string]: any }
 	report.Dinos = PlaceSetup.DinosAsync()
 	if Place.IsLobby then
 		report.Lobby = require(script.Parent.LobbyBuilder).BuildAsync()
+	end
+	if Place.IsSurvival then
+		-- the map itself is built by the server when the run starts (Build/Run/RunBuilder); what the clients'
+		-- arrival cutscene needs waits in ReplicatedStorage
+		local folder = ReplicatedStorage:FindFirstChild("RunModels") or Instance.new("Folder")
+		folder.Name = "RunModels"
+		folder:ClearAllChildren()
+		folder.Parent = ReplicatedStorage
+		require(script.Parent.Run.RunProps).Helicopter(folder, CFrame.identity, false)
+		local spawn = workspace:FindFirstChild("RunSpawn") or Instance.new("SpawnLocation")
+		spawn.Name = "RunSpawn"
+		spawn.Anchored, spawn.CanCollide, spawn.Transparency, spawn.Neutral, spawn.Duration = true, true, 1, true, 0 -- (the floor until the map is there)
+		spawn.Size = Vector3.new(12, 1, 6)
+		spawn.CFrame = CFrame.lookAt(Vector3.new(0, 23, -13), Vector3.new(0, 23, 0))
+		spawn.Parent = workspace
 	end
 	report.Tagged = #CollectionService:GetTagged("LobbyPad")
 	return report

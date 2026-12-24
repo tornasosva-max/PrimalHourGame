@@ -27,6 +27,8 @@ local BossBarUI = {}
 local GOLD = Color3.fromRGB(255, 200, 80)
 local RED = Color3.fromRGB(220, 30, 30)
 
+local SURVIVAL = require(game:GetService("ReplicatedStorage").Shared.Modules.Place).IsSurvival -- v171: other prizes there
+
 function BossBarUI.Init()
 	local mobile = Device.IsMobile()
 	local gui = Instance.new("ScreenGui")
@@ -228,7 +230,7 @@ function BossBarUI.Init()
 		if inRange and lootFor ~= bossId then
 			buildLoot(bossId)
 		end
-		drops.Visible = inRange and not hidden
+		drops.Visible = inRange and not hidden and not SURVIVAL
 		if inRange and not wasInRange then
 			pulse()
 		end

@@ -27,6 +27,7 @@ local DEFINITIONS = {
 	GiveUp = "Event", -- client -> server: skip the bleed-out timer while downed
 	ResetCharacter = "Event", -- client -> server: the Roblox menu's Reset Character button
 	Lobby = "Event", -- v170 (LobbyService) c->s "Go" | "Friends" | "Leave"; s->c "Launch" | "Back" | "Bump" | "Board"
+	Run = "Event", -- v171 (SurvivalService) c->s "Craft" id | "Ready" | "Again" | "Lobby"; s->c kind, data
 	-- Combat
 	EquipSlot = "Event", -- c->s (slot 1..5)
 	Fire = "Event", -- c->s (origin, direction, seed, charge)

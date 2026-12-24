@@ -25,7 +25,34 @@ local LOBBY = {
 	"LobbyService",
 }
 
-local ORDER = if Place.IsLobby then LOBBY else {
+-- one survival run. SurvivalService comes last: it builds the map, then the game starts
+local SURVIVAL = {
+	"DataService",
+	"SettingsService",
+	"DayNightService",
+	"WeatherService",
+	"EffectsService",
+	"RewardService",
+	"MapPinService",
+	"HazardService",
+	"TravelService",
+	"DownedService",
+	"DamageService",
+	"WeaponService",
+	"ItemService",
+	"LevelService",
+	"ProgressionService",
+	"DinoService",
+	"HuntService",
+	"ClassService",
+	"PetService",
+	"UltimateService",
+	"DinoModeService",
+	"AntiExploitService",
+	"SurvivalService",
+}
+
+local ORDER = if Place.IsLobby then LOBBY elseif Place.IsSurvival then SURVIVAL else {
 	"DataService",
 	"SettingsService",
 	"DayNightService",

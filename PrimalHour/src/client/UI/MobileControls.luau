@@ -133,7 +133,8 @@ local LAYOUTS = {
 	},
 }
 
-local PILLS = { "Store", "Menu", "Map", "Photo" } -- laid out from the right edge inwards
+local SURVIVAL = require(game:GetService("ReplicatedStorage").Shared.Modules.Place).IsSurvival
+local PILLS = if SURVIVAL then {} else { "Store", "Menu", "Map", "Photo" } -- laid out from the right edge inwards
 
 -- Actions ------------------------------------------------------------------------------------------------
 
@@ -834,6 +835,10 @@ local function step()
 		if not State.HideUI or not hidePillTop then
 			local hud = player.PlayerGui:FindFirstChild("PH_HUD")
 			local wallet = hud and hud:FindFirstChild("Root") and hud.Root:FindFirstChild("Wallet")
+			if SURVIVAL then -- (v171: the run card is up there)
+				local run = player.PlayerGui:FindFirstChild("PH_Run")
+				wallet = run and run:FindFirstChild("RunCard")
+			end
 			hidePillTop = 84
 			if wallet and wallet:IsA("GuiObject") and wallet.AbsoluteSize.Y > 0 then
 				hidePillTop = math.floor(wallet.AbsolutePosition.Y + wallet.AbsoluteSize.Y - gui.AbsolutePosition.Y + 8)

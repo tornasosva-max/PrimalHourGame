@@ -491,6 +491,10 @@ function DinoModeService.EndSession(player: Player, died: boolean?)
 	for _, a in { "DinoSpecies", "DinoFormName", "Hunger", "DinoSide", "DinoLevel", "DinoXP", "DinoXPNeed", "DinoPoints", "DinoFreeUntil", "DinoRival" } do
 		player:SetAttribute(a, nil)
 	end
+	if s.Run then -- v171: the DNA of a survival run just wears off
+		player:SetAttribute("DinoFree", nil)
+		return
+	end
 	if s.Free then
 		task.delay(2.5, function() -- (a moment later: you still stand outside the base until you respawn)
 			if not sessions[player] then
@@ -515,8 +519,41 @@ function DinoModeService.Revert(player: Player, died: boolean?)
 	if not sessions[player] then
 		return
 	end
+	local root = rootOf(player)
+	local at = if sessions[player].Run and root then root.CFrame else nil
 	DinoModeService.EndSession(player, died)
 	player:LoadCharacter() -- back to the outpost as a Ranger
+	if at and player.Character then -- (in a survival run: right where you were)
+		player:SetAttribute("MoveGraceUntil", workspace:GetServerTimeNow() + 3)
+		player.Character:PivotTo(CFrame.new(at.Position.X, require(Shared.Modules.WorldShape).Height(at.Position.X, at.Position.Z) + 4, at.Position.Z))
+		player.Character:SetAttribute("SafeUntil", workspace:GetServerTimeNow() + 5) -- (time to get away)
+		local field = Instance.new("ForceField")
+		field.Parent = player.Character
+		task.delay(5, field.Destroy, field)
+	end
+end
+
+-- v171 survival: DNA turns you into a dino for a short while, on the spot
+function DinoModeService.RunTurn(player: Player, species: string, seconds: number): boolean
+	local character = player.Character
+	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+	if sessions[player] or not character or not humanoid or humanoid.Health <= 0 or character:GetAttribute("Downed") or character:GetAttribute("Dead") then
+		return false
+	end
+	player:SetAttribute("DinoFree", true)
+	if not transform(player, species, nil, true) then
+		player:SetAttribute("DinoFree", nil)
+		return false
+	end
+	local s = sessions[player]
+	s.Run = true
+	player:SetAttribute("DinoFreeUntil", workspace:GetServerTimeNow() + seconds)
+	task.delay(seconds, function()
+		if sessions[player] == s then
+			DinoModeService.Revert(player, false)
+		end
+	end)
+	return true
 end
 
 local function inject(player: Player, data, species: string, theme: any)

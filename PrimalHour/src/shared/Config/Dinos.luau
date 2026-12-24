@@ -295,6 +295,14 @@ local Dinos = {
 		Form = "Biped", Look = { Primary = C(90, 70, 55), Secondary = C(170, 150, 120), Accent = C(120, 40, 30), BrowRidges = true, BigHead = true },
 		Description = "The king of the valley. Three phases, each angrier than the last.",
 	},
+	-- v171: only in survival runs (Services/Survival/Stalker drives it; it can't be killed, only scared by light)
+	Stalker = {
+		DisplayName = "The Stalker", Danger = "Apex", Diet = "Carnivore", Health = 1000000, Payout = 0, Size = 21, Group = "Boss", GroupSize = { 1, 1 },
+		Times = { "Night" }, Biomes = {},
+		Speed = { Walk = 10, Run = 25 }, Damage = 55, AttackRange = 23, AttackCooldown = 2.2, Sight = 400, SedationResist = 1000,
+		Form = "Biped", Look = { Primary = C(33, 29, 49), Secondary = C(68, 58, 102), Accent = C(255, 43, 54), BigHead = true },
+		Description = "It waits where the light ends.",
+	},
 	HollowTitan = {
 		DisplayName = "The Hollow Titan", Danger = "Apex", Diet = "Herbivore", Health = 80000, Payout = 5000, Size = 48, Group = "Boss", GroupSize = { 1, 1 },
 		Times = { "Night" }, Biomes = { "Riverbend", "Redstone" },

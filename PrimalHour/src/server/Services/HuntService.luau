@@ -28,6 +28,7 @@ local HuntService = {}
 HuntService.Killed = Signal.new() -- (player, species, isNight, wasApex)
 HuntService.Captured = Signal.new() -- (player, species, isNight)
 HuntService.Photographed = Signal.new() -- (player, species)
+HuntService.RunKill = nil :: ((Model, Player?, any) -> ())? -- v171 set by SurvivalService
 
 -- Payout multiplier hooks (Double Hunt pass, Hauler truck, perks): fn(player, species, kind) -> number
 HuntService.PayoutModifiers = {} :: { (Player, string, string) -> number }
@@ -145,7 +146,9 @@ local function onKilled(target: Model, killer: Player?, info)
 	local weak = target:GetAttribute("LastHitWeak") == true
 
 	local bossId = target:GetAttribute("Boss")
-	if def.Danger == "Apex" or bossId then
+	if HuntService.RunKill then
+		HuntService.RunKill(target, killer, d) -- v171: a survival run has its own prizes
+	elseif def.Danger == "Apex" or bossId then
 		-- Split the payout by damage share (night bosses pay their own, much bigger bounty)
 		local shares = DamageService.GetShares(target)
 		local total = 0

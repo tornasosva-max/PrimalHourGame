@@ -41,6 +41,7 @@ local root: Frame
 -- Helpers ------------------------------------------------------------------------------------
 
 local GLASS = Color3.fromRGB(20, 24, 80) -- the see-through navy behind HUD numbers
+local SURVIVAL = require(Shared.Modules.Place).IsSurvival -- v171: no shops or money during a run
 
 -- a text size cap for scaled labels
 local function capText(l: TextLabel, max: number)
@@ -476,6 +477,7 @@ local function itemViewport(parent: Instance, id: string): GuiObject?
 	require(script.Parent.ViewportInk).Add(vp, model) -- v128 cartoon outline
 	return vp
 end
+HUD.ItemPicture = itemViewport -- (v171: the prize card of a survival run)
 
 local updateQuickBarRef: () -> () = function() end
 
@@ -894,7 +896,7 @@ local function updateCompass()
 		end
 	end
 	-- outpost
-	place("Outpost", Vector3.new(0, 0, 930), Color3.fromRGB(255, 230, 150), "Square")
+	place("Outpost", if SURVIVAL then Vector3.zero else Vector3.new(0, 0, 930), Color3.fromRGB(255, 230, 150), "Square")
 	-- pins
 	local pins = ReplicatedStorage:FindFirstChild("MapPins")
 	if pins then
@@ -1504,7 +1506,8 @@ function HUD.Init()
 			launchScale.Scale = k
 
 		end
-		launchFrame.Visible = not mobile -- the MENU / MAP buttons replace the side column
+		launchFrame.Visible = not mobile and not SURVIVAL -- the MENU / MAP buttons replace the side column
+		wallet.frame.Visible = not SURVIVAL
 		for _, slot in quick.slots do
 			slot.Key.Visible = not mobile -- no number keys on a touch screen
 		end

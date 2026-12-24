@@ -725,4 +725,15 @@ WorldShape.MaterialColors = {
 	[Enum.Material.Glacier] = Color3.fromRGB(110, 70, 170),
 }
 
+-- v171: a survival run has its own random map (Modules/RunShape); everything above reads through CellAt
+-- and BiomeAt, so the dinos, hazards and effects work on it unchanged.
+if require(script.Parent.Place).IsSurvival then
+	local RunShape = require(script.Parent.RunShape)
+	WorldShape.CellAt = RunShape.CellAt
+	WorldShape.BiomeAt = RunShape.BiomeAt
+	function WorldShape.CampFloor(_biome: string): Vector3?
+		return Vector3.new(0, RunShape.Level, 0)
+	end
+end
+
 return WorldShape

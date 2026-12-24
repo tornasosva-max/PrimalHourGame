@@ -183,4 +183,27 @@ local DayNight = {
 	},
 }
 
+-- v171: a survival run has short days (Config.Survival.Clock) and nights that are really dark, so the
+-- generator's light matters. Blood Moons are decided by the run, not by chance.
+if require(script.Parent.Parent.Modules.Place).IsSurvival then
+	local clock = require(script.Parent.Survival).Clock
+	DayNight.DayLengthMinutes = (clock.Dawn + clock.Day + clock.Dusk + clock.Night) / 60
+	for _, phase in DayNight.Phases do
+		phase.Minutes = clock[phase.Name] / 60
+	end
+	DayNight.StartProgress = 0
+	DayNight.BloodMoon.Chance = 0
+	DayNight.Banners.Dawn = { Icon = "Sun", Title = "YOU MADE IT!", Subtitle = "A new day!" }
+	DayNight.Banners.Day = { Icon = "Sun", Title = "GO EXPLORE!", Subtitle = "Find amber and scrap!" }
+	DayNight.Banners.Dusk = { Icon = "Dusk", Title = "GO HOME!", Subtitle = "It gets dark soon!" }
+	DayNight.Banners.Night = { Icon = "Moon", Title = "THEY ARE COMING!", Subtitle = "Stay in the light!" }
+	DayNight.Banners.BloodMoon = { Icon = "BloodMoon", Title = "BLOOD MOON!", Subtitle = "So many dinos!" }
+	local night = DayNight.Presets.Night
+	night.Ambient = Color3.fromRGB(40, 48, 82)
+	night.OutdoorAmbient = Color3.fromRGB(54, 64, 106)
+	night.Brightness = 1.1
+	night.ExposureCompensation = 0.1
+	night.Atmosphere = { Density = 0.42, Offset = 0, Color = Color3.fromRGB(40, 50, 84), Decay = Color3.fromRGB(16, 20, 42), Glare = 0, Haze = 2 }
+end
+
 return DayNight

@@ -1058,7 +1058,9 @@ function WeaponService.RefreshBars(player: Player)
 						if slot then
 							data.Hotbar[slot] = id
 							addedGun = true
-							RewardService.Toast(player, `{name} is on your gun bar! Press {slot} to use it.`, "Reward")
+							if not require(Shared.Modules.Place).IsSurvival then -- (v171: a run shows the big prize card)
+								RewardService.Toast(player, `{name} is on your gun bar! Press {slot} to use it.`, "Reward")
+							end
 						else
 							RewardService.Toast(player, `Your gun bar is full! Put the {name} on it in your BAG.`, "Info")
 						end

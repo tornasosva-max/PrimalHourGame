@@ -77,6 +77,9 @@ function DownedService.Kill(player: Player)
 		Color = Color3.fromRGB(220, 60, 60),
 	})
 	character:BreakJoints()
+	if require(ReplicatedStorage.Shared.Modules.Place).IsSurvival then
+		return -- v171: SurvivalService decides when (and if) you come back
+	end
 	task.delay(Cfg.RespawnSeconds, function()
 		if player.Parent == Players then
 			player:LoadCharacter()
@@ -210,6 +213,9 @@ function DownedService.Init()
 		if DinoModeService.IsDino(player) then
 			Net.Get("PlayerDied"):FireClient(player, nil, 3)
 			DinoModeService.Revert(player, true)
+			return
+		end
+		if player:GetAttribute("Run_Dead") then
 			return
 		end
 		local character = player.Character
