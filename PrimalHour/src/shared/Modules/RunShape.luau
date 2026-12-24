@@ -197,6 +197,32 @@ function RunShape.Layout(): Layout
 	return l :: Layout
 end
 
+-- A seed whose places are all far from where they were on the last map (roll() gives random seeds). Without a last
+-- map: just the first one. (Two runs in a row must never feel the same.)
+function RunShape.NewSeed(last: { Place }?, roll: () -> number): number
+	local pick = roll()
+	if not last then
+		return pick
+	end
+	local best, bestMoved = pick, -1
+	for _ = 1, 16 do
+		local moved = math.huge
+		for i, p in make(pick).Places do
+			if last[i] then
+				moved = math.min(moved, (p.Pos - last[i].Pos).Magnitude)
+			end
+		end
+		if moved > bestMoved then
+			best, bestMoved = pick, moved
+		end
+		if bestMoved > 110 then
+			break
+		end
+		pick = roll()
+	end
+	return best
+end
+
 local function noise(L: Layout, x: number, z: number, scale: number, s: number): number
 	return math.noise(x / scale + L.Offset, z / scale - L.Offset, s + 0.37)
 end

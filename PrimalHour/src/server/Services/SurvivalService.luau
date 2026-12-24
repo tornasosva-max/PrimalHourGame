@@ -1184,6 +1184,8 @@ local function holdFloor(on: boolean)
 	end
 end
 
+local lastPlaces: { any }? = nil -- where everything stood on the last map
+
 local function build()
 	holdFloor(true)
 	Run.State = "Build"
@@ -1192,8 +1194,12 @@ local function build()
 	for _, m in game:GetService("CollectionService"):GetTagged("RunBuilt") do
 		m:Destroy()
 	end
-	local seed = RS:GetAttribute("RunSeedForce") or rng:NextInteger(1, 2 ^ 30)
+	-- a new random map every run (a fixed one only for tests in Studio, never in the real game)
+	local seed = (RunService:IsStudio() and RS:GetAttribute("RunSeedForce")) or RunShape.NewSeed(lastPlaces, function()
+		return rng:NextInteger(1, 2 ^ 30)
+	end)
 	map = require(ServerStorage.Build.Run.RunBuilder).BuildAsync(seed)
+	lastPlaces = RunShape.Layout().Places
 	print(`[Survival] map {seed}: {map.Report.Blocks} blocks, {map.Report.Plants} plants, {map.Report.Seconds} s`)
 	local RunProps = require(ServerStorage.Build.Run.RunProps)
 	Raids.Setup(Run, map.Landmarks, RunProps.Chest)
