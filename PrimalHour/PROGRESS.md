@@ -3175,3 +3175,19 @@ ending, Endless. Players keep today's game until everything is ready; the start 
   Screens looked at in 1366 x 768 and the iPhone 17 Pro simulator. Fog on / off = same frame rate (about 40 fps in Studio on the laptop).
 - **Not tested:** two or more players (reviving), a real phone, killing the boss, Blood Moon, starving, nights 6+, real teleports.
 - **Not built yet:** the other five lands and bosses, scientists, radio + helicopter ending, rewards to keep, Endless.
+
+## v172 - Lobby and Survival are on Roblox (2026-12-23)
+- Two new places in the PRIMAL HOUR experience (ids in `shared/Config/Places.luau`): **Lobby** 77177898662932
+  (Roblox name "osvaldito5's Place: 12242026_2") and **Survival** 116862601856811 ("..._1"). Both published with
+  the v171 content and both ids. The live open world (117158961346097) is untouched: still version 493 (v169) and
+  still the start place, so players do not see the lobby yet.
+- `TravelService.CanGo` also allows trips in Studio when the place belongs to the experience (Studio can test
+  teleports between places of the same experience).
+- Tested with real teleports in Studio, one player: lobby SOLO pad -> Survival, Survival "Lobby" action -> lobby,
+  lobby portal -> live open world. Saves are switched off in Studio, so saves across a trip are NOT tested yet.
+- Publishing a place: open `places/<Kind>.rbxlx`, PlaceSetup.RunAsync(true), save, File > Publish As > Primal Hour >
+  pick the right place > Overwrite. Never pick "Primal Hour" itself unless the start place is meant.
+- **Changing the start place:** Roblox has no switch for it; the lobby must be published OVER 117158961346097. So the
+  open world must first be published as another place, then `Places.luau` changes (Lobby = 117158961346097,
+  World = the other id) and all three places are published again with the new ids. Needs the owner's yes.
+- Still to do: names of the two places, server sizes (both 50; wanted Lobby 24, Survival 5).

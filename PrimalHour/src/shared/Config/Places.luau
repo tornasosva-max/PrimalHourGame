@@ -3,6 +3,6 @@
 
 return {
 	World = 117158961346097, -- the open world (still the start place)
-	Lobby = 0,
-	Survival = 0,
+	Lobby = 77177898662932, -- made 2026-12-23
+	Survival = 116862601856811, -- made 2026-12-23
 }

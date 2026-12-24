@@ -39,9 +39,10 @@ local function giveUp(list: { Player })
 	end
 end
 
--- Is there somewhere to go? (false in a Studio test, or before the place exists)
+-- Is there somewhere to go? (false before the place exists, and in a local file: Studio can only test trips
+-- between places of the same experience)
 function TravelService.CanGo(place: string): boolean
-	return (Places[place] or 0) ~= 0 and not RunService:IsStudio()
+	return (Places[place] or 0) ~= 0 and (game.GameId ~= 0 or not RunService:IsStudio())
 end
 
 function TravelService.IsTravelling(player: Player): boolean
