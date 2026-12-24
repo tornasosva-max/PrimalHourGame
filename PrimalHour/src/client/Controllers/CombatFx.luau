@@ -415,7 +415,7 @@ local function healed(position: Vector3, data)
 		label.TextColor3 = Color3.fromRGB(120, 255, 150)
 		label.TextStrokeTransparency = 0.3
 		label.TextScaled = true
-		label.Font = Enum.Font.FredokaOne
+		label.FontFace = require(game:GetService("ReplicatedStorage").Shared.Config.Game).Theme.Body
 		label.Parent = bb
 		TweenService:Create(bb, TweenInfo.new(1.1), { StudsOffset = Vector3.new(0, 5, 0) }):Play()
 		TweenService:Create(label, TweenInfo.new(1.1, Enum.EasingStyle.Quad, Enum.EasingDirection.In), { TextTransparency = 1, TextStrokeTransparency = 1 }):Play()

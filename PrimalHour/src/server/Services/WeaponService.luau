@@ -644,7 +644,10 @@ local function swing(player: Player, weaponId: string, stats)
 				end)
 			end
 		else
-			onHitTarget(player, weaponId, stats, target, hit.Zone, hit.Part.Position, root.Position)
+			-- v177: the wide box nearly always touches the head, so every axe hit counted as a head shot (x1.5).
+			-- In the survival run an axe does the damage it says
+			local zone = if SURVIVAL and def.Tool then "Body" else hit.Zone
+			onHitTarget(player, weaponId, stats, target, zone, hit.Part.Position, root.Position)
 		end
 	end
 end

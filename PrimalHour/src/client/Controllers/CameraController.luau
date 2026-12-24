@@ -31,6 +31,7 @@ CameraController.LevelView = false -- (a flying dino looks straight ahead: no Pi
 CameraController.LookScale = 1 -- aim assist (phones): the view turns slower while the crosshair is on a dino
 CameraController.FaceDir = nil :: Vector3? -- (that turn aims here instead of straight ahead: the dino you're biting)
 CameraController.FaceUntil = 0 -- (os.clock) v168: until then the body turns to where you look (a dino's attack)
+CameraController.ShiftLock = false -- v177 (survival): your body always looks where the camera looks
 
 local fovPunch = 0
 -- A quick FOV kick that springs back (Ultimates, level up).
@@ -135,7 +136,22 @@ local function readLookInput(dt: number)
 	targetPitch = math.clamp(targetPitch, math.rad(Cfg.PitchMin), math.rad(Cfg.PitchMax))
 end
 
+function CameraController.ToggleLock()
+	if SURVIVAL then
+		CameraController.ShiftLock = not CameraController.ShiftLock
+		require(script.Parent.SfxController).Fx("Click", nil, 0.7, if CameraController.ShiftLock then 1.4 else 1)
+	end
+end
+
 local function bindInput()
+	if SURVIVAL then
+		ContextActionService:BindAction("PH_ShiftLock", function(_, state)
+			if state == Enum.UserInputState.Begin and not State.DinoMode then
+				CameraController.ToggleLock()
+			end
+			return Enum.ContextActionResult.Pass
+		end, false, Enum.KeyCode.LeftControl)
+	end
 	ContextActionService:BindAction("PH_ShoulderSwap", onShoulderSwap, false, Enum.KeyCode.V, Enum.KeyCode.DPadRight)
 	ContextActionService:SetTitle("PH_ShoulderSwap", "Swap")
 	ContextActionService:SetPosition("PH_ShoulderSwap", UDim2.new(1, -170, 1, -150))
@@ -378,6 +394,7 @@ local function update(dt: number)
 	-- Face the aim direction while aiming or holding a tool.
 	if root and humanoid and humanoid.Health > 0 then
 		local faceAim = State.Aiming or holdingTool() or (os.clock() < CameraController.FaceUntil and not humanoid.PlatformStand)
+			or (CameraController.ShiftLock and not State.DinoMode and not State.Downed and not humanoid.PlatformStand)
 		humanoid.AutoRotate = not faceAim
 		if faceAim and not humanoid.Sit then
 			local _, currentYaw, _ = root.CFrame:ToOrientation()

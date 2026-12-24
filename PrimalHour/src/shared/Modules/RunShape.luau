@@ -3,9 +3,11 @@
 -- agree without sending the map. Pure math, no instances. Same Cell shape as WorldShape, which hands its
 -- CellAt / BiomeAt over to this module in the survival place.
 --
--- The land is a round valley: the camp in the middle, a river that crosses it somewhere (wade through it or
--- use the bridges where a trail meets it), low hills, ponds, six raid landmarks on winding trails and cliffs
--- all round.
+-- The land is a round valley: the camp in the middle, two rivers (wade through them or use the bridges where a
+-- trail meets them), low hills, ponds, places on winding trails and cliffs all round.
+-- v177: almost three times the ground. Config.Survival.Places says what stands how far out (so what each fire
+-- level opens); only three of the six raid buildings are on a map.
+--!native
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Config = require(script.Parent.Parent.Config.Survival)
@@ -20,18 +22,21 @@ local WALL = 12 -- cliff steps
 RunShape.Cell = CELL
 RunShape.Level = LEVEL
 RunShape.Sea = SEA
-RunShape.Radius = 312 -- open ground out to here, then cliffs
-RunShape.Limit = 372 -- the map is built out to here
+RunShape.Radius = 520 -- open ground out to here, then cliffs
+RunShape.Limit = 576 -- the map is built out to here
 RunShape.CampRadius = 42
-RunShape.PadRadius = 36 -- (v176: the raid places are whole buildings now)
 
-export type Landmark = { Id: string, Ring: number, Pos: Vector2, Yaw: number }
+-- Kind = what it is (Raid, Tower, Mine, Cage, Loot). Id = which model. Pad = radius of its flat ground
+export type Place = { Id: string, Kind: string, Ring: number, Pos: Vector2, Yaw: number, Pad: number, Tier: number?, Index: number }
+export type River = { Dir: Vector2, Side: Vector2, Off: number, Amp: number, Wave: number, Phase: number }
 export type Layout = {
 	Seed: number,
 	Offset: number,
-	River: { Dir: Vector2, Side: Vector2, Off: number, Amp: number, Wave: number, Phase: number },
-	Landmarks: { Landmark },
+	Rivers: { River },
+	Places: { Place },
+	Landmarks: { Place }, -- only the raid buildings
 	Trails: { { Vector2 } },
+	Near: { [number]: { { number } } }, -- pieces of trail by 24-stud square (TrailDist)
 }
 
 local function shuffle(rng: Random, list: { any }): { any }
@@ -43,71 +48,139 @@ local function shuffle(rng: Random, list: { any }): { any }
 	return out
 end
 
+local function fromRiver(r: River, x: number, z: number): number
+	local along, side = x * r.Dir.X + z * r.Dir.Y, x * r.Side.X + z * r.Side.Y
+	return math.abs(side - r.Off - math.sin(along / r.Wave + r.Phase) * r.Amp)
+end
+
+local function segment(px: number, pz: number, ax: number, az: number, bx: number, bz: number): number
+	local dx, dz = bx - ax, bz - az
+	local t = math.clamp(((px - ax) * dx + (pz - az) * dz) / math.max(dx * dx + dz * dz, 1e-6), 0, 1)
+	local ex, ez = ax + dx * t - px, az + dz * t - pz
+	return math.sqrt(ex * ex + ez * ez)
+end
+
+local SQUARE = 24
+local FAR = 23 -- (further from a trail than this doesn't matter to anybody)
+local function squareKey(i: number, j: number): number
+	return (i + 512) * 2048 + (j + 512)
+end
+
 local function make(seed: number): Layout
 	local rng = Random.new(seed)
-	-- the river: a wavy line that stays off the camp
+	-- the rivers: wavy lines; the first one flows past the camp, the second one far out
+	local rivers: { River } = {}
 	local a = rng:NextNumber(0, math.pi * 2)
-	local dir = Vector2.new(math.cos(a), math.sin(a))
-	local river = {
-		Dir = dir, Side = Vector2.new(-dir.Y, dir.X), Off = rng:NextNumber(92, 150),
-		Amp = rng:NextNumber(16, 30), Wave = rng:NextNumber(52, 80), Phase = rng:NextNumber(0, 6.28),
-	}
-	-- landmarks: two in each ring, never close to each other
+	for i, off in { rng:NextNumber(92, 150), rng:NextNumber(290, 350) } do
+		local dir = Vector2.new(math.cos(a), math.sin(a))
+		table.insert(rivers, {
+			Dir = dir, Side = Vector2.new(-dir.Y, dir.X), Off = off,
+			Amp = rng:NextNumber(16, 30), Wave = rng:NextNumber(52, 80), Phase = rng:NextNumber(0, 6.28),
+		})
+		a += rng:NextNumber(1.9, 4.2)
+	end
+
+	-- the places: the big ones first, each in its own distance from the camp, never close to each other
 	local ids = {}
 	for id in Config.Raids do
 		table.insert(ids, id)
 	end
 	table.sort(ids)
 	ids = shuffle(rng, ids)
-	local landmarks: { Landmark } = {}
-	local turn = rng:NextNumber(0, math.pi * 2)
-	for i, id in ids do
-		local ring = (i - 1) // 2 + 1
-		local span = Config.RaidRings[ring] or Config.RaidRings[#Config.RaidRings]
-		-- a dry place in its ring, not next to another one (looks further and further round the ring)
+	local want = {}
+	for i, at in Config.RaidRings do
+		table.insert(want, { Id = ids[i], Kind = "Raid", At = at, Pad = 58, Ring = i })
+	end
+	for _, p in Config.Places do
+		table.insert(want, p)
+	end
+	local places: { Place } = {}
+	for _, w in want do
 		local p = Vector2.zero
-		for try = 0, 60 do
-			local wide = 0.32 + try * 0.045
-			local angle = turn + (i - 1) % 2 * math.pi + (ring - 1) * 1.05 + rng:NextNumber(-wide, wide)
-			p = Vector2.new(math.cos(angle), math.sin(angle)) * rng:NextNumber(span[1], span[2])
-			local mid = river.Off + math.sin(p:Dot(river.Dir) / river.Wave + river.Phase) * river.Amp
-			local good = math.abs(p:Dot(river.Side) - mid) >= 52
-			for _, other in landmarks do
-				good = good and (other.Pos - p).Magnitude > 86
+		for try = 1, 600 do
+			local ease = math.max(0, try - 250) -- (no room? look a little further out and in, and closer to others)
+			local angle = rng:NextNumber(0, math.pi * 2)
+			p = Vector2.new(math.cos(angle), math.sin(angle)) * rng:NextNumber(w.At[1] - ease * 0.03, w.At[2] + ease * 0.03)
+			p = Vector2.new(math.round(p.X / CELL) * CELL, math.round(p.Y / CELL) * CELL)
+			local good = true
+			for _, r in rivers do
+				good = good and fromRiver(r, p.X, p.Y) > w.Pad + 13
+			end
+			for _, o in places do
+				good = good and (o.Pos - p).Magnitude > o.Pad + w.Pad + math.max(2, 16 - ease * 0.05)
 			end
 			if good then
 				break
 			end
 		end
-		-- not in the river: slide away from it
-		local side = p:Dot(river.Side)
-		local along = p:Dot(river.Dir)
-		local mid = river.Off + math.sin(along / river.Wave + river.Phase) * river.Amp
-		local gap = side - mid
-		if math.abs(gap) < 52 then
-			p += river.Side * ((if gap >= 0 then 52 else -52) - gap)
-		end
-		if p.Magnitude > 270 then
-			p = p.Unit * 270
-		end
-		p = Vector2.new(math.round(p.X / CELL) * CELL, math.round(p.Y / CELL) * CELL)
 		-- the front looks at the camp, square to the grid
 		local yaw = math.round(math.atan2(p.X, p.Y) / (math.pi / 2)) * (math.pi / 2)
-		table.insert(landmarks, { Id = id, Ring = ring, Pos = p, Yaw = yaw })
+		table.insert(places, { Id = w.Id, Kind = w.Kind, Ring = w.Ring or 1, Pos = p, Yaw = yaw, Pad = w.Pad, Tier = w.Tier, Index = #places + 1 })
 	end
-	-- a winding trail from the camp to each of them
+
+	-- trails: they branch like a tree. Every place joins the nearest trail there is already (the scientists don't
+	-- have one: they are lost)
+	local order = table.clone(places)
+	table.sort(order, function(p, q)
+		return p.Pos.Magnitude < q.Pos.Magnitude
+	end)
 	local trails = {}
-	for _, l in landmarks do
-		local side = Vector2.new(-l.Pos.Y, l.Pos.X).Unit
-		local bend = rng:NextNumber(14, 34) * (if rng:NextNumber() < 0.5 then -1 else 1)
+	local nodes = { Vector2.zero }
+	for _, l in order do
+		if l.Kind == "Cage" then
+			continue
+		end
+		local front = l.Pos + Vector2.new(-math.sin(l.Yaw), -math.cos(l.Yaw)) * (l.Pad - 4)
+		local from, best = Vector2.zero, math.huge
+		for _, q in nodes do
+			local s = (q - front).Magnitude + q.Magnitude * 0.2
+			for _, o in places do
+				if segment(o.Pos.X, o.Pos.Y, q.X, q.Y, front.X, front.Y) < o.Pad - 6 then
+					s += 300 -- (not through somebody else's house)
+				end
+			end
+			if s < best then
+				from, best = q, s
+			end
+		end
+		local way = front - from
+		local side = if way.Magnitude > 1 then Vector2.new(-way.Y, way.X).Unit else Vector2.xAxis
+		local bend = math.clamp(way.Magnitude * 0.12, 3, 22) * (if rng:NextNumber() < 0.5 then -1 else 1)
 		local pts = {}
 		for k = 0, 8 do
 			local t = k / 8
-			table.insert(pts, l.Pos * t + side * math.sin(t * math.pi) * bend * (0.7 + 0.5 * math.sin(t * 9)))
+			local p = from + way * t + side * math.sin(t * math.pi) * bend * (0.7 + 0.5 * math.sin(t * 9))
+			table.insert(pts, p)
+			if k > 1 and k < 8 then
+				table.insert(nodes, p)
+			end
 		end
 		table.insert(trails, pts)
 	end
-	return { Seed = seed, Offset = rng:NextNumber(-900, 900), River = river, Landmarks = landmarks, Trails = trails }
+	local near: { [number]: { { number } } } = {}
+	for _, pts in trails do
+		for k = 1, #pts - 1 do
+			local p, q = pts[k], pts[k + 1]
+			local reach = FAR + SQUARE * 0.75
+			for i = math.floor((math.min(p.X, q.X) - reach) / SQUARE), math.floor((math.max(p.X, q.X) + reach) / SQUARE) do
+				for j = math.floor((math.min(p.Y, q.Y) - reach) / SQUARE), math.floor((math.max(p.Y, q.Y) + reach) / SQUARE) do
+					if segment((i + 0.5) * SQUARE, (j + 0.5) * SQUARE, p.X, p.Y, q.X, q.Y) < reach then
+						local key = squareKey(i, j)
+						local list = near[key] or {}
+						near[key] = list
+						table.insert(list, { p.X, p.Y, q.X, q.Y })
+					end
+				end
+			end
+		end
+	end
+	local raids = {}
+	for _, l in places do
+		if l.Kind == "Raid" then
+			table.insert(raids, l)
+		end
+	end
+	return { Seed = seed, Offset = rng:NextNumber(-900, 900), Rivers = rivers, Places = places, Landmarks = raids, Trails = trails, Near = near }
 end
 
 local layout: Layout? = nil
@@ -128,38 +201,39 @@ local function noise(L: Layout, x: number, z: number, scale: number, s: number):
 	return math.noise(x / scale + L.Offset, z / scale - L.Offset, s + 0.37)
 end
 
-local function segment(px: number, pz: number, a: Vector2, b: Vector2): number
-	local dx, dz = b.X - a.X, b.Y - a.Y
-	local t = math.clamp(((px - a.X) * dx + (pz - a.Y) * dz) / math.max(dx * dx + dz * dz, 1e-6), 0, 1)
-	local ex, ez = a.X + dx * t - px, a.Y + dz * t - pz
-	return math.sqrt(ex * ex + ez * ez)
-end
-
+-- studs to the nearest trail (math.huge when it is further than about 23)
 function RunShape.TrailDist(x: number, z: number): number
 	local L = RunShape.Layout()
 	local best = math.huge
-	for _, pts in L.Trails do
-		for k = 1, #pts - 1 do
-			best = math.min(best, segment(x, z, pts[k], pts[k + 1]))
+	local list = L.Near[squareKey(math.floor(x / SQUARE), math.floor(z / SQUARE))]
+	if list then
+		for _, s in list do
+			best = math.min(best, segment(x, z, s[1], s[2], s[3], s[4]))
 		end
 	end
-	return best
+	return if best < FAR then best else math.huge
 end
 
--- studs to the river's water edge (negative = in the water)
+-- studs to the nearest river's water edge (negative = in the water)
 local function riverEdge(L: Layout, x: number, z: number): number
-	local r = L.River
-	local along, side = x * r.Dir.X + z * r.Dir.Y, x * r.Side.X + z * r.Side.Y
-	local mid = r.Off + math.sin(along / r.Wave + r.Phase) * r.Amp
-	return math.abs(side - mid) - (9 + noise(L, x, z, 60, 4) * 4)
+	local best = math.huge
+	for _, r in L.Rivers do
+		best = math.min(best, fromRiver(r, x, z))
+	end
+	return if best > 60 then best else best - (9 + noise(L, x, z, 60, 4) * 4)
 end
 
 local function compute(x: number, z: number)
 	local L = RunShape.Layout()
 	local d = math.sqrt(x * x + z * z)
-	for i, l in L.Landmarks do
-		if (Vector2.new(x, z) - l.Pos).Magnitude < RunShape.PadRadius then
+	local calmPad = 1 -- (no hills right next to a place)
+	for i, l in L.Places do
+		local dx, dz = x - l.Pos.X, z - l.Pos.Y
+		local dd = dx * dx + dz * dz
+		if dd < l.Pad * l.Pad then
 			return { H = LEVEL, Kind = "pad", Biome = Config.Land, Mark = i }
+		elseif dd < (l.Pad + 22) * (l.Pad + 22) then
+			calmPad = math.min(calmPad, math.clamp((math.sqrt(dd) - l.Pad - 5) / 14, 0, 1))
 		end
 	end
 	-- cliffs all round (decided on a coarse grid: big blocks, few parts)
@@ -194,10 +268,7 @@ local function compute(x: number, z: number)
 	end
 	-- hills: 1-stud mounds, and a few flat-topped rocks you can climb (4-stud steps)
 	local gx, gz = (math.floor(x / 8) + 0.5) * 8, (math.floor(z / 8) + 0.5) * 8
-	local calm = math.clamp((trail - 8) / 14, 0, 1) * math.clamp((d - 56) / 20, 0, 1)
-	for _, l in L.Landmarks do
-		calm *= math.clamp(((Vector2.new(gx, gz) - l.Pos).Magnitude - 40) / 14, 0, 1)
-	end
+	local calm = math.clamp((trail - 8) / 14, 0, 1) * math.clamp((d - 56) / 20, 0, 1) * calmPad
 	local n = noise(L, gx, gz, 62, 21) + 0.3 * noise(L, gx, gz, 24, 22)
 	if calm > 0.8 and n > 0.46 then
 		return { H = LEVEL + (if n > 0.6 then 8 else 4), Kind = "ground", Biome = Config.Land, Rock = true }

@@ -379,11 +379,20 @@ local function buildSigns()
 	sign(Vector3.new(0, 40, 0), "🔥", "", Color3.fromRGB(255, 220, 90), 70, 900, function()
 		return true
 	end)
+	for _, l in RunShape.Layout().Places do -- (v177: the places you can loot; the scientists stay secret)
+		for _, def in Config.Places do
+			if def.Id == l.Id and def.Name then
+				sign(Vector3.new(l.Pos.X, 50, l.Pos.Y), def.Icon, def.Name, def.Color, 40, if l.Kind == "Tower" then 320 else 190, function()
+					return l.Pos.Magnitude < (RS:GetAttribute("Run_Open") or 100)
+				end)
+			end
+		end
+	end
 	for i, l in RunShape.Layout().Landmarks do
 		local def = Config.Raids[l.Id]
-		local pos = Vector3.new(l.Pos.X, 60, l.Pos.Y)
-		sign(pos, def.Icon, def.Name, def.Color, 45, 260, function()
-			if l.Pos.Magnitude > (RS:GetAttribute("Run_Open") or 92) then
+		local pos = Vector3.new(l.Pos.X, 84, l.Pos.Y)
+		sign(pos, def.Icon, def.Name, def.Color, 64, 330, function()
+			if l.Pos.Magnitude > (RS:GetAttribute("Run_Open") or 100) then
 				return false
 			end
 			for _, m in CollectionService:GetTagged("RunLandmark") do
@@ -437,6 +446,78 @@ local function stepRadar(hide: boolean, at: Vector3)
 			end
 		end
 	end
+end
+
+-- v177 the lost scientist the board points at: a name and how far it is, seen through everything. When it is not in
+-- front of you, it waits at the edge of the screen on the right side
+-- The same mark shows the light tower, as long as you have no flashlight yet.
+local lost: any = nil
+local function lightTower(): Vector3?
+	if (player:GetAttribute("Run_Light") or 0) > 0 then
+		return nil
+	end
+	for _, l in RunShape.Layout().Places do
+		if l.Kind == "Tower" then
+			return if l.Pos.Magnitude < (RS:GetAttribute("Run_Open") or 100) then Vector3.new(l.Pos.X, 42, l.Pos.Y) else nil
+		end
+	end
+	return nil
+end
+local function stepLost(hide: boolean)
+	local who = RS:GetAttribute("Run_FindPos")
+	local pos = if hide then nil else who or lightTower()
+	if not pos then
+		if lost then
+			lost.Frame.Visible = false
+		end
+		return
+	end
+	if not lost then
+		local Plain = require(UI.Plain)
+		local f = Instance.new("Frame")
+		f.Name = "LostMarker"
+		f.AnchorPoint = Vector2.new(0.5, 0.5)
+		f.Size = UDim2.fromOffset(130, 58)
+		f.BackgroundTransparency = 1
+		f.Parent = signGui
+		local dot = Instance.new("Frame")
+		dot.AnchorPoint = Vector2.new(0.5, 0)
+		dot.Position = UDim2.fromScale(0.5, 0)
+		dot.Size = UDim2.fromOffset(26, 26)
+		dot.BackgroundColor3 = Color3.fromRGB(232, 222, 198)
+		dot.Parent = f
+		local round = Instance.new("UICorner")
+		round.CornerRadius = UDim.new(1, 0)
+		round.Parent = dot
+		local line = Instance.new("UIStroke")
+		line.Color, line.Thickness = Color3.fromRGB(142, 48, 42), 3
+		line.Parent = dot
+		local ask = Plain.Text(dot, "?", 18, { Size = UDim2.fromScale(1, 1), TextColor3 = Color3.fromRGB(142, 48, 42) })
+		local lamp = Plain.Box(dot, { Size = UDim2.fromScale(1, 1) })
+		local pic = require(UI.HUD).ItemPicture(lamp, Config.Lights[1].Id)
+		if pic then
+			pic.AnchorPoint, pic.Position, pic.Size = Vector2.new(0.5, 0.5), UDim2.fromScale(0.5, 0.5), UDim2.fromScale(0.9, 0.9)
+		end
+		local text = Plain.Text(f, "", 13, { Position = UDim2.fromOffset(0, 30), Size = UDim2.new(1, 0, 0, 16) })
+		lost = { Frame = f, Text = text, Ask = ask, Lamp = lamp }
+	end
+	local cam = workspace.CurrentCamera
+	local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart") :: BasePart?
+	local size = cam.ViewportSize
+	local v = cam:WorldToViewportPoint(pos + Vector3.new(0, 7, 0))
+	local x, y = v.X, v.Y
+	if v.Z < 0 then
+		x, y = size.X - x, size.Y * 0.72 -- (behind you)
+		x = if x < size.X / 2 then 0 else size.X
+	end
+	lost.Frame.Visible = true
+	-- (on a phone it stays above the buttons and clear of the bars)
+	local phone = require(Controllers.Device).IsMobile()
+	local side = if phone then 170 else 80
+	lost.Frame.Position = UDim2.fromOffset(math.clamp(x, side, size.X - side), math.clamp(y - 56, 105, size.Y * (if phone then 0.36 else 0.7)))
+	local far = root and ((root.Position - pos) * Vector3.new(1, 0, 1)).Magnitude or 0
+	lost.Ask.Visible, lost.Lamp.Visible = who ~= nil, who == nil
+	lost.Text.Text = `{if who then RS:GetAttribute("Run_FindName") or "" else "Light Tower"}  {math.floor(far / 5) * 5}`
 end
 
 local function stepSigns()
@@ -586,6 +667,7 @@ function SurvivalController.Init()
 		stepFog(dt)
 		stepDark(dt)
 		stepDrops()
+		stepLost(State.Cinematic or State.TabletOpen or RS:GetAttribute("Run_State") ~= "Play")
 		slow += dt
 		if slow > 0.25 then
 			slow = 0

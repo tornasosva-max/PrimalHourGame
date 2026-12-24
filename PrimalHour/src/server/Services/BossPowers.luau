@@ -889,7 +889,7 @@ local function toyBlocks(api: Api, d, extra: number, follow: Player?)
 				l.Size = UDim2.fromScale(1, 1)
 				l.Text = letter
 				l.TextScaled = true
-				l.Font = Enum.Font.FredokaOne
+				l.FontFace = require(game:GetService("ReplicatedStorage").Shared.Config.Game).Theme.Body
 				l.TextColor3 = Color3.new(1, 1, 1)
 				l.TextStrokeTransparency = 0.4
 				l.Parent = gui

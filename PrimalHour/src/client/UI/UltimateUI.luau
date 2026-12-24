@@ -152,7 +152,7 @@ local function popFit(): number
 	end
 	return math.clamp(workspace.CurrentCamera.ViewportSize.Y / 760, 0.42, 0.62)
 end
-local streakPop: Frame? = nil
+
 
 -- v141 cartoon text: the title font (Luckiest Guy), a thick ink outline and a white -> colour shine.
 local function bigWords(parent: Instance, text: string, size: number, color: Color3, props: { [string]: any }): (TextLabel, UIStroke)
@@ -196,10 +196,7 @@ local function slamTitle(caption: string, title: string, sub: string?, color: Co
 	if current then
 		current:Destroy()
 	end
-	if MOBILE and streakPop then
-		streakPop:Destroy()
-		streakPop = nil
-	end
+
 	local fit = popFit()
 	local y = if MOBILE then MID else 0.42
 	local holder = Instance.new("Frame")
@@ -319,91 +316,6 @@ local function onLevelUp(position: Vector3, data)
 	pillar(if root then root.Position else position, GOLD, 1)
 end
 
--- Kill streaks (ItemFx "KillStreak", only sent to the killer) -----------------------------------------
-local STREAKS = {
-	{ "DOUBLE KILL!", Color3.fromRGB(255, 220, 80) },
-	{ "TRIPLE KILL!", Color3.fromRGB(255, 160, 40) },
-	{ "MEGA KILL!", Color3.fromRGB(255, 90, 60) },
-	{ "ULTRA KILL!", Color3.fromRGB(230, 80, 255) },
-	{ "UNSTOPPABLE!", Color3.fromRGB(90, 220, 255) },
-}
-
-local function onKillStreak(data)
-	local count = math.max(tonumber(data.Count) or 2, 2)
-	local def = STREAKS[math.min(count - 1, #STREAKS)]
-	local text, color = def[1], def[2]
-	if count > #STREAKS + 1 then
-		text = `UNSTOPPABLE! x{count}`
-	end
-
-	-- sound climbs a step with every kill in the chain; MEGA and up add a brass sting
-	Sfx.Fx("Streak", nil, 1, 1 + math.min(count - 2, 5) * 0.08)
-	if count >= 4 then
-		Sfx.Fx("StreakBig")
-	end
-
-	if streakPop then
-		streakPop:Destroy()
-	end
-	-- phones: a big title (rank up, ultimate) already in the middle wins; the sound still plays
-	if MOBILE and current and current.Parent then
-		return
-	end
-	local fit = popFit()
-	local y = if MOBILE then MID else 0.27
-	local holder = Instance.new("Frame")
-	holder.BackgroundTransparency = 1
-	holder.AnchorPoint = Vector2.new(0.5, 0.5)
-	holder.Position = UDim2.fromScale(0.5, y)
-	holder.Size = UDim2.fromOffset(560, 96)
-	holder.ZIndex = 9
-	holder.Parent = gui
-	streakPop = holder
-	local scale = Instance.new("UIScale")
-	scale.Scale = 2.2 * fit
-	scale.Parent = holder
-
-	local tilt = math.random(-4, 4)
-	Cartoon.Burst(holder, color, 300, { Position = UDim2.fromScale(0.5, 0.42), ImageTransparency = 0.55, ZIndex = 9 })
-	local word = bigWords(holder, text, 54, color, {
-		TextXAlignment = Enum.TextXAlignment.Center,
-		AnchorPoint = Vector2.new(0.5, 0.5),
-		Position = UDim2.fromScale(0.5, 0.42),
-		Size = UDim2.fromOffset(560, 60),
-		Rotation = tilt,
-		ZIndex = 10,
-	})
-	word.Name = "Words"
-	-- the "3 DINOS IN A ROW" line on a little pill
-	local pill = Cartoon.Card(holder, color:Lerp(Color3.new(0, 0, 0), 0.25), {
-		AnchorPoint = Vector2.new(0.5, 0),
-		Position = UDim2.new(0.5, 0, 0.42, 30),
-		Size = UDim2.fromOffset(330, 30),
-		SliceScale = 0.24,
-		Rotation = tilt,
-		ZIndex = 10,
-	})
-	Cartoon.Text(pill, if player:GetAttribute("DinoSpecies") then `{count} DINOS IN A ROW!` else `{count} DINOS IN A ROW!  ULT BOOST!`, 15, {
-		TextXAlignment = Enum.TextXAlignment.Center,
-		TextColor3 = Color3.fromRGB(255, 235, 150),
-		Size = UDim2.fromScale(1, 1),
-		ZIndex = 11,
-	})
-
-	TweenService:Create(scale, TweenInfo.new(0.28, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = fit }):Play()
-	fovPunch(4 + math.min(count, 6))
-	shake(0.15 + math.min(count, 6) * 0.04)
-	if count >= 3 then
-		flash(color, 0.18)
-	end
-	task.delay(1.5, function()
-		if streakPop ~= holder then
-			return
-		end
-		fadeAway(holder, 0.3, UDim2.fromScale(0.5, y - 0.05))
-	end)
-end
-
 -- "ULTIMATE READY" the moment the meter fills: a gold pill with a lightning bolt and the key to press
 local lastCharge = 1
 local function onCharge()
@@ -477,7 +389,7 @@ function UltimateUI.Init()
 	gui.Parent = player:WaitForChild("PlayerGui")
 
 	Net.Get("ItemFx").OnClientEvent:Connect(function(kind, position, data)
-		if kind ~= "UltUsed" and kind ~= "RangerLevelUp" and kind ~= "KillStreak" and kind ~= "PetHatched" and kind ~= "PetGrew" then
+		if kind ~= "UltUsed" and kind ~= "RangerLevelUp" and kind ~= "PetHatched" and kind ~= "PetGrew" then
 			return
 		end
 		if typeof(position) ~= "Vector3" or type(data) ~= "table" then
@@ -504,8 +416,6 @@ function UltimateUI.Init()
 			if position.Magnitude > 1 then
 				pillar(position, if kind == "PetHatched" then green else GOLD, if kind == "PetHatched" then 0.7 else 1)
 			end
-		elseif kind == "KillStreak" then
-			onKillStreak(data)
 		elseif kind == "UltUsed" then
 			onUltUsed(position, data)
 		else

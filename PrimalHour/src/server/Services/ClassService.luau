@@ -349,7 +349,7 @@ function ClassService.Init()
 		ClassService.AddUltCharge(player, math.min(dealt * P.UltChargePerDamage, P.UltChargeMaxHit))
 	end)
 
-	-- kill streaks: a chain of quick kills pays extra Ultimate charge and pops a banner for the killer
+	-- kill streaks: a chain of quick kills pays extra Ultimate charge (v177: quietly, no banner any more)
 	local streaks: { [Player]: { Count: number, Last: number } } = {}
 	Players.PlayerRemoving:Connect(function(p)
 		streaks[p] = nil
@@ -367,8 +367,6 @@ function ClassService.Init()
 		st.Last = t
 		if st.Count >= 2 then
 			ClassService.AddUltCharge(player, math.min(P.StreakUltBonus * (st.Count - 1), P.StreakUltBonusMax))
-			local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart") :: BasePart?
-			Net.Get("ItemFx"):FireClient(player, "KillStreak", if root then root.Position else Vector3.zero, { Count = st.Count })
 		end
 		if ClassService.HasFlag(player, "HealOnKill") then
 			local h = player.Character and player.Character:FindFirstChildOfClass("Humanoid")

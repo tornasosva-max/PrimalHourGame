@@ -13,6 +13,7 @@ local UIKit = require(script.Parent.UIKit)
 local Theme = UIKit.Theme
 
 local NotifyUI = {}
+local SURVIVAL = require(Shared.Modules.Place).IsSurvival
 
 local gui: ScreenGui
 local toastStack: Frame
@@ -139,6 +140,24 @@ function NotifyUI.Toast(text: string, kind: string?)
 		if cut and cut >= 8 then
 			text = string.sub(text, 1, cut - 1)
 		end
+	end
+	if SURVIVAL then
+		-- v177: a run has one quiet line on dark glass
+		local Plain = require(script.Parent.Plain)
+		local g = Plain.Glass(toastStack, 6, { Name = "Toast", Size = UDim2.fromOffset(0, 30), AutomaticSize = Enum.AutomaticSize.X, BackgroundTransparency = 0.3 })
+		local edge = Instance.new("UIPadding")
+		edge.PaddingLeft, edge.PaddingRight = UDim.new(0, 12), UDim.new(0, 12)
+		edge.Parent = g
+		local bad = kind == "Warning" or kind == "Danger"
+		local t = Plain.Text(g, text, 17, { Size = UDim2.fromOffset(0, 30), AutomaticSize = Enum.AutomaticSize.X, TextColor3 = if bad then Color3.fromRGB(255, 176, 120) else Plain.WHITE })
+		task.delay(if bad then 1.8 else 3, function()
+			TweenService:Create(g, TweenInfo.new(0.35), { BackgroundTransparency = 1 }):Play()
+			TweenService:Create(t, TweenInfo.new(0.35), { TextTransparency = 1 }):Play()
+			TweenService:Create(t:FindFirstChildOfClass("UIStroke") :: UIStroke, TweenInfo.new(0.35), { Transparency = 1 }):Play()
+			task.wait(0.4)
+			g:Destroy()
+		end)
+		return
 	end
 	local frame = Cartoon.Card(toastStack, look[1], {
 		Name = "Toast",

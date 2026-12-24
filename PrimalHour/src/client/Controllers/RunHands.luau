@@ -286,7 +286,7 @@ type Torch = { Root: BasePart, At: Attachment, Spot: SpotLight, Model: Model, Ti
 -- scares the Stalker away)
 local CONE = 0.9
 local function makeCone(def: any): (BasePart, number)
-	local long = math.min(def.Range * 0.72, 40)
+	local long = math.min(def.Range * 0.9, 46)
 	local wide = math.tan(math.rad(def.Angle / 2)) * long * 2
 	local models = RS:FindFirstChild("RunModels")
 	local made = models and models:FindFirstChild("LightCone") :: BasePart? -- (Build/PlaceSetup)
@@ -315,9 +315,9 @@ local function stepTorches()
 	for _, p in Players:GetPlayers() do
 		local c = p.Character
 		local root = c and c:FindFirstChild("HumanoidRootPart") :: BasePart?
-		local on = p:GetAttribute("Run_LightOn") == true and root ~= nil and not p:GetAttribute("Run_Dead") and not (c :: Model):GetAttribute("IsDino")
 		local t = torches[p]
-		local tier = p:GetAttribute("Run_Light") or 1
+		local tier = p:GetAttribute("Run_Light") or 0
+		local on = p:GetAttribute("Run_LightOn") == true and tier > 0 and root ~= nil and not p:GetAttribute("Run_Dead") and not (c :: Model):GetAttribute("IsDino")
 		if t and (not on or t.Root ~= root or t.Tier ~= tier) then
 			dropTorch(p)
 			t = nil
@@ -360,7 +360,9 @@ end
 local function aimTorches()
 	for p, t in torches do
 		if t.Root.Parent then
-			local dir = if p == player then workspace.CurrentCamera.CFrame.LookVector else t.Root.CFrame.LookVector
+			-- v177: out of your chest, straight ahead of your BODY (turn around, or use shift lock, to point it)
+			local ahead = t.Root.CFrame.LookVector * FLAT
+			local dir = ((if ahead.Magnitude > 0.01 then ahead.Unit else Vector3.zAxis) + Vector3.new(0, -0.1, 0)).Unit
 			local from = t.Root.Position + Vector3.new(0, 2, 0)
 			t.At.WorldCFrame = CFrame.lookAt(from + dir * 1.5, from + dir * 10)
 			local lamp = if t.Model.PrimaryPart then t.Model.PrimaryPart.Position else from
@@ -534,9 +536,10 @@ function on.Planted(d)
 	SfxController.Fx("SeedPop", d.Pos, 0.8)
 end
 
-function on.Scared(d)
-	SfxController.Fx("ElectricZap", d.Pos, 0.7, 1.4)
-	CameraShake.AddTrauma(0.3)
+function on.Scared(d) -- (its scream: Controllers/StalkerAnims)
+	if (d.Pos - workspace.CurrentCamera.CFrame.Position).Magnitude < 70 then
+		CameraShake.AddTrauma(0.25)
+	end
 end
 
 -- something flies into a machine

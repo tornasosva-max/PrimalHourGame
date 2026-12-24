@@ -122,7 +122,7 @@ local function sprite(pos: Vector3, text: string, color: Color3, size: number, l
 	label.Size = UDim2.fromScale(1, 1)
 	label.Text = text
 	label.TextScaled = true
-	label.Font = Enum.Font.FredokaOne
+	label.FontFace = require(game:GetService("ReplicatedStorage").Shared.Config.Game).Theme.Body
 	label.TextColor3 = color
 	label.TextStrokeTransparency = 0
 	label.TextStrokeColor3 = RGB(30, 25, 40)

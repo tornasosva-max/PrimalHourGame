@@ -6,7 +6,9 @@ local TweenService = game:GetService("TweenService")
 
 local UI = script.Parent
 local Device = require(UI.Parent.Controllers.Device)
-local FONT = Font.new("rbxasset://fonts/families/FredokaOne.json") -- (round and easy to read when it is small)
+-- v177: a plain, serious font instead of the round one; a narrow one for titles (Config.Game)
+local Theme = require(game:GetService("ReplicatedStorage").Shared.Config.Game).Theme
+local FONT, TITLE = Theme.Body, Theme.Title
 
 local Plain = {}
 
@@ -88,9 +90,15 @@ function Plain.Text(parent: Instance, text: string, size: number, props: { [stri
 	t.Text = text
 	set(t, props)
 	local st = Instance.new("UIStroke")
-	st.Color, st.Thickness, st.Transparency = C3(12, 12, 18), math.clamp(size / 13, 1, 2.2), 0.15
+	st.Color, st.Thickness, st.Transparency = C3(12, 12, 18), math.clamp(size / 17, 1, 1.6), 0.3
 	st.Parent = t
 	t.Parent = parent
+	return t
+end
+
+function Plain.Title(parent: Instance, text: string, size: number, props: { [string]: any }?): TextLabel
+	local t = Plain.Text(parent, text, size, props)
+	t.FontFace = TITLE
 	return t
 end
 
@@ -148,7 +156,7 @@ end
 function Plain.Window(parent: Instance, title: string, w: number, h: number, onClose: () -> ()): any
 	local f = Plain.Glass(parent, 14, { Name = title, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.48), Size = UDim2.fromOffset(w, h), BackgroundTransparency = 0.12, Active = true })
 	Plain.Fit(f, if Device.IsMobile() then 1 else 1.15)
-	Plain.Text(f, title, 20, { Position = UDim2.fromOffset(16, 8), Size = UDim2.new(1, -60, 0, 26), TextXAlignment = Enum.TextXAlignment.Left })
+	Plain.Title(f, title, 21, { Position = UDim2.fromOffset(16, 8), Size = UDim2.new(1, -60, 0, 26), TextXAlignment = Enum.TextXAlignment.Left })
 	local x = Plain.Button(f, 8, Plain.RED, { AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -8, 0, 8), Size = UDim2.fromOffset(30, 28), ZIndex = 5 })
 	Plain.Text(x, "X", 17, { Size = UDim2.fromScale(1, 1), ZIndex = 6 })
 	x.Activated:Connect(onClose)

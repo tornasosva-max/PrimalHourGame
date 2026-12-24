@@ -58,4 +58,11 @@ local Game = {
 	},
 }
 
+-- v177: a survival run is not a cartoon: a plain, serious font, and a narrow one for titles and signs
+if require(script.Parent.Parent.Modules.Place).IsSurvival then
+	local plain = Font.new("rbxasset://fonts/families/BuilderSans.json", Enum.FontWeight.Bold)
+	Game.Theme.Mono, Game.Theme.MonoRegular, Game.Theme.Body, Game.Theme.Display = plain, plain, plain, plain
+	Game.Theme.Title = Font.new("rbxasset://fonts/families/Oswald.json", Enum.FontWeight.Bold)
+end
+
 return Game

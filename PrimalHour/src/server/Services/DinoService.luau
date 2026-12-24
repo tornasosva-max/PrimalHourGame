@@ -342,7 +342,27 @@ local function setState(d: Dino, state: string)
 	end
 end
 
+-- v177 the floors and stairs of a survival raid building (Build/Run/RunForts: everything in the folder "Floors").
+-- The ray starts at the dino's own feet, so it stays on its floor
+local floorParams = RaycastParams.new()
+floorParams.FilterType = Enum.RaycastFilterType.Include
+local function fortFloor(floors: Instance, x: number, fromY: number, z: number): number?
+	floorParams.FilterDescendantsInstances = { floors }
+	local hit = workspace:Raycast(Vector3.new(x, fromY + 7.5, z), Vector3.new(0, -20, 0), floorParams)
+	return if hit then hit.Position.Y else nil
+end
+
 local function hoverY(d: Dino, x: number, z: number): number
+	local fort = (d :: any).Fort
+	if fort then
+		local hip = d.Model:GetAttribute("HipHeight") or 3
+		local here = d.Root.Position.Y - hip
+		local floor = fortFloor(fort.Floors, x, here, z)
+		if not floor and (flat(d.Root.Position) - flat(fort.CFrame.Position)).Magnitude > 49 then
+			floor = groundY(x, z) -- (it ran out of the building)
+		end
+		return (floor or here) + hip
+	end
 	if d.Def.Cave then
 		local hip = d.Model:GetAttribute("HipHeight") or 3
 		local here = d.Root.Position.Y - hip
@@ -440,7 +460,7 @@ local function steer(d: Dino, dir: Vector3, len: number): Vector3?
 	local hip = d.Model:GetAttribute("HipHeight") or 3
 	local radius = bodyRadius(d) * 0.8
 	local cave = d.Def.Cave == true
-	local ground = if cave then pos.Y - hip else WorldShape.Height(pos.X, pos.Z)
+	local ground = if cave or (d :: any).Fort then pos.Y - hip else WorldShape.Height(pos.X, pos.Z)
 	local origin = Vector3.new(pos.X, math.max(ground + math.clamp(hip * 0.45, 1.6, 9), pos.Y - hip + 1.6), pos.Z)
 	local filter = worldFolders()
 	if cave then
@@ -1881,7 +1901,7 @@ local function count(): number
 	return n
 end
 
-function DinoService.Spawn(species: string, position: Vector3, opts: { Group: { Dino }?, GroupIndex: number?, Enraged: boolean?, TargetPlayer: Player?, Owner: Player?, Size: number?, PetDamage: number? }?): Model?
+function DinoService.Spawn(species: string, position: Vector3, opts: { Group: { Dino }?, GroupIndex: number?, Enraged: boolean?, TargetPlayer: Player?, Owner: Player?, Size: number?, PetDamage: number?, Floor: boolean? }?): Model?
 	opts = opts or {}
 	local def = Dinos[species]
 	if not def then
@@ -1919,7 +1939,8 @@ function DinoService.Spawn(species: string, position: Vector3, opts: { Group: { 
 	local root = model.PrimaryPart :: BasePart
 	local hip = model:GetAttribute("HipHeight") or 3
 	local altitude = if def.Flyer then 30 else 0
-	local y = if def.Cave then (caveGround(position.X, position.Z, position.Y) or position.Y) + hip
+	local y = if opts.Floor then position.Y + hip -- (v177: upstairs in a raid building: exactly here)
+		elseif def.Cave then (caveGround(position.X, position.Z, position.Y) or position.Y) + hip
 		else groundY(position.X, position.Z) + (if def.Flyer then altitude else hip)
 	model:PivotTo(CFrame.new(position.X, y, position.Z) * CFrame.Angles(0, rng:NextNumber(0, math.pi * 2), 0))
 	local att = Instance.new("Attachment")
@@ -2285,7 +2306,7 @@ local function rescaleBoss(model: Model, announce: boolean)
 	end
 end
 
-function DinoService.SpawnNightBoss(id: string?, bloodMoon: boolean?, run: { Pos: Vector3, Health: number, Subtext: string }?): Model?
+function DinoService.SpawnNightBoss(id: string?, bloodMoon: boolean?, run: { Pos: Vector3, Health: number, Subtext: string, Size: number? }?): Model?
 	if nightBoss and nightBoss.Parent and (nightBoss:GetAttribute("Health") or 0) > 0 then
 		return nil -- only one boss at a time
 	end
@@ -2300,7 +2321,8 @@ function DinoService.SpawnNightBoss(id: string?, bloodMoon: boolean?, run: { Pos
 		warn("[DinoService] no spot for the night boss")
 		return nil
 	end
-	local model = DinoService.Spawn(cfg.Species, pos, { Size = def.Size })
+	local size = if run and run.Size then run.Size else def.Size -- (v177: no giants in a survival run)
+	local model = DinoService.Spawn(cfg.Species, pos, { Size = size })
 	if not model then
 		return nil
 	end
@@ -2320,13 +2342,13 @@ function DinoService.SpawnNightBoss(id: string?, bloodMoon: boolean?, run: { Pos
 	model:SetAttribute("Power", cfg.Damage)
 	model:SetAttribute("BossDamage", cfg.PowerDamage or 1)
 	model:SetAttribute("SpeedMult", cfg.Speed)
-	model:SetAttribute("Size", def.Size)
+	model:SetAttribute("Size", size)
 	model:SetAttribute("BossPayout", math.floor(cfg.Payout * (if bloodMoon then NightBosses.BloodMoonPayout else 1)))
 	model:SetAttribute("BossShards", cfg.Shards)
 	model:SetAttribute("SedationResist", 1) -- can't be tranquilized
 	CollectionService:AddTag(model, "NightBoss")
 	if def.Size >= 12 then
-		model:SetAttribute("ShakeSize", def.Size)
+		model:SetAttribute("ShakeSize", size)
 		CollectionService:AddTag(model, "BigFootsteps")
 	end
 	-- every player who lands a hit joins the hunt (and the boss gets tougher for the squad)

@@ -57,15 +57,17 @@ local function line(): (string, Color3)
 	local open = RS:GetAttribute("Run_Open") or 92
 	if (player:GetAttribute("Run_Danger") or 0) > 0.3 then
 		return "Run to the fire!", R
+	elseif player:GetAttribute("Run_Carry") then
+		return `Carry {player:GetAttribute("Run_Carry")} to the fire!`, Y
 	elseif raid then
 		local left = RS:GetAttribute("Run_RaidLeft") or 0
 		local state = RS:GetAttribute("Run_RaidState")
 		if state == "Open" then
 			return "Open the chest!", Y
 		elseif state == "Rest" then
-			return "The gate is open! Go on!", Y
+			return "The gate is open! Go up!", Y
 		end
-		return `Room {RS:GetAttribute("Run_RaidWave") or 1} of 3   💀 {left}`, Y
+		return `Floor {RS:GetAttribute("Run_RaidWave") or 1} of 3   💀 {left}`, Y
 	elseif (RS:GetAttribute("Run_Chewers") or 0) > 0 then
 		return "Dinos are at the fire!", R
 	elseif RS:GetAttribute("Run_Dark") then
@@ -90,6 +92,8 @@ local function line(): (string, Color3)
 			return "Fill the fire to open the map!", Y
 		end
 		return if learned.Got then "Put wood in the fire!" else "Chop trees!", Y
+	elseif (player:GetAttribute("Run_Light") or 0) < 1 then
+		return "Find a flashlight in the light tower!", Y
 	elseif RS:GetAttribute("Run_Tomorrow") == "Big" then
 		return "Big attack tomorrow", Y
 	end
@@ -174,7 +178,7 @@ local function tile(order: number, key: string?, tap: () -> ()): any
 	edge.Transparency = 1
 	local art = Plain.Box(b, { Size = UDim2.fromScale(1, 1) })
 	if key and not Device.IsMobile() then
-		Plain.Text(b, key, 10, { Position = UDim2.fromOffset(4, 2), Size = UDim2.fromOffset(12, 11), TextXAlignment = LEFT, TextColor3 = Plain.GREY, ZIndex = 5 })
+		Plain.Text(b, key, 10, { Position = UDim2.fromOffset(4, 2), Size = UDim2.fromOffset(if #key > 1 then 26 else 12, 11), TextXAlignment = LEFT, TextColor3 = Plain.GREY, ZIndex = 5 })
 	end
 	local count = Plain.Text(b, "", 11, { AnchorPoint = Vector2.new(1, 1), Position = UDim2.new(1, -3, 1, -1), Size = UDim2.fromOffset(38, 12), TextXAlignment = RIGHT, ZIndex = 5 })
 	b.Activated:Connect(tap)
@@ -197,6 +201,12 @@ local function buildTiles()
 	tiles.Light = tile(50, "Z", function()
 		require(Controllers.RunHands).ToggleLight()
 	end)
+	-- v177 shift lock (phones have a LOCK button of their own)
+	tiles.Lock = tile(55, "Ctrl", function()
+		require(Controllers.CameraController).ToggleLock()
+	end)
+	Plain.Text(tiles.Lock.Art, "🔒", 17, { Position = UDim2.fromOffset(0, 4), Size = UDim2.fromScale(1, 1) })
+	tiles.Lock.Button.Visible = not Device.IsMobile()
 	tiles.Sack = tile(60, "X", function()
 		tray.Until = if os.clock() < tray.Until then 0 else os.clock() + 6
 	end)
@@ -316,12 +326,16 @@ local function refreshTiles()
 		tiles.Name.Visible = false
 	end
 	-- the flashlight
-	local tier = player:GetAttribute("Run_Light") or 1
+	local tier = player:GetAttribute("Run_Light") or 0
+	tiles.Light.Button.Visible = tier > 0
 	if tiles.Light.Tier ~= tier then
 		tiles.Light.Tier = tier
 		tiles.Light.Art:ClearAllChildren()
-		picture(tiles.Light.Art, Config.Lights[tier].Id)
+		if tier > 0 then
+			picture(tiles.Light.Art, Config.Lights[tier].Id)
+		end
 	end
+	tiles.Lock.Button.BackgroundColor3 = if require(Controllers.CameraController).ShiftLock then Color3.fromRGB(170, 130, 30) else Plain.DARK
 	local on = player:GetAttribute("Run_LightOn") == true
 	tiles.Light.Button.BackgroundColor3 = if on then Color3.fromRGB(170, 130, 30) else Plain.DARK
 	local spare = player:GetAttribute("Run_Spare") or 0

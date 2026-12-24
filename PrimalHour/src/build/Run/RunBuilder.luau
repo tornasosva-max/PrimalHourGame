@@ -11,7 +11,10 @@ local Voxel = script.Parent.Parent.Voxel
 local VoxelKit = require(Voxel.VoxelKit)
 local Palettes = require(Voxel.Palettes)
 local PropKit = require(Voxel.PropKit)
+local RunForts = require(script.Parent.RunForts)
+local RunPlaces = require(script.Parent.RunPlaces)
 local RunProps = require(script.Parent.RunProps)
+local Config = require(ReplicatedStorage.Shared.Config.Survival)
 
 local K = VoxelKit
 local RunBuilder = {}
@@ -48,9 +51,11 @@ local function capColour(c, x: number, z: number): Color3
 			return pal.Top[1]
 		end
 	elseif c.Mark then
-		local l = RunShape.Layout().Landmarks[c.Mark]
-		if (Vector2.new(x, z) - l.Pos).Magnitude < 33 then
-			return pal.Path[(math.floor(x / 8) + math.floor(z / 8)) % 2 + 1]
+		-- trodden earth round every place, with a ragged edge
+		local l = RunShape.Layout().Places[c.Mark]
+		local edge = math.noise(x / 17, z / 17, 7.7) * 7
+		if (Vector2.new(x, z) - l.Pos).Magnitude + edge < l.Pad - (if l.Kind == "Raid" then 5 else 7) then
+			return pal.Path[K.ClusterIndex(#pal.Path, mx, mz, 40, 5)]
 		end
 	elseif c.Trail then
 		return pal.Path[K.ClusterIndex(#pal.Path, mx, mz, 40, 5)]
@@ -187,7 +192,7 @@ local TINTS = { Color3.fromRGB(255, 255, 255), Color3.fromRGB(236, 250, 226), Co
 local function plantsAsync(rng: Random, folder: Instance): number
 	local L = RunShape.Layout()
 	local n = 0
-	local STEP = 15
+	local STEP = 16
 	local reach = math.floor(RunShape.Limit / STEP)
 	for gi = -reach, reach do
 		for gj = -reach, reach do
@@ -203,7 +208,7 @@ local function plantsAsync(rng: Random, folder: Instance): number
 			local tint = TINTS[rng:NextInteger(1, #TINTS)]
 			if c.Kind == "wall" then
 				-- trees on top of the cliffs: a full green edge all round
-				if rng:NextNumber() < 0.42 then
+				if rng:NextNumber() < 0.36 then
 					local big = if rng:NextNumber() < 0.5 then "FW_Tree_A" else "FW_Tree_Tall"
 					PropKit.Place("Fernwood", big, cf, folder, tint, rng:NextNumber(1, 1.5))
 					n += 1
@@ -218,8 +223,8 @@ local function plantsAsync(rng: Random, folder: Instance): number
 				continue
 			end
 			local near = false
-			for _, l in L.Landmarks do
-				near = near or (Vector2.new(x, z) - l.Pos).Magnitude < RunShape.PadRadius + 6
+			for _, l in L.Places do
+				near = near or (Vector2.new(x, z) - l.Pos).Magnitude < l.Pad + 5
 			end
 			if near then
 				continue
@@ -264,8 +269,8 @@ local function spots(rng: Random, count: number, taken: { Vector2 }, gap: number
 		local x, z = math.cos(a) * r, math.sin(a) * r
 		local p = Vector2.new(x, z)
 		local ok = RunShape.Open(x, z) and RunShape.TrailDist(x, z) > 6
-		for _, l in L.Landmarks do
-			ok = ok and (p - l.Pos).Magnitude > RunShape.PadRadius + 4
+		for _, l in L.Places do
+			ok = ok and (p - l.Pos).Magnitude > l.Pad + 4
 		end
 		for _, t in taken do
 			ok = ok and (p - t).Magnitude > gap
@@ -305,7 +310,9 @@ end
 
 export type Built = {
 	Camp: { [string]: any },
-	Landmarks: { any },
+	Landmarks: { any }, -- the raid buildings (RunForts)
+	Places: { any }, -- everything else (RunPlaces)
+	Board: any,
 	Spots: { [string]: { Vector3 } },
 	Report: { [string]: any },
 }
@@ -333,12 +340,20 @@ function RunBuilder.BuildAsync(seed: number): Built
 
 	local camp = RunProps.Camp(world, CFrame.new(0, LEVEL, 0))
 	task.wait()
-	local landmarks = {}
-	for i, l in L.Landmarks do
+	local board = RunPlaces.Board(world, CFrame.lookAt(Vector3.new(0, LEVEL, 0) + Config.LostBoard, Vector3.new(0, LEVEL, 0)))
+	local landmarks, places = {}, {}
+	for _, l in L.Places do
 		local cf = CFrame.new(l.Pos.X, LEVEL, l.Pos.Y) * CFrame.Angles(0, l.Yaw, 0)
-		local info = RunProps.Landmark(l.Id, world, cf, rng)
-		info.Id, info.Ring, info.CFrame, info.Index = l.Id, l.Ring, cf, i
-		table.insert(landmarks, info)
+		local info: any
+		if l.Kind == "Raid" then
+			info = RunForts.Build(l.Id, world, cf, rng)
+			table.insert(landmarks, info)
+			info.Index = #landmarks
+		else
+			info = RunPlaces.Build(l, world, cf, rng)
+			table.insert(places, info)
+		end
+		info.Id, info.Ring, info.CFrame = l.Id, l.Ring, cf
 		task.wait()
 	end
 
@@ -347,27 +362,28 @@ function RunBuilder.BuildAsync(seed: number): Built
 	nature.Parent = world
 	local plants = plantsAsync(rng, nature)
 
-	local Nodes = require(ReplicatedStorage.Shared.Config.Survival).Nodes
+	local Nodes = Config.Nodes
 	local taken: { Vector2 } = {}
 	local R = RunShape.Radius - 22
 	local found = {
-		-- a third of everything lies in the first circle, so the first day is easy
-		-- (v175: the first wall stands at 92 studs, so what you need for the first level up lies inside it)
-		Chests = spots(rng, 4, taken, 18, 54, 84),
-		Amber = spots(rng, 4, taken, 13, 54, 86),
-		Scrap = spots(rng, 4, taken, 13, 50, 86),
-		Berries = spots(rng, 3, taken, 13, 50, 86),
-		Junk = spots(rng, 7, taken, 11, 48, 86),
-		Battery = spots(rng, 1, taken, 11, 52, 86),
+		-- (v175: the first wall stands at 100 studs, so what you need for the first level up lies inside it: trees.
+		-- v177: only two amber rocks and one fuel can in there, they are worth a lot)
+		Chests = spots(rng, 3, taken, 18, 56, 92),
+		Amber = spots(rng, 2, taken, 13, 60, 94),
+		Scrap = spots(rng, 7, taken, 13, 50, 94),
+		Berries = spots(rng, 4, taken, 13, 50, 94),
+		Junk = spots(rng, 7, taken, 11, 48, 94),
+		Battery = spots(rng, 1, taken, 11, 60, 94),
+		Fuel = spots(rng, 1, taken, 11, 70, 94),
 	}
-	local SECOND = { Chests = 4, Amber = 8, Scrap = 6, Berries = 4, Junk = 11, Battery = 3 }
+	local SECOND = { Chests = 3, Amber = 2, Scrap = 9, Berries = 6, Junk = 11, Battery = 3, Fuel = 1 }
 	for kind, n in SECOND do
-		for _, p in spots(rng, n, taken, 13, 96, 150) do
+		for _, p in spots(rng, n, taken, 13, 104, 186) do
 			table.insert(found[kind], p)
 		end
 	end
 	for kind, list in found do
-		for _, p in spots(rng, Nodes[kind] - #list, taken, 14, 156, R) do
+		for _, p in spots(rng, Nodes[kind] - #list, taken, 14, 194, R) do
 			table.insert(list, p)
 		end
 	end
@@ -380,7 +396,7 @@ function RunBuilder.BuildAsync(seed: number): Built
 	clearAround(nature, all, 7)
 
 	return {
-		Camp = camp, Landmarks = landmarks, Spots = found,
+		Camp = camp, Landmarks = landmarks, Places = places, Board = board, Spots = found,
 		Report = { Seed = seed, Blocks = blocks, Plants = plants, Nodes = #all, Seconds = math.round((os.clock() - t0) * 10) / 10 },
 	}
 end

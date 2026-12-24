@@ -1,8 +1,8 @@
--- Survival/Raids (v176): the raid buildings (Build/Run/RunProps.Landmark). You fight your way through three rooms:
---   * walk into a room and it wakes up: groups come out of the dens in the walls, one after the other
---   * beat them all and the gate to the next room sinks into the ground
---   * after the last room the vault opens: walk up to the chest and everybody in the building gets a prize
---   * leave or fall, and only the room you were in starts over; nothing ever happens to somebody who just walks by
+-- Survival/Raids (v177): the raid buildings (Build/Run/RunForts). You fight your way up three big floors:
+--   * step onto a floor and it wakes up: groups come out of the dark doorways, one after the other
+--   * beat them all and the gate at the foot of the next stairs slides up
+--   * after the last floor the vault opens: walk up to the chest and everybody in the building gets a prize
+--   * leave or fall, and only the floor you were on starts over; nothing ever happens to somebody who just walks by
 --   * a few nights later the building is full again, one level harder and with a new chest
 -- How they fight: Survival/Fighters. Who lives where: Config.Survival.Raids.
 
@@ -36,31 +36,6 @@ local function tell(kind: string, r: Raid, extra: { [string]: any }?)
 	Net.Get("Run"):FireAllClients(kind, data)
 end
 
--- the building as the dinos see it: which room is a point in, where are the doors, stay inside your room
-local function fortOf(cf: CFrame): any
-	local F = require(ServerStorage.Build.Run.RunProps).Fort
-	local W = F.Walls
-	local fort = { Doors = {} }
-	for i = 1, 3 do
-		fort.Doors[i] = { Out = cf * Vector3.new(0, 0, W[i] - 2.8), In = cf * Vector3.new(0, 0, W[i] + 2.8) }
-	end
-	function fort.RoomAt(pos: Vector3): number
-		local o = cf:PointToObjectSpace(pos)
-		if math.abs(o.X) > F.Half + 1.5 or o.Z < W[1] or o.Z > F.Back + 1 then
-			return 0
-		end
-		return if o.Z < W[2] then 1 elseif o.Z < W[3] then 2 elseif o.Z < W[4] or math.abs(o.X) > F.Vault + 1 then 3 else 4
-	end
-	function fort.Keep(from: Vector3, goal: Vector3): Vector3
-		local k = math.min(3, fort.RoomAt(from))
-		if k == 0 then
-			return goal
-		end
-		local o = cf:PointToObjectSpace(goal)
-		return cf * Vector3.new(math.clamp(o.X, -F.Half + 3, F.Half - 3), o.Y, math.clamp(o.Z, W[k] + 3, W[k + 1] - 3))
-	end
-	return fort
-end
 
 local function near(r: Raid, studs: number): { Player }
 	local out = {}
@@ -120,7 +95,7 @@ local function publish(r: Raid)
 	end
 end
 
--- the gate of a door sinks into the ground (or comes up again)
+-- a gate slides up into the wall over it (or comes down again)
 local function moveGate(r: Raid, i: number, open: boolean)
 	local g = r.Info.Gates[i] :: Model
 	if (g:GetAttribute("Open") == true) == open then
@@ -131,7 +106,7 @@ local function moveGate(r: Raid, i: number, open: boolean)
 	g:SetAttribute("Home", home)
 	task.spawn(function()
 		local from = g:GetPivot()
-		local to = if open then home * CFrame.new(0, -8.9, 0) else home
+		local to = if open then home * CFrame.new(0, 7.2, 0) else home
 		for k = 1, 16 do
 			if not g.Parent then
 				return
@@ -148,7 +123,7 @@ end
 local function spawnGroup(r: Raid)
 	r.Group += 1
 	local group = r.Def.Rooms[r.Stage + 1][r.Group]
-	local players = near(r, 60)
+	local players = near(r, 62)
 	local more = math.max(0, #players - 1)
 	local pack, i = {}, 0
 	for species, n in group do
@@ -159,7 +134,7 @@ local function spawnGroup(r: Raid)
 			local den = r.Info.Dens[r.Stage + 1][i % 2 + 1]
 			local side = (r.Info.CFrame.LookVector * FLAT).Unit * (((i - 1) // 2) * 2.2 - 1.1)
 			local m = Run.SpawnDino(species, den.From + side, {
-				Group = pack, Index = i,
+				Group = pack, Index = i, Floor = true,
 				Health = Config.RaidHealth[r.Info.Ring] * (1 + 0.35 * (r.Level - 1)) * (1 + 0.3 * more),
 				Bite = Config.RaidBite[r.Info.Ring] * (1 + 0.15 * (r.Level - 1)),
 			})
@@ -195,8 +170,11 @@ local function clearedRoom(r: Raid)
 	table.clear(r.Mobs)
 	r.Stage += 1
 	r.State = if r.Stage >= 3 then "Open" else "Rest"
-	-- a breather: something to eat between the rooms
-	Run.Drop("CookedS", (r.Info.CFrame * CFrame.new(0, 1, r.Fort.Z[r.Stage] + 8.5)).Position, 1)
+	-- a breather: something to eat at the stairs
+	local rest = r.Info.Rest[r.Stage]
+	if rest then
+		Run.Drop("CookedS", rest.Position, 1)
+	end
 	moveGate(r, r.Stage + 1, true)
 	publish(r)
 end
@@ -214,7 +192,7 @@ local function win(r: Raid)
 	local ring = r.Info.Ring
 	local pos = r.Info.Chest.Position + r.Info.CFrame.LookVector * 7 + Vector3.new(0, 1, 0)
 	local Gather = require(Services.Survival.Gather)
-	local here = near(r, 60)
+	local here = near(r, 62)
 	for _, p in here do
 		local card = nil
 		if math.random() < Config.RaidGun[ring] then
@@ -226,8 +204,8 @@ local function win(r: Raid)
 		Run.Bank(p, card.Coins)
 		Net.Get("Run"):FireClient(p, "Prize", card)
 	end
-	Run.Drop("Scrap", pos, 8 + ring * 4)
-	Run.Drop("Amber", pos, 4 + ring * 2)
+	Run.Drop("Scrap", pos, Config.RaidScrap[ring])
+	Run.Drop("Amber", pos, Config.RaidAmber[ring])
 	Run.Drop("CookedM", pos, 2)
 	if r.Info.Id == "Lab" then
 		for _ = 1, math.max(1, #here) do
@@ -245,12 +223,11 @@ function Raids.Step()
 			continue
 		end
 		if r.State == "Ready" or r.State == "Rest" then
-			-- somebody walks into the next room
-			for _, p in near(r, 45) do
+			-- somebody steps onto the next floor (on the stairs doesn't count yet)
+			for _, p in near(r, 52) do
 				local root = Run.Root(p)
 				local o = root and r.Info.CFrame:PointToObjectSpace(root.Position)
-				local wall = r.Fort.Z[r.Stage + 1]
-				if root and r.Fort.RoomAt(root.Position) == r.Stage + 1 and o.Z > wall + 3.5 and not p:GetAttribute("DinoSpecies") then
+				if root and r.Fort.Zone(root.Position) == r.Stage + 1 and (r.Stage > 0 or o.Z > -31) and not p:GetAttribute("DinoSpecies") then
 					begin(r)
 					break
 				end
@@ -262,9 +239,9 @@ function Raids.Step()
 			continue
 		end
 		if r.State == "Open" then
-			for _, p in near(r, 60) do
+			for _, p in near(r, 62) do
 				local root = Run.Root(p)
-				if root and ((root.Position - r.Info.Chest.Position) * FLAT).Magnitude < 7.5 then
+				if root and (root.Position - r.Info.Chest.Position).Magnitude < 8 then
 					win(r)
 					break
 				end
@@ -326,7 +303,7 @@ end
 -- in a raid building the dark can't get you (the Stalker waits outside)
 function Raids.Within(pos: Vector3): boolean
 	for _, r in list do
-		if r.State ~= "Done" and r.State ~= "Ready" and r.Fort.RoomAt(pos) > 0 then
+		if r.State ~= "Done" and r.Fort.RoomAt(pos) > 0 then
 			return true
 		end
 	end
@@ -362,13 +339,12 @@ end
 function Raids.Setup(run: any, landmarks: { any }, chestMaker: (Instance, CFrame, string) -> Model)
 	Run, makeChest = run, chestMaker
 	Raids.Clear()
-	local Walls = require(ServerStorage.Build.Run.RunProps).Fort.Walls
+	local RunForts = require(ServerStorage.Build.Run.RunForts)
 	for i, info in landmarks do
 		info.Model:SetAttribute("Index", i)
 		info.Model:SetAttribute("Origin", info.CFrame)
 		info.Model:AddTag("RunLandmark")
-		local fort = fortOf(info.CFrame)
-		fort.Z = Walls
+		local fort = RunForts.Fort(info.CFrame, info.Floors)
 		local r = {
 			Info = info, Def = Config.Raids[info.Id], State = "Ready", Stage = 0, Group = 0, Mobs = {}, Fort = fort,
 			Pin = nil, NextAt = 0, EmptySince = nil, Level = 1, BackAt = 0,

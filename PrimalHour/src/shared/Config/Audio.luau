@@ -257,7 +257,7 @@ local Audio = {
 		-- items
 		Throw = { Id = "127385391673824", Volume = 0.6, MaxSeconds = 0.6 },
 		Heal = { Id = "90485274470422", Volume = 0.6 },
-		Warning = { Id = "77365376516479", Pitch = 1.25, Volume = 0.35, MaxSeconds = 0.7 }, -- backpack full / errors (short alarm blip)
+		Warning = { Id = "4940109913", Pitch = 0.6, Volume = 0.6, MaxSeconds = 0.18 }, -- backpack full / errors: one short, low tick (v177)
 		Equip = { Id = "127374386997069", Pitch = 1.4, Volume = 0.3, MaxSeconds = 0.4 }, -- weapon swap click (reload sound, short + high)
 		-- base / world
 		GateMove = { Id = "9116799448", Volume = 1 }, -- PSE huge steel rolling groan
@@ -325,8 +325,6 @@ local Audio = {
 		-- v97 hit feedback
 		Crit = { Id = "79130903404606", Pitch = 1.35, Volume = 0.55, MaxSeconds = 0.7 }, -- sparkle "ding" on a weak-point hit
 		CritPunch = { Id = "9116546593", Pitch = 1.8, Volume = 0.3, MaxSeconds = 0.35 }, -- metallic thunk under it
-		Streak = { Id = "112485797063762", Volume = 0.6 }, -- DOUBLE / TRIPLE KILL (pitched up per step)
-		StreakBig = { Id = "1837950656", Pitch = 1.15, Volume = 0.55, MaxSeconds = 2 }, -- MEGA KILL and up
 
 		-- v132 creature hits: each attack style sounds different (bite crunch / claw slash / horn bonk / tail whack)
 		ClawSlash = { Id = "88967797911082", Volume = 0.75, MaxSeconds = 0.8 }, -- claw rake
@@ -410,6 +408,7 @@ local Audio = {
 		Tank = { Ids = { "9114628620", "9114628818", "9114630281" }, Pitch = 0.8 }, -- low rumbling growls
 		Hisser = { Ids = { "9113989919", "9113991846", "9113991080" }, Pitch = 1 }, -- hiss and rattle
 		Stalker = { Ids = { "9116302511", "9125629454" }, Pitch = 0.8 }, -- big cat roar, pitched down
+		Night = { Ids = { "9125478014", "9113991846" }, Pitch = 0.62 }, -- v177 the Stalker of a survival run: a deep, hollow screech
 		Spino = { Ids = { "9116303194", "9125629454" }, Pitch = 0.62 },
 		Claws = { Ids = { "9125475729", "9125478014" }, Pitch = 0.7 }, -- weird hissing screech
 		Ape = { Ids = { "9125438563", "9113792410" }, Pitch = 0.6 }, -- huge ape hoots
@@ -434,7 +433,7 @@ local Audio = {
 	VoiceOf = {
 		Velociraptor = "Raptor", Utahraptor = "BigRaptor", Compsognathus = "Compy", Gallimimus = "Bird", Pteranodon = "Ptero",
 		Parasaurolophus = "Honker", Pachycephalosaurus = "Ram", Triceratops = "Horned", Ankylosaurus = "Tank",
-		Dilophosaurus = "Hisser", ShadowbackAllosaurus = "Stalker", GlowjawSpinosaurus = "Spino", Therizinosaurus = "Claws",
+		Dilophosaurus = "Hisser", ShadowbackAllosaurus = "Stalker", GlowjawSpinosaurus = "Spino", Therizinosaurus = "Claws", Stalker = "Night",
 		AshbornCarnotaurus = "Ash", Deinosuchus = "Croc", MireWraith = "Wraith",
 		Gloomstalker = "Raptor", Grottosuchus = "Croc", Tarclaw = "Hisser", Emberfang = "BigRaptor",
 		Pirate_Parasaurolophus = "Penguin", Pirate_Pteranodon = "Parrot", Pirate_Therizinosaurus = "Ape",

@@ -57,7 +57,8 @@ local function cutOff(sound: Sound, seconds: number)
 end
 
 -- Play a non-positional sound (hit marker, UI click). Only this player hears it.
-function SfxController.Play2D(id: string?, volume: number?, pitch: number?)
+-- v177: maxSeconds counts here too (it was only used for sounds in the world, so the error sound ran on for 8 seconds)
+function SfxController.Play2D(id: string?, volume: number?, pitch: number?, maxSeconds: number?)
 	if not id or id == "" then
 		return
 	end
@@ -71,10 +72,13 @@ function SfxController.Play2D(id: string?, volume: number?, pitch: number?)
 	sound.SoundGroup = AudioController.GetSfxGroup()
 	sound.Parent = game:GetService("SoundService")
 	sound:Play()
+	if maxSeconds then
+		cutOff(sound, maxSeconds)
+	end
 	sound.Ended:Once(function()
 		sound:Destroy()
 	end)
-	game:GetService("Debris"):AddItem(sound, 6)
+	game:GetService("Debris"):AddItem(sound, if maxSeconds then maxSeconds + 0.4 else 6)
 end
 
 -- Play a one-shot 3D sound at a world position or attached to a part.
@@ -133,7 +137,7 @@ function SfxController.Fx(name: string, at: (Vector3 | BasePart)?, volumeMul: nu
 	local volume = (def.Volume or 0.8) * (volumeMul or 1)
 	local pitch = (def.Pitch or 1) * (pitchMul or 1)
 	if at == nil then
-		SfxController.Play2D(def.Id, volume, pitch)
+		SfxController.Play2D(def.Id, volume, pitch, def.MaxSeconds)
 	else
 		SfxController.PlayAt(def.Id, at, volume, pitch, maxDistance, def.MaxSeconds)
 	end

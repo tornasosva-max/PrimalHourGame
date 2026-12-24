@@ -64,26 +64,6 @@ end
 
 -- Finding the way ------------------------------------------------------------------------------------------------
 
--- the door between two rooms of a raid building (rooms are numbered from the entrance, 0 = outside)
-local function doorway(fort: any, from: Vector3, to: Vector3): Vector3?
-	local a, b = fort.RoomAt(from), fort.RoomAt(to)
-	if a == b then
-		return nil
-	end
-	local up = b > a
-	local door = fort.Doors[if up then a + 1 else a]
-	if not door then
-		return nil
-	end
-	local near, far = door.Out, door.In
-	if not up then
-		near, far = door.In, door.Out
-	end
-	local along = (far - near) * FLAT
-	local off = (from - near) * FLAT
-	local side = off - along.Unit * off:Dot(along.Unit)
-	return if side.Magnitude > 2.2 and off.Magnitude > 2.2 then near else far + along.Unit * 3
-end
 
 local function smash(d: any, b: any, point: Vector3, speed: number)
 	local size = d.Model:GetAttribute("Size") or 5
@@ -111,7 +91,16 @@ end
 function Fighters.Go(d: any, goal: Vector3, speed: number)
 	local pos = d.Root.Position
 	if d.Fort then
-		goal = doorway(d.Fort, pos, goal) or d.Fort.Keep(pos, goal)
+		-- (v177: up and down the stairs of a raid building)
+		local way, stairs = d.Fort.Way(pos, goal)
+		if stairs then
+			local ghost = d.Ghost
+			d.Ghost = true -- (a stair looks like a wall to its eyes: straight on)
+			DinoService.MoveTo(d, way or goal, speed)
+			d.Ghost = ghost
+			return
+		end
+		goal = way or d.Fort.Keep(pos, goal)
 	elseif Builds then
 		local to = (goal - pos) * FLAT
 		if to.Magnitude > 0.5 then
@@ -397,7 +386,9 @@ function Fighters.Brain(d: any): boolean
 		end
 		d.Leave, d.Ghost = nil, nil
 	end
-	if k.Role == "Shoot" then
+	if d.Fort and math.abs(off.Y) > 9.5 then
+		Fighters.Go(d, root.Position, math.max(k.Speed, 9)) -- (on another floor: come and get them)
+	elseif k.Role == "Shoot" then
 		shooter(d, k, root, gap, t)
 	elseif k.Role == "Tank" then
 		tank(d, k, root, gap, t)

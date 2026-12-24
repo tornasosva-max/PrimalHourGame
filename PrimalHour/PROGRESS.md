@@ -3276,3 +3276,30 @@ fire, enemies with roles, head can be hit, no knockback, raids = whole buildings
   with three), crate, spikes + walls, leaving a raid, one big attack. NOT checked: two or more players, a whole run by hand, and the
   lobby / open world with the shared-code changes (test them before their next publish).
 - **Published** 2026-12-24 12:23 (v175 + v176 together) over the Survival place 116862601856811. Lobby and open world were not touched.
+
+## v177 - a much bigger map, big raid buildings, flashlight tower, lost scientists (survival)
+Owner's list of 20 fixes after playing v176.
+- **Map** (`shared/Modules/RunShape`): radius 520 (was about 330), two rivers, 15 places laid out by ring. The fire opens 100 / 192 / 292 / 402 / 560 studs.
+  A level never goes down, so the fog never closes on somebody. The build takes 20-25 s, about 22,600 parts.
+- **Raids** (`build/Run/RunForts`, `Survival/Raids`, `Fighters`): only 3 per map, one per ring, the first one from fire level 3. Six looks, each three big halls
+  (64 x 76) on three floors with real stairs. Dinos come out of dark doorways, follow you over the stairs; a gate opens when a floor is empty; vault on
+  floor 3. No giants: nothing longer than about 19 studs in the Lab raid.
+- **Places** (`build/Run/RunPlaces`, `Survival/Places`): light tower, two old mines, gas station, barn, school bus, lost camp, cabin, four cages.
+- **Flashlight:** nobody starts with one. A shelf in the light tower (opens at fire level 2) has one for each player; a mark on the screen shows
+  the way until you have it. The first one is weak and short, points where the BODY points. Better ones by luck in chests.
+- **Shift lock:** Left Ctrl, or the LOCK button on a phone.
+- **Better pickaxes** lie at the two mines (tier 2 and 3), not in chests. Fewer amber rocks; most are at the mines. Gas cans are rare fire fuel.
+- **Axe** 12 / 22 / 40. The swing box nearly always touched the head, so every hit counted as a head shot (x1.5, 18-23 damage instead of 12).
+  Fixed for the run's tools in `WeaponService.swing`. A Velociraptor (115) now takes 9 hits with the first axe.
+- **Stalker** (`Survival/Stalker`, `client/Controllers/StalkerAnims`): comes every night and sooner; walk, run and lunge animation; sounds; light in its face =
+  freezes 1.4 s, turns round and runs for 4 s, comes back about 11 s later.
+- **Lost scientists** (`Survival/Lost`): Dr. Rosa, Finn, Mei, Otto in guarded cages. Click the MISSING board (or FIND) = a mark on the screen.
+  Beat the guards, open the cage, carry them over the shoulder to the fire. Each one makes every night count one day more, like a bed.
+- **Less loot:** 10 wooden chests gave about 12 small things in a test.
+- **Sound:** error sound cut to 0.18 s. The 12 s outpost siren that played at every dusk is off in survival (perhaps the long sound the owner meant).
+- **Look:** BuilderSans + Oswald in survival (also intro and loading screen, with its own tips); double / triple kill is gone everywhere.
+- **Checked in Studio** (one player): 379 scripts compile; 60 random layouts without overlaps; three raid buildings cleared to the vault with test damage; stairs up
+  and down with dinos behind; flashlight, shift lock, Stalker phases, one scientist from cage to camp, real axe hits; PC and iPhone 17 Pro simulator.
+- **NOT checked:** two or more players, a real phone (speed!), a whole run by hand, the Stalker's sounds by ear, the hangar raid. Lobby and open world got shared changes
+  (fonts, kill streak, sounds, camera, weapons): test them before their next publish.
+- Not published yet.

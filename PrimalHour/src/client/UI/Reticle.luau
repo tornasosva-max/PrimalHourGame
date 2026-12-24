@@ -173,7 +173,7 @@ function Reticle.DamageNumber(position: Vector3, amount: number, weak: boolean, 
 	label.AnchorPoint = Vector2.new(0.5, 0.5)
 	label.Position = UDim2.fromScale(0.5, 0.6)
 	label.Size = UDim2.new(1, 0, 0, if weak then 40 else 28)
-	label.FontFace = Font.fromEnum(Enum.Font.FredokaOne)
+	label.FontFace = UIKit.Theme.Body
 	label.TextSize = if weak then 40 else 26
 	label.TextStrokeTransparency = 0
 	label.TextStrokeColor3 = if weak then Color3.fromRGB(90, 30, 0) else Color3.new(0, 0, 0)
@@ -186,7 +186,7 @@ function Reticle.DamageNumber(position: Vector3, amount: number, weak: boolean, 
 		tag.AnchorPoint = Vector2.new(0.5, 1)
 		tag.Position = UDim2.new(0.5, 0, 0.6, -18)
 		tag.Size = UDim2.new(1, 0, 0, 20)
-		tag.FontFace = Font.fromEnum(Enum.Font.FredokaOne)
+		tag.FontFace = UIKit.Theme.Body
 		tag.TextSize = 20
 		tag.Text = "CRITICAL!"
 		tag.TextColor3 = Color3.fromRGB(255, 235, 90)

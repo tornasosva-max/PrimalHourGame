@@ -49,8 +49,9 @@ local GLASS = Color3.fromRGB(24, 24, 92)
 local GOLD = Color3.fromRGB(255, 206, 50)
 local GREEN = Color3.fromRGB(56, 214, 74)
 local WHITE = Color3.new(1, 1, 1)
-local TITLE = Font.new("rbxasset://fonts/families/LuckiestGuy.json")
-local BODY = Font.new("rbxasset://fonts/families/FredokaOne.json")
+local RUN = game.PlaceId == 116862601856811 -- (v177: the survival place: serious fonts and its own tips)
+local TITLE = if RUN then Font.new("rbxasset://fonts/families/Oswald.json", Enum.FontWeight.Bold) else Font.new("rbxasset://fonts/families/LuckiestGuy.json")
+local BODY = if RUN then Font.new("rbxasset://fonts/families/BuilderSans.json", Enum.FontWeight.Bold) else Font.new("rbxasset://fonts/families/FredokaOne.json")
 
 local TIPS = {
 	{ "Amber", "Bag full? Go sell your Amber!" },
@@ -64,6 +65,17 @@ local TIPS = {
 	{ "Armor", "Make armour out of dino stuff!" },
 	{ "GeneLab", "Find DNA and turn INTO a dino!" },
 }
+if RUN then
+	TIPS = {
+		{ "Boss", "Something hunts you in the dark. It hates light!" },
+		{ "Amber", "Amber and gas burn the longest!" },
+		{ "Footprint", "Find a flashlight in the light tower!" },
+		{ "Gift", "Better pickaxes wait at the old mines!" },
+		{ "Skills", "Four scientists are lost. Bring them home!" },
+		{ "Armor", "Raids are hard. Go with a good axe!" },
+		{ "Weapons", "Stay near the fire at night!" },
+	}
+end
 
 local function uiIcon(label: ImageLabel, name: string)
 	local i = ICON_AT[name] or 22

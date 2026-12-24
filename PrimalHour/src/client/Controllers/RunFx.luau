@@ -226,7 +226,7 @@ function on.SkipSet(d)
 	bits(d.Pos + Vector3.new(0, 3.5, 0), C3(180, 110, 255), 16)
 end
 
--- Roofs, drills -----------------------------------------------------------------------------------------------------------
+-- Inside a raid building? (v177: real floors and ceilings, nothing has to be hidden any more) ------------------------------
 
 local under: { [Instance]: boolean } = {}
 local function stepRoofs()
@@ -236,18 +236,10 @@ local function stepRoofs()
 		local inside = false
 		if cf and root then
 			local o = cf:PointToObjectSpace(root.Position)
-			inside = math.abs(o.X) < 18 and o.Z > -25.5 and o.Z < 34 and o.Y < 14
+			inside = math.abs(o.X) < 33 and math.abs(o.Z) < 39 and o.Y < 48
 		end
 		if inside ~= (under[m] == true) then
 			under[m] = inside or nil
-			local roof = m:FindFirstChild("Roof")
-			for _, d in roof and roof:GetDescendants() or {} do
-				if d:IsA("BasePart") then
-					d.LocalTransparencyModifier = if inside then 1 else 0
-				elseif d:IsA("ParticleEmitter") or d:IsA("Fire") then
-					d.Enabled = not inside
-				end
-			end
 		end
 	end
 	for m in under do

@@ -399,7 +399,7 @@ local function prize(data: any)
 	local h = holder(gui, { Name = "Prize", AnchorPoint = MID, Position = UDim2.fromScale(0.5, 0.33), Size = UDim2.fromOffset(460, 300) })
 	Cartoon.FitToScreen(h, 460, 760, 20)
 	Cartoon.Burst(h, data.Color or GOLD, 460, { AnchorPoint = MID, Position = UDim2.fromScale(0.5, 0.45), ImageTransparency = 0.25 })
-	Cartoon.TitleText(h, data.Title or "YOU WIN!", 44, { TextXAlignment = CENTER, Size = UDim2.new(1, 0, 0, 50), TextColor3 = GOLD, ZIndex = 4 })
+	Cartoon.TitleText(h, data.Title or "YOU WIN!", 36, { TextXAlignment = CENTER, Size = UDim2.new(1, 0, 0, 50), TextColor3 = GOLD, ZIndex = 4 })
 	if data.Item then
 		local f = holder(h, { AnchorPoint = MID, Position = UDim2.fromScale(0.5, 0.46), Size = UDim2.fromOffset(230, 150), ZIndex = 3 })
 		local pic = require(UI.HUD).ItemPicture(f, data.Item)
@@ -466,8 +466,8 @@ local function showOut(data: any)
 	Cartoon.FitToScreen(box, 560, 560, 20)
 	Cartoon.Soft(box, GLASS, { Size = UDim2.fromScale(1, 1), ImageTransparency = 0.15 })
 	Cartoon.Icon(box, "Skull", 112, { AnchorPoint = MID, Position = UDim2.fromOffset(66, 70), ZIndex = 3 })
-	Cartoon.TitleText(box, "KNOCKED OUT!", 40, { Position = UDim2.fromOffset(136, 14), Size = UDim2.new(1, -150, 0, 46), TextColor3 = RED, ZIndex = 3 })
-	local line = Cartoon.TitleText(box, "BACK AT SUNRISE!", 27, { Position = UDim2.fromOffset(136, 62), Size = UDim2.new(1, -150, 0, 32), TextColor3 = GOLD, ZIndex = 3 })
+	Cartoon.TitleText(box, "KNOCKED OUT", 34, { Position = UDim2.fromOffset(136, 14), Size = UDim2.new(1, -150, 0, 46), TextColor3 = RED, ZIndex = 3 })
+	local line = Cartoon.TitleText(box, "BACK AT SUNRISE", 23, { Position = UDim2.fromOffset(136, 62), Size = UDim2.new(1, -150, 0, 32), TextColor3 = GOLD, ZIndex = 3 })
 	local _, set = Cartoon.Bar(box, GOLD, { Position = UDim2.fromOffset(136, 104), Size = UDim2.fromOffset(400, 24), ZIndex = 3 })
 	Cartoon.PopIn(box, 0.5)
 	sound("PowerDown", 0.8)
@@ -517,7 +517,7 @@ local function showOver(data: any)
 	local b = holder(f, { AnchorPoint = MID, Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(760, 540) })
 	Cartoon.FitToScreen(b, 760, 560, 20)
 	Cartoon.Burst(b, if data.Won then GOLD else Color3.fromRGB(150, 90, 255), 760, { AnchorPoint = MID, Position = UDim2.fromScale(0.5, 0.36), ImageTransparency = 0.45 })
-	Cartoon.TitleText(b, if data.Won then "YOU SURVIVED!" else "GAME OVER!", 72, { TextXAlignment = CENTER, Position = UDim2.fromOffset(0, 6), Size = UDim2.new(1, 0, 0, 84), TextColor3 = if data.Won then GOLD else RED, ZIndex = 3 })
+	Cartoon.TitleText(b, if data.Won then "YOU SURVIVED" else "GAME OVER", 60, { TextXAlignment = CENTER, Position = UDim2.fromOffset(0, 6), Size = UDim2.new(1, 0, 0, 84), TextColor3 = if data.Won then GOLD else RED, ZIndex = 3 })
 	Cartoon.Icon(b, if data.Won then "Trophy" else "Moon", 130, { AnchorPoint = MID, Position = UDim2.fromOffset(270, 170), ZIndex = 3 })
 	local big = Cartoon.TitleText(b, "0", 110, { Position = UDim2.fromOffset(350, 104), Size = UDim2.fromOffset(190, 124), ZIndex = 3 })
 	Cartoon.TitleText(b, if data.Nights == 1 then "DAY" else "DAYS", 36, { TextXAlignment = CENTER, Position = UDim2.fromOffset(0, 232), Size = UDim2.new(1, 0, 0, 44), ZIndex = 3 })
@@ -560,9 +560,9 @@ end
 function RunUI.Title(text: string, sub: string?, hold: number?)
 	local h = holder(top, { Name = "Title", AnchorPoint = MID, Position = UDim2.fromScale(0.5, 0.36), Size = UDim2.fromOffset(900, 190) })
 	Cartoon.FitToScreen(h, 900, 760, 30)
-	Cartoon.TitleText(h, text, 84, { TextXAlignment = CENTER, Size = UDim2.new(1, 0, 0, 100), TextColor3 = GOLD, ZIndex = 3 })
+	Plain.Title(h, text, 58, { Size = UDim2.new(1, 0, 0, 74), ZIndex = 3 })
 	if sub then
-		Cartoon.TitleText(h, sub, 36, { TextXAlignment = CENTER, Position = UDim2.fromOffset(0, 106), Size = UDim2.new(1, 0, 0, 44), ZIndex = 3 })
+		Plain.Text(h, sub, 25, { Position = UDim2.fromOffset(0, 80), Size = UDim2.new(1, 0, 0, 34), TextColor3 = Plain.GREY, ZIndex = 3 })
 	end
 	Cartoon.PopIn(h, 0.2)
 	sound("TrailerHit", 0.8)
@@ -581,8 +581,36 @@ end
 
 -- Messages from the server --------------------------------------------------------------------------------------------------
 
+-- v177: news is two quiet lines at the top, no card and no sun rays; a new one takes the old one's place
+local news: Frame? = nil
 local Banner = function(title: string, sub: string, color: Color3)
-	require(UI.PhaseUI).ShowBanner({ Icon = "Sun", Title = title, Subtitle = sub, Color = color })
+	if news then
+		news:Destroy()
+	end
+	local h = holder(gui, { Name = "News", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0.17, 0), Size = UDim2.fromOffset(520, 64) })
+	Plain.Fit(h)
+	news = h
+	local a = Plain.Title(h, title, 27, { Size = UDim2.new(1, 0, 0, 34), TextColor3 = color })
+	local line = Plain.Box(h, { AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 36), Size = UDim2.fromOffset(0, 2), BackgroundTransparency = 0.25, BackgroundColor3 = color })
+	local b = Plain.Text(h, sub, 15, { Position = UDim2.fromOffset(0, 42), Size = UDim2.new(1, 0, 0, 20) })
+	TweenService:Create(line, TweenInfo.new(0.5, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), { Size = UDim2.fromOffset(230, 2) }):Play()
+	for _, t in { a, b } do
+		t.TextTransparency = 1
+		TweenService:Create(t, TweenInfo.new(0.35), { TextTransparency = 0 }):Play()
+	end
+	task.delay(3.6, function()
+		if news ~= h then
+			return
+		end
+		news = nil
+		for _, t in { a, b } do
+			TweenService:Create(t, TweenInfo.new(0.5), { TextTransparency = 1 }):Play()
+			TweenService:Create(t:FindFirstChildOfClass("UIStroke") :: UIStroke, TweenInfo.new(0.5), { Transparency = 1 }):Play()
+		end
+		TweenService:Create(line, TweenInfo.new(0.5), { BackgroundTransparency = 1 }):Play()
+		task.wait(0.55)
+		h:Destroy()
+	end)
 end
 local on: { [string]: (any) -> () } = {}
 
@@ -605,8 +633,7 @@ function on.Loot(d)
 	SfxController.Fx("Reward", nil, 0.7)
 end
 local function no(text: string)
-	NotifyUI.Toast(text, "Warning")
-	SfxController.Fx("Warning", nil, 0.5)
+	NotifyUI.Toast(text, "Warning") -- (makes the short error sound too)
 end
 function on.Full()
 	no("Your sack is full!")
@@ -622,6 +649,9 @@ function on.NoPlant()
 end
 function on.NoBattery()
 	no("Battery empty! Find a new one!")
+end
+function on.NoLight()
+	no("Find a flashlight in the light tower!")
 end
 function on.NewBattery()
 	NotifyUI.Toast("New battery!", "Info")
@@ -749,10 +779,10 @@ end
 function on.RaidStart(d)
 	if d.Room == 1 then
 		sound("TrailerHit", 0.6)
-		Banner(d.Name .. "!", if d.Level > 1 then `Level {d.Level}: they are stronger!` else "3 rooms. Beat them all!", d.Color)
+		Banner(d.Name, if d.Level > 1 then `Level {d.Level}: they are stronger!` else "3 floors. Beat them all!", d.Color)
 	else
 		sound("TrailerHit", 0.4)
-		Banner(`ROOM {d.Room}`, if d.Room == 3 then "The last one!" else "Here they come!", d.Color)
+		Banner(`FLOOR {d.Room}`, if d.Room == 3 then "The last one!" else "Here they come!", d.Color)
 	end
 end
 function on.RaidWave(d)
@@ -772,7 +802,38 @@ function on.RaidWon()
 	SfxController.Fx("LevelUpFanfare", nil, 0.7)
 end
 function on.RaidLost()
-	NotifyUI.Toast("The room starts over!", "Warning")
+	NotifyUI.Toast("The floor starts over!", "Warning")
+end
+function on.HaveIt(d)
+	NotifyUI.Toast(if d.What == "Light" then "You have a flashlight already!" else "Your pickaxe is just as good!", "Info")
+end
+-- the lost scientists (v177)
+function on.LostFind(d)
+	sound("Click")
+	NotifyUI.Toast(`Go and find {d.Name}!`, "Info")
+end
+function on.LostFar(d)
+	NotifyUI.Toast(`Make the fire bigger to reach {d.Name}!`, "Warning")
+end
+function on.LostSafe(d)
+	NotifyUI.Toast(if d.Name then `{d.Name} is safe!` else "Everybody is on the way home!", "Info")
+end
+function on.LostGuards()
+	NotifyUI.Toast("Beat the dinos first!", "Warning")
+end
+function on.LostClear()
+	NotifyUI.Toast("Open the cage!", "Info")
+end
+function on.LostOpen(d)
+	SfxController.Fx("GateMove", d.Pos, 0.8, 1.3)
+end
+function on.LostCarry(d)
+	sound("PowerUp", 0.6)
+	NotifyUI.Toast(`Carry {d.Name} to the fire!`, "Info")
+end
+function on.LostHome(d)
+	SfxController.Fx("LevelUpFanfare", nil, 0.7)
+	Banner(`{string.upper(d.Name)} IS SAFE`, `{d.N} of {d.Of} found. Days go by faster!`, GOLD)
 end
 function on.DinoTurn(d)
 	if d.Player ~= player then

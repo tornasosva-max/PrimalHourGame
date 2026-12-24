@@ -26,6 +26,7 @@ local SettingsController = require(Controllers.SettingsController)
 local UIKit = require(Controllers.Parent.UI.UIKit)
 local Vfx = require(Controllers.Vfx)
 local BossAnims = require(Controllers.BossAnims) -- v145: each boss's own animation layer
+local StalkerAnims = require(Controllers.StalkerAnims) -- v177: how the Stalker walks, runs and gets scared
 local T = require(Shared.Config.VfxTextures)
 local SURVIVAL = require(Shared.Modules.Place).IsSurvival
 
@@ -1259,6 +1260,10 @@ local function animate(a: Anim, dt: number)
 			Cast = bossCast, CastSince = abilitySince, CastDur = abilityDur,
 			Busy = asleep or stunned or stagK > 0 or idleKind ~= nil,
 		})
+	end
+
+	if not dead and model:GetAttribute("Species") == "Stalker" then
+		StalkerAnims.Layer(a, dt)
 	end
 
 	-- v122 themes: the Toy dinos' wind-up key turns (faster when they run); Woolly dinos breathe frost

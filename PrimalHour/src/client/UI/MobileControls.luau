@@ -84,6 +84,7 @@ local DEFS = {
 	Drag = { Label = "DRAG", Color = C.Aim },
 	Eat = { Label = "EAT", Color = C.Throw },
 	Drop = { Label = "DROP", Color = C.Throw },
+	Lock = { Label = "LOCK", Color = C.Aim }, -- v177: your body turns with the camera (points the flashlight)
 	Store = { Label = "STORE", Color = C.Store, Kind = "Pill" }, -- v141: the Robux store, first in the strip
 	Hide = { Label = "HIDE", Color = C.Hide, Kind = "Pill" }, -- v162: UI/HideUI, under the money strip
 	Zoom = { Label = "ZOOM", Color = C.Aim, Kind = "Pill" }, -- v169: dinos only, under HIDE (pinching works too)
@@ -147,7 +148,7 @@ if SURVIVAL then
 		Spots = {
 			{ "Fire", 74, -80, -12 }, { "Sprint", 44, 4, -62 }, { "Reload", 44, -62, -82 }, { "Aim", 44, -114, -76 },
 			{ "Take", 50, -148, -30 }, { "Drag", 50, -204, -30 }, { "Eat", 50, -176, -84 }, { "Drop", 46, -148, 26 },
-			{ "Ult", 46, -10, -114 },
+			{ "Ult", 46, -10, -114 }, { "Lock", 44, -62, -132 },
 		},
 	}
 end
@@ -300,6 +301,7 @@ local ACTIONS = {
 	Store = { down = function() HUDModule().OpenStore() end },
 	Hide = { down = function() HideUI().Toggle() end },
 	Zoom = { down = function() Camera().NextZoom() end },
+	Lock = { down = function() Camera().ToggleLock() end },
 }
 
 -- Building -------------------------------------------------------------------------------------------------
@@ -625,6 +627,8 @@ local function refresh(b, ctx: string): boolean
 			b.Body.BackgroundColor3 = color:Lerp(Color3.new(0, 0, 0), 0.55)
 			b.Sub.TextColor3 = color:Lerp(Color3.new(1, 1, 1), 0.6)
 		end
+	elseif id == "Lock" then
+		lit = Camera().ShiftLock
 	elseif id == "Take" or id == "Drag" then
 		local kind = Hands().Target()
 		if not kind or (id == "Drag" and kind == "Battery") then

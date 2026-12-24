@@ -48,6 +48,8 @@ local DamageService = require(Services.DamageService)
 local Fighters = require(Services.Survival.Fighters)
 local Gather = require(Services.Survival.Gather)
 local Loose = require(Services.Survival.Loose)
+local Lost = require(Services.Survival.Lost)
+local Places = require(Services.Survival.Places)
 local Raids = require(Services.Survival.Raids)
 local Stalker = require(Services.Survival.Stalker)
 local Trader = require(Services.Survival.Trader)
@@ -66,7 +68,7 @@ local Run: any = {
 	Night = 1, -- the day we are in (with beds a night can count more than one)
 	Nights = 1, -- which real night comes next / is on now
 	NightKind = "Small", -- Small | Big | Stalker (see planNight)
-	Beds = 0, BossDone = 0, Endless = false,
+	Beds = 0, Found = 0, BossDone = 0, Endless = false, -- (Found = lost scientists who are home, v177)
 	IsNight = false,
 	Dark = false, -- the campfire is out
 	Level = 1, Fuel = 0, Gears = 0, Lives = 0,
@@ -107,7 +109,7 @@ local function P(player: Player): any
 	if not p then
 		p = {
 			Sack = {}, SackTier = 1, Axe = 1, Pick = 1, Armor = 0,
-			Light = 1, Battery = 100, Spare = 0, On = false,
+			Light = 0, Battery = 100, Spare = 0, On = false, -- (v177: the first flashlight is in the light tower)
 			Food = Config.Hunger.Max, Coins = 0, Dead = false,
 		}
 		pouch[player.UserId] = p
@@ -170,7 +172,7 @@ local function publish()
 	RS:SetAttribute("Run_Gears", Run.Gears)
 	RS:SetAttribute("Run_Lives", Run.Lives)
 	RS:SetAttribute("Run_Dark", Run.Dark)
-	RS:SetAttribute("Run_Beds", Run.Beds)
+	RS:SetAttribute("Run_Beds", Run.Beds + Run.Found) -- (extra days a night)
 	RS:SetAttribute("Run_Bench", Run.Bench)
 	local board = map and map.Camp.Bench:FindFirstChild("Board")
 	local sign = board and board:FindFirstChild("Counter", true)
@@ -522,8 +524,11 @@ end
 
 -- Dinos --------------------------------------------------------------------------------------------------------
 
-function Run.SpawnDino(species: string, pos: Vector3, o: { Group: any?, Index: number?, Health: number?, Bite: number?, Kind: string? }): Model?
-	local m = DinoService.Spawn(species, pos, { Group = o.Group, GroupIndex = o.Index })
+function Run.SpawnDino(species: string, pos: Vector3, o: { Group: any?, Index: number?, Health: number?, Bite: number?, Kind: string?, Floor: boolean? }): Model?
+	-- (v177: nothing in a run is a giant)
+	local def = require(Shared.Config.Dinos).List[species]
+	local size = if def and def.Size > Config.Fight.MaxSize then Config.Fight.MaxSize else nil
+	local m = DinoService.Spawn(species, pos, { Group = o.Group, GroupIndex = o.Index, Size = size, Floor = o.Floor })
 	if not m then
 		return nil
 	end
@@ -577,12 +582,20 @@ local function wild()
 	if most == 0 or countMobs("Wild") >= math.floor(most + W.PerPlayer * (#Players:GetPlayers() - 1)) then
 		return
 	end
-	local p = randomPoint(80, Run.Open() - 8)
-	if not p then
+	-- (v177: the map is big: near somebody who is out there, else nobody would ever meet one)
+	local out = {}
+	for _, player in Run.Alive() do
+		local root = Run.Root(player)
+		if root and (root.Position * FLAT).Magnitude > 60 then
+			table.insert(out, root.Position * FLAT)
+		end
+	end
+	local p = if #out > 0 then randomPoint(80, 150, out[rng:NextInteger(1, #out)]) else randomPoint(80, math.min(Run.Open() - 8, 230))
+	if not p or (p * FLAT).Magnitude < 78 or (p * FLAT).Magnitude > Run.Open() - 8 then
 		return
 	end
-	for _, l in map.Landmarks do -- (never at a raid place: nothing happens there until you press the button)
-		if ((l.CFrame.Position - p) * FLAT).Magnitude < 70 then
+	for _, l in RunShape.Layout().Places do -- (never at a place: those have their own)
+		if (l.Pos - Vector2.new(p.X, p.Z)).Magnitude < l.Pad + 14 then
 			return
 		end
 	end
@@ -671,14 +684,21 @@ local function planNight()
 	local function kind(real: number, day: number): string
 		if real == 1 then
 			return "Small"
-		elseif real % Config.Attack.Every == 0 or (day + 1 + Run.Beds > Config.Nights and not Run.Endless) then
+		elseif real % Config.Attack.Every == 0 or (day + 1 + Run.Beds + Run.Found > Config.Nights and not Run.Endless) then
 			return "Big"
 		end
 		return "Stalker"
 	end
 	Run.NightKind = kind(Run.Nights, Run.Night)
 	RS:SetAttribute("Run_Tonight", Run.NightKind)
-	RS:SetAttribute("Run_Tomorrow", kind(Run.Nights + 1, Run.Night + 1 + Run.Beds))
+	RS:SetAttribute("Run_Tomorrow", kind(Run.Nights + 1, Run.Night + 1 + Run.Beds + Run.Found))
+end
+
+-- a lost scientist came home (Survival/Lost)
+function Run.SetFound(n: number)
+	Run.Found = n
+	planNight()
+	publish()
 end
 
 function Run.SetBeds(n: number)
@@ -712,7 +732,7 @@ local function startNight(blood: boolean)
 				return
 			end
 			local p = randomPoint(gen().Light + 45, gen().Light + 70) or V3(0, 0, -120)
-			local m = DinoService.SpawnNightBoss(boss.Id, false, { Pos = p, Health = boss.Health, Subtext = "Fight it together!" })
+			local m = DinoService.SpawnNightBoss(boss.Id, false, { Pos = p, Health = boss.Health, Subtext = "Fight it together!", Size = Config.Fight.BossSize })
 			if m then
 				runMobs[m] = "Boss"
 				local alive = standing()
@@ -835,7 +855,7 @@ local function onKill(target: Model, killer: Player?, d: any)
 	end
 	-- v175: a bigger dino drops a bigger piece of meat
 	local meat = if size < Config.MeatSizes[1] then "MeatS" elseif size < Config.MeatSizes[2] then "MeatM" else "MeatL"
-	if kind == "Wild" then
+	if kind == "Wild" or target:GetAttribute("Guard") then
 		Run.Drop(meat, pos, 1)
 		if size >= 3 and rng:NextNumber() < Config.Wild.ClawChance then
 			Run.Drop("Claw", pos, 1)
@@ -1065,7 +1085,7 @@ end
 -- Days -------------------------------------------------------------------------------------------------------
 
 local function onDawn()
-	local gain = 1 + Run.Beds -- (v175: every bed lets the night count one day more)
+	local gain = 1 + Run.Beds + Run.Found -- (v175: every bed lets the night count one day more; v177: every scientist too)
 	local survived = Run.Night + gain - 1
 	-- the sun sends them home
 	for m, kind in runMobs do
@@ -1130,6 +1150,8 @@ end
 
 local function clearRun()
 	Raids.Clear()
+	Places.Clear()
+	Lost.Clear()
 	Builds.Setup(Run)
 	Fighters.Setup(Run, Builds)
 	Stalker.Clear()
@@ -1179,6 +1201,9 @@ local function build()
 	Loose.Setup(Run)
 	Trader.Setup(Run, map)
 	placeNodes()
+	Places.Setup(Run, map.Places, workspace.RunNodes)
+	Run.Found = 0
+	Lost.Setup(Run, map)
 	Run.Night, Run.Level, Run.Fuel, Run.Gears = 1, 1, Config.StartFuel, 0
 	Run.Nights, Run.Beds, Run.BossDone, Run.Endless = 1, 0, 0, false
 	Run.Bench = 1
@@ -1410,6 +1435,7 @@ function SurvivalService.Init()
 			local step = acc
 			acc = 0
 			Raids.Step()
+			Lost.Step()
 			Stalker.Step(step)
 			countChewers()
 			if Run.IsNight then
@@ -1496,6 +1522,33 @@ SurvivalService.Test = {
 		return out
 	end,
 	RaidDawn = Raids.Dawn,
+	Places = function()
+		local out = {}
+		for _, info in map.Places do
+			table.insert(out, { Id = info.Id, CFrame = info.CFrame, Shelf = info.Shelf and info.Shelf.At.Position, Items = info.Shelf and #info.Shelf.Items, Chests = #info.Chests })
+		end
+		return out
+	end,
+	Lost = function()
+		local out = {}
+		for i, p in Lost.People do
+			local n = 0
+			for _, k in p.Left do
+				n += k
+			end
+			out[i] = { State = p.State, Name = p.Def.Name, Center = p.Center, Last = p.Last, Left = n, Lock = p.Cage.At.Position }
+		end
+		return out
+	end,
+	LostDo = function(what: string, i: number, player: Player)
+		if what == "Open" then
+			Lost.OpenCage(Lost.People[i], player)
+		elseif what == "Carry" then
+			Lost.Carry(Lost.People[i], player)
+		else
+			Lost.OnBoard(player, i)
+		end
+	end,
 	-- a real hit on every dino around somebody (or in a raid)
 	HitAll = function(player: Player, amount: number, studs: number?): number
 		local n = 0

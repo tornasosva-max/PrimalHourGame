@@ -2,7 +2,8 @@
 --   * stay out in the dark too long and it comes: first it only stands there and looks at you...
 --   * ...then it runs. Get back into the light and it stops at the edge, roars and is gone.
 --   * after a bite it holds back for a moment, so there is always a chance to get away
---   * v174: shine your flashlight right at it for a second and it runs (that costs a lot of battery)
+--   * v177: shine your flashlight at it and it freezes, shakes with its arms over its eyes, then turns round and
+--     runs (that costs some battery). It comes every night now, and soon
 -- One at a time for the whole team; it goes for whoever has been in the dark the longest.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -27,10 +28,12 @@ local function flat(v: Vector3): Vector3
 	return Vector3.new(v.X, 0, v.Z)
 end
 
+local scared = false
 local function vanish()
 	local m = model
 	model = nil
-	restUntil = os.clock() + S.Rest
+	restUntil = os.clock() + (if scared then S.RestScared else S.Rest)
+	scared = false
 	if m and m.Parent then
 		DinoService.Despawn(m)
 	end
@@ -41,6 +44,9 @@ local function spawnFor(player: Player)
 	local root = Run.Root(player)
 	if not root then
 		return
+	end
+	if model then -- (only ever one)
+		vanish()
 	end
 	-- out of the dark: away from the camp, a little to the side
 	local out = flat(root.Position)
@@ -76,6 +82,12 @@ local function spawnFor(player: Player)
 		phase, phaseAt = name, os.clock()
 		m:SetAttribute("Stalk", name)
 	end
+	local from: Vector3? = nil -- (where the light came from: it runs the other way)
+	local function fright(at: Vector3)
+		scared, from = true, at
+		Net.Get("Run"):FireAllClients("Scared", { Pos = d.Root.Position })
+		go("Scared")
+	end
 	go("Watch")
 	d.Target = player
 	d.Ghost = true
@@ -84,11 +96,24 @@ local function spawnFor(player: Player)
 	d.Brain = function(dd): boolean
 		local r = Run.Root(player)
 		local t = os.clock() - phaseAt
-		if phase == "Gone" then
-			local away = flat(dd.Root.Position)
-			DinoService.MoveTo(dd, dd.Root.Position + (if away.Magnitude > 1 then away.Unit else Vector3.xAxis) * 50, 30)
-			if t > 3.2 then
-				task.defer(vanish)
+		if phase == "Scared" then -- stands there and shakes, looking at the light
+			DinoService.Stop(dd)
+			DinoService.Face(dd, from :: Vector3)
+			if t > S.Scared then
+				go("Gone")
+			end
+			return true
+		elseif phase == "Gone" then
+			local away = flat(dd.Root.Position - (from or Vector3.zero))
+			DinoService.MoveTo(dd, dd.Root.Position + (if away.Magnitude > 1 then away.Unit else Vector3.xAxis) * 50, 33)
+			if t > S.Flee then
+				task.defer(function()
+					if model == m then
+						vanish()
+					elseif m.Parent then
+						DinoService.Despawn(m)
+					end
+				end)
 			end
 			return true
 		end
@@ -106,18 +131,16 @@ local function spawnFor(player: Player)
 			end
 		end
 		beam = if shining then beam + step else math.max(0, beam - step)
-		if shining and beam > 1.3 then
-			Run.P(shining).Battery = math.max(1, Run.P(shining).Battery - 22)
+		if shining and beam > S.Flash then
+			Run.P(shining).Battery = math.max(1, Run.P(shining).Battery - S.Cost)
 			Run.PublishPlayer(shining)
-			Net.Get("Run"):FireAllClients("Scared", { Pos = dd.Root.Position })
-			m:SetAttribute("RoarAt", workspace:GetServerTimeNow())
-			go("Gone")
+			local lamp = Run.Root(shining)
+			fright(if lamp then lamp.Position else r.Position)
 			return true
 		end
 		local lit = Run.Lit(r.Position)
 		if (m:GetAttribute("ScaredUntil") or 0) > workspace:GetServerTimeNow() then
-			m:SetAttribute("RoarAt", workspace:GetServerTimeNow())
-			go("Gone")
+			fright(r.Position)
 			return true
 		end
 		if phase == "Watch" then
@@ -181,14 +204,9 @@ function Stalker.Step(dt: number)
 		local root = Run.Root(p)
 		local need = math.huge
 		if root and not p:GetAttribute("DinoSpecies") then
-
-			-- (v175: the fog is a wall now, so nobody is past it. Big attack nights belong to the dinos)
+			-- (v175: the fog is a wall now, so nobody is past it)
 			if Run.IsNight and not Run.Lit(root.Position) then
-				if Run.Dark then
-					need = S.BlackoutSeconds
-				elseif Run.Nights >= S.FromNight and Run.NightKind ~= "Big" then
-					need = S.DarkSeconds
-				end
+				need = if Run.Dark then S.BlackoutSeconds else S.DarkSeconds * (if Run.Nights == 1 then S.FirstNight elseif Run.NightKind == "Big" then S.BigNight else 1)
 			end
 		end
 		local had = dark[p] or 0

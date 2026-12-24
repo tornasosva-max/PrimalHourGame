@@ -168,7 +168,7 @@ end
 -- grows back at sunrise
 function Gather.Regrow()
 	for _, b in breaks do
-		if not b.Full and rng:NextNumber() < Config.Nodes.Refill then
+		if not b.Full and rng:NextNumber() < (if b.Kind == "Amber" then Config.Nodes.RefillAmber else Config.Nodes.Refill) then
 			show(b, true)
 		end
 	end
@@ -305,7 +305,10 @@ end
 -- a better tool or armour as a prize: whatever helps this player most
 function Gather.Prize(player: Player, ring: number): any?
 	local p = Run.P(player)
-	local order = { "Axe", "Pick", "Armor", "Sack", "Light" }
+	local order = { "Axe", "Armor", "Sack" } -- (v177: pickaxes are at the mines)
+	if p.Light > 0 then
+		table.insert(order, "Light")
+	end
 	table.sort(order, function(a, b)
 		return p[FIELD[a]] / Gather.Max[a] < p[FIELD[b]] / Gather.Max[b]
 	end)
@@ -332,6 +335,12 @@ end
 
 function Gather.SetLight(player: Player, on: any)
 	local p = Run.P(player)
+	if p.Light < 1 then
+		if on then
+			tell(player, "NoLight")
+		end
+		return
+	end
 	if on and p.Battery <= 0 then
 		if p.Spare > 0 then
 			p.Spare -= 1
@@ -368,15 +377,21 @@ function Gather.Drain(player: Player, dt: number)
 	Run.PublishPlayer(player)
 end
 
--- true when this player's flashlight shines on the spot
+-- true when this player's flashlight shines on the spot (v177: the same cone you can see in the air)
 function Gather.Shines(player: Player, pos: Vector3): boolean
 	local p = Run.P(player)
 	local root = Run.Root(player)
 	if not p.On or not root then
 		return false
 	end
+	local def = Config.Lights[p.Light]
 	local to = (pos - root.Position) * FLAT
-	return to.Magnitude < Config.Lights[p.Light].Range + 6 and to.Magnitude > 0.1 and root.CFrame.LookVector:Dot(to.Unit) > 0.86
+	local look = root.CFrame.LookVector * FLAT
+	if not def or look.Magnitude < 0.01 or to.Magnitude > def.Range + 3 then
+		return false
+	end
+	local ahead = to:Dot(look.Unit)
+	return ahead > 0 and (to - look.Unit * ahead).Magnitude < math.tan(math.rad(def.Angle / 2)) * ahead + 2.5
 end
 
 -- Chests ----------------------------------------------------------------------------------------------------------------------
@@ -441,7 +456,7 @@ local function openChest(c: any, player: Player)
 			ok = true
 		end
 		if not ok then
-			Loose.Burst("Scrap", 2, pos, 0.8) -- (had something better already)
+			Loose.Burst("Scrap", 1, pos, 0.8) -- (had something better already)
 		end
 	end
 end
@@ -469,6 +484,14 @@ local function addChest(folder: Instance, cf: CFrame)
 	table.insert(chests, c)
 end
 
+Gather.AddChest = addChest
+
+function Gather.AddAmber(folder: Instance, p: Vector3)
+	local def = Config.Breaks.Amber
+	local model = require(ServerStorage.Build.Run.RunProps).AmberNode(folder, p, rng)
+	table.insert(breaks, { Kind = "Amber", Model = model, Pos = p, Radius = 2.2, Health = def.Health, Max = def.Health, Full = true, Count = def.Count })
+end
+
 -- A new map -----------------------------------------------------------------------------------------------------------------------
 
 function Gather.Setup(map: any, folder: Instance)
@@ -479,7 +502,7 @@ function Gather.Setup(map: any, folder: Instance)
 		end
 	end
 	for _, p in map.Spots.Amber do
-		table.insert(breaks, { Kind = "Amber", Model = RunProps.AmberNode(folder, p, rng), Pos = p, Radius = 2.2, Health = Config.Breaks.Amber.Health, Max = Config.Breaks.Amber.Health, Full = true, Count = Config.Breaks.Amber.Count })
+		Gather.AddAmber(folder, p)
 	end
 	for _, p in map.Spots.Scrap do
 		table.insert(breaks, { Kind = "Scrap", Model = RunProps.ScrapPile(folder, p, rng), Pos = p, Radius = 2, Health = Config.Breaks.Scrap.Health, Max = Config.Breaks.Scrap.Health, Full = true, Count = Config.Breaks.Scrap.Count })
@@ -494,6 +517,9 @@ function Gather.Setup(map: any, folder: Instance)
 	end
 	for _, p in map.Spots.Battery do
 		Loose.Place("Battery", p.X, p.Z)
+	end
+	for _, p in map.Spots.Fuel do
+		Loose.Place("FuelCan", p.X, p.Z)
 	end
 	for _, p in map.Spots.Junk do
 		local r = (p * FLAT).Magnitude

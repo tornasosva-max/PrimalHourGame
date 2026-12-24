@@ -459,12 +459,12 @@ if require(script.Parent.Parent.Modules.Place).IsSurvival then
 		}
 	end
 	local C = Color3.fromRGB
-	Weapons.RunAxe1 = tool("Axe", 1, "Old Axe", "Common", 20, 0.52, C(226, 214, 190), 8)
-	Weapons.RunAxe2 = tool("Axe", 2, "Strong Axe", "Rare", 34, 0.48, C(120, 200, 255), 9)
-	Weapons.RunAxe3 = tool("Axe", 3, "Dino Axe", "Epic", 60, 0.45, C(255, 150, 50), 10)
-	Weapons.RunPick1 = tool("Pick", 1, "Old Pickaxe", "Common", 13, 0.52, C(226, 214, 190), 7)
-	Weapons.RunPick2 = tool("Pick", 2, "Iron Pickaxe", "Rare", 22, 0.48, C(170, 200, 230), 8)
-	Weapons.RunPick3 = tool("Pick", 3, "Sun Pickaxe", "Epic", 40, 0.45, C(255, 200, 60), 9)
+	Weapons.RunAxe1 = tool("Axe", 1, "Old Axe", "Common", 12, 0.56, C(226, 214, 190), 8)
+	Weapons.RunAxe2 = tool("Axe", 2, "Strong Axe", "Rare", 22, 0.5, C(120, 200, 255), 9)
+	Weapons.RunAxe3 = tool("Axe", 3, "Dino Axe", "Epic", 40, 0.45, C(255, 150, 50), 10)
+	Weapons.RunPick1 = tool("Pick", 1, "Old Pickaxe", "Common", 7, 0.56, C(226, 214, 190), 7)
+	Weapons.RunPick2 = tool("Pick", 2, "Iron Pickaxe", "Rare", 13, 0.5, C(170, 200, 230), 8)
+	Weapons.RunPick3 = tool("Pick", 3, "Sun Pickaxe", "Epic", 24, 0.45, C(255, 200, 60), 9)
 end
 
 -- The shop order: biome by biome, cheapest first (ArmoryApp, Stands).

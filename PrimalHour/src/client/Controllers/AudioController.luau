@@ -347,7 +347,10 @@ local function onPhase(phase: string?, isBloodMoon: boolean, isChange: boolean)
 
 	if isChange and not caveNow then -- (no dusk siren / nightfall horn down in the mines)
 		if phase == "Dusk" then
-			AudioController.PlayOneShot(Audio.Stingers.DuskSiren, 0.8)
+			-- (v177: the long siren belongs to the outpost; out in the forest there is nobody to sound it)
+			if not require(game:GetService("ReplicatedStorage").Shared.Modules.Place).IsSurvival then
+				AudioController.PlayOneShot(Audio.Stingers.DuskSiren, 0.8)
+			end
 		elseif phase == "Night" then
 			AudioController.PlayOneShot(isBloodMoon and Audio.Stingers.BloodMoon or Audio.Stingers.Nightfall, 0.8)
 		end

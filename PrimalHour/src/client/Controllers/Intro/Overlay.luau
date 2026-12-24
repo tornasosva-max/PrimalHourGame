@@ -12,8 +12,9 @@ local Kit = require(script.Parent.Kit)
 local Overlay = {}
 Overlay.__index = Overlay
 
-local SUB_FONT = Font.new("rbxasset://fonts/families/FredokaOne.json")
-local NAME_FONT = Font.new("rbxasset://fonts/families/LuckiestGuy.json")
+local Theme = require(game:GetService("ReplicatedStorage").Shared.Config.Game).Theme -- (v177: serious fonts in a survival run)
+local SUB_FONT: Font = Theme.Body
+local NAME_FONT: Font = Theme.Title
 local ORANGE = Color3.fromRGB(255, 150, 60)
 local HOLD_TIME = 1.2
 
