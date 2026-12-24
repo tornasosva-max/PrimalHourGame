@@ -596,8 +596,10 @@ local function stop(d: Dino)
 			end
 		end
 	end
-	d.Align.Position = Vector3.new(pos.X, hoverY(d, pos.X, pos.Z), pos.Z)
-	d.Align.MaxVelocity = 0.01
+	-- v175: a dino that stopped halfway up (or down) a step stayed half in the ground: let it settle on its feet
+	local y = hoverY(d, pos.X, pos.Z)
+	d.Align.Position = Vector3.new(pos.X, y, pos.Z)
+	d.Align.MaxVelocity = if d.Def.Flyer or math.abs(y - pos.Y) < 0.08 then 0.01 else math.clamp(math.abs(y - pos.Y) * 6, 2, 14)
 end
 
 local function face(d: Dino, at: Vector3)

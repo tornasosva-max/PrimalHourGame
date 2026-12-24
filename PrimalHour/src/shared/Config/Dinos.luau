@@ -297,9 +297,9 @@ local Dinos = {
 	},
 	-- v171: only in survival runs (Services/Survival/Stalker drives it; it can't be killed, only scared by light)
 	Stalker = {
-		DisplayName = "The Stalker", Danger = "Apex", Diet = "Carnivore", Health = 1000000, Payout = 0, Size = 21, Group = "Boss", GroupSize = { 1, 1 },
+		DisplayName = "The Stalker", Danger = "Apex", Diet = "Carnivore", Health = 1000000, Payout = 0, Size = 6, Group = "Boss", GroupSize = { 1, 1 },
 		Times = { "Night" }, Biomes = {},
-		Speed = { Walk = 10, Run = 25 }, Damage = 55, AttackRange = 23, AttackCooldown = 2.2, Sight = 400, SedationResist = 1000,
+		Speed = { Walk = 10, Run = 25 }, Damage = 45, AttackRange = 7.5, AttackCooldown = 2.2, Sight = 400, SedationResist = 1000,
 		Form = "Biped", Look = { Primary = C(33, 29, 49), Secondary = C(68, 58, 102), Accent = C(255, 43, 54), BigHead = true },
 		Description = "It waits where the light ends.",
 	},

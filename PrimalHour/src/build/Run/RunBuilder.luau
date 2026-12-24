@@ -42,9 +42,10 @@ local function capColour(c, x: number, z: number): Color3
 	elseif c.Kind == "bank" then
 		return pal.Bank[K.ClusterIndex(#pal.Bank, macro(x, 8), macro(z, 8), 40, 6)]
 	elseif c.Camp then
-		-- the camp: trodden earth in the middle, grass at the edge
-		if x * x + z * z < 30 * 30 then
-			return pal.Path[(math.floor(x / 8) + math.floor(z / 8)) % 2 + 1]
+		-- the camp: a round green meadow (v175)
+		local r = x * x + z * z
+		if r < 38 * 38 then
+			return pal.Top[1]
 		end
 	elseif c.Mark then
 		local l = RunShape.Layout().Landmarks[c.Mark]
@@ -193,7 +194,7 @@ local function plantsAsync(rng: Random, folder: Instance): number
 			local x = (gi + rng:NextNumber(0.12, 0.88)) * STEP
 			local z = (gj + rng:NextNumber(0.12, 0.88)) * STEP
 			local d = math.sqrt(x * x + z * z)
-			if d > RunShape.Limit - 8 or d < 50 then
+			if d > RunShape.Limit - 8 or d < 47 then
 				continue
 			end
 			local c = RunShape.CellAt(x, z)
@@ -351,14 +352,22 @@ function RunBuilder.BuildAsync(seed: number): Built
 	local R = RunShape.Radius - 22
 	local found = {
 		-- a third of everything lies in the first circle, so the first day is easy
-		Amber = spots(rng, math.floor(Nodes.Amber * 0.35), taken, 14, 55, 140),
-		Scrap = spots(rng, math.floor(Nodes.Scrap * 0.4), taken, 14, 52, 140),
-		Berries = spots(rng, math.floor(Nodes.Berries * 0.4), taken, 14, 52, 140),
-		Chests = spots(rng, 5, taken, 20, 56, 136),
-		Battery = spots(rng, 4, taken, 14, 52, 140),
+		-- (v175: the first wall stands at 92 studs, so what you need for the first level up lies inside it)
+		Chests = spots(rng, 4, taken, 18, 54, 84),
+		Amber = spots(rng, 4, taken, 13, 54, 86),
+		Scrap = spots(rng, 4, taken, 13, 50, 86),
+		Berries = spots(rng, 3, taken, 13, 50, 86),
+		Junk = spots(rng, 7, taken, 11, 48, 86),
+		Battery = spots(rng, 1, taken, 11, 52, 86),
 	}
+	local SECOND = { Chests = 4, Amber = 8, Scrap = 6, Berries = 4, Junk = 11, Battery = 3 }
+	for kind, n in SECOND do
+		for _, p in spots(rng, n, taken, 13, 96, 150) do
+			table.insert(found[kind], p)
+		end
+	end
 	for kind, list in found do
-		for _, p in spots(rng, Nodes[kind] - #list, taken, 15, 140, R) do
+		for _, p in spots(rng, Nodes[kind] - #list, taken, 14, 156, R) do
 			table.insert(list, p)
 		end
 	end

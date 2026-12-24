@@ -1,7 +1,8 @@
--- Survival/Loose (v174): real things lying around: logs, amber, scrap, seeds, batteries.
+-- Survival/Loose (v174): real things lying around: logs, amber, junk, meat, claws, seeds, batteries.
 --   * TAKE one into your sack, or DRAG it by hand (the client moves it while the server lets it)
---   * DROP takes the last one out of the sack again. Close to the machine or the grinder it flies right in
---   * anything that burns and touches the machine is fuel; anything the grinder can eat turns into gears
+--   * DROP takes the last one out of the sack again. Close to the campfire or the grinder it flies right in
+--   * anything that burns and touches the fire is fuel; anything the grinder can eat turns into scrap
+--   * v175: raw meat at the fire is cooked and hops out again; EAT eats something cooked
 --   * a dropped seed plants itself and grows into a tree
 -- A thing that lies still is anchored and lets you walk through it, so a messy camp costs nothing.
 
@@ -106,7 +107,26 @@ end
 
 -- lies on the ground from the start
 function Loose.Place(kind: string, x: number, z: number)
-	Loose.Spawn(kind, CFrame.new(x, WorldShape.Height(x, z) + 0.75, z) * CFrame.Angles(0, rng:NextNumber(0, 6.28), if kind == "Battery" then math.pi / 2 else 0))
+	local m = Loose.Spawn(kind, CFrame.new(x, WorldShape.Height(x, z) + 0.75, z) * CFrame.Angles(0, rng:NextNumber(0, 6.28), if kind == "Battery" then math.pi / 2 else 0))
+	local at, box = m:GetBoundingBox()
+	m:PivotTo(m:GetPivot() + Vector3.new(0, WorldShape.Height(x, z) - (at.Position.Y - box.Y / 2), 0))
+end
+
+-- some thing from a lost house (ring 1 = small stuff, ring 3 = washing machines and car engines)
+function Loose.Junk(ring: number): string
+	local list = Config.Junk[math.clamp(ring, 1, #Config.Junk)]
+	local total = 0
+	for _, w in list do
+		total += w
+	end
+	local roll = rng:NextNumber() * total
+	for id, w in list do
+		roll -= w
+		if roll <= 0 then
+			return id
+		end
+	end
+	return "Pan"
 end
 
 -- hops out of a tree, a rock, a chest
@@ -122,30 +142,44 @@ end
 
 -- The two machines ---------------------------------------------------------------------------------------------
 
-local MOUTH = { Fire = Vector3.new(-5, 27.5, 0), Grinder = Config.Grinder.Pos + Vector3.new(0, 29.5, 0) }
+local MOUTH = { Fire = Vector3.new(0, 24, 0), Grinder = Config.Grinder.Pos + Vector3.new(0, 26, 0) }
 Loose.Mouth = MOUTH
 
 local function feed(where: string, kind: string, from: Vector3, player: Player?): boolean
 	local def = Config.Items[kind]
 	if where == "Fire" then
-		if not def.Burn then
+		if def.Cook then
+			-- the meat sizzles for a moment, then hops out on the side it came from
+			local to = from * FLAT
+			to = if to.Magnitude > 0.5 then to.Unit else Vector3.xAxis
+			local token = Run.Token
+			all("Cook", { Kind = kind, From = from, To = MOUTH.Fire, Seconds = Config.CookSeconds, By = player and player.UserId })
+			task.delay(Config.CookSeconds, function()
+				if Run.Token == token then
+					Loose.Spawn(def.Cook, CFrame.new(MOUTH.Fire + to * 3), to * 9 + Vector3.new(0, 22, 0))
+				end
+			end)
+			return true
+		end
+		if not def.Fire then
 			return false
 		end
-		if Run.Fuel > Run.FuelMax() - def.Burn * 0.4 then
+		if Run.FireFull() then
 			if player and os.clock() - lastFull > 1.5 then
 				lastFull = os.clock()
 				tell(player, "FireFull")
 			end
 			return false
 		end
-		Run.AddFuel(def.Burn)
+		all("Toss", { Kind = kind, From = from, To = MOUTH.Fire, Where = where, N = def.Fire, By = player and player.UserId })
+		Run.AddFuel(def.Fire * Config.Heat)
 	else
-		if not def.Grind then
+		if not def.Scrap then
 			return false
 		end
-		Run.AddGears(def.Grind)
+		all("Toss", { Kind = kind, From = from, To = MOUTH.Grinder, Where = where, N = def.Scrap, By = player and player.UserId })
+		Run.AddGears(def.Scrap)
 	end
-	all("Toss", { Kind = kind, From = from, To = MOUTH[where], Where = where, N = if where == "Fire" then def.Burn else def.Grind, By = player and player.UserId })
 	return true
 end
 
@@ -155,10 +189,10 @@ local function machineAt(pos: Vector3, kind: string, reach: string): string?
 	local fire = (pos * FLAT).Magnitude - (Config.Fire :: any)[reach]
 	local grind = ((pos - Config.Grinder.Pos) * FLAT).Magnitude - (Config.Grinder :: any)[reach]
 	local best: string? = nil
-	if def.Burn and fire < 0 then
+	if (def.Fire or def.Cook) and fire < 0 then
 		best = "Fire"
 	end
-	if def.Grind and grind < 0 and (best == nil or grind < fire) then
+	if def.Scrap and grind < 0 and (best == nil or grind < fire) then
 		best = "Grinder"
 	end
 	return best
@@ -252,7 +286,74 @@ function Loose.Take(player: Player, m: any)
 	tell(player, "Got", { Kind = t.Kind, Pos = pos, N = 1 })
 end
 
--- one thing out of the sack: the last one, or the last of a kind
+-- something cooked: from the ground or your hands (m), else the last bite in your sack
+function Loose.Eat(player: Player, m: any)
+	local root = free(player)
+	if not root then
+		return
+	end
+	local kind: string
+	local pos = root.Position
+	local t = typeof(m) == "Instance" and things[m :: any]
+	local sack = Run.P(player).Sack
+	local at: number? = nil
+	if t then
+		if (t.Held and t.Held ~= player) or (t.Root.Position - root.Position).Magnitude > 19 then
+			return
+		end
+		kind, pos = t.Kind, t.Root.Position
+	else
+		for i = #sack, 1, -1 do
+			if Config.Items[sack[i]].Food then
+				at = i
+				break
+			end
+		end
+		if not at then
+			return
+		end
+		kind = sack[at]
+	end
+	local food = Config.Items[kind].Food
+	if not food then
+		return
+	end
+	if not Run.Eat(player, food * Config.FoodUnit) then
+		return -- (not hungry: keep it)
+	end
+	if t then
+		remove(m)
+	else
+		table.remove(sack, at)
+		Run.PublishPlayer(player)
+	end
+	tell(player, "Ate", { Kind = kind, Pos = pos, N = food })
+end
+
+-- the trader's price: claws out of the sack
+function Loose.Pay(player: Player, kind: string, n: number): boolean
+	local sack = Run.P(player).Sack
+	local have = 0
+	for _, k in sack do
+		if k == kind then
+			have += 1
+		end
+	end
+	if have < n then
+		return false
+	end
+	for i = #sack, 1, -1 do
+		if n > 0 and sack[i] == kind then
+			table.remove(sack, i)
+			n -= 1
+		end
+	end
+	Run.PublishPlayer(player)
+	return true
+end
+
+-- one thing out of the sack: the last one, or the last of a kind. Next to the fire or the grinder: the last one
+-- that goes in there
 function Loose.Drop(player: Player, kind: any)
 	local root = free(player)
 	if not root then
@@ -267,6 +368,13 @@ function Loose.Drop(player: Player, kind: any)
 	if type(kind) == "string" then
 		while i > 0 and sack[i] ~= kind do
 			i -= 1
+		end
+	else
+		for k = #sack, 1, -1 do
+			if machineAt(root.Position, sack[k], "Drop") then
+				i = k
+				break
+			end
 		end
 	end
 	local id = sack[i]

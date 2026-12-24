@@ -1,5 +1,6 @@
--- RunItems (v174): the things you carry in a survival run, as small models: logs, amber chunks, scrap, seeds
--- and batteries. The server drops them in the world, the client uses the same models as pictures in the sack.
+-- RunItems (v174): the things you carry in a survival run, as small models: logs, amber chunks, scrap, seeds,
+-- batteries and (v175) junk from lost houses, meat and claws. The server drops them in the world, the client uses
+-- the same models as pictures in the sack. Names and numbers: Config.Survival.Items.
 -- Every model is one solid "Root" part with a few light bits welded on.
 
 local RunItems = {}
@@ -10,7 +11,134 @@ local SMOOTH, NEON, METAL = Enum.Material.SmoothPlastic, Enum.Material.Neon, Enu
 
 type Bit = { Size: Vector3, At: CFrame, Color: Color3, Material: Enum.Material? }
 
+local BLACK, DARK, STEEL, SILVER, CREAM = C3(34, 36, 48), C3(62, 68, 84), C3(122, 132, 150), C3(196, 204, 218), C3(240, 234, 220)
+
+-- a piece of meat: s = how big, raw or cooked
+local function meat(s: number, cooked: boolean): any
+	local flesh = if cooked then C3(150, 82, 40) else C3(214, 62, 62)
+	local edge = if cooked then C3(98, 50, 26) else C3(255, 170, 160)
+	local bits = {
+		{ Size = V(1.5, 0.5, 1.9) * s, At = CF(0, 0.05 * s, 0), Color = edge },
+		{ Size = V(1.2, 0.74, 1.1) * s, At = CF(0.1 * s, 0, 0.1 * s) * ANG(0, 0.4, 0), Color = flesh },
+		{ Size = V(0.42, 0.42, 1.5) * s, At = CF(0, 0, 1.4 * s), Color = CREAM }, -- the bone
+		{ Size = V(0.8, 0.44, 0.4) * s, At = CF(0, 0, 2.15 * s), Color = CREAM },
+	}
+	if cooked then
+		for k = -1, 1 do -- grill stripes
+			table.insert(bits, { Size = V(1.34, 0.1, 0.18) * s, At = CF(0, 0.36 * s, k * 0.5 * s) * ANG(0, 0.5, 0), Color = C3(58, 30, 18) })
+		end
+	end
+	return { Root = { Size = V(1.7, 0.66, 1.7) * s, At = CF(), Color = flesh }, Bits = bits }
+end
+
 local DEFS: { [string]: { Root: Bit, Bits: { Bit } } } = {
+	MeatS = meat(0.62, false), MeatM = meat(1, false), MeatL = meat(1.65, false),
+	CookedS = meat(0.62, true), CookedM = meat(1, true), CookedL = meat(1.65, true),
+	BigWood = {
+		Root = { Size = V(1.9, 1.9, 5), At = CF(), Color = C3(136, 86, 48) },
+		Bits = {
+			{ Size = V(2.4, 1.2, 4.6), At = CF(), Color = C3(116, 72, 40) },
+			{ Size = V(1.2, 2.4, 4.6), At = CF(), Color = C3(116, 72, 40) },
+			{ Size = V(1.5, 1.5, 5.14), At = CF(), Color = C3(232, 188, 124) },
+			{ Size = V(0.8, 0.8, 5.2), At = CF(), Color = C3(190, 140, 84) },
+			{ Size = V(0.5, 1, 0.5), At = CF(0.7, 1.4, -1) * ANG(0, 0, -0.5), Color = C3(96, 62, 36) },
+			{ Size = V(0.9, 0.4, 1), At = CF(1.1, 1.9, -1) * ANG(0, 0, -0.5), Color = C3(96, 180, 70) },
+		},
+	},
+	FuelCan = {
+		Root = { Size = V(1.7, 2.1, 0.9), At = CF(), Color = C3(222, 52, 44) },
+		Bits = {
+			{ Size = V(1.3, 0.24, 0.96), At = CF(0, 0.2, 0) * ANG(0, 0, 0.7), Color = C3(255, 200, 40) },
+			{ Size = V(1.3, 0.24, 0.98), At = CF(0, 0.2, 0) * ANG(0, 0, -0.7), Color = C3(255, 200, 40) },
+			{ Size = V(1.1, 0.3, 0.4), At = CF(-0.2, 1.45, 0), Color = BLACK },
+			{ Size = V(0.4, 0.8, 0.4), At = CF(0.8, 1.25, 0) * ANG(0, 0, -0.6), Color = BLACK },
+		},
+	},
+	Pan = {
+		Root = { Size = V(1.9, 0.36, 1.9), At = CF(), Color = DARK, Material = METAL },
+		Bits = {
+			{ Size = V(1.5, 0.3, 2.2), At = CF(0, 0.08, 0), Color = DARK }, { Size = V(2.2, 0.3, 1.5), At = CF(0, 0.08, 0), Color = DARK },
+			{ Size = V(1.6, 0.1, 1.6), At = CF(0, 0.22, 0), Color = BLACK },
+			{ Size = V(0.4, 0.3, 1.9), At = CF(0, 0.12, 1.8), Color = C3(196, 78, 50) },
+		},
+	},
+	Chair = {
+		Root = { Size = V(1.8, 0.3, 1.8), At = CF(), Color = C3(196, 146, 90) },
+		Bits = {
+			{ Size = V(1.8, 0.7, 0.24), At = CF(0, 1.7, 0.78), Color = C3(196, 146, 90) }, { Size = V(1.8, 0.4, 0.22), At = CF(0, 0.9, 0.78), Color = C3(176, 124, 74) },
+			{ Size = V(0.28, 3.2, 0.28), At = CF(-0.76, 0.5, 0.78), Color = C3(150, 98, 56) }, { Size = V(0.28, 3.2, 0.28), At = CF(0.76, 0.5, 0.78), Color = C3(150, 98, 56) },
+			{ Size = V(0.28, 1.1, 0.28), At = CF(-0.76, -0.6, -0.76), Color = C3(150, 98, 56) }, { Size = V(0.28, 1.1, 0.28), At = CF(0.76, -0.6, -0.76), Color = C3(150, 98, 56) },
+		},
+	},
+	Tire = {
+		Root = { Size = V(2.2, 0.9, 1.3), At = CF(), Color = BLACK },
+		Bits = {
+			{ Size = V(1.3, 0.9, 2.2), At = CF(), Color = BLACK }, { Size = V(1.84, 0.88, 1.84), At = CF(), Color = C3(44, 46, 58) },
+			{ Size = V(1.1, 0.94, 1.1), At = CF(), Color = SILVER, Material = METAL }, { Size = V(0.5, 1, 0.5), At = CF(), Color = DARK },
+		},
+	},
+	Radio = {
+		Root = { Size = V(2.2, 1.3, 0.8), At = CF(), Color = C3(226, 74, 60) },
+		Bits = {
+			{ Size = V(0.8, 0.8, 0.1), At = CF(-0.55, -0.1, -0.42), Color = BLACK }, { Size = V(0.8, 0.4, 0.1), At = CF(0.55, 0.15, -0.42), Color = C3(255, 224, 130), Material = NEON },
+			{ Size = V(0.24, 0.24, 0.14), At = CF(0.35, -0.35, -0.42), Color = CREAM }, { Size = V(0.24, 0.24, 0.14), At = CF(0.75, -0.35, -0.42), Color = CREAM },
+			{ Size = V(0.1, 1.5, 0.1), At = CF(0.85, 1.2, 0.2) * ANG(0, 0, -0.35), Color = SILVER }, { Size = V(1.4, 0.18, 0.3), At = CF(-0.2, 0.95, 0), Color = BLACK },
+		},
+	},
+	Fan = {
+		Root = { Size = V(1.4, 0.4, 1.4), At = CF(0, 0, 0), Color = C3(70, 190, 180) },
+		Bits = {
+			{ Size = V(0.3, 1.2, 0.3), At = CF(0, 0.7, 0), Color = CREAM }, { Size = V(0.6, 0.6, 0.7), At = CF(0, 1.7, 0.1), Color = C3(70, 190, 180) },
+			{ Size = V(2, 0.5, 0.12), At = CF(0, 1.7, -0.35), Color = SILVER }, { Size = V(0.5, 2, 0.12), At = CF(0, 1.7, -0.36), Color = SILVER },
+			{ Size = V(1.6, 1.6, 0.06), At = CF(0, 1.7, -0.3) * ANG(0, 0, 0.78), Color = CREAM },
+		},
+	},
+	Sheet = {
+		Root = { Size = V(2.8, 0.24, 2), At = CF(), Color = STEEL, Material = METAL },
+		Bits = {
+			{ Size = V(0.3, 0.34, 2), At = CF(-0.9, 0.05, 0), Color = SILVER, Material = METAL }, { Size = V(0.3, 0.34, 2), At = CF(0, 0.05, 0), Color = SILVER, Material = METAL },
+			{ Size = V(0.3, 0.34, 2), At = CF(0.9, 0.05, 0), Color = SILVER, Material = METAL }, { Size = V(0.8, 0.28, 0.7), At = CF(1.05, 0.02, 0.7), Color = C3(176, 98, 54) },
+		},
+	},
+	Microwave = {
+		Root = { Size = V(2.6, 1.6, 1.7), At = CF(), Color = CREAM },
+		Bits = {
+			{ Size = V(1.7, 1.2, 0.1), At = CF(-0.35, 0, -0.86), Color = BLACK }, { Size = V(1.3, 0.8, 0.1), At = CF(-0.35, 0, -0.9), Color = C3(90, 150, 170) },
+			{ Size = V(0.5, 0.3, 0.1), At = CF(0.88, 0.45, -0.87), Color = C3(110, 255, 140), Material = NEON },
+			{ Size = V(0.4, 0.4, 0.14), At = CF(0.88, -0.2, -0.87), Color = DARK }, { Size = V(0.12, 1, 0.16), At = CF(0.46, 0, -0.93), Color = SILVER },
+		},
+	},
+	TV = {
+		Root = { Size = V(2.6, 2, 1.5), At = CF(), Color = C3(150, 98, 56) },
+		Bits = {
+			{ Size = V(1.8, 1.5, 0.1), At = CF(-0.25, 0.02, -0.76), Color = BLACK }, { Size = V(1.5, 1.2, 0.1), At = CF(-0.25, 0.02, -0.8), Color = C3(120, 200, 235) },
+			{ Size = V(0.3, 0.3, 0.16), At = CF(0.98, 0.45, -0.78), Color = CREAM }, { Size = V(0.3, 0.3, 0.16), At = CF(0.98, 0, -0.78), Color = CREAM },
+			{ Size = V(0.1, 1.5, 0.1), At = CF(-0.35, 1.6, 0) * ANG(0, 0, 0.5), Color = SILVER }, { Size = V(0.1, 1.5, 0.1), At = CF(0.35, 1.6, 0) * ANG(0, 0, -0.5), Color = SILVER },
+		},
+	},
+	Washer = {
+		Root = { Size = V(2.6, 3, 2.4), At = CF(), Color = CREAM },
+		Bits = {
+			{ Size = V(1.8, 1.2, 0.14), At = CF(0, -0.3, -1.22), Color = STEEL }, { Size = V(1.2, 1.8, 0.14), At = CF(0, -0.3, -1.22), Color = STEEL },
+			{ Size = V(1.2, 1.2, 0.16), At = CF(0, -0.3, -1.25), Color = C3(90, 160, 220) },
+			{ Size = V(2.6, 0.5, 0.1), At = CF(0, 1.2, -1.22), Color = SILVER }, { Size = V(0.34, 0.34, 0.2), At = CF(0.9, 1.2, -1.26), Color = BLACK },
+		},
+	},
+	Engine = {
+		Root = { Size = V(2.6, 1.5, 1.8), At = CF(), Color = DARK, Material = METAL },
+		Bits = {
+			{ Size = V(2.2, 0.7, 0.7), At = CF(0, 1, -0.5) * ANG(0.4, 0, 0), Color = C3(222, 62, 52) }, { Size = V(2.2, 0.7, 0.7), At = CF(0, 1, 0.5) * ANG(-0.4, 0, 0), Color = C3(222, 62, 52) },
+			{ Size = V(0.3, 1.3, 1.3), At = CF(-1.45, 0, 0), Color = SILVER, Material = METAL }, { Size = V(0.8, 0.5, 0.8), At = CF(0.2, 1.5, 0), Color = SILVER, Material = METAL },
+			{ Size = V(2, 0.36, 0.36), At = CF(0.1, -0.2, -1), Color = C3(176, 98, 54) },
+		},
+	},
+	Claw = {
+		Root = { Size = V(0.5, 0.5, 1), At = CF(), Color = C3(230, 218, 186) },
+		Bits = {
+			{ Size = V(0.8, 0.8, 0.5), At = CF(0, 0, 0.6), Color = C3(120, 70, 44) }, { Size = V(0.42, 0.42, 0.8), At = CF(0, 0.1, -0.75) * ANG(-0.35, 0, 0), Color = C3(214, 198, 160) },
+			{ Size = V(0.28, 0.28, 0.7), At = CF(0, -0.14, -1.25) * ANG(-0.8, 0, 0), Color = C3(90, 80, 74) },
+		},
+	},
 	Wood = {
 		Root = { Size = V(1.3, 1.3, 3.8), At = CF(), Color = C3(150, 98, 56) },
 		Bits = {
@@ -114,7 +242,7 @@ function RunItems.Picture(parent: Instance, kind: string, size: number, props: {
 	local at, box = m:GetBoundingBox()
 	local cam = Instance.new("Camera")
 	cam.FieldOfView = 30
-	cam.CFrame = CFrame.lookAt(at.Position + V(1, 0.75, 0.8).Unit * (box.Magnitude * 1.95), at.Position)
+	cam.CFrame = CFrame.lookAt(at.Position + V(1, 0.75, -0.8).Unit * (box.Magnitude * 1.95), at.Position)
 	cam.Parent = vp
 	vp.CurrentCamera = cam
 	vp.Parent = parent

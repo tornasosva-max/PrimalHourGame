@@ -67,10 +67,10 @@ local SURVIVAL = {
 	UI.DownedUI,
 	UI.PhaseUI,
 	UI.Reticle,
+	UI.PlainPrompt,
 	UI.RunUI,
 	UI.Lang,
 	UI.MobileControls,
-	UI.HideUI,
 }
 
 local ORDER = if Place.IsLobby then LOBBY elseif Place.IsSurvival then SURVIVAL else {

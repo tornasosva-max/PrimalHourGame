@@ -1,5 +1,5 @@
 -- RunProps (v171): the hand-made models of a survival run, all our own studded blocks: the camp with its
--- amber generator, workbench, tents and the crashed helicopter; the six raid landmarks; amber, scrap, berry
+-- campfire, workbench and grinder; the six raid landmarks; amber, scrap, berry
 -- bushes and chests. Everything is built from code, so a run can put it anywhere on its random map.
 -- Front of every model = -Z (towards the camp for the landmarks). Origin = ground level in the middle.
 
@@ -262,7 +262,9 @@ function RunProps.Grinder(parent: Instance, cf: CFrame): Model
 	p:Sign(board, Enum.NormalId.Front, "GRINDER", C.Yellow, 26)
 	p:Sign(board, Enum.NormalId.Back, "GRINDER", C.Yellow, 26)
 	p.Model.PrimaryPart = base
+	base.PivotOffset = base.CFrame:ToObjectSpace(cf)
 	BlockKit.Ink(p.Model)
+	p.Model:ScaleTo(0.66) -- (v175: it was as big as a house)
 	return p.Model
 end
 
@@ -382,92 +384,74 @@ function RunProps.Helicopter(parent: Instance?, cf: CFrame, broken: boolean?): M
 	return p.Model
 end
 
--- Generator ------------------------------------------------------------------------------------------------
+-- Campfire ---------------------------------------------------------------------------------------------------
 
--- The heart of the camp. Built again for every level; the lamp on top gets bigger. Named parts:
---   Core (the glowing amber in the tank: SurvivalService sizes it to the fuel), Lamp, Prompt (invisible)
-function RunProps.Generator(parent: Instance, cf: CFrame, level: number): Model
-	local p = pen(parent, "Generator", cf)
-	local trim = ({ C.Orange, C.Teal, C.Purple, C.Gold })[level] or C.Gold
-	local base = p:Drum(0, 0, 0, 13, 1, C.StoneDark)
-	p:Drum(0, 1, 0, 10.4, 0.8, C.SteelDark)
-	-- the engine block
-	p:Box(-3.4, 1.8, -2.4, 3.4, 5, 2.4, Shade(trim, 0.92))
-	p:Box(-3.6, 2.2, -2.6, 3.6, 2.8, 2.6, C.SteelDark, { studs = false })
-	for _, x in { -2.6, -1.3, 0, 1.3, 2.6 } do
-		p:Trim(V(0.5, 1.3, 0.3), CF(x, 3.9, -2.45), C.Ink)
-	end
-	-- hopper on the left: this is where the amber goes in
-	p:At(V(3, 2, 3), CF(-5, 3, 0), C.Steel)
-	p:At(V(3.6, 0.7, 3.6), CF(-5, 4.35, 0), trim)
-	p:Glow(V(2.6, 0.3, 2.6), CF(-5, 4.65, 0), C.AmberDark)
-	p:Bar(V(-5, 2, 0), V(-3, 2, 0), 1.2, C.Steel, { studs = false })
-	-- exhaust pipes on the right
-	for i, z in { -1.2, 1.2 } do
-		p:Box(3.4, 3, z - 0.5, 4.8, 4, z + 0.5, C.Steel, { studs = false })
-		p:Box(4.3, 3.5, z - 0.5, 5.3, 6.6 + i * 0.6, z + 0.5, C.Steel, { studs = false })
-		p:Box(4.1, 6.6 + i * 0.6, z - 0.7, 5.5, 7.1 + i * 0.6, z + 0.7, trim, { studs = false })
-	end
-	-- the tank of glowing amber
-	p:Drum(0, 5, 0, 5.4, 0.6, C.SteelDark)
-	local core = p:At(V(3.1, 4.6, 3.1), CF(0, 7.95, 0), C.Amber, { studs = false, mat = NEON, deco = true, name = "Core" })
-	core:SetAttribute("Bottom", (cf * CF(0, 5.65, 0)).Y)
-	p:At(V(4, 4.8, 4), CF(0, 8.05, 0), RGB(255, 226, 170), { studs = false, mat = GLASS, transp = 0.72, deco = true, name = "Tank" })
-	for _, o in { { -2, -2 }, { 2, -2 }, { -2, 2 }, { 2, 2 } } do
-		p:Box(o[1] - 0.35, 5.6, o[2] - 0.35, o[1] + 0.35, 10.4, o[2] + 0.35, C.Steel, { studs = false })
-	end
-	p:Drum(0, 10.4, 0, 5.6, 0.8, trim)
-	-- the mast and the big lamp
-	local mast = 15 + level * 2.5
-	p:Box(-0.8, 11.2, -0.8, 0.8, mast, 0.8, C.SteelDark, { studs = false })
-	for y = 12.4, mast - 1, 1.6 do
-		p:Trim(V(2, 0.4, 2), CF(0, y, 0), trim)
-	end
-	local d = 3.4 + level * 0.7
-	p:Drum(0, mast, 0, d + 1, 0.7, C.SteelDark)
-	local lamp = p:At(V(d * 0.8, d * 0.8, d * 0.8), CF(0, mast + 0.7 + d * 0.4, 0), RGB(255, 232, 170), { studs = false, mat = NEON, deco = true, name = "Lamp" })
-	p:At(V(d, d * 0.5, d * 0.5), CF(0, mast + 0.7 + d * 0.4, 0), RGB(255, 232, 170), { studs = false, mat = NEON, deco = true, name = "LampSide" })
-	p:At(V(d * 0.5, d * 0.5, d), CF(0, mast + 0.7 + d * 0.4, 0), RGB(255, 232, 170), { studs = false, mat = NEON, deco = true, name = "LampSide" })
-	p:Drum(0, mast + 0.7 + d * 0.8, 0, d + 0.6, 0.8, trim)
-	p:Box(-0.3, mast + 1.5 + d * 0.8, -0.3, 0.3, mast + 3.4 + d * 0.8, 0.3, C.Steel, { studs = false, deco = true })
-	p:Light(lamp, RGB(255, 214, 140), 60, 1.7)
-	-- higher levels: coils round the engine
-	for k = 2, level do
-		for _, s in { -1, 1 } do
-			local x, z = s * (1.4 + k * 0.9), 4.1
-			p:Box(x - 0.6, 1.8, z - 0.6, x + 0.6, 4.4 + k * 0.7, z + 0.6, C.SteelDark, { studs = false })
-			p:Glow(V(1.6, 0.4, 1.6), CF(x, 3, z), C.Amber)
-			p:Glow(V(1.6, 0.4, 1.6), CF(x, 4.2, z), C.Amber)
-			p:Drum(x, 4.4 + k * 0.7, z, 1.8, 0.6, trim)
+-- The heart of the camp (v175: a real campfire instead of a machine). Built again, bigger, for every level.
+-- Named parts: Flame (SurvivalService sizes them to the fuel; attribute Full = size when full, Foot = height of the
+-- bottom), Glow (embers and crystals), and one light.
+function RunProps.Campfire(parent: Instance, cf: CFrame, level: number): Model
+	local p = pen(parent, "Campfire", cf)
+	local r = 2.7 + level * 0.4
+	local base = p:Drum(0, -0.1, 0, r * 2.3, 0.35, C.Scorch)
+	-- a ring of stones; from level 3 on amber crystals stand between them
+	local n = 9 + level
+	for k = 0, n - 1 do
+		local a = k / n * math.pi * 2
+		local s = 1.15 + (k * 7 % 3) * 0.16 + level * 0.06
+		p:At(V(s, s * 0.8, s), CF(math.cos(a) * r, s * 0.3, math.sin(a) * r) * ANG(0, -a + k % 2 * 0.3, 0), if k % 2 == 0 then C.Stone else C.StoneDark, { studs = false })
+		if level >= 3 and k % 3 == 0 then
+			local h = 1.2 + level * 0.3
+			p:Glow(V(0.6, h, 0.6), CF(math.cos(a + 0.16) * (r + 0.75), h * 0.4, math.sin(a + 0.16) * (r + 0.75)) * ANG(math.sin(a) * 0.3, k, -math.cos(a) * 0.3), if k % 2 == 0 then C.Amber else C.AmberTip)
 		end
 	end
-	local prompt = p:At(V(1, 1, 1), CF(-5, 3.4, -2.6), C.Ink, { deco = true, transp = 1, name = "Prompt" })
-	prompt.Transparency = 1
+	p:Glow(V(r * 1.1, 0.24, r * 1.1), CF(0, 0.32, 0) * ANG(0, 0.5, 0), C.AmberDark)
+	-- logs leaning against each other
+	local top = 2.2 + level * 0.35
+	for k = 0, 4 do
+		local a = k / 5 * math.pi * 2 + 0.3
+		p:Bar(V(math.cos(a) * r * 0.78, 0.2, math.sin(a) * r * 0.78), V(-math.cos(a) * 0.35, top + k * 0.06, -math.sin(a) * 0.35), 0.8 + level * 0.05, if k % 2 == 0 then C.WoodDark else C.Wood, { studs = false })
+	end
+	-- the flames
+	local k = 0.8 + level * 0.17
+	local core: BasePart? = nil
+	for i, f in { { 0, 0, 1.9, 2.6, C.Orange }, { 0.55, 0.35, 1.2, 3.4, C.Orange }, { -0.5, -0.4, 1.1, 3, RGB(255, 90, 40) }, { 0, 0, 1, 4.2, C.Yellow }, { -0.35, 0.5, 0.7, 2.4, C.Yellow } } do
+		local size = V(f[3], f[4], f[3]) * k
+		local flame = p:Glow(size, CF(f[1] * k, 0.5 + size.Y / 2, f[2] * k) * ANG(0, i * 0.7, 0), f[5])
+		flame.Name = "Flame"
+		flame:SetAttribute("Full", size)
+		flame:SetAttribute("Foot", (cf * CF(0, 0.5, 0)).Y)
+		core = core or flame
+	end
+	local at = core :: BasePart
+	emitter(at, {
+		Name = "Sparks", Texture = GLOWTEX, Color = ColorSequence.new(C.Yellow, C.Red), LightEmission = 1, Rate = 12, Lifetime = NumberRange.new(0.7, 1.4),
+		Speed = NumberRange.new(6 * k, 10 * k), SpreadAngle = Vector2.new(12, 12), Size = NumberSequence.new(1 * k, 0), EmissionDirection = Enum.NormalId.Top,
+	})
+	emitter(at, {
+		Name = "Smoke", Texture = PUFF, Color = ColorSequence.new(RGB(96, 92, 100), RGB(150, 148, 156)), Rate = 2, Lifetime = NumberRange.new(4, 6),
+		Speed = NumberRange.new(6, 9), SpreadAngle = Vector2.new(7, 7), EmissionDirection = Enum.NormalId.Top, RotSpeed = NumberRange.new(-20, 20),
+		Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1.4 * k), NumberSequenceKeypoint.new(1, 6 * k) }),
+		Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.55), NumberSequenceKeypoint.new(1, 1) }),
+	})
+	p:Light(at, RGB(255, 190, 110), 60, 1.9)
 	p.Model.PrimaryPart = base
 	BlockKit.Ink(p.Model)
 	return p.Model
 end
 
--- the lamp posts on the edge of the light: everybody can see where it is safe
-function RunProps.LampRing(parent: Instance, center: CFrame, radius: number, ground: (number, number) -> number?): Model
-	local p = pen(parent, "LampRing", center)
-	local n = math.floor(radius / 5.2)
+-- small glowing stones in the grass on the edge of the firelight: inside them it is safe at night
+function RunProps.EdgeStones(parent: Instance, center: CFrame, radius: number, ground: (number, number) -> number?): Model
+	local p = pen(parent, "EdgeStones", center)
+	local n = math.floor(radius * 1.05)
 	for i = 0, n - 1 do
-		local a = (i + 0.5) / n * math.pi * 2
+		local a = i / n * math.pi * 2
 		local x, z = math.cos(a) * radius, math.sin(a) * radius
 		local w = center * V(x, 0, z)
 		local h = ground(w.X, w.Z)
 		if h then
-			local y = h - center.Y
-			p:Box(x - 0.8, y - 0.2, z - 0.8, x + 0.8, y + 0.5, z + 0.8, C.StoneDark)
-			p:Box(x - 0.3, y + 0.5, z - 0.3, x + 0.3, y + 5, z + 0.3, C.WoodDark, { studs = false })
-			local g = p:Glow(V(1.2, 1.4, 1.2), CF(x, y + 5.7, z), RGB(255, 206, 110))
+			local s = 0.8 + i % 3 * 0.18
+			local g = p:Glow(V(s, 0.5, s), CF(x, h - center.Y + 0.1, z) * ANG(0, i, 0), RGB(255, 190, 90))
 			g.Name = "Bulb"
-			p:Trim(V(1.7, 0.4, 1.7), CF(x, y + 6.5, z), C.SteelDark)
-			p:Trim(V(1.5, 0.3, 1.5), CF(x, y + 5, z), C.SteelDark)
-			if i % 2 == 0 then
-				p:Light(g, RGB(255, 200, 120), 26, 1.1)
-			end
 		end
 	end
 	return p.Model
@@ -475,116 +459,107 @@ end
 
 -- Camp -----------------------------------------------------------------------------------------------------
 
+-- a table with tools on the wall behind it, and a board that counts the scrap (front = -Z)
 function RunProps.Workbench(parent: Instance, cf: CFrame): Model
 	local p = pen(parent, "Workbench", cf)
-	local top = p:Box(-4, 2.6, -1.6, 4, 3.3, 1.6, C.WoodLight)
-	for _, x in { -3.4, 3.4 } do
-		p:Box(x - 0.5, 0, -1.3, x + 0.5, 2.6, 1.3, C.WoodDark, { studs = false })
+	local top = p:Box(-3.2, 2.3, -1.4, 3.2, 2.9, 1.4, C.WoodLight)
+	for _, x in { -2.7, 2.7 } do
+		p:Box(x - 0.45, 0, -1.1, x + 0.45, 2.3, 1.1, C.WoodDark, { studs = false })
 	end
-	p:Box(-3, 0.6, -1, 3, 1.1, 1.2, C.Wood)
-	-- tool wall and roof
-	for _, x in { -3.7, 3.7 } do
-		p:Box(x - 0.3, 3.3, 1.2, x + 0.3, 8, 1.8, C.WoodDark, { studs = false })
-	end
-	p:Box(-3.4, 3.8, 1.3, 3.4, 7, 1.7, C.Wood, { studs = false })
-	p:At(V(9.4, 0.5, 5), CF(0, 8.2, 0) * ANG(0.14, 0, 0), C.Teal)
-	p:At(V(9.5, 0.54, 1), CF(0, 8.2, 0) * ANG(0.14, 0, 0) * CF(0, 0, -1.2), C.White, { deco = true })
-	-- tools: a saw, a hammer, a wrench on the wall; a vice, a gun and a toolbox on the table
-	p:Trim(V(2, 0.7, 0.2), CF(-2, 6.1, 1.2) * ANG(0, 0, 0.3), C.Steel)
-	p:Trim(V(0.8, 0.9, 0.3), CF(-3, 5.8, 1.15) * ANG(0, 0, 0.3), C.Red)
-	p:Trim(V(0.3, 1.9, 0.2), CF(0.2, 5.4, 1.2), C.WoodDark)
-	p:Trim(V(1.2, 0.6, 0.4), CF(0.2, 6.3, 1.15), C.SteelDark)
-	p:Trim(V(0.4, 2, 0.2), CF(2.2, 5.5, 1.2) * ANG(0, 0, -0.3), C.Yellow)
-	p:Box(-3.4, 3.3, -0.9, -1.6, 4.3, 0.5, C.Red)
-	p:Trim(V(0.9, 0.3, 0.3), CF(-2.5, 4.5, -0.2), C.SteelDark)
-	p:Box(1.8, 3.3, -1.2, 2.8, 4.2, 0, C.SteelDark, { studs = false })
-	p:Trim(V(0.3, 0.3, 1.8), CF(2.3, 3.9, -1.2), C.Steel)
-	local lamp = p:Glow(V(0.8, 0.5, 0.8), CF(0, 7.4, -0.6), C.Yellow)
-	p:Light(lamp, RGB(255, 214, 140), 16, 1)
-	local prompt = p:At(V(1, 1, 1), CF(0, 4, -1.2), C.Ink, { deco = true, transp = 1, name = "Prompt" })
+	p:Box(-3.2, 2.9, 1, 3.2, 6.2, 1.4, C.Wood, { studs = false })
+	p:Trim(V(6.7, 0.4, 0.7), CF(0, 6.3, 1.2), C.WoodDark)
+	p:Trim(V(1.7, 0.6, 0.2), CF(-1.9, 5.3, 0.9) * ANG(0, 0, 0.3), C.Steel) -- a saw
+	p:Trim(V(0.7, 0.8, 0.3), CF(-2.7, 5, 0.86) * ANG(0, 0, 0.3), C.Red)
+	p:Trim(V(0.28, 1.6, 0.2), CF(0.2, 4.7, 0.9), C.WoodDark) -- a hammer
+	p:Trim(V(1, 0.5, 0.36), CF(0.2, 5.5, 0.86), C.SteelDark)
+	p:Trim(V(0.36, 1.8, 0.2), CF(2, 4.8, 0.9) * ANG(0, 0, -0.3), C.Yellow)
+	p:Box(-2.8, 2.9, -0.7, -1.4, 3.7, 0.5, C.Red)
+	p:Trim(V(0.7, 0.26, 0.26), CF(-2.1, 3.85, -0.1), C.SteelDark)
+	local board = p:Box(-1.7, 0.9, -1.36, 1.7, 2.1, -1.1, C.Navy, { studs = false, name = "Board" })
+	p:Sign(board, Enum.NormalId.Front, "🔩 0", C.White, 40).Name = "Counter"
+	local prompt = p:At(V(1, 1, 1), CF(0, 3.6, -1), C.Ink, { deco = true, transp = 1, name = "Prompt" })
 	prompt.Transparency = 1
 	p.Model.PrimaryPart = top
 	BlockKit.Ink(p.Model)
 	return p.Model
 end
 
-local function tent(p: any, x: number, z: number, yaw: number, col: Color3)
-	local r = CF(x, 0, z) * ANG(0, yaw, 0)
-	for k = 0, 3 do -- stepped cloth
-		local w = 4.2 - k * 1.05
-		for _, s in { -1, 1 } do
-			p:At(V(1.1, 1.35, 8), r * CF(s * w, 0.65 + k * 1.3, 0), if k % 2 == 0 then col else Shade(col, 1.14))
-		end
+local BLANKETS = { C.Red, C.Blue, C.Purple }
+function RunProps.Bed(parent: Instance, cf: CFrame, index: number): Model
+	local p = pen(parent, "Bed", cf)
+	local base = p:Box(-1.9, 0.3, -3.4, 1.9, 1, 3.4, C.Wood)
+	for _, z in { -3.3, 3.3 } do
+		p:Box(-2.1, 0, z - 0.3, 2.1, if z > 0 then 2.8 else 1.8, z + 0.3, C.WoodDark, { studs = false })
 	end
-	p:At(V(1.6, 0.9, 8.5), r * CF(0, 5.5, 0), Shade(col, 0.8))
-	p:At(V(7, 4.6, 0.5), r * CF(0, 2.3, 3.6), Shade(col, 0.7), { studs = false })
-	p:At(V(3, 0.7, 6), r * CF(0, 0.35, -0.2), C.White, { studs = false }) -- mattress
-	p:At(V(3.1, 0.5, 3.6), r * CF(0, 0.75, -1.2), C.Red, { studs = false })
-	p:At(V(2.2, 0.6, 1.2), r * CF(0, 0.95, 2), C.Cream or C.Bone, { studs = false })
+	p:Box(-1.7, 1, -3, 1.7, 1.6, 3, C.White, { studs = false })
+	p:Box(-1.8, 1.05, -3.05, 1.8, 1.75, 1.2, BLANKETS[(index - 1) % #BLANKETS + 1])
+	p:Box(-1.2, 1.6, 1.6, 1.2, 2.1, 2.9, C.Bone, { studs = false })
+	p.Model.PrimaryPart = base
+	BlockKit.Ink(p.Model)
+	return p.Model
 end
 
+-- the bone trader: a small hooded wanderer under a raptor skull, with a pack full of tools (front = -Z)
+function RunProps.Trader(parent: Instance, cf: CFrame): Model
+	local p = pen(parent, "Trader", cf)
+	local robe, dark = RGB(94, 62, 150), RGB(62, 40, 108)
+	p:At(V(8, 0.2, 5), CF(0, 0.08, -2.6), C.Red, { studs = false, deco = true }) -- a rug
+	p:At(V(7, 0.24, 4), CF(0, 0.08, -2.6), C.Gold, { studs = false, deco = true })
+	p:At(V(6.6, 0.28, 3.6), CF(0, 0.08, -2.6), C.Red, { studs = false, deco = true })
+	local body = p:Box(-1.3, 0, -0.9, 1.3, 2.6, 0.9, dark)
+	p:Box(-1.1, 2.6, -0.75, 1.1, 4.2, 0.75, robe)
+	for _, s in { -1, 1 } do
+		p:At(V(0.7, 2, 0.8), CF(s * 1.45, 3.1, -0.35) * ANG(0.5, 0, s * 0.12), robe, { studs = false })
+		p:Trim(V(0.6, 0.5, 0.6), CF(s * 1.5, 2.1, -0.9), C.WoodLight)
+	end
+	-- the skull it wears as a hood
+	p:Box(-0.8, 4.2, -0.7, 0.8, 5.4, 0.7, C.Ink, { studs = false })
+	p:Box(-1, 5, -0.9, 1, 6.1, 0.9, C.Bone, { studs = false })
+	p:At(V(1.3, 0.8, 1.7), CF(0, 5.4, -1.6) * ANG(0.1, 0, 0), C.Bone, { studs = false })
+	for _, s in { -1, 1 } do
+		p:Trim(V(0.2, 0.5, 0.5), CF(s * 0.98, 5.6, -0.6), C.Ink)
+		p:Glow(V(0.26, 0.26, 0.1), CF(s * 0.35, 4.75, -0.74), C.Yellow)
+		for k = 0, 2 do
+			p:Trim(V(0.18, 0.4, 0.2), CF(s * 0.55, 4.9, -1.2 - k * 0.45), C.White)
+		end
+		p:At(V(0.3, 1.2, 0.3), CF(s * 0.9, 6.4, 0.5) * ANG(-0.5, 0, -s * 0.4), C.BoneDark, { studs = false, deco = true })
+	end
+	-- the big pack
+	p:Box(-1.6, 1.4, 0.9, 1.6, 5, 2.4, C.Wood)
+	p:Trim(V(3.4, 0.4, 1.7), CF(0, 2.4, 1.65), C.WoodDark)
+	p:Trim(V(3.4, 0.4, 1.7), CF(0, 4, 1.65), C.WoodDark)
+	p:At(V(3.6, 0.9, 0.9), CF(0, 5.5, 1.6), C.Teal, { studs = false })
+	p:Trim(V(0.3, 2.6, 0.3), CF(1.9, 5, 1.6) * ANG(0, 0, -0.2), C.WoodLight)
+	p:Trim(V(1.1, 0.7, 0.24), CF(2.4, 6.1, 1.6) * ANG(0, 0, -0.2), C.Steel)
+	local lamp = p:Glow(V(0.6, 0.8, 0.6), CF(-2.1, 3.2, 1.2), C.Yellow)
+	p:Light(lamp, RGB(255, 214, 140), 18, 1.2)
+	local prompt = p:At(V(1, 1, 1), CF(0, 3, -1.6), C.Ink, { deco = true, transp = 1, name = "Prompt" })
+	prompt.Transparency = 1
+	p.Model.PrimaryPart = body
+	BlockKit.Ink(p.Model)
+	return p.Model
+end
+
+-- v175: only a campfire with three log seats and a workbench with the grinder next to it, on open grass
 function RunProps.Camp(parent: Instance, cf: CFrame): { [string]: any }
 	local p = pen(parent, "Camp", cf)
-	-- the helicopter that brought you here
-	local wreckAt = cf * CF(24, 1.4, 15) * ANG(0.06, -2.2, 0.16)
-	RunProps.Helicopter(p.Model, wreckAt, true)
-	p:At(V(17, 0.24, 20), CF(24, 0.02, 15) * ANG(0, -2.2, 0), C.Scorch, { deco = true, name = "Scorch" })
-	p:Fire(23, 6.4, 16, 1.5, true)
-	p:Fire(29, 0.2, 21, 1.1)
-	-- a trench it ploughed on landing
-	for k = 1, 4 do
-		p:At(V(5 - k * 0.4, 0.5, 3), CF(24 + k * 1.9, 0.05, 23 + k * 3.4) * ANG(0, -2.6, 0), C.Dirt, { deco = true })
+	for _, a in { 1.9, 3.14, 4.4 } do
+		p:At(V(4.6, 1.3, 1.5), CF(math.cos(a) * 9, 0.6, math.sin(a) * 9) * ANG(0, -a + math.pi / 2, 0), C.Wood)
 	end
-	for _, s in { { 14, 21, 2.2, 0.4 }, { 16.4, 23, 1.6, 1.1 }, { 31, 5, 2, 0.8 } } do
-		p:Crate(s[1], 0, s[2], s[3], s[4])
+	local function facing(pos: Vector3): CFrame
+		return cf * CFrame.lookAt(pos, Vector3.zero)
 	end
-	-- tents
-	tent(p, -24, 13, -1.05, C.Blue)
-	tent(p, -15, 25, -0.5, C.Green)
-	tent(p, -2, 29, 0, C.Red)
-	-- campfire with log seats
-	local fx, fz = -13, 9
-	for k = 0, 7 do
-		local a = k / 8 * math.pi * 2
-		p:At(V(1.2, 0.9, 1.2), CF(fx + math.cos(a) * 2, 0.35, fz + math.sin(a) * 2) * ANG(0, -a, 0), C.Stone, { studs = false })
-	end
-	p:At(V(3, 0.6, 0.6), CF(fx, 0.4, fz) * ANG(0, 0.7, 0), C.WoodDark, { studs = false })
-	p:At(V(3, 0.6, 0.6), CF(fx, 0.62, fz) * ANG(0, -0.7, 0), C.Wood, { studs = false })
-	local f = p:Fire(fx, 0.8, fz, 1.3)
-	p:Light(f, C.Orange, 26, 1.4)
-	for _, a in { 0.4, 2.2, 3.9 } do
-		p:At(V(5, 1.4, 1.6), CF(fx + math.cos(a) * 5.4, 0.7, fz + math.sin(a) * 5.4) * ANG(0, -a + math.pi / 2, 0), C.Wood)
-	end
-	-- low fence with wide gaps: it says "home", it doesn't stop anyone
-	for i = 0, 27 do
-		if i % 7 < 4 then
-			local a = i / 28 * math.pi * 2
-			local r = CF(math.cos(a) * 38, 0, math.sin(a) * 38) * ANG(0, -a + math.pi / 2, 0)
-			for k = -1, 1 do
-				p:At(V(1.2, 4.2 + (i + k) % 3 * 0.5, 1.2), r * CF(k * 2.6, 1.8, 0), if k == 0 then C.WoodLight else C.Wood)
-			end
-			p:At(V(8, 0.6, 0.5), r * CF(0, 2.4, -0.75), C.WoodDark, { studs = false })
-		end
-	end
-	-- the night board
-	for _, x in { -7, 7 } do
-		p:Box(x - 0.5, 0, 15.1, x + 0.5, 10.6, 16.1, C.WoodDark, { studs = false })
-	end
-	local board = p:Box(-6.5, 4.6, 15.2, 6.5, 9.4, 16, C.Navy, { studs = false, name = "NightBoard" })
-	p:Box(-7, 9.4, 15, 7, 10, 16.2, C.Orange)
-	p:Box(-7, 4, 15, 7, 4.6, 16.2, C.Orange)
-	local night = { p:Sign(board, Enum.NormalId.Front, "NIGHT 1", C.Yellow, 24), p:Sign(board, Enum.NormalId.Back, "NIGHT 1", C.Yellow, 24) }
-	local bench = RunProps.Workbench(p.Model, cf * CF(16, 0, -10) * ANG(0, -0.95, 0))
-	local gen = RunProps.Generator(p.Model, cf, 1)
-	-- where the team wakes up
+	local bench = RunProps.Workbench(p.Model, facing(Config.BenchPos))
+	RunProps.Grinder(p.Model, facing(Config.Grinder.Pos))
+	local fire = RunProps.Campfire(p.Model, cf, 1)
+	-- where the team wakes up: in a half circle, looking at the fire
 	local spawns = {}
 	for k = 0, 4 do
-		local a = 1.15 + k * 0.32
-		table.insert(spawns, cf * CFrame.lookAt(V(math.cos(a) * 23, 3.2, math.sin(a) * -23), V(0, 3.2, 0)))
+		local a = 1.05 + k * 0.26
+		table.insert(spawns, cf * CFrame.lookAt(V(math.cos(a) * 15, 3.2, math.sin(a) * -15), V(0, 3.2, 0)))
 	end
-	return { Model = p.Model, Generator = gen, Bench = bench, NightText = night, Spawns = spawns, Wreck = wreckAt, CFrame = cf }
+	return { Model = p.Model, Fire = fire, Bench = bench, Spawns = spawns, CFrame = cf }
 end
-
 -- Landmarks ------------------------------------------------------------------------------------------------
 -- Each returns { Model, Chest = CFrame of the gold chest, Doors = { where the guards come from } }
 

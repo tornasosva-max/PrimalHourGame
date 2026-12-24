@@ -18,6 +18,7 @@ local KEEP = { AltHeld = true, AdminPanel = true, DebugPanel = true }
 -- always at the top of the screen
 local HUD = {
 	{ "PH_Phase", "PhaseDial" },
+	{ "PH_RunHud", "Day" }, -- (v175: the survival place)
 	{ "PH_HUD", "Root", "Compass" },
 	{ "PH_BossBar", "BossBar" },
 	{ "PH_Tutorial", "Tracker" },

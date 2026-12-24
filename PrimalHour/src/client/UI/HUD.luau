@@ -1387,7 +1387,8 @@ local function buildThreat()
 end
 
 local function updateThreat(dt: number)
-	local target = player:GetAttribute("Threat") or 0
+	-- (v175: not in survival, where the fire's own sign tells it and the screen stays calm)
+	local target = if require(Shared.Modules.Place).IsSurvival then 0 else player:GetAttribute("Threat") or 0
 	threatLevel += (target - threatLevel) * math.min(1, dt * 3)
 	local pulse = (math.sin(os.clock() * 5) + 1) / 2
 	for _, e in threatEdges do
@@ -1425,6 +1426,22 @@ function HUD.Init()
 	buildSquad()
 	buildLaunch()
 	buildFeed()
+
+	-- v175: a survival run has its own quiet screen (UI/RunHud). The panels here keep working, out of sight
+	if SURVIVAL then
+		local away = Instance.new("Frame")
+		away.Name = "Away"
+		away.BackgroundTransparency = 1
+		away.Size = UDim2.fromScale(1, 1)
+		away.Visible = false
+		away.Parent = root
+		for _, name in { "Vitals", "WeaponCard", "QuickBar", "Compass", "Wallet", "Squad", "Launch", "Feed" } do
+			local panel = root:FindFirstChild(name)
+			if panel then
+				panel.Parent = away
+			end
+		end
+	end
 
 	-- Small screens: shrink the whole HUD a bit.
 	local scale = Instance.new("UIScale")
@@ -1569,13 +1586,13 @@ function HUD.Init()
 		if n >= 1 and n <= 5 then
 			HUD.PokeQuickBar()
 		end
-		if input.KeyCode == (if SURVIVAL then Enum.KeyCode.B else Enum.KeyCode.E) and not processed then
+		if input.KeyCode == Enum.KeyCode.E and not processed and not SURVIVAL then
 			for prompt in ePrompts do
 				if not prompt.Parent or not prompt.Enabled then
 					ePrompts[prompt] = nil
 				end
 			end
-			if (next(ePrompts) and not SURVIVAL) or State.CaptureAvailable or State.DinoMode or State.Vehicle ~= nil or State.InteractNear
+			if next(ePrompts) or State.CaptureAvailable or State.DinoMode or State.Vehicle ~= nil or State.InteractNear
 				or State.TabletOpen or State.Cinematic or not root.Visible then
 				return
 			end

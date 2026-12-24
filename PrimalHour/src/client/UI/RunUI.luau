@@ -1,11 +1,9 @@
--- RunUI (v171, survival place only): what you see during a run. Pictures first, very few words:
---   * the run card: night + hearts, the light (amber) bar, the team's gears, your food
---   * v174: the sack bar over your quick bar: what you carry, DROP, the flashlight with its battery
---   * one hint chip under the clock (raid left / bag full / fuel low / too dark)
---   * the workbench, the prize card, the "back at sunrise" screen while you watch friends, the end screen
--- Everything comes from Run_ attributes and the "Run" remote (Services/SurvivalService).
+-- RunUI (v171, survival place only): what opens or flies by during a run. Pictures first, very few words:
+--   * the workbench, the trader, the prize card
+--   * the "back at sunrise" screen while you watch friends, the end screen, the big words at the start
+--   * "+3" pictures and all messages of the "Run" remote (Services/SurvivalService)
+-- What is always on the screen lives in UI/RunHud (v175).
 
-local GuiService = game:GetService("GuiService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -29,6 +27,8 @@ local SfxController = require(Controllers.SfxController)
 local State = require(Controllers.State)
 local Cartoon = require(UI.Cartoon)
 local NotifyUI = require(UI.NotifyUI)
+local Plain = require(UI.Plain)
+local RunHud = require(UI.RunHud)
 
 local RunUI = {}
 
@@ -37,7 +37,6 @@ local RS = ReplicatedStorage
 local gui: ScreenGui -- hides with the HUD
 local top: ScreenGui -- big screens
 local GLASS = Color3.fromRGB(20, 24, 80)
-local AMBER = Color3.fromRGB(255, 160, 36)
 local RED = Color3.fromRGB(255, 70, 70)
 local GOLD = Color3.fromRGB(255, 214, 60)
 local CENTER = Enum.TextXAlignment.Center
@@ -86,326 +85,7 @@ local function pop(g: GuiObject, k: number?)
 	TweenService:Create(sc, TweenInfo.new(0.35, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = 1 }):Play()
 end
 
--- The run card ------------------------------------------------------------------------------------------------
-
-local card: any = {}
-
-local function buildCard()
-	local c = Cartoon.Soft(gui, GLASS, { Name = "RunCard", Size = UDim2.fromOffset(252, 168) })
-	card.Root = c
-	Cartoon.Icon(c, "Moon", 38, { Position = UDim2.fromOffset(10, 6) })
-	card.Night = Cartoon.TitleText(c, "NIGHT 1", 25, { Position = UDim2.fromOffset(52, 11), Size = UDim2.fromOffset(130, 30) })
-	card.Hearts = {}
-	for i = 1, 2 do
-		card.Hearts[i] = Cartoon.Icon(c, "Heart", 26, { AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -10 - (i - 1) * 27, 0, 12), Visible = false })
-	end
-	-- the light
-	card.FuelIcon = Cartoon.Icon(c, "Fire", 36, { AnchorPoint = MID, Position = UDim2.fromOffset(28, 66) })
-	local bar, setFuel = Cartoon.Bar(c, AMBER, { Name = "Fuel", Position = UDim2.fromOffset(52, 54), Size = UDim2.fromOffset(188, 24) })
-	card.FuelBar, card.SetFuel = bar, setFuel
-	card.FuelText = Cartoon.Text(bar, "", 15, { TextXAlignment = CENTER, Size = UDim2.fromScale(1, 1), ZIndex = 3 })
-	-- the gears of the team, and what the next big step costs
-	card.GearIcon = Cartoon.Icon(c, "Scrap", 36, { AnchorPoint = MID, Position = UDim2.fromOffset(28, 104) })
-	card.Gears = Cartoon.TitleText(c, "0", 24, { Position = UDim2.fromOffset(54, 90), Size = UDim2.fromOffset(80, 30) })
-	card.NextIcon = Cartoon.Icon(c, "Sun", 28, { AnchorPoint = MID, Position = UDim2.fromOffset(160, 104) })
-	card.Next = Cartoon.TitleText(c, "", 18, { Position = UDim2.fromOffset(178, 92), Size = UDim2.fromOffset(62, 26) })
-	-- food
-	card.FoodIcon = Cartoon.Icon(c, "MeatBait", 36, { AnchorPoint = MID, Position = UDim2.fromOffset(28, 142) })
-	local food, setFood = Cartoon.Bar(c, Color3.fromRGB(255, 110, 70), { Name = "Food", Position = UDim2.fromOffset(52, 132), Size = UDim2.fromOffset(188, 20) })
-	card.FoodBar, card.SetFood = food, setFood
-
-	local scale = Instance.new("UIScale")
-	scale.Parent = c
-	local function place()
-		local vp = workspace.CurrentCamera.ViewportSize
-		local inset = GuiService:GetGuiInset().Y
-		if Device.IsMobile() then
-			-- phones: top right, where the money strip is in the open world
-			scale.Scale = math.clamp(vp.Y / 610, 0.54, 1) * 0.86
-			c.AnchorPoint = Vector2.new(1, 0)
-			c.Position = UDim2.new(1, -8, 0, 6)
-		else
-			scale.Scale = Device.HudScale()
-			c.AnchorPoint = Vector2.zero
-			c.Position = UDim2.fromOffset(14, inset + 12)
-		end
-	end
-	place()
-	workspace.CurrentCamera:GetPropertyChangedSignal("ViewportSize"):Connect(place)
-	GuiService:GetPropertyChangedSignal("TopbarInset"):Connect(place)
-end
-
-local last: { [string]: number } = {}
-local function changed(key: string, v: number): number?
-	local was = last[key]
-	last[key] = v
-	return if was and was ~= v then v - was else nil
-end
-
-local function refreshCard()
-	card.Night.Text = `NIGHT {RS:GetAttribute("Run_Night") or 1}`
-	local lives = RS:GetAttribute("Run_Lives") or 0
-	for i, h in card.Hearts do
-		h.Visible = i <= lives
-	end
-	local fuel, max = RS:GetAttribute("Run_Fuel") or 0, RS:GetAttribute("Run_FuelMax") or 100
-	local f = fuel / max
-	card.SetFuel(f)
-	card.FuelText.Text = if RS:GetAttribute("Run_Dark") then "NO LIGHT!" else ""
-	card.FuelBar.Clip.Fill.ImageColor3 = if f < 0.25 then RED else AMBER
-	local gears = RS:GetAttribute("Run_Gears") or 0
-	local cost = Config.Generator[RS:GetAttribute("Run_Level") or 1].Cost
-	card.Gears.Text = tostring(gears)
-	card.NextIcon.Visible = cost ~= nil
-	card.Next.Text = if cost then `{math.min(gears, cost)}/{cost}` else ""
-	card.Next.TextColor3 = if cost and gears >= cost then Color3.fromRGB(120, 255, 120) else Color3.new(1, 1, 1)
-	if changed("gears", gears) then
-		pop(card.GearIcon)
-	end
-	local food = player:GetAttribute("Food") or 100
-	card.SetFood(food / 100)
-	local d = changed("food", food)
-	if d and d > 3 then
-		pop(card.FoodIcon, 1.6)
-	end
-end
-
--- The sack bar -------------------------------------------------------------------------------------------------
-
-local sack: any = { Tiles = {} }
-local SLOT = 50
-
-local function sackList(): { string }
-	local s = player:GetAttribute("Run_Sack") or ""
-	return if s == "" then {} else string.split(s, ",")
-end
-RunUI.SackList = sackList
-
-local function dropKind(kind: string?)
-	require(Controllers.RunHands).Drop(kind)
-end
-
-local function buildSack()
-	local f = holder(gui, { Name = "Sack", AnchorPoint = Vector2.new(0.5, 1), Size = UDim2.fromOffset(620, 64) })
-	sack.Root = f
-	local row = Instance.new("UIListLayout")
-	row.FillDirection = Enum.FillDirection.Horizontal
-	row.HorizontalAlignment = Enum.HorizontalAlignment.Center
-	row.VerticalAlignment = Enum.VerticalAlignment.Center
-	row.SortOrder = Enum.SortOrder.LayoutOrder
-	row.Padding = UDim.new(0, 8)
-	row.Parent = f
-	-- the flashlight: tap it, or Z
-	local lamp = Cartoon.Card(f, Color3.fromRGB(78, 88, 150), { Name = "Lamp", LayoutOrder = 1, Size = UDim2.fromOffset(92, 58), SliceScale = 0.3 }, true) :: any
-	sack.Lamp = lamp
-	local pic = holder(lamp, { Position = UDim2.fromOffset(4, -4), Size = UDim2.fromOffset(52, 50), ZIndex = 3 })
-	sack.LampPicture = pic
-	sack.Spare = Cartoon.TitleText(lamp, "", 18, { TextXAlignment = Enum.TextXAlignment.Right, Position = UDim2.fromOffset(50, 6), Size = UDim2.fromOffset(36, 22), ZIndex = 4 })
-	local _, setBattery = Cartoon.Bar(lamp, Color3.fromRGB(110, 240, 110), { Name = "Battery", AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -9), Size = UDim2.new(1, -18, 0, 13), ZIndex = 4 })
-	sack.SetBattery = setBattery
-	Cartoon.Bouncy(lamp)
-	lamp.Activated:Connect(function()
-		require(Controllers.RunHands).ToggleLight()
-	end)
-	sack.Key1 = Cartoon.Text(lamp, "Z", 14, { TextXAlignment = CENTER, AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(1, -18, 0, 26), Size = UDim2.fromOffset(20, 16), TextColor3 = GOLD, ZIndex = 4 })
-	-- what you carry
-	sack.Slots = Cartoon.Soft(f, GLASS, { Name = "Slots", LayoutOrder = 2, Size = UDim2.fromOffset(5 * (SLOT + 6) + 10, SLOT + 12), SliceScale = 0.4, ImageTransparency = 0.15 })
-	local grid = Instance.new("UIListLayout")
-	grid.FillDirection = Enum.FillDirection.Horizontal
-	grid.HorizontalAlignment = Enum.HorizontalAlignment.Center
-	grid.VerticalAlignment = Enum.VerticalAlignment.Center
-	grid.SortOrder = Enum.SortOrder.LayoutOrder
-	grid.Padding = UDim.new(0, 6)
-	grid.Parent = sack.Slots
-	-- DROP
-	local drop, dropText = Cartoon.GlossButton({ Parent = f, Name = "Drop", LayoutOrder = 3, Text = "DROP", Color = Color3.fromRGB(255, 120, 40), Size = UDim2.fromOffset(112, 58), TextSize = 23 })
-	drop.LayoutOrder = 3
-	sack.Drop, sack.DropText = drop, dropText
-	sack.Key2 = Cartoon.Text(drop, "X", 14, { TextXAlignment = CENTER, AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -5, 0, 2), Size = UDim2.fromOffset(20, 16), TextColor3 = GOLD, ZIndex = 6 })
-	drop.Activated:Connect(function()
-		dropKind(nil)
-	end)
-	local s = Instance.new("UIScale")
-	s.Parent = f
-	-- phones: what lies in front of you. TAKE it into the sack, or CARRY it in your hands
-	local act = holder(gui, { Name = "Act", AnchorPoint = Vector2.new(1, 1), Size = UDim2.fromOffset(330, 64), Visible = false })
-	sack.Act = act
-	local actRow = Instance.new("UIListLayout")
-	actRow.FillDirection = Enum.FillDirection.Horizontal
-	actRow.HorizontalAlignment = Enum.HorizontalAlignment.Right
-	actRow.SortOrder = Enum.SortOrder.LayoutOrder
-	actRow.Padding = UDim.new(0, 10)
-	actRow.Parent = act
-	local carry = Cartoon.GlossButton({ Parent = act, Name = "Carry", Text = "CARRY", Color = Color3.fromRGB(60, 140, 255), Size = UDim2.fromOffset(140, 62), TextSize = 25 })
-	carry.LayoutOrder = 1
-	local take = Cartoon.GlossButton({ Parent = act, Name = "Take", Text = "TAKE", Color = Cartoon.GREEN, Size = UDim2.fromOffset(140, 62), TextSize = 25 })
-	take.LayoutOrder = 2
-	sack.Carry = carry
-	carry.Activated:Connect(function()
-		require(Controllers.RunHands).Carry()
-	end)
-	take.Activated:Connect(function()
-		require(Controllers.RunHands).Take()
-	end)
-	local s2 = Instance.new("UIScale")
-	s2.Parent = act
-	local function place()
-		local vp = workspace.CurrentCamera.ViewportSize
-		if Device.IsMobile() then
-			s.Scale = math.clamp(vp.Y / 610, 0.54, 1) * 0.92
-		else
-			s.Scale = Device.HudScale()
-		end
-		-- right on top of the quick bar, wherever that is
-		local bar = player.PlayerGui:FindFirstChild("QuickBar", true) :: GuiObject?
-		local tile = bar and bar:FindFirstChild("Slot1", true) :: GuiObject?
-		if bar and tile and tile.AbsoluteSize.Y > 0 then
-			local y = tile.AbsolutePosition.Y + GuiService:GetGuiInset().Y
-			f.Position = UDim2.fromOffset(bar.AbsolutePosition.X + bar.AbsoluteSize.X / 2, math.min(y, vp.Y - 40) - 14 * s.Scale)
-		else
-			f.Position = UDim2.new(0.5, 0, 1, -132 * s.Scale)
-		end
-		if Device.IsMobile() then
-			-- the big round buttons are on the right: end just before them, DROP on the free side
-			local pads = player.PlayerGui:FindFirstChild("PH_MobileControls")
-			local sprint = pads and pads:FindFirstChild("Sprint") :: GuiObject?
-			if sprint and sprint.AbsoluteSize.X > 0 then
-				f.AnchorPoint = Vector2.new(1, 1)
-				row.HorizontalAlignment = Enum.HorizontalAlignment.Right
-				f.Position = UDim2.new(0, sprint.AbsolutePosition.X - 8, f.Position.Y.Scale, f.Position.Y.Offset)
-			end
-			drop.LayoutOrder = 0
-			s2.Scale = s.Scale
-			act.Position = UDim2.new(f.Position.X.Scale, f.Position.X.Offset, f.Position.Y.Scale, f.Position.Y.Offset - 72 * s.Scale)
-		end
-	end
-	sack.Place = place
-	place()
-end
-
-local function refreshSack()
-	local list = sackList()
-	local size = player:GetAttribute("Run_Bag") or 5
-	local each = if Device.IsMobile() then 5 else 10 -- (up to this size every thing has its own box)
-	local key = table.concat(list, ",") .. size
-	if key ~= sack.Key then
-		local more = #list > (sack.Count or 0)
-		sack.Key, sack.Count = key, #list
-		for _, t in sack.Tiles do
-			t:Destroy()
-		end
-		table.clear(sack.Tiles)
-		-- up to ten: one box per thing. A bigger sack: one box per kind, with a number
-		local boxes: { any } = {}
-		if size <= each then
-			for i = 1, size do
-				boxes[i] = { Kind = list[i], N = 1 }
-			end
-		else
-			local by = {}
-			for _, kind in list do
-				if by[kind] then
-					by[kind].N += 1
-				else
-					by[kind] = { Kind = kind, N = 1 }
-					table.insert(boxes, by[kind])
-				end
-			end
-		end
-		local small = if #boxes > 5 then 36 else SLOT
-		for i, b in boxes do
-			local t = Instance.new("TextButton")
-			t.Name = b.Kind or "Empty"
-			t.Text = ""
-			t.AutoButtonColor = false
-			t.LayoutOrder = i
-			t.BackgroundColor3 = if b.Kind then Color3.fromRGB(92, 106, 200) else Color3.fromRGB(38, 46, 110)
-			t.BackgroundTransparency = if b.Kind then 0.1 else 0.35
-			t.Size = UDim2.fromOffset(small, small)
-			t.ZIndex = 2
-			t.Parent = sack.Slots
-			local c = Instance.new("UICorner")
-			c.CornerRadius = UDim.new(0, 12)
-			c.Parent = t
-			local st = Instance.new("UIStroke")
-			st.Color, st.Thickness, st.ApplyStrokeMode = Color3.fromRGB(18, 16, 43), 2.5, Enum.ApplyStrokeMode.Border
-			st.Parent = t
-			if b.Kind then
-				RunItems.Picture(t, b.Kind, small, { ZIndex = 3 })
-				if b.N > 1 then
-					Cartoon.TitleText(t, tostring(b.N), 20, { TextXAlignment = Enum.TextXAlignment.Right, AnchorPoint = Vector2.new(1, 1), Position = UDim2.new(1, -3, 1, 0), Size = UDim2.fromOffset(40, 22), ZIndex = 5 })
-				end
-				t.Activated:Connect(function()
-					dropKind(b.Kind)
-				end)
-			end
-			table.insert(sack.Tiles, t)
-		end
-		local w = math.max(1, #boxes) * (small + 6) + 10
-		if size > each then
-			local n = Cartoon.TitleText(sack.Slots, `{#list}/{size}`, 20, { TextXAlignment = CENTER, LayoutOrder = 99, Size = UDim2.fromOffset(64, 40), ZIndex = 3 })
-			table.insert(sack.Tiles, n)
-			w += 70
-		end
-		sack.Slots.Size = UDim2.fromOffset(w, SLOT + 12)
-		if more and sack.Tiles[math.min(#list, #boxes)] then
-			pop(sack.Tiles[math.min(#list, #boxes)], 1.4)
-		end
-	end
-	-- DROP says what it will do
-	local hands = require(Controllers.RunHands)
-	local last = list[#list]
-	sack.DropText.Text = if hands.Holding then "LET GO" elseif last == "Seed" then "PLANT" else "DROP"
-	sack.Drop.Visible = hands.Holding ~= nil or #list > 0
-	local seen = if Device.IsMobile() then hands.Target() else nil
-	sack.Act.Visible = seen ~= nil
-	sack.Carry.Visible = seen ~= "Battery"
-	-- the flashlight
-	local tier = player:GetAttribute("Run_Light") or 1
-	if tier ~= sack.LampTier then
-		sack.LampTier = tier
-		sack.LampPicture:ClearAllChildren()
-		require(UI.HUD).ItemPicture(sack.LampPicture, Config.Lights[tier].Id)
-	end
-	local charge = (player:GetAttribute("Run_Battery") or 100) / 100
-	sack.SetBattery(charge)
-	local spare = player:GetAttribute("Run_Spare") or 0
-	sack.Spare.Text = if spare > 0 then "+" .. spare else ""
-	sack.Lamp.ImageColor3 = if player:GetAttribute("Run_LightOn") then Color3.fromRGB(255, 196, 50) elseif charge <= 0 and spare == 0 then Color3.fromRGB(150, 50, 60) else Color3.fromRGB(78, 88, 150)
-	local keys = not Device.IsMobile()
-	sack.Key1.Visible, sack.Key2.Visible = keys, keys
-	sack.Root.Visible = RS:GetAttribute("Run_State") == "Play" and not player:GetAttribute("Run_Dead") and not State.Downed and not State.DinoMode
-	sack.Place()
-end
-
--- Hint chip ----------------------------------------------------------------------------------------------------
-
-local hint: any = {}
-local function buildHint()
-	local c = Cartoon.Soft(gui, GLASS, { Name = "Hint", AnchorPoint = Vector2.new(0.5, 0), Size = UDim2.fromOffset(410, 50), Visible = false, ImageTransparency = 0.12 })
-	hint.Root = c
-	hint.Icon = Cartoon.Icon(c, "Amber", 50, { AnchorPoint = MID, Position = UDim2.new(0, 22, 0.5, 0), ZIndex = 3 })
-	hint.Text = Cartoon.TitleText(c, "", 23, { TextXAlignment = CENTER, Position = UDim2.fromOffset(48, 0), Size = UDim2.new(1, -62, 1, 0), TextScaled = true })
-	local cap = Instance.new("UITextSizeConstraint")
-	cap.MaxTextSize = 23
-	cap.Parent = hint.Text
-	local s = Instance.new("UIScale")
-	s.Parent = c
-	local function place()
-		local vp = workspace.CurrentCamera.ViewportSize
-		if Device.IsMobile() then
-			s.Scale = math.clamp(vp.Y / 610, 0.54, 1) * 0.85
-			c.Position = UDim2.new(0.5, 0, 0, 58 * math.clamp(vp.Y / 340, 1, 1.5))
-		else
-			s.Scale = Device.HudScale()
-			c.Position = UDim2.new(0.5, 0, 0, GuiService:GetGuiInset().Y + 108 * Device.HudScale())
-		end
-	end
-	place()
-	workspace.CurrentCamera:GetPropertyChangedSignal("ViewportSize"):Connect(place)
-end
-
--- Something you built goes straight into your hands; when it stands, your gun comes back.
+-- Something you built goes straight into your hands; when it stands, your axe comes back.
 local building: { Item: string, Gun: number, At: number }? = nil
 
 local function holdBuilt(item: string)
@@ -439,121 +119,48 @@ local function checkBuilt()
 	end
 	building = nil
 	if State.ActiveSlot > 5 then
-		task.spawn(require(UI.HUD).SetBarPage, "Guns")
 		State.Set("RequestSlot", { Slot = b.Gun, At = os.clock() })
 	end
 end
 
-local shownHint = ""
-local function showHint(icon: string?, text: string, color: Color3)
-	hint.Root.Visible = icon ~= nil
-	if not icon then
-		shownHint = ""
-		return
-	end
-	hint.Text.Text = text
-	if shownHint ~= icon .. string.sub(text, 1, 6) then
-		shownHint = icon .. string.sub(text, 1, 6)
-		require(Shared.Config.Icons).UIImage(hint.Icon, icon)
-		hint.Text.TextColor3 = color
-		pop(hint.Icon, 1.7)
-	end
-end
+-- Little "+3" pictures where something happened ------------------------------------------------------------------
 
--- the first steps, until the light has been made bigger once
-local learned: { [string]: boolean } = {}
-local function firstSteps(): (string?, string, Color3)
-	local list = sackList()
-	local level = RS:GetAttribute("Run_Level") or 1
-	if level > 1 then
-		return nil, "", GOLD
-	end
-	local gears, cost = RS:GetAttribute("Run_Gears") or 0, Config.Generator[1].Cost
-	if #list > 0 or require(Controllers.RunHands).Holding then
-		learned.Got = true
-	end
-	if gears >= cost then
-		return "Crafting", "WORKBENCH: MORE LIGHT!", Color3.fromRGB(130, 255, 130)
-	elseif not learned.Got then
-		return "Pickaxe", "CHOP TREES! MINE AMBER!", GOLD
-	elseif #list > 0 and not learned.Fed then
-		return "Fire", "FEED THE BIG LAMP!", AMBER
-	elseif learned.Fed and #list > 0 and not learned.Ground then
-		return "Scrap", "GRIND WOOD AND SCRAP!", GOLD
-	elseif learned.Ground then
-		return "Scrap", `GEARS: {gears}/{cost}`, GOLD
-	end
-	return nil, "", GOLD
-end
-
-local function refreshHint()
-	local raid = RS:GetAttribute("Run_Raid")
-	local danger = player:GetAttribute("Run_Danger") or 0
-	local chewers = RS:GetAttribute("Run_Chewers") or 0
-	local fuel, max = RS:GetAttribute("Run_Fuel") or 0, RS:GetAttribute("Run_FuelMax") or 100
-	if RS:GetAttribute("Run_State") ~= "Play" or player:GetAttribute("Run_Dead") or gui:FindFirstChild("Prize") then
-		showHint(nil, "", GOLD)
-	elseif danger > 0.3 then
-		showHint("Moon", "RUN TO THE LIGHT!", RED)
-	elseif building and State.ActiveSlot > 5 then
-		showHint("Crafting", if Device.IsMobile() then "PUT IT DOWN!" else "CLICK TO PUT IT DOWN!", GOLD)
-	elseif raid then
-		local def = Config.Raids[raid]
-		local left = RS:GetAttribute("Run_RaidLeft") or 0
-		showHint(def.Icon, if left > 0 then `{left} LEFT!` else "GET READY!", def.Color)
-	elseif chewers > 0 then
-		showHint("DinoHead", "DINOS EAT YOUR LIGHT!", RED)
-	elseif RS:GetAttribute("Run_Dark") then
-		showHint("Fire", "BRING WOOD OR AMBER!", RED)
-	elseif fuel / max < 0.25 then
-		showHint("Fire", "THE LIGHT NEEDS WOOD!", AMBER)
-	elseif (player:GetAttribute("Food") or 100) <= Config.Hunger.Low then
-		showHint("MeatBait", "EAT SOMETHING!", Color3.fromRGB(255, 130, 90))
-	elseif #sackList() >= (player:GetAttribute("Run_Bag") or 5) and learned.Fed then
-		showHint("Backpack", "SACK FULL! GO HOME!", GOLD)
-	else
-		local icon, text, color = firstSteps()
-		showHint(icon, text, color)
-	end
-end
-
--- Little "+3" numbers where you picked something up --------------------------------------------------------------
-
-local function floatText(pos: Vector3, icon: string, text: string)
+-- `what` = an emoji, or a thing from Config.Survival.Items (its picture)
+local function floatText(pos: Vector3, what: string, text: string)
 	local at = Instance.new("Attachment")
 	at.WorldPosition = pos
 	at.Parent = workspace.Terrain
 	local b = Instance.new("BillboardGui")
-	b.Size = UDim2.fromOffset(120, 44)
+	b.Size = UDim2.fromOffset(160, 30)
 	b.AlwaysOnTop = true
 	b.LightInfluence = 0
 	b.Adornee = at
 	b.Parent = gui
-	local f = holder(b, { Size = UDim2.fromScale(1, 1) })
-	local where = { AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.fromScale(0.05, 0.5) }
-	if Config.Items[icon] then
-		RunItems.Picture(f, icon, 42, where) -- (a thing you picked up: the thing itself)
+	local f = Plain.Box(b, { Size = UDim2.fromScale(1, 1) })
+	if Config.Items[what] then
+		RunItems.Picture(f, what, 28, { AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.fromScale(0.5, 0.5) })
+		Plain.Text(f, text, 20, { Position = UDim2.fromScale(0.52, 0), Size = UDim2.fromScale(0.48, 1), TextXAlignment = Enum.TextXAlignment.Left })
 	else
-		Cartoon.Icon(f, icon, 42, where)
+		Plain.Text(f, `{text}{what}`, 20, { Size = UDim2.fromScale(1, 1) })
 	end
-	Cartoon.TitleText(f, text, 30, { Position = UDim2.fromOffset(52, 4), Size = UDim2.new(1, -52, 1, -8) })
-	pop(f, 0.4)
-	TweenService:Create(b, TweenInfo.new(0.9, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), { StudsOffsetWorldSpace = Vector3.new(0, 4, 0) }):Play()
+	Plain.Pop(f, 0.4)
+	TweenService:Create(b, TweenInfo.new(0.9, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), { StudsOffsetWorldSpace = Vector3.new(0, 3, 0) }):Play()
 	task.delay(0.95, function()
 		b:Destroy()
 		at:Destroy()
 	end)
 end
-
 RunUI.Float = floatText
 
--- Workbench ---------------------------------------------------------------------------------------------------------
+-- Workbench: small tiles on the left, what you picked on the right --------------------------------------------------
 
 local bench: any = nil
+local picked = 1
 
+-- the price now, or nil when there is nothing more to get
 local function benchCost(entry: any): number?
-	if entry.Id == "Light" then
-		return Config.Generator[RS:GetAttribute("Run_Level") or 1].Cost
+	if entry.Id == "Bed" then
+		return entry.Costs[(RS:GetAttribute("Run_Beds") or 0) + 1]
 	elseif entry.Costs then
 		local tier = if entry.Id == "Sack" then table.find(Config.Sacks, player:GetAttribute("Run_Bag") or 5) or 1 else player:GetAttribute("Run_" .. entry.Id) or 1
 		return entry.Costs[tier]
@@ -564,6 +171,36 @@ local function benchCost(entry: any): number?
 		return if not owned or tier >= 5 then nil else entry.Cost * tier
 	end
 	return entry.Cost
+end
+
+local function locked(entry: any): boolean
+	return entry.Fire ~= nil and (RS:GetAttribute("Run_Level") or 1) < entry.Fire
+end
+
+-- the picture of a bench entry (axe and pick: the one you would get)
+local function artOf(parent: GuiObject, id: string, entry: any, size: number)
+	if id == "Bed" then
+		-- a tiny bed out of blocks
+		local C3 = Color3.fromRGB
+		local k = size / 60
+		for _, b in { { 6, 18, 6, 30, C3(120, 76, 44) }, { 48, 24, 6, 24, C3(120, 76, 44) }, { 8, 34, 44, 9, C3(150, 98, 56) }, { 10, 26, 42, 10, C3(222, 70, 60) }, { 12, 22, 13, 9, C3(250, 246, 236) } } do
+			local f = Plain.Box(parent, { BackgroundTransparency = 0, BackgroundColor3 = b[5], Position = UDim2.fromOffset(b[1] * k, b[2] * k), Size = UDim2.fromOffset(b[3] * k, b[4] * k), ZIndex = 3 })
+			Plain.Corner(f, 2)
+		end
+	elseif entry.Icon then
+		Cartoon.Icon(parent, entry.Icon, size * 0.86, { AnchorPoint = MID, Position = UDim2.fromScale(0.5, 0.5), ZIndex = 3 })
+	else
+		local what = entry.Item
+		if Config.Tools[id] then
+			what = Config.Tools[id][math.min(3, entry.Tier or (player:GetAttribute("Run_" .. id) or 1) + 1)]
+		elseif id == "Light" then
+			what = Config.Lights[entry.Tier or 1].Id
+		end
+		local pic = require(UI.HUD).ItemPicture(parent, what)
+		if pic then
+			pic.AnchorPoint, pic.Position, pic.Size, pic.ZIndex = MID, UDim2.fromScale(0.5, 0.5), UDim2.fromScale(0.94, 0.94), 3
+		end
+	end
 end
 
 local function closeBench()
@@ -579,83 +216,127 @@ local function refreshBench()
 		return
 	end
 	local have = RS:GetAttribute("Run_Gears") or 0
-	bench.Have.Text = tostring(have)
-	for _, t in bench.Tiles do
-		local cost = benchCost(t.Entry)
-		local ok = cost ~= nil and have >= cost
-		t.Card.ImageColor3 = if ok then Cartoon.GREEN elseif cost then Color3.fromRGB(78, 88, 150) else Color3.fromRGB(56, 62, 100)
-		t.Cost.Text = if cost then tostring(cost) else if t.Entry.Id == "Gun" then "HOLD A GUN" else "MAX"
-		t.CostIcon.Visible = cost ~= nil
-		t.Cost.Position = UDim2.fromOffset(if cost then 66 else 0, 118)
-		t.Cost.Size = UDim2.new(1, if cost then -66 else 0, 0, 28)
-		t.Cost.TextXAlignment = if cost then Enum.TextXAlignment.Left else CENTER
-		t.Cost.TextSize = if cost then 24 else 16
-		-- (the axe and the pickaxe show the one you would get)
-		if t.Tool then
-			local id = Config.Tools[t.Entry.Id][math.min(3, (player:GetAttribute("Run_" .. t.Entry.Id) or 1) + 1)]
-			if t.Shown ~= id then
-				t.Shown = id
-				t.Tool:ClearAllChildren()
-				require(UI.HUD).ItemPicture(t.Tool, id)
-			end
-		else
-			t.Picture.ImageTransparency = if cost then 0 else 0.4
-		end
+	bench.Have.Text = `🔩 {have}`
+	for i, t in bench.Tiles do
+		local cost, no = benchCost(t.Entry), locked(t.Entry)
+		t.Cost.Text = if no then `🔥 LEVEL {t.Entry.Fire}` elseif cost then `🔩 {cost}` else "MAX"
+		t.Cost.TextColor3 = if no or not cost then Plain.GREY elseif have >= cost then Color3.fromRGB(150, 255, 140) else Plain.WHITE
+		t.Shade.Visible = no or not cost
+		t.Edge.Transparency = if i == picked then 0 else 1
 	end
+	local entry = Config.Bench[picked]
+	local tier = player:GetAttribute("Run_" .. entry.Id) or 0
+	local key = picked .. "/" .. tostring(tier)
+	if bench.Shown ~= key then
+		bench.Shown = key
+		bench.Art:ClearAllChildren()
+		artOf(bench.Art, entry.Id, entry, 92)
+		bench.Name.Text = if entry.Give and entry.Give > 1 then `{entry.Name} x{entry.Give}` else entry.Name
+		bench.Info.Text = entry.Info
+	end
+	local cost = benchCost(entry)
+	local ok = cost ~= nil and have >= cost and not locked(entry)
+	bench.Make.BackgroundColor3 = if ok then Plain.GREEN else Color3.fromRGB(70, 72, 84)
+	bench.MakeText.Text = if locked(entry) then `NEEDS 🔥 LEVEL {entry.Fire}` elseif cost then `MAKE  🔩 {cost}` elseif entry.Id == "Gun" then "HOLD A GUN" else "YOU HAVE IT"
 end
 
 local function openBench()
 	if bench then
 		return
 	end
-	local w = Cartoon.Window({ Parent = top, Name = "Bench", Width = 660, Height = 430, Color = Color3.fromRGB(255, 140, 40), Title = "WORKBENCH", Icon = "Crafting", OnClose = closeBench })
+	local w = Plain.Window(top, "WORKBENCH", 470, 292, closeBench)
 	bench = { Window = w, Tiles = {} }
 	State.SetMouseFree("Bench", true)
-	Cartoon.Icon(w.Frame, "Scrap", 48, { AnchorPoint = MID, Position = UDim2.new(1, -170, 0, 34), ZIndex = 5 })
-	bench.Have = Cartoon.TitleText(w.Frame, "0", 32, { Position = UDim2.new(1, -142, 0, 16), Size = UDim2.fromOffset(80, 36), ZIndex = 5 })
-	local grid = holder(w.Body, { Position = UDim2.fromOffset(10, 12), Size = UDim2.new(1, -20, 1, -20), ZIndex = 3 })
+	bench.Have = Plain.Text(w.Frame, "🔩 0", 18, { AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -52, 0, 10), Size = UDim2.fromOffset(120, 24), TextXAlignment = Enum.TextXAlignment.Right })
+	local grid = Plain.Box(w.Body, { Size = UDim2.fromOffset(292, 236) })
 	local g = Instance.new("UIGridLayout")
-	g.CellSize = UDim2.fromOffset(142, 154)
-	g.CellPadding = UDim2.fromOffset(10, 10)
+	g.CellSize = UDim2.fromOffset(68, 86)
+	g.CellPadding = UDim2.fromOffset(6, 8)
 	g.SortOrder = Enum.SortOrder.LayoutOrder
-
-	g.HorizontalAlignment = Enum.HorizontalAlignment.Center
 	g.Parent = grid
 	for i, entry in Config.Bench do
-		local b = Cartoon.Card(grid, Cartoon.GREEN, { Name = entry.Id, LayoutOrder = i, SliceScale = 0.34, ZIndex = 3 }, true) :: any
-		local tool = Config.Tools[entry.Id] and holder(b, { AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 4), Size = UDim2.fromOffset(112, 92), ZIndex = 4 })
-		local pic = tool or Cartoon.Icon(b, entry.Icon or entry.Item, 82, { AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 6), ZIndex = 4 })
-		local name = Cartoon.TitleText(b, entry.Name, 17, { TextXAlignment = CENTER, Position = UDim2.fromOffset(4, 90), Size = UDim2.new(1, -8, 0, 24), ZIndex = 4 })
-		name.TextScaled = true
-		local cap = Instance.new("UITextSizeConstraint")
-		cap.MaxTextSize = 17
-		cap.Parent = name
-		if entry.Give and entry.Give > 1 then
-			Cartoon.TitleText(b, `x{entry.Give}`, 20, { TextXAlignment = Enum.TextXAlignment.Right, Position = UDim2.fromOffset(0, 58), Size = UDim2.new(1, -14, 0, 24), ZIndex = 5 })
-		end
-		local costIcon = Cartoon.Icon(b, "Scrap", 28, { Position = UDim2.fromOffset(34, 117), ZIndex = 4 })
-		local cost = Cartoon.TitleText(b, "", 24, { ZIndex = 4 })
-		Cartoon.Bouncy(b)
+		local b = Plain.Button(grid, 9, Color3.fromRGB(52, 55, 70), { Name = entry.Id, LayoutOrder = i, BackgroundTransparency = 0.25 })
+		local edge = Plain.Line(b, Plain.YELLOW, 2)
+		local art = Plain.Box(b, { AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 3), Size = UDim2.fromOffset(60, 60) })
+		artOf(art, entry.Id, entry, 60)
+		local shade = Plain.Glass(b, 9, { Size = UDim2.fromScale(1, 1), BackgroundTransparency = 0.45, ZIndex = 4 })
+		local cost = Plain.Text(b, "", 12, { AnchorPoint = Vector2.new(0, 1), Position = UDim2.new(0, 0, 1, -4), Size = UDim2.new(1, 0, 0, 16), ZIndex = 5 })
 		b.Activated:Connect(function()
-			local price = benchCost(entry)
-			if price and (RS:GetAttribute("Run_Gears") or 0) >= price then
-				Net.Get("Run"):FireServer("Craft", entry.Id)
+			picked = i
+			SfxController.Fx("Click", nil, 0.6)
+			refreshBench()
+		end)
+		bench.Tiles[i] = { Entry = entry, Cost = cost, Shade = shade, Edge = edge }
+	end
+	local side = Plain.Box(w.Body, { AnchorPoint = Vector2.new(1, 0), Position = UDim2.fromScale(1, 0), Size = UDim2.fromOffset(144, 236) })
+	bench.Art = Plain.Box(side, { AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 0), Size = UDim2.fromOffset(92, 92) })
+	bench.Name = Plain.Text(side, "", 17, { Position = UDim2.fromOffset(0, 94), Size = UDim2.new(1, 0, 0, 22) })
+	bench.Info = Plain.Text(side, "", 13, { Position = UDim2.fromOffset(0, 118), Size = UDim2.new(1, 0, 0, 52), TextColor3 = Plain.GREY, TextWrapped = true, TextYAlignment = Enum.TextYAlignment.Top })
+	bench.Make = Plain.Button(side, 10, Plain.GREEN, { AnchorPoint = Vector2.new(0, 1), Position = UDim2.new(0, 0, 1, -2), Size = UDim2.new(1, 0, 0, 42) })
+	bench.MakeText = Plain.Text(bench.Make, "", 15, { Size = UDim2.fromScale(1, 1) })
+	bench.Make.Activated:Connect(function()
+		local entry = Config.Bench[picked]
+		local price = benchCost(entry)
+		if price and not locked(entry) and (RS:GetAttribute("Run_Gears") or 0) >= price then
+			Net.Get("Run"):FireServer("Craft", entry.Id)
+		else
+			SfxController.Fx("Warning", nil, 0.6)
+		end
+	end)
+	refreshBench()
+	SfxController.Fx("TabletOpen", nil, 0.5)
+end
+
+-- The trader: pick one of three -----------------------------------------------------------------------------------------
+
+local trade: any = nil
+local function closeTrade()
+	if trade then
+		trade.Window.Frame:Destroy()
+		trade = nil
+		State.SetMouseFree("Trade", false)
+	end
+end
+
+local OFFER = { Axe = "BETTER AXE", Pick = "BETTER PICK", Sack = "BIGGER SACK", Light = "BETTER LIGHT", Bandage = "5 BANDAGES" }
+
+local function openTrade(data: any)
+	closeTrade()
+	closeBench()
+	local w = Plain.Window(top, "TRADER", 400, 232, closeTrade)
+	trade = { Window = w, At = os.clock() }
+	State.SetMouseFree("Trade", true)
+	local claws = 0
+	for _, k in RunHud.Sack() do
+		if k == "Claw" then
+			claws += 1
+		end
+	end
+	Plain.Text(w.Body, if data.Done then "Come back next time!" else `Pick one! You have {claws} claw{if claws == 1 then "" else "s"}.`, 14, { Size = UDim2.new(1, 0, 0, 20), TextColor3 = Plain.GREY })
+	for i, o in data.Offers do
+		local ok = not data.Done and claws >= data.Price
+		local b = Plain.Button(w.Body, 10, Color3.fromRGB(52, 55, 70), { Position = UDim2.fromOffset((i - 1) * 126, 28), Size = UDim2.fromOffset(120, 146), BackgroundTransparency = 0.25 })
+		local art = Plain.Box(b, { AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 4), Size = UDim2.fromOffset(76, 76) })
+		artOf(art, o.Id, { Tier = o.Tier, Icon = if o.Id == "Sack" then "Backpack" else nil, Item = "Bandage" }, 76)
+		Plain.Text(b, OFFER[o.Id] or o.Id, 13, { Position = UDim2.fromOffset(0, 82), Size = UDim2.new(1, 0, 0, 18) })
+		local price = Plain.Glass(b, 8, { AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -6), Size = UDim2.new(1, -12, 0, 32), BackgroundTransparency = 0, BackgroundColor3 = if ok then Plain.GREEN else Color3.fromRGB(70, 72, 84) })
+		RunItems.Picture(price, "Claw", 28, { AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(0.5, 2, 0.5, 0), ZIndex = 3 })
+		Plain.Text(price, `x{data.Price}`, 16, { Position = UDim2.new(0.5, 6, 0, 0), Size = UDim2.new(0.5, -6, 1, 0), TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 3 })
+		b.Activated:Connect(function()
+			if ok then
+				Net.Get("Run"):FireServer("Trade", o.Id)
 			else
 				SfxController.Fx("Warning", nil, 0.6)
 			end
 		end)
-		bench.Tiles[i] = { Entry = entry, Card = b, Cost = cost, CostIcon = costIcon, Picture = pic, Tool = tool }
 	end
-	refreshBench()
-	Cartoon.PopIn(w.Frame)
-	SfxController.Fx("TabletOpen", nil, 0.6)
+	SfxController.Fx("TabletOpen", nil, 0.5)
 end
-
 -- Prize card --------------------------------------------------------------------------------------------------------
 
 local function prize(data: any)
-	local h = holder(gui, { Name = "Prize", AnchorPoint = MID, Position = UDim2.fromScale(0.5, 0.36), Size = UDim2.fromOffset(460, 300) })
-	Cartoon.FitToScreen(h, 460, if Device.IsMobile() then 560 else 430, 20)
+	local h = holder(gui, { Name = "Prize", AnchorPoint = MID, Position = UDim2.fromScale(0.5, 0.33), Size = UDim2.fromOffset(460, 300) })
+	Cartoon.FitToScreen(h, 460, 760, 20)
 	Cartoon.Burst(h, data.Color or GOLD, 460, { AnchorPoint = MID, Position = UDim2.fromScale(0.5, 0.45), ImageTransparency = 0.25 })
 	Cartoon.TitleText(h, data.Title or "YOU WIN!", 44, { TextXAlignment = CENTER, Size = UDim2.new(1, 0, 0, 50), TextColor3 = GOLD, ZIndex = 4 })
 	if data.Item then
@@ -721,7 +402,7 @@ local function showOut(data: any)
 	local f = holder(top, { Name = "Out", Size = UDim2.fromScale(1, 1) })
 	out = { Gui = f, At = nil }
 	local box = holder(f, { AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -26), Size = UDim2.fromOffset(560, 150) })
-	Cartoon.FitToScreen(box, 560, 330, 30)
+	Cartoon.FitToScreen(box, 560, 560, 20)
 	Cartoon.Soft(box, GLASS, { Size = UDim2.fromScale(1, 1), ImageTransparency = 0.15 })
 	Cartoon.Icon(box, "Skull", 112, { AnchorPoint = MID, Position = UDim2.fromOffset(66, 70), ZIndex = 3 })
 	Cartoon.TitleText(box, "KNOCKED OUT!", 40, { Position = UDim2.fromOffset(136, 14), Size = UDim2.new(1, -150, 0, 46), TextColor3 = RED, ZIndex = 3 })
@@ -778,7 +459,7 @@ local function showOver(data: any)
 	Cartoon.TitleText(b, if data.Won then "YOU SURVIVED!" else "GAME OVER!", 72, { TextXAlignment = CENTER, Position = UDim2.fromOffset(0, 6), Size = UDim2.new(1, 0, 0, 84), TextColor3 = if data.Won then GOLD else RED, ZIndex = 3 })
 	Cartoon.Icon(b, if data.Won then "Trophy" else "Moon", 130, { AnchorPoint = MID, Position = UDim2.fromOffset(270, 170), ZIndex = 3 })
 	local big = Cartoon.TitleText(b, "0", 110, { Position = UDim2.fromOffset(350, 104), Size = UDim2.fromOffset(190, 124), ZIndex = 3 })
-	Cartoon.TitleText(b, if data.Nights == 1 then "NIGHT" else "NIGHTS", 36, { TextXAlignment = CENTER, Position = UDim2.fromOffset(0, 232), Size = UDim2.new(1, 0, 0, 44), ZIndex = 3 })
+	Cartoon.TitleText(b, if data.Nights == 1 then "DAY" else "DAYS", 36, { TextXAlignment = CENTER, Position = UDim2.fromOffset(0, 232), Size = UDim2.new(1, 0, 0, 44), ZIndex = 3 })
 	if data.Nights > 0 and data.Nights >= data.Best then
 		Cartoon.Sticker(b, "BEST!", Color3.fromRGB(255, 80, 150), 120, { AnchorPoint = MID, Position = UDim2.fromOffset(590, 150), Rotation = 12, ZIndex = 5 })
 	end
@@ -817,7 +498,7 @@ end
 
 function RunUI.Title(text: string, sub: string?, hold: number?)
 	local h = holder(top, { Name = "Title", AnchorPoint = MID, Position = UDim2.fromScale(0.5, 0.36), Size = UDim2.fromOffset(900, 190) })
-	Cartoon.FitToScreen(h, 900, 420, 30)
+	Cartoon.FitToScreen(h, 900, 760, 30)
 	Cartoon.TitleText(h, text, 84, { TextXAlignment = CENTER, Size = UDim2.new(1, 0, 0, 100), TextColor3 = GOLD, ZIndex = 3 })
 	if sub then
 		Cartoon.TitleText(h, sub, 36, { TextXAlignment = CENTER, Position = UDim2.fromOffset(0, 106), Size = UDim2.new(1, 0, 0, 44), ZIndex = 3 })
@@ -839,16 +520,26 @@ end
 
 -- Messages from the server --------------------------------------------------------------------------------------------------
 
-local ICON = { Amber = "Amber", Scrap = "Scrap", Meat = "MeatBait", Berries = "MeatBait", DNA = "DNA", Seed = "Seed", Battery = "Battery", Wood = "Wood" }
+local Banner = function(title: string, sub: string, color: Color3)
+	require(UI.PhaseUI).ShowBanner({ Icon = "Sun", Title = title, Subtitle = sub, Color = color })
+end
 local on: { [string]: (any) -> () } = {}
 
 function on.Got(d)
-	local text = if d.Kind == "Meat" or d.Kind == "Berries" then "YUM!" elseif d.Kind == "DNA" then "DNA!" else `+{d.N}`
-	floatText(d.Pos, ICON[d.Kind], text)
-	SfxController.Fx(if d.Kind == "Amber" then "AmberTap" elseif d.Kind == "Scrap" then "MetalClang" else "Pickup", nil, 0.6)
+	if d.Kind == "DNA" then
+		floatText(d.Pos, "🧬", "+")
+	elseif Config.Items[d.Kind] then
+		floatText(d.Pos, d.Kind, `+{d.N}`)
+	else
+		floatText(d.Pos, "🍖", "+")
+	end
+	SfxController.Fx(if d.Kind == "Amber" then "AmberTap" elseif Config.Items[d.Kind] and Config.Items[d.Kind].Scrap and d.Kind ~= "Wood" then "MetalClang" else "Pickup", nil, 0.6)
+end
+function on.Ate(d)
+	floatText(d.Pos + Vector3.new(0, 2, 0), string.rep("🍴", d.N), "+")
+	SfxController.Fx("DinoBite", nil, 0.5, 1.5)
 end
 function on.Loot(d)
-	floatText(d.Pos, d.Item, `+{d.N or 1}`)
 	NotifyUI.Toast(d.Name or d.Item, "Reward")
 	SfxController.Fx("Reward", nil, 0.7)
 end
@@ -857,11 +548,10 @@ local function no(text: string)
 	SfxController.Fx("Warning", nil, 0.5)
 end
 function on.Full()
-	pop(sack.Slots, 1.2)
 	no("Your sack is full!")
 end
 function on.FireFull()
-	no("The lamp is full!")
+	no("The fire can't get bigger!")
 end
 function on.WrongTool(d)
 	no(if d.Need == "Axe" then "Use your axe!" else "Use your pickaxe!")
@@ -873,25 +563,39 @@ function on.NoBattery()
 	no("Battery empty! Find a new one!")
 end
 function on.NewBattery()
-	pop(sack.Lamp, 1.3)
+	NotifyUI.Toast("New battery!", "Info")
 	SfxController.Fx("Equip")
 end
 function on.Toss(d) -- (Controllers/RunHands shows it flying)
 	if d.By == player.UserId then
-		learned[if d.Where == "Fire" then "Fed" else "Ground"] = true
+		RunHud.Learned[if d.Where == "Fire" then "Fed" else "Ground"] = true
 	end
 end
 function on.Bench()
 	openBench()
 end
+function on.Trader(d)
+	openTrade(d)
+end
+function on.Traded()
+	closeTrade()
+	SfxController.Fx("Purchase")
+end
+function on.TraderHere()
+	NotifyUI.Toast("The trader is at your camp!", "Info")
+	SfxController.Fx("Reward", nil, 0.5)
+end
+function on.TraderGone()
+	closeTrade()
+end
+function on.Bed(d)
+	SfxController.Fx("PlaceDown", nil, 0.9)
+	Banner("NEW BED!", `Every night counts {d.Beds + 1} days!`, GOLD)
+end
 function on.Built(d)
 	SfxController.Fx("Craft")
 	if bench then
-		for _, t in bench.Tiles do
-			if t.Entry.Id == d.Id then
-				pop(t.Picture, 1.5)
-			end
-		end
+		Plain.Pop(bench.Art, 1.3)
 	end
 	for _, e in Config.Bench do
 		if e.Id == d.Id and e.Item and Consumables[e.Item].Placed then
@@ -905,13 +609,32 @@ function on.Prize(d)
 end
 function on.Died(d)
 	closeBench()
+	closeTrade()
 	showOut(d)
 end
+function on.Dusk(d)
+	if d.Kind == "Big" then
+		Banner("THE DINOS ARE COMING!", "Stay together! Save the fire!", RED)
+		-- drums in the dark
+		task.spawn(function()
+			for _ = 1, 4 do
+				for _, gap in { 0.32, 0.32, 0.7 } do
+					SfxController.Fx("BigThud", nil, 0.8, 0.7)
+					task.wait(gap)
+				end
+			end
+		end)
+	else
+		Banner("NIGHT IS COMING!", if d.Kind == "Stalker" then "Something hunts in the dark..." else "Go back to the fire!", Color3.fromRGB(150, 170, 255))
+	end
+end
 function on.Dawn(d)
-	floatText((player.Character and player.Character:GetPivot().Position or Vector3.zero) + Vector3.new(0, 4, 0), "Coin", `+{d.Coins}`)
+	local tonight = RS:GetAttribute("Run_Tonight")
+	Banner(`DAY {d.Day}`, if tonight == "Big" then "Big attack tonight!" elseif d.Gain > 1 then `You slept well: +{d.Gain} days!` else `+{d.Coins} coins`, if tonight == "Big" then RED else GOLD)
 	SfxController.Fx("Purchase")
 end
 function on.Over(d)
+	closeTrade()
 	task.delay(1.6, showOver, d)
 end
 function on.Votes(d)
@@ -928,36 +651,36 @@ end
 function on.Go(d)
 	closeOver()
 	closeOut()
+	table.clear(RunHud.Learned)
 	if d.Endless then
 		RunUI.Title("KEEP GOING!", "How far can you get?")
 	elseif not State.Cinematic then
-		RunUI.Title(`SURVIVE {d.Of} NIGHTS!`, "Chop wood and keep the light on!")
+		RunUI.Title(`SURVIVE {d.Of} DAYS!`, "Keep the fire burning!")
 	end
 end
 function on.LevelUp(d)
 	sound("PowerUp")
-	require(UI.PhaseUI).ShowBanner({ Icon = "Sun", Title = "MORE LIGHT!", Subtitle = "The dark moves back!", Color = GOLD })
+	Banner(if d.Bigger then "THE MAP IS BIGGER!" else "BIG FIRE!", `Fire level {d.Level}`, GOLD)
 end
 function on.LightsOut()
 	sound("PowerDown")
 	sound("GenDown", 0.8)
-	require(UI.PhaseUI).ShowBanner({ Icon = "Amber", Title = "LIGHTS OUT!", Subtitle = "Bring wood or amber, quick!", Color = RED })
+	Banner("THE FIRE IS OUT!", "Bring wood, quick!", RED)
 end
 function on.LightsOn()
 	sound("PowerUp")
 end
-
 function on.RaidStart(d)
 	sound("TrailerHit", 0.6)
-	require(UI.PhaseUI).ShowBanner({ Icon = d.Icon, Title = d.Name .. "!", Subtitle = "Beat them all!", Color = d.Color })
+	Banner(d.Name .. "!", "Beat them all!", d.Color)
 end
-function on.RaidWave(d)
+function on.RaidWave()
 	SfxController.Fx("BossRisen", nil, 0.35, 1.3)
 end
-function on.RaidWon(d)
+function on.RaidWon()
 	SfxController.Fx("LevelUpFanfare", nil, 0.7)
 end
-function on.RaidLost(d)
+function on.RaidLost()
 	NotifyUI.Toast("They won! Try again!", "Warning")
 end
 function on.DinoTurn(d)
@@ -978,45 +701,45 @@ function on.Back(d)
 end
 
 function RunUI.Init()
+	RunHud.Init()
 	gui = screenGui("PH_Run", 9)
 	top = screenGui("PH_RunTop", 70)
-	buildCard()
-	buildSack()
-	buildHint()
 	Net.Get("Run").OnClientEvent:Connect(function(kind, data)
 		local fn = on[kind]
 		if fn then
 			fn(data or {})
 		end
 	end)
+	local openedAt = 0
 	UserInputService.InputBegan:Connect(function(input)
-		if bench and (input.KeyCode == Enum.KeyCode.Escape or input.KeyCode == Enum.KeyCode.E or input.KeyCode == Enum.KeyCode.ButtonB) and os.clock() - bench.At > 0.4 then
+		if (bench or trade) and (input.KeyCode == Enum.KeyCode.Escape or input.KeyCode == Enum.KeyCode.E or input.KeyCode == Enum.KeyCode.ButtonB) and os.clock() - openedAt > 0.4 then
 			closeBench()
+			closeTrade()
 		end
 	end)
+	local from: Vector3? = nil
 	local acc = 0
 	RunService.Heartbeat:Connect(function(dt)
 		gui.Enabled = not State.Cinematic and not State.TabletOpen
-		if bench then
-			bench.At = bench.At or os.clock()
-		end
 		acc += dt
 		if acc < 0.12 then
 			return
 		end
 		acc = 0
-		refreshCard()
-		refreshSack()
 		checkBuilt()
-		refreshHint()
 		refreshBench()
-		-- walked away from the bench
-		if bench then
+		-- walked away from the bench or the trader
+		if bench or trade then
 			local r = player.Character and player.Character:FindFirstChild("HumanoidRootPart") :: BasePart?
-			bench.From = bench.From or (r and r.Position)
-			if not r or (r.Position - bench.From).Magnitude > 12 or State.Downed then
-				closeBench()
+			if not from and r then
+				from, openedAt = r.Position, os.clock()
 			end
+			if not r or (r.Position - from :: Vector3).Magnitude > 12 or State.Downed then
+				closeBench()
+				closeTrade()
+			end
+		else
+			from, openedAt = nil, math.huge
 		end
 	end)
 end

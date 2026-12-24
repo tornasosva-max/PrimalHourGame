@@ -79,6 +79,11 @@ local DEFS = {
 	Menu = { Label = "MENU", Color = C.Menu, Kind = "Pill" },
 	Map = { Label = "MAP", Color = C.Map, Kind = "Pill" },
 	Photo = { Label = "PHOTO", Color = C.Photo, Kind = "Pill" },
+	-- v175 survival: what lies in front of you (Controllers/RunHands)
+	Take = { Label = "STORE", Color = C.Sprint },
+	Drag = { Label = "DRAG", Color = C.Aim },
+	Eat = { Label = "EAT", Color = C.Throw },
+	Drop = { Label = "DROP", Color = C.Throw },
 	Store = { Label = "STORE", Color = C.Store, Kind = "Pill" }, -- v141: the Robux store, first in the strip
 	Hide = { Label = "HIDE", Color = C.Hide, Kind = "Pill" }, -- v162: UI/HideUI, under the money strip
 	Zoom = { Label = "ZOOM", Color = C.Aim, Kind = "Pill" }, -- v169: dinos only, under HIDE (pinching works too)
@@ -134,6 +139,18 @@ local LAYOUTS = {
 }
 
 local SURVIVAL = require(game:GetService("ReplicatedStorage").Shared.Modules.Place).IsSurvival
+-- v175: a run has small, plain, see-through buttons, each on its own fixed spot: { id, diameter, x, y }
+-- from JUMP's centre. TAKE / DRAG / EAT / DROP only show when there is something to take, drag, eat or drop.
+if SURVIVAL then
+	LAYOUTS.Ranger = {
+		Corner = { "Jump", 58 },
+		Spots = {
+			{ "Fire", 74, -80, -12 }, { "Sprint", 44, 4, -62 }, { "Reload", 44, -62, -82 }, { "Aim", 44, -114, -76 },
+			{ "Take", 50, -148, -30 }, { "Drag", 50, -204, -30 }, { "Eat", 50, -176, -84 }, { "Drop", 46, -148, 26 },
+			{ "Ult", 46, -10, -114 },
+		},
+	}
+end
 local PILLS = if SURVIVAL then {} else { "Store", "Menu", "Map", "Photo" } -- laid out from the right edge inwards
 
 -- Actions ------------------------------------------------------------------------------------------------
@@ -164,6 +181,7 @@ local Camera = lazy("CameraController")
 local Tablet = lazy("Tablet")
 local HUDModule = lazy("HUD")
 local HideUI = lazy("HideUI")
+local Hands = lazy("RunHands")
 
 local jumpHeld = false
 local jumpPulse = false
@@ -250,6 +268,10 @@ local ACTIONS = {
 	Menu = { down = function(input) callAction("PH_Tablet", Enum.UserInputState.Begin, input) end },
 	Map = { down = function() Tablet().Toggle("Map") end },
 	Photo = { down = function(input) callAction("PH_Photo", Enum.UserInputState.Begin, input) end },
+	Take = { down = function() Hands().Take() end },
+	Drag = { down = function() Hands().Carry() end },
+	Eat = { down = function() Hands().EatNow() end },
+	Drop = { down = function() Hands().Drop() end },
 	Store = { down = function() HUDModule().OpenStore() end },
 	Hide = { down = function() HideUI().Toggle() end },
 	Zoom = { down = function() Camera().NextZoom() end },
@@ -298,6 +320,12 @@ local function makeButton(id: string)
 	wash.BackgroundTransparency = 0.4
 	wash.BorderSizePixel = 0
 	wash.ZIndex = 2
+	if SURVIVAL then -- (v175: plain dark glass; the wash only lights up)
+		body.BackgroundColor3 = Color3.fromRGB(20, 21, 28)
+		body.BackgroundTransparency = 0.5
+		wash.BackgroundColor3 = Color3.new(1, 1, 1)
+		wash.BackgroundTransparency = 1
+	end
 	wash.Parent = holder
 	rounded(wash)
 	local grad = Instance.new("UIGradient")
@@ -313,6 +341,7 @@ local function makeButton(id: string)
 	gloss.BackgroundTransparency = 0.8
 	gloss.BorderSizePixel = 0
 	gloss.ZIndex = 2
+	gloss.Visible = not SURVIVAL
 	gloss.Parent = holder
 	rounded(gloss)
 	-- cooldown: a dark sheet over the top part that shrinks downwards as the move recharges
@@ -335,6 +364,9 @@ local function makeButton(id: string)
 	ring.Color = INK
 	ring.Thickness = if pill then 2.5 else 3
 	ring.Transparency = 0
+	if SURVIVAL then
+		ring.Color, ring.Thickness, ring.Transparency = Color3.new(1, 1, 1), 1.5, 0.55
+	end
 	ring.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
 	ring.Parent = holder
 	rounded(holder)
@@ -355,7 +387,7 @@ local function makeButton(id: string)
 	label.ZIndex = 4
 	label.Parent = holder
 	local limit = Instance.new("UITextSizeConstraint")
-	limit.MaxTextSize = 22
+	limit.MaxTextSize = if SURVIVAL then 14 else 22
 	limit.MinTextSize = 7
 	limit.Parent = label
 
@@ -419,7 +451,7 @@ local function press(b, input: InputObject)
 	end
 	b.Input = input
 	TweenService:Create(b.Scale, TweenInfo.new(0.06), { Scale = 0.88 }):Play()
-	b.Ring.Thickness = if DEFS[b.Id].Kind == "Pill" then 3 else 4.5
+	b.Ring.Thickness = if SURVIVAL then 2.5 elseif DEFS[b.Id].Kind == "Pill" then 3 else 4.5
 	local action = ACTIONS[b.Id]
 	if action and action.down then
 		action.down(input)
@@ -433,7 +465,7 @@ local function release(b, input: InputObject?)
 	end
 	b.Input = nil
 	TweenService:Create(b.Scale, TweenInfo.new(0.1), { Scale = 1 }):Play()
-	b.Ring.Thickness = if DEFS[b.Id].Kind == "Pill" then 2.5 else 3
+	b.Ring.Thickness = if SURVIVAL then 1.5 elseif DEFS[b.Id].Kind == "Pill" then 2.5 else 3
 	local action = ACTIONS[b.Id]
 	if action and action.up then
 		action.up(input or held)
@@ -557,12 +589,28 @@ local function refresh(b, ctx: string): boolean
 		else
 			label = "USE"
 		end
-		if b.WashColor ~= color then
+		if b.WashColor ~= color and not SURVIVAL then
 			b.WashColor = color
 			b.Wash.BackgroundColor3 = color
 			b.Body.BackgroundColor3 = color:Lerp(Color3.new(0, 0, 0), 0.55)
 			b.Sub.TextColor3 = color:Lerp(Color3.new(1, 1, 1), 0.6)
 		end
+	elseif id == "Take" or id == "Drag" then
+		local kind = Hands().Target()
+		if not kind or (id == "Drag" and kind == "Battery") then
+			return false
+		end
+	elseif id == "Eat" then
+		if not Hands().CanEat() then
+			return false
+		end
+	elseif id == "Drop" then
+		local holding = Hands().Holding ~= nil
+		local sack = player:GetAttribute("Run_Sack") or ""
+		if not holding and sack == "" then
+			return false
+		end
+		label = if holding then "LET GO" elseif string.sub(sack, -4) == "Seed" then "PLANT" else "DROP"
 	elseif id == "Aim" then
 		lit = State.Aiming
 		sub = if State.Aiming then "ON" else ""
@@ -589,7 +637,7 @@ local function refresh(b, ctx: string): boolean
 			lit = State.MobileDown
 		else
 			lit = State.Sprinting or Movement().IsSprintToggled()
-			sub = if lit then "ON" else "TAP"
+			sub = if SURVIVAL then "" elseif lit then "ON" else "TAP"
 		end
 	elseif id == "Ult" then
 		local charge = State.UltCharge or 0
@@ -692,7 +740,7 @@ local function refresh(b, ctx: string): boolean
 	end
 	if lit ~= b.Lit then
 		b.Lit = lit
-		b.Wash.BackgroundTransparency = if lit then 0.02 else 0.4
+		b.Wash.BackgroundTransparency = if SURVIVAL then (if lit then 0.65 else 1) elseif lit then 0.02 else 0.4
 	end
 	if dim ~= b.Dim then
 		b.Dim = dim
@@ -760,6 +808,9 @@ local function step()
 		end
 		if layout.Main then
 			put(layout.Main[1], layout.Main[2], MAIN_POS)
+		end
+		for _, e in layout.Spots or {} do
+			put(e[1], e[2], Vector2.new(e[3], e[4]))
 		end
 		-- the ring: only showing buttons take a slot, so it stays evenly spaced. v148: a slot that would
 		-- sit on the quick bar (its UTILITY / BAG buttons reach under the ring on wide phones) is skipped.
@@ -831,16 +882,12 @@ local function step()
 		-- v162: HIDE sits on the right edge, under the money strip (PickupFeedUI leaves room for it)
 		local b = buttons.Hide
 		refresh(b, ctx)
-		want.Hide = not player:GetAttribute("DinoFree")
+		want.Hide = not player:GetAttribute("DinoFree") and not SURVIVAL -- (v175: nothing to hide in a run)
 		if not State.HideUI or not hidePillTop then
 			local hud = player.PlayerGui:FindFirstChild("PH_HUD")
 			local wallet = hud and hud:FindFirstChild("Root") and hud.Root:FindFirstChild("Wallet")
-			if SURVIVAL then -- (v171: the run card is up there)
-				local run = player.PlayerGui:FindFirstChild("PH_Run")
-				wallet = run and run:FindFirstChild("RunCard")
-			end
-			hidePillTop = 84
-			if wallet and wallet:IsA("GuiObject") and wallet.AbsoluteSize.Y > 0 then
+			hidePillTop = if SURVIVAL then 12 else 84
+			if wallet and not SURVIVAL and wallet:IsA("GuiObject") and wallet.AbsoluteSize.Y > 0 then
 				hidePillTop = math.floor(wallet.AbsolutePosition.Y + wallet.AbsoluteSize.Y - gui.AbsolutePosition.Y + 8)
 			end
 		end

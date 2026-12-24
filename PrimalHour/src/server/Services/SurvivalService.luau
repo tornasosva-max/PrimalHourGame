@@ -1,12 +1,15 @@
--- SurvivalService (v171): one co-op survival run. A new random map, a camp with an amber generator, and
--- thirty nights. Rules in short:
+-- SurvivalService (v171): one co-op survival run. A new random map, a camp with a campfire, and thirty days.
+-- Rules in short:
 --   * v174: you start with an axe, a pickaxe, a flashlight and a sack for five things, and no gun. Trees, amber
 --     rocks and scrap piles break into real pieces (Survival/Gather, Survival/Loose): carry or drag them to
---     the machine (fuel) or the grinder (gears, the money of the workbench). Chests hold better gear.
---   * the generator makes a circle of light and holds the dark fog back. Level it up at the workbench: more
---     light, and the fog lets go of more land. Raid landmarks (Survival/Raids) hold the good guns.
---   * no wild dinos at all before the first level up, only a few after it. At night dinos storm the camp and
---     most of them chew on the generator. Fuel gone = lights out, and then the Stalker (Survival/Stalker) comes.
+--     the campfire (fuel) or the grinder (scrap, the money of the workbench). Chests far away hold better gear.
+--   * v175: the campfire burns down all the time. Feed it until it is FULL and it goes up a level by itself:
+--     more light, and the wall of dark fog moves back. Nobody gets through the wall.
+--   * no wild dinos at all before the first level up, only a few after it. They drop meat (cook it at the fire)
+--     and claws (for the trader, Survival/Trader).
+--   * nights: a small attack on the first, a BIG one on every third (told the day before), and on the others the
+--     Stalker (Survival/Stalker) hunts whoever leaves the light. Attackers put the fire out; no fire = no safe place.
+--   * beds at the workbench: every night counts one day more for each of them.
 --   * down: a friend can pick you up. Dead: you're back at sunrise, or at once while the team has hearts
 --     left. Everybody down = the run is over.
 --   * every sunrise pays coins into the real save (DataService.GetSave); everything else is only for the run.
@@ -44,6 +47,7 @@ local Gather = require(Services.Survival.Gather)
 local Loose = require(Services.Survival.Loose)
 local Raids = require(Services.Survival.Raids)
 local Stalker = require(Services.Survival.Stalker)
+local Trader = require(Services.Survival.Trader)
 
 local SurvivalService = {}
 
@@ -56,9 +60,12 @@ local V3, FLAT = Vector3.new, Vector3.new(1, 0, 1)
 local Run: any = {
 	Token = 0, -- goes up with every new run (old loops stop)
 	State = "Build", -- Build > Wait (first player watches the arrival) > Play > Over
-	Night = 1, -- the night that comes next / is on now
+	Night = 1, -- the day we are in (with beds a night can count more than one)
+	Nights = 1, -- which real night comes next / is on now
+	NightKind = "Small", -- Small | Big | Stalker (see planNight)
+	Beds = 0, BossDone = 0, Endless = false,
 	IsNight = false,
-	Dark = false, -- the generator is out
+	Dark = false, -- the campfire is out
 	Level = 1, Fuel = 0, Gears = 0, Lives = 0,
 	Stats = { Kills = 0, Raids = 0 },
 }
@@ -77,6 +84,8 @@ local spawnIndex = 0
 local function fire(kind: string, data: any?)
 	Net.Get("Run"):FireAllClients(kind, data or {})
 end
+
+Run.Fire = fire
 
 local function toast(player: Player, text: string, kind: string?)
 	Net.Get("Notify"):FireClient(player, { Kind = kind or "Info", Text = text })
@@ -150,6 +159,12 @@ local function publish()
 	RS:SetAttribute("Run_Gears", Run.Gears)
 	RS:SetAttribute("Run_Lives", Run.Lives)
 	RS:SetAttribute("Run_Dark", Run.Dark)
+	RS:SetAttribute("Run_Beds", Run.Beds)
+	local board = map and map.Camp.Bench:FindFirstChild("Board")
+	local sign = board and board:FindFirstChild("Counter", true)
+	if sign then
+		sign.Text = `🔩 {Run.Gears}`
+	end
 end
 
 local function publishPlayer(player: Player)
@@ -170,7 +185,7 @@ Run.Plant = Gather.Plant
 Run.AddBattery = Gather.AddBattery
 Run.Shines = Gather.Shines
 
--- Generator ------------------------------------------------------------------------------------------------
+-- Campfire -------------------------------------------------------------------------------------------------
 
 local function groundFor(x: number, z: number): number?
 	local c = RunShape.CellAt(x, z)
@@ -181,19 +196,20 @@ local function groundFor(x: number, z: number): number?
 end
 
 local function setLamps(on: boolean)
-	local g = map.Camp.Generator
-	for _, d in g:GetDescendants() do
+	for _, d in map.Camp.Fire:GetDescendants() do
 		if d:IsA("PointLight") then
 			d.Enabled = on
-		elseif d:IsA("BasePart") and (d.Name == "Lamp" or d.Name == "LampSide" or d.Name == "Glow") then
+		elseif d:IsA("ParticleEmitter") and d.Name == "Sparks" then
+			d.Enabled = on
+		elseif d:IsA("BasePart") and d.Name == "Flame" then
+			d.Transparency = if on then 0 else 1
+		elseif d:IsA("BasePart") and d.Name == "Glow" then
 			d.Material = if on then Enum.Material.Neon else Enum.Material.SmoothPlastic
 		end
 	end
 	if ring then
 		for _, d in ring:GetDescendants() do
-			if d:IsA("PointLight") then
-				d.Enabled = on
-			elseif d:IsA("BasePart") and d.Name == "Bulb" then
+			if d:IsA("BasePart") and d.Name == "Bulb" then
 				d.Material = if on then Enum.Material.Neon else Enum.Material.SmoothPlastic
 				d.Color = if on then Color3.fromRGB(255, 206, 110) else Color3.fromRGB(80, 76, 84)
 			end
@@ -201,13 +217,25 @@ local function setLamps(on: boolean)
 	end
 end
 
-local function showFuel()
-	local core = map.Camp.Generator:FindFirstChild("Core")
+-- the flames are as high as the fire is full
+local shownFuel = -1
+local function showFuel(now: boolean?)
+	local f = math.clamp(Run.Fuel / gen().Fuel, 0, 1)
+	if not now and math.abs(f - shownFuel) < 0.03 then
+		return
+	end
+	shownFuel = f
+	local core = map.Camp.Fire:FindFirstChildWhichIsA("PointLight", true)
 	if core then
-		local f = math.clamp(Run.Fuel / gen().Fuel, 0.03, 1)
-		local h = 4.6 * f
-		core.Size = V3(3.1, h, 3.1)
-		core.CFrame = CFrame.new(core.Position.X, core:GetAttribute("Bottom") + h / 2, core.Position.Z) * core.CFrame.Rotation
+		core.Brightness = (if Run.IsNight then 2 else 0.7) * (0.6 + 0.4 * f) -- (in the daytime it only bleached the grass)
+	end
+	for _, flame in map.Camp.Fire:GetChildren() do
+		local full = flame:GetAttribute("Full")
+		if full then
+			local size = full * V3(0.55 + 0.45 * f, 0.3 + 0.7 * f, 0.55 + 0.45 * f)
+			flame.Size = size
+			flame.CFrame = CFrame.new(flame.Position.X, flame:GetAttribute("Foot") + size.Y / 2, flame.Position.Z) * flame.CFrame.Rotation
+		end
 	end
 end
 
@@ -215,14 +243,14 @@ local function setLevel(level: number)
 	local RunProps = require(ServerStorage.Build.Run.RunProps)
 	Run.Level = level
 	local camp = map.Camp
-	camp.Generator:Destroy()
-	camp.Generator = RunProps.Generator(camp.Model, camp.CFrame, level)
+	camp.Fire:Destroy()
+	camp.Fire = RunProps.Campfire(camp.Model, camp.CFrame, level)
 	if ring then
 		ring:Destroy()
 	end
-	ring = RunProps.LampRing(camp.Model, camp.CFrame, gen().Light, groundFor)
+	ring = RunProps.EdgeStones(camp.Model, camp.CFrame, gen().Light, groundFor)
 	setLamps(not Run.Dark)
-	showFuel()
+	showFuel(true)
 	Raids.Reveal(gen().Open)
 	publish()
 end
@@ -241,11 +269,28 @@ function Run.FuelMax(): number
 	return gen().Fuel
 end
 
+-- the biggest fire there is, and full
+function Run.FireFull(): boolean
+	return Run.Level >= #Config.Generator and Run.Fuel >= gen().Fuel - 1
+end
+
+-- v175: a full fire goes up a level by itself, and the wall of fog moves back
 function Run.AddFuel(n: number)
-	Run.Fuel = math.min(gen().Fuel, Run.Fuel + n)
+	Run.Fuel += n
 	if Run.Fuel > 0 and Run.Dark then
 		setDark(false)
 	end
+	if Run.Fuel >= gen().Fuel and Run.Level < #Config.Generator then
+		local over = Run.Fuel - gen().Fuel
+		local before = gen().Open
+		local nextFuel = Config.Generator[Run.Level + 1].Fuel
+		Run.Fuel = math.min(nextFuel * Config.AfterLevel + over, nextFuel - 1)
+		setLevel(Run.Level + 1)
+		EffectsService.ShakeAt(Vector3.zero, 0.5, 160)
+		fire("LevelUp", { Level = Run.Level, Open = gen().Open, Bigger = gen().Open > before })
+		return
+	end
+	Run.Fuel = math.min(Run.Fuel, gen().Fuel)
 	showFuel()
 	publish()
 end
@@ -258,7 +303,7 @@ end
 local function burn(dt: number)
 	local n = math.max(1, #Players:GetPlayers())
 	local rate = (if Run.IsNight then Config.Burn.Night else Config.Burn.Day)
-	rate *= (1 + Config.Burn.PerPlayer * (n - 1)) * (1 + Config.Burn.PerNight * (Run.Night - 1))
+	rate *= (1 + Config.Burn.PerPlayer * (n - 1)) * (1 + Config.Burn.PerNight * (Run.Night - 1)) * (1 + Config.Burn.PerLevel * (Run.Level - 1))
 	Run.Fuel = math.max(0, Run.Fuel - rate * dt)
 	if Run.Fuel <= 0 then
 		setDark(true)
@@ -307,10 +352,9 @@ function Run.GiveGun(player: Player, pool: { string }): string?
 	return id
 end
 
--- Meat and DNA: walk over them (everything else is a real thing, Survival/Loose) -----------------------------------
+-- DNA: walk over it (everything else is a real thing, Survival/Loose) ------------------------------------------------
 
 local LOOK = {
-	Meat = { Color3.fromRGB(198, 66, 52), Enum.Material.SmoothPlastic, V3(1.9, 1.1, 1.3) },
 	DNA = { Color3.fromRGB(214, 96, 255), Enum.Material.Neon, V3(1.3, 2.6, 1.3) },
 }
 local dropFolder: Folder
@@ -338,11 +382,7 @@ function Run.Drop(kind: string, pos: Vector3, amount: number, extra: any?)
 		p.Material, p.Color, p.Size = look[2], look[1], look[3]
 		p.CFrame = CFrame.new(x, math.max(pos.Y, WorldShape.Height(x, z)) + 1.6, z)
 		p.Parent = m
-		if kind == "Meat" then -- the bone
-			local b = p:Clone()
-			b.Color, b.Size = Color3.fromRGB(240, 230, 205), V3(3.2, 0.5, 0.5)
-			b.Parent = m
-		elseif kind == "DNA" then
+		if kind == "DNA" then
 			local cap = p:Clone()
 			cap.Color, cap.Material, cap.Size = Color3.fromRGB(240, 240, 250), Enum.Material.SmoothPlastic, V3(1.6, 0.5, 1.6)
 			cap.CFrame = p.CFrame * CFrame.new(0, 1.4, 0)
@@ -371,6 +411,15 @@ local function eat(player: Player, amount: number)
 	publishPlayer(player)
 end
 
+function Run.Eat(player: Player, amount: number): boolean
+	if P(player).Food > Config.Hunger.Max - 5 then
+		toast(player, "You are full!")
+		return false
+	end
+	eat(player, amount)
+	return true
+end
+
 local function pickUps()
 	local t = os.clock()
 	for m, d in drops do
@@ -383,12 +432,7 @@ local function pickUps()
 				if root and (root.Position - d.Pos).Magnitude < 7.5 then
 					local p = P(player)
 					local took = false
-					if d.Kind == "Meat" then
-						if p.Food < Config.Hunger.Max - 8 then
-							eat(player, Config.Hunger.Meat)
-							took = true
-						end
-					elseif d.Kind == "DNA" and not player:GetAttribute("DinoSpecies") then
+					if d.Kind == "DNA" and not p.Dead and not player:GetAttribute("DinoSpecies") then
 						took = require(Services.DinoModeService).RunTurn(player, d.Extra or "Velociraptor", Config.DinoTurn)
 						if took then
 							fire("DinoTurn", { Player = player, Species = d.Extra or "Velociraptor" })
@@ -423,13 +467,10 @@ local function grab(node: any, player: Player)
 	if not node.Full or DownedService.IsDowned(player) or P(player).Dead then
 		return
 	end
-	local p = P(player)
 	local pos = node.Model:GetPivot().Position + V3(0, 2, 0)
-	if p.Food > Config.Hunger.Max - 5 then
-		toast(player, "You are full!")
+	if not Run.Eat(player, Config.Hunger.Berry) then
 		return
 	end
-	eat(player, Config.Hunger.Berry)
 	setNode(node, false)
 	Net.Get("Run"):FireClient(player, "Got", { Kind = "Berries", Pos = pos, N = 1 })
 end
@@ -517,7 +558,7 @@ local function wild()
 	if most == 0 or countMobs("Wild") >= math.floor(most + W.PerPlayer * (#Players:GetPlayers() - 1)) then
 		return
 	end
-	local p = randomPoint(95, Run.Open() - 8)
+	local p = randomPoint(80, Run.Open() - 8)
 	if not p then
 		return
 	end
@@ -573,7 +614,7 @@ local function chewer(m: Model, bored: boolean?)
 			return false
 		end
 		local pos = dd.Root.Position * FLAT
-		local reach = 8.5 + (m:GetAttribute("Size") or 6) * 0.45
+		local reach = 5 + (m:GetAttribute("Size") or 6) * 0.5
 		if pos.Magnitude > reach + 1.5 then
 			DinoService.MoveTo(dd, pos.Unit * reach, dd.Def.Speed.Run * 0.85)
 		else
@@ -595,17 +636,51 @@ end
 
 local attack = { Points = 0, NextAt = 0, Total = 0 }
 
+-- the boss that is due: the latest one whose day has come
+local function bossDue(): (any, number)
+	for day = math.min(Run.Night, Config.Nights), Run.BossDone + 1, -1 do
+		if Config.Bosses[day] then
+			return Config.Bosses[day], day
+		end
+	end
+	return nil, 0
+end
+
+-- what the coming night brings, and the one after it (RunUI: the warning under the day)
+local function planNight()
+	local function kind(real: number, day: number): string
+		if real == 1 then
+			return "Small"
+		elseif real % Config.Attack.Every == 0 or (day + 1 + Run.Beds > Config.Nights and not Run.Endless) then
+			return "Big"
+		end
+		return "Stalker"
+	end
+	Run.NightKind = kind(Run.Nights, Run.Night)
+	RS:SetAttribute("Run_Tonight", Run.NightKind)
+	RS:SetAttribute("Run_Tomorrow", kind(Run.Nights + 1, Run.Night + 1 + Run.Beds))
+end
+
 local function startNight(blood: boolean)
 	local A = Config.Attack
 	local n = math.max(1, #Players:GetPlayers())
-	attack.Points = (A.Points + A.PerNight * (Run.Night - 1)) * (1 + A.PerPlayer * (n - 1)) * (if blood then 1.7 else 1)
-	if Config.Bosses[Run.Night] then
+	attack.Points = 0
+	if Run.NightKind == "Stalker" then
+		return -- (tonight the Stalker hunts, alone)
+	end
+	local big = Run.NightKind == "Big"
+	attack.Points = (A.Points + A.PerNight * (Run.Night - 1)) * (1 + A.PerPlayer * (n - 1)) * (if blood then 1.5 else 1) * (if big then A.Big else 1)
+	local boss, day = nil, 0
+	if big then
+		boss, day = bossDue()
+	end
+	if boss then
 		attack.Points *= 0.55
 	end
 	attack.NextAt = os.clock() + 5
 	local token = Run.Token
-	local boss = Config.Bosses[Run.Night]
 	if boss then
+		Run.BossDone = day
 		task.delay(9, function()
 			if Run.Token ~= token or not Run.IsNight then
 				return
@@ -723,24 +798,31 @@ local function onKill(target: Model, killer: Player?, d: any)
 			end
 			Net.Get("Run"):FireClient(p, "Prize", { Item = gun, Name = gun and Weapons.List[gun].Name, Title = if gun then "NEW GUN!" else "BOSS BEATEN!", Coins = Config.Pay.Boss, Color = Color3.fromRGB(255, 90, 70) })
 		end
-		Run.Drop("Scrap", pos, 16)
-		Run.Drop("Amber", pos, 14)
+		Run.Drop("Scrap", pos, 12)
+		Run.Drop("Amber", pos, 10)
+		Run.Drop("MeatL", pos, 2)
+		Run.Drop("Claw", pos, 4)
 		return
 	end
 	if target:GetAttribute("Raid") then
 		return -- (their prize is in the chest)
 	end
-	if kind == "Wild" and rng:NextNumber() < Config.Wild.MeatChance then
-		Run.Drop("Meat", pos, if size > 9 then 2 else 1)
+	-- v175: a bigger dino drops a bigger piece of meat
+	local meat = if size < Config.MeatSizes[1] then "MeatS" elseif size < Config.MeatSizes[2] then "MeatM" else "MeatL"
+	if kind == "Wild" then
+		Run.Drop(meat, pos, 1)
+		if size >= 3 and rng:NextNumber() < Config.Wild.ClawChance then
+			Run.Drop("Claw", pos, 1)
+		end
 	elseif kind == "Attack" then
-		if rng:NextNumber() < (if size < 4 then 0.3 else 0.75) then
-			Run.Drop("Scrap", pos, if size > 11 then 3 else 1)
+		if rng:NextNumber() < 0.5 then
+			Run.Drop(meat, pos, 1)
+		end
+		if rng:NextNumber() < (if size < 3 then 0.15 else 0.4) then
+			Run.Drop("Claw", pos, 1)
 		end
 		if rng:NextNumber() < (if size < 4 then 0.12 else 0.4) then
 			Run.Drop("Amber", pos, 1)
-		end
-		if rng:NextNumber() < 0.12 then
-			Run.Drop("Meat", pos, 1)
 		end
 	end
 end
@@ -748,8 +830,8 @@ end
 -- Workbench ----------------------------------------------------------------------------------------------------
 
 local function costOf(player: Player, entry: any): number?
-	if entry.Id == "Light" then
-		return gen().Cost
+	if entry.Id == "Bed" then
+		return entry.Costs[Run.Beds + 1]
 	elseif entry.Costs then
 		return entry.Costs[Gather.Tier(player, entry.Id)]
 	elseif entry.Id == "Gun" then
@@ -779,11 +861,11 @@ local function craft(player: Player, id: any)
 		end
 	end
 	local cost = entry and costOf(player, entry)
-	if not cost then
+	if not cost or (entry.Fire and Run.Level < entry.Fire) then
 		return
 	end
 	if Run.Gears < cost then
-		toast(player, "Not enough gears!", "Warning")
+		toast(player, "You need more scrap!", "Warning")
 		return
 	end
 	if entry.Item and not ItemService.GiveConsumable(player, entry.Item, entry.Give) then
@@ -791,10 +873,12 @@ local function craft(player: Player, id: any)
 		return
 	end
 	Run.Gears -= cost
-	if id == "Light" then
-		setLevel(Run.Level + 1)
-		EffectsService.ShakeAt(Vector3.zero, 0.5, 160)
-		fire("LevelUp", { Level = Run.Level, By = player.DisplayName, Open = gen().Open })
+	if id == "Bed" then
+		Run.Beds += 1
+		local at = map.Camp.CFrame * Config.Beds[Run.Beds]
+		require(ServerStorage.Build.Run.RunProps).Bed(map.Camp.Model, CFrame.lookAt(at, map.Camp.CFrame.Position), Run.Beds)
+		planNight()
+		fire("Bed", { Beds = Run.Beds, Pos = at })
 	elseif entry.Costs then
 		Gather.Give(player, id, Gather.Tier(player, id) + 1)
 	elseif id == "Gun" then
@@ -847,7 +931,7 @@ end
 
 local function summary(player: Player, won: boolean)
 	local p = P(player)
-	return { Won = won, Nights = Run.Night - 1, Kills = player:GetAttribute("Run_Kills") or 0, Raids = Run.Stats.Raids, Coins = p.Coins, Best = (DataService.GetSave(player) or { Survival = {} }).Survival.BestNight or 0 }
+	return { Won = won, Nights = math.min(Run.Night - 1, if Run.Endless then 9999 else Config.Nights), Kills = player:GetAttribute("Run_Kills") or 0, Raids = Run.Stats.Raids, Coins = p.Coins, Best = (DataService.GetSave(player) or { Survival = {} }).Survival.BestNight or 0 }
 end
 
 local function saveBest(player: Player, nights: number)
@@ -952,14 +1036,9 @@ end
 
 -- Days -------------------------------------------------------------------------------------------------------
 
-local function setBoard()
-	for _, t in map.Camp.NightText do
-		t.Text = `NIGHT {Run.Night}`
-	end
-end
-
 local function onDawn()
-	local survived = Run.Night
+	local gain = 1 + Run.Beds -- (v175: every bed lets the night count one day more)
+	local survived = Run.Night + gain - 1
 	-- the sun sends them home
 	for m, kind in runMobs do
 		if kind ~= "Wild" then
@@ -967,20 +1046,22 @@ local function onDawn()
 		end
 	end
 	attack.Points = 0
-	Run.Night += 1
-	setBoard()
+	Run.Night += gain
+	Run.Nights += 1
+	planNight()
 	regrow()
+	Trader.Day(Run.Night)
 	for _, p in Players:GetPlayers() do
 		local coins = Config.Pay.Coins + Config.Pay.PerNight * survived
 		Run.Bank(p, coins)
 		saveBest(p, survived)
-		Net.Get("Run"):FireClient(p, "Dawn", { Survived = survived, Coins = coins, Of = Config.Nights })
+		Net.Get("Run"):FireClient(p, "Dawn", { Day = Run.Night, Gain = gain, Coins = coins, Of = Config.Nights })
 		if P(p).Dead then
 			task.spawn(respawn, p)
 		end
 	end
 	publish()
-	if survived == Config.Nights then
+	if survived >= Config.Nights and not Run.Endless then
 		finish(true)
 	end
 end
@@ -991,14 +1072,19 @@ local function onPhase(phase: string, old: string?, blood: boolean)
 	end
 	local was = Run.IsNight
 	Run.IsNight = phase == "Night"
+	if map then
+		showFuel(true)
+	end
 	if phase == "Night" then
 		startNight(blood)
 	elseif was then
 		onDawn()
 	elseif phase == "Dusk" then
-		if Run.Night % Config.BloodMoonEvery == 0 and not Config.Bosses[Run.Night] then
+		Trader.Leave()
+		if Run.NightKind == "Big" and Run.Nights % (Config.Attack.Every * Config.BloodMoonEvery) == 0 and not bossDue() then
 			DayNightService.TriggerBloodMoon(false)
 		end
+		fire("Dusk", { Kind = Run.NightKind })
 	end
 end
 
@@ -1007,6 +1093,7 @@ end
 local function clearRun()
 	Raids.Clear()
 	Stalker.Clear()
+	Trader.Clear()
 	Loose.Clear()
 	Gather.Clear()
 	for m in DinoService.All() do
@@ -1050,15 +1137,16 @@ local function build()
 	Raids.Setup(Run, map.Landmarks, RunProps.Chest, RunProps.RaidButton)
 	Stalker.Setup(Run)
 	Loose.Setup(Run)
-	RunProps.Grinder(map.Camp.Model, map.Camp.CFrame * CFrame.new(Config.Grinder.Pos) * CFrame.Angles(0, -1.77, 0))
+	Trader.Setup(Run, map)
 	placeNodes()
 	Run.Night, Run.Level, Run.Fuel, Run.Gears = 1, 1, Config.StartFuel, 0
+	Run.Nights, Run.Beds, Run.BossDone, Run.Endless = 1, 0, 0, false
+	planNight()
 	RS:SetAttribute("Run_Chewers", 0)
 	Run.Dark, Run.IsNight = false, false
 	Run.Stats = { Kills = 0, Raids = 0 }
 	attack.Points = 0
 	setLevel(1)
-	setBoard()
 	local bench = map.Camp.Bench:FindFirstChild("Prompt")
 	local prompt = Instance.new("ProximityPrompt")
 	prompt.Name = "Bench"
@@ -1199,6 +1287,10 @@ function SurvivalService.Init()
 			Loose.Take(player, id)
 		elseif what == "Drop" then
 			Loose.Drop(player, id)
+		elseif what == "Eat" then
+			Loose.Eat(player, id)
+		elseif what == "Trade" then
+			Trader.Trade(player, id)
 		elseif what == "Light" then
 			Gather.SetLight(player, id)
 		elseif what == "Ready" then
@@ -1220,7 +1312,9 @@ function SurvivalService.Init()
 				task.delay(12, restart)
 			end
 		elseif what == "KeepGoing" and Run.State == "Over" and Run.Night > Config.Nights then
-				Run.State = "Play" -- (endless)
+				Run.State = "Play"
+				Run.Endless = true
+				planNight()
 			for _, p in Players:GetPlayers() do
 				if p.Character then
 					p.Character:SetAttribute("SafeUntil", nil)
@@ -1255,6 +1349,11 @@ function SurvivalService.Init()
 				local root = Run.Root(player)
 				if root and root.Position.Y < -30 then
 					putAtCamp(player) -- (fell out of the world)
+				elseif root and (root.Position * FLAT).Magnitude > Run.Open() + 7 then
+					-- v175: nobody gets past the wall of fog (the client has a solid one; this is for the rest)
+					local flat = (root.Position * FLAT).Unit * (Run.Open() - 6)
+					player:SetAttribute("MoveGraceUntil", workspace:GetServerTimeNow() + 2)
+					player.Character:PivotTo(CFrame.new(flat.X, WorldShape.Height(flat.X, flat.Z) + 4, flat.Z) * root.CFrame.Rotation)
 				end
 			end
 		end
@@ -1349,17 +1448,32 @@ SurvivalService.Test = {
 	end,
 	Night = function(n: number)
 		Run.Night = n
+		planNight()
 		publish()
+	end,
+	Nights = function(n: number)
+		Run.Nights = n
+		planNight()
+		return Run.NightKind
+	end,
+	Trader = function(day: number?)
+		Trader.Day(day or 2)
 	end,
 	Fuel = function(n: number)
 		Run.Fuel = n
+	end,
+	Stalk = function(player: Player)
+		Stalker.SpawnFor(player)
+	end,
+	Spawn = function(species: string, pos: Vector3, kind: string?)
+		return Run.SpawnDino(species, pos, { Kind = kind or "Wild" })
 	end,
 	State = function()
 		local mobs = {}
 		for m, k in runMobs do
 			table.insert(mobs, `{k}:{m:GetAttribute("Species") or m.Name}:{math.round(m:GetAttribute("Health") or 0)}@{math.round(m:GetPivot().Position.X)},{math.round(m:GetPivot().Position.Y)},{math.round(m:GetPivot().Position.Z)}`)
 		end
-		return { State = Run.State, Night = Run.Night, Fuel = Run.Fuel, Gears = Run.Gears, Chewers = RS:GetAttribute("Run_Chewers"), Lives = Run.Lives, Dark = Run.Dark, Points = attack.Points, Mobs = mobs }
+		return { State = Run.State, Night = Run.Night, Nights = Run.Nights, Kind = Run.NightKind, Beds = Run.Beds, Level = Run.Level, Fuel = Run.Fuel, Gears = Run.Gears, Chewers = RS:GetAttribute("Run_Chewers"), Lives = Run.Lives, Dark = Run.Dark, Points = attack.Points, Mobs = mobs }
 	end,
 	Level = setLevel, Finish = finish, Respawn = respawn, Pack = sendPack, Map = function()
 		return map

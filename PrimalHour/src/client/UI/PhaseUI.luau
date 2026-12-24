@@ -152,7 +152,47 @@ local function nextBanner()
 	end
 end
 
+-- v175 survival: only words, no card. A short title, a line under it, gone after three seconds
+local SURVIVAL = require(Shared.Modules.Place).IsSurvival
+local function playPlain(data)
+	bannerBusy = true
+	local since = os.clock()
+	while blocked() and os.clock() - since < 12 do
+		task.wait(0.25)
+	end
+	local Plain = require(script.Parent.Plain)
+	local f = Plain.Box(gui, { Name = "PhaseBanner", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, lane(200) + 14), Size = UDim2.fromOffset(480, 60) })
+	Plain.Fit(f)
+	local h, s = (data.Color or Color3.new(1, 1, 1)):ToHSV()
+	Plain.Text(f, data.Title, 27, { Size = UDim2.new(1, 0, 0, 32), TextColor3 = Color3.fromHSV(h, math.min(s, 0.72), 1) })
+	Plain.Text(f, data.Subtitle, 16, { Position = UDim2.fromOffset(0, 32), Size = UDim2.new(1, 0, 0, 20) })
+	local function fade(from: number, to: number, seconds: number)
+		for _, d in f:GetDescendants() do
+			if d:IsA("TextLabel") then
+				d.TextTransparency = from
+				TweenService:Create(d, TweenInfo.new(seconds), { TextTransparency = to }):Play()
+			elseif d:IsA("UIStroke") then
+				d.Transparency = from
+				TweenService:Create(d, TweenInfo.new(seconds), { Transparency = math.max(to, 0.15) }):Play()
+			end
+		end
+	end
+	fade(1, 0, 0.35)
+	local t0 = os.clock()
+	while os.clock() - t0 < (if #bannerQueue > 0 then 2.4 else 3.6) and not blocked() do
+		task.wait(0.1)
+	end
+	fade(0, 1, 0.4)
+	task.wait(0.45)
+	f:Destroy()
+	nextBanner()
+end
+
 playBanner = function(data)
+	if SURVIVAL then
+		playPlain(data)
+		return
+	end
 	bannerBusy = true
 	local since = os.clock()
 	while blocked() do
@@ -248,6 +288,9 @@ function PhaseUI.ShowBanner(data: { Icon: string, Title: string, Subtitle: strin
 end
 
 local function onPhaseChanged()
+	if SURVIVAL then
+		return -- (RunUI says what the night brings)
+	end
 	local phase = ReplicatedStorage:GetAttribute(Clock.Attr.Phase)
 	if type(phase) ~= "string" then
 		return
@@ -275,6 +318,7 @@ function PhaseUI.Init()
 	gui.Parent = player:WaitForChild("PlayerGui")
 
 	buildDial()
+	dial.Frame.Visible = not SURVIVAL -- (v175: there it only says "Day 3", UI/RunHud)
 	-- phones: the dial sits up in the top bar strip (between the Roblox buttons and MENU/MAP)
 	if require(script.Parent.Parent.Controllers.Device).IsMobile() then
 		gui.IgnoreGuiInset = true

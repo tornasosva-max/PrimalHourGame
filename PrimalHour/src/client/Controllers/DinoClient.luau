@@ -27,6 +27,7 @@ local UIKit = require(Controllers.Parent.UI.UIKit)
 local Vfx = require(Controllers.Vfx)
 local BossAnims = require(Controllers.BossAnims) -- v145: each boss's own animation layer
 local T = require(Shared.Config.VfxTextures)
+local SURVIVAL = require(Shared.Modules.Place).IsSurvival
 
 local player = Players.LocalPlayer
 
@@ -71,6 +72,8 @@ type Anim = {
 	NextBreath: number?,
 	ShiverAt: number?,
 	JellyAt: number?,
+	-- v175: feet on the ground (see `standOn`)
+	Soles: { any }?, SolesAt: number?, FootAt: number?, FootGoal: number?, FootLift: number?, PitchGoal: number?, FootPitch: number?,
 }
 
 local anims: { [Model]: Anim } = {}
@@ -94,6 +97,36 @@ local function buildTag(a: Anim)
 	local size = model:GetAttribute("Size") or def.Size
 	local danger = DinosConfig.DangerClasses[if boss then "Apex" else def.Danger]
 	a.TagName = displayName
+	if SURVIVAL then
+		-- v175: only a thin bar, and only while somebody is fighting it. No names in the way of the fire.
+		local g = Instance.new("BillboardGui")
+		g.Name = "PH_DinoTag"
+		g.ResetOnSpawn = false
+		g.Adornee = a.Root
+		g.Size = if boss then UDim2.fromOffset(150, 8) else UDim2.fromOffset(62, 6)
+		g.StudsOffsetWorldSpace = Vector3.new(0, size * 0.6 + 1.6, 0)
+		g.AlwaysOnTop = true
+		g.MaxDistance = if boss then 500 else 130
+		local back = Instance.new("Frame")
+		back.BackgroundColor3 = Color3.fromRGB(20, 21, 28)
+		back.BackgroundTransparency = 0.35
+		back.BorderSizePixel = 0
+		back.Size = UDim2.fromScale(1, 1)
+		back.Parent = g
+		local fill = Instance.new("Frame")
+		fill.BackgroundColor3 = Color3.fromRGB(255, 82, 72)
+		fill.BorderSizePixel = 0
+		fill.Size = UDim2.fromScale(1, 1)
+		fill.Parent = back
+		for _, f in { back, fill } do
+			local c = Instance.new("UICorner")
+			c.CornerRadius = UDim.new(1, 0)
+			c.Parent = f
+		end
+		g.Parent = tagGui
+		a.Tag, a.Bar = g, fill
+		return
+	end
 	local gui = Instance.new("BillboardGui")
 	gui.Name = "PH_DinoTag"
 	gui.ResetOnSpawn = false
@@ -221,6 +254,10 @@ local function updateTag(a: Anim)
 	local hp, max = model:GetAttribute("Health") or 0, model:GetAttribute("MaxHealth") or 1
 	a.Bar.Size = UDim2.fromScale(math.clamp(hp / max, 0, 1), 1)
 	local t = now()
+	if SURVIVAL then
+		a.Tag.Enabled = hp > 0 and hp < max and not a.Stealth and (model:GetAttribute("Boss") ~= nil or os.clock() - a.HitAt < 6)
+		return
+	end
 	local status = ""
 	local big = ""
 	local sleepUntil = model:GetAttribute("SleepingUntil") or 0
@@ -498,6 +535,131 @@ local function addAura(model: Model, root: BasePart, size: number, kind: string,
 	light.Parent = att
 end
 
+-- v175: feet on the ground. The server moves a dino in a straight line between two points, so on steps and slopes
+-- its feet were in the earth (or in the air). Every dino looks for the floor under itself ten times a second and
+-- its whole body is lifted (and a long four-legged one tilted) to match. Never while it jumps, digs or flies.
+local GroundFilter = require(Shared.Modules.GroundFilter)
+local footParams = RaycastParams.new()
+footParams.FilterType = Enum.RaycastFilterType.Include
+footParams.IgnoreWater = true
+footParams.RespectCanCollide = true
+
+local function floorAt(x: number, feet: number, z: number): number?
+	local hit = workspace:Raycast(Vector3.new(x, feet + 7, z), Vector3.new(0, -12, 0), footParams)
+	return if hit then hit.Position.Y - feet else nil
+end
+
+local function standOn(a: Anim, pos: Vector3, look: Vector3, hip: number, size: number, quad: boolean, dt: number): (number, number)
+	local clock = os.clock()
+	if clock - (a.FootAt or 0) > 0.1 then
+		a.FootAt = clock
+		local list = GroundFilter.List()
+		if SURVIVAL and workspace:FindFirstChild("World") then
+			table.insert(list, workspace.World) -- (the floors and steps of the raid places)
+		end
+		footParams.FilterDescendantsInstances = list
+		local feet = pos.Y - hip
+		local mid = floorAt(pos.X, feet, pos.Z)
+		local pitch = 0
+		if mid and quad and size >= 7 then
+			local reach = size * 0.45
+			local f = floorAt(pos.X + look.X * reach, feet, pos.Z + look.Z * reach)
+			local b = floorAt(pos.X - look.X * reach, feet, pos.Z - look.Z * reach)
+			if f and b and math.abs(f - b) < reach then
+				pitch = math.clamp(math.atan2(f - b, reach * 2), -0.24, 0.24)
+				mid = math.max(mid, (f + b) / 2)
+			end
+		end
+		-- (much higher up = a jump: leave it)
+		a.FootGoal = if mid and mid > -1.8 and mid < 5 then mid else 0
+		a.PitchGoal = if a.FootGoal == 0 then 0 else pitch
+	end
+	local k = math.min(1, dt * 14)
+	a.FootLift = (a.FootLift or 0) + ((a.FootGoal or 0) - (a.FootLift or 0)) * k
+	a.FootPitch = (a.FootPitch or 0) + ((a.PitchGoal or 0) - (a.FootPitch or 0)) * math.min(1, dt * 7)
+	return a.FootLift :: number, a.FootPitch :: number
+end
+
+-- The soles of its feet: for every leg the lowest corners of its boxes (toe, heel), in the space of the leg.
+-- Read once from the model; false = this dino has none (yet).
+local LEGS = { "LegL", "LegR", "LegFL", "LegFR", "LegBL", "LegBR" }
+local function readSoles(a: Anim, size: number): { any }
+	local pm = a.Motors.Pelvis
+	local out = {}
+	if not pm then
+		return out
+	end
+	local children: { [BasePart]: { BasePart } } = {}
+	for _, w in a.Model:GetDescendants() do
+		if (w:IsA("WeldConstraint") or w:IsA("Weld")) and w.Part0 and w.Part1 then
+			local list = children[w.Part0] or {}
+			children[w.Part0] = list
+			table.insert(list, w.Part1)
+		end
+	end
+	for _, name in LEGS do
+		local m = a.Motors[name]
+		local leg = m and m.Part1
+		if m and leg then
+			local rest = pm.C0 * pm.C1:Inverse() * m.C0 * m.C1:Inverse()
+			local low, points = math.huge, {}
+			local stack = { leg }
+			while #stack > 0 do
+				local p = table.remove(stack) :: BasePart
+				for _, c in children[p] or {} do
+					table.insert(stack, c)
+				end
+				if p.Transparency < 1 then
+					local rel = leg.CFrame:ToObjectSpace(p.CFrame)
+					for i = 0, 7 do
+						local h = p.Size / 2
+						local v = rel * Vector3.new(if i % 2 == 0 then h.X else -h.X, if i // 2 % 2 == 0 then h.Y else -h.Y, if i // 4 == 0 then h.Z else -h.Z)
+						local y = (rest * v).Y
+						low = math.min(low, y)
+						table.insert(points, { v, y, (rest * v).Z })
+					end
+				end
+			end
+			local toe, heel
+			for _, q in points do
+				if q[2] < low + size * 0.05 then
+					toe = if not toe or q[3] < toe[3] then q else toe
+					heel = if not heel or q[3] > heel[3] then q else heel
+				end
+			end
+			if toe then
+				table.insert(out, { Motor = m, Toe = toe[1], Heel = heel[1], Low = low })
+			end
+		end
+	end
+	return out
+end
+
+-- after posing: the lowest foot touches the floor, never deeper and never in the air
+local function plant(a: Anim, pelvis: CFrame, hip: number, size: number, lift: number)
+	local clock = os.clock()
+	if not a.Soles or (#a.Soles == 0 and clock - (a.SolesAt or 0) > 2) then
+		a.SolesAt = clock
+		a.Soles = readSoles(a, size)
+	end
+	local pm = a.Motors.Pelvis
+	if not pm or #(a.Soles :: any) == 0 then
+		return
+	end
+	local body = pm.C0 * pelvis * pm.C1:Inverse()
+	local low, rest = math.huge, math.huge
+	for _, f in a.Soles :: any do
+		local m: Motor6D = f.Motor
+		local cf = body * m.C0 * m.Transform * m.C1:Inverse()
+		low = math.min(low, (cf * f.Toe).Y, (cf * f.Heel).Y)
+		rest = math.min(rest, f.Low)
+	end
+	local fix = math.clamp(rest + lift - low, -size * 0.12, size * 0.4)
+	if math.abs(fix) > 0.01 then
+		setT(a, "Pelvis", CFrame.new(0, fix, 0) * pelvis)
+	end
+end
+
 local function animate(a: Anim, dt: number)
 	local model = a.Model
 	local root = a.Root
@@ -633,7 +795,10 @@ local function animate(a: Anim, dt: number)
 	end
 
 	-- PELVIS: bob, lean, bank, breathe, lunge -------------------------------------------------
-	local bob = -math.abs(math.cos(a.Phase)) * size * 0.035 * swing
+	-- (v175: the body is lowest when the legs are spread and highest over straight legs; it was the other way
+	-- round, which pushed the feet into the ground on every step)
+	local slack = hip * (1 - math.cos(math.min(math.abs(s) * swing * (0.75 + run * 0.35), 1.2)))
+	local bob = -math.min(slack * 0.5, size * 0.09)
 	local lean = -0.14 * run
 	local bank = math.clamp(a.YawRate * 0.12 * (0.3 + run), -0.3, 0.3) -- lean into turns
 	local breathe = math.sin(clock * (1.4 + a.Seed % 0.4)) * 0.015 * (1 - run)
@@ -815,6 +980,15 @@ local function animate(a: Anim, dt: number)
 			pelvis = pelvis * CFrame.new(0, size * 0.06, 0) * CFrame.Angles(-abilitySince * 13, 0, 0)
 		end
 	end
+	local feetOn: number? = nil
+	if not flyer and not playerDino and (model:GetAttribute("VanishUntil") or 0) < t then
+		if not (dead or asleep) and pelvis.Y < -slack then
+			pelvis += Vector3.new(0, -slack - pelvis.Y, 0)
+		end
+		local lift, pitch = standOn(a, pos, look, hip, size, form ~= "Biped", dt)
+		pelvis = CFrame.new(0, lift, 0) * CFrame.Angles(pitch, 0, 0) * pelvis
+		feetOn = if dead or asleep or abilityActive then nil else lift
+	end
 	setT(a, "Pelvis", pelvis)
 
 	-- LEGS -------------------------------------------------------------------------------------
@@ -854,6 +1028,9 @@ local function animate(a: Anim, dt: number)
 		setT(a, "LegBR", counter * leg(1, qa * side(false)) * CFrame.Angles(0, 0, splay))
 		setT(a, "LegFR", counter * leg(-1, qa) * CFrame.Angles(0, 0, splay))
 		setT(a, "LegBL", counter * leg(-1, qa * side(true)) * CFrame.Angles(0, 0, -splay))
+		if feetOn then
+			plant(a, pelvis, hip, size, feetOn)
+		end
 		-- footfall: dust under big feet (only when someone's close enough to see it)
 		if a.Dust and moving then
 			local step = if s >= 0 then 1 else -1

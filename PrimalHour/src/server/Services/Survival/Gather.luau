@@ -74,7 +74,7 @@ local function show(b: Break, full: boolean)
 end
 
 local function fell(b: Break, player: Player)
-	-- the client lets it fall over; the logs lie where it lands
+	-- the client lets it fall over; the logs lie where it lands (v175: a big tree gives one big log for two small ones)
 	table.remove(breaks, table.find(breaks, b) :: number)
 	local root = Run.Root(player)
 	local dir = if root then ((b.Pos - root.Position) * FLAT) else Vector3.xAxis
@@ -95,7 +95,11 @@ local function fell(b: Break, player: Player)
 	local mine = token
 	task.delay(0.95, function()
 		if token == mine then
-			Loose.Burst("Wood", b.Count, b.Pos + dir * 6 + Vector3.new(0, 1, 0), 0.55)
+			local big = if b.Count >= 5 then 2 elseif b.Count >= 3 and rng:NextNumber() < 0.35 then 1 else 0
+			Loose.Burst("Wood", b.Count - big * 2, b.Pos + dir * 6 + Vector3.new(0, 1, 0), 0.55)
+			if big > 0 then
+				Loose.Burst("BigWood", big, b.Pos + dir * 8 + Vector3.new(0, 1, 0), 0.45)
+			end
 			if rng:NextNumber() < Config.Breaks.Tree.Seed then
 				Loose.Burst("Seed", 1, b.Pos + Vector3.new(0, 1, 0), 0.7)
 			end
@@ -407,7 +411,7 @@ local function openChest(c: any, player: Player)
 		local e
 		for _ = 1, 8 do
 			e = pick(def.Table)
-			if not seen[e] and not (big and (e.Kind == "Tool" or e.Kind == "Armor" or e.Kind == "Gun")) then
+			if (not seen[e] or e.Kind == "Junk") and not (big and (e.Kind == "Tool" or e.Kind == "Armor" or e.Kind == "Gun")) then
 				break
 			end
 		end
@@ -429,6 +433,11 @@ local function openChest(c: any, player: Player)
 			end
 		elseif e.Kind == "Loose" then
 			Loose.Burst(e.Id, e.N, pos, 0.8)
+			ok = true
+		elseif e.Kind == "Junk" then
+			for _ = 1, e.N do
+				Loose.Burst(Loose.Junk(e.Ring), 1, pos, 0.8)
+			end
 			ok = true
 		end
 		if not ok then
@@ -486,13 +495,17 @@ function Gather.Setup(map: any, folder: Instance)
 	for _, p in map.Spots.Battery do
 		Loose.Place("Battery", p.X, p.Z)
 	end
-	-- a few logs and bits of the helicopter right outside the camp: something to drag in the first minute
-	for i = 1, 7 do
-		local a = i / 7 * math.pi * 2 + 0.4
-		local r = rng:NextNumber(41, 50)
+	for _, p in map.Spots.Junk do
+		local r = (p * FLAT).Magnitude
+		Loose.Place(Loose.Junk(if r < Config.ChestRings[1] then 1 elseif r < Config.ChestRings[2] then 2 else 3), p.X, p.Z)
+	end
+	-- a few logs right outside the camp: something to drag in the first minute
+	for i = 1, 6 do
+		local a = i / 6 * math.pi * 2 + 0.4
+		local r = rng:NextNumber(34, 44)
 		local x, z = math.cos(a) * r, math.sin(a) * r
 		if RunShape.CellAt(x, z).Kind == "ground" then
-			Loose.Place(if i % 3 == 0 then "Scrap" else "Wood", x, z)
+			Loose.Place(if i == 3 then "BigWood" else "Wood", x, z)
 		end
 	end
 end

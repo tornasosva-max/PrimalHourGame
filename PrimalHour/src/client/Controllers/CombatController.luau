@@ -871,11 +871,32 @@ function CombatController.Init()
 	end)
 
 	-- slot keys
+	local SURVIVAL = require(game:GetService("ReplicatedStorage").Shared.Modules.Place).IsSurvival
+	local function nextInRow(step: number)
+		local row = require(script.Parent.Parent.UI.RunHud).Slots()
+		if #row > 0 then
+			selectSlot(row[((table.find(row, State.ActiveSlot) or 1) - 1 + step) % #row + 1])
+		end
+	end
 	UserInputService.InputBegan:Connect(function(input, processed)
 		if processed then
 			return
 		end
 		-- number keys / bumpers / wheel pick from the bar the HUD is showing (guns or utility)
+		if SURVIVAL then -- (v175: one row with everything you have, UI/RunHud)
+			local k = input.KeyCode.Value - Enum.KeyCode.One.Value + 1
+			if k >= 1 and k <= 9 then
+				local slot = require(script.Parent.Parent.UI.RunHud).Slots()[k]
+				if slot then
+					selectSlot(slot)
+				end
+			elseif input.KeyCode == Enum.KeyCode.ButtonR1 then
+				nextInRow(1)
+			elseif input.KeyCode == Enum.KeyCode.ButtonL1 then
+				nextInRow(-1)
+			end
+			return
+		end
 		local offset = if State.BarPage == "Utility" then 5 else 0
 		local cur = State.ActiveSlot - offset
 		if cur < 1 or cur > 5 then
@@ -893,6 +914,10 @@ function CombatController.Init()
 	UserInputService.InputChanged:Connect(function(input, processed)
 		if processed or input.UserInputType ~= Enum.UserInputType.MouseWheel or State.TabletOpen or State.IsMouseFree() or State.DinoMode then
 			return -- (v169: as a dino the wheel zooms, see DinoModeController)
+		end
+		if SURVIVAL then
+			nextInRow(if input.Position.Z > 0 then -1 else 1)
+			return
 		end
 		local offset = if State.BarPage == "Utility" then 5 else 0
 		local cur = State.ActiveSlot - offset

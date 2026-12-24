@@ -1,9 +1,9 @@
 -- RunHands (v174, survival place only): what your hands do during a run.
---   * look at a log / amber / scrap: E takes it into the sack, holding the mouse button drags it along
---     (phones: the TAKE, CARRY and LET GO buttons over the sack bar, UI/RunUI)
---   * X drops one thing, Z switches the flashlight
---   * trees shake and fall, rocks crack, things fly into the machine and the grinder
---   * the dino alarm over the machine: how many are eating your light right now
+--   * look at a log / amber / microwave: its label says what it is worth in little flames, bolts or forks (v175).
+--     E takes it into the sack, holding the mouse button drags it along, cooked food: E eats, F stores
+--     (phones: the STORE, DRAG, EAT and DROP buttons of UI/MobileControls)
+--   * X drops one thing, Z switches the flashlight, F eats from the sack
+--   * trees shake and fall, rocks crack, things fly into the fire and the grinder, meat sizzles
 -- The server owns everything (Services/Survival/Loose + Gather); this only asks and shows.
 
 local CollectionService = game:GetService("CollectionService")
@@ -63,6 +63,50 @@ local aimed = false -- right under the crosshair (needed for dragging with the m
 local takePrompt: ProximityPrompt
 local glow: Highlight
 
+-- The label over it: the name, what it is worth, and (computers) the keys
+local label: any = nil
+local function worth(def: any): string
+	if def.Cook then
+		return "🔥 Cook me!"
+	end
+	return string.rep("🔥", def.Fire or 0) .. (if def.Fire and def.Scrap then " " else "") .. string.rep("🔩", def.Scrap or 0) .. string.rep("🍴", def.Food or 0)
+end
+local HINT = { Claw = "For the trader", Seed = "Drop it: a tree grows", Battery = "For your light" }
+
+local function showLabel(m: Model?)
+	if not label then
+		local Plain = require(UI.Plain)
+		local b = Instance.new("BillboardGui")
+		b.Name = "PH_ItemLabel"
+		b.ResetOnSpawn = false
+		b.AlwaysOnTop = true
+		b.LightInfluence = 0
+		b.StudsOffsetWorldSpace = Vector3.new(0, 1.6, 0)
+		b.SizeOffset = Vector2.new(0, 0.5)
+		b.Parent = player:WaitForChild("PlayerGui")
+		local f = Plain.Box(b, { AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.fromScale(0.5, 1), Size = UDim2.fromOffset(240, 58) })
+		Plain.Fit(f)
+		label = {
+			Gui = b, Fit = Plain.Scale,
+			Name = Plain.Text(f, "", 15, { Size = UDim2.new(1, 0, 0, 18) }),
+			Worth = Plain.Text(f, "", 15, { Position = UDim2.fromOffset(0, 19), Size = UDim2.new(1, 0, 0, 20) }),
+			Keys = Plain.Text(f, "", 12, { Position = UDim2.fromOffset(0, 41), Size = UDim2.new(1, 0, 0, 14), TextColor3 = Plain.GREY }),
+		}
+	end
+	local kind = m and m:GetAttribute("Item")
+	local def = kind and Config.Items[kind]
+	label.Gui.Enabled = def ~= nil
+	if not m or not def then
+		return
+	end
+	local k = label.Fit()
+	label.Gui.Size = UDim2.fromOffset(240 * k, 58 * k)
+	label.Gui.Adornee = m.PrimaryPart
+	label.Name.Text = def.Name
+	label.Worth.Text = HINT[kind] or worth(def)
+	label.Keys.Text = if touch() or RunHands.Holding then "" elseif def.Food then "[E] Eat   [F] Store" elseif kind == "Battery" then "[E] Take" else "[E] Store   [Hold] Drag"
+end
+
 local function look()
 	local root = myRoot()
 	local best: Model?, score, bestRay = nil, math.huge, math.huge
@@ -93,13 +137,11 @@ local function look()
 		target = best
 		glow.Adornee = best
 		glow.Enabled = best ~= nil
-		local kind = best and best:GetAttribute("Item")
-		local name = kind and Config.Items[kind] and Config.Items[kind].Name or ""
 		takePrompt.Enabled = false
 		takePrompt.Parent = if best then best.PrimaryPart else fx
-		takePrompt.ObjectText = name
 		takePrompt.Enabled = best ~= nil and not touch()
 	end
+	showLabel(RunHands.Holding or best)
 end
 
 -- (the phone buttons)
@@ -110,6 +152,39 @@ end
 function RunHands.Take()
 	if target and not RunHands.Holding then
 		send("Take", target)
+	end
+end
+
+local function foodInSack(): boolean
+	for _, k in string.split(player:GetAttribute("Run_Sack") or "", ",") do
+		if Config.Items[k] and Config.Items[k].Food then
+			return true
+		end
+	end
+	return false
+end
+
+local function targetFood(): Model?
+	local m = RunHands.Holding or target
+	local def = m and m.Parent and Config.Items[m:GetAttribute("Item") or ""]
+	return if def and def.Food then m else nil
+end
+
+-- (the EAT button: food in front of you, or some in the sack when you could use it)
+function RunHands.CanEat(): boolean
+	return free() and (targetFood() ~= nil or ((player:GetAttribute("Food") or 100) < 80 and foodInSack()))
+end
+
+function RunHands.EatFromSack()
+	send("Eat")
+end
+
+function RunHands.EatNow()
+	local m = targetFood()
+	if m then
+		send("Eat", m)
+	elseif foodInSack() then
+		send("Eat")
 	end
 end
 
@@ -437,18 +512,29 @@ function on.Toss(d)
 		if k >= 1 then
 			c:Disconnect()
 			m:Destroy()
-			if d.Where == "Fire" then
+			if d.Where == "Cook" then
+				SfxController.Fx("Sizzle", d.To, 0.9)
+				return
+			elseif d.Where == "Fire" then
 				chips(d.To, "Amber", 8)
 				SfxController.Fx("FireBreath", d.To, 0.35, 1.5)
 				SfxController.Fx("Sizzle", d.To, 0.6)
 			else
 				grinding = os.clock() + 0.9
-				chips(d.To, if d.Kind == "Wood" then "Tree" else "Scrap", 10)
+				chips(d.To, if d.Kind == "Wood" or d.Kind == "BigWood" or d.Kind == "Chair" then "Tree" else "Scrap", 10)
 				SfxController.Fx("RobotServo", d.To, 0.8, 0.7)
 				SfxController.Fx("Purchase", d.To, 0.5, 1.2)
 			end
-			require(UI.RunUI).Float(d.To + Vector3.new(0, 3, 0), if d.Where == "Fire" then "Fire" else "Settings", `+{d.N}`)
+			require(UI.RunUI).Float(d.To + Vector3.new(0, 3, 0), string.rep(if d.Where == "Fire" then "🔥" else "🔩", d.N), "+")
 		end
+	end)
+end
+
+-- raw meat at the fire: it flies in, sizzles, and the server lets the cooked piece hop out again
+function on.Cook(d)
+	on.Toss({ Kind = d.Kind, From = d.From, To = d.To, Where = "Cook" })
+	task.delay(d.Seconds, function()
+		SfxController.Fx("SeedPop", d.To, 0.8)
 	end)
 end
 
@@ -470,42 +556,6 @@ local function stepGrinder(dt: number)
 	for i, r in rollers do
 		r:PivotTo(r:GetPivot() * CFrame.Angles((if i == 1 then 1 else -1) * dt * 11, 0, 0))
 	end
-end
-
--- The dino alarm ----------------------------------------------------------------------------------------------------------------
-
-local alarm: any = nil
-local function stepAlarm()
-	local n = RS:GetAttribute("Run_Chewers") or 0
-	if not alarm then
-		if n == 0 then
-			return
-		end
-		local Cartoon = require(UI.Cartoon)
-		local at = Instance.new("Attachment")
-		at.WorldPosition = Vector3.new(0, 31, 0) -- (higher up it would hide behind the clock when you stand close)
-		at.Parent = workspace.Terrain
-		local b = Instance.new("BillboardGui")
-		b.Name = "PH_DinoAlarm"
-		b.ResetOnSpawn = false
-		b.Size = UDim2.fromOffset(190, 96)
-		b.AlwaysOnTop = true
-		b.LightInfluence = 0
-		b.Adornee = at
-		b.Parent = player:WaitForChild("PlayerGui")
-		local card = Cartoon.Soft(b, C3(200, 30, 40), { Size = UDim2.new(1, -14, 1, -14), AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), ImageTransparency = 0.05 })
-		Cartoon.Icon(card, "DinoHead", 74, { AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0, 6, 0.5, -4), ZIndex = 3 })
-		local text = Cartoon.TitleText(card, "x1", 40, { Position = UDim2.fromOffset(84, 4), Size = UDim2.new(1, -90, 0, 44), ZIndex = 3 })
-		Cartoon.Icon(card, "Amber", 28, { Position = UDim2.fromOffset(86, 46), ZIndex = 3 })
-		local minus = Cartoon.TitleText(card, "▼▼", 22, { Position = UDim2.fromOffset(118, 47), Size = UDim2.fromOffset(60, 26), TextColor3 = C3(255, 220, 70), ZIndex = 3 })
-		local scale = Instance.new("UIScale")
-		scale.Parent = card
-		alarm = { Gui = b, Text = text, Minus = minus, Scale = scale }
-	end
-	alarm.Gui.Enabled = n > 0 and not State.Cinematic and not State.HideUI
-	alarm.Text.Text = "x" .. n
-	alarm.Scale.Scale = 0.94 + math.abs(math.sin(os.clock() * 5)) * 0.08
-	alarm.Minus.Text = string.rep("▼", 1 + math.floor(os.clock() * 4) % 3)
 end
 
 -- Start ---------------------------------------------------------------------------------------------------------------------------
@@ -535,7 +585,24 @@ function RunHands.Init()
 		return p
 	end
 	takePrompt = prompt("Take", "TAKE", Enum.KeyCode.E, Enum.KeyCode.ButtonX)
-	takePrompt.Triggered:Connect(RunHands.Take)
+	takePrompt.Style = Enum.ProximityPromptStyle.Custom -- (the label over the thing says it, no bubble)
+	takePrompt.Triggered:Connect(function()
+		if targetFood() then
+			RunHands.EatNow()
+		else
+			RunHands.Take()
+		end
+	end)
+	Actions.Bind("PH_RunFood", function(_, state)
+		if state == Enum.UserInputState.Begin and not State.Downed and free() then
+			if targetFood() then
+				RunHands.Take()
+			else
+				RunHands.EatNow()
+			end
+		end
+		return Enum.ContextActionResult.Pass
+	end, false, Enum.KeyCode.F, Enum.KeyCode.DPadRight)
 
 	local function add(m: Instance)
 		if m:IsA("Model") then
@@ -594,7 +661,6 @@ function RunHands.Init()
 			slow = 0
 			look()
 			stepTorches()
-			stepAlarm()
 		end
 	end)
 end

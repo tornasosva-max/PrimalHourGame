@@ -48,14 +48,16 @@ local function edge(name: string, anchor: Vector2, pos: UDim2, size: UDim2, rota
 	edges[name] = f
 end
 
+local CALM = if require(Shared.Modules.Place).IsSurvival then 0.45 else 1 -- (v175: a pack at the fire must not paint the screen red)
+
 local function flash(side: string?, strength: number)
 	-- whole-screen tint pulse
 	-- even a small bite should be obvious; big hits go almost fully red at the edge
-	tint.BackgroundTransparency = math.clamp(0.82 - strength * 0.25, 0.55, 0.85)
+	tint.BackgroundTransparency = 1 - (1 - math.clamp(0.82 - strength * 0.25, 0.55, 0.85)) * CALM
 	TweenService:Create(tint, TweenInfo.new(0.35), { BackgroundTransparency = 1 }):Play()
 	for name, f in edges do
 		local s = if name == side then 0.5 + strength * 0.5 else 0.25 + strength * 0.3
-		f.BackgroundTransparency = math.clamp(1 - s, 0, 1)
+		f.BackgroundTransparency = math.clamp(1 - s * CALM, 0, 1)
 		TweenService:Create(f, TweenInfo.new(0.6, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), { BackgroundTransparency = 1 }):Play()
 	end
 end

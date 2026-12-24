@@ -11,30 +11,64 @@ local Survival = {
 	-- One day in seconds (Config.DayNight builds its clock from these in the survival place)
 	Clock = { Dawn = 12, Day = 170, Dusk = 22, Night = 100 },
 
-	-- The generator in the middle of the camp. One entry per level; Cost = gears for the NEXT level.
-	--   Light = safe circle (studs)   Open = how far the dark fog stands back   Fuel = how much it holds
+	-- The campfire in the middle of the camp (v175). Feed it until it is FULL and it goes up a level by itself.
+	--   Light = safe circle (studs)   Open = how far the wall of dark fog stands back   Fuel = full
 	Generator = {
-		{ Light = 50, Open = 155, Fuel = 100, Cost = 12 },
-		{ Light = 60, Open = 225, Fuel = 130, Cost = 35 },
-		{ Light = 72, Open = 330, Fuel = 170, Cost = 70 },
-		{ Light = 86, Open = 330, Fuel = 220 },
+		{ Light = 42, Open = 92, Fuel = 48 },
+		{ Light = 50, Open = 155, Fuel = 90 },
+		{ Light = 60, Open = 230, Fuel = 140 },
+		{ Light = 72, Open = 330, Fuel = 200 },
+		{ Light = 86, Open = 330, Fuel = 260 },
 	},
-	StartFuel = 60,
-	Burn = { Day = 0.16, Night = 0.42, PerPlayer = 0.18, PerNight = 0.012 }, -- fuel a second; +18 % per extra player
-	DinoDrain = 0.26, -- fuel a second lost for every dino chewing on the generator (the tiny ones: half)
+	StartFuel = 28,
+	AfterLevel = 0.35, -- a new level starts this full (plus what was left over)
+	Heat = 6, -- fuel for one little flame in the item labels
+	Burn = { Day = 0.13, Night = 0.28, PerPlayer = 0.2, PerLevel = 0.15, PerNight = 0.01 }, -- fuel a second; +20 % per extra player
+	DinoDrain = 0.26, -- fuel a second lost for every dino at the fire (the tiny ones: half)
 
-	-- v174: real things you carry. Burn = fuel in the machine, Grind = gears from the grinder.
+	-- Real things you carry. The label over a thing shows it with little pictures:
+	--   Fire = flames (x Heat fuel in the campfire)   Scrap = bolts (scrap from the grinder)   Food = forks (x FoodUnit)
+	--   Cook = what it turns into at the fire
 	Items = {
-		Wood = { Name = "Wood", Burn = 6, Grind = 1 },
-		Amber = { Name = "Amber", Burn = 13 },
-		Scrap = { Name = "Scrap", Grind = 3 },
+		Wood = { Name = "Log", Fire = 1, Scrap = 1 },
+		BigWood = { Name = "Big Log", Fire = 2, Scrap = 2 },
+		Amber = { Name = "Amber", Fire = 3 },
+		FuelCan = { Name = "Fuel Can", Fire = 5 },
+		Scrap = { Name = "Bolts", Scrap = 1 },
+		Pan = { Name = "Pan", Scrap = 1 },
+		Chair = { Name = "Chair", Fire = 1, Scrap = 1 },
+		Tire = { Name = "Tire", Scrap = 2 },
+		Radio = { Name = "Radio", Scrap = 2 },
+		Fan = { Name = "Fan", Scrap = 2 },
+		Sheet = { Name = "Metal Sheet", Scrap = 2 },
+		Microwave = { Name = "Microwave", Scrap = 3 },
+		TV = { Name = "TV", Scrap = 3 },
+		Washer = { Name = "Washing Machine", Scrap = 4 },
+		Engine = { Name = "Car Engine", Scrap = 5 },
+		MeatS = { Name = "Small Meat", Cook = "CookedS" },
+		MeatM = { Name = "Meat", Cook = "CookedM" },
+		MeatL = { Name = "Giant Meat", Cook = "CookedL" },
+		CookedS = { Name = "Cooked Bite", Food = 1 },
+		CookedM = { Name = "Steak", Food = 2 },
+		CookedL = { Name = "Giant Steak", Food = 4 },
+		Claw = { Name = "Dino Claw" }, -- the trader wants them
 		Seed = { Name = "Seed" }, -- drop it and it grows into a tree
 		Battery = { Name = "Battery" }, -- goes straight into your flashlight
 	},
-	ItemsMax = 150, -- lying around at the same time
+	CookSeconds = 4,
+	FoodUnit = 24,
+	MeatSizes = { 4, 9 }, -- dinos smaller than this drop small meat, then normal, then giant
+	ItemsMax = 230, -- lying around at the same time
+	-- things from the lost houses, by ring (W = weight)
+	Junk = {
+		{ Pan = 24, Chair = 20, Radio = 16, Tire = 16, Sheet = 14, Fan = 10 },
+		{ Radio = 12, Tire = 14, Sheet = 16, Fan = 14, Microwave = 20, TV = 16, FuelCan = 8 },
+		{ Microwave = 16, TV = 16, Washer = 24, Engine = 20, FuelCan = 14 },
+	},
 	-- the two machines: how close a thing (or you with DROP) has to be
-	Fire = { Zone = 8.8, Drop = 19 },
-	Grinder = { Pos = Vector3.new(-20, 0, -4), Zone = 5.5, Drop = 14 },
+	Fire = { Zone = 5.2, Drop = 12 },
+	Grinder = { Pos = Vector3.new(15.5, 0, 6), Zone = 4.6, Drop = 9 },
+	BenchPos = Vector3.new(16, 0, -5),
 
 	-- Your gear. Everybody starts with tier 1; a better one always replaces the old one.
 	Tools = {
@@ -65,70 +99,78 @@ local Survival = {
 	GrowSeconds = 170, -- a planted seed is a full tree again
 
 	-- Chests: the further from the camp, the better. Two or three rolls each (W = weight). Kinds:
-	--   Loose = things that hop out, Item = heals and traps, Tool / Armor / Gun = gear
-	ChestRings = { 140, 262 }, -- closer: Wood, then Iron, then Gold
+	--   Junk = things from Config.Junk hop out, Loose = this thing hops out, Item = heals and traps, Tool / Armor / Gun = gear
+	-- (v175: the wooden ones near the camp never hold better gear, only things for the grinder and small helpers)
+	ChestRings = { 150, 262 }, -- closer: Wood, then Iron, then Gold
 	Chests = {
 		Wood = {
-			Name = "Chest", Rolls = 2,
+			Name = "Chest", Rolls = 3,
 			Table = {
-				{ W = 20, Kind = "Loose", Id = "Scrap", N = 2 }, { W = 16, Kind = "Loose", Id = "Battery", N = 1 }, { W = 9, Kind = "Loose", Id = "Seed", N = 2 },
-				{ W = 18, Kind = "Item", Id = "Bandage", N = 2 }, { W = 8, Kind = "Item", Id = "TripwireSnare", N = 1 },
-				{ W = 9, Kind = "Tool", Id = "Axe", Tier = 2 }, { W = 9, Kind = "Tool", Id = "Pick", Tier = 2 }, { W = 10, Kind = "Tool", Id = "Sack", Tier = 2 },
-				{ W = 5, Kind = "Tool", Id = "Light", Tier = 2 }, { W = 5, Kind = "Armor", Tier = 1 }, { W = 2, Kind = "Gun", Ring = 1 },
+				{ W = 60, Kind = "Junk", Ring = 1, N = 1 }, { W = 12, Kind = "Loose", Id = "Scrap", N = 2 }, { W = 10, Kind = "Loose", Id = "Battery", N = 1 },
+				{ W = 7, Kind = "Loose", Id = "Seed", N = 2 }, { W = 11, Kind = "Item", Id = "Bandage", N = 1 },
 			},
 		},
 		Iron = {
 			Name = "Iron Chest", Rolls = 3,
 			Table = {
-				{ W = 16, Kind = "Loose", Id = "Scrap", N = 3 }, { W = 14, Kind = "Loose", Id = "Battery", N = 1 }, { W = 10, Kind = "Loose", Id = "Amber", N = 2 },
+				{ W = 60, Kind = "Junk", Ring = 2, N = 1 }, { W = 14, Kind = "Loose", Id = "Battery", N = 1 }, { W = 14, Kind = "Loose", Id = "Amber", N = 2 },
 				{ W = 12, Kind = "Item", Id = "MedSyringe", N = 1 }, { W = 8, Kind = "Item", Id = "TarGrenade", N = 1 }, { W = 8, Kind = "Item", Id = "FencePost", N = 1 },
-				{ W = 11, Kind = "Tool", Id = "Axe", Tier = 2 }, { W = 11, Kind = "Tool", Id = "Pick", Tier = 2 }, { W = 11, Kind = "Tool", Id = "Sack", Tier = 3 },
-				{ W = 9, Kind = "Tool", Id = "Light", Tier = 2 }, { W = 9, Kind = "Armor", Tier = 2 }, { W = 7, Kind = "Gun", Ring = 1 },
+				{ W = 5, Kind = "Tool", Id = "Axe", Tier = 2 }, { W = 5, Kind = "Tool", Id = "Pick", Tier = 2 }, { W = 5, Kind = "Tool", Id = "Sack", Tier = 2 },
+				{ W = 5, Kind = "Tool", Id = "Light", Tier = 2 }, { W = 4, Kind = "Armor", Tier = 2 }, { W = 3, Kind = "Gun", Ring = 1 },
 			},
 		},
 		Gold = {
 			Name = "Golden Chest", Rolls = 3,
 			Table = {
-				{ W = 12, Kind = "Loose", Id = "Amber", N = 4 }, { W = 10, Kind = "Loose", Id = "Battery", N = 2 },
+				{ W = 22, Kind = "Junk", Ring = 3, N = 2 }, { W = 12, Kind = "Loose", Id = "Amber", N = 4 }, { W = 10, Kind = "Loose", Id = "Battery", N = 2 },
 				{ W = 10, Kind = "Item", Id = "MedSyringe", N = 2 }, { W = 9, Kind = "Item", Id = "AutoTurret", N = 1 }, { W = 7, Kind = "Item", Id = "Flashbang", N = 2 },
 				{ W = 13, Kind = "Tool", Id = "Axe", Tier = 3 }, { W = 13, Kind = "Tool", Id = "Pick", Tier = 3 }, { W = 11, Kind = "Tool", Id = "Sack", Tier = 4 },
 				{ W = 9, Kind = "Tool", Id = "Light", Tier = 3 }, { W = 11, Kind = "Armor", Tier = 3 }, { W = 14, Kind = "Gun", Ring = 2 },
 			},
 		},
 	},
-	Hunger = { Max = 100, Seconds = 420, Starve = 2, Berry = 22, Meat = 38, Low = 30 },
+	Hunger = { Max = 100, Seconds = 560, Starve = 2, Berry = 14, Low = 30 },
 
 	-- Extra lives for a small team (a dead player normally comes back at sunrise)
 	Lives = { 2, 1, 0, 0, 0 },
 	RespawnSeconds = 5,
 
-	-- Workbench. Cost = gears from the shared pile (Costs = one price per step).
+	-- Workbench. Cost = scrap from the shared pile (Costs = one price per step; Team = the whole team has it).
+	-- Fire = the campfire has to be this big first.
 	Bench = {
-		{ Id = "Light", Name = "MORE LIGHT", Icon = "Sun" }, -- cost from Generator
-		{ Id = "Axe", Name = "BETTER AXE", Costs = { 18, 45 } },
-		{ Id = "Pick", Name = "BETTER PICK", Costs = { 18, 45 } },
-		{ Id = "Sack", Name = "BIGGER SACK", Icon = "Backpack", Costs = { 10, 24, 50 } },
-		{ Id = "Bandage", Name = "BANDAGE", Item = "Bandage", Cost = 4, Give = 2 },
-		{ Id = "Snare", Name = "TRAP", Item = "TripwireSnare", Cost = 6, Give = 1 },
-		{ Id = "Turret", Name = "TURRET", Item = "AutoTurret", Cost = 25, Give = 1 },
-		{ Id = "Gun", Name = "BETTER GUN", Icon = "WeaponDamage", Cost = 20 }, -- x the gun's level
+		{ Id = "Bed", Name = "BED", Team = true, Costs = { 8, 18, 30 }, Info = "Sleep more! Every night counts +1 day." },
+		{ Id = "Sack", Name = "BIGGER SACK", Icon = "Backpack", Costs = { 10, 24, 45 }, Info = "Carry more things." },
+		{ Id = "Bandage", Name = "BANDAGE", Item = "Bandage", Cost = 3, Give = 2, Info = "Heals you." },
+		{ Id = "Snare", Name = "TRAP", Item = "TripwireSnare", Cost = 5, Give = 1, Info = "Stops a dino." },
+		{ Id = "Axe", Name = "BETTER AXE", Costs = { 16, 40 }, Fire = 2, Info = "Chop and hit harder." },
+		{ Id = "Pick", Name = "BETTER PICK", Costs = { 14, 36 }, Fire = 2, Info = "Break amber faster." },
+		{ Id = "Turret", Name = "TURRET", Item = "AutoTurret", Cost = 22, Give = 1, Fire = 3, Info = "Shoots at dinos." },
+		{ Id = "Gun", Name = "BETTER GUN", Icon = "WeaponDamage", Cost = 18, Fire = 3, Info = "Your gun hits harder." }, -- x the gun's level
 	},
+	Beds = { Vector3.new(-13, 0, -9), Vector3.new(-16, 0, 0), Vector3.new(-13, 0, 9) },
+
+	-- The trader: comes on day First, then every Every days, stays until dark. One swap for each player:
+	-- pick 1 of 3 for dino claws (Price = by visit, the last one stays).
+	Trader = { First = 2, Every = 3, Price = { 1, 2, 3, 4, 5 }, Offers = { "Axe", "Sack", "Light" }, At = 34 },
 	DeployNights = 1.2, -- turrets and shock rods last this many days + nights
 
 	-- What is lying around. Refill = part of the empty ones that grow back every sunrise.
-	Nodes = { Amber = 34, Scrap = 30, Berries = 22, Chests = 20, Battery = 14, Refill = 0.55 },
+	Nodes = { Amber = 34, Scrap = 24, Berries = 16, Chests = 24, Battery = 14, Junk = 46, Refill = 0.55 },
 
 	-- Wild dinos by day: none at all until the light has been made bigger once, then only a few. They walk
 	-- around and leave you alone until you come close.
 	Wild = {
-		Count = { 0, 3, 4, 5 }, PerPlayer = 0.5, -- by generator level
+		Count = { 0, 3, 4, 5, 6 }, PerPlayer = 0.5, -- by fire level
 		Sight = 26,
 		Table = { Gallimimus = 26, Parasaurolophus = 20, Pachycephalosaurus = 14, Velociraptor = 10, Glyptodon = 12, Compsognathus = 8 },
-		MeatChance = 0.9,
+		ClawChance = 0.6,
 	},
 
-	-- Night attacks: points to spend on dinos. Each kind joins from its night on.
+	-- Night attacks: points to spend on dinos. Each kind joins from its day on.
+	-- v175: a small one on the very first night, then a BIG one every third night (told the day before, with
+	-- drums at sunset). The nights in between belong to the Stalker.
 	Attack = {
+		Every = 3, Big = 1.5,
 		Points = 6, PerNight = 2.6, PerPlayer = 0.55, -- (+55 % for every extra player)
 		AtFire = 0.72, -- this part goes for the machine, the rest for you
 		Alive = 3, AlivePerNight = 1, AlivePerPlayer = 2, AliveTop = 9, AliveMax = 16, -- at the same time
@@ -145,9 +187,9 @@ local Survival = {
 			{ Id = "ShadowbackAllosaurus", Cost = 9, From = 11, Pack = 1 },
 		},
 	},
-	BloodMoonEvery = 7, -- (never on a boss night)
+	BloodMoonEvery = 3, -- every third BIG attack is a blood moon (never with a boss)
 
-	-- The boss of each block of five nights (Health is for one player; PerHunter in Config.NightBosses adds more)
+	-- Bosses come with the first big attack from this day on (Health is for one player; PerHunter in Config.NightBosses adds more)
 	Bosses = {
 		[5] = { Id = "ThornjawRex", Health = 3200 },
 		[10] = { Id = "MossbackMatriarch", Health = 5200 },
@@ -159,7 +201,7 @@ local Survival = {
 
 	-- The Stalker: hunts anyone out in the dark
 	Stalker = {
-		FromNight = 2, -- (night 1 only when the lights go out)
+		FromNight = 2, -- (night 1 and big attacks: only when the fire goes out)
 		DarkSeconds = 13, BlackoutSeconds = 5,
 		Away = 78, Watch = 3.2, Rest = 26,
 		Chase = 0.96, -- x its normal running speed
@@ -193,7 +235,7 @@ local Survival = {
 			Waves = { { Velociraptor = 3 }, { Dilophosaurus = 2, Velociraptor = 2 }, { ShadowbackAllosaurus = 1 } },
 		},
 	},
-	RaidRings = { { 92, 128 }, { 168, 205 }, { 238, 282 } }, -- studs from camp; two landmarks in each
+	RaidRings = { { 112, 128 }, { 178, 205 }, { 250, 282 } }, -- studs from camp; two landmarks in each
 	RaidResetStuds = 130, -- everybody this far away = the raid starts over
 
 	-- Prizes of the gold chests, one gun for every player there

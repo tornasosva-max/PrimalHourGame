@@ -145,7 +145,7 @@ local function win(r: Raid)
 	end
 	Run.Drop("Scrap", pos, 6 + r.Info.Ring * 3)
 	Run.Drop("Amber", pos, 4 + r.Info.Ring * 2)
-	Run.Drop("Meat", pos, 2)
+	Run.Drop("CookedM", pos, 2)
 	if r.Info.Id == "Lab" then
 		for _ = 1, math.max(1, #near(r, 130)) do
 			Run.Drop("DNA", pos, 1, Config.DinoTurns[r.Info.Ring])

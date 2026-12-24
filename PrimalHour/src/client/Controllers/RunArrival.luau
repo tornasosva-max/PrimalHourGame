@@ -1,6 +1,6 @@
 -- RunArrival (v171, survival place only): how a run begins.
 --   1. falling through time   2. the helicopter over the jungle   3. a giant flyer hits it   4. black, crash
---   5. you wake up next to the burning wreck, look up at the generator ... SURVIVE 30 NIGHTS!
+--   5. you wake up in the grass, look up at the trees, then at a campfire ... SURVIVE 30 DAYS!
 -- Hand-off with the loading screen like the big intro (PH_IntroPlay / PH_IntroState). HOLD TO SKIP works for
 -- everybody on their own screen; the first one through tells the server to start the clock ("Ready").
 
@@ -279,11 +279,9 @@ function RunArrival.Play()
 		end
 		folder:ClearAllChildren()
 		table.clear(actors)
-		-- 5. awake: a blurry look at the wreck, then up at the light
-		local wreck = workspace:FindFirstChild("Wreck", true)
-		local w = if wreck and wreck:IsA("Model") then wreck:GetPivot().Position else V(24, 23, 15)
+		-- 5. awake: a blurry look at the sky and the treetops, then at the campfire
 		local home = V(0, 22, 0)
-		local eye = w * V(1, 0, 1) + V(-5.5, 24, 17) -- (a gap between the fences: wreck in front, the light to the left)
+		local eye = V(-17, 23.4, -12)
 		local t5 = os.clock()
 		RunService:UnbindFromRenderStep("PH_Arrival")
 		RunService:BindToRenderStep("PH_Arrival", Enum.RenderPriority.Camera.Value + 30, function()
@@ -292,8 +290,8 @@ function RunArrival.Play()
 			local k = smooth((t - 1.9) / 2.3)
 			local up = smooth((t - 1.2) / 2)
 			local at = eye + V(0, up * 2.6, 0)
-			local a = CFrame.lookAt(at, w + V(0, 2.4, 0)) * ANG(0, 0, 0.5 * (1 - up))
-			local b = CFrame.lookAt(at, home + V(0, 11, 0))
+			local a = CFrame.lookAt(at, at + V(-0.9, 1 - up * 0.3, 0.5)) * ANG(0, 0, 0.35 * (1 - up))
+			local b = CFrame.lookAt(at, home + V(0, 3.5, 0))
 			cam.CameraType = Enum.CameraType.Scriptable
 			cam.CFrame = a:Lerp(b, k) * ANG(math.noise(t, 2) * 0.03, math.noise(t, 6) * 0.03, 0)
 			cam.FieldOfView = 68
@@ -360,7 +358,7 @@ function RunArrival.Play()
 	-- (the run may be on already: a friend was faster)
 	if ReplicatedStorage:GetAttribute("Run_State") == "Play" then
 		task.wait(0.9)
-		require(Controllers.Parent.UI.RunUI).Title(`SURVIVE {Config.Nights} NIGHTS!`, "Chop wood and keep the light on!")
+		require(Controllers.Parent.UI.RunUI).Title(`SURVIVE {Config.Nights} DAYS!`, "Keep the fire burning!")
 	end
 end
 

@@ -228,6 +228,9 @@ function UltimateController.Init()
 			return Enum.ContextActionResult.Pass -- F flips vehicles while driving
 		end
 		if not player:GetAttribute("UltId") then
+			if require(game:GetService("ReplicatedStorage").Shared.Modules.Place).IsSurvival then
+				return Enum.ContextActionResult.Pass -- (v175: F eats there)
+			end
 			require(Controllers.Parent.UI.NotifyUI).Toast("No Ultimate yet! Get one in SKILLS.", "Info")
 			return Enum.ContextActionResult.Sink
 		end

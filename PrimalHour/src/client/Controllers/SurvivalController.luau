@@ -1,5 +1,6 @@
 -- SurvivalController (v171, survival place only): the world side of a run on your own screen.
---   * the wall of dark fog that stands back as the generator grows (Run_Open)
+--   * the wall of black fog: solid, and it moves back when the campfire goes up a level (Run_Open)
+--   * the campfire's bar over the flames, and a little flame that shows the way home (v175)
 --   * things on the ground hop out, spin and bob; chests swing open; signs over the camp and the landmarks
 --   * the dark: the screen closes in and a heart beats while Run_Danger grows; the Stalker's sounds
 -- All parts here are local, anchored and few: made for phones.
@@ -28,17 +29,21 @@ local SurvivalController = {}
 local player = Players.LocalPlayer
 local RS = ReplicatedStorage
 local folder: Folder
+local signGui: ScreenGui
 
 -- Fog wall ------------------------------------------------------------------------------------------------------
 
--- A bank of dark blocky clouds, three rows, each higher than the one before.
+-- A bank of black blocky clouds, three rows, each higher than the one before. Right behind the first row stands
+-- a wall you can't see and can't walk through (v175).
 local N = 40
 local C3 = Color3.fromRGB
 local LAYERS = {
-	{ Back = 0, See = 0.34, Low = 30, High = 40, Day = C3(92, 78, 168), Night = C3(24, 22, 56) },
-	{ Back = 13, See = 0.16, Low = 42, High = 54, Day = C3(66, 56, 136), Night = C3(15, 14, 42) },
-	{ Back = 28, See = 0, Low = 56, High = 74, Day = C3(44, 38, 102), Night = C3(9, 9, 28) },
+	{ Back = 1, Top = 56, Day = C3(30, 29, 42), Night = C3(14, 13, 24) },
+	{ Back = 9, Top = 61, Day = C3(38, 37, 54), Night = C3(17, 16, 30) },
+	{ Back = 18, Top = 67, Day = C3(48, 47, 68), Night = C3(21, 20, 38) },
 }
+local solid: { BasePart } = {}
+local solidCfs: { CFrame } = {}
 local BOTTOM = 8
 local tops: { number } = {}
 local walls: { BasePart } = {}
@@ -51,16 +56,26 @@ local function buildFog()
 			local p = Instance.new("Part")
 			p.Name = "Fog"
 			p.Anchored, p.CanCollide, p.CanQuery, p.CanTouch, p.CastShadow = true, false, false, false, false
-			p.Material = Enum.Material.SmoothPlastic
+			p.Material = Enum.Material.Neon -- (no light on it: sunlight turned the wall into separate slabs)
 			p.Color = layer.Day
-			p.Transparency = layer.See
-			table.insert(tops, math.floor((layer.Low + (i * 7 % 3) / 2 * (layer.High - layer.Low) + math.noise(i * 0.37, l * 7.1) * 6) / 3) * 3)
+
+			-- (the top rolls softly up and down: a bank of fog, not a row of towers)
+			table.insert(tops, layer.Top + math.floor(math.sin(i / N * math.pi * 10 + l * 2) * 1.5 + math.sin(i / N * math.pi * 4 + l) * 2 + 0.5))
 			CollectionService:AddTag(p, "CameraIgnore")
 			p.Parent = folder
 			table.insert(walls, p)
 			table.insert(cfs, CFrame.identity)
 			p:SetAttribute("Layer", l)
 		end
+	end
+	for i = 1, N do
+		local p = Instance.new("Part")
+		p.Name = "FogStop"
+		p.Anchored, p.CanCollide, p.CanQuery, p.CanTouch, p.CastShadow = true, true, false, false, false
+		p.Transparency = 1
+		p.CustomPhysicalProperties = PhysicalProperties.new(1, 0, 0)
+		p.Parent = folder
+		solid[i], solidCfs[i] = p, CFrame.identity
 	end
 end
 
@@ -70,7 +85,7 @@ local function placeFog(radius: number)
 	local shown = radius < RunShape.Radius and player:GetAttribute("PH_IntroState") ~= "Playing" -- (not in the arrival)
 	for l, layer in LAYERS do
 		local r = radius + layer.Back
-		local w = 2 * math.pi * r / N * 1.03
+		local w = 2 * math.pi * r / N * 1.06
 		for i = 1, N do
 			n += 1
 			local a = (i + l * 0.33) / N * math.pi * 2
@@ -79,6 +94,62 @@ local function placeFog(radius: number)
 		end
 	end
 	workspace:BulkMoveTo(walls, cfs, Enum.BulkMoveMode.FireCFrameChanged)
+	local r = radius + 1.5
+	for i, p in solid do
+		local a = i / N * math.pi * 2
+		p.Size = Vector3.new(2 * math.pi * r / N * 1.1, 200, 5)
+		solidCfs[i] = CFrame.new(math.cos(a) * r, if radius < RunShape.Radius then 80 else -400, math.sin(a) * r) * CFrame.Angles(0, -a + math.pi / 2, 0)
+	end
+	workspace:BulkMoveTo(solid, solidCfs, Enum.BulkMoveMode.FireCFrameChanged)
+end
+
+-- where you stand close to it: smoke rolls out, and a sign tells how to get further
+local breath: any = nil
+local function stepBreath()
+	local cam = workspace.CurrentCamera.CFrame.Position
+	local flat = Vector3.new(cam.X, 0, cam.Z)
+	local near = fogAt < RunShape.Radius and flat.Magnitude > fogAt - 42 and not State.Cinematic
+	if not breath then
+		if not near then
+			return
+		end
+		local p = Instance.new("Part")
+		p.Name = "Breath"
+		p.Anchored, p.CanCollide, p.CanQuery, p.CanTouch, p.CastShadow, p.Transparency = true, false, false, false, false, 1
+		p.Size = Vector3.new(56, 22, 1)
+		p.Parent = folder
+		local e = Instance.new("ParticleEmitter")
+		e.Texture = "rbxasset://textures/particles/smoke_main.dds"
+		e.Color = ColorSequence.new(C3(26, 24, 44))
+		e.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 7), NumberSequenceKeypoint.new(1, 13) })
+		e.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(0.25, 0.35), NumberSequenceKeypoint.new(1, 1) })
+		e.Lifetime = NumberRange.new(2.5, 4)
+		e.Rate = 16
+		e.Speed = NumberRange.new(0.5, 2)
+		e.EmissionDirection = Enum.NormalId.Front
+		e.RotSpeed = NumberRange.new(-14, 14)
+		e.LightInfluence = 0.3
+		e.Parent = p
+		local Plain = require(UI.Plain)
+		local b = Instance.new("BillboardGui")
+		b.Name = "PH_FogSign"
+		b.ResetOnSpawn = false
+		b.LightInfluence = 0
+		b.AlwaysOnTop = true
+		b.Size = UDim2.fromOffset(260, 46)
+		b.Adornee = p
+		b.Parent = signGui
+		local text = Plain.Text(b, "", 19, { Size = UDim2.new(1, 0, 0, 24) })
+		Plain.Text(b, "Feed the campfire!", 14, { Position = UDim2.fromOffset(0, 24), Size = UDim2.new(1, 0, 0, 18), TextColor3 = Plain.GREY })
+		breath = { Part = p, Smoke = e, Gui = b, Text = text }
+	end
+	breath.Smoke.Enabled = near
+	breath.Gui.Enabled = near and flat.Magnitude > fogAt - 24
+	if near and flat.Magnitude > 1 then
+		local at = flat.Unit * (fogAt - 1.5)
+		breath.Part.CFrame = CFrame.lookAt(Vector3.new(at.X, 31, at.Z), Vector3.new(0, 31, 0))
+		breath.Text.Text = `🔥 LEVEL {(RS:GetAttribute("Run_Level") or 1) + 1} opens this`
+	end
 end
 
 local function paintFog()
@@ -91,7 +162,7 @@ end
 
 local fogTarget = 0
 local function stepFog(dt: number)
-	local want = RS:GetAttribute("Run_Open") or 155
+	local want = RS:GetAttribute("Run_Open") or 92
 	if want ~= fogTarget then
 		if fogTarget == 0 or want < fogTarget then
 			fogAt = want
@@ -111,14 +182,11 @@ local shown = 0
 local lastBeat = 0
 
 local function stepDark(dt: number)
-	local cam = workspace.CurrentCamera
-	local flat = Vector2.new(cam.CFrame.X, cam.CFrame.Z).Magnitude
-	local deep = if fogTarget < RunShape.Radius and not State.Cinematic then math.clamp((flat - fogTarget + 4) / 30, 0, 1) else 0
 	local danger = player:GetAttribute("Run_Danger") or 0
 	if player:GetAttribute("Run_Dead") or State.Cinematic then
 		danger = 0
 	end
-	shown += (math.max(danger * 0.6, deep) - shown) * math.min(1, dt * 4)
+	shown += (danger * 0.6 - shown) * math.min(1, dt * 4)
 	grade.Enabled = shown > 0.01
 	grade.Brightness = -0.13 * shown
 	grade.Contrast = 0.1 * shown
@@ -178,15 +246,15 @@ local function stepStalker()
 		if root then
 			dressed = m
 			local at = Instance.new("Attachment")
-			at.Position = Vector3.new(0, 7, -9)
+			at.Position = Vector3.new(0, 4, -3)
 			at.Parent = root
 			local l = Instance.new("PointLight")
-			l.Color, l.Range, l.Brightness, l.Shadows = Color3.fromRGB(255, 40, 40), 34, 3.4, false
+			l.Color, l.Range, l.Brightness, l.Shadows = Color3.fromRGB(255, 60, 50), 16, 2, false
 			l.Parent = at
 			local e = Instance.new("ParticleEmitter")
 			e.Texture = "rbxasset://textures/particles/smoke_main.dds"
 			e.Color = ColorSequence.new(Color3.fromRGB(70, 20, 90), Color3.fromRGB(16, 8, 26))
-			e.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 4), NumberSequenceKeypoint.new(1, 9) })
+			e.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1.6), NumberSequenceKeypoint.new(1, 3.6) })
 			e.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.5), NumberSequenceKeypoint.new(1, 1) })
 			e.Lifetime = NumberRange.new(0.8, 1.5)
 			e.Rate = 14
@@ -277,7 +345,6 @@ end
 -- Signs in the air: the way home, and the places worth going to ---------------------------------------------------------
 
 local signs: { any } = {}
-local signGui: ScreenGui
 local function sign(pos: Vector3, icon: string, text: string, color: Color3, minDist: number, maxDist: number, show: () -> boolean)
 	local Cartoon = require(UI.Cartoon)
 	local p = Instance.new("Attachment")
@@ -288,11 +355,16 @@ local function sign(pos: Vector3, icon: string, text: string, color: Color3, min
 	b.Adornee = p
 	b.AlwaysOnTop = true
 	b.LightInfluence = 0
-	b.Size = UDim2.fromOffset(150, 74)
+	b.Size = UDim2.fromOffset(130, 44)
 	b.Enabled = false
 	b.Parent = signGui
-	Cartoon.Icon(b, icon, 44, { AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.fromScale(0.5, 0) })
-	Cartoon.TitleText(b, text, 17, { TextXAlignment = Enum.TextXAlignment.Center, Position = UDim2.fromOffset(0, 46), Size = UDim2.new(1, 0, 0, 22), TextColor3 = color })
+	local Plain = require(UI.Plain)
+	if icon == "🔥" then
+		Plain.Text(b, icon, 24, { Size = UDim2.new(1, 0, 0, 28) })
+	else
+		Cartoon.Icon(b, icon, 26, { AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.fromScale(0.5, 0) })
+	end
+	Plain.Text(b, text, 12, { Position = UDim2.fromOffset(0, 27), Size = UDim2.new(1, 0, 0, 15), TextColor3 = color })
 	table.insert(signs, { Gui = b, Pin = p, Pos = pos, Min = minDist, Max = maxDist, Show = show })
 end
 
@@ -304,14 +376,14 @@ local function buildSigns()
 	end
 	table.clear(signs)
 	signSeed = RS:GetAttribute("RunSeed")
-	sign(Vector3.new(0, 52, 0), "Sun", "HOME", Color3.fromRGB(255, 220, 90), 75, 900, function()
-		return (RS:GetAttribute("Run_Chewers") or 0) == 0 -- (else the dino alarm hangs there: RunHands)
+	sign(Vector3.new(0, 40, 0), "🔥", "", Color3.fromRGB(255, 220, 90), 70, 900, function()
+		return true
 	end)
 	for i, l in RunShape.Layout().Landmarks do
 		local def = Config.Raids[l.Id]
 		local pos = Vector3.new(l.Pos.X, 60, l.Pos.Y)
 		sign(pos, def.Icon, def.Name, def.Color, 45, 260, function()
-			if l.Pos.Magnitude > (RS:GetAttribute("Run_Open") or 155) then
+			if l.Pos.Magnitude > (RS:GetAttribute("Run_Open") or 92) then
 				return false
 			end
 			for _, m in CollectionService:GetTagged("RunLandmark") do
@@ -334,6 +406,69 @@ local function stepSigns()
 		local d = ((s.Pos - at) * Vector3.new(1, 0, 1)).Magnitude
 		s.Gui.Enabled = not hide and d > s.Min and d < s.Max and s.Show()
 	end
+end
+
+-- The campfire's bar: level, how full, and how many dinos are putting it out right now
+local fire: any = nil
+local function stepFire()
+	local Plain = require(UI.Plain)
+	if not fire then
+		local at = Instance.new("Attachment")
+		at.Parent = workspace.Terrain
+		local b = Instance.new("BillboardGui")
+		b.Name = "PH_Campfire"
+		b.ResetOnSpawn = false
+		b.AlwaysOnTop = true
+		b.LightInfluence = 0
+		b.Size = UDim2.fromOffset(200, 64)
+		b.SizeOffset = Vector2.new(0, 0.5)
+		b.Adornee = at
+		b.Parent = signGui
+		local dinos = Plain.Text(b, "", 19, { Size = UDim2.new(1, 0, 0, 24), TextColor3 = Plain.RED })
+		local text = Plain.Text(b, "", 14, { Position = UDim2.fromOffset(0, 26), Size = UDim2.new(1, 0, 0, 18) })
+		local _, set = Plain.Bar(b, Plain.ORANGE, { AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 47), Size = UDim2.fromOffset(130, 9) })
+		fire = { At = at, Gui = b, Dinos = dinos, Text = text, Set = set }
+	end
+	local cam = workspace.CurrentCamera.CFrame.Position
+	local flat = Vector3.new(cam.X, 0, cam.Z).Magnitude
+	fire.Gui.Enabled = not State.Cinematic and not State.TabletOpen and flat < 75 and RS:GetAttribute("Run_State") == "Play"
+	if not fire.Gui.Enabled then
+		return
+	end
+	local level = RS:GetAttribute("Run_Level") or 1
+	local fuel, max = RS:GetAttribute("Run_Fuel") or 0, RS:GetAttribute("Run_FuelMax") or 48
+	fire.At.WorldPosition = Vector3.new(0, 27.5 + level * 0.9, 0)
+	local top = level >= #Config.Generator
+	fire.Text.Text = if RS:GetAttribute("Run_Dark") then "THE FIRE IS OUT!" else `Fire level {level}{if top then " (max)" else ""}   {math.floor(fuel)}/{max}`
+	fire.Text.TextColor3 = if fuel / max < 0.2 then Plain.RED else Plain.WHITE
+	fire.Set(fuel / max, if fuel / max < 0.2 then Plain.RED else Plain.ORANGE)
+	local n = RS:GetAttribute("Run_Chewers") or 0
+	fire.Dinos.Visible = n > 0
+	fire.Dinos.Text = `🦖 x{n} {if os.clock() % 1 < 0.5 then "⬇" else "  "}`
+end
+
+-- The trader's thought: how many claws
+local traders: { [Instance]: BillboardGui } = {}
+local function addTrader(m: Instance)
+	local part = m:WaitForChild("Prompt", 5)
+	if not part then
+		return
+	end
+	local Plain = require(UI.Plain)
+	local b = Instance.new("BillboardGui")
+	b.Name = "PH_TraderThought"
+	b.ResetOnSpawn = false
+	b.LightInfluence = 0
+	b.AlwaysOnTop = true
+	b.MaxDistance = 110
+	b.Size = UDim2.fromOffset(74, 34)
+	b.StudsOffsetWorldSpace = Vector3.new(0, 6, 0)
+	b.Adornee = part :: BasePart
+	b.Parent = signGui
+	local g = Plain.Glass(b, 14, { Size = UDim2.fromScale(1, 1), BackgroundColor3 = Color3.new(1, 1, 1), BackgroundTransparency = 0.05 })
+	require(Shared.Modules.RunItems).Picture(g, "Claw", 32, { Position = UDim2.fromOffset(6, 1), ZIndex = 2 })
+	Plain.Text(g, `x{m:GetAttribute("Price") or 1}`, 17, { Position = UDim2.fromOffset(38, 0), Size = UDim2.new(1, -40, 1, 0), ZIndex = 2 })
+	traders[m] = b
 end
 
 -- Sounds from the server's messages ---------------------------------------------------------------------------------------
@@ -391,6 +526,16 @@ function SurvivalController.Init()
 	end
 	CollectionService:GetInstanceAddedSignal("RunChest"):Connect(addChest)
 	Net.Get("Run").OnClientEvent:Connect(onRun)
+	for _, m in CollectionService:GetTagged("RunTrader") do
+		task.spawn(addTrader, m)
+	end
+	CollectionService:GetInstanceAddedSignal("RunTrader"):Connect(addTrader)
+	CollectionService:GetInstanceRemovedSignal("RunTrader"):Connect(function(m)
+		if traders[m] then
+			traders[m]:Destroy()
+			traders[m] = nil
+		end
+	end)
 
 	local slow = 0
 	RunService.RenderStepped:Connect(function(dt)
@@ -401,6 +546,8 @@ function SurvivalController.Init()
 		if slow > 0.25 then
 			slow = 0
 			stepSigns()
+			stepFire()
+			stepBreath()
 			stepLamps()
 			stepStalker()
 		end

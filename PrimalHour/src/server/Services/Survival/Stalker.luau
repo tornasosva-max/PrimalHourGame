@@ -79,6 +79,8 @@ local function spawnFor(player: Player)
 	go("Watch")
 	d.Target = player
 	d.Ghost = true
+	-- it is quick on its feet right after it found you, then a little slower: you can outrun it into the light
+	Run.Fire("StalkerNear", { Player = player })
 	d.Brain = function(dd): boolean
 		local r = Run.Root(player)
 		local t = os.clock() - phaseAt
@@ -135,7 +137,7 @@ local function spawnFor(player: Player)
 			end
 			dd.LastSeenTarget = os.clock()
 			local to = flat(r.Position - dd.Root.Position)
-			if to.Magnitude > 14 then -- (it is tall: closer and it would stand on top of you)
+			if to.Magnitude > 5.5 then
 				local goal = r.Position
 				DinoService.MoveTo(dd, goal, dd.Def.Speed.Run * S.Chase)
 			else
@@ -179,14 +181,12 @@ function Stalker.Step(dt: number)
 		local root = Run.Root(p)
 		local need = math.huge
 		if root and not p:GetAttribute("DinoSpecies") then
-			local r = flat(root.Position).Magnitude
-			local open = Run.Open()
-			if r > open + 6 then
-				need = 4 -- past the fog there is nothing but dark, day and night
-			elseif Run.IsNight and not Run.Lit(root.Position) then
+
+			-- (v175: the fog is a wall now, so nobody is past it. Big attack nights belong to the dinos)
+			if Run.IsNight and not Run.Lit(root.Position) then
 				if Run.Dark then
 					need = S.BlackoutSeconds
-				elseif Run.Night >= S.FromNight then
+				elseif Run.Nights >= S.FromNight and Run.NightKind ~= "Big" then
 					need = S.DarkSeconds
 				end
 			end

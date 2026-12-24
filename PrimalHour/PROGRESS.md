@@ -3228,3 +3228,28 @@ The owner's list, all built (format like 99 Nights; map, names, dinos and models
 - Testing notes: `screen_capture` does not show AlwaysOnTop billboards. `require` from `execute_luau` gets its OWN copy of a module, so
   use real input or `RunTest`. This laptop needs 10-40 s for a map when Studio and the game run together.
 - **Published** 2026-12-23: Survival 116862601856811 version 7 (going back = version 6). Lobby and open world were not touched.
+
+## v175 - The campfire opens the map; quiet camp, quiet screen (2026-12-24, NOT published yet)
+The owner's list after playing v174, plus the plan from studying 99 Nights (format only; map, names and models are our own):
+- **Camp:** only campfire, workbench, grinder and three logs on a round meadow (`build/Run/RunProps`, `RunBuilder`). Beds and the trader join later.
+- **Campfire = the map key.** It burns down all the time (`Burn`); fill the bar and it goes up a level by itself (`Generator`: 48 / 90 / 140 / 200 / 260 fuel)
+  and the fog moves back (92 / 155 / 230 / 330 studs). Bar over the fire, sign at the fog: "LEVEL 2 opens this".
+- **Fog:** black, no see-through, no light on it (Neon, else the sun turns it into slabs), a solid ring behind it, and the server puts anyone past it back.
+- **Things** (`shared/Modules/RunItems`): microwave, TV, radio, fan, tire, chair, pan, washer, engine, fuel can... The label over a thing shows
+  little pictures: every flame = 6 fuel, every bolt = 1 scrap, every fork = 24 food.
+- **Meat:** dinos drop small / normal / big meat by size; put it in the fire, it hops out cooked; E or F eats it. Claws are the trader's money.
+- **Chests:** wooden ones never hold better gear, iron ones in about 45 of 100 cases, golden ones often.
+- **Nights** (`planNight`): small attack on night 1, BIG one every 3rd night (told the day before, drums at dusk), the Stalker on the others.
+  A boss waits for the next big attack, so sleeping past its day does not lose it.
+- **Beds** (workbench, 8 scrap): each one makes a night count one day more. **Trader** (`Services/Survival/Trader`): day 2, then every 3rd day, pick 1 of 3.
+- **Dinos stand on the ground:** `DinoClient.standOn` finds the floor, `readSoles` + `plant` keep the lowest foot on it while walking.
+- **Stalker:** about 13 studs with antlers, twice a player.
+- **Screen** (`UI/Plain`, `UI/RunHud`, `UI/RunUI`, `UI/PlainPrompt`): day + one line, thin food bar, small tiles; health only when hurt; small [E] pills
+  instead of Roblox's bubbles; no dino names, only a thin bar while it is hurt; no red "dino near" edge.
+- **Tested** in Studio, one player, PC and iPhone 17 Pro simulator, with real keys, clicks and taps: feeding, level up, fog wall, cooking, eating, bench,
+  beds (day 1 > 4 > 7), trader, sack tray, chests, big attack, Stalker, game over. Feet measured: standing within 0.1 stud, walking within about 0.5 on
+  average; on steep steps a foot can still dip for a moment.
+- **Not tested:** 2+ players, a real phone, the boss nights, winning at night 30, labels as "always on top" on a real screen, how fast the fire feels over a whole run.
+- The shared files DinoClient, DinoService, HUD, MobileControls, PhaseUI, CombatController, UltimateController and HitFeedbackController changed too:
+  test the open world and the lobby again before their next publish.
+- Next: 4 lost scientists, more to build in camp, diamonds + starter classes, other lands and the ending.
