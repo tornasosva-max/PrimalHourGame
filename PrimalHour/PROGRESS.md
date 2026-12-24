@@ -3206,7 +3206,7 @@ ending, Endless. Players keep today's game until everything is ready; the start 
   dropped the sign-in and Publish As only said "Fetch failed" until the owner signed in again.
 - Still to do: names of the two places, server sizes (all 50; wanted Lobby 24, Survival 5; needs universe.place:write).
 
-## v174 - Survival plays like a survival game: axe, dragging, grinder, no guns (2026-12-23, NOT published yet)
+## v174 - Survival plays like a survival game: axe, dragging, grinder, no guns (2026-12-23, PUBLISHED as Survival version 7)
 The owner's list, all built (format like 99 Nights; map, names, dinos and models are our own):
 - **Calm days.** No wild dinos at all until the light was made bigger once; then 3-5 that only bite when you come close (`Wild.Count`, `Sight`).
 - **Start gear:** Old Axe, Old Pickaxe, flashlight, a sack for 5. No gun. Run tools live in `Config/Weapons` (RunAxe1-3, RunPick1-3), only
@@ -3227,3 +3227,4 @@ The owner's list, all built (format like 99 Nights; map, names, dinos and models
 - **Not tested:** 2+ players (two people grabbing one log!), a real phone, nights 3+ with an axe only, the boss with an axe.
 - Testing notes: `screen_capture` does not show AlwaysOnTop billboards. `require` from `execute_luau` gets its OWN copy of a module, so
   use real input or `RunTest`. This laptop needs 10-40 s for a map when Studio and the game run together.
+- **Published** 2026-12-23: Survival 116862601856811 version 7 (going back = version 6). Lobby and open world were not touched.
