@@ -3191,3 +3191,17 @@ ending, Endless. Players keep today's game until everything is ready; the start 
   open world must first be published as another place, then `Places.luau` changes (Lobby = 117158961346097,
   World = the other id) and all three places are published again with the new ids. Needs the owner's yes.
 - Still to do: names of the two places, server sizes (both 50; wanted Lobby 24, Survival 5).
+
+## v173 - The lobby is the start place (2026-12-23, owner said yes)
+- **Place ids changed.** Everybody who presses Play now lands in the lobby:
+  - Lobby = **117158961346097** (the start place, Roblox name "Primal Hour"; live version 496)
+  - World = **77177898662932** (the open world, Roblox name "osvaldito5's Place: 12242026_2"; an exact copy of v169)
+  - Survival = 116862601856811 ("..._1", live version 6)
+- **Careful:** for open world work open place 77177898662932, NOT "Primal Hour". Never run WorldBuilder in the lobby.
+- Going back: in the version history of 117158961346097, version 493 is the last live open world.
+- Tested after publishing with real teleports in Studio (one player): lobby -> Survival -> lobby -> open world.
+  Not tested: saves across a trip in the real game, 2+ players, a real phone.
+- The open world (v169 code) has no way back to the lobby yet: players leave and join again.
+- Studio: do not start a second Studio while one is open (the computer-use open_application call did that): Roblox
+  dropped the sign-in and Publish As only said "Fetch failed" until the owner signed in again.
+- Still to do: names of the two places, server sizes (all 50; wanted Lobby 24, Survival 5; needs universe.place:write).
