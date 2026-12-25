@@ -296,48 +296,48 @@ local Dinos = {
 		Description = "The king of the valley. Three phases, each angrier than the last.",
 	},
 	-- v171: only in survival runs (Services/Survival/Stalker drives it; it can't be killed, only scared by light)
-	-- Survival runs only (v178): real animals by day, and the Husks, the Stalker's own pack (rigs: Voxel/AnimalBody, HuskBody)
-	WildHare = {
-		DisplayName = "Hare", Danger = "Docile", Diet = "Omnivore", Health = 20, Payout = 0, Size = 1.6, Group = "Solo", GroupSize = { 1, 1 },
+	-- Survival runs only (v179): wild dinos by day, and the Husks, the Stalker's own pack (tools/creatures/roster/run_kit.py)
+	Microceratus = {
+		DisplayName = "Microceratus", Danger = "Docile", Diet = "Omnivore", Health = 20, Payout = 0, Size = 2.5, Group = "Solo", GroupSize = { 1, 1 },
 		Times = { "Day" }, Biomes = {}, Creature = true,
 		Speed = { Walk = 7, Run = 25 }, Damage = 1, AttackRange = 6, AttackCooldown = 1.8, Sight = 60,
-		Form = "Quad", Look = { Primary = C(168, 138, 104), Secondary = C(239, 228, 210), Accent = C(127, 99, 73) },
-		Description = "Quick and shy.",
+		Form = "Quad", Look = { Primary = C(217, 162, 78), Secondary = C(251, 238, 203), Accent = C(240, 196, 104), Frill = true },
+		Description = "Tiny, quick and shy.",
 	},
-	WildGoat = {
-		DisplayName = "Horned Goat", Danger = "Docile", Diet = "Omnivore", Health = 60, Payout = 0, Size = 3.6, Group = "Solo", GroupSize = { 1, 1 },
+	Ouranosaurus = {
+		DisplayName = "Ouranosaurus", Danger = "Docile", Diet = "Omnivore", Health = 60, Payout = 0, Size = 3.7, Group = "Solo", GroupSize = { 1, 1 },
 		Times = { "Day" }, Biomes = {}, Creature = true,
 		Speed = { Walk = 6, Run = 21 }, Damage = 5, AttackRange = 6, AttackCooldown = 1.8, Sight = 60,
-		Form = "Quad", Look = { Primary = C(216, 208, 194), Secondary = C(241, 236, 226), Accent = C(111, 98, 84) },
-		Description = "Runs away when you come close.",
+		Form = "Biped", Look = { Primary = C(95, 174, 134), Secondary = C(243, 236, 196), Accent = C(240, 135, 60) },
+		Description = "Eats leaves. Runs away when you come close.",
 	},
-	WildBoar = {
-		DisplayName = "Boar", Danger = "Territorial", Diet = "Omnivore", Health = 100, Payout = 0, Size = 3.8, Group = "Solo", GroupSize = { 1, 1 },
+	Styracosaurus = {
+		DisplayName = "Styracosaurus", Danger = "Territorial", Diet = "Omnivore", Health = 100, Payout = 0, Size = 4, Group = "Solo", GroupSize = { 1, 1 },
 		Times = { "Day" }, Biomes = {}, Creature = true,
 		Speed = { Walk = 6, Run = 22 }, Damage = 10, AttackRange = 6, AttackCooldown = 1.8, Sight = 60,
-		Form = "Quad", Look = { Primary = C(91, 70, 54), Secondary = C(122, 99, 80), Accent = C(239, 228, 200) },
-		Description = "Lowers its head and charges.",
+		Form = "Quad", Look = { Primary = C(201, 103, 74), Secondary = C(242, 217, 176), Accent = C(240, 182, 76), Frill = true, Horns = 3 },
+		Description = "Lowers its big horn and charges.",
 	},
-	WildWolf = {
-		DisplayName = "Wolf", Danger = "Predator", Diet = "Omnivore", Health = 90, Payout = 0, Size = 3.9, Group = "Solo", GroupSize = { 1, 1 },
+	Deinonychus = {
+		DisplayName = "Deinonychus", Danger = "Predator", Diet = "Omnivore", Health = 90, Payout = 0, Size = 3.5, Group = "Solo", GroupSize = { 1, 1 },
 		Times = { "Day" }, Biomes = {}, Creature = true,
 		Speed = { Walk = 8, Run = 24 }, Damage = 8, AttackRange = 6, AttackCooldown = 1.8, Sight = 60,
-		Form = "Quad", Look = { Primary = C(124, 129, 136), Secondary = C(211, 210, 205), Accent = C(70, 74, 82) },
+		Form = "Biped", Look = { Primary = C(63, 136, 160), Secondary = C(240, 232, 204), Accent = C(255, 138, 52) },
 		Description = "Never hunts alone.",
 	},
-	WildBear = {
-		DisplayName = "Bear", Danger = "Territorial", Diet = "Omnivore", Health = 300, Payout = 0, Size = 6, Group = "Solo", GroupSize = { 1, 1 },
+	Stegosaurus = {
+		DisplayName = "Stegosaurus", Danger = "Territorial", Diet = "Omnivore", Health = 300, Payout = 0, Size = 5.6, Group = "Solo", GroupSize = { 1, 1 },
 		Times = { "Day" }, Biomes = {}, Creature = true,
 		Speed = { Walk = 5, Run = 18 }, Damage = 24, AttackRange = 6, AttackCooldown = 1.8, Sight = 60,
-		Form = "Quad", Look = { Primary = C(95, 65, 44), Secondary = C(125, 90, 64), Accent = C(63, 42, 28) },
+		Form = "Quad", Look = { Primary = C(127, 154, 76), Secondary = C(232, 226, 176), Accent = C(238, 122, 58) },
 		Description = "Big, strong and very grumpy.",
 	},
-	MoonFox = {
-		DisplayName = "Moon Fox", Danger = "Docile", Diet = "Omnivore", Health = 45, Payout = 0, Size = 2.6, Group = "Solo", GroupSize = { 1, 1 },
+	MoonRaptor = {
+		DisplayName = "Moon Raptor", Danger = "Docile", Diet = "Omnivore", Health = 45, Payout = 0, Size = 2.9, Group = "Solo", GroupSize = { 1, 1 },
 		Times = { "Day" }, Biomes = {}, Creature = true,
 		Speed = { Walk = 9, Run = 25.5 }, Damage = 1, AttackRange = 6, AttackCooldown = 1.8, Sight = 60,
-		Form = "Quad", Look = { Primary = C(201, 214, 238), Secondary = C(255, 255, 255), Accent = C(95, 227, 255) },
-		Description = "Very rare. Its tail glows.",
+		Form = "Biped", Look = { Primary = C(143, 178, 234), Secondary = C(255, 255, 255), Accent = C(95, 227, 255) },
+		Description = "Very rare. Its feathers glow.",
 	},
 	HuskPup = {
 		DisplayName = "Husk Pup", Danger = "Predator", Diet = "Omnivore", Health = 45, Payout = 0, Size = 2, Group = "Solo", GroupSize = { 1, 1 },

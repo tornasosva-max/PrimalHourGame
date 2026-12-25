@@ -21,6 +21,7 @@ local Cartoon = require(UI.Cartoon)
 local ClassPicker = require(UI.ClassPicker)
 
 local SkillsApp = {}
+local LOBBY = require(Shared.Modules.Place).IsLobby -- (v179: the skills fill the whole screen there)
 local P = Classes.Progression
 
 local WHITE = Color3.new(1, 1, 1)
@@ -34,6 +35,7 @@ local BW, BH = 516, 452 -- the board is drawn at this size and scaled to fit
 local NODE_Y = { 78, 178, 278, 388 }
 
 local canvas: Frame
+local column: Frame? = nil -- lobby: a picture of every class, to look at its skills
 local detail: ImageLabel
 local badge: ImageLabel
 local badgeText: TextLabel
@@ -211,6 +213,44 @@ local function showDetail(classId: string, b: number, n: number)
 	end
 end
 
+local function renderColumn(classId: string)
+	local col = column
+	if not col then
+		return
+	end
+	for _, c in col:GetChildren() do
+		if c:IsA("GuiObject") then
+			c:Destroy()
+		end
+	end
+	local data = classes()
+	for i, id in Classes.Order do
+		local own = data.Owned[id] ~= nil
+		local b = Cartoon.Card(col, if id == classId then Cartoon.GOLD elseif id == data.Active then Color3.fromRGB(78, 150, 70) else CLAY, { Name = id, LayoutOrder = i, SliceScale = 0.24 }, true) :: any
+		local em = Instance.new("ImageLabel")
+		em.BackgroundTransparency = 1
+		em.AnchorPoint = Vector2.new(0.5, 0.5)
+		em.Position = UDim2.fromScale(0.5, 0.47)
+		em.Size = UDim2.fromScale(0.8, 0.8)
+		em.ScaleType = Enum.ScaleType.Fit
+		em.ImageTransparency = if own then 0 else 0.55
+		em.ZIndex = 3
+		em.Parent = b
+		Icons.ClassImage(em, id)
+		if not own then
+			Cartoon.Icon(b, "Lock", 26, { AnchorPoint = Vector2.new(1, 1), Position = UDim2.new(1, -3, 1, -6), ZIndex = 4 })
+		elseif data.Owned[id].Points > 0 then
+			Cartoon.Icon(b, "Sparkle", 30, { AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, 2, 0, -2), ZIndex = 4 })
+		end
+		Cartoon.Bouncy(b, 1.05)
+		b.Activated:Connect(function()
+			viewing = id
+			selected = nil
+			SkillsApp.RenderTree()
+		end)
+	end
+end
+
 function SkillsApp.RenderTree()
 	local old = canvas:FindFirstChild("Board")
 	if old then
@@ -223,6 +263,7 @@ function SkillsApp.RenderTree()
 	local points = if entry then entry.Points else 0
 	badge.ImageColor3 = if points > 0 then Color3.fromRGB(255, 184, 40) else CLAY
 	badgeText.Text = if points == 1 then "1 POINT!" elseif points > 0 then `{points} POINTS!` else string.upper(def.Name)
+	renderColumn(classId)
 
 	local inherited = 1
 	local p: Instance? = canvas
@@ -242,7 +283,7 @@ function SkillsApp.RenderTree()
 	board.Size = UDim2.fromOffset(BW, BH)
 	board.Parent = canvas
 	local fit = Instance.new("UIScale")
-	fit.Scale = math.clamp(math.min(logical.X / BW, logical.Y / BH), 0.3, 1.4)
+	fit.Scale = math.clamp(math.min(logical.X / BW, logical.Y / BH), 0.3, if LOBBY then 2 else 1.4)
 	fit.Parent = board
 
 	-- open on the first thing you can upgrade
@@ -332,6 +373,9 @@ function SkillsApp.Build(app: Frame)
 	local function show(tab: string)
 		classPage.Visible = tab == "ClassPick"
 		tree.Visible = tab == "SkillTree"
+		if LOBBY then
+			require(UI.Tablet).SetFull(tab == "SkillTree", if tab == "SkillTree" then "SKILLS" else "CLASSES")
+		end
 		if tab == "SkillTree" then
 			ClassPicker.Hide()
 			SkillsApp.RenderTree()
@@ -370,8 +414,24 @@ function SkillsApp.Build(app: Frame)
 	canvas.Position = UDim2.fromOffset(8, 50)
 	canvas.Size = UDim2.new(1, -280, 1, -58)
 	canvas.Parent = tree
+	if LOBBY then
+		canvas.Position = UDim2.fromOffset(176, 52)
+		canvas.Size = UDim2.new(1, -176 - 316, 1, -58)
+		local col = Instance.new("Frame")
+		col.Name = "Classes"
+		col.BackgroundTransparency = 1
+		col.Position = UDim2.fromOffset(10, 56)
+		col.Size = UDim2.new(0, 160, 1, -60)
+		col.Parent = tree
+		local g = Instance.new("UIGridLayout")
+		g.CellSize = UDim2.fromOffset(74, 78)
+		g.CellPadding = UDim2.fromOffset(8, 10)
+		g.SortOrder = Enum.SortOrder.LayoutOrder
+		g.Parent = col
+		column = col
+	end
 
-	detail = Cartoon.Card(tree, CLAY, { Name = "Detail", AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -8, 0, 4), Size = UDim2.new(0, 256, 1, -12), SliceScale = 0.32 })
+	detail = Cartoon.Card(tree, CLAY, { Name = "Detail", AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -8, 0, 4), Size = UDim2.new(0, if LOBBY then 296 else 256, 1, -12), SliceScale = 0.32 })
 
 	canvas:GetPropertyChangedSignal("AbsoluteSize"):Connect(function()
 		if tree.Visible then
@@ -404,4 +464,7 @@ return {
 	Build = SkillsApp.Build,
 	OnOpen = SkillsApp.OnOpen,
 	OnClose = SkillsApp.OnClose,
+	SelectTab = function(tab: string) -- "ClassPick" | "SkillTree"
+		SkillsApp.SelectTab(tab)
+	end,
 }

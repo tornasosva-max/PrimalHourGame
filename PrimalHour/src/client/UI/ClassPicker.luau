@@ -20,6 +20,8 @@ local Shared = ReplicatedStorage.Shared
 local Classes = require(Shared.Config.Classes)
 local Icons = require(Shared.Config.Icons)
 local ClassGear = require(Shared.Modules.ClassGear)
+local RunClasses = require(Shared.Config.RunClasses)
+local LOBBY = require(Shared.Modules.Place).IsLobby
 
 local UI = script.Parent
 local ClientData = require(UI.Parent.Controllers.ClientData)
@@ -60,6 +62,9 @@ local spinStart = 0
 local viewing: string = Classes.Default
 local openTree: (string) -> () = function() end
 local dirty = false
+-- v179 lobby: what the class does in a survival run, or in the open world (two buttons on the POWERS panel)
+local showRun = LOBBY
+local sideButtons: { [string]: ImageButton } = {}
 
 local function classes()
 	return ClientData.Get("Classes") or { Active = Classes.Default, Owned = {} }
@@ -416,7 +421,11 @@ local function renderPerks()
 	perkBody:ClearAllChildren()
 	local id = viewing
 	local def = Classes.List[id]
-	for i, perk in def.Perks do
+	local lines = if showRun and RunClasses.List[id] then RunClasses.List[id].Lines else def.Perks
+	for name, b in sideButtons do
+		b.ImageColor3 = if (name == "Run") == showRun then Cartoon.GOLD else OFF
+	end
+	for i, perk in lines do
 		local row = Cartoon.Card(perkBody, ROW, { Position = UDim2.new(0, 10, 0, 44 + (i - 1) * 128), Size = UDim2.new(1, -20, 0, 120), SliceScale = 0.26 })
 		local tile = Cartoon.Card(row, def.Color, { AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 8), Size = UDim2.fromOffset(70, 66), SliceScale = 0.22, ZIndex = 2 })
 		local ic = Instance.new("ImageLabel")
@@ -510,10 +519,7 @@ function ClassPicker.Build(container: Frame, onOpenTree: (string) -> ())
 	Cartoon.Text(plus, "+", 24, { TextXAlignment = Enum.TextXAlignment.Center, Size = UDim2.fromScale(1, 1), ZIndex = 3 })
 	Cartoon.Bouncy(plus, 1.12)
 	plus.Activated:Connect(function()
-		local ok, HUD = pcall(require, UI.HUD)
-		if ok and HUD.OpenStore then
-			HUD.OpenStore("Credits")
-		end
+		ShopKit.OpenStore("Credits")
 	end)
 
 	-- the class grid
@@ -651,6 +657,25 @@ function ClassPicker.Build(container: Frame, onOpenTree: (string) -> ())
 	local head = Cartoon.Card(perks, Cartoon.GOLD, { Position = UDim2.fromOffset(8, 6), Size = UDim2.new(1, -16, 0, 26), SliceScale = 0.14, ZIndex = 2 })
 	Cartoon.Icon(head, "Lightning", 22, { AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0, 6, 0.5, 0), ZIndex = 3 })
 	Cartoon.TitleText(head, "POWERS", 20, { Position = UDim2.fromOffset(32, 1), Size = UDim2.new(1, -40, 1, 0), ZIndex = 3 })
+	if LOBBY then
+		head.Visible = false
+		for i, side in { { "Run", "SURVIVAL" }, { "World", "WORLD" } } do
+			local b, label = Cartoon.GlossButton({
+				Parent = perks, Name = side[1], Text = side[2], Color = OFF, TextSize = 14, ZIndex = 4,
+				Position = UDim2.new((i - 1) * 0.5, if i == 1 then 8 else 3, 0, 5), Size = UDim2.new(0.5, -11, 0, 34),
+			})
+			label.TextWrapped = false
+			label.TextScaled = true
+			local cap = Instance.new("UITextSizeConstraint")
+			cap.MaxTextSize = 14
+			cap.Parent = label
+			sideButtons[side[1]] = b
+			b.Activated:Connect(function()
+				showRun = side[1] == "Run"
+				renderPerks()
+			end)
+		end
+	end
 	perkBody = Instance.new("Frame")
 	perkBody.Name = "Body"
 	perkBody.BackgroundTransparency = 1

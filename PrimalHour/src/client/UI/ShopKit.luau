@@ -409,6 +409,16 @@ function ShopKit.Invoke(remoteName: string, action: string, id: string?, a: any?
 	return res
 end
 
+-- v179: the store, from anywhere (the lobby has no HUD: there it opens right on the tablet)
+function ShopKit.OpenStore(section: string)
+	if require(Shared.Modules.Place).IsLobby then
+		require(UI.Tablet).Open("Store")
+		require(UI.Apps.StoreApp).Focus(section)
+	else
+		require(UI.HUD).OpenStore(section)
+	end
+end
+
 function ShopKit.Grid(parent: Instance, cell: Vector2): ScrollingFrame
 	local grid = Instance.new("ScrollingFrame")
 	grid.BackgroundTransparency = 1

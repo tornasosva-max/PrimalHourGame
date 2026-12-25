@@ -3334,3 +3334,30 @@ Owner's list of 16 wishes after playing v177 with a friend.
 - **NOT checked:** two or more players, a real phone (speed!), a whole run by hand, a whole raid by hand with the new Husks, the balance of every gun by
   feel, sounds by ear. Lobby and open world got shared changes: test them before their next publish.
 - **Published** 2026-12-24 18:39 (commit 6fcb6e5) over the Survival place 116862601856811. Lobby and open world were not touched.
+
+## v179 (2026-12-24): lobby island, new loading screen, classes in survival, dinos back in the wild
+Owner's words: terrain too realistic; loading screen must show off the lobby; lobby plain and bad, make it open and cool; classes tab like the open
+world's, a shop and a full-screen skills page in the lobby; "dont lose that dinos are this whole game"; classes usable in survival.
+- **Survival ground** is bright studs again (`Run/RunBuilder`, `LightingController`). Buildings, camp and scientists keep their v178 detail.
+- **Wild animals are dinos** (made with the skill, `tools/creatures/roster`): Microceratus, Ouranosaurus, Styracosaurus, Deinonychus, Stegosaurus,
+  Moon Raptor instead of hare, goat, boar, wolf, bear, moon fox. Each keeps its role and has its own drop.
+- **Lobby** (`build/LobbyBuilder.luau`, rewritten): an island under open sky. Tusk gate, three stands (CLASSES, SHOP, SKILLS: tag `LobbyStand`,
+  attribute `Opens`), MOST NIGHTS board, eight pads inside giant rib cages, amber fountain, bone bridge, giant T. rex skull with the OPEN WORLD portal
+  in its mouth, volcano, waterfalls, far islands. About 4,300 parts. `LobbyController` moves the dinos (`DinoWalk`, each on its own stretch), flyers,
+  clouds and smoke. Outdoor light is in `PlaceSetup`.
+- **Lobby screens**: three picture buttons (left on a computer, right on a phone). They are the open world's own apps on `UI/Tablet`: Classes (POWERS
+  shows SURVIVAL or WORLD), Shop (no server boosts there), Skills over the whole screen (`Tablet.SetFull`, all class pictures on the left).
+  `MonetizationService` runs in the lobby without the hunting, night and server-boost parts. On phones you always run in the lobby.
+- **Loading screen** (`first/LoadingScreen`): a picture of the lobby; in the lobby itself the picture comes alive (camera starts on the same spot, three
+  flights, `SHOTS`). Logo, tip and PLAY on the left, bar with the running raptor along the bottom edge. A run shows the picture night-tinted. All places
+  share this file. New picture after a lobby change: narrow captures from one spot, `tools/stitch_shot.py`, upload both halves.
+- **Classes in survival** (`Config/RunClasses`): starting kit, what the class is good at, its power (C, POWER on a phone; the class picture fills up).
+  You earn class XP for the real save at dawn.
+- **Studio gotchas**: `sync.luau` no longer works (Studio refuses requests to 127.0.0.1): make the place files again with `tools/make_place.py`, or edit
+  `Script.Source` in the open place. On the phone simulator, press a button with `GuiService.SelectedObject` + Return.
+- **Checked in Studio** (one player): all scripts compile, console clean. Lobby on a computer and on the iPhone 17 Pro simulator: loading, all three
+  screens, the Classes stand with E, pad countdown and take-off, board. Survival: start, all nine class powers go off, POWER button on the phone screen.
+- **NOT checked**: a real purchase or class change in the lobby (needs the live game), two or more players, a real phone (speed!), some class numbers
+  (speed, healing, fuel, meat), sounds by ear. **The open world was not tested with this code** (classes, powers, pets, tablet, shop, loading screen
+  are shared): test it before its next publish.
+- **Not published.**

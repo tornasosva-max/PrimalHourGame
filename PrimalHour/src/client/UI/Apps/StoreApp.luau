@@ -26,6 +26,7 @@ local ShopKit = require(UI.ShopKit)
 local Cartoon = require(UI.Cartoon)
 
 local player = Players.LocalPlayer
+local LOBBY = require(Shared.Modules.Place).IsLobby -- (v179: no boosts for a whole server there)
 
 local StoreApp = {}
 
@@ -381,6 +382,9 @@ function StoreApp.Build(container: Frame)
 		{ "Server", "BOOSTS", "Lightning", Color3.fromRGB(225, 60, 60) },
 		{ "Free", "FREE", "Gift", Color3.fromRGB(55, 150, 240) },
 	}
+	if LOBBY then
+		table.remove(tabs, 4)
+	end
 	local tw, gap = 146, 8
 	local tx = math.floor((796 - (#tabs * tw + (#tabs - 1) * gap)) / 2)
 	for i, t in tabs do
@@ -530,9 +534,11 @@ function StoreApp.Build(container: Frame)
 	end
 
 	-- SERVER-WIDE -------------------------------------------------------------------------------------------
-	y = header(y, "Server", "BOOSTS FOR ALL", Color3.fromRGB(225, 60, 60), "Everyone in the server gets it!")
+	if not LOBBY then
+		y = header(y, "Server", "BOOSTS FOR ALL", Color3.fromRGB(225, 60, 60), "Everyone in the server gets it!")
+	end
 	local sw = math.floor((W - 12) / 2)
-	for i, key in { "ServerBoost", "SummonBloodMoon" } do
+	for i, key in if LOBBY then {} else { "ServerBoost", "SummonBloodMoon" } do
 		local s = SERVER_ITEMS[key]
 		local def = Products.DevProducts[key]
 		local c = card(X0 + (i - 1) * (sw + 12), y + 6, sw, 168, s.Color, buyProduct(key))
@@ -550,7 +556,7 @@ function StoreApp.Build(container: Frame)
 		})
 		priceButton(c, price(def.Robux), 156, 108, sw - 170, 48).Activated:Connect(buyProduct(key))
 	end
-	y += 168 + 30
+	y += if LOBBY then 0 else 168 + 30
 
 	-- FREE STUFF: codes + group reward ----------------------------------------------------------------------
 	y = header(y, "Free", "FREE STUFF", Color3.fromRGB(55, 150, 240), "Codes and a gift for joining the group")

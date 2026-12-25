@@ -5,7 +5,7 @@
 --     the campfire (fuel) or the grinder (scrap, the money of the workbench). Chests far away hold better gear.
 --   * v175: the campfire burns down all the time. Feed it until it is FULL and it goes up a level by itself:
 --     more light, and the wall of dark fog moves back. Nobody gets through the wall.
---   * v178: the wild ones are animals (hare, goat, boar, wolf, bear, moon fox). Meat only comes from them. Everybody
+--   * v178: the wild ones are peaceful or grumpy dinos of their own kinds (v179). Meat only comes from them. Everybody
 --     drops something of its own that the trader may want (Survival/Trader).
 --   * nights: a small attack on the first, a BIG one on every third (told the day before), and on the others an
 --     event (Survival/Events). The attackers are the Husks, the pack of the Stalker, in squads of runners, throwers
@@ -29,6 +29,7 @@ local ServerStorage = game:GetService("ServerStorage")
 local Shared = ReplicatedStorage.Shared
 local Config = require(Shared.Config.Survival)
 local Consumables = require(Shared.Config.Consumables)
+local RunClasses = require(Shared.Config.RunClasses)
 local Weapons = require(Shared.Config.Weapons)
 local Net = require(Shared.Modules.Net)
 local RunShape = require(Shared.Modules.RunShape)
@@ -121,6 +122,12 @@ local function P(player: Player): any
 	return p
 end
 Run.P = P
+
+-- v179: what the class of this player does in a run (Config.RunClasses)
+local NO_CLASS = { Kit = {}, Stats = {} }
+function Run.Class(player: Player): any
+	return RunClasses.List[player:GetAttribute("ActiveClass") or ""] or NO_CLASS
+end
 
 function Run.Alive(): { Player }
 	local out = {}
@@ -894,13 +901,13 @@ local function onKill(target: Model, killer: Player?, d: any)
 		Run.AddGears(bag + 1)
 		fire("GotBack", { Pos = pos, N = bag + 1 })
 	end
-	-- v178: everybody drops something of its own, meat only comes from the animals
+	-- v178: everybody drops something of its own, meat only comes from the wild dinos
 	local drop = Config.Drops[d.Species]
 	if not drop then
 		return
 	end
 	if drop.Meat then
-		Run.Drop(drop.Meat, pos, 1)
+		Run.Drop(drop.Meat, pos, 1 + (killer and Run.Class(killer).Meat or 0))
 	end
 	if drop.Id and rng:NextNumber() < (drop.Chance or 1) * (if target:GetAttribute("Raid") then Config.RaidDrops else 1) then
 		Run.Drop(drop.Id, pos, 1)
@@ -1009,6 +1016,54 @@ local function respawn(player: Player)
 		Debris:AddItem(field, 5)
 	end
 	fire("Back", { Player = player })
+end
+
+-- v179: the start kit of the class, once a run
+local function giveKit(player: Player)
+	local p = P(player)
+	if p.Kit or Run.State ~= "Play" then
+		return
+	end
+	p.Kit = true
+	DataService.WaitForData(player)
+	for id, n in Run.Class(player).Kit do
+		if id == "Gears" then
+			Run.AddGears(n)
+		else
+			ItemService.GiveConsumable(player, id, n)
+		end
+	end
+	player:SetAttribute("UltCharge", RunClasses.Charge.Start)
+end
+
+-- class experience for the real save: your class ranks up from runs too (the points wait for you in the lobby)
+local function payXP(player: Player, survived: number)
+	local save = DataService.GetSave(player)
+	local entry = save and save.Classes.Owned[save.Classes.Active]
+	if not entry then
+		return
+	end
+	local X = RunClasses.XP
+	local kills = player:GetAttribute("Run_Kills") or 0
+	local p = P(player)
+	local new = math.min(X.KillMax, kills - (p.PaidKills or 0))
+	p.PaidKills = kills
+	local rules = require(Shared.Config.Classes).Progression
+	entry.XP += X.Dawn + X.PerNight * survived + X.Kill * math.max(0, new)
+	local up = 0
+	while entry.Level < rules.MaxLevel and entry.XP >= rules.XPForLevel(entry.Level) do
+		entry.XP -= rules.XPForLevel(entry.Level)
+		entry.Level += 1
+		entry.Points += rules.SkillPointsPerLevel
+		up += 1
+	end
+	if up > 0 then
+		player:SetAttribute("ClassLevel", entry.Level)
+		local root = Run.Root(player)
+		Net.Get("ItemFx"):FireAllClients("RangerLevelUp", if root then root.Position else Vector3.zero, {
+			Player = player, Level = entry.Level, Class = require(Shared.Config.Classes).List[save.Classes.Active].Name,
+		})
+	end
 end
 
 local function summary(player: Player, won: boolean)
@@ -1139,6 +1194,7 @@ local function onDawn()
 	for _, p in Players:GetPlayers() do
 		local coins = Config.Pay.Coins + Config.Pay.PerNight * survived
 		Run.Bank(p, coins)
+		payXP(p, survived)
 		saveBest(p, survived)
 		Net.Get("Run"):FireClient(p, "Dawn", { Day = Run.Night, Gain = gain, Coins = coins, Of = Config.Nights })
 		if P(p).Dead then
@@ -1287,6 +1343,9 @@ startRun = function()
 	Run.IsNight = false
 	publish()
 	fire("Go", { Night = 1, Of = Config.Nights })
+	for _, p in Players:GetPlayers() do
+		task.spawn(giveKit, p)
+	end
 end
 
 local restarting = false
@@ -1368,6 +1427,7 @@ function SurvivalService.Init()
 
 	local function onPlayer(player: Player)
 		publishPlayer(player)
+		task.spawn(giveKit, player) -- (somebody who joins later)
 		player.CharacterAdded:Connect(function(character)
 			task.wait()
 			local root = character:WaitForChild("HumanoidRootPart", 5) :: BasePart?
@@ -1698,6 +1758,14 @@ SurvivalService.Test = {
 			table.insert(mobs, `{k}:{m:GetAttribute("Species") or m.Name}:{math.round(m:GetAttribute("Health") or 0)}@{math.round(m:GetPivot().Position.X)},{math.round(m:GetPivot().Position.Y)},{math.round(m:GetPivot().Position.Z)}`)
 		end
 		return { State = Run.State, Night = Run.Night, Nights = Run.Nights, Kind = Run.NightKind, Beds = Run.Beds, Level = Run.Level, Fuel = Run.Fuel, Gears = Run.Gears, Chewers = RS:GetAttribute("Run_Chewers"), Lives = Run.Lives, Dark = Run.Dark, Points = attack.Points, Mobs = mobs }
+	end,
+	Class = function(player: Player, id: string) -- (v179: play as this class, power full)
+		require(Services.ClassService).TestClass(player, id)
+		player:SetAttribute("UltCharge", 1)
+	end,
+	Kit = function(player: Player)
+		P(player).Kit = nil
+		giveKit(player)
 	end,
 	Level = setLevel, Finish = finish, Respawn = respawn, Pack = sendPack, Map = function()
 		return map

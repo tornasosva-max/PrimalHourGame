@@ -23,6 +23,7 @@ local T = require(Shared.Config.VfxTextures)
 local player = Players.LocalPlayer
 
 local UltimateController = {}
+local SURVIVAL = require(Shared.Modules.Place).IsSurvival
 
 local function aimPoint(): Vector3
 	local cam = workspace.CurrentCamera
@@ -228,8 +229,8 @@ function UltimateController.Init()
 			return Enum.ContextActionResult.Pass -- F flips vehicles while driving
 		end
 		if not player:GetAttribute("UltId") then
-			if require(game:GetService("ReplicatedStorage").Shared.Modules.Place).IsSurvival then
-				return Enum.ContextActionResult.Pass -- (v175: F eats there)
+			if SURVIVAL then
+				return Enum.ContextActionResult.Pass
 			end
 			require(Controllers.Parent.UI.NotifyUI).Toast("No Ultimate yet! Get one in SKILLS.", "Info")
 			return Enum.ContextActionResult.Sink
@@ -239,7 +240,7 @@ function UltimateController.Init()
 		end
 		Net.Get("UseUltimate"):FireServer(aimPoint())
 		return Enum.ContextActionResult.Sink
-	end, true, Enum.KeyCode.F, Enum.KeyCode.ButtonR3)
+	end, true, if SURVIVAL then Enum.KeyCode.C else Enum.KeyCode.F, Enum.KeyCode.ButtonR3) -- (F eats in a run)
 	ContextActionService:SetTitle("PH_Ultimate", "ULT")
 	ContextActionService:SetPosition("PH_Ultimate", UDim2.new(1, -170, 1, -310))
 

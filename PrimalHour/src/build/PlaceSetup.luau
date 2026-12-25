@@ -47,12 +47,14 @@ function PlaceSetup.Lighting()
 	pcall(function()
 		(Lighting :: any).LightingStyle = Enum.LightingStyle.Soft -- (not read from a generated place file)
 	end)
-	if Place.IsLobby then -- (indoors: the shade under the roof must still be bright and colourful)
-		Lighting.Ambient = Color3.fromRGB(150, 146, 158)
-		Lighting.OutdoorAmbient = Color3.fromRGB(150, 150, 160)
-		Lighting.GeographicLatitude = 28
-		Lighting.ClockTime = 10.2
-		Lighting.Brightness = 2.6
+	if Place.IsLobby then -- (v179: an island in the sun; the sun stands behind you when you look at the skull)
+		Lighting.Ambient = Color3.fromRGB(88, 84, 104)
+		Lighting.OutdoorAmbient = Color3.fromRGB(108, 110, 134)
+		Lighting.GeographicLatitude = 58
+		Lighting.ClockTime = 10
+		Lighting.Brightness = 2.1
+		Lighting.EnvironmentDiffuseScale = 0.6
+		child("Atmosphere", "Atmosphere", { Density = 0.27, Offset = 0.2, Color = Color3.fromRGB(180, 218, 250), Decay = Color3.fromRGB(150, 196, 240), Glare = 0, Haze = 1.4 })
 	end
 	child("DepthOfFieldEffect", "DepthOfField", { FarIntensity = 0.1, FocusDistance = 0.05, InFocusRadius = 30, NearIntensity = 0.75, Enabled = false })
 end

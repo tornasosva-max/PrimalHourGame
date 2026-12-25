@@ -23,6 +23,10 @@ local MonetizationService = {}
 local passById: { [number]: string } = {}
 local productById: { [number]: string } = {}
 
+-- v179: the lobby sells passes and coins too, but nobody fights there: the parts about hunting, nights and
+-- boosts for a whole server stay out
+local LOBBY = require(Shared.Modules.Place).IsLobby
+
 local function result(ok: boolean, message: string)
 	return { Ok = ok, Message = message }
 end
@@ -71,6 +75,9 @@ local function grantProduct(player: Player, key: string): boolean
 	local def = Products.DevProducts[key]
 	if not def then
 		return false
+	end
+	if LOBBY and (def.Action == "ServerBoost" or def.Action == "BloodMoon") then
+		return false -- (a boost bought in the open world and not handed out yet waits for the open world)
 	end
 	if def.Grant then
 		RewardService.Grant(player, def.Grant, "Purchase", { TimeOfDay = false, Exact = true, Text = "PURCHASE COMPLETE" })
@@ -245,6 +252,9 @@ local function prompt(player: Player, kind: any, key: any)
 		if not def then
 			return result(false, "Unknown product.")
 		end
+		if LOBBY and not def.Grant then
+			return result(false, "Buy this in the open world!")
+		end
 		if def.Action == "Revive" and not DownedService.IsDowned(player) then
 			return result(false, "You can only buy a revive while downed.")
 		end
@@ -294,6 +304,9 @@ local function hookAnalytics()
 			MonetizationService.Funnel(player, 4, "First shop purchase")
 		end
 	end)
+	if LOBBY then
+		return
+	end
 	local HuntService = require(Services.HuntService)
 	HuntService.Killed:Connect(function(player)
 		MonetizationService.Funnel(player, 3, "First kill or capture")
@@ -378,17 +391,19 @@ function MonetizationService.Init()
 		end
 		return m
 	end)
-	local HuntService = require(Services.HuntService)
-	table.insert(HuntService.PayoutModifiers, function(player, _, kind)
-		if kind == "Kill" and MonetizationService.HasPass(player, "DoubleHunt") then
-			return Products.GamePasses.DoubleHunt.KillCreditMultiplier
-		end
-		return 1
-	end)
-	local ShopService = require(Services.ShopService)
-	table.insert(ShopService.SkipsBlueprints, function(player)
-		return MonetizationService.HasPass(player, "BlueprintArchive")
-	end)
+	if not LOBBY then
+		local HuntService = require(Services.HuntService)
+		table.insert(HuntService.PayoutModifiers, function(player, _, kind)
+			if kind == "Kill" and MonetizationService.HasPass(player, "DoubleHunt") then
+				return Products.GamePasses.DoubleHunt.KillCreditMultiplier
+			end
+			return 1
+		end)
+		local ShopService = require(Services.ShopService)
+		table.insert(ShopService.SkipsBlueprints, function(player)
+			return MonetizationService.HasPass(player, "BlueprintArchive")
+		end)
+	end
 
 	Net.OnServerInvoke("Store", 4, 10, function(player, action, id, extra)
 		if action == "Prompt" then

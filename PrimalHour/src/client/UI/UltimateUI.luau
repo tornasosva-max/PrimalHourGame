@@ -322,6 +322,10 @@ local function onCharge()
 	local charge = State.UltCharge or 0
 	if charge >= 1 and lastCharge < 1 and player:GetAttribute("UltId") then
 		playLayers({ fxLayer("UltReady") }, nil)
+		if require(Shared.Modules.Place).IsSurvival then
+			lastCharge = charge -- (v179: in a run the small power tile lights up instead: UI/RunHud)
+			return
+		end
 		local UserInputService = game:GetService("UserInputService")
 		local keys = UserInputService.KeyboardEnabled
 		local pop = Cartoon.Card(gui, Cartoon.GOLD, {

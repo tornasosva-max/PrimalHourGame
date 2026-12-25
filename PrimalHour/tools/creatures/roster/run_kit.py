@@ -2,7 +2,7 @@
 # Two families:
 #   the Husks   the pack of the Stalker. All of them carry his marks: a bone skull over the face, burning red eyes,
 #               branching horns with glowing tips, violet glowing ribs and red rags (the cult's colour)
-#   wild ones   ordinary animals of the forest: hare, goat, boar, wolf, bear and the rare moon fox
+#   wild ones   dinosaurs (v179): Microceratus, Ouranosaurus, Styracosaurus, Deinonychus, Stegosaurus and the rare Moon Raptor
 # Same units and helpers as creature_kit: metres, Z up, front -Y, span(y, x, z).
 import math
 import creature_kit
@@ -16,7 +16,8 @@ class RunCreature(creature_kit.Creature):
         """dino_kit's biped asks for its head here: the pack gets the skull instead"""
         if self.T.get('Husk'):
             return self.skull(a[0], a[1], a[2], horns=self.T.get('HornSize', 1.0), points=self.T.get('Points', 2))
-        return super().head(*a, **kw)
+        self.H = super().head(*a, **kw)
+        return self.H
 
     def head_traits(self, H, bone='head'):
         if not self.T.get('Husk'):
@@ -321,362 +322,76 @@ class RunCreature(creature_kit.Creature):
         L(0.61, 0.80, 0.055, z - 0.26, z - 0.13, 'A3', 'tail2')
         self.spike((0, 0.78, z - 0.20), (0, 1, -0.1), 0.18, 0.09, 'X6', 'X5', 'tail2')
 
-    # ================================================================== pieces of the wild animals
-    def side_eye(self, x, y0, z0, s, glow=False, bone='head', lid='A4'):
-        """one eye on each side of a head: rim, iris, pupil toward the front, two shines"""
-        side = self.side
-        side(y0, y0 + s, x, x + 0.012, z0, z0 + s, 'EY', bone)
-        if glow:
-            side(y0 + s * 0.16, y0 + s * 0.84, x + 0.012, x + 0.018, z0 + s * 0.28, z0 + s * 0.72, 'GE', bone)
-            side(y0 + s * 0.28, y0 + s * 0.72, x + 0.012, x + 0.018, z0 + s * 0.16, z0 + s * 0.84, 'GE', bone)
-        else:
-            side(y0 + s * 0.1, y0 + s * 0.9, x + 0.012, x + 0.016, z0 + s * 0.1, z0 + s * 0.9, 'IR', bone)
-            side(y0 + s * 0.1, y0 + s * 0.6, x + 0.016, x + 0.020, z0 + s * 0.22, z0 + s * 0.8, 'EY', bone)
-            side(y0 + s * 0.42, y0 + s * 0.66, x + 0.020, x + 0.023, z0 + s * 0.62, z0 + s * 0.86, 'WH', bone)
-        side(y0 - s * 0.12, y0 + s * 1.12, x - 0.02, x + 0.024, z0 + s, z0 + s * 1.22, lid, bone)
+    # ================================================================== the wild dinos (v179). dino_kit builds the body
+    # (forms Quad and Biped), these traits make each one its own animal
+    def build_quad(self):
+        super().build_quad()
+        T = self.T
+        if T.get('Kites'):
+            self.kites()
+        if T.get('CrownFrill'):
+            self.crown_frill()
+        if T.get('CheekHorns'):
+            H, f = self.H, self.H['f']
+            for sx in (1, -1):
+                self.spike((H['skW'] * 0.9 * sx, H['yb'] - 0.06 * f, H['z0'] + 0.06 * f), (sx, 0.35, -0.25), 0.15 * f, 0.07 * f, 'HO', 'HT', 'head')
 
-    def muzzle(self, py, pz, f, w, h, Ls, sn, eyes='side', es=0.075, glow=False, ks='A1', low='BE', nose='A4', fangs=False, brow='angry'):
-        """the head of a mammal: skull, cheeks, a stepped muzzle sn = (length, half width, height), nose, jaw, eyes"""
-        L, side = self.L, self.side
-        yb = py + 0.07 * f
-        yf = yb - Ls * f
-        z0, skW = pz - 0.10 * f, w * f
-        z1 = z0 + h * f
-        L(yf, yb, skW, z0 + 0.01 * f, z1, 'A1', 'head')
-        L(yf + 0.04 * f, yb - 0.03 * f, skW + 0.02 * f, z0 + 0.03 * f, z1 - 0.05 * f, 'A3', 'head')
-        L(yf + 0.02 * f, yb - 0.03 * f, skW * 0.75, z1, z1 + 0.025 * f, 'A2', 'head')
-        nl, nw, nh = sn[0] * f, sn[1] * f, sn[2] * f
-        ysn = yf - nl
-        L(yf - nl * 0.30, yf + 0.01, nw * 1.18, z0, z0 + nh + 0.045 * f, 'A1', 'head')              # the step from brow to nose
-        L(ysn, yf, nw, z0 + nh * 0.4, z0 + nh, ks, 'head')
-        L(ysn, yf + 0.03 * f, nw + 0.003, z0, z0 + nh * 0.45, low, 'head')
-        L(ysn + 0.03 * f, yf - nl * 0.28, nw * 0.7, z0 + nh, z0 + nh + 0.022 * f, 'A2', 'head')
-        if nose:
-            L(ysn - 0.018 * f, ysn + 0.035 * f, nw * 0.62, z0 + nh * 0.58, z0 + nh + 0.014 * f, nose, 'head')
-        L(ysn + 0.02 * f, py, nw * 0.8, z0 - 0.006 * f, z0 + 0.004 * f, 'MO', 'head')
-        s = es * f
-        if eyes == 'side':
-            self.side_eye(skW, yf + 0.035 * f, z1 - 0.035 * f - s, s, glow=glow)
-        else:
-            zc = z0 + nh + 0.045 * f + (z1 - z0 - nh - 0.045 * f) * 0.5
-            self.eyes_front(yf, skW * 0.60, zc - s * 0.46, zc + s * 0.46, s * 0.52, 'head', glow=glow, brow=brow, d=0.012)
-        yj = ysn + 0.02 * f
-        L(yj, py + 0.03 * f, nw * 0.92, z0 - 0.065 * f, z0 - 0.006 * f, low, 'jaw')
-        L(yf - nl * 0.2, py + 0.03 * f, nw * 1.1, z0 - 0.055 * f, z0 - 0.006 * f, 'A3', 'jaw')
-        L(yj + 0.02 * f, py, nw * 0.66, z0 - 0.007 * f, z0 - 0.003 * f, 'MO', 'jaw')
-        if fangs:
-            side(ysn + 0.02 * f, ysn + 0.05 * f, nw * 0.62, nw * 0.98, z0 - 0.045 * f, z0 + 0.012 * f, 'TE', 'head')
-            side(ysn + 0.09 * f, ysn + 0.11 * f, nw * 0.75, nw * 1.0, z0 - 0.022 * f, z0 + 0.012 * f, 'TE', 'head')
-            side(yj + 0.045 * f, yj + 0.068 * f, nw * 0.55, nw * 0.85, z0 - 0.01 * f, z0 + 0.028 * f, 'TE', 'jaw')
-        return dict(yf=yf, yb=yb, z0=z0, z1=z1, skW=skW, ysn=ysn, nw=nw, nh=nh, f=f, yj=yj)
+    def build_biped(self):
+        super().build_biped()
+        if self.T.get('Wings'):
+            self.folded_wings(self.T['Wings'])
 
-    def ears(self, H, x0, x1, y, hgt, k='A1', inner='BE', tip='A4', depth=0.05):
-        """pointed ears in three steps, light inside, dark tip"""
-        f, z1, w = H['f'], H['z1'], H['skW']
-        a, b = x0 * w, x1 * w
-        m = (b - a) * 0.16
-        self.side(y, y + depth * f, a, b, z1 - 0.01, z1 + hgt * 0.45 * f, k, 'head')
-        self.side(y, y + depth * f, a + m, b - m * 0.4, z1 + hgt * 0.45 * f, z1 + hgt * 0.78 * f, k, 'head')
-        self.side(y, y + depth * f, a + m * 2.4, b - m * 1.2, z1 + hgt * 0.78 * f, z1 + hgt * f, tip, 'head')
-        self.side(y - 0.006, y, a + m * 1.4, b - m * 1.4, z1 + 0.012, z1 + hgt * 0.62 * f, inner, 'head')
+    def kites(self):
+        """Stegosaurus: two rows of big kite plates from the neck to the tail, one row half a step behind the other, and four
+        long spikes at the end of the tail"""
+        zc, hh = self.zc, self.hh
+        top = zc + hh + 0.07
+        self.L(-0.20, 0.36, self.hw * 0.62, zc + hh + 0.02, zc + hh + 0.12, 'A2', 'body')            # the high arched back
+        rows = ((-0.60, 0.17, 0.060, zc + hh * 0.72, 'neck'), (-0.41, 0.26, 0.085, zc + hh + 0.03, 'body'), (-0.21, 0.37, 0.105, top, 'body'),
+                (0.02, 0.45, 0.120, top + 0.03, 'body'), (0.25, 0.40, 0.110, top + 0.02, 'body'), (0.45, 0.29, 0.085, zc + hh + 0.02, 'body'),
+                (0.65, 0.21, 0.065, zc + 0.13, 'tail1'), (0.92, 0.15, 0.050, zc + 0.05, 'tail2'))
+        for y, h, w, z, b in rows:
+            for sx, dy in ((1, -0.045), (-1, 0.045)):
+                x = 0.075 if b in ('body', 'neck') else 0.05
+                yy = y + dy
+                sp = lambda ya, yb, x0, x1, za, zb, k: self.K.span(yy + ya, yy + yb, x0 * sx, x1 * sx, za, zb, k, b)
+                for wa, za, zb, k in ((0.55, -0.02, 0.22, 'CS'), (1.0, 0.20, 0.58, 'CR'), (0.68, 0.56, 0.80, 'CR'), (0.32, 0.78, 1.0, 'HT')):
+                    sp(-w * wa, w * wa, x - 0.022, x + 0.022, z + za * h, z + zb * h, k)
+                sp(-w * 0.42, w * 0.42, x + 0.020, x + 0.032, z + 0.26 * h, z + 0.66 * h, 'LY')       # the light heart of the plate
+        zt = zc - 0.05
+        for y, L in ((1.16, 0.34), (1.30, 0.30)):
+            for sx in (1, -1):
+                self.spike((0.045 * sx, y, zt), (0.9 * sx, 0.55, 0.62), L, 0.085, 'HO', 'HT', 'tail3')
 
-    def foreleg(self, nm, x, y, t, ztop, zknee, hoof=False, kup='A1', klow='A3', kfoot='A2', sock=None):
-        """front leg: shoulder muscle, slim lower leg, paw or cloven hoof"""
-        sx = -1 if nm.endswith('R') else 1
-        b = 'leg.' + nm
-        sp = lambda y0, y1, a, c, z0, z1, k: self.K.span(y0, y1, a * sx, c * sx, z0, z1, k, b)
-        sp(y - t * 0.75, y + t * 0.8, x - t * 0.5, x + t * 0.62, zknee + (ztop - zknee) * 0.35, ztop, kup)
-        sp(y - t * 0.55, y + t * 0.55, x - t * 0.46, x + t * 0.5, zknee, zknee + (ztop - zknee) * 0.4, kup)
-        sp(y - t * 0.42, y + t * 0.42, x - t * 0.38, x + t * 0.40, 0.05, zknee + 0.02, klow)
-        if sock:
-            sp(y - t * 0.45, y + t * 0.45, x - t * 0.41, x + t * 0.43, 0.05, zknee * 0.55, sock)
-        self.foot(sp, x, y - t * 0.12, t, hoof, kfoot)
+    def crown_frill(self):
+        """Styracosaurus: a crown of long spikes round the frill and one huge nose horn"""
+        H = self.H
+        f, yb, z1 = H['f'], H['yb'], H['z1']
+        for x, y, z, d, L in ((0.075, 0.27, 0.27, (0.22, 0.75, 1.0), 0.36), (0.175, 0.22, 0.22, (0.75, 0.70, 0.85), 0.32), (0.25, 0.14, 0.10, (1.0, 0.60, 0.30), 0.24)):
+            for sx in (1, -1):
+                self.spike((x * sx * f, yb + y * f, z1 + z * f), (d[0] * sx, d[1], d[2]), L * f, 0.075 * f, 'HO', 'HT', 'head')
+        self.spike((0, H['ysn'] + 0.11 * f, H['z0'] + 0.17 * f), (0, -0.42, 1), 0.38 * f, 0.105 * f, 'HO', 'HT', 'head')
 
-    def hindleg(self, nm, x, y, t, ztop, zhock, hoof=False, kup='A1', klow='A3', kfoot='A2', sock=None):
-        """back leg: big thigh, the hock set back, then down and forward to the foot"""
-        sx = -1 if nm.endswith('R') else 1
-        b = 'leg.' + nm
-        sp = lambda y0, y1, a, c, z0, z1, k: self.K.span(y0, y1, a * sx, c * sx, z0, z1, k, b)
-        zm = zhock + (ztop - zhock) * 0.45
-        sp(y - t * 1.05, y + t * 1.05, x - t * 0.5, x + t * 0.66, zm, ztop, kup)
-        sp(y - t * 0.75, y + t * 0.85, x + t * 0.66, x + t * 0.76, zm + (ztop - zm) * 0.15, ztop - (ztop - zm) * 0.18, klow)
-        sp(y - t * 0.35, y + t * 1.05, x - t * 0.45, x + t * 0.55, zhock, zm + 0.02, kup)
-        sp(y + t * 0.35, y + t * 1.1, x - t * 0.36, x + t * 0.40, zhock * 0.42, zhock + 0.03, klow)
-        sp(y + t * 0.12, y + t * 0.85, x - t * 0.36, x + t * 0.40, 0.045, zhock * 0.5, sock or klow)
-        self.foot(sp, x, y + t * 0.38, t, hoof, kfoot)
-
-    def foot(self, sp, x, y, t, hoof, k):
-        if hoof:
-            sp(y - t * 0.62, y + t * 0.42, x - t * 0.46, x - t * 0.03, 0.0, 0.07, 'X4')
-            sp(y - t * 0.62, y + t * 0.42, x + t * 0.05, x + t * 0.48, 0.0, 0.07, 'X4')
-        else:
-            sp(y - t * 0.80, y + t * 0.45, x - t * 0.52, x + t * 0.56, 0.0, 0.065, k)
-            if not self.lite:
-                for dx in (-0.34, 0.02, 0.38):
-                    sp(y - t * 0.80 - 0.022, y - t * 0.80, x + t * dx - 0.014, x + t * dx + 0.014, 0.0, 0.035, 'X4')
-
-    # ================================================================== HARE
-    def geo_hare(self):
-        self.zc = self.hz = z = 0.42
-        self.hf = 1.15
-        self.hp = (-0.34, z + 0.20)
-        legs = [('FL', 0.085, -0.22, z - 0.04), ('FR', 0.085, -0.22, z - 0.04), ('BL', 0.13, 0.18, z + 0.0), ('BR', 0.13, 0.18, z + 0.0)]
-        self.bones = _rig(z, (-0.24, z + 0.10), self.hp, self.hf, legs, tail=[(0.36, z + 0.02), (0.46, z + 0.06)])
-        self.pivot = (0, *self.hp)
-
-    def build_hare(self):
-        K, L, side = self.K, self.L, self.side
-        z = self.zc
-        L(-0.30, 0.0, 0.135, z - 0.13, z + 0.12, 'A1', 'body')                                       # slim chest
-        L(-0.06, 0.36, 0.175, z - 0.17, z + 0.17, 'A1', 'body')                                      # round rump
-        L(-0.02, 0.31, 0.195, z - 0.11, z + 0.11, 'A3', 'body')
-        L(-0.26, 0.02, 0.095, z + 0.12, z + 0.15, 'A2', 'body')
-        L(-0.02, 0.32, 0.125, z + 0.17, z + 0.205, 'A2', 'body')
-        L(0.36, 0.40, 0.12, z - 0.11, z + 0.10, 'A1', 'body')
-        L(-0.33, -0.28, 0.105, z - 0.10, z + 0.07, 'BE', 'body')
-        L(-0.26, 0.28, 0.11, z - 0.19, z - 0.13, 'BE', 'body')
-        for nm in ('FL', 'FR'):
-            self.foreleg(nm, 0.085, -0.22, 0.10, z + 0.0, 0.17, kfoot='BE')
-        for nm, sx in (('BL', 1), ('BR', -1)):                                                       # jumping legs
-            b = 'leg.' + nm
-            sp = lambda y0, y1, a, c, z0, z1, k: K.span(y0, y1, a * sx, c * sx, z0, z1, k, b)
-            sp(0.02, 0.32, 0.10, 0.225, 0.16, z + 0.07, 'A1')
-            sp(0.06, 0.28, 0.225, 0.24, 0.20, z + 0.02, 'A2')
-            sp(0.20, 0.36, 0.11, 0.21, 0.05, 0.20, 'A3')
-            sp(-0.06, 0.36, 0.10, 0.22, 0.0, 0.07, 'A1')
-            sp(-0.10, -0.06, 0.105, 0.215, 0.0, 0.055, 'BE')
-        L(-0.36, -0.20, 0.095, z + 0.02, z + 0.20, 'A1', 'neck')
-        py, pz = self.hp
-        f = self.hf
-        H = self.muzzle(py, pz, f, 0.098, 0.20, 0.20, (0.09, 0.07, 0.10), es=0.085, nose='X2')
-        side(H['ysn'] - 0.004, H['ysn'] + 0.02, 0.0, 0.026 * f, H['z0'] - 0.045 * f, H['z0'] + 0.01 * f, 'TE', 'head')     # front teeth
-        side(H['yf'] - 0.03 * f, H['yf'] + 0.05 * f, H['skW'] * 0.8, H['skW'] + 0.024 * f, H['z0'] + 0.01 * f, H['z0'] + 0.075 * f, 'BE', 'head')
-        for sx in (1, -1):                                                                            # long ears, one a bit bent
-            lean = 0.12 if sx > 0 else 0.30
-            a = (0.045 * f * sx, H['yb'] - 0.055 * f, H['z1'])
-            m = ((0.045 + 0.05 * lean / 0.12 * 0.6) * f * sx, a[1] + 0.03 * f, H['z1'] + 0.17 * f)
-            t = ((0.055 + 0.42 * lean) * f * sx, a[1] + 0.09 * f, H['z1'] + (0.36 if sx > 0 else 0.32) * f)
-            K.limb(a, m, 0.075 * f, 0.040 * f, 'A1', 'head', extend=0.03)
-            K.limb(m, t, 0.066 * f, 0.036 * f, 'A1', 'head', extend=0.03)
-            K.limb((a[0], a[1] - 0.019 * f, a[2] + 0.03 * f), (m[0], m[1] - 0.019 * f, m[2]), 0.042 * f, 0.012 * f, 'X2', 'head', extend=0.02)
-            d = [q - p for p, q in zip(m, t)]
-            tip = tuple(p + 0.72 * q for p, q in zip(m, d))
-            K.limb(tip, t, 0.069 * f, 0.039 * f, 'A4', 'head', extend=0.034)
-        L(0.39, 0.49, 0.07, z - 0.02, z + 0.11, 'WH', 'tail1')
-        L(0.41, 0.47, 0.05, z + 0.11, z + 0.14, 'WH', 'tail1')
-
-    # ================================================================== MOUNTAIN GOAT
-    def geo_goat(self):
-        self.zc = self.hz = z = 0.72
-        self.hf = 1.05
-        self.hp = (-0.60, z + 0.30)
-        legs = [(n, 0.12, -0.28 if n[0] == 'F' else 0.28, z - 0.04) for n in ('FL', 'FR', 'BL', 'BR')]
-        self.bones = _rig(z, (-0.38, z + 0.08), self.hp, self.hf, legs, tail=[(0.42, z + 0.12), (0.52, z + 0.18)])
-        self.pivot = (0, *self.hp)
-
-    def build_goat(self):
-        K, L, side = self.K, self.L, self.side
-        z = self.zc
-        self.layers('body', [(-0.42, 0.42, 0.175, z - 0.17, z + 0.17, 'A1'), (-0.36, 0.36, 0.20, z - 0.12, z + 0.10, 'A3'),
-                             (-0.38, 0.37, 0.12, z + 0.17, z + 0.205, 'A2')], 'body')
-        L(-0.38, -0.08, 0.13, z + 0.19, z + 0.245, 'A1', 'body')                                      # withers
-        L(-0.40, 0.40, 0.028, z + 0.20, z + 0.262, 'A4', 'body')                                      # dark line on the back
-        L(-0.48, -0.40, 0.145, z - 0.14, z + 0.14, 'A1', 'body')
-        for i, y in enumerate((-0.40, -0.26, -0.12, 0.02, 0.16, 0.29)):                              # long shaggy belly hair
-            d = (0.17, 0.12, 0.15, 0.10, 0.13, 0.09)[i]
-            side(y, y + 0.125, 0.07, 0.185, z - 0.17 - d * 0.6, z - 0.15, 'BE' if i % 2 == 0 else 'A2', 'body')
-        L(-0.505, -0.47, 0.10, z - 0.24, z + 0.10, 'BE', 'body')                                     # chest beard
-        L(-0.515, -0.49, 0.055, z - 0.31, z - 0.10, 'BE', 'body')
-        for nm in ('FL', 'FR'):
-            self.foreleg(nm, 0.12, -0.28, 0.145, z + 0.02, 0.34, hoof=True, sock='A4')
-        for nm in ('BL', 'BR'):
-            self.hindleg(nm, 0.12, 0.27, 0.145, z + 0.04, 0.32, hoof=True, sock='A4')
-        for t, w in ((0.0, 0.13), (0.45, 0.115), (0.85, 0.10)):                                      # neck in three steps
-            y, zz = -0.42 - 0.17 * t, z + 0.10 + 0.17 * t
-            L(y - 0.09, y + 0.09, w, zz - 0.13, zz + 0.12, 'A1', 'neck')
-            L(y - 0.10, y - 0.05, w * 0.75, zz - 0.17, zz + 0.0, 'BE', 'neck')
-        py, pz = self.hp
-        f = self.hf
-        H = self.muzzle(py, pz, f, 0.095, 0.20, 0.20, (0.17, 0.07, 0.115), es=0.07, ks='BE')
-        side(H['yf'] - 0.10 * f, H['yf'] + 0.10 * f, H['skW'] * 0.55, H['skW'] + 0.004, H['z0'] + 0.055 * f, H['z0'] + 0.085 * f, 'A4', 'head')   # face stripe
-        side(H['yb'] - 0.09 * f, H['yb'] - 0.02 * f, H['skW'], H['skW'] + 0.115 * f, H['z1'] - 0.075 * f, H['z1'] - 0.035 * f, 'A1', 'head')      # ears out
-        side(H['yb'] - 0.095 * f, H['yb'] - 0.088 * f, H['skW'], H['skW'] + 0.095 * f, H['z1'] - 0.068 * f, H['z1'] - 0.042 * f, 'X2', 'head')
-        L(H['yj'] + 0.03 * f, H['yj'] + 0.10 * f, 0.034 * f, H['z0'] - 0.20 * f, H['z0'] - 0.05 * f, 'BE', 'jaw')                                  # goatee
-        L(H['yj'] + 0.05 * f, H['yj'] + 0.09 * f, 0.02 * f, H['z0'] - 0.25 * f, H['z0'] - 0.19 * f, 'BE', 'jaw')
-        for sx in (1, -1):                                                                            # big ringed horns that curl back
-            pts = [(0.045, 0.0, -0.01), (0.062, 0.045, 0.13), (0.088, 0.145, 0.225), (0.120, 0.265, 0.235), (0.148, 0.35, 0.165)]
-            pts = [(x * f * sx, H['yb'] - 0.10 * f + y * f, H['z1'] + zz * f) for x, y, zz in pts]
-            for i in range(4):
-                t = (0.072 - 0.010 * i) * f
-                K.limb(pts[i], pts[i + 1], t, t * 1.15, 'HO', 'head', extend=0.018)
-                mid = tuple((p + q) / 2 for p, q in zip(pts[i], pts[i + 1]))
-                d = [q - p for p, q in zip(pts[i], pts[i + 1])]
-                K.limb(tuple(m - 0.12 * v for m, v in zip(mid, d)), tuple(m + 0.12 * v for m, v in zip(mid, d)), t * 1.16, t * 1.32, 'X6', 'head')
-            self.spike(pts[4], (0.15 * sx, 0.55, -1), 0.10 * f, 0.036 * f, 'HO', 'HT', 'head')
-        L(0.41, 0.50, 0.045, z + 0.06, z + 0.17, 'A1', 'tail1')
-        L(0.46, 0.53, 0.035, z + 0.15, z + 0.22, 'A4', 'tail1')
-
-    # ================================================================== WILD BOAR
-    def geo_boar(self):
-        self.zc = self.hz = z = 0.56
-        self.hf = 1.15
-        self.hp = (-0.50, z + 0.0)
-        legs = [(n, 0.13, -0.26 if n[0] == 'F' else 0.28, z - 0.08) for n in ('FL', 'FR', 'BL', 'BR')]
-        self.bones = _rig(z, (-0.36, z + 0.05), self.hp, self.hf, legs, tail=[(0.42, z + 0.08), (0.52, z - 0.02)])
-        self.pivot = (0, *self.hp)
-
-    def build_boar(self):
-        K, L, side = self.K, self.L, self.side
-        z = self.zc
-        self.layers('body', [(-0.40, 0.40, 0.19, z - 0.19, z + 0.17, 'A1'), (-0.36, 0.34, 0.215, z - 0.13, z + 0.10, 'A3')], 'body')
-        L(-0.40, 0.02, 0.20, z - 0.12, z + 0.23, 'A1', 'body')                                        # high heavy shoulders
-        L(-0.36, -0.02, 0.225, z - 0.08, z + 0.15, 'A3', 'body')
-        L(-0.38, 0.0, 0.13, z + 0.23, z + 0.27, 'A2', 'body')
-        L(0.0, 0.36, 0.12, z + 0.17, z + 0.20, 'A2', 'body')
-        L(-0.34, 0.32, 0.13, z - 0.22, z - 0.19, 'BE', 'body')
-        for i, y in enumerate((-0.40, -0.32, -0.24, -0.16, -0.08, 0.0, 0.09, 0.18, 0.27)):           # bristles, standing up
-            zt = z + (0.26 if y < 0 else 0.19)
-            self.spike((0, y + 0.03, zt - 0.01), (0, 0.5, 1), 0.15 - 0.008 * i, 0.055, 'A4', 'LV', 'body')
-        for y, zz in ((-0.20, 0.02), (0.06, -0.05), (0.22, 0.02), (-0.05, 0.10)):                    # tufts on the flanks
-            side(y, y + 0.09, 0.20 if y > 0 else 0.212, 0.232 if y <= 0 else 0.222, z + zz - 0.05, z + zz + 0.01, 'A4', 'body')
-        for nm in ('FL', 'FR'):
-            self.foreleg(nm, 0.13, -0.26, 0.155, z - 0.02, 0.25, hoof=True, klow='A4')
-        for nm in ('BL', 'BR'):
-            self.hindleg(nm, 0.13, 0.26, 0.15, z + 0.02, 0.25, hoof=True, klow='A4')
-        L(-0.54, -0.34, 0.16, z - 0.13, z + 0.19, 'A1', 'neck')
-        L(-0.52, -0.38, 0.175, z - 0.09, z + 0.12, 'A3', 'neck')
-        py, pz = self.hp
-        f = self.hf
-        H = self.muzzle(py, pz, f, 0.125, 0.22, 0.24, (0.22, 0.082, 0.125), es=0.062, nose=None)
-        yn = H['ysn']
-        L(yn - 0.035 * f, yn + 0.012 * f, H['nw'] * 1.14, H['z0'] + 0.004 * f, H['z0'] + 0.145 * f, 'X2', 'head')      # the flat snout
-        side(yn - 0.040 * f, yn - 0.034 * f, 0.018 * f, 0.055 * f, H['z0'] + 0.045 * f, H['z0'] + 0.095 * f, 'EY', 'head')
-        self.ears(H, 0.45, 1.05, H['yb'] - 0.11 * f, 0.13, k='A3', inner='X2', tip='A4')
-        for sx in (1, -1):                                                                            # tusks
-            self.spike((H['nw'] * 1.0 * sx, yn + 0.075 * f, H['z0'] - 0.03 * f), (0.65 * sx, -0.35, 1), 0.19 * f, 0.055 * f, 'HO', 'HT', 'jaw')
-            self.spike((H['nw'] * 0.98 * sx, yn + 0.135 * f, H['z0'] + 0.0 * f), (0.8 * sx, -0.2, 0.7), 0.10 * f, 0.042 * f, 'HO', 'HT', 'head')
-        side(H['yf'] + 0.06 * f, H['yf'] + 0.17 * f, H['skW'] + 0.015 * f, H['skW'] + 0.045 * f, H['z0'] - 0.03 * f, H['z0'] + 0.08 * f, 'A4', 'head')   # whiskers
-        L(0.40, 0.46, 0.025, z - 0.02, z + 0.10, 'A3', 'tail1')
-        L(0.42, 0.48, 0.04, z - 0.13, z - 0.02, 'A4', 'tail1')
-
-    # ================================================================== WOLF / MOON FOX share a build
-    def geo_wolf(self):
-        fox = self.T.get('Fox')
-        self.zc = self.hz = z = 0.54 if fox else 0.68
-        self.hf = 1.08 if fox else 1.05
-        self.hp = (-0.50, z + 0.17) if fox else (-0.60, z + 0.16)
-        x = 0.095 if fox else 0.115
-        legs = [(n, x, -0.27 if n[0] == 'F' else 0.27, z - 0.04) for n in ('FL', 'FR', 'BL', 'BR')]
-        tail = [(0.38, z + 0.07), (0.56, z + 0.12), (0.76, z + 0.24), (0.92, z + 0.42)] if fox else [(0.42, z + 0.07), (0.60, z - 0.02), (0.76, z - 0.13), (0.90, z - 0.24)]
-        self.tail = tail
-        self.bones = _rig(z, (-0.38, z + 0.06), self.hp, self.hf, legs, tail=tail)
-        self.pivot = (0, *self.hp)
-
-    def build_wolf(self):
-        K, L, side, fox = self.K, self.L, self.side, self.T.get('Fox')
-        z = self.zc
-        q = 0.80 if fox else 1.0
-        hw, hh = 0.155 * q, 0.17 * q
-        self.layers('body', [(-0.38, 0.38, hw * 0.92, z - hh * 0.75, z + hh * 0.85, 'A1')], 'body')
-        L(-0.42, 0.02, hw * 1.08, z - hh * 1.05, z + hh, 'A1', 'body')                                # deep chest
-        L(-0.36, -0.02, hw * 1.22, z - hh * 0.70, z + hh * 0.60, 'A3', 'body')
-        L(0.02, 0.34, hw * 1.0, z - hh * 0.50, z + hh * 0.50, 'A3', 'body')
-        L(-0.40, 0.36, hw * 0.70, z + hh * 0.85, z + hh * 1.12, 'LV', 'body')                         # dark saddle
-        L(-0.36, 0.30, hw * 0.95, z + hh * 0.72, z + hh * 0.92, 'LV', 'body')
-        for i, y in enumerate((-0.33, -0.18, -0.03, 0.12)):                                          # saddle hangs down in tufts
-            side(y, y + 0.09, hw * 0.9, hw * 1.25, z + hh * (0.22 if i % 2 == 0 else 0.42), z + hh * 0.78, 'LV', 'body')
-        L(-0.35, 0.05, hw * 0.75, z - hh * 1.17, z - hh * 1.0, 'BE', 'body')
-        L(0.05, 0.34, hw * 0.62, z - hh * 0.88, z - hh * 0.72, 'BE', 'body')
-        L(-0.47, -0.41, hw * 0.92, z - hh * 0.95, z + hh * 0.6, 'BE', 'body')
-        x = 0.095 if fox else 0.115
-        t = 0.105 if fox else 0.135
-        for nm in ('FL', 'FR'):
-            self.foreleg(nm, x, -0.27, t, z + 0.0, z * 0.48, kfoot='A4' if fox else 'A2', sock='A4' if fox else None, klow='A2' if not fox else 'A1')
-        for nm in ('BL', 'BR'):
-            self.hindleg(nm, x, 0.25, t, z + 0.03, z * 0.46, kfoot='A4' if fox else 'A2', sock='A4' if fox else None, klow='A3')
-        # neck with a thick ruff
-        ny, nz = self.hp[0], self.hp[1]
-        for tt, w in ((0.05, 1.0), (0.45, 0.92), (0.85, 0.8)):
-            y, zz = -0.40 + (ny + 0.42) * tt, z + 0.05 + (nz - z - 0.05) * tt
-            L(y - 0.09 * q, y + 0.10 * q, hw * w, zz - 0.15 * q, zz + 0.13 * q, 'A1', 'neck')
-            side(y - 0.02, y + 0.07 * q, hw * w, hw * w + 0.022, zz - 0.12 * q, zz + 0.06 * q, 'A2' if tt != 0.45 else 'A3', 'neck')
-            L(y - 0.115 * q, y - 0.07 * q, hw * w * 0.74, zz - 0.18 * q, zz + 0.02, 'BE', 'neck')
-            L(y - 0.03, y + 0.09 * q, hw * w * 0.6, zz + 0.13 * q, zz + 0.155 * q, 'LV', 'neck')
-        py, pz = self.hp
-        f = self.hf * (0.88 if fox else 1.0)
-        H = self.muzzle(py, pz, f, 0.112, 0.20, 0.21, (0.20 if fox else 0.21, 0.052 if fox else 0.064, 0.09 if fox else 0.105), eyes='front',
-                        es=0.062, glow=bool(self.T.get('GlowEyes')), nose='X4', fangs=not fox, brow='flat' if fox else 'angry')
-        side(H['yf'] + 0.02 * f, H['yb'] - 0.03 * f, H['skW'] + 0.012 * f, H['skW'] + 0.05 * f, H['z0'] - 0.035 * f, H['z0'] + 0.085 * f, 'BE', 'head')  # cheek fur
-        side(H['yf'] + 0.05 * f, H['yb'] - 0.02 * f, H['skW'] + 0.03 * f, H['skW'] + 0.068 * f, H['z0'] - 0.055 * f, H['z0'] + 0.03 * f, 'BE', 'head')
-        L(H['yf'] - 0.07 * f, H['yb'] - 0.03 * f, 0.022 * f, H['z1'] - 0.055 * f, H['z1'] + 0.032 * f, 'LV', 'head')     # stripe on the brow
-        self.ears(H, 0.22, 1.08, H['yb'] - 0.09 * f, 0.21 if fox else 0.15, tip='A4', inner='X2' if not fox else 'BE')
-        T = self.tail
-        ws = (0.055, 0.085, 0.10) if fox else (0.050, 0.068, 0.062)
-        ks = ('A1', 'A1', 'A2') if fox else ('A1', 'LV', 'A1')
-        for i in range(3):
-            a, b = (0, *T[i]), (0, *T[i + 1])
-            K.limb(a, b, ws[i] * 2, ws[i] * 1.9, ks[i], 'tail%d' % (i + 1), extend=0.05)
-        d = [q2 - p2 for p2, q2 in zip(T[2], T[3])]
-        a2 = (0, T[2][0] + d[0] * 0.8, T[2][1] + d[1] * 0.8)
-        b2 = (0, T[3][0] + d[0] * 0.35, T[3][1] + d[1] * 0.35)
-        K.limb(a2, b2, ws[2] * 1.6, ws[2] * 1.5, 'GC' if fox else 'A4', 'tail3', extend=0.03)
-        if fox:                                                                                       # moon marks that shine
-            for a, b, c, e in ((-0.030, -0.014, 0.030, 0.066), (-0.022, 0.012, 0.022, 0.034), (-0.022, 0.012, 0.062, 0.074)):
-                L2 = H['z1'] + 0.022 * f
-                K.span(H['yf'] + 0.02 * f + c * f * 1.2, H['yf'] + 0.02 * f + e * f * 1.2, a * f * 1.6, b * f * 1.6, L2, L2 + 0.014 * f, 'GC', 'head')
-            for y, zz in ((-0.26, 0.02), (-0.12, 0.05), (0.10, 0.0), (0.22, 0.04)):
-                side(y, y + 0.035, hw * 1.0 if y > 0 else hw * 1.22, hw * 1.07 if y > 0 else hw * 1.28, z + zz - 0.018, z + zz + 0.018, 'GC', 'body')
-
-    # ================================================================== BEAR
-    def geo_bear(self):
-        self.zc = self.hz = z = 0.64
-        self.hf = 1.15
-        self.hp = (-0.62, z + 0.12)
-        legs = [(n, 0.18, -0.30 if n[0] == 'F' else 0.32, z - 0.06) for n in ('FL', 'FR', 'BL', 'BR')]
-        self.bones = _rig(z, (-0.42, z + 0.08), self.hp, self.hf, legs, tail=[(0.50, z + 0.10), (0.58, z + 0.06)])
-        self.pivot = (0, *self.hp)
-
-    def build_bear(self):
-        K, L, side = self.K, self.L, self.side
-        z = self.zc
-        L(-0.46, 0.46, 0.25, z - 0.24, z + 0.22, 'A1', 'body')
-        L(-0.40, 0.40, 0.285, z - 0.18, z + 0.14, 'A3', 'body')
-        L(-0.40, 0.40, 0.18, z + 0.22, z + 0.27, 'A2', 'body')
-        L(-0.46, -0.08, 0.20, z + 0.24, z + 0.36, 'A1', 'body')                                      # the hump of a grizzly
-        L(-0.40, -0.14, 0.13, z + 0.36, z + 0.41, 'A2', 'body')
-        L(0.44, 0.50, 0.20, z - 0.18, z + 0.16, 'A1', 'body')
-        L(-0.52, -0.44, 0.20, z - 0.20, z + 0.14, 'A1', 'body')
-        L(-0.40, 0.38, 0.18, z - 0.28, z - 0.24, 'A4', 'body')
-        for i, y in enumerate((-0.38, -0.22, -0.06, 0.10, 0.26)):                                    # shaggy flanks
-            zz = z - (0.18, 0.14, 0.20, 0.13, 0.17)[i]
-            side(y, y + 0.13, 0.24, 0.30, zz - 0.06, zz + 0.05, 'A1' if i % 2 == 0 else 'A3', 'body')
-            side(y + 0.03, y + 0.11, 0.285, 0.302, z + (0.02, 0.06, 0.0, 0.05, 0.01)[i], z + 0.10, 'A2', 'body')
-        for nm, sx in (('FL', 1), ('FR', -1), ('BL', 1), ('BR', -1)):
-            b = 'leg.' + nm
-            fr = nm[0] == 'F'
-            y = -0.30 if fr else 0.31
-            sp = lambda y0, y1, a, c, z0, z1, k: K.span(y0, y1, a * sx, c * sx, z0, z1, k, b)
-            sp(y - 0.13, y + 0.13, 0.07, 0.30, 0.30, z + (0.02 if fr else 0.05), 'A1')
-            if not fr:
-                sp(y - 0.16, y + 0.15, 0.08, 0.31, 0.38, z - 0.0, 'A1')
-            sp(y - 0.11, y + 0.12, 0.08, 0.285, 0.06, 0.33, 'A3')
-            sp(y - 0.12, y + 0.125, 0.075, 0.292, 0.24, 0.31, 'A1')
-            sp(y - 0.19, y + 0.12, 0.07, 0.30, 0.0, 0.09, 'A4')
-            for i in range(4):
-                xx = 0.10 + i * 0.056
-                sp(y - 0.255, y - 0.185, xx - 0.013, xx + 0.013, 0.0, 0.035, 'CL')
-        L(-0.62, -0.40, 0.19, z - 0.12, z + 0.26, 'A1', 'neck')
-        L(-0.60, -0.42, 0.21, z - 0.06, z + 0.18, 'A3', 'neck')
-        L(-0.60, -0.44, 0.12, z + 0.26, z + 0.30, 'A2', 'neck')
-        py, pz = self.hp
-        f = self.hf
-        H = self.muzzle(py, pz, f, 0.145, 0.235, 0.23, (0.17, 0.078, 0.125), eyes='front', es=0.058, ks='BE', nose='X4', fangs=True, brow='angry')
-        side(H['yf'] + 0.04 * f, H['yb'] - 0.03 * f, H['skW'] + 0.015 * f, H['skW'] + 0.045 * f, H['z0'] - 0.02 * f, H['z0'] + 0.11 * f, 'A1', 'head')
-        yb, z1, w = H['yb'], H['z1'], H['skW']
-        side(yb - 0.13 * f, yb - 0.06 * f, w * 0.50, w * 1.08, z1 - 0.02 * f, z1 + 0.065 * f, 'A1', 'head')                       # round ears
-        side(yb - 0.13 * f, yb - 0.06 * f, w * 0.60, w * 0.98, z1 + 0.065 * f, z1 + 0.09 * f, 'A1', 'head')
-        side(yb - 0.137 * f, yb - 0.13 * f, w * 0.63, w * 0.95, z1 + 0.0, z1 + 0.06 * f, 'A4', 'head')
-        L(0.49, 0.56, 0.06, z + 0.0, z + 0.12, 'A1', 'tail1')
+    def folded_wings(self, kind):
+        """feathered arms: rows of feathers folded back along the body, each row a step lower and further back. 'Glow' = the last
+        row, the legs and the end of the tail shine"""
+        K, sl, zc, hw = self.K, self.sl, self.zc, self.hw
+        end = 'GC' if kind == 'Glow' else 'CS'
+        z = zc + 0.02 * sl
+        x = hw + 0.135 * sl                                                                          # (outside the thigh)
+        rows = ((-0.47, -0.08, 0.10, 0.00, 'A2'), (-0.45, 0.06, 0.02, -0.10, 'CR'), (-0.38, 0.19, -0.08, -0.19, 'CR'), (-0.29, 0.31, -0.17, -0.265, end))
+        for sx, s in ((1, 'L'), (-1, 'R')):
+            for i, (ya, yb, za, zb, k) in enumerate(rows):
+                o = 0.012 * i * sl
+                K.span(ya, yb, (x - o) * sx, (x + 0.032 * sl - o) * sx, z + zb * sl, z + za * sl, k, 'arm.' + s)
+            if kind == 'Glow':
+                lf = self.lf
+                for ya, yb, za, zb, k in ((0.26, 0.36, 0.40, 0.62, 'CR'), (0.30, 0.44, 0.30, 0.48, 'CR'), (0.36, 0.50, 0.24, 0.36, 'GC')):
+                    K.span(ya, yb, 0.17 * sl * sx, 0.27 * sl * sx, za * lf, zb * lf, k, 'leg.' + s)
+        if kind == 'Glow':                                                                            # a kite at the end of the tail
+            ty = self.ty
+            for ya, yb, w, k in ((1.52, 1.66, 0.10, 'CR'), (1.62, 1.84, 0.17, 'CR'), (1.80, 1.98, 0.12, 'GC'), (1.95, 2.06, 0.06, 'GC')):
+                self.L(ty(ya), ty(yb), w * sl, zc - 0.05 * sl, zc - 0.005 * sl, k, 'tail3')
 
 
 def setup(g, spec):

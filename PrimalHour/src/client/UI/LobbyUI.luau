@@ -1,5 +1,6 @@
 -- LobbyUI (v170, lobby place only): the team card while you stand on a play pad (big countdown, faces, one
--- big GO button), the class picker, the MOST NIGHTS board and the screen while you travel. Few words.
+-- big GO button), the CLASSES / SKILLS / SHOP buttons (v179: the open world's own screens, on UI/Tablet; the
+-- three stands on the square open the same), the MOST NIGHTS board and the screen while you travel. Few words.
 
 local CollectionService = game:GetService("CollectionService")
 local GuiService = game:GetService("GuiService")
@@ -11,12 +12,12 @@ local TweenService = game:GetService("TweenService")
 
 local Shared = ReplicatedStorage.Shared
 local Audio = require(Shared.Config.Audio)
-local Classes = require(Shared.Config.Classes)
 local Icons = require(Shared.Config.Icons)
 local Net = require(Shared.Modules.Net)
 local Client = script.Parent.Parent
 local AudioController = require(Client.Controllers.AudioController)
 local ClientData = require(Client.Controllers.ClientData)
+local Device = require(Client.Controllers.Device)
 local TimeTunnel = require(Client.Controllers.TimeTunnel)
 local Cartoon = require(script.Parent.Cartoon)
 local NotifyUI = require(script.Parent.NotifyUI)
@@ -25,6 +26,7 @@ local LobbyUI = {}
 
 local player = Players.LocalPlayer
 local gui: ScreenGui
+local trip: any = nil -- while you travel
 local WHITE = Color3.new(1, 1, 1)
 local CENTER = Enum.TextXAlignment.Center
 
@@ -119,6 +121,7 @@ local function refreshCard()
 		shownPad = m
 		card.Root.Visible = m ~= nil
 		if m then
+			require(script.Parent.Tablet).Close() -- (a menu left open would hide the countdown)
 			card.Root.ImageColor3 = (m:FindFirstChild("Top") :: any).Color
 			Cartoon.PopIn(card.Root)
 			sound("PowerUp", 0.5)
@@ -155,105 +158,75 @@ local function refreshCard()
 	end
 end
 
--- Class picker -------------------------------------------------------------------------------------------------
+-- CLASSES / SKILLS / SHOP ----------------------------------------------------------------------------------------
 
-local picker: GuiObject? = nil
-local function closePicker()
-	if picker then
-		picker:Destroy()
-		picker = nil
+local menu: Frame
+local stars: { [string]: GuiObject } = {}
+local emblem: ImageLabel
+
+local function openScreen(what: string, from: Instance?)
+	if trip then
+		return
+	end
+	sound("Click")
+	local Tablet = require(script.Parent.Tablet)
+	if what == "Shop" then
+		Tablet.Open("Store", from)
+	else
+		Tablet.Open("Skills", from)
+		require(script.Parent.Apps.SkillsApp).SelectTab(if what == "Skills" then "SkillTree" else "ClassPick")
 	end
 end
 
-local function classCard(grid: Instance, i: number, c: any, active: boolean)
-	local b = Cartoon.Card(grid, if active then Cartoon.GREEN elseif c.Own then Cartoon.PURPLE else Color3.fromRGB(70, 80, 130), { Name = c.Id, LayoutOrder = i, SliceScale = 0.3 }, true) :: any
-	local img = Instance.new("ImageLabel")
-	img.BackgroundTransparency = 1
-	img.AnchorPoint = Vector2.new(0.5, 0)
-	img.Position = UDim2.new(0.5, 0, 0, 10)
-	img.Size = UDim2.fromOffset(86, 86)
-	img.ScaleType = Enum.ScaleType.Fit
-	Icons.ClassImage(img, c.Id)
-	img.ImageTransparency = if c.Own then 0 else 0.45
-	img.Parent = b
-	local name = Cartoon.TitleText(b, string.upper(c.Def.Name), 16, {
-		TextXAlignment = CENTER,
-		TextScaled = true,
-		Position = UDim2.fromOffset(8, 100),
-		Size = UDim2.new(1, -16, 0, 34),
-	})
-	local cap = Instance.new("UITextSizeConstraint")
-	cap.MaxTextSize = 16
-	cap.Parent = name
-	if active then
-		Cartoon.Icon(b, "Check", 34, { Position = UDim2.new(1, -36, 0, 4), ZIndex = 5 })
-	elseif not c.Own then
-		Cartoon.Icon(b, "Lock", 40, { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0.5, 0, 0, 54), ZIndex = 5 })
-	end
-	Cartoon.Bouncy(b)
-	b.Activated:Connect(function()
-		if active then
-			closePicker()
-			return
-		end
-		if not c.Own then
-			NotifyUI.Toast("Get it in the open world!", "Info")
-			return
-		end
-		local ok, res = pcall(function()
-			return Net.Get("ClassAction"):InvokeServer("SetActive", c.Id)
-		end)
-		if ok and res and res.Ok then
-			sound("PowerUp", 0.7)
-			closePicker()
-		else
-			NotifyUI.Toast(ok and res and res.Message or "Try again!", "Warning")
-		end
-	end)
-end
-
-local function openPicker()
-	closePicker()
+local function refreshMenu()
 	local data = ClientData.Get("Classes")
 	if not data then
 		return
 	end
-	local p = Cartoon.Card(gui, Cartoon.BLUE, {
-		Name = "ClassPicker",
-		AnchorPoint = Vector2.new(0.5, 0.5),
-		Position = UDim2.fromScale(0.5, 0.52),
-		Size = UDim2.fromOffset(640, 400),
-		SliceScale = 0.6,
-	})
-	picker = p
-	Cartoon.FitToScreen(p, 640, 430, 24)
-	Cartoon.TitleText(p, "PICK A CLASS", 38, { TextXAlignment = CENTER, Position = UDim2.fromOffset(0, 12), Size = UDim2.new(1, 0, 0, 44) })
-	Cartoon.CloseButton(p, closePicker)
-	local grid = Instance.new("Frame")
-	grid.BackgroundTransparency = 1
-	grid.Position = UDim2.fromOffset(20, 68)
-	grid.Size = UDim2.new(1, -40, 1, -86)
-	grid.Parent = p
-	local g = Instance.new("UIGridLayout")
-	g.CellSize = UDim2.fromOffset(110, 146)
-	g.CellPadding = UDim2.fromOffset(10, 12)
-	g.SortOrder = Enum.SortOrder.LayoutOrder
-	g.HorizontalAlignment = Enum.HorizontalAlignment.Center
-	g.Parent = grid
-	local list = {}
-	for id, def in Classes.List do
-		table.insert(list, { Id = id, Def = def, Own = data.Owned[id] ~= nil })
+	Icons.ClassImage(emblem, data.Active)
+	local entry = data.Owned[data.Active]
+	stars.Skills.Visible = entry ~= nil and entry.Points > 0
+end
+
+-- three big pictures: on the left on a computer (the player list is on the right), on the right on a phone
+-- (the left thumb walks there)
+local function buildMenu()
+	local touch = Device.IsMobile()
+	menu = Instance.new("Frame")
+	menu.Name = "Menu"
+	menu.BackgroundTransparency = 1
+	menu.AnchorPoint = if touch then Vector2.new(1, 0) else Vector2.new(0, 0.5)
+	menu.Position = if touch then UDim2.new(1, -16, 0, 14) else UDim2.new(0, 18, 0.5, 0)
+	menu.Size = UDim2.fromOffset(104, 330)
+	menu.Parent = gui
+	local fit = Instance.new("UIScale")
+	fit.Parent = menu
+	local function rescale()
+		local vp = workspace.CurrentCamera.ViewportSize
+		fit.Scale = if touch then math.clamp(vp.Y * 0.6 / 330, 0.5, 1.1) else math.clamp(vp.Y / 860, 0.7, 1.15)
 	end
-	table.sort(list, function(a, b)
-		if a.Own ~= b.Own then
-			return a.Own
+	rescale()
+	workspace.CurrentCamera:GetPropertyChangedSignal("ViewportSize"):Connect(rescale)
+	for i, e in { { "Classes", "CLASSES", Cartoon.BLUE }, { "Skills", "SKILLS", Cartoon.PURPLE }, { "Shop", "SHOP", Color3.fromRGB(255, 150, 40) } } do
+		local b = Cartoon.Card(menu, e[3], { Name = e[1], Position = UDim2.fromOffset(0, (i - 1) * 112), Size = UDim2.fromOffset(104, 104), SliceScale = 0.34 }, true) :: any
+		local pic = Cartoon.Icon(b, if e[1] == "Shop" then "Store" else "Skills", 74, { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0.5, 0, 0, 40), ZIndex = 3 })
+		if e[1] == "Classes" then
+			emblem = pic
 		end
-		return a.Def.Cost < b.Def.Cost
-	end)
-	for i, c in list do
-		classCard(grid, i, c, data.Active == c.Id)
+		Cartoon.TitleText(b, e[2], 20, { TextXAlignment = CENTER, Position = UDim2.fromOffset(0, 74), Size = UDim2.new(1, 0, 0, 22), ZIndex = 4 })
+		local star = Cartoon.Icon(b, "Sparkle", 44, { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(1, -8, 0, 10), ZIndex = 5, Visible = false })
+		stars[e[1]] = star
+		Cartoon.Bouncy(b, 1.07, 0.94)
+		b.Activated:Connect(function()
+			openScreen(e[1])
+		end)
 	end
-	Cartoon.PopIn(p)
+	refreshMenu()
+	ClientData.Changed:Connect(function(key)
+		if key == "Classes" then
+			refreshMenu()
+		end
+	end)
 end
 
 -- The board on the wall --------------------------------------------------------------------------------------------
@@ -268,7 +241,7 @@ local function drawBoard(rows: { any })
 	if not sg then
 		local new = Instance.new("SurfaceGui")
 		new.Name = "Nights"
-		new.Face = Enum.NormalId.Right
+		new.Face = Enum.NormalId.Front
 		new.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
 		new.PixelsPerStud = 40
 		new.LightInfluence = 0
@@ -296,7 +269,6 @@ end
 
 -- Travelling ---------------------------------------------------------------------------------------------------------
 
-local trip: any = nil
 local function screen(): (Frame, TextLabel)
 	local f = Instance.new("Frame")
 	f.Name = "White"
@@ -318,6 +290,7 @@ local function stopTrip(text: string?)
 	end
 	t.White.BackgroundTransparency = 0
 	GuiService.TouchControlsEnabled = true
+	menu.Visible = true
 	if t.Tunnel then
 		t.Tunnel:Destroy()
 	end
@@ -358,7 +331,8 @@ local function launch(info: any)
 	GuiService.TouchControlsEnabled = false
 	card.Root.Visible = false
 	shownPad = nil
-	closePicker()
+	menu.Visible = false
+	require(script.Parent.Tablet).Close()
 	if info.Place == "World" then
 		sound("WarpOut")
 		teleportGui("OPEN WORLD")
@@ -398,6 +372,7 @@ function LobbyUI.Init()
 	gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
 	gui.Parent = player:WaitForChild("PlayerGui")
 	buildCard()
+	buildMenu()
 	drawBoard({})
 
 	Net.Get("Lobby").OnClientEvent:Connect(function(kind, data)
@@ -412,10 +387,12 @@ function LobbyUI.Init()
 			drawBoard(data)
 		end
 	end)
-	for _, stand in CollectionService:GetTagged("LobbyClass") do
+	for _, stand in CollectionService:GetTagged("LobbyStand") do
 		local prompt = stand:FindFirstChildWhichIsA("ProximityPrompt", true)
 		if prompt then
-			prompt.Triggered:Connect(openPicker)
+			prompt.Triggered:Connect(function()
+				openScreen(stand:GetAttribute("Opens") or "Classes", stand)
+			end)
 		end
 	end
 	local clock = 0

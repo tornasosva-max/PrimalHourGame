@@ -54,12 +54,12 @@ local Survival = {
 		CookedM = { Name = "Steak", Food = 2 },
 		CookedL = { Name = "Giant Steak", Food = 4 },
 		-- v178: every creature has its own thing. The trader wants a different one each time (Trader.Wants)
-		HareFoot = { Name = "Hare Foot", Trade = true },
-		GoatHorn = { Name = "Goat Horn", Trade = true },
-		Tusk = { Name = "Boar Tusk", Trade = true },
-		WolfPelt = { Name = "Wolf Pelt", Trade = true },
-		BearClaw = { Name = "Bear Claw", Trade = true },
-		MoonTail = { Name = "Moon Tail", Trade = true },
+		TinyFrill = { Name = "Tiny Frill", Trade = true },
+		SailFin = { Name = "Sail Fin", Trade = true },
+		NoseHorn = { Name = "Nose Horn", Trade = true },
+		RaptorFeather = { Name = "Raptor Feather", Trade = true },
+		BackPlate = { Name = "Back Plate", Trade = true },
+		MoonFeather = { Name = "Moon Feather", Trade = true },
 		HuskTooth = { Name = "Husk Tooth", Trade = true },
 		HuskMask = { Name = "Bone Mask", Trade = true },
 		RedStone = { Name = "Fire Stone", Trade = true },
@@ -72,15 +72,15 @@ local Survival = {
 	CookStuds = 15, -- this close to the fire you can cook
 	CookSeconds = 4,
 	FoodUnit = 24,
-	-- What a creature leaves behind (v178): Meat only from wild animals, never from what attacks the camp. Chance = of its
+	-- What a creature leaves behind (v178): Meat only from wild dinos, never from what attacks the camp. Chance = of its
 	-- own thing (Raid: x RaidDrops)
 	Drops = {
-		WildHare = { Meat = "MeatS", Id = "HareFoot", Chance = 0.7 },
-		WildGoat = { Meat = "MeatM", Id = "GoatHorn", Chance = 1 },
-		WildBoar = { Meat = "MeatM", Id = "Tusk", Chance = 1 },
-		WildWolf = { Meat = "MeatS", Id = "WolfPelt", Chance = 0.6 },
-		WildBear = { Meat = "MeatL", Id = "BearClaw", Chance = 1 },
-		MoonFox = { Id = "MoonTail", Chance = 1 },
+		Microceratus = { Meat = "MeatS", Id = "TinyFrill", Chance = 0.7 },
+		Ouranosaurus = { Meat = "MeatM", Id = "SailFin", Chance = 1 },
+		Styracosaurus = { Meat = "MeatM", Id = "NoseHorn", Chance = 1 },
+		Deinonychus = { Meat = "MeatS", Id = "RaptorFeather", Chance = 0.6 },
+		Stegosaurus = { Meat = "MeatL", Id = "BackPlate", Chance = 1 },
+		MoonRaptor = { Id = "MoonFeather", Chance = 1 },
 		HuskPup = { Id = "HuskTooth", Chance = 0.3 },
 		HuskRunner = { Id = "HuskMask", Chance = 0.35 },
 		HuskThrower = { Id = "RedStone", Chance = 0.45 },
@@ -229,9 +229,9 @@ local Survival = {
 	Trader = {
 		First = 2, Every = 2, At = 34,
 		Wants = {
-			{ { Id = "HareFoot", N = 1 }, { Id = "HuskTooth", N = 2 }, { Id = "GoatHorn", N = 1 }, { Id = "HuskMask", N = 1 } },
-			{ { Id = "Tusk", N = 1 }, { Id = "WolfPelt", N = 2 }, { Id = "RedStone", N = 2 }, { Id = "HuskMask", N = 3 }, { Id = "GoatHorn", N = 3 } },
-			{ { Id = "BearClaw", N = 1, Level = 3 }, { Id = "BruteHorn", N = 1 }, { Id = "Sickle", N = 1, Level = 3 }, { Id = "MoonTail", N = 1 }, { Id = "VoidStone", N = 1, Level = 4 } },
+			{ { Id = "TinyFrill", N = 1 }, { Id = "HuskTooth", N = 2 }, { Id = "SailFin", N = 1 }, { Id = "HuskMask", N = 1 } },
+			{ { Id = "NoseHorn", N = 1 }, { Id = "RaptorFeather", N = 2 }, { Id = "RedStone", N = 2 }, { Id = "HuskMask", N = 3 }, { Id = "SailFin", N = 3 } },
+			{ { Id = "BackPlate", N = 1, Level = 3 }, { Id = "BruteHorn", N = 1 }, { Id = "Sickle", N = 1, Level = 3 }, { Id = "MoonFeather", N = 1 }, { Id = "VoidStone", N = 1, Level = 4 } },
 		},
 		Gives = {
 			{ { Item = "Bandage", N = 4 }, { Loose = "Battery", N = 2 }, { Item = "TripwireSnare", N = 3 }, { Item = "TarGrenade", N = 2 } },
@@ -282,15 +282,15 @@ local Survival = {
 	-- Wild dinos by day: none at all until the light has been made bigger once, then only a few. They walk
 	-- around and leave you alone until you come close.
 	Wild = {
-		-- v178: real animals. Hares and goats run away, boars and bears want to be left alone, wolves hunt in packs.
+		-- v179: wild dinos. Microceratus and Ouranosaurus run away, Styracosaurus and Stegosaurus want to be left alone, Deinonychus hunt in packs.
 		-- From = fire level. Food only comes from them (and from berries and the farm): go out and hunt.
 		Count = { 2, 5, 6, 7, 8 }, PerPlayer = 0.7, -- by fire level
 		Sight = 26,
 		Table = {
-			{ Id = "WildHare", W = 30, Group = 2 }, { Id = "WildGoat", W = 26, Group = 2, From = 2 }, { Id = "WildBoar", W = 20, From = 2 },
-			{ Id = "WildWolf", W = 16, Group = 3, From = 2 }, { Id = "WildBear", W = 11, From = 3 }, { Id = "MoonFox", W = 3.5, From = 2 },
+			{ Id = "Microceratus", W = 30, Group = 2 }, { Id = "Ouranosaurus", W = 26, Group = 2, From = 2 }, { Id = "Styracosaurus", W = 20, From = 2 },
+			{ Id = "Deinonychus", W = 16, Group = 3, From = 2 }, { Id = "Stegosaurus", W = 11, From = 3 }, { Id = "MoonRaptor", W = 3.5, From = 2 },
 		},
-		First = { "WildHare" }, -- (all there is before the fire has grown once)
+		First = { "Microceratus" }, -- (all there is before the fire has grown once)
 	},
 
 	-- v176 How they fight (Survival/Fighters). You walk 17 and run 27 studs a second, so you can always get away.
@@ -314,11 +314,11 @@ local Survival = {
 			HuskWitch = { Role = "Shoot", Health = 150, Speed = 12.5, Near = 18, Far = 42, Every = 3.8, Shot = 36, Bite = 9, Volley = 3, Color = C(170, 90, 255) },
 			--   3. slow, very tough, hits the ground. After that it is out of breath (Tired): hit it now, that counts more
 			HuskBrute = { Role = "Tank", Health = 330, Speed = 7.5, Reach = 9, Every = 3.6, Wind = 1.15, Bite = 24, Radius = 10.5, Tired = 1.7 },
-			-- the wild animals
-			WildHare = { Health = 14 }, WildGoat = { Health = 55 }, MoonFox = { Health = 40 },
-			WildBoar = { Role = "Ram", Health = 95, Speed = 11, Reach = 6, Every = 2, Wind = 0.75, Bite = 9, Dash = 34 },
-			WildWolf = { Role = "Chase", Health = 72, Speed = 15, Reach = 5.5, Every = 1.8, Wind = 0.4, Bite = 6, Hop = 0.8, Leap = { Near = 8, Far = 17, Every = 7, Speed = 40, Wind = 0.5 } },
-			WildBear = { Role = "Tank", Health = 290, Speed = 11.5, Reach = 8, Every = 2.8, Wind = 0.85, Bite = 18, Radius = 8.5, Tired = 1.1 },
+			-- the wild dinos
+			Microceratus = { Health = 14 }, Ouranosaurus = { Health = 55 }, MoonRaptor = { Health = 40 },
+			Styracosaurus = { Role = "Ram", Health = 95, Speed = 11, Reach = 6, Every = 2, Wind = 0.75, Bite = 9, Dash = 34 },
+			Deinonychus = { Role = "Chase", Health = 72, Speed = 15, Reach = 5.5, Every = 1.8, Wind = 0.4, Bite = 6, Hop = 0.8, Leap = { Near = 8, Far = 17, Every = 7, Speed = 40, Wind = 0.5 } },
+			Stegosaurus = { Role = "Tank", Health = 290, Speed = 11.5, Reach = 8, Every = 2.8, Wind = 0.85, Bite = 18, Radius = 8.5, Tired = 1.1 },
 		},
 	},
 

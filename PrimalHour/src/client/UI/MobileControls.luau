@@ -63,7 +63,7 @@ local DEFS = {
 	-- (v147: no separate HEAL / THROW buttons any more: FIRE becomes HEAL / THROW / PLACE when you
 	-- hold a medkit, grenade or trap in the quick bar)
 	Alt = { Label = "ALT", Color = C.Alt },
-	Ult = { Label = "ULT", Color = C.Ult },
+	Ult = { Label = if require(game:GetService("ReplicatedStorage").Shared.Modules.Place).IsSurvival then "POWER" else "ULT", Color = C.Ult },
 	Jump = { Label = "JUMP", Color = C.Jump },
 	Down = { Label = "DOWN", Color = C.Sprint },
 	Bite = { Label = "BITE", Color = C.Bite },

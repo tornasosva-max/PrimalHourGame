@@ -27,12 +27,6 @@ local CAP = 2
 local HALF_CELLS = math.ceil(RunShape.Limit / CELL)
 local PLANK = { Color3.fromRGB(176, 124, 74), Color3.fromRGB(160, 110, 64) }
 
--- v178: real ground instead of studs: grass where it is green, earth and sand where it isn't
-local function GROUND(col: Color3): any
-	local h, s = col:ToHSV()
-	local green = h > 0.17 and h < 0.45 and s > 0.2
-	return { studs = false, mat = if green then Enum.Material.Grass elseif s < 0.18 then Enum.Material.Rock else Enum.Material.Ground }
-end
 
 local function macro(v: number, size: number): number
 	return (math.floor(v / size) + 0.5) * size
@@ -128,7 +122,7 @@ local function buildChunk(ci: number, cj: number, parent: Instance): number
 	end) do
 		local h, hex = string.match(r[5], "^(.-)|(.+)$")
 		local top = tonumber(h) :: number
-		kit:Box(wx(r[1]), top - CAP, wz(r[2]), wx(r[1] + r[3]), top, wz(r[2] + r[4]), Color3.fromHex(hex), GROUND(Color3.fromHex(hex)))
+		kit:Box(wx(r[1]), top - CAP, wz(r[2]), wx(r[1] + r[3]), top, wz(r[2] + r[4]), Color3.fromHex(hex))
 	end
 
 	-- cliff faces, from the lowest neighbour up to under the cap; walls split into 12-stud bands
@@ -157,10 +151,10 @@ local function buildChunk(ci: number, cj: number, parent: Instance): number
 			local y0, y1, hex, lip = string.match(r[5], "^(.-)|(.-)|(.-)|(.+)$")
 			local a0, a1 = tonumber(y0) :: number, tonumber(y1) :: number
 			if lip == "1" and a1 - a0 > 3 then
-				kit:Box(wx(r[1]), a1 - 2, wz(r[2]), wx(r[1] + r[3]), a1, wz(r[2] + r[4]), Palettes.Biomes.Fernwood.Drip, { studs = false, mat = Enum.Material.Grass })
+				kit:Box(wx(r[1]), a1 - 2, wz(r[2]), wx(r[1] + r[3]), a1, wz(r[2] + r[4]), Palettes.Biomes.Fernwood.Drip, { studs = false })
 				a1 -= 2
 			end
-			kit:Box(wx(r[1]), a0, wz(r[2]), wx(r[1] + r[3]), a1, wz(r[2] + r[4]), Color3.fromHex(hex), { studs = false, mat = if a0 >= LEVEL - 3 then Enum.Material.Rock else Enum.Material.Ground })
+			kit:Box(wx(r[1]), a0, wz(r[2]), wx(r[1] + r[3]), a1, wz(r[2] + r[4]), Color3.fromHex(hex), { studs = false })
 		end
 	end
 
@@ -181,10 +175,10 @@ local function buildChunk(ci: number, cj: number, parent: Instance): number
 			if c and c.Bridge then
 				local x, z = wx(a), wz(b)
 				for s = 0, 1 do
-					kit:Box(x, LEVEL - 0.9, z + s * 2 + 0.06, x + CELL, LEVEL - 0.02 * s, z + s * 2 + 1.94, PLANK[(a * 2 + b + s) % 2 + 1], { studs = false, mat = Enum.Material.WoodPlanks })
+					kit:Box(x, LEVEL - 0.9, z + s * 2 + 0.06, x + CELL, LEVEL - 0.02 * s, z + s * 2 + 1.94, PLANK[(a * 2 + b + s) % 2 + 1])
 				end
 				if (a + b) % 2 == 0 then
-					kit:Box(x + 1.4, SEA - 2, z + 1.4, x + 2.6, LEVEL - 0.9, z + 2.6, K.Shade(PLANK[2], 0.75), { studs = false, mat = Enum.Material.Wood })
+					kit:Box(x + 1.4, SEA - 2, z + 1.4, x + 2.6, LEVEL - 0.9, z + 2.6, K.Shade(PLANK[2], 0.75), { studs = false })
 				end
 			end
 		end
@@ -194,7 +188,7 @@ end
 
 -- Plants ----------------------------------------------------------------------------------------------
 
-local TINTS = { Color3.fromRGB(214, 214, 186), Color3.fromRGB(196, 212, 176), Color3.fromRGB(222, 206, 168), Color3.fromRGB(186, 206, 180) } -- (v178: natural, not neon)
+local TINTS = { Color3.fromRGB(255, 255, 255), Color3.fromRGB(236, 250, 226), Color3.fromRGB(255, 246, 222), Color3.fromRGB(226, 244, 232) }
 
 local function plantsAsync(rng: Random, folder: Instance): number
 	local L = RunShape.Layout()

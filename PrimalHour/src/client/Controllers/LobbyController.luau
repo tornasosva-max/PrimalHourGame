@@ -1,5 +1,6 @@
 -- LobbyController (v170, lobby place only): everything that moves in the lobby, drawn on this computer only:
--- the dinos walking outside the windows, the open-world portal, the pads' glow, spinning specimens, fire.
+-- the dinos on the meadows and in the sky, the open-world portal, the pads' glow, the giant amber, fire,
+-- the smoking volcano and the clouds (v179: the lobby is an island under the open sky).
 -- Things far from the camera update less often, so phones only pay for what they can see.
 
 local CollectionService = game:GetService("CollectionService")
@@ -14,9 +15,9 @@ local MovementController = require(Controllers.MovementController)
 
 local LobbyController = {}
 
-local GROUND = -0.8
-local Z_IN, Z_OUT = 52, -376 -- the ends of the dinos' trail
 local walkers: { any } = {}
+local flyers: { any } = {}
+local clouds: { { Model: Model, CF: CFrame, Speed: number, X: number } } = {}
 local pads: { any } = {}
 local spinners: { { Model: Model, CF: CFrame } } = {}
 local folder: Folder
@@ -32,7 +33,13 @@ local function buildWalkers()
 			table.insert(walkers, {
 				P = puppet,
 				X = p.Position.X,
+				Y = p.Position.Y,
 				Z = p.Position.Z,
+				ZA = p:GetAttribute("ZA") or p.Position.Z,
+				ZB = p:GetAttribute("ZB") or p.Position.Z,
+				Still = p:GetAttribute("Speed") == 0,
+				Yaw = p:GetAttribute("Yaw"),
+				Look = p:GetAttribute("Yaw"),
 				Speed = p:GetAttribute("Speed") or 6,
 				Dir = if p.Position.X < 0 then -1 else 1,
 				Wait = 0,
@@ -43,12 +50,36 @@ local function buildWalkers()
 		end
 		task.wait()
 	end
+	for i, p in CollectionService:GetTagged("DinoFly") do
+		local puppet = p:IsA("BasePart") and Puppet.new(p:GetAttribute("Species"), p:GetAttribute("Size") or 12, folder)
+		if puppet then
+			puppet.Visible = true
+			table.insert(flyers, { P = puppet, Mid = p.Position, R = p:GetAttribute("Radius") or 60, Speed = p:GetAttribute("Speed") or 20, A = i * 2.3, Flap = i * 1.7, Side = if i % 2 == 0 then 1 else -1 })
+		end
+		task.wait()
+	end
 end
 
--- walks down the trail, stops now and then to look at you, turns round at the ends
+-- circles in the air: a few flaps, then a glide
+local function stepFlyer(w: any, dt: number)
+	local p = w.P
+	w.A += w.Speed / w.R * dt * w.Side
+	local t = os.clock()
+	local up = math.sin(t * 0.35 + w.R) * 6
+	local at = w.Mid + Vector3.new(math.cos(w.A) * w.R, up, math.sin(w.A) * w.R)
+	local ahead = Vector3.new(-math.sin(w.A), math.cos(t * 0.35 + w.R) * 0.12 * w.Side, math.cos(w.A)) * w.Side
+	p.CF = CFrame.lookAt(at, at + ahead) * CFrame.Angles(0, 0, -0.32 * w.Side)
+	local glide = math.sin(t * 0.5 + w.R) > 0.35
+	w.Flap += dt * (if glide then 0 else 6)
+	p.ArmReach = if glide then p.ArmReach + (0.1 - p.ArmReach) * math.min(1, dt * 4) else math.sin(w.Flap)
+	p.HeadPitch = -0.1
+	p:Step(dt)
+end
+
+-- walks down the meadow, stops now and then to look at you, turns round at the ends
 local function stepWalker(w: any, dt: number, camPos: Vector3)
 	local p = w.P
-	local want = if w.Dir < 0 then 0 else math.pi -- (yaw 0 looks along -Z)
+	local want = w.Look or (if w.Dir < 0 then 0 else math.pi) -- (yaw 0 looks along -Z)
 	w.Yaw = w.Yaw or want
 	local diff = (want - w.Yaw + math.pi) % (math.pi * 2) - math.pi
 	w.Yaw += math.clamp(diff, -dt * 0.9, dt * 0.9)
@@ -61,14 +92,16 @@ local function stepWalker(w: any, dt: number, camPos: Vector3)
 	w.Wait = math.max(0, w.Wait - dt)
 	local go = if w.Wait > 0 or math.abs(diff) > 0.4 then 0 else 1
 	w.Move += (go - w.Move) * math.min(1, dt * 3)
-	w.Z += w.Dir * w.Speed * w.Move * dt
-	if w.Z < Z_OUT then
-		w.Dir = 1
-	elseif w.Z > Z_IN then
-		w.Dir = -1
+	if not w.Still then
+		w.Z += w.Dir * w.Speed * w.Move * dt
+		if w.Z < math.min(w.ZA, w.ZB) then
+			w.Dir = 1
+		elseif w.Z > math.max(w.ZA, w.ZB) then
+			w.Dir = -1
+		end
 	end
-	p.CF = p:Stand(Vector3.new(w.X, GROUND, w.Z), w.Yaw)
-	p.Gait = w.Move
+	p.CF = p:Stand(Vector3.new(w.X, w.Y, w.Z), w.Yaw)
+	p.Gait = if w.Still then 0 else w.Move
 	if w.Wait > 0 then
 		p:LookAt(camPos, math.min(1, w.Wait))
 		p.Jaw = if w.Roar and w.Wait > 1 and w.Wait < 2.6 then 0.5 else math.max(0, p.Jaw - dt * 2)
@@ -122,18 +155,37 @@ local function stepPad(pad: any, dt: number)
 end
 
 local function fire(coal: Instance)
+	local size = coal:GetAttribute("Size") or 3.4
 	local e = Instance.new("ParticleEmitter")
 	e.Texture = VfxTextures.Glow
 	e.Color = ColorSequence.new(Color3.fromRGB(255, 220, 120), Color3.fromRGB(255, 90, 30))
-	e.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 3.4), NumberSequenceKeypoint.new(1, 0.3) })
+	e.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, size), NumberSequenceKeypoint.new(1, 0.3) })
 	e.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.35), NumberSequenceKeypoint.new(1, 1) })
-	e.Speed = NumberRange.new(5, 9)
+	e.Speed = NumberRange.new(1.6 * size, 2.6 * size)
 	e.SpreadAngle = Vector2.new(12, 12)
 	e.Lifetime = NumberRange.new(0.5, 1)
 	e.LightEmission = 1
 	e.LightInfluence = 0
-	e.Rate = 16
+	e.Rate = coal:GetAttribute("Rate") or 16
 	e.Parent = coal
+end
+
+-- the volcano: slow, fat clouds of smoke
+local function smoke(crater: Instance)
+	local e = Instance.new("ParticleEmitter")
+	e.Texture = VfxTextures.Smoke or VfxTextures.Glow
+	e.Color = ColorSequence.new(Color3.fromRGB(150, 104, 96), Color3.fromRGB(96, 92, 110))
+	e.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 26), NumberSequenceKeypoint.new(1, 80) })
+	e.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(0.12, 0.25), NumberSequenceKeypoint.new(0.7, 0.55), NumberSequenceKeypoint.new(1, 1) })
+	e.Speed = NumberRange.new(14, 20)
+	e.Acceleration = Vector3.new(2.5, 0, 0)
+	e.RotSpeed = NumberRange.new(-10, 10)
+	e.Rotation = NumberRange.new(0, 360)
+	e.SpreadAngle = Vector2.new(10, 10)
+	e.Lifetime = NumberRange.new(9, 12)
+	e.LightInfluence = 0.6
+	e.Rate = 2.4
+	e.Parent = crater
 end
 
 -- behind your character, looking down the hallway
@@ -154,7 +206,7 @@ function LobbyController.Init()
 	folder = Instance.new("Folder")
 	folder.Name = "PH_LobbyLocal"
 	folder.Parent = workspace
-	MovementController.SpeedMultiplier = 1.45 -- it's a long hallway
+	MovementController.SpeedMultiplier = 1.45 -- it's a long road
 
 	local plane = CollectionService:GetTagged("LobbyPortal")[1] :: BasePart?
 	local portal: any = nil
@@ -171,6 +223,14 @@ function LobbyController.Init()
 	end
 	for _, coal in CollectionService:GetTagged("LobbyFire") do
 		fire(coal)
+	end
+	for _, crater in CollectionService:GetTagged("LobbySmoke") do
+		smoke(crater)
+	end
+	for i, m in CollectionService:GetTagged("LobbyCloud") do
+		if m:IsA("Model") then
+			table.insert(clouds, { Model = m, CF = m:GetPivot(), Speed = 1.6 + i % 4 * 0.5, X = 0 })
+		end
 	end
 	buildPads()
 	task.spawn(buildWalkers)
@@ -212,6 +272,19 @@ function LobbyController.Init()
 				stepPad(pad, dt)
 			end
 		end
+		for i, w in flyers do
+			local ok, err = pcall(stepFlyer, w, dt)
+			if not ok and not w.Bad then
+				w.Bad = true
+				warn("[LobbyController]", err)
+			end
+		end
+		-- (one cloud a frame: they are slow)
+		local c = clouds[frame % math.max(#clouds, 1) + 1]
+		if c then
+			local x = (c.CF.X + os.clock() * c.Speed + 520) % 1040 - 520
+			c.Model:PivotTo(c.CF + Vector3.new(x - c.CF.X, 0, 0))
+		end
 		if portal and pos.Z < -120 then
 			portal:Step(dt)
 		elseif portal and frame % 3 == 0 then
@@ -219,7 +292,7 @@ function LobbyController.Init()
 		end
 		if frame % 2 == 0 then
 			for _, s in spinners do
-				if math.abs(s.CF.Position.Z - pos.Z) < 90 then
+				if math.abs(s.CF.Position.Z - pos.Z) < 170 then
 					s.Model:PivotTo(s.CF * CFrame.new(0, math.sin(os.clock() * 1.4) * 0.25, 0) * CFrame.Angles(0, os.clock() * 0.7, 0))
 				end
 			end

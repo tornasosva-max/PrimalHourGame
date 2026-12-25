@@ -11,6 +11,8 @@ local RunService = game:GetService("RunService")
 local Shared = ReplicatedStorage.Shared
 local Config = require(Shared.Config.Survival)
 local Clock = require(Shared.Modules.DayNightClock)
+local Classes = require(Shared.Config.Classes)
+local Icons = require(Shared.Config.Icons)
 local Items = require(Shared.Modules.Items)
 local RunItems = require(Shared.Modules.RunItems)
 local RunShape = require(Shared.Modules.RunShape)
@@ -91,6 +93,8 @@ local function line(): (string, Color3)
 	elseif Config.Events[RS:GetAttribute("Run_Tonight") or ""] then
 		local e = Config.Events[RS:GetAttribute("Run_Tonight")]
 		return `Tonight: {string.lower(e.Name)}`, e.Color
+	elseif not learned.Power and (player:GetAttribute("UltCharge") or 0) >= 1 then
+		return if Device.IsMobile() then "Your POWER is ready!" else "Your power is ready! Press C", Y
 	elseif (RS:GetAttribute("Run_Level") or 1) == 1 then
 		if #RunHud.Sack() > 0 or require(Controllers.RunHands).Holding then
 			learned.Got = true
@@ -205,6 +209,11 @@ local function buildTiles()
 	row.SortOrder = Enum.SortOrder.LayoutOrder
 	row.Padding = UDim.new(0, 5)
 	row.Parent = f
+	-- v179 the power of your class: its picture, filled up from below while it charges (phones have a POWER button)
+	tiles.Power = tile(45, "C", function()
+		require(Controllers.Actions).Call("PH_Ultimate", Enum.UserInputState.Begin)
+	end)
+	tiles.Power.Button.Visible = false
 	tiles.Light = tile(50, "Z", function()
 		require(Controllers.RunHands).ToggleLight()
 	end)
@@ -288,8 +297,47 @@ local function refreshTray()
 	end
 end
 
+local function refreshPower()
+	local t = tiles.Power
+	local id, classId = player:GetAttribute("UltId"), player:GetAttribute("ActiveClass")
+	t.Button.Visible = id ~= nil and classId ~= nil and not Device.IsMobile()
+	if not id or not classId then
+		return
+	end
+	if t.Id ~= classId then
+		t.Id = classId
+		t.Art:ClearAllChildren()
+		local pic = Instance.new("ImageLabel")
+		pic.BackgroundTransparency = 1
+		pic.Position, pic.Size = UDim2.fromOffset(3, 3), UDim2.new(1, -6, 1, -6)
+		pic.Parent = t.Art
+		Icons.ClassImage(pic, classId)
+		t.Cover = Plain.Box(t.Art, { BackgroundColor3 = Color3.new(0, 0, 0), BackgroundTransparency = 0.35, ZIndex = 3 })
+		local round = Instance.new("UICorner")
+		round.CornerRadius = UDim.new(0, 8)
+		round.Parent = t.Cover
+	end
+	local charge = math.clamp(player:GetAttribute("UltCharge") or 0, 0, 1)
+	t.Cover.Size = UDim2.fromScale(1, 1 - charge)
+	local full = charge >= 1
+	t.Button.BackgroundColor3 = if full then Color3.fromRGB(170, 130, 30) else Plain.DARK
+	t.Edge.Color = Plain.YELLOW
+	t.Edge.Transparency = if full then 0.5 + math.sin(os.clock() * 5) * 0.5 else 1
+	if full and not t.Full then
+		Plain.Pop(t.Button, 1.25)
+	elseif t.Full and not full then -- (used: say its name once, like the name of a tool)
+		learned.Power = true
+		local info = Classes.NodeIndex[classId .. "." .. id]
+		tiles.Name.Text = info and info.Node.Name or ""
+		tiles.Name.Visible = true
+		tiles.NamedAt = os.clock()
+	end
+	t.Full = full
+end
+
 local named = 0
 local function refreshTiles()
+	named = math.max(named, tiles.NamedAt or 0)
 	local slots = RunHud.Slots()
 	local sig = ""
 	for _, i in slots do
@@ -376,6 +424,7 @@ function RunHud.Init()
 		bars.Food.Parent.Visible = up
 		refreshDay()
 		refreshBars()
+		refreshPower()
 		refreshTiles()
 		refreshTray()
 	end)

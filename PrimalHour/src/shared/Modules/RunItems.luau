@@ -132,63 +132,51 @@ local DEFS: { [string]: { Root: Bit, Bits: { Bit } } } = {
 			{ Size = V(2, 0.36, 0.36), At = CF(0.1, -0.2, -1), Color = C3(176, 98, 54) },
 		},
 	},
-	-- v178: what each creature drops, for the trader
-	HareFoot = {
-		Root = { Size = V(0.55, 0.55, 1.5), At = CF(), Color = C3(190, 152, 112), Material = Enum.Material.Fabric },
+	-- v179: what each wild dino drops, for the trader
+	TinyFrill = { -- a little shield with two spots
+		Root = { Size = V(1.5, 1, 0.3), At = CF(), Color = C3(240, 196, 104) },
 		Bits = {
-			{ Size = V(0.62, 0.5, 0.7), At = CF(0, -0.02, -0.62), Color = C3(214, 182, 144), Material = Enum.Material.Fabric },
-			{ Size = V(0.5, 0.3, 0.5), At = CF(0, -0.1, -1), Color = C3(242, 228, 204), Material = Enum.Material.Fabric },
-			{ Size = V(0.66, 0.66, 0.24), At = CF(0, 0, 0.7), Color = C3(226, 174, 60), Material = METAL },
-			{ Size = V(0.2, 0.5, 0.12), At = CF(0, 0.1, 0.98), Color = C3(226, 174, 60), Material = METAL },
+			{ Size = V(1.1, 0.5, 0.3), At = CF(0, 0.7, 0.05), Color = C3(240, 196, 104) }, { Size = V(1.9, 0.6, 0.26), At = CF(0, 0, 0.02), Color = C3(214, 160, 74) },
+			{ Size = V(0.4, 0.44, 0.1), At = CF(-0.4, 0.1, -0.18), Color = C3(138, 90, 44) }, { Size = V(0.4, 0.44, 0.1), At = CF(0.4, 0.1, -0.18), Color = C3(138, 90, 44) },
+			{ Size = V(0.9, 0.4, 0.4), At = CF(0, -0.6, 0), Color = C3(255, 242, 214) },
 		},
 	},
-	GoatHorn = {
-		Root = { Size = V(0.7, 0.7, 0.9), At = CF(), Color = C3(138, 114, 88) },
+	SailFin = { -- a piece of the sail: three steps
+		Root = { Size = V(0.3, 1.1, 2.2), At = CF(), Color = C3(240, 135, 60) },
 		Bits = {
-			{ Size = V(0.8, 0.8, 0.2), At = CF(0, 0, 0.42), Color = C3(92, 72, 54) },
-			{ Size = V(0.58, 0.58, 0.8), At = CF(0, 0.22, -0.72) * ANG(0.5, 0, 0), Color = C3(152, 128, 100) },
-			{ Size = V(0.66, 0.66, 0.16), At = CF(0, 0.12, -0.5) * ANG(0.3, 0, 0), Color = C3(92, 72, 54) },
-			{ Size = V(0.44, 0.44, 0.8), At = CF(0, 0.78, -1.1) * ANG(1.15, 0, 0), Color = C3(168, 144, 114) },
-			{ Size = V(0.28, 0.28, 0.6), At = CF(0, 1.3, -1.02) * ANG(1.8, 0, 0), Color = C3(222, 204, 170) },
+			{ Size = V(0.3, 0.7, 1.5), At = CF(0, 0.9, 0.05), Color = C3(240, 135, 60) }, { Size = V(0.3, 0.5, 0.7), At = CF(0, 1.4, 0.1), Color = C3(200, 98, 38) },
+			{ Size = V(0.36, 0.24, 2), At = CF(0, 0.1, 0), Color = C3(255, 206, 140) }, { Size = V(0.44, 0.4, 2.4), At = CF(0, -0.65, 0), Color = C3(95, 174, 134) },
 		},
 	},
-	Tusk = {
-		Root = { Size = V(0.5, 0.5, 0.9), At = CF(), Color = C3(244, 234, 210) },
+	NoseHorn = {
+		Root = { Size = V(0.95, 0.95, 0.7), At = CF(), Color = C3(255, 244, 220) },
 		Bits = {
-			{ Size = V(0.62, 0.62, 0.3), At = CF(0, 0, 0.5), Color = C3(176, 122, 108) },
-			{ Size = V(0.42, 0.42, 0.8), At = CF(0, 0.2, -0.7) * ANG(0.5, 0, 0), Color = C3(250, 242, 222) },
-			{ Size = V(0.26, 0.26, 0.6), At = CF(0, 0.62, -1.12) * ANG(1, 0, 0), Color = C3(255, 252, 240) },
+			{ Size = V(1.15, 1.15, 0.34), At = CF(0, 0, 0.45), Color = C3(201, 103, 74) },
+			{ Size = V(0.72, 0.72, 0.7), At = CF(0, 0.12, -0.62) * ANG(0.2, 0, 0), Color = C3(255, 244, 220) },
+			{ Size = V(0.5, 0.5, 0.7), At = CF(0, 0.32, -1.18) * ANG(0.35, 0, 0), Color = C3(255, 250, 236) },
+			{ Size = V(0.28, 0.28, 0.5), At = CF(0, 0.56, -1.64) * ANG(0.5, 0, 0), Color = C3(255, 255, 255) },
 		},
 	},
-	WolfPelt = {
-		Root = { Size = V(2, 0.3, 2.4), At = CF(), Color = C3(142, 147, 156), Material = Enum.Material.Fabric },
+	RaptorFeather = {
+		Root = { Size = V(0.7, 0.14, 1.7), At = CF(), Color = C3(63, 136, 160) },
 		Bits = {
-			{ Size = V(0.8, 0.36, 2.5), At = CF(0, 0.02, 0), Color = C3(86, 91, 102), Material = Enum.Material.Fabric },
-			{ Size = V(0.6, 0.24, 0.9), At = CF(-1.1, 0, -0.95) * ANG(0, 0.5, 0), Color = C3(160, 165, 174), Material = Enum.Material.Fabric },
-			{ Size = V(0.6, 0.24, 0.9), At = CF(1.1, 0, -0.95) * ANG(0, -0.5, 0), Color = C3(160, 165, 174), Material = Enum.Material.Fabric },
-			{ Size = V(0.6, 0.24, 0.9), At = CF(-1.1, 0, 1) * ANG(0, -0.5, 0), Color = C3(160, 165, 174), Material = Enum.Material.Fabric },
-			{ Size = V(0.6, 0.24, 0.9), At = CF(1.1, 0, 1) * ANG(0, 0.5, 0), Color = C3(160, 165, 174), Material = Enum.Material.Fabric },
-			{ Size = V(0.4, 0.3, 1.1), At = CF(0, 0.02, 1.6), Color = C3(74, 78, 88), Material = Enum.Material.Fabric },
+			{ Size = V(1, 0.12, 1), At = CF(0, 0, -0.1), Color = C3(63, 136, 160) }, { Size = V(0.7, 0.16, 0.6), At = CF(0, 0, -1), Color = C3(255, 138, 52) },
+			{ Size = V(0.36, 0.14, 0.4), At = CF(0, 0, -1.4), Color = C3(255, 138, 52) }, { Size = V(0.14, 0.24, 3), At = CF(0, 0, 0.25), Color = C3(245, 236, 210) },
+			{ Size = V(0.4, 0.13, 0.3), At = CF(0.3, 0, 0.7), Color = C3(36, 90, 110) },
 		},
 	},
-	BearClaw = {
-		Root = { Size = V(1.2, 0.6, 1), At = CF(), Color = C3(104, 66, 42), Material = Enum.Material.Fabric },
+	BackPlate = { -- a kite plate of a Stegosaurus
+		Root = { Size = V(1.7, 1, 0.34), At = CF(), Color = C3(238, 122, 58) },
 		Bits = {
-			{ Size = V(0.26, 0.26, 0.8), At = CF(-0.44, 0, -0.75) * ANG(0.2, 0, 0), Color = C3(236, 226, 200) },
-			{ Size = V(0.26, 0.26, 0.8), At = CF(0, 0, -0.75) * ANG(0.2, 0, 0), Color = C3(236, 226, 200) },
-			{ Size = V(0.26, 0.26, 0.8), At = CF(0.44, 0, -0.75) * ANG(0.2, 0, 0), Color = C3(236, 226, 200) },
-			{ Size = V(0.16, 0.16, 0.5), At = CF(-0.44, -0.18, -1.2) * ANG(-0.4, 0, 0), Color = C3(250, 246, 232) },
-			{ Size = V(0.16, 0.16, 0.5), At = CF(0, -0.18, -1.2) * ANG(-0.4, 0, 0), Color = C3(250, 246, 232) },
-			{ Size = V(0.16, 0.16, 0.5), At = CF(0.44, -0.18, -1.2) * ANG(-0.4, 0, 0), Color = C3(250, 246, 232) },
+			{ Size = V(1.1, 0.6, 0.34), At = CF(0, 0.8, 0), Color = C3(238, 122, 58) }, { Size = V(0.5, 0.5, 0.34), At = CF(0, 1.3, 0), Color = C3(255, 217, 160) },
+			{ Size = V(0.9, 0.6, 0.34), At = CF(0, -0.75, 0), Color = C3(186, 88, 40) }, { Size = V(0.7, 1, 0.44), At = CF(0, 0.1, 0), Color = C3(255, 178, 104) },
 		},
 	},
-	MoonTail = {
-		Root = { Size = V(0.8, 0.8, 1), At = CF(), Color = C3(196, 210, 238), Material = Enum.Material.Fabric },
+	MoonFeather = {
+		Root = { Size = V(0.7, 0.14, 1.7), At = CF(), Color = C3(143, 178, 234) },
 		Bits = {
-			{ Size = V(0.5, 0.5, 0.6), At = CF(0, -0.05, 0.7), Color = C3(170, 186, 220), Material = Enum.Material.Fabric },
-			{ Size = V(1, 1, 0.9), At = CF(0, 0.12, -0.7) * ANG(0.25, 0, 0), Color = C3(226, 236, 252), Material = Enum.Material.Fabric },
-			{ Size = V(0.8, 0.8, 0.6), At = CF(0, 0.36, -1.3) * ANG(0.5, 0, 0), Color = C3(122, 232, 255), Material = NEON },
-			{ Size = V(0.4, 0.4, 0.4), At = CF(0, 0.6, -1.64) * ANG(0.6, 0, 0), Color = C3(190, 246, 255), Material = NEON },
+			{ Size = V(1.05, 0.12, 1), At = CF(0, 0, -0.1), Color = C3(196, 216, 250) }, { Size = V(0.75, 0.18, 0.6), At = CF(0, 0, -1), Color = C3(122, 232, 255), Material = NEON },
+			{ Size = V(0.4, 0.16, 0.5), At = CF(0, 0, -1.45), Color = C3(190, 246, 255), Material = NEON }, { Size = V(0.14, 0.24, 3), At = CF(0, 0, 0.25), Color = C3(255, 255, 255) },
 		},
 	},
 	HuskTooth = {

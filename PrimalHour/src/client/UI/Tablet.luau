@@ -35,7 +35,9 @@ local built: { [string]: Frame } = {}
 local buttons: { [string]: TextButton } = {}
 
 -- v140: the apps you carry on the tablet; every other app opens only at its stand.
-local POCKET = { Map = true, Inventory = true, Nursery = true, Quests = true, Skills = true, Settings = true }
+-- (v179: in the lobby every screen opens alone, from its button or its stand)
+local LOBBY = require(game:GetService("ReplicatedStorage").Shared.Modules.Place).IsLobby
+local POCKET: { [string]: boolean } = if LOBBY then {} else { Map = true, Inventory = true, Nursery = true, Quests = true, Skills = true, Settings = true }
 -- short, kid-friendly names on the tiles
 local TILE_NAMES = { Inventory = "ITEMS", Nursery = "PETS" }
 Tablet.Pocket = POCKET
@@ -54,6 +56,19 @@ local standMode = false -- one app opened at its stand: no tab list
 local standFrom: Instance? = nil -- the stand it was opened at (walking away closes it)
 local lastPocket: string? = nil
 local setStandMode: (boolean) -> () = function() end
+local full = false -- v179: this screen covers everything (the lobby's skills)
+local layout: () -> () = function() end
+
+-- (words = the title to show meanwhile)
+function Tablet.SetFull(on: boolean, words: string?)
+	if words then
+		titleLabel.Text = words
+	end
+	if on ~= full then
+		full = on
+		layout()
+	end
+end
 
 -- centred on screen; slides up into place
 local CLOSED_POS = UDim2.new(0.5, 0, 1.5, 0)
@@ -103,6 +118,7 @@ local function showApp(id: string)
 		return
 	end
 	if currentApp and currentApp ~= id then
+		Tablet.SetFull(false)
 		local old = apps[currentApp]
 		if built[currentApp] then
 			built[currentApp].Visible = false
@@ -127,7 +143,7 @@ local function showApp(id: string)
 	end
 	built[id].Visible = true
 	-- tutorial step 5: opening the Armory / Gear counts
-	if (Players.LocalPlayer:GetAttribute("TutorialStep") or 99) <= 7 then
+	if not LOBBY and (Players.LocalPlayer:GetAttribute("TutorialStep") or 99) <= 7 then
 		require(game:GetService("ReplicatedStorage").Shared.Modules.Net).Get("Tutorial"):FireServer("Opened", id)
 	end
 	titleLabel.Text = TILE_NAMES[id] or string.upper(app.Title)
@@ -374,8 +390,17 @@ function Tablet.Init()
 	local width = FULL_W
 	-- Fill most of the screen: scales UP on big monitors (bigger, readable text) and down on
 	-- phones, always centred.
+	local closeButton: ImageButton? = nil
 	local function rescale()
 		local vp = workspace.CurrentCamera.ViewportSize
+		if full then
+			-- the whole screen: drawn 600 high, as wide as the screen is
+			local s = math.clamp(vp.Y / 640, 0.45, 2.4)
+			aspect.Scale = s
+			constraint.MaxSize = Vector2.new(math.huge, math.huge)
+			device.Size = UDim2.fromOffset(vp.X / s, vp.Y / s)
+			return
+		end
 		if require(Controllers.Device).IsMobile() then
 			aspect.Scale = math.clamp(math.min((vp.X - 40) / width, (vp.Y - 70) / 600), 0.45, 1.55)
 		else
@@ -424,7 +449,7 @@ function Tablet.Init()
 	tcap.MaxTextSize = 34
 	tcap.Parent = titleLabel
 
-	Cartoon.CloseButton(device, Tablet.Close, 10)
+	closeButton = Cartoon.CloseButton(device, Tablet.Close, 10)
 
 	appBar = Instance.new("Frame")
 	appBar.Name = "AppBar"
@@ -433,10 +458,10 @@ function Tablet.Init()
 	appBar.Size = UDim2.new(0, 132, 1, -86)
 	appBar.ZIndex = 3
 	appBar.Parent = device
-	local layout = Instance.new("UIListLayout")
-	layout.Padding = UDim.new(0, 8)
-	layout.SortOrder = Enum.SortOrder.LayoutOrder
-	layout.Parent = appBar
+	local list = Instance.new("UIListLayout")
+	list.Padding = UDim.new(0, 8)
+	list.SortOrder = Enum.SortOrder.LayoutOrder
+	list.Parent = appBar
 	local barPad = Instance.new("UIPadding")
 	barPad.PaddingLeft = UDim.new(0, 6)
 	barPad.PaddingTop = UDim.new(0, 2)
@@ -454,8 +479,41 @@ function Tablet.Init()
 
 		rescale()
 	end
+	layout = function()
+		-- (the frame reaches past the edges, so nothing of the game shows round it)
+		-- (on phones this gui stops at the notch, the frame goes on behind it)
+		slab.Position = if full then UDim2.fromOffset(-190, -90) else UDim2.new()
+		slab.Size = if full then UDim2.new(1, 380, 1, 180) else UDim2.fromScale(1, 1)
+		local side = 22
+		if headerMedal then
+			headerMedal.Position = if full then UDim2.fromOffset(side, 0) else UDim2.fromOffset(-24, -30)
+			headerMedal.Size = if full then UDim2.fromOffset(74, 74) else UDim2.fromOffset(108, 108)
+		end
+		if headerIcon then
+			headerIcon.Size = if full then UDim2.fromOffset(74, 74) else UDim2.fromOffset(108, 108)
+		end
+		titleLabel.Position = UDim2.fromOffset(if full then side + 84 else 92, 14)
+		if closeButton then
+			closeButton.Position = if full then UDim2.new(1, -side - 20, 0, 36) else UDim2.new(1, -20, 0, 20)
+		end
+		setStandMode(standMode)
+		if full then
+			content.Position = UDim2.fromOffset(side, 70)
+			content.Size = UDim2.new(1, -side * 2, 1, -88)
+		end
+	end
 	Tablet._rebuildBar()
 
+	ContextActionService:BindAction("PH_TabletClose", function(_, inputState)
+		if inputState == Enum.UserInputState.Begin and isOpen then
+			Tablet.Close()
+			return Enum.ContextActionResult.Sink
+		end
+		return Enum.ContextActionResult.Pass
+	end, false, Enum.KeyCode.ButtonB)
+	if LOBBY then
+		return -- (no tablet to carry there: the screens open from their buttons and stands)
+	end
 	require(script.Parent.Parent.Controllers.Actions).Bind("PH_Tablet", function(_, inputState)
 		if inputState == Enum.UserInputState.Begin then
 			Tablet.Toggle()
@@ -503,13 +561,6 @@ function Tablet.Init()
 		end
 		return Enum.ContextActionResult.Sink
 	end, false, Enum.KeyCode.I)
-	ContextActionService:BindAction("PH_TabletClose", function(_, inputState)
-		if inputState == Enum.UserInputState.Begin and isOpen then
-			Tablet.Close()
-			return Enum.ContextActionResult.Sink
-		end
-		return Enum.ContextActionResult.Pass
-	end, false, Enum.KeyCode.ButtonB)
 end
 
 return Tablet

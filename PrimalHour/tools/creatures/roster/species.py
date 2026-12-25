@@ -140,7 +140,7 @@ add('Triceratops', 'Quad', 14, dict(M='a39470', B='ddd1ae', A='d0583c', C='d0583
 add('Ankylosaurus', 'Quad', 12, dict(M='a08c64', B='d8caa4', A='6a5a48', C='7a6448', H='efe3c4', K='6a5a48', I='e8a838'),
     dict(Plates=True, Club=True, LowBody=True), hf=1.0, head_scale=1.0)
 
-# ---------------------------------------------------------------- v178 survival run: the Stalker's pack and wild animals
+# ---------------------------------------------------------------- v178 survival run: the Stalker's pack and the wild dinos
 # (run_kit.py). The game form in Config/Dinos: raptors + robes = Biped, everything else = Quad
 def runner(name, form, size, col, traits=None, **kw):
     add(name, form, size, col, traits, creature=True, run=True, **kw)
@@ -155,13 +155,16 @@ runner('HuskThrower', 'HuskRobe', 5.4, HUSK, dict(Husk=True), head_scale=1.15, l
 runner('HuskWitch', 'HuskRobe', 5.8, HUSK, dict(Husk=True, Witch=True), head_scale=1.1, look_z=0.8, ortho=2.6)
 runner('HuskBrute', 'HuskBrute', 7.4, HUSK, dict(Husk=True), head_scale=1.1, look_z=0.62, ortho=2.8)
 
-runner('WildHare', 'Hare', 3.4, dict(M='b08a62', B='f2e4cc', A='6a4c34', I='c8792e', X2='e8a094', X4='3a2a22'), head_scale=1.15, look_z=0.5, ortho=1.9)
-runner('WildGoat', 'Goat', 4.4, dict(M='d9cfc0', B='f8f2e6', A='5a4a40', I='e8b038', H='8a7258', HT='d8c8a8', X2='e0a898', X4='2c2422', X6='6a5640'),
-       head_scale=1.1, look_z=0.7, ortho=2.5)
-runner('WildBoar', 'Boar', 4.6, dict(M='75523c', B='a98260', A='3c2a22', S='a87a50', I='e8a030', H='f2e8d0', HT='ffffff', X2='c98a7c', X4='241a18'),
-       head_scale=1.1, look_z=0.5, ortho=2.3)
-runner('WildWolf', 'Wolf', 4.9, dict(M='8e939c', B='e8e6e0', A='4a4e58', S='565b66', I='ffc23a', X2='b89a94', X4='1c1c22'),
-       head_scale=1.25, look_z=0.62, ortho=2.5)
-runner('WildBear', 'Bear', 6.8, dict(M='7a4f30', B='c89c6c', A='3e281a', I='c8862e', CL='e8dcc4', X4='1e1614'), head_scale=1.1, look_z=0.55, ortho=2.5)
-runner('MoonFox', 'Wolf', 4.6, dict(M='c4d2ee', B='ffffff', A='52628e', S='8ea4d4', E='5fe3ff', G='7ae8ff', X4='26304e'),
-       dict(Fox=True, GlowEyes=True), head_scale=1.2, look_z=0.55, ortho=2.3)
+# v179: the wild ones are dinosaurs, each with its own job in a run
+runner('Microceratus', 'Quad', 2.5, dict(M='d9a24e', B='fbeecb', A='8a5a2c', S='a8702f', C='f0c468', H='fff2d6', K='7a5230', I='5a3a1c'),
+       dict(Frill=True, Stripes=True, CheekHorns=True), lite=True, head_scale=1.45, look_z=0.6, ortho=3.0)
+runner('Ouranosaurus', 'Biped', 3.7, dict(M='5fae86', B='f3ecc4', A='e8743a', S='3f8a68', C='f0873c', K='e9c98a', I='f2b23a'),
+       dict(Duck=True, Neck=0.95, Sail=True, Stripes=True, Bulk=1.05), teeth=False, head_scale=1.25, look_z=0.95)
+runner('Styracosaurus', 'Quad', 4.0, dict(M='c9674a', B='f2d9b0', A='7a3428', S='9c4634', C='f0b64c', H='fff4dc', HT='ffffff', K='5a3a2a', I='ffd23a'),
+       dict(Frill=True, CrownFrill=True, Stripes=True), head_scale=1.2, look_z=0.62)
+runner('Deinonychus', 'Biped', 3.5, dict(M='3f88a0', B='f0e8cc', A='24505f', S='245a6e', C='ff8a34', I='ffe14a'),
+       dict(Slim=True, SlimF=0.9, Feathers=True, Claws=True, Stripes=True, Wings='Plain'), head_scale=1.25, look_z=1.0)
+runner('Stegosaurus', 'Quad', 5.6, dict(M='7f9a4c', B='e8e2b0', A='4f6630', S='5f7a38', C='ee7a3a', H='f4ead0', HT='ffd9a0', K='54442e', I='ffc22e'),
+       dict(Kites=True, Stripes=True), hf=0.95, head_scale=1.15, look_z=0.75)
+runner('MoonRaptor', 'Biped', 2.9, dict(M='8fb2ea', B='ffffff', A='4a5f9e', S='6a86cc', C='5a74d6', E='5fe3ff', G='7ae8ff', I='5fe3ff'),
+       dict(Slim=True, Feathers=True, GlowEyes=True, Wings='Glow', TailLen=1.05), head_scale=1.35, look_z=1.05)

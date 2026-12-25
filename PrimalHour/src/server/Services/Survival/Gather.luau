@@ -151,7 +151,7 @@ local function onSwing(player: Player, weaponId: string)
 		end
 		return
 	end
-	b.Health -= Config.ToolPower[def.ToolTier] * (if Run.Perks.Tools then 1.35 else 1) -- (v178: Dr. Mei makes the tools better)
+	b.Health -= Config.ToolPower[def.ToolTier] * (if Run.Perks.Tools then 1.35 else 1) * (Run.Class(player).Tools or 1) -- (v178: Dr. Mei makes the tools better)
 	local toMe = (root.Position - b.Pos) * FLAT
 	local hitAt = b.Pos + (if toMe.Magnitude > 0.1 then toMe.Unit * b.Radius else Vector3.zero) + Vector3.new(0, 3, 0)
 	all("Hit", { Kind = b.Kind, Model = b.Model, Pos = hitAt, Left = math.max(0, b.Health / b.Max), By = player.UserId })
@@ -359,7 +359,7 @@ function Gather.Drain(player: Player, dt: number)
 	if p.Dead or DownedService.IsDowned(player) then
 		p.On = false
 	else
-		p.Battery = math.max(0, p.Battery - 100 / Config.Lights[p.Light].Seconds * dt * (if Run.Perks.Light then 0.55 else 1))
+		p.Battery = math.max(0, p.Battery - 100 / Config.Lights[p.Light].Seconds * dt * (if Run.Perks.Light then 0.55 else 1) * (Run.Class(player).Light or 1))
 		if p.Battery <= 0 then
 			if p.Spare > 0 then
 				p.Spare -= 1

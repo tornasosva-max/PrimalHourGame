@@ -124,7 +124,7 @@ effects.Stampede = function(player, p)
 	end
 	local dir = root.CFrame.LookVector * Vector3.new(1, 0, 1)
 	dir = if dir.Magnitude > 0 then dir.Unit else Vector3.new(0, 0, -1)
-	local herd = PetService.SpawnTemporary(player, "Parasaurolophus", p.Count, 8, 0, "Stampede")
+	local herd = PetService.SpawnTemporary(player, p.Species or "Parasaurolophus", p.Count, 8, 0, "Stampede")
 	local start = root.Position - dir * 15
 	for i, m in herd do
 		local offset = Vector3.new(-dir.Z, 0, dir.X) * (i - (p.Count + 1) / 2) * 7
@@ -162,13 +162,21 @@ end
 effects.SedationBurst = function(player, p, aim)
 	local pos = groundAt(aim)
 	for _, t in DamageService.TargetsInRadius(pos, p.Radius) do
-		DamageService.Sedate(t, p.Amount, player)
+		if p.Sleep then -- (v179 survival: they simply fall asleep; a boss only gets slow, the Stalker doesn't care)
+			if t:GetAttribute("Boss") then
+				DamageService.Slow(t, 0.5, p.Sleep)
+			elseif t:GetAttribute("Species") ~= "Stalker" then
+				t:SetAttribute("SleepingUntil", now() + p.Sleep)
+			end
+		else
+			DamageService.Sedate(t, p.Amount, player)
+		end
 	end
 	fx("SleepMist", pos, { Radius = p.Radius })
 end
 
 effects.SummonPack = function(player, p)
-	PetService.SpawnTemporary(player, p.Species, p.Count, p.Duration, 14 + (player:GetAttribute("ClassLevel") or 1), "Pack")
+	PetService.SpawnTemporary(player, p.Species, p.Count, p.Duration, p.Damage or 14 + (player:GetAttribute("ClassLevel") or 1), "Pack")
 end
 
 effects.Lockdown = function(player, p, aim)
@@ -200,7 +208,7 @@ end
 effects.TurretDrop = function(player, p, aim)
 	for i = 1, p.Count do
 		local offset = Vector3.new((i - 1.5) * 6, 0, 0)
-		ItemService.PlaceFree(player, "AutoTurret", groundAt(aim + offset), { Duration = p.Duration, FireRate = 8, Overclock = 1.5 })
+		ItemService.PlaceFree(player, "AutoTurret", groundAt(aim + offset), { Duration = p.Duration, FireRate = p.FireRate or 8, Overclock = p.Overclock or 1.5 })
 	end
 end
 

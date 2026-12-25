@@ -22,6 +22,7 @@ local LOBBY = {
 	"TravelService",
 	"LevelService",
 	"ClassService",
+	"MonetizationService",
 	"LobbyService",
 }
 

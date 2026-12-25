@@ -6,6 +6,7 @@ local ContextActionService = game:GetService("ContextActionService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
+local UserInputService = game:GetService("UserInputService")
 
 local GameConfig = require(ReplicatedStorage.Shared.Config.Game)
 local WorldConfig = require(ReplicatedStorage.Shared.Config.World)
@@ -17,9 +18,11 @@ local Actions = require(script.Parent.Actions)
 local player = Players.LocalPlayer
 local Move = GameConfig.Movement
 
+local LOBBY = require(ReplicatedStorage.Shared.Modules.Place).IsLobby
+
 local MovementController = {}
 MovementController.SpeedMultiplier = 1 -- gadgets / perks / Chrono slow etc. can change this
-MovementController.InfiniteStamina = false -- Adrenaline Shot
+MovementController.InfiniteStamina = LOBBY -- Adrenaline Shot (and the lobby: run as long as you like)
 
 local sprintHeld = false
 local touchSprintToggled = false
@@ -75,6 +78,9 @@ local function update(dt: number)
 		touchSprintToggled = false
 	end
 	local wantsSprint = (sprintHeld or touchSprintToggled) and not State.Aiming and not downed and moving
+	if LOBBY and moving and UserInputService.PreferredInput == Enum.PreferredInput.Touch then
+		wantsSprint = true -- (v179: phones always run there, no button needed)
+	end
 
 	-- Stamina drains while sprinting. Running out only stops the sprint: you drop back to your
 	-- normal walk speed (never slower) until it has refilled to MinStaminaToSprint.
@@ -175,13 +181,14 @@ local function onCharacter(character: Model)
 end
 
 function MovementController.Init()
-	Actions.Bind("PH_Sprint", onSprint, true, Enum.KeyCode.LeftShift, Enum.KeyCode.ButtonL3)
-	ContextActionService:SetTitle("PH_Sprint", "Sprint")
-	ContextActionService:SetPosition("PH_Sprint", UDim2.new(1, -95, 1, -230))
-
-	Actions.Bind("PH_Aim", onAim, true, Enum.UserInputType.MouseButton2, Enum.KeyCode.ButtonL2)
-	ContextActionService:SetTitle("PH_Aim", "Aim")
-	ContextActionService:SetPosition("PH_Aim", UDim2.new(1, -170, 1, -230))
+	Actions.Bind("PH_Sprint", onSprint, not LOBBY, Enum.KeyCode.LeftShift, Enum.KeyCode.ButtonL3)
+	if not LOBBY then -- (nothing to aim in the lobby)
+		ContextActionService:SetTitle("PH_Sprint", "Sprint")
+		ContextActionService:SetPosition("PH_Sprint", UDim2.new(1, -95, 1, -230))
+		Actions.Bind("PH_Aim", onAim, true, Enum.UserInputType.MouseButton2, Enum.KeyCode.ButtonL2)
+		ContextActionService:SetTitle("PH_Aim", "Aim")
+		ContextActionService:SetPosition("PH_Aim", UDim2.new(1, -170, 1, -230))
+	end
 
 	ContextActionService:BindAction("PH_FreeMouse", onFreeMouse, false, Enum.KeyCode.LeftAlt)
 

@@ -172,13 +172,20 @@ local function feed(where: string, kind: string, from: Vector3, player: Player?)
 			return false
 		end
 		all("Toss", { Kind = kind, From = from, To = MOUTH.Fire, Where = where, N = def.Fire, By = player and player.UserId })
-		Run.AddFuel(def.Fire * Config.Heat)
+		Run.AddFuel(def.Fire * Config.Heat * (player and Run.Class(player).Fuel or 1))
 	else
 		if not def.Scrap then
 			return false
 		end
 		all("Toss", { Kind = kind, From = from, To = MOUTH.Grinder, Where = where, N = def.Scrap, By = player and player.UserId })
-		Run.AddGears(def.Scrap)
+		-- (an engineer gets more out of it: the halves are kept until they make a whole bolt)
+		local n = def.Scrap * (player and Run.Class(player).Bolts or 1)
+		if player then
+			local p = Run.P(player)
+			n += p.HalfBolt or 0
+			p.HalfBolt = n % 1
+		end
+		Run.AddGears(math.floor(n))
 	end
 	return true
 end

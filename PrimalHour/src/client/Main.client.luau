@@ -24,7 +24,10 @@ local LOBBY = {
 	Controllers.SettingsController,
 	Controllers.MovementController,
 	Controllers.LobbyController,
+	UI.ShopKit,
 	UI.NotifyUI,
+	UI.StoreUI,
+	UI.Tablet,
 	UI.LobbyUI,
 }
 
@@ -154,6 +157,12 @@ if Place.IsWorld then
 			Tablet.RegisterApp(require(appModule))
 		end
 	end
+end
+
+if Place.IsLobby then -- (v179: the same classes, skills and shop as in the open world)
+	local Tablet = require(UI.Tablet)
+	Tablet.RegisterApp(require(UI.Apps.SkillsApp))
+	Tablet.RegisterApp(require(UI.Apps.StoreApp))
 end
 
 for _, moduleScript in ORDER do

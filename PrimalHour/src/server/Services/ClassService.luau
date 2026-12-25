@@ -17,6 +17,8 @@ local Dinos = require(Shared.Config.Dinos)
 local Net = require(Shared.Modules.Net)
 local Signal = require(Shared.Modules.Signal)
 local ClassGear = require(Shared.Modules.ClassGear)
+-- v179: in a survival run the class also gives what Config.RunClasses says (nil everywhere else)
+local RUN = if require(Shared.Modules.Place).IsSurvival then require(Shared.Config.RunClasses) else nil
 
 local Services = ServerScriptService.Server.Services
 local DataService = require(Services.DataService)
@@ -63,11 +65,18 @@ local function recompute(player: Player)
 			end
 		end
 	end
+	local ultId = entry and entry.Ult or nil
+	if RUN and RUN.List[classId] then
+		for stat, amount in RUN.List[classId].Stats do
+			s[stat] = (s[stat] or 0) + amount
+		end
+		ultId = RUN.PowerOf(classId, ultId)
+	end
 	stats[player] = s
 	flags[player] = f
 	player:SetAttribute("ActiveClass", classId)
 	player:SetAttribute("ClassLevel", entry and entry.Level or 1)
-	player:SetAttribute("UltId", entry and entry.Ult or nil)
+	player:SetAttribute("UltId", ultId)
 	for _, key in { "SprintSpeed", "MaxStamina", "StaminaRegen", "GadgetCooldown", "ScanRadius", "ConsumableHeal", "TurretPower", "ReviveSpeed", "UltCharge", "SedationPower", "PetDamage" } do
 		player:SetAttribute("Perk" .. key, s[key] or 0)
 	end
@@ -203,7 +212,7 @@ actions.EquipUlt = function(player, data, nodeId)
 	player:SetAttribute("UltCharge", 0)
 	DataService.Replicate(player, "Classes")
 	recompute(player)
-	return result(true, `{info.Node.Name} equipped on F.`)
+	return result(true, `{info.Node.Name} is ready!`)
 end
 
 actions.Respec = function(player, data)
@@ -228,6 +237,15 @@ actions.Respec = function(player, data)
 	DataService.Replicate(player, "Classes")
 	recompute(player)
 	return result(true, `Refunded {spent} skill points.`)
+end
+
+-- (tests in Studio: play as this class right away)
+function ClassService.TestClass(player: Player, id: string)
+	local data = DataService.GetData(player)
+	data.Classes.Owned[id] = data.Classes.Owned[id] or { Level = 1, XP = 0, Points = 0, Nodes = {} }
+	data.Classes.Active = id
+	DataService.Replicate(player, "Classes")
+	recompute(player)
 end
 
 -- Ultimate --------------------------------------------------------------------------------------------
@@ -258,12 +276,19 @@ local function onUseUltimate(player: Player, aim: any)
 	if typeof(aim) ~= "Vector3" or not root then
 		return
 	end
-	if (aim - root.Position).Magnitude > 120 then
-		aim = root.Position + (aim - root.Position).Unit * 120
+	-- (v179: in a run a power lands right in front of you; you look level there, so it used to fly far away)
+	local reach = if RUN then RUN.Reach else 120
+	if (aim - root.Position).Magnitude > reach then
+		aim = root.Position + (aim - root.Position).Unit * reach
 	end
 	player:SetAttribute("UltCharge", 0)
 	ultReadyAt[player] = os.clock() + 3
-	ClassService.UltimateUsed:Fire(player, ultId, aim, info.Node)
+	local node = info.Node
+	if RUN and RUN.Params[ultId] then
+		node = table.clone(node)
+		node.Params = RUN.Params[ultId]
+	end
+	ClassService.UltimateUsed:Fire(player, ultId, aim, node)
 end
 
 -- Hooks into other systems -------------------------------------------------------------------------------
@@ -346,7 +371,11 @@ function ClassService.Init()
 		if info.Kind == "Stampede" or os.clock() < (ultReadyAt[player] or 0) + 5 then
 			return
 		end
-		ClassService.AddUltCharge(player, math.min(dealt * P.UltChargePerDamage, P.UltChargeMaxHit))
+		local per, most = P.UltChargePerDamage, P.UltChargeMaxHit
+		if RUN then
+			per, most = RUN.Charge.PerDamage, RUN.Charge.MaxHit
+		end
+		ClassService.AddUltCharge(player, math.min(dealt * per, most))
 	end)
 
 	-- kill streaks: a chain of quick kills pays extra Ultimate charge (v177: quietly, no banner any more)
@@ -355,7 +384,7 @@ function ClassService.Init()
 		streaks[p] = nil
 	end)
 	HuntService.Killed:Connect(function(player)
-		ClassService.AddUltCharge(player, P.UltChargePerKill)
+		ClassService.AddUltCharge(player, if RUN then RUN.Charge.PerKill else P.UltChargePerKill)
 		local st = streaks[player]
 		local t = os.clock()
 		if st and t - st.Last <= P.StreakWindow then
@@ -414,7 +443,7 @@ function ClassService.Init()
 		while true do
 			task.wait(1)
 			for _, player in Players:GetPlayers() do
-				ClassService.AddUltCharge(player, 1 / P.UltChargeTime)
+				ClassService.AddUltCharge(player, 1 / (if RUN then RUN.Charge.Seconds else P.UltChargeTime))
 				local regen = ClassService.GetStat(player, "HealthRegen")
 				local character = player.Character
 				local h = character and character:FindFirstChildOfClass("Humanoid")

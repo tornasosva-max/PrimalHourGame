@@ -44,7 +44,7 @@ local function refreshCompanion(player: Player)
 		despawnCompanion(player)
 		return
 	end
-	local petDef = Classes.List.Beastmaster.Pet
+	local petDef = if require(ReplicatedStorage.Shared.Modules.Place).IsSurvival then require(ReplicatedStorage.Shared.Config.RunClasses).Pet else Classes.List.Beastmaster.Pet
 	local level = player:GetAttribute("ClassLevel") or 1
 	local calf = level >= petDef.CalfAtLevel
 	local species = if calf then petDef.CalfSpecies else petDef.Species
