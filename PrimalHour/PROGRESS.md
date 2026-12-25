@@ -3333,3 +3333,4 @@ Owner's list of 16 wishes after playing v177 with a friend.
   from cage to camp, Finn's stones broken with the axe; wood, iron and gold chests; iPhone 17 Pro simulator; about 55 FPS on the laptop.
 - **NOT checked:** two or more players, a real phone (speed!), a whole run by hand, a whole raid by hand with the new Husks, the balance of every gun by
   feel, sounds by ear. Lobby and open world got shared changes: test them before their next publish.
+- **Published** 2026-12-24 18:39 (commit 6fcb6e5) over the Survival place 116862601856811. Lobby and open world were not touched.
