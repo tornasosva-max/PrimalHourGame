@@ -17,6 +17,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
 local Net = require(ReplicatedStorage.Shared.Modules.Net)
+local SURVIVAL = require(ReplicatedStorage.Shared.Modules.Place).IsSurvival
 
 local BossPowers = {}
 
@@ -466,6 +467,9 @@ end
 -- Summons minions that hunt the boss's target, gone after `seconds`. (DinoService dresses them for the
 -- biome: in Shipwreck Bay raptors come as Bone Buccaneers, in the Toy Box as wind-up toys.)
 local function summon(api: Api, d, species: string, count: number, seconds: number, target: Player, color: Color3?)
+	if SURVIVAL then -- (v178: in a run its helpers are the Stalker's little ones, and fewer of them)
+		species, count = "HuskPup", math.min(count, 2)
+	end
 	for i = 1, count do
 		local a = (i / count) * math.pi * 2
 		local pos = d.Root.Position + Vector3.new(math.cos(a), 0, math.sin(a)) * (size(d) * 0.5 + 8)

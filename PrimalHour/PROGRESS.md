@@ -3307,3 +3307,29 @@ Owner's list of 20 fixes after playing v176.
   its last spot (60 runs: at least 92 studs, before that sometimes 0). A new server just rolls a random map. The fixed test map (`RunSeedForce`)
   works in Studio only. Always the same: the camp in the middle, how far out each kind of place is, the 12 other places, the insides of buildings.
 - **Published** 2026-12-24 15:20 (commit ae9de90) over the Survival place 116862601856811. Lobby and open world were not touched.
+
+## v178 - the Stalker's pack, wild animals, new nights, better chests and real-looking buildings (survival)
+Owner's list of 16 wishes after playing v177 with a friend.
+- **Creatures** (made with the skill `lihfolk-stud-voxel`, roster kit: `tools/creatures/roster/run_kit.py`). ALWAYS make creatures this way.
+  - The **Husks** = the Stalker's pack: bone mask, antlers, violet marks, red eyes. In raids, at night and at the cages. Three groups
+    (`Fighters.luau`, `Config.Fight.Kinds`): chasers (Pup, Runner, Hunter: jump at you, step back after a bite), throwers (Thrower, Witch:
+    stay 17-20 studs away; hit the stone with your axe and it flies back), a slow tank (Brute: big hit, then out of breath).
+  - **Wild animals**: hare, goat, boar, wolf, bear, moon fox. No dinos in the wild any more.
+- **Nights** (`Survival/Events`): a night without a big attack always has its own event: the hunt, thieves (steal bolts, catch them), falling
+  stars (amber), dark totems (eat the fire), ice night (fire burns twice as fast), little ones. Never the same twice in a row.
+- **Stalker**: sooner and more often, walks round the light, comes in when the fire is low, sometimes watches from far away by day.
+- **Boss**: about a fifth less health, 15 % less damage, a third smaller (was 48 studs long), calls 2 Husk Pups, no Brutes on its night.
+- **Chests** (`Survival/Chests`, `RunNight.luau`): wood, iron and cursed gold; the chest shakes, opens, light and a prize card. Gold: beat its guards first.
+- **Trader**: three wishes (easy, harder, really hard), others every visit. Every creature drops its own thing. Harder = better gift.
+- **Tools**: `ToolPower` 1 / 2.6 / 6, so the first axe and pickaxe are slow. Weapons balanced (`Config/Weapons`). No meat heap at the fire.
+- **Scientists**: each has a task (key from the keeper, curse stones, a wheel), then a chase home, and a perk for everybody.
+- **Map**: radius 760 (was 520), three rivers, far fewer trees, fewer amber rocks and gas cans.
+- **Look**: `RunProps.MatFor` picks a real material for every colour; `Pen:Ball / Pipe / Limb / Log` for round things. New scientists, trader, camp
+  (campfire, logs, grinder, workbench), chests, cages, cars, windows, shingle roofs, log cabin. Survival has calmer colours (`LightingController`).
+- **Fixed while testing**: the Husks were "day" creatures, so the old rule sent thieves and guards away at nightfall (`Times` in Config.Dinos).
+- **Studio gotcha**: `screen_capture` leaves BillboardGuis out. Look at the real window to check signs.
+- **Checked in Studio** (one player): 394 scripts compile, no script errors; 250 random maps without overlaps, all 20 raid mixes; each Husk against a standing
+  player; thieves, stars, totems, ice night, little ones, hunt; night attackers leave at dawn; boss night; a trade by real clicks; Rosa, Mei and Otto
+  from cage to camp, Finn's stones broken with the axe; wood, iron and gold chests; iPhone 17 Pro simulator; about 55 FPS on the laptop.
+- **NOT checked:** two or more players, a real phone (speed!), a whole run by hand, a whole raid by hand with the new Husks, the balance of every gun by
+  feel, sounds by ear. Lobby and open world got shared changes: test them before their next publish.

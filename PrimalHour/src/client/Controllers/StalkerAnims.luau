@@ -26,6 +26,8 @@ local STEP = "74732964293646" -- (the soft footstep the players have too)
 type Pose = { Lean: number, Neck: number, Tilt: number, Jaw: number, Arm: number, Out: number, Swing: number, Stride: number, Shake: number }
 local POSES: { [string]: Pose } = {
 	Watch = { Lean = -0.06, Neck = 0.05, Tilt = 0.42, Jaw = 0.05, Arm = 0.05, Out = 0.06, Swing = 0.1, Stride = 0.7, Shake = 0 },
+	Prowl = { Lean = -0.4, Neck = 0.3, Tilt = 0.3, Jaw = 0.25, Arm = 0.5, Out = 0.2, Swing = 0.35, Stride = 0.75, Shake = 0 },
+	Dare = { Lean = -0.5, Neck = 0.4, Tilt = -0.15, Jaw = 0.85, Arm = 1.25, Out = 0.25, Swing = 0.35, Stride = 1, Shake = 0.01 },
 	Chase = { Lean = -0.55, Neck = 0.42, Tilt = 0, Jaw = 0.7, Arm = 1.15, Out = 0.16, Swing = 0.4, Stride = 1.05, Shake = 0 },
 	Back = { Lean = -0.2, Neck = 0.12, Tilt = -0.2, Jaw = 0.35, Arm = 0.45, Out = 0.3, Swing = 0.15, Stride = 0.6, Shake = 0 },
 	Edge = { Lean = -0.3, Neck = 0.2, Tilt = 0.15, Jaw = 0.5, Arm = 0.35, Out = 0.5, Swing = 0.1, Stride = 0.6, Shake = 0.012 },

@@ -20,6 +20,8 @@ if require(script.Parent.Parent.Modules.Place).IsSurvival then
 	local day = (Run.Clock.Dawn + Run.Clock.Day + Run.Clock.Dusk + Run.Clock.Night) * Run.DeployNights
 	Consumables.FencePost.Duration = day
 	Consumables.AutoTurret.Duration = day
+	Consumables.AutoTurret.Damage, Consumables.AutoTurret.Range = 4, 55 -- (v178: enemies have little health here)
+	Consumables.FencePost.Dps = 12
 end
 
 return Consumables

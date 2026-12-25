@@ -27,6 +27,13 @@ local CAP = 2
 local HALF_CELLS = math.ceil(RunShape.Limit / CELL)
 local PLANK = { Color3.fromRGB(176, 124, 74), Color3.fromRGB(160, 110, 64) }
 
+-- v178: real ground instead of studs: grass where it is green, earth and sand where it isn't
+local function GROUND(col: Color3): any
+	local h, s = col:ToHSV()
+	local green = h > 0.17 and h < 0.45 and s > 0.2
+	return { studs = false, mat = if green then Enum.Material.Grass elseif s < 0.18 then Enum.Material.Rock else Enum.Material.Ground }
+end
+
 local function macro(v: number, size: number): number
 	return (math.floor(v / size) + 0.5) * size
 end
@@ -121,7 +128,7 @@ local function buildChunk(ci: number, cj: number, parent: Instance): number
 	end) do
 		local h, hex = string.match(r[5], "^(.-)|(.+)$")
 		local top = tonumber(h) :: number
-		kit:Box(wx(r[1]), top - CAP, wz(r[2]), wx(r[1] + r[3]), top, wz(r[2] + r[4]), Color3.fromHex(hex))
+		kit:Box(wx(r[1]), top - CAP, wz(r[2]), wx(r[1] + r[3]), top, wz(r[2] + r[4]), Color3.fromHex(hex), GROUND(Color3.fromHex(hex)))
 	end
 
 	-- cliff faces, from the lowest neighbour up to under the cap; walls split into 12-stud bands
@@ -150,10 +157,10 @@ local function buildChunk(ci: number, cj: number, parent: Instance): number
 			local y0, y1, hex, lip = string.match(r[5], "^(.-)|(.-)|(.-)|(.+)$")
 			local a0, a1 = tonumber(y0) :: number, tonumber(y1) :: number
 			if lip == "1" and a1 - a0 > 3 then
-				kit:Box(wx(r[1]), a1 - 2, wz(r[2]), wx(r[1] + r[3]), a1, wz(r[2] + r[4]), Palettes.Biomes.Fernwood.Drip, { studs = false })
+				kit:Box(wx(r[1]), a1 - 2, wz(r[2]), wx(r[1] + r[3]), a1, wz(r[2] + r[4]), Palettes.Biomes.Fernwood.Drip, { studs = false, mat = Enum.Material.Grass })
 				a1 -= 2
 			end
-			kit:Box(wx(r[1]), a0, wz(r[2]), wx(r[1] + r[3]), a1, wz(r[2] + r[4]), Color3.fromHex(hex), { studs = false })
+			kit:Box(wx(r[1]), a0, wz(r[2]), wx(r[1] + r[3]), a1, wz(r[2] + r[4]), Color3.fromHex(hex), { studs = false, mat = if a0 >= LEVEL - 3 then Enum.Material.Rock else Enum.Material.Ground })
 		end
 	end
 
@@ -174,10 +181,10 @@ local function buildChunk(ci: number, cj: number, parent: Instance): number
 			if c and c.Bridge then
 				local x, z = wx(a), wz(b)
 				for s = 0, 1 do
-					kit:Box(x, LEVEL - 0.9, z + s * 2 + 0.06, x + CELL, LEVEL - 0.02 * s, z + s * 2 + 1.94, PLANK[(a * 2 + b + s) % 2 + 1])
+					kit:Box(x, LEVEL - 0.9, z + s * 2 + 0.06, x + CELL, LEVEL - 0.02 * s, z + s * 2 + 1.94, PLANK[(a * 2 + b + s) % 2 + 1], { studs = false, mat = Enum.Material.WoodPlanks })
 				end
 				if (a + b) % 2 == 0 then
-					kit:Box(x + 1.4, SEA - 2, z + 1.4, x + 2.6, LEVEL - 0.9, z + 2.6, K.Shade(PLANK[2], 0.75), { studs = false })
+					kit:Box(x + 1.4, SEA - 2, z + 1.4, x + 2.6, LEVEL - 0.9, z + 2.6, K.Shade(PLANK[2], 0.75), { studs = false, mat = Enum.Material.Wood })
 				end
 			end
 		end
@@ -187,7 +194,7 @@ end
 
 -- Plants ----------------------------------------------------------------------------------------------
 
-local TINTS = { Color3.fromRGB(255, 255, 255), Color3.fromRGB(236, 250, 226), Color3.fromRGB(255, 246, 222), Color3.fromRGB(226, 244, 232) }
+local TINTS = { Color3.fromRGB(214, 214, 186), Color3.fromRGB(196, 212, 176), Color3.fromRGB(222, 206, 168), Color3.fromRGB(186, 206, 180) } -- (v178: natural, not neon)
 
 local function plantsAsync(rng: Random, folder: Instance): number
 	local L = RunShape.Layout()
@@ -208,7 +215,7 @@ local function plantsAsync(rng: Random, folder: Instance): number
 			local tint = TINTS[rng:NextInteger(1, #TINTS)]
 			if c.Kind == "wall" then
 				-- trees on top of the cliffs: a full green edge all round
-				if rng:NextNumber() < 0.36 then
+				if rng:NextNumber() < 0.2 then
 					local big = if rng:NextNumber() < 0.5 then "FW_Tree_A" else "FW_Tree_Tall"
 					PropKit.Place("Fernwood", big, cf, folder, tint, rng:NextNumber(1, 1.5))
 					n += 1
@@ -234,14 +241,15 @@ local function plantsAsync(rng: Random, folder: Instance): number
 			local roll = rng:NextNumber()
 			local name: string? = nil
 			local scale = 1
-			if roll < 0.3 + wood * 0.55 then
+			-- v178: far fewer trees: small woods with open meadows between them
+			if roll < 0.06 + wood * 0.36 then
 				local pick = rng:NextNumber()
 				name = if pick < 0.26 then "FW_Tree_A" elseif pick < 0.46 then "FW_Tree_B" elseif pick < 0.6 then "FW_Tree_C" elseif pick < 0.74 then "FW_Tree_Tall" elseif pick < 0.88 then "FW_TreeFern_A" else "FW_TreeFern_B"
 				scale = rng:NextNumber(0.95, 1.35)
-			elseif roll < 0.55 + wood * 0.4 then
+			elseif roll < 0.2 + wood * 0.4 then
 				local pick = rng:NextNumber()
 				name = if pick < 0.3 then "FW_Bush_B" elseif pick < 0.45 then "FW_Cycad" elseif pick < 0.62 then "FW_Rock_A" elseif pick < 0.75 then "FW_Rock_B" elseif pick < 0.87 then "FW_Log" else "FW_Stump"
-			elseif roll < 0.95 then
+			elseif roll < 0.62 then
 				local pick = rng:NextNumber()
 				name = if pick < 0.3 then "FW_Fern_A" elseif pick < 0.5 then "FW_Fern_B" elseif pick < 0.68 then "FW_Flowers_A" elseif pick < 0.84 then "FW_Flowers_B" else "FW_Grass"
 			end
@@ -367,23 +375,23 @@ function RunBuilder.BuildAsync(seed: number): Built
 	local R = RunShape.Radius - 22
 	local found = {
 		-- (v175: the first wall stands at 100 studs, so what you need for the first level up lies inside it: trees.
-		-- v177: only two amber rocks and one fuel can in there, they are worth a lot)
-		Chests = spots(rng, 3, taken, 18, 56, 92),
-		Amber = spots(rng, 2, taken, 13, 60, 94),
-		Scrap = spots(rng, 7, taken, 13, 50, 94),
-		Berries = spots(rng, 4, taken, 13, 50, 94),
-		Junk = spots(rng, 7, taken, 11, 48, 94),
-		Battery = spots(rng, 1, taken, 11, 60, 94),
-		Fuel = spots(rng, 1, taken, 11, 70, 94),
+		-- v178: one amber rock and no fuel can in there, they are worth a lot)
+		Chests = spots(rng, 3, taken, 18, 56, 114),
+		Amber = spots(rng, 1, taken, 13, 76, 114),
+		Scrap = spots(rng, 8, taken, 13, 50, 116),
+		Berries = spots(rng, 4, taken, 13, 50, 116),
+		Junk = spots(rng, 8, taken, 11, 48, 116),
+		Battery = spots(rng, 1, taken, 11, 60, 116),
+		Fuel = {},
 	}
-	local SECOND = { Chests = 3, Amber = 2, Scrap = 9, Berries = 6, Junk = 11, Battery = 3, Fuel = 1 }
+	local SECOND = { Chests = 4, Amber = 1, Scrap = 11, Berries = 8, Junk = 14, Battery = 4, Fuel = 0 }
 	for kind, n in SECOND do
-		for _, p in spots(rng, n, taken, 13, 104, 186) do
+		for _, p in spots(rng, n, taken, 13, 130, 246) do
 			table.insert(found[kind], p)
 		end
 	end
 	for kind, list in found do
-		for _, p in spots(rng, Nodes[kind] - #list, taken, 14, 194, R) do
+		for _, p in spots(rng, Nodes[kind] - #list, taken, 14, 266, R) do
 			table.insert(list, p)
 		end
 	end

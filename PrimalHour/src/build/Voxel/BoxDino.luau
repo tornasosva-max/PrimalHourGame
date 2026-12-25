@@ -229,8 +229,10 @@ function BoxDino.Rig(species: string): { [string]: any }
 			lit[k] = true
 			local l = Instance.new("PointLight")
 			l.Color = p.Color
-			l.Range = li.Range
-			l.Brightness = li.Brightness
+			-- v178: the Stalker's pack comes in groups: small eye lamps, or six of them paint the whole place red
+			local pack = species:sub(1, 4) == "Husk"
+			l.Range = if pack then 7 else li.Range
+			l.Brightness = if pack then 0.45 else li.Brightness
 			l.Shadows = false
 			l.Parent = p
 		end

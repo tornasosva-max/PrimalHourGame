@@ -71,7 +71,7 @@ local function worth(def: any): string
 	end
 	return string.rep("🔥", def.Fire or 0) .. (if def.Fire and def.Scrap then " " else "") .. string.rep("🔩", def.Scrap or 0) .. string.rep("🍴", def.Food or 0)
 end
-local HINT = { Claw = "For the trader", Seed = "Drop it: a tree grows", Battery = "For your light" }
+local HINT = { Seed = "Drop it: a tree grows", Battery = "For your light" }
 
 local function showLabel(m: Model?)
 	if not label then
@@ -103,7 +103,7 @@ local function showLabel(m: Model?)
 	label.Gui.Size = UDim2.fromOffset(240 * k, 58 * k)
 	label.Gui.Adornee = m.PrimaryPart
 	label.Name.Text = def.Name
-	label.Worth.Text = HINT[kind] or worth(def)
+	label.Worth.Text = HINT[kind] or (if def.Trade then "The trader wants it" else worth(def))
 	label.Keys.Text = if touch() or RunHands.Holding then "" elseif def.Food then "[E] Eat   [F] Store" elseif kind == "Battery" then "[E] Take" else "[E] Store   [Hold] Drag"
 end
 

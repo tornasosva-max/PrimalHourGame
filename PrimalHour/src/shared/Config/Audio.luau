@@ -441,6 +441,9 @@ local Audio = {
 		-- v135 biome creatures
 		Glyptodon = "Glypto", Smilodon = "SabreCat", GummyBear = "Gummy", JellyBat = "JellyBat", SqueakyToad = "Toad",
 		TinRobot = "Robot", WoollyRhino = "Rhino", Yeti = "Yeti", EmberHog = "Hog", MagmaGolem = "Golem",
+		-- v178 the Stalker's pack and the wild animals
+		HuskPup = "Compy", HuskRunner = "Raptor", HuskHunter = "BigRaptor", HuskThrower = "Hisser", HuskWitch = "Wraith", HuskBrute = "Rhino",
+		WildHare = "Bird", WildGoat = "Ram", WildBoar = "Hog", WildWolf = "SabreCat", WildBear = "Yeti", MoonFox = "SabreCat",
 	},
 
 	-- Each Ultimate's own sound, keyed by the node's Effect (Config.Classes). Layers play together

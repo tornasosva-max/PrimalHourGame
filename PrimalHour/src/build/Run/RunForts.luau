@@ -107,12 +107,19 @@ local function boxes(p: any, x: number, z: number, rng: Random)
 end
 
 local function sandbags(p: any, x: number, z: number, _rng: Random)
+	local wall = p:Box(x - 3.3, 0.12, z - 0.7, x + 3.8, 2.8, z + 0.7, C.BoneDark, { name = "Cover" })
+	wall.Transparency, wall.CastShadow = 1, false
 	for row = 0, 2 do
 		for k = -1, 1 do
-			p:At(V(2.3, 1, 1.7), CF(x + k * 2.2 + row % 2 * 0.9, 0.62 + row * 0.95, z), if (k + row) % 2 == 0 then C.BoneDark else Shade(C.BoneDark, 0.88), { studs = false })
+			-- (v178: fat sacks that sag on each other; one hidden box to stand on and hide behind)
+			local col = if (k + row) % 2 == 0 then RGB(158, 140, 104) else RGB(140, 124, 92)
+			local at = CF(x + k * 2.2 + row % 2 * 0.9, 0.6 + row * 0.84, z) * ANG(0, (k + row) * 0.12, 0)
+			p:Ball(V(2.7, 1.2, 1.9), at, col, { deco = true, mat = Enum.Material.Fabric })
+			p:Ball(V(0.5, 0.5, 0.7), at * CF(1.3, 0.05, 0), Shade(col, 0.8), { deco = true, mat = Enum.Material.Fabric })
 		end
 	end
 end
+
 
 local function crystal(p: any, cf: CFrame, w: number, h: number, bright: boolean)
 	p:At(V(w, h, w), cf * CF(0, h / 2, 0), if bright then C.Amber else C.AmberDark, { studs = false, mat = NEON, name = "Crystal" })

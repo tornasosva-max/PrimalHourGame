@@ -69,12 +69,6 @@ local function runDinos(): { string }
 			table.insert(out, id)
 		end
 	end
-	for id in Run.Wild.Table do
-		add(id)
-	end
-	for _, k in Run.Attack.Kinds do
-		add(k.Id)
-	end
 	for _, r in Run.Raids do
 		for _, room in r.Rooms do
 			for _, group in room do
@@ -85,6 +79,9 @@ local function runDinos(): { string }
 		end
 	end
 	for _, id in Run.DinoTurns do
+		add(id)
+	end
+	for id in Run.Fight.Kinds do -- (v178: everything that can fight)
 		add(id)
 	end
 	local Bosses = require(ReplicatedStorage.Shared.Config.NightBosses)

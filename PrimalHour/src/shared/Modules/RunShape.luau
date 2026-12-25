@@ -22,8 +22,8 @@ local WALL = 12 -- cliff steps
 RunShape.Cell = CELL
 RunShape.Level = LEVEL
 RunShape.Sea = SEA
-RunShape.Radius = 520 -- open ground out to here, then cliffs
-RunShape.Limit = 576 -- the map is built out to here
+RunShape.Radius = 760 -- open ground out to here, then cliffs (v178: was 520)
+RunShape.Limit = 828 -- the map is built out to here
 RunShape.CampRadius = 42
 
 -- Kind = what it is (Raid, Tower, Mine, Cage, Loot). Id = which model. Pad = radius of its flat ground
@@ -68,10 +68,10 @@ end
 
 local function make(seed: number): Layout
 	local rng = Random.new(seed)
-	-- the rivers: wavy lines; the first one flows past the camp, the second one far out
+	-- the rivers: wavy lines; the first one flows past the camp, the others far out
 	local rivers: { River } = {}
 	local a = rng:NextNumber(0, math.pi * 2)
-	for i, off in { rng:NextNumber(92, 150), rng:NextNumber(290, 350) } do
+	for i, off in { rng:NextNumber(92, 150), rng:NextNumber(270, 340), rng:NextNumber(520, 600) } do
 		local dir = Vector2.new(math.cos(a), math.sin(a))
 		table.insert(rivers, {
 			Dir = dir, Side = Vector2.new(-dir.Y, dir.X), Off = off,

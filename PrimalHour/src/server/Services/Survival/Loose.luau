@@ -476,6 +476,16 @@ function Loose.Step(dt: number)
 	end
 end
 
+-- is one of these lying close to this place?
+function Loose.Near(kind: string, pos: Vector3, studs: number): boolean
+	for _, t in things do
+		if t.Kind == kind and t.Root.Parent and (t.Root.Position - pos).Magnitude < studs then
+			return true
+		end
+	end
+	return false
+end
+
 function Loose.Setup(run: any)
 	Run = run
 	folder = workspace:FindFirstChild("RunItems") or Instance.new("Folder")

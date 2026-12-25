@@ -1,11 +1,9 @@
 -- Survival/Gather (v174): your axe and pickaxe, everything they break, chests, and the gear you find.
 --   * the axe fells trees (logs, sometimes a seed), the pickaxe cracks amber rocks, both take scrap piles apart
---   * chests get better the deeper they are in the map: Wood, Iron, Gold
 --   * a better axe, pickaxe, sack, flashlight or armour always replaces the old one
 --   * the flashlight runs on batteries
 --   * planted seeds grow into trees you can chop again
 
-local CollectionService = game:GetService("CollectionService")
 local Debris = game:GetService("Debris")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local ServerScriptService = game:GetService("ServerScriptService")
@@ -13,7 +11,6 @@ local ServerStorage = game:GetService("ServerStorage")
 
 local Shared = ReplicatedStorage.Shared
 local Config = require(Shared.Config.Survival)
-local Consumables = require(Shared.Config.Consumables)
 local LootConfig = require(Shared.Config.Loot)
 local Weapons = require(Shared.Config.Weapons)
 local Net = require(Shared.Modules.Net)
@@ -21,7 +18,6 @@ local RunShape = require(Shared.Modules.RunShape)
 local Services = ServerScriptService.Server.Services
 local DataService = require(Services.DataService)
 local DownedService = require(Services.DownedService)
-local ItemService = require(Services.ItemService)
 local WeaponService = require(Services.WeaponService)
 local Loose = require(Services.Survival.Loose)
 
@@ -32,7 +28,6 @@ local rng = Random.new()
 local Run: any
 type Break = { Kind: string, Model: Instance, Pos: Vector3, Radius: number, Health: number, Max: number, Full: boolean, Count: number, Big: number? }
 local breaks: { Break } = {}
-local chests: { any } = {}
 local saplings: { any } = {}
 local token = 0
 
@@ -156,7 +151,7 @@ local function onSwing(player: Player, weaponId: string)
 		end
 		return
 	end
-	b.Health -= Config.ToolPower[def.ToolTier]
+	b.Health -= Config.ToolPower[def.ToolTier] * (if Run.Perks.Tools then 1.35 else 1) -- (v178: Dr. Mei makes the tools better)
 	local toMe = (root.Position - b.Pos) * FLAT
 	local hitAt = b.Pos + (if toMe.Magnitude > 0.1 then toMe.Unit * b.Radius else Vector3.zero) + Vector3.new(0, 3, 0)
 	all("Hit", { Kind = b.Kind, Model = b.Model, Pos = hitAt, Left = math.max(0, b.Health / b.Max), By = player.UserId })
@@ -245,7 +240,7 @@ local function gearCard(what: string, tier: number): any
 		local id = Config.Tools[what][tier]
 		return { Item = id, Name = Weapons.List[id].Name, Title = if what == "Axe" then "NEW AXE!" else "NEW PICKAXE!" }
 	elseif what == "Sack" then
-		return { Item = Config.SackPictures[tier], Name = `HOLDS {Config.Sacks[tier]}`, Title = "BIGGER SACK!" }
+		return { Item = Config.SackPictures[tier], Name = `Sack for {Config.Sacks[tier]}`, Title = "BIGGER SACK!" }
 	elseif what == "Light" then
 		return { Item = Config.Lights[tier].Id, Name = Config.Lights[tier].Name, Title = "NEW FLASHLIGHT!" }
 	end
@@ -301,6 +296,8 @@ function Gather.Give(player: Player, what: string, tier: number, quiet: boolean?
 	end
 	return true
 end
+
+Gather.Card = gearCard
 
 -- a better tool or armour as a prize: whatever helps this player most
 function Gather.Prize(player: Player, ring: number): any?
@@ -362,7 +359,7 @@ function Gather.Drain(player: Player, dt: number)
 	if p.Dead or DownedService.IsDowned(player) then
 		p.On = false
 	else
-		p.Battery = math.max(0, p.Battery - 100 / Config.Lights[p.Light].Seconds * dt)
+		p.Battery = math.max(0, p.Battery - 100 / Config.Lights[p.Light].Seconds * dt * (if Run.Perks.Light then 0.55 else 1))
 		if p.Battery <= 0 then
 			if p.Spare > 0 then
 				p.Spare -= 1
@@ -394,97 +391,8 @@ function Gather.Shines(player: Player, pos: Vector3): boolean
 	return ahead > 0 and (to - look.Unit * ahead).Magnitude < math.tan(math.rad(def.Angle / 2)) * ahead + 2.5
 end
 
--- Chests ----------------------------------------------------------------------------------------------------------------------
-
-local function pick(list: { any }): any
-	local total = 0
-	for _, e in list do
-		total += e.W
-	end
-	local roll = rng:NextNumber() * total
-	for _, e in list do
-		roll -= e.W
-		if roll <= 0 then
-			return e
-		end
-	end
-	return list[#list]
-end
-
-local function openChest(c: any, player: Player)
-	if c.Open or DownedService.IsDowned(player) or Run.P(player).Dead or Run.State ~= "Play" then
-		return
-	end
-	c.Open = true
-	c.Prompt.Enabled = false
-	c.Model:SetAttribute("Open", true)
-	local def = Config.Chests[c.Tier]
-	local pos = c.Model:GetPivot().Position + Vector3.new(0, 2, 0)
-	local seen = {}
-	local big = false -- (one big card per chest, the rest hops out)
-	for _ = 1, def.Rolls do
-		local e
-		for _ = 1, 8 do
-			e = pick(def.Table)
-			if (not seen[e] or e.Kind == "Junk") and not (big and (e.Kind == "Tool" or e.Kind == "Armor" or e.Kind == "Gun")) then
-				break
-			end
-		end
-		seen[e] = true
-		local ok = false
-		if e.Kind == "Item" then
-			if ItemService.GiveConsumable(player, e.Id, e.N) then
-				tell(player, "Loot", { Item = e.Id, N = e.N, Name = Consumables[e.Id].Name, Pos = pos })
-				ok = true
-			end
-		elseif e.Kind == "Tool" or e.Kind == "Armor" then
-			ok = Gather.Give(player, e.Id or "Armor", e.Tier)
-			big = big or ok
-		elseif e.Kind == "Gun" then
-			local gun = Run.GiveGun(player, Config.Guns[e.Ring])
-			if gun then
-				tell(player, "Prize", { Item = gun, Name = Weapons.List[gun].Name, Title = "NEW GUN!" })
-				ok, big = true, true
-			end
-		elseif e.Kind == "Loose" then
-			Loose.Burst(e.Id, e.N, pos, 0.8)
-			ok = true
-		elseif e.Kind == "Junk" then
-			for _ = 1, e.N do
-				Loose.Burst(Loose.Junk(e.Ring), 1, pos, 0.8)
-			end
-			ok = true
-		end
-		if not ok then
-			Loose.Burst("Scrap", 1, pos, 0.8) -- (had something better already)
-		end
-	end
-end
-
-function Gather.ChestTier(pos: Vector3): string
-	local r = (pos * FLAT).Magnitude
-	return if r < Config.ChestRings[1] then "Wood" elseif r < Config.ChestRings[2] then "Iron" else "Gold"
-end
-
-local function addChest(folder: Instance, cf: CFrame)
-	local RunProps = require(ServerStorage.Build.Run.RunProps)
-	local tier = Gather.ChestTier(cf.Position)
-	local m = RunProps.Chest(folder, cf, tier)
-	CollectionService:AddTag(m, "RunChest")
-	local prompt = Instance.new("ProximityPrompt")
-	prompt.ActionText, prompt.ObjectText = "OPEN", Config.Chests[tier].Name
-	prompt.HoldDuration = 0.6
-	prompt.MaxActivationDistance = 10
-	prompt.RequiresLineOfSight = false
-	prompt.Parent = m.PrimaryPart
-	local c = { Model = m, Tier = tier, Prompt = prompt, Open = false }
-	prompt.Triggered:Connect(function(player)
-		openChest(c, player)
-	end)
-	table.insert(chests, c)
-end
-
-Gather.AddChest = addChest
+-- (chests: Survival/Chests, which fills this in)
+Gather.AddChest = nil :: any
 
 function Gather.AddAmber(folder: Instance, p: Vector3)
 	local def = Config.Breaks.Amber
@@ -508,11 +416,11 @@ function Gather.Setup(map: any, folder: Instance)
 		table.insert(breaks, { Kind = "Scrap", Model = RunProps.ScrapPile(folder, p, rng), Pos = p, Radius = 2, Health = Config.Breaks.Scrap.Health, Max = Config.Breaks.Scrap.Health, Full = true, Count = Config.Breaks.Scrap.Count })
 	end
 	for _, p in map.Spots.Chests do
-		addChest(folder, CFrame.new(p) * CFrame.Angles(0, rng:NextInteger(0, 3) * math.pi / 2, 0))
+		Gather.AddChest(folder, CFrame.new(p) * CFrame.Angles(0, rng:NextInteger(0, 3) * math.pi / 2, 0))
 	end
 	for _, l in map.Landmarks do
 		if l.Small then
-			addChest(folder, l.Small)
+			Gather.AddChest(folder, l.Small)
 		end
 	end
 	for _, p in map.Spots.Battery do
@@ -539,7 +447,6 @@ end
 function Gather.Clear()
 	token += 1
 	table.clear(breaks)
-	table.clear(chests)
 	table.clear(saplings)
 end
 
@@ -554,8 +461,6 @@ function Gather.Init(run: any)
 end
 
 Gather.Breaks = breaks -- (tests)
-Gather.Chests = chests
-Gather.Open = openChest
 Gather.Swing = onSwing
 
 return Gather

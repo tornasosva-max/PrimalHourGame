@@ -15,11 +15,12 @@ local Survival = {
 	--   Light = safe circle (studs)   Open = how far the wall of dark fog stands back   Fuel = full
 	Generator = {
 		-- (v177: a much bigger map. What each circle opens: Places and RaidRings below)
-		{ Light = 42, Open = 100, Fuel = 48 },
-		{ Light = 50, Open = 192, Fuel = 90 },
-		{ Light = 60, Open = 292, Fuel = 140 },
-		{ Light = 72, Open = 402, Fuel = 200 },
-		{ Light = 86, Open = 560, Fuel = 260 }, -- (everything)
+		-- (v178: bigger again, 760 studs instead of 520 from the camp to the edge)
+		{ Light = 42, Open = 124, Fuel = 45 },
+		{ Light = 50, Open = 256, Fuel = 80 },
+		{ Light = 60, Open = 404, Fuel = 120 },
+		{ Light = 72, Open = 568, Fuel = 170 },
+		{ Light = 86, Open = 806, Fuel = 225 }, -- (everything)
 	},
 	StartFuel = 28,
 	AfterLevel = 0.35, -- a new level starts this full (plus what was left over)
@@ -52,20 +53,48 @@ local Survival = {
 		CookedS = { Name = "Cooked Bite", Food = 1 },
 		CookedM = { Name = "Steak", Food = 2 },
 		CookedL = { Name = "Giant Steak", Food = 4 },
-		Claw = { Name = "Dino Claw" }, -- the trader wants them
+		-- v178: every creature has its own thing. The trader wants a different one each time (Trader.Wants)
+		HareFoot = { Name = "Hare Foot", Trade = true },
+		GoatHorn = { Name = "Goat Horn", Trade = true },
+		Tusk = { Name = "Boar Tusk", Trade = true },
+		WolfPelt = { Name = "Wolf Pelt", Trade = true },
+		BearClaw = { Name = "Bear Claw", Trade = true },
+		MoonTail = { Name = "Moon Tail", Trade = true },
+		HuskTooth = { Name = "Husk Tooth", Trade = true },
+		HuskMask = { Name = "Bone Mask", Trade = true },
+		RedStone = { Name = "Fire Stone", Trade = true },
+		Sickle = { Name = "Bone Sickle", Trade = true },
+		VoidStone = { Name = "Purple Stone", Trade = true },
+		BruteHorn = { Name = "Brute Horn", Trade = true },
 		Seed = { Name = "Seed" }, -- drop it and it grows into a tree
 		Battery = { Name = "Battery" }, -- goes straight into your flashlight
 	},
 	CookStuds = 15, -- this close to the fire you can cook
 	CookSeconds = 4,
 	FoodUnit = 24,
-	MeatSizes = { 4, 9 }, -- dinos smaller than this drop small meat, then normal, then giant
+	-- What a creature leaves behind (v178): Meat only from wild animals, never from what attacks the camp. Chance = of its
+	-- own thing (Raid: x RaidDrops)
+	Drops = {
+		WildHare = { Meat = "MeatS", Id = "HareFoot", Chance = 0.7 },
+		WildGoat = { Meat = "MeatM", Id = "GoatHorn", Chance = 1 },
+		WildBoar = { Meat = "MeatM", Id = "Tusk", Chance = 1 },
+		WildWolf = { Meat = "MeatS", Id = "WolfPelt", Chance = 0.6 },
+		WildBear = { Meat = "MeatL", Id = "BearClaw", Chance = 1 },
+		MoonFox = { Id = "MoonTail", Chance = 1 },
+		HuskPup = { Id = "HuskTooth", Chance = 0.3 },
+		HuskRunner = { Id = "HuskMask", Chance = 0.35 },
+		HuskThrower = { Id = "RedStone", Chance = 0.45 },
+		HuskHunter = { Id = "Sickle", Chance = 0.6 },
+		HuskWitch = { Id = "VoidStone", Chance = 0.7 },
+		HuskBrute = { Id = "BruteHorn", Chance = 0.8 },
+	},
+	RaidDrops = 0.5,
 	ItemsMax = 270, -- lying around at the same time
 	-- things from the lost houses, by ring (W = weight)
 	Junk = {
 		{ Pan = 24, Chair = 20, Radio = 16, Tire = 16, Sheet = 14, Fan = 10 },
-		{ Radio = 12, Tire = 14, Sheet = 16, Fan = 14, Microwave = 20, TV = 16, FuelCan = 8 },
-		{ Microwave = 16, TV = 16, Washer = 24, Engine = 20, FuelCan = 14 },
+		{ Radio = 12, Tire = 14, Sheet = 16, Fan = 14, Microwave = 20, TV = 16, FuelCan = 1.5 },
+		{ Microwave = 16, TV = 16, Washer = 24, Engine = 20, FuelCan = 2.5 },
 	},
 	-- the two machines: how close a thing (or you with DROP) has to be
 	Fire = { Zone = 5.2, Drop = 12 },
@@ -77,7 +106,7 @@ local Survival = {
 		Axe = { "RunAxe1", "RunAxe2", "RunAxe3" },
 		Pick = { "RunPick1", "RunPick2", "RunPick3" },
 	},
-	ToolPower = { 1, 2, 4 }, -- damage to a tree / amber rock per swing
+	ToolPower = { 1, 2.6, 6 }, -- damage to a tree / amber rock per swing (v178: the first ones are slow, a better one is a big step)
 	ToolReach = 8.5,
 	Sacks = { 5, 10, 15, 25 },
 	SackPictures = { "FieldSatchel", "RangerPack", "ExpeditionPack", "HaulerFrame" },
@@ -96,43 +125,47 @@ local Survival = {
 
 	-- What breaks into pieces. Tool = what you need (nil = both tools work).
 	Breaks = {
-		Tree = { Tool = "Axe", Health = 5, Gives = "Wood", Seed = 0.5 }, -- (Health and wood grow with the size of the tree)
-		Amber = { Tool = "Pick", Health = 4, Gives = "Amber", Count = 3 },
-		Scrap = { Health = 3, Gives = "Scrap", Count = 3 },
+		Tree = { Tool = "Axe", Health = 11, Gives = "Wood", Seed = 0.5 }, -- (Health and wood grow with the size of the tree)
+		Amber = { Tool = "Pick", Health = 15, Gives = "Amber", Count = 2 },
+		Scrap = { Health = 7, Gives = "Scrap", Count = 3 },
 	},
 	GrowSeconds = 170, -- a planted seed is a full tree again
 
-	-- Chests: the further from the camp, the better. Two or three rolls each (W = weight). Kinds:
-	--   Junk = things from Config.Junk hop out, Loose = this thing hops out, Item = heals and traps, Tool / Armor / Gun = gear
-	-- (v175: the wooden ones near the camp never hold better gear, only things for the grinder and small helpers)
-	-- (v177: two things in each instead of three and much less scrap: looking for scrap yourself pays off again.
-	-- Better pickaxes are not in chests, they hang in the mines)
-	ChestRings = { 192, 330 }, -- closer: Wood, then Iron, then Gold
+	-- Chests (v178, Survival/Chests): the further from the camp, the better. In every one is ONE main thing (W = weight),
+	-- in the better ones also a small helper, plus Junk pieces for the grinder. Kinds of things:
+	--   Item = heals and traps (everybody close by gets them), Loose = hops out, What = gear (Tier; Step = one better than the
+	--   team has, at most Tier), Gun = one of Guns[n]. Gear floats over the chest until somebody takes it.
+	-- Hold = seconds to open, Curse = beat one of these groups first. (Pickaxes are only in the mines.)
+	ChestRings = { 256, 420 }, -- closer: Wood, then Iron, then Gold
+	GoldChance = 0.55, -- in the outer ring: a cursed golden one, else iron
+	ChestPity = 2, -- after this many better chests without gear the next one has some
+	ChestShare = 45, -- studs
+	ChestShake = 0.95, -- seconds from the click to the lid
 	Chests = {
 		Wood = {
-			Name = "Chest", Rolls = 2,
-			Table = {
-				{ W = 34, Kind = "Junk", Ring = 1, N = 1 }, { W = 14, Kind = "Loose", Id = "Scrap", N = 1 }, { W = 14, Kind = "Loose", Id = "Battery", N = 1 },
-				{ W = 14, Kind = "Loose", Id = "Seed", N = 1 }, { W = 24, Kind = "Item", Id = "Bandage", N = 1 },
+			Name = "Chest", Hold = 0.6, Junk = 1, Ring = 1,
+			Main = {
+				{ W = 26, Item = "Bandage", N = 2 }, { W = 18, Loose = "Battery", N = 1 }, { W = 12, Loose = "Seed", N = 2 }, { W = 13, Loose = "CookedM", N = 1 },
+				{ W = 13, Item = "TripwireSnare", N = 2 }, { W = 10, Item = "TarGrenade", N = 1 }, { W = 5, What = "Sack", Tier = 2 }, { W = 3, What = "Armor", Tier = 1 },
 			},
 		},
 		Iron = {
-			Name = "Iron Chest", Rolls = 2,
-			Table = {
-				{ W = 36, Kind = "Junk", Ring = 2, N = 1 }, { W = 16, Kind = "Loose", Id = "Battery", N = 1 }, { W = 6, Kind = "Loose", Id = "Amber", N = 1 },
-				{ W = 14, Kind = "Item", Id = "MedSyringe", N = 1 }, { W = 9, Kind = "Item", Id = "TarGrenade", N = 1 }, { W = 9, Kind = "Item", Id = "FencePost", N = 1 },
-				{ W = 8, Kind = "Tool", Id = "Axe", Tier = 2 }, { W = 6, Kind = "Tool", Id = "Sack", Tier = 2 },
-				{ W = 8, Kind = "Tool", Id = "Light", Tier = 2 }, { W = 5, Kind = "Armor", Tier = 2 }, { W = 3, Kind = "Gun", Ring = 1 },
+			Name = "Iron Chest", Hold = 2.2, Junk = 1, Ring = 2,
+			Main = {
+				{ W = 14, Item = "MedSyringe", N = 1 }, { W = 9, Item = "FencePost", N = 1 }, { W = 9, Item = "Flashbang", N = 2 }, { W = 5, Loose = "Amber", N = 1 },
+				{ W = 13, What = "Axe", Tier = 2 }, { W = 13, What = "Sack", Tier = 3, Step = true }, { W = 11, What = "Light", Tier = 2 },
+				{ W = 11, What = "Armor", Tier = 2, Step = true }, { W = 6, Gun = 1 },
 			},
+			Help = { { W = 5, Item = "Bandage", N = 1 }, { W = 4, Loose = "Battery", N = 1 }, { W = 3, Loose = "Seed", N = 1 } },
 		},
 		Gold = {
-			Name = "Golden Chest", Rolls = 2,
-			Table = {
-				{ W = 30, Kind = "Junk", Ring = 3, N = 1 }, { W = 9, Kind = "Loose", Id = "Amber", N = 2 }, { W = 12, Kind = "Loose", Id = "Battery", N = 1 },
-				{ W = 13, Kind = "Item", Id = "MedSyringe", N = 2 }, { W = 9, Kind = "Item", Id = "AutoTurret", N = 1 }, { W = 9, Kind = "Item", Id = "Flashbang", N = 1 },
-				{ W = 9, Kind = "Tool", Id = "Axe", Tier = 3 }, { W = 9, Kind = "Tool", Id = "Sack", Tier = 4 },
-				{ W = 8, Kind = "Tool", Id = "Light", Tier = 3 }, { W = 9, Kind = "Armor", Tier = 3 }, { W = 9, Kind = "Gun", Ring = 2 },
+			Name = "Cursed Chest", Hold = 0.8, Junk = 2, Ring = 3,
+			Curse = { { HuskRunner = 2, HuskThrower = 1 }, { HuskPup = 4, HuskThrower = 1 }, { HuskHunter = 1, HuskPup = 2 }, { HuskBrute = 1 } },
+			Main = {
+				{ W = 16, What = "Axe", Tier = 3 }, { W = 13, What = "Light", Tier = 3 }, { W = 16, What = "Armor", Tier = 3 }, { W = 14, What = "Sack", Tier = 4 },
+				{ W = 20, Gun = 2 }, { W = 8, Item = "AutoTurret", N = 1 },
 			},
+			Help = { { W = 5, Item = "MedSyringe", N = 2 }, { W = 4, Loose = "Battery", N = 2 }, { W = 3, Item = "Flashbang", N = 2 }, { W = 2, Loose = "Amber", N = 1 } },
 		},
 	},
 	Hunger = { Max = 100, Seconds = 560, Starve = 2, Berry = 14, Low = 30 },
@@ -189,43 +222,59 @@ local Survival = {
 	},
 	BuildsMax = 90,
 
-	-- The trader: comes on day First, then every Every days, stays until dark. One swap for each player:
-	-- pick 1 of 3 for dino claws (Price = by visit, the last one stays).
-	Trader = { First = 2, Every = 3, Price = { 1, 2, 3, 4, 5 }, Offers = { "Armor", "Sack", "Light" }, At = 34 },
+	-- The trader: comes on day First, then every Every days, stays until dark. v178: he has three wishes, one easy, one
+	-- harder and one really hard, and they are other ones every time. The harder the wish, the better what he gives.
+	-- Everybody can fill each wish once per visit. Level = fire level from which he may ask for it.
+	--   Gives: { Item, N } a small helper, { Loose, N } a thing to carry, { Gear } one step better than yours, { Gun = pool }
+	Trader = {
+		First = 2, Every = 2, At = 34,
+		Wants = {
+			{ { Id = "HareFoot", N = 1 }, { Id = "HuskTooth", N = 2 }, { Id = "GoatHorn", N = 1 }, { Id = "HuskMask", N = 1 } },
+			{ { Id = "Tusk", N = 1 }, { Id = "WolfPelt", N = 2 }, { Id = "RedStone", N = 2 }, { Id = "HuskMask", N = 3 }, { Id = "GoatHorn", N = 3 } },
+			{ { Id = "BearClaw", N = 1, Level = 3 }, { Id = "BruteHorn", N = 1 }, { Id = "Sickle", N = 1, Level = 3 }, { Id = "MoonTail", N = 1 }, { Id = "VoidStone", N = 1, Level = 4 } },
+		},
+		Gives = {
+			{ { Item = "Bandage", N = 4 }, { Loose = "Battery", N = 2 }, { Item = "TripwireSnare", N = 3 }, { Item = "TarGrenade", N = 2 } },
+			{ { Gear = "Sack" }, { Gear = "Light" }, { Item = "MedSyringe", N = 3 }, { Loose = "Amber", N = 2 } },
+			{ { Gear = "Armor" }, { Gear = "Axe" }, { Gun = 1 }, { Gun = 2, Level = 4 } },
+		},
+	},
 	DeployNights = 1.2, -- turrets and shock rods last this many days + nights
 
 	-- What is lying around. Refill = part of the empty ones that grow back every sunrise.
 	-- v177: amber (and the fuel cans) are rare, most amber is at the two mines; scrap piles are common
-	Nodes = { Amber = 13, Scrap = 46, Berries = 30, Chests = 18, Battery = 16, Junk = 52, Fuel = 8, Refill = 0.55, RefillAmber = 0.2 },
-	MineAmber = 6, -- rocks at every mine
+	-- v178: amber and fuel cans are something special now: a handful on the whole map, plus the mines
+	Nodes = { Amber = 7, Scrap = 72, Berries = 44, Chests = 24, Battery = 22, Junk = 80, Fuel = 3, Refill = 0.55, RefillAmber = 0.12 },
+	MineAmber = 4, -- rocks at every mine
 
 	-- v177: the places of the map. At = studs from the camp, Pad = radius of its flat ground.
 	--   Tower  the first flashlight, one for everybody      Mine  a better pickaxe (Tier), one for everybody, and amber
 	--   Cage   a lost scientist and what guards them (Lost)  Loot  an empty old place with a chest and things to take
+	-- (the numbers in At belong to the circles of Generator.Open)
 	-- With RaidRings: fire level 2 opens the tower, the cabin and the first scientist; level 3 the first raid, a mine
 	-- and the gas station; level 4 the second raid ...
 	Places = {
-		{ Id = "LightTower", Kind = "Tower", Name = "LIGHT TOWER", Icon = "Target", Color = C(255, 220, 120), At = { 134, 152 }, Pad = 20, Ring = 1 },
-		{ Id = "MineA", Kind = "Mine", Name = "OLD MINE", Icon = "Amber", Color = C(255, 180, 70), At = { 228, 260 }, Pad = 30, Ring = 2, Tier = 2 },
-		{ Id = "MineB", Kind = "Mine", Name = "DEEP MINE", Icon = "Amber", Color = C(255, 180, 70), At = { 434, 480 }, Pad = 30, Ring = 3, Tier = 3 },
-		{ Id = "Gas", Kind = "Loot", Name = "GAS STATION", Icon = "Rocket", Color = C(230, 120, 90), At = { 224, 260 }, Pad = 30, Ring = 2 },
-		{ Id = "Barn", Kind = "Loot", Name = "OLD BARN", Icon = "Nest", Color = C(214, 110, 90), At = { 324, 370 }, Pad = 30, Ring = 3 },
-		{ Id = "Bus", Kind = "Loot", Name = "SCHOOL BUS", Icon = "Rocket", Color = C(240, 190, 80), At = { 322, 374 }, Pad = 26, Ring = 3 },
-		{ Id = "Tents", Kind = "Loot", Name = "LOST CAMP", Icon = "Nest", Color = C(150, 200, 140), At = { 430, 484 }, Pad = 26, Ring = 3 },
-		{ Id = "Cabin", Kind = "Loot", Name = "OLD CABIN", Icon = "Nest", Color = C(200, 170, 130), At = { 134, 166 }, Pad = 24, Ring = 1 },
-		{ Id = "Cage1", Kind = "Cage", At = { 148, 172 }, Pad = 18, Ring = 1, Tier = 1 },
-		{ Id = "Cage2", Kind = "Cage", At = { 232, 270 }, Pad = 18, Ring = 2, Tier = 2 },
-		{ Id = "Cage3", Kind = "Cage", At = { 330, 380 }, Pad = 18, Ring = 3, Tier = 3 },
-		{ Id = "Cage4", Kind = "Cage", At = { 440, 490 }, Pad = 18, Ring = 3, Tier = 4 },
+		{ Id = "LightTower", Kind = "Tower", Name = "LIGHT TOWER", Icon = "Target", Color = C(255, 220, 120), At = { 172, 204 }, Pad = 20, Ring = 1 },
+		{ Id = "MineA", Kind = "Mine", Name = "OLD MINE", Icon = "Amber", Color = C(255, 180, 70), At = { 300, 350 }, Pad = 30, Ring = 2, Tier = 2 },
+		{ Id = "MineB", Kind = "Mine", Name = "DEEP MINE", Icon = "Amber", Color = C(255, 180, 70), At = { 606, 690 }, Pad = 30, Ring = 3, Tier = 3 },
+		{ Id = "Gas", Kind = "Loot", Name = "GAS STATION", Icon = "Rocket", Color = C(230, 120, 90), At = { 296, 354 }, Pad = 30, Ring = 2 },
+		{ Id = "Barn", Kind = "Loot", Name = "OLD BARN", Icon = "Nest", Color = C(214, 110, 90), At = { 446, 520 }, Pad = 30, Ring = 3 },
+		{ Id = "Bus", Kind = "Loot", Name = "SCHOOL BUS", Icon = "Rocket", Color = C(240, 190, 80), At = { 444, 524 }, Pad = 26, Ring = 3 },
+		{ Id = "Tents", Kind = "Loot", Name = "LOST CAMP", Icon = "Nest", Color = C(150, 200, 140), At = { 604, 700 }, Pad = 26, Ring = 3 },
+		{ Id = "Cabin", Kind = "Loot", Name = "OLD CABIN", Icon = "Nest", Color = C(200, 170, 130), At = { 168, 216 }, Pad = 24, Ring = 1 },
+		{ Id = "Cage1", Kind = "Cage", At = { 186, 226 }, Pad = 18, Ring = 1, Tier = 1 },
+		{ Id = "Cage2", Kind = "Cage", At = { 306, 368 }, Pad = 18, Ring = 2, Tier = 2 },
+		{ Id = "Cage3", Kind = "Cage", At = { 450, 530 }, Pad = 18, Ring = 3, Tier = 3 },
+		{ Id = "Cage4", Kind = "Cage", At = { 610, 706 }, Pad = 18, Ring = 3, Tier = 4 },
 	},
 
 	-- v177: the four lost scientists (Survival/Lost). Each sits in a cage somewhere, Guards sleep around it. Beat
 	-- them, open the cage, carry the scientist home to the campfire: from then on every night counts one day more.
 	Lost = {
-		{ Name = "Dr. Rosa", Coat = C(232, 236, 242), Hair = C(196, 84, 44), Skin = C(240, 200, 164), Guards = { Velociraptor = 2 } },
-		{ Name = "Dr. Finn", Coat = C(176, 214, 238), Hair = C(58, 44, 40), Skin = C(150, 104, 74), Guards = { Velociraptor = 2, Dilophosaurus = 1 } },
-		{ Name = "Dr. Mei", Coat = C(236, 214, 178), Hair = C(30, 28, 36), Skin = C(246, 214, 176), Guards = { Pachycephalosaurus = 2, Dilophosaurus = 1 } },
-		{ Name = "Dr. Otto", Coat = C(200, 226, 192), Hair = C(214, 214, 220), Skin = C(236, 188, 156), Guards = { Smilodon = 1, Utahraptor = 2 } },
+		{ Name = "Dr. Rosa", Coat = C(232, 236, 242), Hair = C(196, 84, 44), Skin = C(240, 200, 164), Guards = { HuskRunner = 2 }, Task = "Key", Perk = "Heal", PerkText = "The fire heals you now!" },
+		{ Name = "Dr. Finn", Coat = C(176, 214, 238), Hair = C(58, 44, 40), Skin = C(150, 104, 74), Guards = { HuskRunner = 2, HuskThrower = 1 }, Task = "Seals", Perk = "Fire", PerkText = "The fire burns slower now!" },
+		{ Name = "Dr. Mei", Coat = C(236, 214, 178), Hair = C(30, 28, 36), Skin = C(246, 214, 176), Guards = { HuskThrower = 2 }, Task = "Wheel", Perk = "Tools", PerkText = "Axe and pickaxe are stronger now!" },
+		{ Name = "Dr. Otto", Coat = C(200, 226, 192), Hair = C(214, 214, 220), Skin = C(236, 188, 156), Guards = { HuskBrute = 1, HuskWitch = 1 }, Task = "Key", Perk = "Light", PerkText = "Your flashlight lasts longer now!" },
 	},
 	LostHome = 17, -- this close to the fire they are safe
 	LostBoard = Vector3.new(-15.5, 0, -7), -- the board with their pictures
@@ -233,10 +282,15 @@ local Survival = {
 	-- Wild dinos by day: none at all until the light has been made bigger once, then only a few. They walk
 	-- around and leave you alone until you come close.
 	Wild = {
-		Count = { 0, 3, 4, 5, 6 }, PerPlayer = 0.5, -- by fire level
+		-- v178: real animals. Hares and goats run away, boars and bears want to be left alone, wolves hunt in packs.
+		-- From = fire level. Food only comes from them (and from berries and the farm): go out and hunt.
+		Count = { 2, 5, 6, 7, 8 }, PerPlayer = 0.7, -- by fire level
 		Sight = 26,
-		Table = { Gallimimus = 26, Parasaurolophus = 20, Pachycephalosaurus = 14, Velociraptor = 10, Glyptodon = 12, Compsognathus = 8 },
-		ClawChance = 0.6,
+		Table = {
+			{ Id = "WildHare", W = 30, Group = 2 }, { Id = "WildGoat", W = 26, Group = 2, From = 2 }, { Id = "WildBoar", W = 20, From = 2 },
+			{ Id = "WildWolf", W = 16, Group = 3, From = 2 }, { Id = "WildBear", W = 11, From = 3 }, { Id = "MoonFox", W = 3.5, From = 2 },
+		},
+		First = { "WildHare" }, -- (all there is before the fire has grown once)
 	},
 
 	-- v176 How they fight (Survival/Fighters). You walk 17 and run 27 studs a second, so you can always get away.
@@ -245,21 +299,26 @@ local Survival = {
 	--   Chase: Reach, Every (seconds between bites)   Shoot: keeps Near..Far away, Shot = how fast the spit flies
 	--   Ram: Dash = speed of the charge   Tank: Radius of the slam   no Role = a peaceful one that runs away
 	Fight = {
-		MaxSize = 7.5, BossSize = 13,
+		MaxSize = 7.5, BossSize = 9, BossHit = 0.85, -- (v178: was 13 = 48 studs long. BossHit = x its damage)
+		Back = 45, -- damage of a stone that you hit back
 		Turn = 0.45, -- seconds between two bites on one player, however many there are
 		Smash = 1.8, -- x damage to walls
 		Kinds = {
-			Compsognathus = { Role = "Chase", Health = 50, Speed = 14.5, Reach = 4.5, Every = 1.5, Wind = 0.32, Bite = 4 },
-			Velociraptor = { Role = "Chase", Health = 115, Speed = 14.5, Reach = 6, Every = 1.6, Wind = 0.42, Bite = 8, Claws = true },
-			Utahraptor = { Role = "Chase", Health = 175, Speed = 15, Reach = 8, Every = 1.8, Wind = 0.48, Bite = 12, Claws = true },
-			Smilodon = { Role = "Chase", Health = 210, Speed = 15.5, Reach = 8.5, Every = 1.9, Wind = 0.5, Bite = 16, Claws = true },
-			Dilophosaurus = { Role = "Shoot", Health = 85, Speed = 13, Near = 17, Far = 34, Every = 2.8, Shot = 38, Bite = 9, Color = C(150, 255, 70) },
-			Pachycephalosaurus = { Role = "Ram", Health = 135, Speed = 11, Reach = 7, Every = 2, Wind = 0.8, Bite = 11, Dash = 36 },
-			Glyptodon = { Role = "Tank", Health = 280, Speed = 7.5, Reach = 8.5, Every = 3.4, Wind = 1.05, Bite = 20, Radius = 9 },
-			Ankylosaurus = { Role = "Tank", Health = 400, Speed = 8, Reach = 8.5, Every = 3.4, Wind = 1.1, Bite = 26, Radius = 10 },
-			Therizinosaurus = { Role = "Tank", Health = 450, Speed = 9.5, Reach = 9, Every = 3, Wind = 1, Bite = 28, Radius = 10 },
-			ShadowbackAllosaurus = { Role = "Tank", Health = 600, Speed = 11, Reach = 9, Every = 2.8, Wind = 0.95, Bite = 32, Radius = 10.5 },
-			Gallimimus = { Health = 75 }, Parasaurolophus = { Health = 120 },
+			-- the Husks, the Stalker's pack (v178), in three groups:
+			--   1. they pick YOU: run at you, jump at you (Leap), step back after a bite (Hop)
+			HuskPup = { Role = "Chase", Health = 42, Speed = 14.5, Reach = 4.5, Every = 1.6, Wind = 0.34, Bite = 4, Hop = 0.5 },
+			HuskRunner = { Role = "Chase", Health = 110, Speed = 14.5, Reach = 6, Every = 1.7, Wind = 0.44, Bite = 8, Claws = true, Hop = 0.7, Leap = { Near = 9, Far = 20, Every = 6, Speed = 42, Wind = 0.55 } },
+			HuskHunter = { Role = "Chase", Health = 210, Speed = 15.5, Reach = 8, Every = 1.7, Wind = 0.5, Bite = 14, Claws = true, Hop = 0.6, Leap = { Near = 10, Far = 24, Every = 4.5, Speed = 48, Wind = 0.5 } },
+			--   2. they stay back and throw. Swing at the stone when it comes and it flies back! (Volley = stones per throw)
+			HuskThrower = { Role = "Shoot", Health = 78, Speed = 12.5, Near = 17, Far = 38, Every = 3, Shot = 34, Bite = 9, Color = C(255, 70, 60) },
+			HuskWitch = { Role = "Shoot", Health = 150, Speed = 12.5, Near = 18, Far = 42, Every = 3.8, Shot = 36, Bite = 9, Volley = 3, Color = C(170, 90, 255) },
+			--   3. slow, very tough, hits the ground. After that it is out of breath (Tired): hit it now, that counts more
+			HuskBrute = { Role = "Tank", Health = 330, Speed = 7.5, Reach = 9, Every = 3.6, Wind = 1.15, Bite = 24, Radius = 10.5, Tired = 1.7 },
+			-- the wild animals
+			WildHare = { Health = 14 }, WildGoat = { Health = 55 }, MoonFox = { Health = 40 },
+			WildBoar = { Role = "Ram", Health = 95, Speed = 11, Reach = 6, Every = 2, Wind = 0.75, Bite = 9, Dash = 34 },
+			WildWolf = { Role = "Chase", Health = 72, Speed = 15, Reach = 5.5, Every = 1.8, Wind = 0.4, Bite = 6, Hop = 0.8, Leap = { Near = 8, Far = 17, Every = 7, Speed = 40, Wind = 0.5 } },
+			WildBear = { Role = "Tank", Health = 290, Speed = 11.5, Reach = 8, Every = 2.8, Wind = 0.85, Bite = 18, Radius = 8.5, Tired = 1.1 },
 		},
 	},
 
@@ -273,40 +332,57 @@ local Survival = {
 		Alive = 3, AlivePerNight = 1, AlivePerPlayer = 2, AliveTop = 9, AliveMax = 16, -- at the same time
 		Health = 1, HealthPerNight = 0.045, -- x Fight.Kinds
 		Bite = 0.9, BitePerNight = 0.03,
-		Kinds = {
-			{ Id = "Compsognathus", Cost = 0.6, From = 1, To = 6, Pack = 3 },
-			{ Id = "Velociraptor", Cost = 1.4, From = 2, Pack = 2 }, -- (the first night: only little ones, you have an axe)
-			{ Id = "Dilophosaurus", Cost = 1.8, From = 2, Pack = 2 },
-			{ Id = "Pachycephalosaurus", Cost = 2.2, From = 3, Pack = 2 },
-			{ Id = "Ankylosaurus", Cost = 4.5, From = 5, Pack = 1 },
-			{ Id = "Utahraptor", Cost = 2.6, From = 5, Pack = 2 },
-			{ Id = "Smilodon", Cost = 3, From = 7, Pack = 2 },
-			{ Id = "Therizinosaurus", Cost = 5.5, From = 9, Pack = 1 },
-			{ Id = "ShadowbackAllosaurus", Cost = 9, From = 12, Pack = 1 },
+		-- squads: who comes together. From / To = days
+		Squads = {
+			{ Cost = 1.8, From = 1, To = 9, Group = { HuskPup = 3 } }, -- (the first night: only little ones, you have an axe)
+			{ Cost = 2.8, From = 2, Group = { HuskRunner = 2 } },
+			{ Cost = 3.2, From = 2, Group = { HuskThrower = 1, HuskRunner = 1 } },
+			{ Cost = 3.6, From = 4, Group = { HuskThrower = 2 } },
+			{ Cost = 5, From = 4, Group = { HuskBrute = 1, HuskPup = 2 } },
+			{ Cost = 6.2, From = 6, Group = { HuskBrute = 1, HuskThrower = 1 } },
+			{ Cost = 5.4, From = 7, Group = { HuskHunter = 2 } },
+			{ Cost = 4.8, From = 8, Group = { HuskWitch = 1, HuskRunner = 1 } },
+			{ Cost = 9.5, From = 11, Group = { HuskBrute = 1, HuskWitch = 1, HuskHunter = 1 } },
 		},
+	},
+	-- v178: a night without a big attack always has something of its own (never the same twice in a row). Points = part of
+	-- the normal attack that comes as well, Rest = x the seconds until the Stalker comes back
+	Events = {
+		Hunt = { Name = "THE HUNT", Text = "The Stalker wants you. Stay in the light!", Icon = "Danger", Color = C(255, 70, 80), From = 2, Points = 0.4, Rest = 0.45 },
+		Thieves = { Name = "THIEVES", Text = "They steal your bolts. Catch them!", Icon = "Scrap", Color = C(255, 190, 70), From = 2, Points = 0.35, Count = 3, PerPlayer = 1, Steal = 3 },
+		Stars = { Name = "FALLING STARS", Text = "Amber falls from the sky. Go and get it!", Icon = "Amber", Color = C(255, 170, 60), From = 2, Points = 0.35, Count = 3, Amber = 2 },
+		Totems = { Name = "DARK TOTEMS", Text = "They eat your fire. Smash them!", Icon = "Target", Color = C(190, 110, 255), From = 3, Points = 0.4, Count = 3, Health = 90, Drain = 0.16 },
+		Cold = { Name = "ICE NIGHT", Text = "The fire burns much faster!", Icon = "Fire", Color = C(130, 210, 255), From = 2, Points = 0.6, Burn = 1.9 },
+		Pups = { Name = "LITTLE ONES", Text = "So many of them!", Icon = "Nest", Color = C(255, 120, 90), From = 3, Points = 1, Only = "HuskPup" },
 	},
 	BloodMoonEvery = 3, -- every third BIG attack is a blood moon (never with a boss)
 
 	-- Bosses come with the first big attack from this day on (Health is for one player; PerHunter in Config.NightBosses adds more)
 	Bosses = {
 		-- (v176: beaten with an axe, about a minute of hitting; v177: the axes hit half as hard)
-		[5] = { Id = "ThornjawRex", Health = 900 },
-		[10] = { Id = "MossbackMatriarch", Health = 1700 },
-		[15] = { Id = "ThornjawRex", Health = 2800 },
-		[20] = { Id = "MossbackMatriarch", Health = 4200 },
-		[25] = { Id = "ThornjawRex", Health = 6000 },
-		[30] = { Id = "MossbackMatriarch", Health = 8000 },
+		-- (v178: about a fifth less)
+		[5] = { Id = "ThornjawRex", Health = 720 },
+		[10] = { Id = "MossbackMatriarch", Health = 1360 },
+		[15] = { Id = "ThornjawRex", Health = 2250 },
+		[20] = { Id = "MossbackMatriarch", Health = 3400 },
+		[25] = { Id = "ThornjawRex", Health = 4800 },
+		[30] = { Id = "MossbackMatriarch", Health = 6400 },
 	},
 
 	-- The Stalker: hunts anyone out in the dark
 	-- (v177: it comes every night and much sooner. FirstNight / BigNight = x the seconds you have in the dark)
 	Stalker = {
-		DarkSeconds = 7, BlackoutSeconds = 4, FirstNight = 2, BigNight = 1.6,
-		Away = 62, Watch = 2.2, Rest = 15,
+		-- (v178: more of it. Sooner again, it walks round the light when everybody stays in, comes INTO the light when the
+		-- fire is low, and by day it sometimes stands between the trees far away and looks at you)
+		DarkSeconds = 5, BlackoutSeconds = 3, FirstNight = 1.7, BigNight = 1.2,
+		Away = 58, Watch = 1.8, Rest = 9,
+		Prowl = 14, -- seconds between two visits at the edge of the light
+		LowFire = 0.3, -- below this part of a full fire it dares to come in
+		Glimpse = { 45, 95 }, GlimpseAway = { 62, 84 }, -- by day: seconds between, studs away
 		Chase = 0.8, -- x its normal running speed (v176: faster than you walk, slower than you run)
 		-- the flashlight in its face: Flash = seconds until it freezes, Scared = it stands there and shakes,
 		-- Flee = then it turns round and runs, Cost = battery, RestScared = seconds until it dares to come back
-		Flash = 0.35, Scared = 1.4, Flee = 4, Cost = 12, RestScared = 11,
+		Flash = 0.35, Scared = 1.4, Flee = 4, Cost = 12, RestScared = 8,
 	},
 
 	-- Raid buildings (Survival/Raids, Build/Run/RunForts). v177: three big floors with stairs between them; walking
@@ -319,30 +395,30 @@ local Survival = {
 	Raids = {
 		Nest = {
 			Name = "LOST HOTEL", Icon = "Nest", Color = C(214, 120, 84),
-			Rooms = { { { Compsognathus = 4 }, { Velociraptor = 2 } }, { { Velociraptor = 2, Compsognathus = 2 }, { Dilophosaurus = 2, Velociraptor = 1 } }, { { Velociraptor = 2, Dilophosaurus = 2 }, { Utahraptor = 2 }, { Utahraptor = 1, Glyptodon = 1 } } },
+			Rooms = { { { HuskPup = 4 }, { HuskRunner = 2 } }, { { HuskRunner = 2, HuskPup = 2 }, { HuskThrower = 2, HuskRunner = 1 } }, { { HuskRunner = 2, HuskThrower = 2 }, { HuskHunter = 1, HuskPup = 3 }, { HuskBrute = 1, HuskRunner = 2 } } },
 		},
 		Plane = {
 			Name = "AIR HANGAR", Icon = "Rocket", Color = C(112, 160, 190),
-			Rooms = { { { Compsognathus = 3, Dilophosaurus = 1 }, { Velociraptor = 2 } }, { { Dilophosaurus = 3 }, { Velociraptor = 2, Dilophosaurus = 1 } }, { { Pachycephalosaurus = 2, Dilophosaurus = 1 }, { Velociraptor = 3 }, { Ankylosaurus = 1, Dilophosaurus = 2 } } },
+			Rooms = { { { HuskPup = 3, HuskThrower = 1 }, { HuskRunner = 2 } }, { { HuskThrower = 3 }, { HuskRunner = 2, HuskThrower = 1 } }, { { HuskHunter = 1, HuskThrower = 1 }, { HuskWitch = 1, HuskRunner = 1 }, { HuskBrute = 1, HuskThrower = 2 } } },
 		},
 		Temple = {
 			Name = "OLD TEMPLE", Icon = "Boss", Color = C(214, 176, 84),
-			Rooms = { { { Pachycephalosaurus = 1, Compsognathus = 3 }, { Velociraptor = 2 } }, { { Pachycephalosaurus = 2, Velociraptor = 1 }, { Dilophosaurus = 2, Pachycephalosaurus = 1 } }, { { Dilophosaurus = 2, Velociraptor = 2 }, { Pachycephalosaurus = 3 }, { Glyptodon = 2 } } },
+			Rooms = { { { HuskRunner = 1, HuskPup = 3 }, { HuskThrower = 2 } }, { { HuskBrute = 1, HuskPup = 1 }, { HuskWitch = 1, HuskRunner = 1 } }, { { HuskThrower = 2, HuskRunner = 2 }, { HuskWitch = 1, HuskHunter = 1 }, { HuskBrute = 2 } } },
 		},
 		Tower = {
 			Name = "RADIO STATION", Icon = "Target", Color = C(126, 176, 112),
-			Rooms = { { { Velociraptor = 2 }, { Dilophosaurus = 1, Compsognathus = 3 } }, { { Dilophosaurus = 2, Velociraptor = 2 }, { Smilodon = 1, Velociraptor = 1 } }, { { Smilodon = 1, Dilophosaurus = 2 }, { Velociraptor = 3 }, { Glyptodon = 1, Smilodon = 1 } } },
+			Rooms = { { { HuskRunner = 2 }, { HuskThrower = 1, HuskPup = 3 } }, { { HuskThrower = 2, HuskRunner = 2 }, { HuskHunter = 2 } }, { { HuskHunter = 1, HuskThrower = 2 }, { HuskRunner = 3 }, { HuskBrute = 1, HuskHunter = 1 } } },
 		},
 		Crystals = {
 			Name = "AMBER FACTORY", Icon = "Amber", Color = C(226, 150, 60),
-			Rooms = { { { Compsognathus = 5 }, { Glyptodon = 1, Compsognathus = 1 } }, { { Dilophosaurus = 2, Compsognathus = 3 }, { Pachycephalosaurus = 2 } }, { { Glyptodon = 1, Dilophosaurus = 2 }, { Velociraptor = 3 }, { Ankylosaurus = 1, Pachycephalosaurus = 1 } } },
+			Rooms = { { { HuskPup = 5 }, { HuskBrute = 1 } }, { { HuskThrower = 2, HuskPup = 3 }, { HuskBrute = 1, HuskRunner = 1 } }, { { HuskBrute = 1, HuskThrower = 2 }, { HuskRunner = 3 }, { HuskBrute = 1, HuskWitch = 1 } } },
 		},
 		Lab = {
 			Name = "DINO LAB", Icon = "DNA", Color = C(176, 130, 214),
-			Rooms = { { { Velociraptor = 2, Compsognathus = 2 }, { Dilophosaurus = 2 } }, { { Velociraptor = 2, Dilophosaurus = 1 }, { Utahraptor = 2 } }, { { Dilophosaurus = 2, Utahraptor = 1 }, { Velociraptor = 3 }, { Utahraptor = 2, Glyptodon = 1 } } },
+			Rooms = { { { HuskRunner = 2, HuskPup = 2 }, { HuskThrower = 2 } }, { { HuskRunner = 2, HuskThrower = 1 }, { HuskHunter = 1, HuskWitch = 1 } }, { { HuskThrower = 2, HuskHunter = 1 }, { HuskWitch = 2 }, { HuskHunter = 1, HuskBrute = 1 } } },
 		},
 	},
-	RaidRings = { { 236, 244 }, { 346, 352 }, { 446, 456 } }, -- studs from camp; one building in each
+	RaidRings = { { 312, 336 }, { 466, 496 }, { 624, 660 } }, -- studs from camp; one building in each
 	RaidResetStuds = 70, -- everybody this far away = the floor they were on starts over
 
 	-- Prizes of the gold chests, one gun for every player there

@@ -63,6 +63,7 @@ local CAVE = {
 	Bloom = { Intensity = 0.7, Size = 24, Threshold = 1.2 },
 	SunRays = { Intensity = 0, Spread = 0.3 },
 }
+local SURVIVAL = require(game:GetService("ReplicatedStorage").Shared.Modules.Place).IsSurvival
 local weather = { Density = 0, Haze = 0, Saturation = 0 } -- smoothed overlay
 local currentWeatherName = "Clear"
 
@@ -564,9 +565,11 @@ local function apply(preset: { [string]: any })
 
 	local c = preset.ColorCorrection
 	grade.Brightness = c.Brightness
-	grade.Contrast = c.Contrast + look.Contrast
-	grade.Saturation = c.Saturation + weather.Saturation + look.Saturation
-	grade.TintColor = tintColor(c.TintColor, look.Tint)
+	-- v178: a run looks like a real forest: calm, natural colours instead of the open world's candy colours
+	local real = if SURVIVAL then 1 else 0
+	grade.Contrast = c.Contrast + look.Contrast - 0.03 * real
+	grade.Saturation = c.Saturation + weather.Saturation + look.Saturation - 0.42 * real
+	grade.TintColor = tintColor(c.TintColor, look.Tint):Lerp(Color3.fromRGB(255, 244, 230), 0.4 * real)
 
 	bloom.Intensity = preset.Bloom.Intensity
 	bloom.Size = preset.Bloom.Size

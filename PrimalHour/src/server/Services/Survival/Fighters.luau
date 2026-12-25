@@ -14,12 +14,14 @@ local ServerScriptService = game:GetService("ServerScriptService")
 
 local Shared = ReplicatedStorage.Shared
 local Config = require(Shared.Config.Survival)
+local Weapons = require(Shared.Config.Weapons)
 local Net = require(Shared.Modules.Net)
 local WorldShape = require(Shared.Modules.WorldShape)
 local Services = ServerScriptService.Server.Services
 local DamageService = require(Services.DamageService)
 local DinoService = require(Services.DinoService)
 local EffectsService = require(Services.EffectsService)
+local WeaponService = require(Services.WeaponService)
 
 local Fighters = {}
 
@@ -135,7 +137,75 @@ local function wind(d: any, seconds: number, style: string)
 	d.MoveLockUntil = os.clock() + seconds + 0.12
 end
 
+-- v178 the jump: it crouches (you see where it will land), then it flies at that spot. Step aside and it stumbles
+local function leap(d: any, k: any, player: Player, root: BasePart, gap: number, t: number): boolean
+	local L = k.Leap
+	local pos = d.Root.Position
+	if math.abs(root.Position.Y - pos.Y) > 5 or cast(chest(d), root.Position) or t < (turn[player] or 0) then
+		return false
+	end
+	d.NextLeap = t + L.Every * rng:NextNumber(0.85, 1.3)
+	turn[player] = t + Config.Fight.Turn + 0.3
+	local dir = ((root.Position - pos) * FLAT).Unit
+	local far = gap + 2
+	local wall = cast(pos, pos + dir * (far + 3))
+	if wall then
+		far = math.max(4, wall.Distance - 3)
+	end
+	local to = pos + dir * far
+	local hip = d.Model:GetAttribute("HipHeight") or 3
+	DinoService.Stop(d)
+	DinoService.Face(d, to)
+	d.Scripted = true
+	d.Model:SetAttribute("CrouchUntil", now() + L.Wind)
+	all("Leap", { Model = d.Model, From = pos - Vector3.new(0, hip, 0), To = to - Vector3.new(0, hip, 0), Time = L.Wind, Fly = far / L.Speed })
+	task.spawn(function()
+		task.wait(L.Wind)
+		local hit = false
+		local t0 = os.clock()
+		local ghost = d.Ghost
+		d.Ghost = true
+		if alive(d) then
+			d.Model:SetAttribute("AttackStyle", "Swipe")
+			d.Model:SetAttribute("AttackAt", now())
+		end
+		while alive(d) and os.clock() - t0 < far / L.Speed + 0.12 and ((to - d.Root.Position) * FLAT).Magnitude > 1.5 do
+			DinoService.MoveTo(d, to, L.Speed)
+			for _, p in Run.Alive() do
+				local r = Run.Root(p)
+				if r and not hit and ((r.Position - d.Root.Position) * FLAT).Magnitude < 4 and math.abs(r.Position.Y - d.Root.Position.Y) < 7 then
+					hit = true
+					hurt(d, p, k.Bite * 1.2)
+					Net.Get("ItemFx"):FireAllClients("CreatureHit", r.Position, { Style = "Swipe", Size = d.Def.Size, From = d.Root.Position })
+				end
+			end
+			task.wait(0.05)
+		end
+		d.Ghost, d.Scripted = ghost, false
+		if alive(d) then
+			DinoService.Stop(d)
+			d.NextBite = os.clock() + 0.7
+			if not hit then
+				d.Model:SetAttribute("DizzyUntil", now() + 1.1)
+				DamageService.Stagger(d.Model, 1)
+			end
+		end
+	end)
+	return true
+end
+
 local function chase(d: any, k: any, player: Player, root: BasePart, gap: number, t: number)
+	-- after a bite the quick ones jump back for a moment (that is when you hit them)
+	if d.HopUntil and t < d.HopUntil then
+		local away = (d.Root.Position - root.Position) * FLAT
+		away = if away.Magnitude > 0.1 then away.Unit else Vector3.xAxis
+		local goal = d.Root.Position + (CFrame.Angles(0, d.HopSide, 0) * away) * 9
+		DinoService.MoveTo(d, if d.Fort then d.Fort.Keep(d.Root.Position, goal) else goal, k.Speed * 0.9)
+		return
+	end
+	if k.Leap and gap > k.Leap.Near and gap < k.Leap.Far and t > (d.NextLeap or 0) and leap(d, k, player, root, gap, t) then
+		return
+	end
 	if gap <= k.Reach then
 		DinoService.Stop(d)
 		DinoService.Face(d, root.Position)
@@ -144,6 +214,10 @@ local function chase(d: any, k: any, player: Player, root: BasePart, gap: number
 			d.NextBite = t + k.Every * rng:NextNumber(0.9, 1.25)
 			wind(d, k.Wind, if k.Claws and rng:NextNumber() < 0.5 then "Swipe" else "Bite")
 			task.delay(k.Wind, function()
+				if k.Hop and alive(d) then
+					d.HopUntil = os.clock() + 0.25 + k.Hop
+					d.HopSide = rng:NextNumber(-0.7, 0.7)
+				end
 				if alive(d) and root.Parent and ((root.Position - d.Root.Position) * FLAT).Magnitude <= k.Reach + 1.2 and math.abs(root.Position.Y - d.Root.Position.Y) < 9 then
 					hurt(d, player, k.Bite)
 					Net.Get("ItemFx"):FireAllClients("CreatureHit", root.Position, { Style = d.Model:GetAttribute("AttackStyle"), Size = d.Def.Size, From = d.Root.Position })
@@ -161,14 +235,40 @@ local function chase(d: any, k: any, player: Player, root: BasePart, gap: number
 	Fighters.Go(d, goal, k.Speed)
 end
 
+local swung: { [Player]: number } = {} -- when they last swung something
+local GOLD = Color3.fromRGB(255, 210, 90)
+local function tellBack(p: Player)
+	Net.Get("Run"):FireClient(p, "HitBack")
+end
+
 -- something that flies: straight, slow enough to step aside, stopped by walls
-local function shoot(d: any, k: any, target: Vector3)
-	local from = chest(d)
-	local dir = (target - from).Unit
+-- (v178: swing at it at the right moment and it flies back to the one who threw it)
+local function shoot(d: any, k: any, target: Vector3, turned: number?)
+	local from = chest(d) + Vector3.new(0, 1.2, 0)
+	local dir = CFrame.Angles(0, turned or 0, 0):VectorToWorldSpace((target - from).Unit)
 	from += dir * 2
 	all("Shot", { From = from, Dir = dir, Speed = k.Shot, Range = 62, Color = k.Color })
 	local pos, flown = from, 0
 	while flown < 62 do
+		for p, at in swung do
+			local r = os.clock() - at < 0.32 and p.Parent and Run.Root(p)
+			local off = r and pos - r.Position
+			if off and off.Magnitude < 9 and (off.Magnitude < 3 or (r.CFrame.LookVector * FLAT).Unit:Dot(((off * FLAT).Magnitude > 0.1 and (off * FLAT) or FLAT).Unit) > 0.1) then
+				local back = chest(d)
+				local home = back - pos
+				all("ShotHit", { Pos = pos, Color = GOLD })
+				all("Shot", { From = pos, Dir = home.Unit, Speed = 75, Range = home.Magnitude, Color = GOLD })
+				tellBack(p)
+				task.delay(home.Magnitude / 75, function()
+					all("ShotHit", { Pos = back, Color = GOLD })
+					if alive(d) then
+						DamageService.Apply(d.Model, Config.Fight.Back, { Player = p, Zone = "Body", Kind = "Bullet" } :: any)
+						DamageService.Stagger(d.Model, 1.2)
+					end
+				end)
+				return
+			end
+		end
 		local dt = RunService.Heartbeat:Wait()
 		local step = dir * k.Shot * dt
 		local hit = cast(pos, pos + step)
@@ -226,7 +326,9 @@ local function shooter(d: any, k: any, root: BasePart, gap: number, t: number)
 		d.MoveLockUntil = os.clock() + 0.75
 		task.delay(0.55, function()
 			if alive(d) and root.Parent then
-				shoot(d, k, root.Position)
+				for i = 1, k.Volley or 1 do -- (the witch: three side by side)
+					task.spawn(shoot, d, k, root.Position, (i - ((k.Volley or 1) + 1) / 2) * 0.24)
+				end
 			end
 		end)
 	elseif not see or gap > k.Far then
@@ -263,6 +365,11 @@ local function slam(d: any, k: any)
 	task.delay(k.Wind, function()
 		if not alive(d) then
 			return
+		end
+		if k.Tired then -- (v178: out of breath, hit it now)
+			d.Model:SetAttribute("DizzyUntil", now() + k.Tired)
+			d.MoveLockUntil = os.clock() + k.Tired
+			d.NextBite = math.max(d.NextBite or 0, os.clock() + k.Tired + 0.3)
 		end
 		EffectsService.ShakeAt(at, 0.5, 60)
 		Net.Get("ItemFx"):FireAllClients("Stomp", at, { Radius = k.Radius })
@@ -422,8 +529,14 @@ function Fighters.Init()
 			DamageService.Stagger(target, 0.3)
 		end
 	end)
+	WeaponService.Fired:Connect(function(player: Player, weaponId: string)
+		local def = Weapons.List[weaponId]
+		if def and def.Category == "Melee" then
+			swung[player] = os.clock()
+		end
+	end)
 	Players.PlayerRemoving:Connect(function(p)
-		turn[p] = nil
+		turn[p], swung[p] = nil, nil
 	end)
 end
 

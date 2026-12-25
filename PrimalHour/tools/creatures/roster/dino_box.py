@@ -3,7 +3,7 @@
 # Run every species with build_roster.ps1.
 import os, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import dino_kit, creature_kit, species
+import dino_kit, creature_kit, run_kit, species
 
 spec = species.SPECS[os.environ['PH_DINO']]
-(creature_kit if spec.get('creature') else dino_kit).setup(globals(), spec)
+(run_kit if spec.get('run') else creature_kit if spec.get('creature') else dino_kit).setup(globals(), spec)

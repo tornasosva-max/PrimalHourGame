@@ -295,53 +295,6 @@ local function stepDrops()
 	end
 end
 
-local function openChest(m: Model)
-	local lid = m:FindFirstChild("Lid")
-	if not lid or not lid:IsA("Model") or m:GetAttribute("Shown") then
-		return
-	end
-	m:SetAttribute("Shown", true)
-	local closed = lid:GetPivot()
-	local v = Instance.new("NumberValue")
-	v.Changed:Connect(function(x)
-		lid:PivotTo(closed * CFrame.Angles(x, 0, 0))
-	end)
-	local tw = TweenService:Create(v, TweenInfo.new(0.7, Enum.EasingStyle.Bounce, Enum.EasingDirection.Out), { Value = 1.75 })
-	tw:Play()
-	tw.Completed:Once(function()
-		v:Destroy()
-	end)
-	SfxController.Fx("AmberCrack", closed.Position, 0.9, 0.8)
-	local treasure = m:FindFirstChild("Treasure") :: BasePart?
-	if treasure then
-		local e = Instance.new("ParticleEmitter")
-		e.Texture = "rbxasset://textures/particles/sparkles_main.dds"
-		e.Color = ColorSequence.new(Color3.fromRGB(255, 214, 80))
-		e.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.9), NumberSequenceKeypoint.new(1, 0) })
-		e.Speed = NumberRange.new(10, 18)
-		e.SpreadAngle = Vector2.new(40, 40)
-		e.Acceleration = Vector3.new(0, -18, 0)
-		e.Lifetime = NumberRange.new(0.7, 1.3)
-		e.Rate = 0
-		e.Parent = treasure
-		e:Emit(40)
-	end
-end
-
-local function addChest(m: Instance)
-	if not m:IsA("Model") then
-		return
-	end
-	if m:GetAttribute("Open") then
-		openChest(m)
-	end
-	m:GetAttributeChangedSignal("Open"):Connect(function()
-		if m:GetAttribute("Open") then
-			openChest(m)
-		end
-	end)
-end
-
 -- Signs in the air: the way home, and the places worth going to ---------------------------------------------------------
 
 local signs: { any } = {}
@@ -572,7 +525,7 @@ local function stepFire()
 	fire.Dinos.Text = `🦖 x{n} {if os.clock() % 1 < 0.5 then "⬇" else "  "}`
 end
 
--- The trader's thought: how many claws
+-- The trader's thought: the three things he wants this time (v178)
 local traders: { [Instance]: BillboardGui } = {}
 local function addTrader(m: Instance)
 	local part = m:WaitForChild("Prompt", 5)
@@ -586,13 +539,18 @@ local function addTrader(m: Instance)
 	b.LightInfluence = 0
 	b.AlwaysOnTop = true
 	b.MaxDistance = 110
-	b.Size = UDim2.fromOffset(74, 34)
-	b.StudsOffsetWorldSpace = Vector3.new(0, 6, 0)
+	b.Size = UDim2.fromOffset(196, 48)
+	b.StudsOffsetWorldSpace = Vector3.new(0, 7, 0)
 	b.Adornee = part :: BasePart
 	b.Parent = signGui
-	local g = Plain.Glass(b, 14, { Size = UDim2.fromScale(1, 1), BackgroundColor3 = Color3.new(1, 1, 1), BackgroundTransparency = 0.05 })
-	require(Shared.Modules.RunItems).Picture(g, "Claw", 32, { Position = UDim2.fromOffset(6, 1), ZIndex = 2 })
-	Plain.Text(g, `x{m:GetAttribute("Price") or 1}`, 17, { Position = UDim2.fromOffset(38, 0), Size = UDim2.new(1, -40, 1, 0), ZIndex = 2 })
+	for i = 1, 3 do
+		local id = m:GetAttribute(`Wish{i}`)
+		if id then
+			local g = Plain.Glass(b, 14, { Position = UDim2.fromOffset((i - 1) * 66, 0), Size = UDim2.fromOffset(62, 48), BackgroundColor3 = Color3.new(1, 1, 1), BackgroundTransparency = 0.05 })
+			require(Shared.Modules.RunItems).Picture(g, id, 40, { Position = UDim2.fromOffset(2, 4), ZIndex = 2 })
+			Plain.Text(g, `x{m:GetAttribute(`Wish{i}N`) or 1}`, 15, { Position = UDim2.fromOffset(38, 24), Size = UDim2.fromOffset(22, 20), ZIndex = 3 })
+		end
+	end
 	traders[m] = b
 end
 
@@ -646,10 +604,6 @@ function SurvivalController.Init()
 		addDrop(m)
 	end
 	CollectionService:GetInstanceAddedSignal("RunDrop"):Connect(addDrop)
-	for _, m in CollectionService:GetTagged("RunChest") do
-		addChest(m)
-	end
-	CollectionService:GetInstanceAddedSignal("RunChest"):Connect(addChest)
 	Net.Get("Run").OnClientEvent:Connect(onRun)
 	for _, m in CollectionService:GetTagged("RunTrader") do
 		task.spawn(addTrader, m)

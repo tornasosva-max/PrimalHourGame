@@ -139,3 +139,29 @@ add('Triceratops', 'Quad', 14, dict(M='a39470', B='ddd1ae', A='d0583c', C='d0583
     dict(Frill=True, Horns=3, Stripes=True))
 add('Ankylosaurus', 'Quad', 12, dict(M='a08c64', B='d8caa4', A='6a5a48', C='7a6448', H='efe3c4', K='6a5a48', I='e8a838'),
     dict(Plates=True, Club=True, LowBody=True), hf=1.0, head_scale=1.0)
+
+# ---------------------------------------------------------------- v178 survival run: the Stalker's pack and wild animals
+# (run_kit.py). The game form in Config/Dinos: raptors + robes = Biped, everything else = Quad
+def runner(name, form, size, col, traits=None, **kw):
+    add(name, form, size, col, traits, creature=True, run=True, **kw)
+
+
+HUSK = dict(M='4a4070', B='352d50', A='8a4cff', S='4a4070', H='6a5a80', HT='ff3340', E='ff2b36', G='9a5cff', GX='ff3340', CL='d8d2ea',
+            X1='a5824e', X2='b8323f', X3='7c2230', X4='1b1728', X5='ece2ca', X6='c6b896')
+runner('HuskPup', 'HuskRaptor', 2.4, HUSK, dict(Husk=True, Slim=True, SlimF=0.9, HornSize=0.75, TailLen=0.8), lite=True, head_scale=1.35, look_z=0.95, hf=0.9)
+runner('HuskRunner', 'HuskRaptor', 3.9, HUSK, dict(Husk=True, Slim=True, Claws=True, HornSize=1.0, Points=3), head_scale=1.2, look_z=1.0)
+runner('HuskHunter', 'HuskRaptor', 4.8, HUSK, dict(Husk=True, SlimF=0.9, Claws=True, HornSize=1.25, Points=4, Spikes=1.35, Cape=True), head_scale=1.15, look_z=1.0)
+runner('HuskThrower', 'HuskRobe', 5.4, HUSK, dict(Husk=True), head_scale=1.15, look_z=0.62, ortho=2.4)
+runner('HuskWitch', 'HuskRobe', 5.8, HUSK, dict(Husk=True, Witch=True), head_scale=1.1, look_z=0.8, ortho=2.6)
+runner('HuskBrute', 'HuskBrute', 7.4, HUSK, dict(Husk=True), head_scale=1.1, look_z=0.62, ortho=2.8)
+
+runner('WildHare', 'Hare', 3.4, dict(M='b08a62', B='f2e4cc', A='6a4c34', I='c8792e', X2='e8a094', X4='3a2a22'), head_scale=1.15, look_z=0.5, ortho=1.9)
+runner('WildGoat', 'Goat', 4.4, dict(M='d9cfc0', B='f8f2e6', A='5a4a40', I='e8b038', H='8a7258', HT='d8c8a8', X2='e0a898', X4='2c2422', X6='6a5640'),
+       head_scale=1.1, look_z=0.7, ortho=2.5)
+runner('WildBoar', 'Boar', 4.6, dict(M='75523c', B='a98260', A='3c2a22', S='a87a50', I='e8a030', H='f2e8d0', HT='ffffff', X2='c98a7c', X4='241a18'),
+       head_scale=1.1, look_z=0.5, ortho=2.3)
+runner('WildWolf', 'Wolf', 4.9, dict(M='8e939c', B='e8e6e0', A='4a4e58', S='565b66', I='ffc23a', X2='b89a94', X4='1c1c22'),
+       head_scale=1.25, look_z=0.62, ortho=2.5)
+runner('WildBear', 'Bear', 6.8, dict(M='7a4f30', B='c89c6c', A='3e281a', I='c8862e', CL='e8dcc4', X4='1e1614'), head_scale=1.1, look_z=0.55, ortho=2.5)
+runner('MoonFox', 'Wolf', 4.6, dict(M='c4d2ee', B='ffffff', A='52628e', S='8ea4d4', E='5fe3ff', G='7ae8ff', X4='26304e'),
+       dict(Fox=True, GlowEyes=True), head_scale=1.2, look_z=0.55, ortho=2.3)

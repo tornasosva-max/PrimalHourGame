@@ -81,9 +81,16 @@ local function line(): (string, Color3)
 	elseif require(Controllers.RunHands).HasRaw() and phase ~= "Night" then
 		return "Cook the meat at the fire!", Y
 	elseif phase == "Night" then
+		local e = Config.Events[RS:GetAttribute("Run_Event") or ""] -- (v178: what is special about tonight)
+		if e then
+			return e.Text, e.Color
+		end
 		return "", W
 	elseif RS:GetAttribute("Run_Tonight") == "Big" then
 		return "Big attack tonight!", R
+	elseif Config.Events[RS:GetAttribute("Run_Tonight") or ""] then
+		local e = Config.Events[RS:GetAttribute("Run_Tonight")]
+		return `Tonight: {string.lower(e.Name)}`, e.Color
 	elseif (RS:GetAttribute("Run_Level") or 1) == 1 then
 		if #RunHud.Sack() > 0 or require(Controllers.RunHands).Holding then
 			learned.Got = true

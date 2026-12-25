@@ -58,6 +58,7 @@ local SURVIVAL = {
 	Controllers.CreatureFx,
 	Controllers.SurvivalController,
 	Controllers.RunFx,
+	Controllers.RunNight,
 	Controllers.RunBuild,
 	Controllers.RunHands,
 	Controllers.RunArrival,

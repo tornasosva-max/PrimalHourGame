@@ -465,6 +465,35 @@ if require(script.Parent.Parent.Modules.Place).IsSurvival then
 	Weapons.RunPick1 = tool("Pick", 1, "Old Pickaxe", "Common", 7, 0.56, C(226, 214, 190), 7)
 	Weapons.RunPick2 = tool("Pick", 2, "Iron Pickaxe", "Rare", 13, 0.5, C(170, 200, 230), 8)
 	Weapons.RunPick3 = tool("Pick", 3, "Sun Pickaxe", "Epic", 24, 0.45, C(255, 200, 60), 9)
+
+	-- v178 fair guns: in the open world they are made for dinos with thousands of health, here things have 40 to 600.
+	-- Damage a second on one target, magazine and reload counted in: axes 21 / 44 / 89, guns of the first pool about
+	-- 30-45, of the second 35-50, of the third 40-60 (or less, but on a whole group), the boss guns 60-85.
+	local FAIR = {
+		LeafbladeMachete = { Damage = 12, WaveDamage = 8 },
+		ThornBow = { Damage = 10, FullDamage = 38, Pierce = 2, WeakPointMultiplier = 1.75 },
+		BeehiveLauncher = { Damage = 10, BeeDamage = 4, PoisonDps = 2 },
+		Blunderbuss = { Damage = 5, Knockback = 14, SelfKnockback = 18 },
+		AnchorSmasher = { Damage = 32, Knockback = 14 },
+		SharkHarpoon = { Damage = 58, BleedDps = 4 },
+		GumballBouncer = { Damage = 17, Ricochet = 2 },
+		LollipopHammer = { Damage = 29, StunTime = 0.9 },
+		SkippingCannon = { Damage = 24, BlastDamage = 14, Bounces = 2 },
+		JellyBeanBlaster = { Damage = 6.5 },
+		CandyBomb = { Damage = 6, BlastDamage = 44, BombletDamage = 10 },
+		SpringPunch = { Damage = 36, Range = 12, Knockback = 30 },
+		DartStorm = { Damage = 4.2 },
+		BottleRocket = { Damage = 36, BlastDamage = 24 },
+		GlacierLance = { Damage = 52, Pierce = 3, WeakPointMultiplier = 1.75 },
+		BlizzardCannon = { Damage = 30, BlastDamage = 26, StormDps = 7 },
+		FrostbiteGreatsword = { Damage = 44 },
+		MoltenCoreRifle = { Damage = 9.5, BurnDps = 4, EruptDamage = 40 },
+	}
+	for id, better in FAIR do
+		for k, v in better do
+			Weapons[id].Stats[k] = v
+		end
+	end
 end
 
 -- The shop order: biome by biome, cheapest first (ArmoryApp, Stands).

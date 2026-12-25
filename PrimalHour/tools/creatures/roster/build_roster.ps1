@@ -11,7 +11,7 @@ $studlib = (Resolve-Path "$here\..\..\..\..\.claude\skills\lihfolk-stud-voxel\sc
 $blender = $env:BLENDER_EXE
 if (-not $blender) { $blender = (Get-ChildItem 'C:\Program Files\Blender Foundation\*\blender.exe' | Sort-Object FullName -Descending | Select-Object -First 1).FullName }
 if (-not $Names) {
-    $Names = Select-String -Path "$here\species.py" -Pattern "^add\('(\w+)'" | ForEach-Object { $_.Matches[0].Groups[1].Value }
+    $Names = Select-String -Path "$here\species.py" -Pattern "^(?:add|creature|runner)\('(\w+)'" | ForEach-Object { $_.Matches[0].Groups[1].Value }
 }
 # up to 4 Blenders at once, started straight from this session (inside Start-Job Blender stalled)
 $running = @()

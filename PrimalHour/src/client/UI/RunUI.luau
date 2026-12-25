@@ -348,7 +348,7 @@ function openBench()
 	fillTab()
 	SfxController.Fx("TabletOpen", nil, 0.5)
 end
--- The trader: pick one of three -----------------------------------------------------------------------------------------
+-- The trader (v178): three wishes. Left what he wants, right what he gives for it -----------------------------------------
 
 local trade: any = nil
 local function closeTrade()
@@ -359,33 +359,46 @@ local function closeTrade()
 	end
 end
 
-local OFFER = { Armor = "ARMOR", Sack = "BIGGER SACK", Light = "BETTER LIGHT", Bandage = "5 BANDAGES" }
+local OFFER = { Armor = "ARMOR", Sack = "BIGGER SACK", Light = "BETTER LIGHT", Axe = "BETTER AXE", Pick = "BETTER PICKAXE" }
+local HARD = { Color3.fromRGB(120, 210, 130), Color3.fromRGB(90, 180, 255), Color3.fromRGB(200, 120, 255) }
+
+local function giveArt(parent: GuiObject, give: any, size: number): string
+	if give.Loose then
+		RunItems.Picture(parent, give.Loose, size, { AnchorPoint = MID, Position = UDim2.fromScale(0.5, 0.5), ZIndex = 3 })
+		return `{give.N or 1} {string.upper(Config.Items[give.Loose].Name)}`
+	elseif give.Gun then
+		artOf(parent, "Gun", { Item = Config.Guns[give.Gun][1] }, size)
+		return if give.Gun > 1 then "A STRONG GUN" else "A GUN"
+	elseif give.Item then
+		artOf(parent, give.Item, { Item = give.Item }, size)
+		return `{give.N or 1} {string.upper(Consumables[give.Item].Name)}`
+	end
+	artOf(parent, give.Id, { Tier = give.Tier, Icon = if give.Id == "Sack" then "Backpack" elseif give.Id == "Armor" then "Shield" else nil }, size)
+	return OFFER[give.Id] or give.Id
+end
 
 local function openTrade(data: any)
 	closeTrade()
 	closeBench()
-	local w = Plain.Window(top, "TRADER", 400, 232, closeTrade)
+	local w = Plain.Window(top, "TRADER", 420, 268, closeTrade)
 	trade = { Window = w, At = os.clock() }
 	State.SetMouseFree("Trade", true)
-	local claws = 0
-	for _, k in RunHud.Sack() do
-		if k == "Claw" then
-			claws += 1
-		end
-	end
-	Plain.Text(w.Body, if data.Done then "Come back next time!" else `Pick one! You have {claws} claw{if claws == 1 then "" else "s"}.`, 14, { Size = UDim2.new(1, 0, 0, 20), TextColor3 = Plain.GREY })
-	for i, o in data.Offers do
-		local ok = not data.Done and claws >= data.Price
-		local b = Plain.Button(w.Body, 10, Color3.fromRGB(52, 55, 70), { Position = UDim2.fromOffset((i - 1) * 126, 28), Size = UDim2.fromOffset(120, 146), BackgroundTransparency = 0.25 })
-		local art = Plain.Box(b, { AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 4), Size = UDim2.fromOffset(76, 76) })
-		artOf(art, o.Id, { Tier = o.Tier, Icon = if o.Id == "Sack" then "Backpack" elseif o.Id == "Armor" then "Shield" else nil, Item = "Bandage" }, 76)
-		Plain.Text(b, OFFER[o.Id] or o.Id, 13, { Position = UDim2.fromOffset(0, 82), Size = UDim2.new(1, 0, 0, 18) })
-		local price = Plain.Glass(b, 8, { AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -6), Size = UDim2.new(1, -12, 0, 32), BackgroundTransparency = 0, BackgroundColor3 = if ok then Plain.GREEN else Color3.fromRGB(70, 72, 84) })
-		RunItems.Picture(price, "Claw", 28, { AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(0.5, 2, 0.5, 0), ZIndex = 3 })
-		Plain.Text(price, `x{data.Price}`, 16, { Position = UDim2.new(0.5, 6, 0, 0), Size = UDim2.new(0.5, -6, 1, 0), TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 3 })
+	for i, o in data.Wishes do
+		local ok = not o.Done and o.Have >= o.N
+		local row = Plain.Glass(w.Body, 10, { Position = UDim2.fromOffset(0, (i - 1) * 70), Size = UDim2.new(1, 0, 0, 64), BackgroundTransparency = 0.25, BackgroundColor3 = Color3.fromRGB(52, 55, 70) })
+		Plain.Box(row, { Position = UDim2.fromOffset(0, 8), Size = UDim2.new(0, 4, 1, -16), BackgroundTransparency = 0, BackgroundColor3 = HARD[i] })
+		RunItems.Picture(row, o.Id, 54, { Position = UDim2.fromOffset(12, 5), ZIndex = 3 })
+		Plain.Text(row, Config.Items[o.Id].Name, 13, { Position = UDim2.fromOffset(70, 10), Size = UDim2.fromOffset(96, 20), TextXAlignment = Enum.TextXAlignment.Left })
+		Plain.Text(row, `{math.min(o.Have, o.N)}/{o.N}`, 17, { Position = UDim2.fromOffset(70, 31), Size = UDim2.fromOffset(96, 22), TextXAlignment = Enum.TextXAlignment.Left, TextColor3 = if ok or o.Done then Plain.GREEN else Plain.GREY })
+		Plain.Text(row, "\u{27A1}", 20, { Position = UDim2.fromOffset(160, 0), Size = UDim2.new(0, 26, 1, 0) })
+		local art = Plain.Box(row, { Position = UDim2.fromOffset(188, 6), Size = UDim2.fromOffset(52, 52) })
+		local name = giveArt(art, o.Give, 52)
+		Plain.Text(row, name, 12, { Position = UDim2.fromOffset(242, 0), Size = UDim2.new(0, 66, 1, 0), TextWrapped = true, TextXAlignment = Enum.TextXAlignment.Left })
+		local b = Plain.Button(row, 9, if ok then Plain.GREEN else GREY_BUTTON, { AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -8, 0.5, 0), Size = UDim2.fromOffset(76, 40) })
+		Plain.Text(b, if o.Done then "DONE" else "TRADE", 15, { Size = UDim2.fromScale(1, 1), ZIndex = 3 })
 		b.Activated:Connect(function()
 			if ok then
-				Net.Get("Run"):FireServer("Trade", o.Id)
+				Net.Get("Run"):FireServer("Trade", i)
 			else
 				SfxController.Fx("Warning", nil, 0.6)
 			end
@@ -731,7 +744,13 @@ function on.Dusk(d)
 			end
 		end)
 	else
-		Banner("NIGHT IS COMING!", if d.Kind == "Stalker" then "Something hunts in the dark..." else "Go back to the fire!", Color3.fromRGB(150, 170, 255))
+		local e = Config.Events[d.Kind] -- (v178: most nights have something special)
+		if e then
+			Banner(e.Name, e.Text, e.Color)
+			SfxController.Fx("BossWarn", nil, 0.5)
+		else
+			Banner("NIGHT IS COMING!", "Go back to the fire!", Color3.fromRGB(150, 170, 255))
+		end
 	end
 end
 function on.Dawn(d)
@@ -818,8 +837,22 @@ end
 function on.LostSafe(d)
 	NotifyUI.Toast(if d.Name then `{d.Name} is safe!` else "Everybody is on the way home!", "Info")
 end
-function on.LostGuards()
-	NotifyUI.Toast("Beat the dinos first!", "Warning")
+function on.LostGuards(d)
+	NotifyUI.Toast(if d.Task == "Seals" then `Smash the dark stones! {d.N} left` elseif d.Task == "Key" then "One of them has the key!" else "Beat the guards first!", "Warning")
+end
+function on.LostKey()
+	NotifyUI.Toast("You got the key! Open the cage!", "Info")
+end
+function on.LostSeal(d)
+	NotifyUI.Toast(if d.Left > 0 then `{d.Left} dark stone{if d.Left == 1 then "" else "s"} left!` else "The cage is free! Open it!", "Info")
+end
+function on.LostTurn(d)
+	if d.N < d.Of then
+		NotifyUI.Toast(`Turn {d.N} of {d.Of}! More of them are coming!`, "Warning")
+	end
+end
+function on.LostHunt()
+	Banner("RUN!", "They want the scientist back!", RED)
 end
 function on.LostClear()
 	NotifyUI.Toast("Open the cage!", "Info")
@@ -833,7 +866,47 @@ function on.LostCarry(d)
 end
 function on.LostHome(d)
 	SfxController.Fx("LevelUpFanfare", nil, 0.7)
-	Banner(`{string.upper(d.Name)} IS SAFE`, `{d.N} of {d.Of} found. Days go by faster!`, GOLD)
+	Banner(`{string.upper(d.Name)} IS SAFE`, `{d.Perk or "Days go by faster!"}  {d.N}/{d.Of}`, GOLD)
+end
+-- v178: chests and the special nights (the pictures are in Controllers/RunNight)
+function on.HaveBetter(d)
+	NotifyUI.Toast(d.Text or "You have a better one!", "Info")
+end
+function on.Curse()
+	Banner("CURSED CHEST!", "Beat them all to open it!", Color3.fromRGB(190, 120, 255))
+end
+function on.CurseBroken()
+	Banner("CURSE BROKEN!", "It is yours!", GOLD)
+end
+function on.Stolen(d)
+	if d.N > 0 then
+		NotifyUI.Toast(`A thief took {d.N} bolts! Catch it!`, "Warning")
+	end
+end
+function on.GotBack(d)
+	floatText(d.Pos, "Scrap", `+{d.N}`)
+	NotifyUI.Toast(`You got {d.N} bolts back!`, "Info")
+end
+function on.ThiefGone(d)
+	if d.N > 0 then
+		NotifyUI.Toast("The thief got away!", "Warning")
+	end
+end
+function on.Star()
+	NotifyUI.Toast("A star is falling! Look for the light!", "Info")
+end
+function on.TotemDown(d)
+	if d.Left > 0 then
+		NotifyUI.Toast(`{d.Left} dark totem{if d.Left == 1 then "" else "s"} left!`, "Info")
+	else
+		Banner("THE FIRE IS SAFE!", "All dark totems are gone!", GOLD)
+	end
+end
+function on.Dare()
+	Banner("IT COMES INTO THE LIGHT!", "Quick, feed the fire!", RED)
+end
+function on.HitBack()
+	NotifyUI.Toast("Hit back!", "Info")
 end
 function on.DinoTurn(d)
 	if d.Player ~= player then
