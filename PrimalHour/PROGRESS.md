@@ -3360,4 +3360,5 @@ world's, a shop and a full-screen skills page in the lobby; "dont lose that dino
 - **NOT checked**: a real purchase or class change in the lobby (needs the live game), two or more players, a real phone (speed!), some class numbers
   (speed, healing, fuel, meat), sounds by ear. **The open world was not tested with this code** (classes, powers, pets, tablet, shop, loading screen
   are shared): test it before its next publish.
-- **Not published.**
+- **Published** 2026-12-25 (commit 75b9ab8): Survival 116862601856811 at 13:06 (online version 15) and the lobby 117158961346097 at 13:08. Before it the lobby was
+  at version 497 (go back to that one if needed). The open world 77177898662932 was not touched and still has the old code and loading screen.
