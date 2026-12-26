@@ -5,7 +5,7 @@
 --   * v175: raw meat at the fire is cooked and hops out again; EAT eats something cooked
 --   * a dropped seed plants itself and grows into a tree
 --   * v180: gear is a real thing too (Modules/RunGear): EQUIP puts it on and what you had falls out, or drag it to a
---     friend. What creatures drop fades away when nobody wants it, so the camp stays tidy
+--     friend. Owner: NOTHING on the ground ever despawns. No timer, no limit; what falls out of the map comes back up
 -- A thing that lies still is anchored and lets you walk through it, so a messy camp costs nothing.
 
 local CollectionService = game:GetService("CollectionService")
@@ -26,9 +26,8 @@ local FLAT = Vector3.new(1, 0, 1)
 local rng = Random.new()
 local Run: any
 local folder: Folder
-type Thing = { Kind: string, Root: BasePart, At: number, Held: Player?, Still: number, Moving: boolean, Fade: boolean }
+type Thing = { Kind: string, Root: BasePart, At: number, Held: Player?, Still: number, Moving: boolean }
 local things: { [Model]: Thing } = {}
-local count = 0
 local holding: { [Player]: Model } = {}
 local lastFull = 0
 
@@ -43,7 +42,6 @@ local function remove(m: Model)
 	local t = things[m]
 	if t then
 		things[m] = nil
-		count -= 1
 		if t.Held then
 			holding[t.Held] = nil
 		end
@@ -63,37 +61,11 @@ local function wake(t: Thing)
 	t.Root.Anchored = false
 end
 
-local function makeRoom()
-	-- too many: the oldest one far from everybody goes
-	local best, bestScore = nil, -math.huge
-	for m, t in things do
-		if not t.Held then
-			local near = math.huge
-			for _, p in Run.Alive() do
-				local r = Run.Root(p)
-				if r then
-					near = math.min(near, (r.Position - t.Root.Position).Magnitude)
-				end
-			end
-			local score = (os.clock() - t.At) + (if near > 70 then 1000 else 0) - (if RunGear.Def(t.Kind) or t.Kind == "Serum" then 1e6 else 0)
-			if score > bestScore then
-				best, bestScore = m, score
-			end
-		end
-	end
-	if best then
-		remove(best)
-	end
-end
-
 function Loose.Spawn(kind: string, cf: CFrame, velocity: Vector3?): Model
-	if count >= Config.ItemsMax then
-		makeRoom()
-	end
 	local m = RunItems.Build(kind)
 	m:PivotTo(cf)
 	local root = m.PrimaryPart :: BasePart
-	local t: Thing = { Kind = kind, Root = root, At = os.clock(), Held = nil, Still = 0, Moving = velocity ~= nil, Fade = Config.Items[kind].Trade == true }
+	local t: Thing = { Kind = kind, Root = root, At = os.clock(), Held = nil, Still = 0, Moving = velocity ~= nil }
 	root.Anchored = velocity == nil
 	root.CanCollide = velocity ~= nil
 	CollectionService:AddTag(m, "RunItem")
@@ -107,7 +79,6 @@ function Loose.Spawn(kind: string, cf: CFrame, velocity: Vector3?): Model
 		root.AssemblyAngularVelocity = Vector3.new(rng:NextNumber(-6, 6), rng:NextNumber(-6, 6), rng:NextNumber(-6, 6))
 	end
 	things[m] = t
-	count += 1
 	return m
 end
 
@@ -474,8 +445,17 @@ function Loose.Step(dt: number)
 	local now = os.clock()
 	for m, t in things do
 		local root = t.Root
-		if not root.Parent or root.Position.Y < -40 then
+		if not root.Parent then
 			remove(m)
+			continue
+		end
+		if root.Position.Y < -40 then -- (fell out of the map: it lies on the ground again)
+			local x, z = root.Position.X, root.Position.Z
+			if t.Held then
+				Loose.LetGo(t.Held)
+			end
+			m:PivotTo(CFrame.new(x, WorldShape.Height(x, z) + 1.5, z))
+			rest(t)
 			continue
 		end
 		local pos = root.Position
@@ -489,10 +469,6 @@ function Loose.Step(dt: number)
 				end
 				continue
 			end
-		end
-		if t.Fade and not who and now - t.At > Config.DropFade then
-			remove(m)
-			continue
 		end
 		if t.Held == nil and now - t.At < 3 and Run.IntoCrate(t.Kind, pos) then -- (let go over a crate: it goes in)
 			remove(m)
@@ -545,7 +521,6 @@ function Loose.Clear()
 	end
 	table.clear(things)
 	table.clear(holding)
-	count = 0
 end
 
 function Loose.All(): { [Model]: Thing }

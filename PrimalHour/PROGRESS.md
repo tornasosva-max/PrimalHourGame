@@ -3368,7 +3368,8 @@ Owner beat 30 nights with a friend and sent a long list. What was asked and wher
 - **Night bosses** (`Config/NightBosses`, `BossAnims`, `BossFx`, `BossPowers`, rigs `BoxRigs/Husk{King,Horn,Sail,Tomb,Bone,Lord}`): The Bone King (5),
   Gravehorn (10), Blood Sail (15), Tombback (20), Old Bonecoat (25), The Hollow Lord (30), each with its own model, animations and powers.
 - **Boss warning**: "Boss in N nights" under the day, and a big banner the day before.
-- **Drops** much rarer (`Config.Drops`), and what nobody picks up fades (`DropFade` 110 s). 40 dead attackers left 6 things. A little less meat.
+- **Drops** much rarer (`Config.Drops`): 40 dead attackers left 6 things. A little less meat. Owner: "No items that are on the ground should despawn", so there
+  is no timer and no limit any more (`Survival/Loose`); what falls out of the map comes back up.
 - **Gear falls on the ground** (`Modules/RunGear`, `Loose.Equip`, `Gather.Equip`): bosses, raids and chests drop it, you put it on, your old one falls out for a
   friend. Full bar: the gun in your hand is swapped. Full bag: the thing stays on the ground. Nothing is ever lost.
 - **Crate** (`UI/RunCrate`): two sides, tap to move, TAKE ALL / PUT ALL IN.

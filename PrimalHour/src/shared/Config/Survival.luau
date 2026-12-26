@@ -75,7 +75,7 @@ local Survival = {
 	FoodUnit = 24,
 	-- What a creature leaves behind (v178): Meat only from wild dinos, never from what attacks the camp. Chance = of its
 	-- own thing (Raid: x RaidDrops), MeatChance = of its meat
-	-- v180: much rarer (a whole night leaves two or three things, not a heap), and what nobody picks up fades away
+	-- v180: much rarer (a whole night leaves two or three things, not a heap); nothing on the ground ever despawns
 	Drops = {
 		Microceratus = { Meat = "MeatS", MeatChance = 0.75, Id = "TinyFrill", Chance = 0.35 },
 		Ouranosaurus = { Meat = "MeatM", MeatChance = 0.85, Id = "SailFin", Chance = 0.45 },
@@ -91,8 +91,6 @@ local Survival = {
 		HuskBrute = { Id = "BruteHorn", Chance = 0.22 },
 	},
 	RaidDrops = 0.7,
-	DropFade = 110, -- seconds until a creature's thing on the ground fades away (in a sack or a crate it stays)
-	ItemsMax = 270, -- lying around at the same time
 	-- things from the lost houses, by ring (W = weight)
 	Junk = {
 		{ Pan = 24, Chair = 20, Radio = 16, Tire = 16, Sheet = 14, Fan = 10 },

@@ -478,10 +478,7 @@ end
 local function pickUps()
 	local t = os.clock()
 	for m, d in drops do
-		if t - d.At > 150 then
-			drops[m] = nil
-			m:Destroy()
-		elseif t - d.At > 0.7 then
+		if t - d.At > 0.7 then
 			for _, player in standing() do
 				local root = Run.Root(player)
 				if root and (root.Position - d.Pos).Magnitude < 7.5 then
