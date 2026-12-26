@@ -493,7 +493,7 @@ function Fighters.Brain(d: any): boolean
 		end
 		d.Leave, d.Ghost = nil, nil
 	end
-	if d.Fort and math.abs(off.Y) > 9.5 then
+	if d.Fort and (math.abs(off.Y) > 9.5 or d.Fort.Apart(d.Root.Position, root.Position)) then
 		Fighters.Go(d, root.Position, math.max(k.Speed, 9)) -- (on another floor: come and get them)
 	elseif k.Role == "Shoot" then
 		shooter(d, k, root, gap, t)

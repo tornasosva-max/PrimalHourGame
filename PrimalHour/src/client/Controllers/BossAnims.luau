@@ -44,6 +44,13 @@ local PROFILES: { [string]: Profile } = {
 	Frostwing = P("Hover", "Flicker", 0.2, 0, 0, 0, 0.1, 0.5, 1.2),
 	VolcanoRex = P("Smolder", "Snarl", 1, 0.5, 0.2, 0, 0, 0.4, 1.35),
 	ObsidianTrike = P("Paw", "Shrug", 1.1, 0.2, 0.3, 0, -0.15, 0.15, 1.2),
+	-- v180: a survival run's
+	HuskKing = P("Proud", "Snarl", 0.9, 0.7, 0.1, 0, 0.12, 0.4, 1.35),
+	HuskHorn = P("Paw", "Shrug", 1, 0.3, 0.2, 0, -0.12, 0.15, 1.2),
+	HuskSail = P("Prowl", "Flicker", 0.5, 0.4, 0.6, 0, -0.1, 0.7, 1.3),
+	HuskTomb = P("Sway", "Clank", 1.3, 0.2, 0, 0, 0, 0.3, 1.15),
+	HuskBone = P("Smolder", "Shrug", 1.2, 0.3, 0.1, 0, -0.05, 0.1, 1.15),
+	HuskLord = P("Hover", "Flicker", 0.2, 0.2, 0, 0, 0.05, 0, 1.25),
 	TyrannusRex = P("Proud", "Snarl", 1, 0.6, 0.1, 0, 0.05, 0.4, 1.35),
 	HollowTitan = P("Sway", "Shrug", 1.4, 0.2, 0, 0, -0.1, 0.1, 1.1),
 	Cinderwing = P("Hover", "Flicker", 0.2, 0, 0, 0, 0.1, 0.5, 1.2),
@@ -52,13 +59,13 @@ BossAnims.Profiles = PROFILES
 
 -- which pose a power plays, from its name (first match wins, so "QUAKE ROAR" is a Slam)
 local CASTS = {
-	{ "Guard", { "SHELL", "FREEZE" } },
+	{ "Guard", { "SHELL", "FREEZE", "BONE COAT", "GRAVEYARD" } },
 	{ "Summon", { "CALL", "CREW", "MARCH", "PACK", "JACK" } },
 	{ "Charge", { "CHARGE", "RUSH", "ROLL", "DIVE", "STAMPEDE", "STEP", "BOUNCE" } },
-	{ "Spin", { "SPIN", "WHIRLPOOL" } },
+	{ "Spin", { "SPIN", "WHIRLPOOL", "SCYTHE" } },
 	{ "Breath", { "BREATH", "FLOOD", "TIDAL", "BLOOM", "FIRESTORM", "WHITEOUT" } },
-	{ "Slam", { "STOMP", "QUAKE", "SPLITTER", "ERUPTION", "FISSURE", "TIMBER", "GEYSER", "SPIKES", "SNARE", "PRISON" } },
-	{ "SkyCast", { "RAIN", "SHOWER", "STORM", "AVALANCHE", "BARRAGE", "BOMBS", "ROCKETS", "VOLLEY", "DROP", "METEOR", "WRATH" } },
+	{ "Slam", { "STOMP", "QUAKE", "SPLITTER", "ERUPTION", "FISSURE", "TIMBER", "GEYSER", "SPIKES", "SNARE", "PRISON", "DRUMS", "HANDS", "PIT" } },
+	{ "SkyCast", { "RAIN", "SHOWER", "STORM", "AVALANCHE", "BARRAGE", "BOMBS", "ROCKETS", "VOLLEY", "DROP", "METEOR", "WRATH", "FALLING", "FLYING", "CROWN" } },
 	{ "Roar", { "ROAR", "HOWL" } },
 }
 local castCache: { [string]: string } = {}

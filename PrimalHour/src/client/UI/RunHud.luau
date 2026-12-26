@@ -39,12 +39,20 @@ end
 
 local day: any = {}
 local function buildDay()
-	local f = Plain.Box(gui, { Name = "Day", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 5), Size = UDim2.fromOffset(300, 44) })
+	local f = Plain.Box(gui, { Name = "Day", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 5), Size = UDim2.fromOffset(300, 62) })
 	Plain.Fit(f)
 	day.Root = f
 	day.Text = Plain.Text(f, "Day 1", 20, { Size = UDim2.new(1, 0, 0, 24) })
-	day.Line = Plain.Text(f, "", 14, { Position = UDim2.fromOffset(0, 25), Size = UDim2.new(1, 0, 0, 18) })
+	day.Boss = Plain.Text(f, "", 13, { Position = UDim2.fromOffset(0, 24), Size = UDim2.new(1, 0, 0, 16), Visible = false })
+	day.Line = Plain.Text(f, "", 14, { Position = UDim2.fromOffset(0, 42), Size = UDim2.new(1, 0, 0, 18) })
 end
+
+-- "THORNJAW REX": the boss that comes next
+local function bossName(): string
+	local b = require(Shared.Config.NightBosses).List[RS:GetAttribute("Run_BossId") or ""]
+	return string.upper(if b then b.DisplayName else "The boss")
+end
+RunHud.BossName = bossName
 
 -- the first steps, until the fire has grown once
 local learned: { [string]: boolean } = {}
@@ -62,14 +70,12 @@ local function line(): (string, Color3)
 	elseif player:GetAttribute("Run_Carry") then
 		return `Carry {player:GetAttribute("Run_Carry")} to the fire!`, Y
 	elseif raid then
-		local left = RS:GetAttribute("Run_RaidLeft") or 0
-		local state = RS:GetAttribute("Run_RaidState")
-		if state == "Open" then
-			return "Open the chest!", Y
-		elseif state == "Rest" then
-			return "The gate is open! Go up!", Y
+		-- (v180: every raid has its own job, Survival/RaidGoals)
+		if RS:GetAttribute("Run_RaidState") == "Open" then
+			return "The vault is open! Get the chest!", Y
 		end
-		return `Floor {RS:GetAttribute("Run_RaidWave") or 1} of 3   💀 {left}`, Y
+		local n, of = RS:GetAttribute("Run_RaidN") or 0, RS:GetAttribute("Run_RaidOf") or 1
+		return `{RS:GetAttribute("Run_RaidIcon") or ""} {RS:GetAttribute("Run_RaidText") or ""}  {if of == 100 then `{n}%` else `{n}/{of}`}`, Y
 	elseif (RS:GetAttribute("Run_Chewers") or 0) > 0 then
 		return "Dinos are at the fire!", R
 	elseif RS:GetAttribute("Run_Dark") then
@@ -88,6 +94,8 @@ local function line(): (string, Color3)
 			return e.Text, e.Color
 		end
 		return "", W
+	elseif RS:GetAttribute("Run_BossIn") == 0 then
+		return `{bossName()} COMES TONIGHT!`, R
 	elseif RS:GetAttribute("Run_Tonight") == "Big" then
 		return "Big attack tonight!", R
 	elseif Config.Events[RS:GetAttribute("Run_Tonight") or ""] then
@@ -111,7 +119,23 @@ local function line(): (string, Color3)
 	return "", W
 end
 
+-- v180 the boss warning, always there: in how many nights the next one comes. Yellow, then red on the last two days
+local function refreshBoss()
+	local left = RS:GetAttribute("Run_BossIn")
+	day.Boss.Visible = left ~= nil
+	if not left then
+		return
+	end
+	local text = "\u{1F480} " .. (if left == 0 then "BOSS TONIGHT!" elseif left == 1 then "Boss tomorrow night" else `Boss in {left} nights`)
+	if day.Boss.Text ~= text then
+		day.Boss.Text = text
+		day.Boss.TextColor3 = if left <= 1 then Plain.RED elseif left == 2 then Plain.YELLOW else Plain.GREY
+		Plain.Pop(day.Boss, 1.25)
+	end
+end
+
 local function refreshDay()
+	refreshBoss()
 	local night = RS:GetAttribute("DN_Phase") == "Night"
 	local time = ""
 	if string.find(RS:GetAttribute("Run_Has") or "", "Clock") then -- (the sun clock)
@@ -165,7 +189,7 @@ local tiles: any = { List = {}, Sig = "" }
 -- the slots with something in them, in order: this is also what the number keys pick (CombatController)
 function RunHud.Slots(): { number }
 	local out = {}
-	for i = 1, 10 do
+	for i = 1, Items.LastSlot do
 		local item = State.Hotbar[i]
 		if item and not (item.Count and item.Count <= 0) then
 			table.insert(out, i)
@@ -217,6 +241,12 @@ local function buildTiles()
 	tiles.Light = tile(50, "Z", function()
 		require(Controllers.RunHands).ToggleLight()
 	end)
+	-- v180 the serum of the Dino Lab: only there when you have one. Tap it: you are a dino
+	tiles.Serum = tile(47, "J", function()
+		require(Controllers.RunHands).DrinkSerum()
+	end)
+	RunItems.Picture(tiles.Serum.Art, "Serum", TILE - 4, { Position = UDim2.fromOffset(2, 2) })
+	tiles.Serum.Button.Visible = false
 	-- v177 shift lock (phones have a LOCK button of their own)
 	tiles.Lock = tile(55, "Ctrl", function()
 		require(Controllers.CameraController).ToggleLock()
@@ -350,7 +380,7 @@ local function refreshTiles()
 		end
 		table.clear(tiles.List)
 		for n, i in slots do
-			local t = tile(n, tostring(n % 10), function()
+			local t = tile(n, if n <= 10 then tostring(n % 10) else nil, function()
 				State.Set("RequestSlot", { Slot = i, At = os.clock() })
 			end)
 			t.Slot = i
@@ -390,6 +420,12 @@ local function refreshTiles()
 			picture(tiles.Light.Art, Config.Lights[tier].Id)
 		end
 	end
+	local serum = player:GetAttribute("Run_Serum") or 0
+	if tiles.Serum.Button.Visible ~= (serum > 0) then
+		tiles.Serum.Button.Visible = serum > 0
+		Plain.Pop(tiles.Serum.Button, 1.4)
+	end
+	tiles.Serum.Count.Text = if serum > 1 then `x{serum}` else ""
 	tiles.Lock.Button.BackgroundColor3 = if require(Controllers.CameraController).ShiftLock then Color3.fromRGB(170, 130, 30) else Plain.DARK
 	local on = player:GetAttribute("Run_LightOn") == true
 	tiles.Light.Button.BackgroundColor3 = if on then Color3.fromRGB(170, 130, 30) else Plain.DARK

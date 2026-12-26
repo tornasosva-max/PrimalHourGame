@@ -587,7 +587,7 @@ end
 local accumulator = 0
 local fireflyK = 0
 local function update(dt: number)
-	local cycleTime = Clock.GetCycleTime()
+	local cycleTime = LightingController.Cycle or Clock.GetCycleTime() -- (v180: a cutscene can hold the sky: Cycle = seconds)
 	Lighting.ClockTime = Clock.GetClockTime(cycleTime)
 
 	-- Camera-following particles

@@ -493,6 +493,50 @@ local Dinos = {
 		Form = "Quad", Look = { Primary = C(54, 48, 58), Secondary = C(94, 80, 88), Accent = C(255, 122, 30), Frill = true, Horns = 3, GlowCracks = true },
 		Description = "Horns hot enough to melt rock. It splits the ground into rivers of lava.",
 	},
+
+	-- v180: the night bosses of a survival run (tools/creatures/roster species.py "boss" -> run_kit.py)
+	HuskKing = {
+		DisplayName = "The Bone King", Danger = "Apex", Diet = "Carnivore", Health = 7000, Payout = 2600, Size = 9, Group = "Boss", GroupSize = { 1, 1 },
+		Times = { "Night" }, Biomes = {}, NightBoss = true, Creature = true, Base = "TyrannusRex",
+		Speed = { Walk = 9, Run = 21 }, Damage = 22, AttackRange = 9, AttackCooldown = 2.2, Sight = 170, SedationResist = 30,
+		Form = "Biped", Look = { Primary = C(77, 63, 82), Secondary = C(236, 226, 202), Accent = C(255, 122, 42), BigHead = true },
+		Description = "King of the pack. A crown, a cape and far too many teeth.",
+	},
+	HuskHorn = {
+		DisplayName = "Gravehorn", Danger = "Apex", Diet = "Herbivore", Health = 7500, Payout = 2800, Size = 9, Group = "Boss", GroupSize = { 1, 1 },
+		Times = { "Night" }, Biomes = {}, NightBoss = true, Creature = true, Base = "Triceratops",
+		Speed = { Walk = 7, Run = 20 }, Damage = 22, AttackRange = 10, AttackCooldown = 2.4, Sight = 160, SedationResist = 30,
+		Form = "Quad", Look = { Primary = C(63, 74, 92), Secondary = C(236, 226, 202), Accent = C(74, 255, 176), Frill = true, Horns = 3 },
+		Description = "It carries the flags of the cult into every fight.",
+	},
+	HuskSail = {
+		DisplayName = "Blood Sail", Danger = "Apex", Diet = "Carnivore", Health = 8500, Payout = 3000, Size = 9, Group = "Boss", GroupSize = { 1, 1 },
+		Times = { "Night" }, Biomes = {}, NightBoss = true, Creature = true, Base = "GlowjawSpinosaurus",
+		Speed = { Walk = 8, Run = 21 }, Damage = 24, AttackRange = 10, AttackCooldown = 2.3, Sight = 170, SedationResist = 30,
+		Form = "Biped", Look = { Primary = C(74, 58, 72), Secondary = C(236, 226, 202), Accent = C(255, 58, 90), Sail = true, LongSnout = true, GlowEyes = true },
+		Description = "First you see the red sail. Then you don't see it any more.",
+	},
+	HuskTomb = {
+		DisplayName = "Tombback", Danger = "Apex", Diet = "Herbivore", Health = 10000, Payout = 3500, Size = 9, Group = "Boss", GroupSize = { 1, 1 },
+		Times = { "Night" }, Biomes = {}, NightBoss = true, Creature = true, Base = "Ankylosaurus",
+		Speed = { Walk = 6, Run = 17 }, Damage = 26, AttackRange = 10, AttackCooldown = 2.6, Sight = 160, SedationResist = 30,
+		Form = "Quad", Look = { Primary = C(69, 75, 90), Secondary = C(236, 226, 202), Accent = C(90, 180, 255), Club = true, LowBody = true },
+		Description = "A graveyard that walks. The candles never go out.",
+	},
+	HuskBone = {
+		DisplayName = "Old Bonecoat", Danger = "Apex", Diet = "Herbivore", Health = 12000, Payout = 4000, Size = 9, Group = "Boss", GroupSize = { 1, 1 },
+		Times = { "Night" }, Biomes = {}, NightBoss = true, Creature = true, Base = "Triceratops",
+		Speed = { Walk = 6, Run = 18 }, Damage = 28, AttackRange = 10, AttackCooldown = 2.6, Sight = 160, SedationResist = 30,
+		Form = "Quad", Look = { Primary = C(74, 68, 104), Secondary = C(236, 226, 202), Accent = C(176, 106, 255), GlowEyes = true },
+		Description = "So old that its bones grew on the outside.",
+	},
+	HuskLord = {
+		DisplayName = "The Hollow Lord", Danger = "Apex", Diet = "Carnivore", Health = 14000, Payout = 4500, Size = 9, Group = "Boss", GroupSize = { 1, 1 },
+		Times = { "Night" }, Biomes = {}, NightBoss = true, Creature = true, Base = "TyrannusRex",
+		Speed = { Walk = 8, Run = 20 }, Damage = 30, AttackRange = 10, AttackCooldown = 2.2, Sight = 200, SedationResist = 30,
+		Form = "Biped", Look = { Primary = C(46, 40, 64), Secondary = C(236, 226, 202), Accent = C(255, 194, 58), GlowEyes = true },
+		Description = "The first of them all. He only comes on the last night.",
+	},
 }
 
 for id, def in Dinos do

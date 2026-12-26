@@ -222,6 +222,47 @@ function on.Gate(d)
 	end
 end
 
+-- the jobs in the raids (v180, Survival/RaidGoals)
+function on.RaidSearch(d)
+	bits(d.Pos + Vector3.new(0, 3, 0), C3(150, 104, 66), 6)
+	SfxController.Fx("Click", d.Pos, 1, 0.7)
+end
+function on.RaidTake(d)
+	SfxController.Fx("Pickup", d.Pos, 0.9, 0.8)
+end
+function on.RaidFill(d)
+	SfxController.Fx("PowerUp", d.Pos, 0.8, 0.9 + d.N * 0.12)
+	bits(d.Pos, C3(255, 214, 90), 12)
+end
+function on.RaidFire(d)
+	SfxController.Fx("PowerUp", d.Pos, 0.6, 1.4)
+	bits(d.Pos + Vector3.new(0, 4, 0), C3(255, 150, 50), 14)
+end
+function on.RaidFireOut(d)
+	SfxController.Fx("PowerDown", d.Pos, 0.6, 1.3)
+	bits(d.Pos + Vector3.new(0, 4, 0), C3(90, 86, 92), 10)
+end
+function on.RaidSwitch(d)
+	SfxController.Fx("PowerUp", d.Pos, 0.9, 0.9 + d.N * 0.1)
+	bits(d.Pos + Vector3.new(0, 5, 0), C3(120, 240, 140), 12)
+end
+function on.RaidSmash(d)
+	SfxController.Fx("Rubble", d.Pos, 1, 1.4)
+	bits(d.Pos, C3(255, 170, 44), 26)
+	if near(d.Pos, 70) then
+		CameraShake.AddTrauma(0.35)
+	end
+end
+local function boom(d)
+	SfxController.Fx("Boom", d.Pos, 1)
+	SfxController.Fx("Rubble", d.Pos, 1, 0.9)
+	bits(d.Pos, C3(150, 220, 170), 26)
+	if near(d.Pos, 110) then
+		CameraShake.AddTrauma(0.6)
+	end
+end
+on.RaidTank, on.RaidBlast = boom, boom
+
 function on.SkipSet(d)
 	bits(d.Pos + Vector3.new(0, 3.5, 0), C3(180, 110, 255), 16)
 end
@@ -236,7 +277,7 @@ local function stepRoofs()
 		local inside = false
 		if cf and root then
 			local o = cf:PointToObjectSpace(root.Position)
-			inside = math.abs(o.X) < 33 and math.abs(o.Z) < 39 and o.Y < 48
+			inside = math.abs(o.X) < 37 and math.abs(o.Z) < 40 and o.Y < (if m.Name == "Landmark_Tower" then 11 else 48) and m.Name ~= "Landmark_Temple"
 		end
 		if inside ~= (under[m] == true) then
 			under[m] = inside or nil
@@ -266,15 +307,6 @@ function RunFx.Init()
 	local slow = 0
 	RunService.RenderStepped:Connect(function(dt)
 		stepShots()
-		for _, m in CollectionService:GetTagged("RunBuild") do
-			if m:GetAttribute("Id") == "Drill" and near((m :: Model):GetPivot().Position, 90) then
-				for _, b in m:GetChildren() do
-					if b.Name == "Bit" then
-						(b :: BasePart).CFrame *= CFrame.Angles(0, dt * 7, 0)
-					end
-				end
-			end
-		end
 		slow += dt
 		if slow > 0.15 then
 			slow = 0

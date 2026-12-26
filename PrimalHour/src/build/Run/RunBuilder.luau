@@ -330,13 +330,17 @@ function RunBuilder.BuildAsync(seed: number): Built
 
 	local blocks = 0
 	local nChunk = math.ceil(HALF_CELLS * 2 / CHUNK)
+	local breath = os.clock()
 	for ci = 0, nChunk - 1 do
 		for cj = 0, nChunk - 1 do
 			local chunk = Instance.new("Folder")
 			chunk.Name = `Chunk_{ci}_{cj}`
 			blocks += buildChunk(ci, cj, chunk)
 			chunk.Parent = land
-			task.wait()
+			if os.clock() - breath > 0.045 then -- (v180: as fast as the server can, without stopping everything else)
+				task.wait()
+				breath = os.clock()
+			end
 		end
 	end
 

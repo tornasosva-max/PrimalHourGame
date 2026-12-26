@@ -113,7 +113,7 @@ local function rebuildHotbar()
 	local utility = ClientData.Get("UtilityBar") or {}
 	local consumables = ClientData.Get("Consumables") or {}
 	local slots = {}
-	for i = 1, 10 do
+	for i = 1, Items.LastSlot do
 		local id = if i <= 5 then hotbar[i] else utility[i - 5]
 		local info = Items.Get(id)
 		if info then
@@ -164,7 +164,7 @@ end
 
 -- Picks a quick-bar slot. Picking the slot you already hold puts the item away (empty hands).
 local function selectSlot(slot: number, force: boolean?)
-	if slot < 1 or slot > 10 or State.DinoMode then
+	if slot < 1 or slot > Items.LastSlot or State.DinoMode then
 		return
 	end
 	if slot == State.ActiveSlot and not force then

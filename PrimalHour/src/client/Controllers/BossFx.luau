@@ -413,6 +413,28 @@ local function projectileParts(style: string, color: Color3): ({ { any } }, bool
 			{ solid({ Size = Vector3.new(1.1, 1.1, 3.4), Color = C(60, 140, 50) }), CFrame.identity },
 			{ solid({ Size = Vector3.new(0.6, 0.6, 1.4), Color = C(230, 220, 160) }), CFrame.new(0, 0, -2.3) },
 		}, true, nil
+	elseif style == "Bone" then
+		-- v180 (survival bosses): a big bone, a tombstone and a falling star
+		local bone = C(236, 226, 202)
+		return {
+			{ solid({ Size = Vector3.new(0.9, 4, 0.9), Color = bone }), CFrame.identity },
+			{ solid({ Size = Vector3.new(2, 0.9, 1.1), Color = bone }), CFrame.new(0, 2.2, 0) },
+			{ solid({ Size = Vector3.new(2, 0.9, 1.1), Color = bone }), CFrame.new(0, -2.2, 0) },
+		}, false, "Glow"
+	elseif style == "Tomb" then
+		local stone = C(96, 104, 122)
+		return {
+			{ solid({ Size = Vector3.new(3, 3.6, 1), Color = stone, Material = Enum.Material.Slate }), CFrame.identity },
+			{ solid({ Size = Vector3.new(2, 0.8, 1), Color = stone, Material = Enum.Material.Slate }), CFrame.new(0, 2.2, 0) },
+			{ fx({ Size = Vector3.new(0.4, 2.2, 1.1), Color = color }), CFrame.identity },
+			{ fx({ Size = Vector3.new(1.4, 0.4, 1.1), Color = color }), CFrame.new(0, 0.5, 0) },
+		}, false, "Glow"
+	elseif style == "Star" then
+		return {
+			{ fx({ Size = Vector3.new(1.4, 1.4, 4), Color = color }), CFrame.identity },
+			{ fx({ Size = Vector3.new(3.2, 0.8, 0.8), Color = color }), CFrame.new(0, 0, -0.6) },
+			{ fx({ Size = Vector3.new(0.8, 3.2, 0.8), Color = color }), CFrame.new(0, 0, -0.6) },
+		}, true, "Fire"
 	elseif style == "Sprinkle" then
 		return { { solid({ Size = Vector3.new(0.7, 0.7, 2.6), Color = candyColor() }), CFrame.identity } }, false, nil
 	elseif style == "Snowball" then
@@ -617,6 +639,10 @@ local function spike(pos: Vector3, style: string, scale: number, tilt: CFrame?)
 		h = 7 * scale
 		table.insert(parts, { solid({ Size = Vector3.new(2.6, 6.5, 2.6) * scale, Color = C(34, 28, 40), Material = Enum.Material.Glass }), CFrame.new(0, 3.25 * scale, 0) })
 		table.insert(parts, { fx({ Size = Vector3.new(0.5, 4.5, 2.7) * scale, Color = C(255, 120, 30) }), CFrame.new(0, 2.6 * scale, 0) })
+	elseif style == "Bone" then -- (v180) a rib out of the ground
+		h = 8 * scale
+		table.insert(parts, { solid({ Size = Vector3.new(1.8, 5, 1.8) * scale, Color = C(200, 184, 150) }), CFrame.new(0, 2.5 * scale, 0) })
+		table.insert(parts, { solid({ Size = Vector3.new(1.1, 3.4, 1.1) * scale, Color = C(240, 230, 208) }), CFrame.new(0.5 * scale, 6 * scale, 0) * CFrame.Angles(0, 0, -0.3) })
 	else -- Thorn
 		h = 6.5 * scale
 		table.insert(parts, { solid({ Size = Vector3.new(2.2, 4, 2.2) * scale, Color = C(90, 110, 50) }), CFrame.new(0, 2 * scale, 0) })

@@ -168,3 +168,33 @@ runner('Stegosaurus', 'Quad', 5.6, dict(M='7f9a4c', B='e8e2b0', A='4f6630', S='5
        dict(Kites=True, Stripes=True), hf=0.95, head_scale=1.15, look_z=0.75)
 runner('MoonRaptor', 'Biped', 2.9, dict(M='8fb2ea', B='ffffff', A='4a5f9e', S='6a86cc', C='5a74d6', E='5fe3ff', G='7ae8ff', I='5fe3ff'),
        dict(Slim=True, Feathers=True, GlowEyes=True, Wings='Glow', TailLen=1.05), head_scale=1.35, look_z=1.05)
+
+# ---------------------------------------------------------------- v180 the night bosses of a run (run_kit.py): one body and one light each
+def boss(name, form, size, light, eye, col=None, traits=None, **kw):
+    runner(name, form, size, {**HUSK, **dict(G=light, GX=light, HT=light, E=eye, A=light, C='c6b896'), **(col or {})}, dict(Husk=True, **(traits or {})), **kw)
+
+
+boss('HuskKing', 'HuskTyrant', 9, 'ff7a2a', 'ffb03a', dict(M='4d3f52', B='3a2f40', X1='e0b040'), dict(BigHead=True, Bulk=1.12, HornSize=1.15, Points=4, King=True, SkullW=0.15),
+     head_scale=1.12, look_z=1.05, ortho=4.4)
+boss('HuskHorn', 'HuskBeast', 9, '4affb0', '8affd0', dict(M='3f4a5c', B='2f3646', H='ece2ca'), dict(Frill=True, Horns=3, HornSize=0, Rider=True, Hood=False), hf=1.35,
+     head_scale=1.12, look_z=0.75, ortho=4.2)
+boss('HuskSail', 'HuskTyrant', 9, 'ff3a5a', 'ff5a6a', dict(M='4a3a48', B='352a36', C='b8323f'), dict(Sail=True, HornSize=0.7, Points=3, Snout=0.42, TailLen=1.15, Wreck=True, Bulk=1.05), hf=1.15,
+     head_scale=1.12, look_z=1.05, ortho=4.6)
+boss('HuskTomb', 'HuskBeast', 9, '5ab4ff', '9ad4ff', dict(M='454b5a', B='333846', X4='5a6070', X1='4a4236'), dict(LowBody=True, Club=True, HornSize=1.1, Points=3, Graves=True, SkullW=0.16), hf=1.15,
+     head_scale=1.12, look_z=0.62, ortho=4.2)
+boss('HuskBone', 'HuskBeast', 9, 'b06aff', 'd0a0ff', dict(M='4a4468', B='352d50', X1='3a3454', X3='ece2ca'), dict(Mammoth=True, HornSize=0, Bones=True, Hood=False, SkullW=0.17), hf=1.25,
+     head_scale=1.1, look_z=0.85, ortho=4.4)
+boss('HuskLord', 'HuskLord', 9, 'ffc23a', 'ffe07a', dict(M='2e2840', B='221d30', X2='8e1f33', X3='5a1626'), dict(Witch=True), head_scale=1.12, look_z=0.85, ortho=3.4)
+
+# ---------------------------------------------------------------- v180 the people of a run (people_kit.py). Not in Config/Dinos: PlaceSetup rigs them
+def person(name, form, size, col, traits=None, **kw):
+    add(name, form, size, col, traits, creature=True, people=True, **kw)
+
+
+DOC = dict(A='8a90a0', X4='4a3630', X5='aab2be', X6='f6f2e8', HT='ffffff')
+person('DocRosa', 'Doc', 4.3, dict(DOC, M='eef2f8', B='f2c8a4', K='dba27e', X1='c4502a', X2='5fa8c4', X3='4a5474', C='e2403c', I='4a9a6a'), dict(Who='Rosa'), head_scale=1.15, look_z=0.66, ortho=2.0)
+person('DocFinn', 'Doc', 4.4, dict(DOC, M='b4d4ec', B='bd8a62', K='9c6c48', X1='3c2a22', X2='d8a24a', X3='5a4a3a', C='f0782a', I='c8823a', GX='ffc04a'), dict(Who='Finn'), head_scale=1.15, look_z=0.66, ortho=2.0)
+person('DocMei', 'Doc', 4.1, dict(DOC, M='f0dcb4', B='f6d4ae', K='dcaa82', X1='24222c', X2='6a9a5a', X3='3e5668', C='ffc22e', I='5a3a26', GX='fff0a8'), dict(Who='Mei'), head_scale=1.15, look_z=0.66, ortho=2.0)
+person('DocOtto', 'Doc', 4.2, dict(DOC, M='c8e4c0', B='f0c0a0', K='d49a7c', X1='f4f4f8', X2='f4eee0', X3='6a4a5a', C='8a4ab8', I='4a86c4', GX='9ae8ff'), dict(Who='Otto'), head_scale=1.15, look_z=0.72, ortho=2.2)
+person('OldTrader', 'Trader', 4.5, dict(M='3fa39a', B='f4e2b8', A='e8743a', S='8a5c38', C='f0643a', K='f0b040', I='ffc22e', CL='fff0d0', GX='ffd060',
+                                      X1='b8323f', X2='f2c04a', X3='a8703e', X4='4a342c', X5='e8c04a', X6='fbf0d6'), {}, head_scale=1.1, look_y=0.1, look_z=0.72, ortho=2.6)

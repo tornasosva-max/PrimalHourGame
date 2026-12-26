@@ -15,6 +15,7 @@ local TweenService = game:GetService("TweenService")
 local Shared = ReplicatedStorage.Shared
 local Config = require(Shared.Config.Survival)
 local Net = require(Shared.Modules.Net)
+local RunGear = require(Shared.Modules.RunGear)
 local RunItems = require(Shared.Modules.RunItems)
 
 local Controllers = script.Parent
@@ -282,31 +283,34 @@ local function chest(m: Model): (() -> ())?
 end
 
 -- the prize that floats over a chest: its picture on a card, in a pillar of light
-local spinning: { [Model]: { Gui: BillboardGui, At: number } } = {}
-local function gift(m: Model): (() -> ())?
+-- v180: gear on the ground stands in a beam of light in the colour of how good it is (it follows while you drag it)
+local beams: { [Model]: { Root: BasePart, Pillar: Part, Core: Part } } = {}
+local function gear(m: Model): (() -> ())?
 	local at = rootOf(m)
-	if not at then
+	local def = Config.Items[m:GetAttribute("Item") or ""]
+	if not at or not def then
 		return nil
 	end
-	local color = RARE[m:GetAttribute("Rarity") or "Rare"] or GOLD
-	local pillar = part(V(30, 0.8, 0.8), CF(at.Position + V(0, 17.5, 0)) * LAY, color, 0.68, Enum.PartType.Cylinder)
-	local core = part(V(30, 0.26, 0.26), CF(at.Position + V(0, 17.5, 0)) * LAY, Color3.new(1, 1, 1), 0.5, Enum.PartType.Cylinder)
-	local b = board(at, 124, 118, 1.6, 90)
-	local pic = Plain.Glass(b, 16, { AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.fromScale(0.5, 0), Size = UDim2.fromOffset(86, 86), BackgroundTransparency = 0.15 })
-	Plain.Line(pic, color, 3)
-	local art = require(UI.HUD).ItemPicture(pic, m:GetAttribute("Item"))
-	if art then
-		art.AnchorPoint, art.Position, art.Size = Vector2.new(0.5, 0.5), UDim2.fromScale(0.5, 0.5), UDim2.fromScale(0.9, 0.9)
+	local star = def.Star or 1
+	local color = RunGear.Color(def)
+	local long = if star >= 3 then 22 elseif star == 2 then 13 else 7
+	local pillar = part(V(long, 0.7, 0.7), CF(at.Position) * LAY, color, 0.7, Enum.PartType.Cylinder)
+	local core = part(V(long, 0.2, 0.2), CF(at.Position) * LAY, Color3.new(1, 1, 1), 0.55, Enum.PartType.Cylinder)
+	beams[m] = { Root = at, Pillar = pillar, Core = core }
+	if star >= 3 and near(at.Position, 90) then
+		SfxController.Fx("RareDrop", at.Position, 0.6)
 	end
-	Plain.Text(b, m:GetAttribute("Name") or "", 16, { Position = UDim2.fromOffset(-30, 92), Size = UDim2.new(1, 60, 0, 22), TextColor3 = color })
-	Plain.Pop(pic, 0.3)
-	spinning[m] = { Gui = b, At = os.clock() }
-	SfxController.Fx("RareDrop", at.Position, 0.8)
 	return function()
-		spinning[m] = nil
+		beams[m] = nil
 		pillar:Destroy()
 		core:Destroy()
-		b:Destroy()
+	end
+end
+
+local function stepBeams()
+	for _, b in beams do
+		local cf = CF(b.Root.Position + V(0, b.Pillar.Size.X / 2, 0)) * LAY
+		b.Pillar.CFrame, b.Core.CFrame = cf, cf
 	end
 end
 
@@ -548,7 +552,7 @@ end
 local saying: { [Instance]: BillboardGui } = {}
 function on.LostSay(d)
 	local m = d.Model
-	local head = m and m.Parent and (m:FindFirstChild("Face", true) or m.PrimaryPart)
+	local head = m and m.Parent and (m:FindFirstChild("Skull") or m:FindFirstChild("Face", true) or m.PrimaryPart)
 	if not head then
 		return
 	end
@@ -607,9 +611,7 @@ local function step()
 			m:PivotTo(s.Base * CF(0, math.abs(math.sin(t * 34)) * s.Power * 2, 0) * CFrame.Angles(math.sin(t * 47) * s.Power, 0, math.sin(t * 39) * s.Power))
 		end
 	end
-	for _, s in spinning do
-		s.Gui.StudsOffsetWorldSpace = V(0, 1.6 + math.sin((t - s.At) * 2.4) * 0.3, 0)
-	end
+	stepBeams()
 	for m, list in totems do
 		if m.Parent and #(list :: { Part }) > 0 then
 			local to = m:GetPivot().Position + V(0, 5.6, 0)
@@ -631,7 +633,7 @@ function RunNight.Init()
 	gui.DisplayOrder = 3
 	gui.Parent = player:WaitForChild("PlayerGui")
 	follow("RunChest", chest)
-	follow("RunGift", gift)
+	follow("RunGear", gear)
 	follow("RunThief", sackOn)
 	follow("RunBeacon", beacon)
 	follow("RunTotem", totem)

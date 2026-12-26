@@ -594,137 +594,45 @@ end
 
 -- The lost scientists --------------------------------------------------------------------------------------------------------------
 
--- v178: a real little person in a lab coat, sitting on the ground: round head, hair, glasses, hands, folds in the coat.
--- Everybody has the thing they are good at with them (Config.Lost.Perk). Origin = where it sits. All parts are welded
--- to "Root", so it can be carried
+-- v180: made in Blender with the kit of the dinosaurs (tools/creatures/roster/people_kit.py), rigged by PlaceSetup into
+-- ReplicatedStorage.RunPeople. Only the "Root" is anchored, the client moves the rest (Controllers/RunPeople, attribute
+-- Pose). The pivot is on the ground
+function RunPlaces.Person(parent: Instance, rig: string, cf: CFrame, pose: string): Model
+	local m = (game:GetService("ReplicatedStorage") :: any).RunPeople[rig]:Clone()
+	m:SetAttribute("Pose", pose)
+	m:AddTag("RunPerson")
+	local root = m.PrimaryPart :: BasePart
+	root.Anchored = true
+	m:PivotTo(cf)
+	BlockKit.Ink(m)
+	m.Parent = parent
+	return m
+end
+
 function RunPlaces.Scientist(parent: Instance, cf: CFrame, i: number): Model
-	local def = Config.Lost[i]
-	local p = pen(parent, "Scientist" .. i, cf)
-	local M = Enum.Material
-	local coat = { deco = true, mat = M.SmoothPlastic } -- (clean: it has to read as a lab coat)
-	local cloth = { deco = true, mat = M.Fabric }
-	local skin = { deco = true, mat = M.SmoothPlastic }
-	local hair = { deco = true, mat = M.Fabric }
-	local leather = { deco = true, mat = M.Leather }
-	local metal = { deco = true, mat = M.Metal }
-	local pants = ({ RGB(70, 76, 98), RGB(86, 74, 58), RGB(58, 70, 66), RGB(78, 66, 72) })[i]
-	local shirt = ({ RGB(96, 150, 170), RGB(190, 120, 70), RGB(120, 150, 90), RGB(150, 96, 110) })[i]
-	local white, shade, skinDark = def.Coat, Shade(def.Coat, 0.88), Shade(def.Skin, 0.86)
-	local root = p:At(V(1.25, 1.2, 0.7), CF(0, 1.35, 0.02), white, { deco = true, mat = M.SmoothPlastic, name = "Root" })
-	-- body: hips, belly, chest and shoulders are round
-	p:Ball(V(1.5, 1, 1.1), CF(0, 0.55, 0), pants, cloth)
-	p:Ball(V(1.5, 1.5, 1.02), CF(0, 1.2, 0), white, coat)
-	p:Ball(V(1.72, 1.35, 1.06), CF(0, 1.78, 0.02), white, coat)
-	p:At(V(0.44, 1.15, 0.1), CF(0, 1.6, -0.5) * ANG(-0.06, 0, 0), shirt, cloth)
-	p:At(V(0.17, 0.9, 0.08), CF(0, 1.62, -0.56) * ANG(-0.06, 0, 0), Shade(shirt, 0.55), cloth)
-	p:Ball(V(0.24, 0.2, 0.16), CF(0, 2.12, -0.52), Shade(shirt, 0.5), cloth)
-	for _, s in { -1, 1 } do
-		p:At(V(0.3, 1.25, 0.1), CF(s * 0.36, 1.55, -0.5) * ANG(-0.06, 0, s * 0.12), white, coat) -- the open front of the coat
-		p:At(V(0.26, 0.66, 0.1), CF(s * 0.32, 1.98, -0.53) * ANG(-0.06, 0, s * 0.42), shade, coat) -- collar
-		p:At(V(0.46, 0.4, 0.06), CF(s * 0.5, 1.12, -0.48) * ANG(0, s * -0.2, 0), shade, coat) -- pocket
-		for k = 0, 2 do
-			p:Ball(V(0.09, 0.09, 0.06), CF(0.24, 1.78 - k * 0.36, -0.57), RGB(60, 60, 70), metal)
-		end
-		-- the coat falls over the hips
-		p:Ball(V(0.62, 1.05, 1.15), CF(s * 0.58, 0.62, 0.02), shade, coat)
-		-- legs: bent knees, socks and boots
-		local hip, knee, foot = V(s * 0.38, 0.52, -0.2), V(s * 0.52, 1.02, -1.25), V(s * 0.5, 0.3, -1.95)
-		p:Limb(hip, knee, 0.62, pants, cloth)
-		p:Limb(knee, foot, 0.5, pants, cloth)
-		p:Pipe(foot + V(0, 0.2, -0.06), foot + V(0, -0.02, 0), 0.54, Shade(def.Hair, 0.7), cloth)
-		p:Ball(V(0.56, 0.5, 0.95), CF(foot + V(0, -0.06, -0.2)), RGB(66, 46, 36), leather)
-		p:Ball(V(0.58, 0.2, 0.98), CF(foot + V(0, -0.21, -0.2)), RGB(34, 28, 28), leather)
-		-- arms: hands rest on the knees
-		local shoulder, elbow, hand = V(s * 0.82, 2.02, 0), V(s * 1.05, 1.32, -0.42), V(s * 0.62, 1.24, -1.12)
-		p:Limb(shoulder, elbow, 0.52, white, coat)
-		p:Limb(elbow, hand, 0.44, white, coat)
-		p:Pipe(hand + V(0, 0, 0.12), hand + V(0, 0.01, -0.06), 0.5, shade, coat)
-		p:Ball(V(0.36, 0.24, 0.42), CF(hand + V(0, 0.02, -0.24)), def.Skin, skin)
-		for k = -1, 1 do
-			p:Ball(V(0.1, 0.12, 0.3), CF(hand + V(k * 0.11, -0.03, -0.44)) * ANG(0.35, 0, 0), def.Skin, skin)
-		end
-		p:Ball(V(0.12, 0.14, 0.26), CF(hand + V(-s * 0.2, 0, -0.26)) * ANG(0, s * 0.6, 0), def.Skin, skin)
-	end
-	-- head: skull, jaw, nose, ears, eyes with lids, brows, round glasses
-	p:Pipe(V(0, 2.2, 0.02), V(0, 2.62, 0), 0.46, skinDark, skin)
-	local face = p:Ball(V(1.16, 1.3, 1.2), CF(0, 3.12, -0.02), def.Skin, { deco = true, mat = M.SmoothPlastic, name = "Face" })
-	face.Name = "Face"
-	p:Ball(V(0.86, 0.66, 0.9), CF(0, 2.78, -0.12), def.Skin, skin)
-	p:Ball(V(0.2, 0.32, 0.26), CF(0, 3.04, -0.62), skinDark, skin)
-	p:At(V(0.32, 0.05, 0.05), CF(0, 2.76, -0.56), RGB(150, 78, 74), skin)
-	for _, s in { -1, 1 } do
-		p:Ball(V(0.16, 0.34, 0.24), CF(s * 0.59, 3.08, 0.02), skinDark, skin)
-		p:Ball(V(0.21, 0.13, 0.1), CF(s * 0.25, 3.19, -0.55), RGB(244, 242, 238), skin)
-		p:Ball(V(0.1, 0.11, 0.07), CF(s * 0.24, 3.19, -0.585), ({ RGB(70, 120, 90), RGB(80, 54, 36), RGB(44, 34, 32), RGB(80, 120, 170) })[i], skin)
-		p:Ball(V(0.05, 0.055, 0.04), CF(s * 0.24, 3.19, -0.615), RGB(20, 18, 24), skin)
-		p:Ball(V(0.25, 0.09, 0.12), CF(s * 0.25, 3.27, -0.55), skinDark, skin)
-		p:At(V(0.28, 0.07, 0.08), CF(s * 0.26, 3.4, -0.565) * ANG(0, 0, s * -0.12), Shade(def.Hair, 0.8), hair)
-		-- glasses: a thin round frame with a lens
-		local lens = CF(s * 0.25, 3.18, -0.665) * ANG(0, math.pi / 2, 0)
-		local rim = p:At(V(0.04, 0.42, 0.42), lens, RGB(54, 48, 52), metal) :: Part
-		rim.Shape = Enum.PartType.Cylinder
-		rim.Transparency = 0.35
-		local glass = p:At(V(0.05, 0.36, 0.36), lens, RGB(214, 236, 246), { deco = true, mat = GLASS, transp = 0.55 }) :: Part
-		glass.Shape = Enum.PartType.Cylinder
-		p:At(V(0.04, 0.05, 0.62), CF(s * 0.5, 3.22, -0.36) * ANG(0, s * 0.14, 0), RGB(54, 48, 52), metal)
-	end
-	p:At(V(0.14, 0.05, 0.05), CF(0, 3.2, -0.67), RGB(54, 48, 52), metal)
-	if i == 1 then -- Rosa, the doctor: long red hair in a bun, a stethoscope and her bag
-		p:Ball(V(1.3, 1, 1.3), CF(0, 3.5, 0.1), def.Hair, hair)
-		p:Ball(V(1.24, 1.3, 0.8), CF(0, 3.2, 0.32), def.Hair, hair)
-		p:Ball(V(0.66, 0.62, 0.6), CF(0, 3.98, 0.42), Shade(def.Hair, 0.9), hair)
-		for _, s in { -1, 1 } do
-			p:Ball(V(0.3, 0.95, 0.4), CF(s * 0.56, 3.12, -0.18) * ANG(0, 0, s * 0.12), def.Hair, hair)
-			p:Pipe(V(s * 0.34, 2.36, -0.2), V(s * 0.2, 1.75, -0.62), 0.08, RGB(50, 54, 66), metal)
-		end
-		p:Ball(V(0.24, 0.24, 0.1), CF(0.2, 1.68, -0.64), C.Steel, metal)
-		p:At(V(1.3, 0.8, 0.6), CF(1.75, 0.45, -0.5) * ANG(0, 0.3, 0), RGB(176, 48, 46), leather)
-		p:At(V(0.46, 0.14, 0.64), CF(1.75, 0.5, -0.5) * ANG(0, 0.3, 0), C.White, cloth)
-		p:At(V(0.14, 0.46, 0.64), CF(1.75, 0.5, -0.5) * ANG(0, 0.3, 0), C.White, cloth)
-	elseif i == 2 then -- Finn, the fire man: short dark curls, a beard, a scarf, a match box
-		for k = 0, 8 do
-			local a = k / 9 * math.pi * 2
-			p:Ball(V(0.52, 0.5, 0.52), CF(math.cos(a) * 0.42, 3.62, math.sin(a) * 0.4 + 0.08), Shade(def.Hair, 0.92 + (k % 3) * 0.12), hair)
-		end
-		p:Ball(V(0.94, 0.6, 0.9), CF(0, 3.72, 0.08), def.Hair, hair)
-		p:Ball(V(1.16, 0.9, 0.7), CF(0, 3.2, 0.32), def.Hair, hair)
-		p:Ball(V(0.82, 0.5, 0.6), CF(0, 2.6, -0.3), def.Hair, hair)
-		p:Ball(V(0.46, 0.14, 0.14), CF(0, 2.86, -0.6), def.Hair, hair)
-		p:Pipe(V(0, 2.2, 0), V(0, 2.44, 0), 0.86, RGB(214, 104, 40), cloth)
-		p:At(V(0.3, 0.9, 0.14), CF(0.34, 1.95, -0.58) * ANG(-0.08, 0, 0.14), RGB(214, 104, 40), cloth)
-	elseif i == 3 then -- Mei, the mechanic: a black bob with a fringe, tools on her belt, a big wrench
-		p:Ball(V(1.32, 1.02, 1.32), CF(0, 3.48, 0.06), def.Hair, hair)
-		p:Ball(V(1.34, 1.3, 0.86), CF(0, 3.08, 0.28), def.Hair, hair)
-		p:Ball(V(1, 0.34, 0.3), CF(0, 3.54, -0.5), def.Hair, hair)
-		for _, s in { -1, 1 } do
-			p:Ball(V(0.3, 1.1, 0.62), CF(s * 0.58, 3.02, -0.06), def.Hair, hair)
-		end
-		p:Pipe(V(0, 0.78, 0), V(0, 0.92, 0), 1.56, RGB(98, 62, 38), leather)
-		p:Pipe(V(1.6, 0.2, 0.2), V(1.7, 0.2, -1.4), 0.24, C.Steel, metal)
-		p:At(V(0.62, 0.2, 0.5), CF(1.71, 0.2, -1.6), C.Steel, metal)
-		p:At(V(0.24, 0.24, 0.34), CF(1.72, 0.2, -1.78), RGB(40, 42, 50), metal)
-	else -- Otto, the light man: bald on top, white side hair and moustache, a miner's lamp
-		for _, s in { -1, 1 } do
-			p:Ball(V(0.42, 0.7, 0.8), CF(s * 0.52, 3.2, 0.2), def.Hair, hair)
-			p:Ball(V(0.42, 0.18, 0.2), CF(s * 0.17, 2.86, -0.6) * ANG(0, 0, s * 0.25), def.Hair, hair)
-		end
-		p:Ball(V(1.06, 0.6, 0.6), CF(0, 3.06, 0.42), def.Hair, hair)
-		p:Pipe(V(0, 3.46, -0.02), V(0, 3.58, 0.02), 1.22, RGB(74, 54, 40), leather)
-		p:Ball(V(0.42, 0.42, 0.3), CF(0, 3.56, -0.58), C.Steel, metal)
-		p:Ball(V(0.32, 0.32, 0.2), CF(0, 3.56, -0.68), RGB(255, 236, 170), { deco = true, mat = NEON })
-	end
-	for _, d in p.Model:GetDescendants() do
-		if d:IsA("BasePart") then
-			d.Massless = true
-			if d ~= root then
-				local w = Instance.new("WeldConstraint")
-				w.Part0, w.Part1 = root, d
-				w.Parent = d
-			end
-		end
-	end
-	root.PivotOffset = root.CFrame:ToObjectSpace(cf)
-	p.Model.PrimaryPart = root
+	local m = RunPlaces.Person(parent, Config.Lost[i].Rig, cf, "Cage")
+	m.Name = "Scientist" .. i
+	return m
+end
+
+-- a stone with a coloured light in it (Survival/Lost, the job "Runes"; front = -Z)
+function RunPlaces.Rune(parent: Instance, cf: CFrame, color: Color3): Model
+	local p = pen(parent, "Rune", cf)
+	local stone = { mat = Enum.Material.Slate }
+	local body = p:Box(-1.5, -0.4, -0.7, 1.5, 3.6, 0.7, RGB(84, 82, 98), stone)
+	p:Box(-1.9, -0.4, -1.1, 1.9, 0.7, 1.1, RGB(66, 64, 80), stone)
+	p:Box(-1.2, 3.6, -0.55, 1.2, 4.3, 0.55, RGB(66, 64, 80), stone)
+	p:Box(-1.75, 1.2, -0.5, -1.5, 3.2, 0.5, RGB(66, 64, 80), stone)
+	p:Box(1.5, 1.2, -0.5, 1.75, 3.2, 0.5, RGB(66, 64, 80), stone)
+	p:Box(-1.05, 1.15, -0.82, 1.05, 3.25, -0.68, RGB(40, 38, 50), stone)
+	local lamp = p:At(V(1.5, 1.5, 0.3), CF(0, 2.2, -0.82) * ANG(0, 0, math.pi / 4), color, { deco = true, mat = Enum.Material.Slate, name = "Lamp" })
+	lamp.Material = Enum.Material.Slate
+	lamp.Parent = p.Model
+	local l = Instance.new("PointLight")
+	l.Color, l.Range, l.Brightness, l.Shadows, l.Enabled = color, 12, 1.2, false, false
+	l.Parent = lamp
+	p.Model.PrimaryPart = body
+	BlockKit.Ink(p.Model)
 	return p.Model
 end
 
@@ -776,8 +684,8 @@ local function cage(p: any, rng: Random, out: Out, place: any)
 	for _, y in { 0.6, 2.2, 5.6, 7 } do
 		p:Box(-3.8, y, -4.15, 3.8, y + 0.32, -3.65, DARK, gate)
 	end
-	p:Box(-1.2, 3, -4.2, 1.2, 4.9, -3.6, DARK, gate)
-	local lock = p:Box(-0.9, 3, -4.6, 0.9, 4.8, -4.1, RGB(158, 52, 44), { studs = false, parent = door, name = "Lock" })
+	p:Box(1.8, 2.2, -4.2, 3.3, 3.9, -3.6, DARK, gate)
+	local lock = p:Box(2, 2.4, -4.6, 3.1, 3.7, -4.1, RGB(158, 52, 44), { studs = false, parent = door, name = "Lock" })
 	door.PrimaryPart = first
 	first.PivotOffset = first.CFrame:ToObjectSpace(p.O * CF(-3.9, 0.5, -3.9)) -- (it swings open)
 	p:Torch(-7.5, -6, 6)
@@ -793,7 +701,7 @@ local function cage(p: any, rng: Random, out: Out, place: any)
 	p:Boulder(10.5, 9, 6, 6.5, 1.1)
 	p:Crate(9, 0, 3.4, 2.6, 0.4)
 	p:Crate(-9.4, 0, 0, 2.2, 1)
-	out.Cage = { Door = door, At = lock, Seat = p.O * CF(0, 0.5, 0.8), Index = place.Tier, Guards = {} }
+	out.Cage = { Door = door, At = lock, Seat = p.O * CF(0, 0.5, 0.4), Index = place.Tier, Guards = {} }
 	for k = 0, 3 do
 		local a = -math.pi / 2 + (k - 1.5) * 0.85
 		table.insert(out.Cage.Guards, p.O * V(math.cos(a) * 11, 0, math.sin(a) * 11))
@@ -829,6 +737,8 @@ function RunPlaces.Board(parent: Instance, cf: CFrame): { Model: Model, Plates: 
 		gui.LightInfluence = 0.5
 		gui.MaxDistance = 90
 		gui.Parent = paper
+		paper:SetAttribute("Who", def.Rig) -- (the client puts the real one in the picture, Controllers/RunPeople)
+		paper:AddTag("LostPlate")
 		local function box(name: string, x0: number, y0: number, w: number, h: number, col: Color3, z: number): Frame
 			local f = Instance.new("Frame")
 			f.Name = name

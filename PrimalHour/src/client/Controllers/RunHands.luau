@@ -17,6 +17,7 @@ local Shared = ReplicatedStorage.Shared
 local Config = require(Shared.Config.Survival)
 local ItemModels = require(Shared.Modules.ItemModels)
 local Net = require(Shared.Modules.Net)
+local RunGear = require(Shared.Modules.RunGear)
 local RunItems = require(Shared.Modules.RunItems)
 local WorldShape = require(Shared.Modules.WorldShape)
 
@@ -71,7 +72,36 @@ local function worth(def: any): string
 	end
 	return string.rep("🔥", def.Fire or 0) .. (if def.Fire and def.Scrap then " " else "") .. string.rep("🔩", def.Scrap or 0) .. string.rep("🍴", def.Food or 0)
 end
-local HINT = { Seed = "Drop it: a tree grows", Battery = "For your light" }
+local HINT = { Seed = "Drop it: a tree grows", Battery = "For your light", Serum = "Drink it: be a dino!" }
+
+-- v180: gear on the ground: is it better than mine? (the server decides, this is only the label)
+local function better(def: any): (boolean, string)
+	if def.Gear == "Kit" then
+		return true, "For your bar"
+	elseif def.Gear == "Gun" then
+		local mine = (require(Controllers.ClientData).Get("Weapons") or {})[def.Id]
+		if mine and (mine.Tier or 1) >= def.Tier then
+			return false, "You have it! For a friend?"
+		end
+		return true, if mine then "Stronger than yours!" else "New gun!"
+	end
+	local have = 0
+	if def.Gear == "Sack" then
+		have = table.find(Config.Sacks, player:GetAttribute("Run_Bag") or 0) or 0
+	elseif def.Gear == "Armor" then
+		for i, a in Config.Armor do
+			if player:GetAttribute("ArmorId") == a.Id then
+				have = i
+			end
+		end
+	else
+		have = player:GetAttribute("Run_" .. def.Gear) or 0
+	end
+	if have >= def.Tier then
+		return false, if have == def.Tier then "You have it! For a friend?" else "Yours is better! For a friend?"
+	end
+	return true, "Better than yours!"
+end
 
 local function showLabel(m: Model?)
 	if not label then
@@ -103,8 +133,17 @@ local function showLabel(m: Model?)
 	label.Gui.Size = UDim2.fromOffset(240 * k, 58 * k)
 	label.Gui.Adornee = m.PrimaryPart
 	label.Name.Text = def.Name
+	label.Name.TextColor3 = if def.Star then RunGear.Color(def) else Color3.new(1, 1, 1)
+	if def.Gear then
+		local good, text = better(def)
+		label.Worth.Text = text
+		label.Worth.TextColor3 = if good then C3(130, 240, 130) else C3(255, 214, 90)
+		label.Keys.Text = if touch() or RunHands.Holding then "" else `[E] {if def.Act == "TAKE" then "Take" else "Equip"}   [F] Store   [Hold] Drag`
+		return
+	end
+	label.Worth.TextColor3 = Color3.new(1, 1, 1)
 	label.Worth.Text = HINT[kind] or (if def.Trade then "The trader wants it" else worth(def))
-	label.Keys.Text = if touch() or RunHands.Holding then "" elseif def.Food then "[E] Eat   [F] Store" elseif kind == "Battery" then "[E] Take" else "[E] Store   [Hold] Drag"
+	label.Keys.Text = if touch() or RunHands.Holding then "" elseif def.Food then "[E] Eat   [F] Store" elseif kind == "Battery" or kind == "Serum" then "[E] Take" else "[E] Store   [Hold] Drag"
 end
 
 local function look()
@@ -168,6 +207,25 @@ local function targetFood(): Model?
 	local m = RunHands.Holding or target
 	local def = m and m.Parent and Config.Items[m:GetAttribute("Item") or ""]
 	return if def and def.Food then m else nil
+end
+
+-- v180: gear in front of you: what the button says (EQUIP / TAKE), nil = no gear there
+function RunHands.GearAct(): string?
+	local m = RunHands.Holding or target
+	local def = m and m.Parent and Config.Items[m:GetAttribute("Item") or ""]
+	return if def and def.Gear and free() then def.Act else nil
+end
+function RunHands.Equip()
+	local m = RunHands.Holding or target
+	if m and RunHands.GearAct() then
+		RunHands.Holding = nil
+		send("Equip", m)
+	end
+end
+function RunHands.DrinkSerum()
+	if free() and (player:GetAttribute("Run_Serum") or 0) > 0 then
+		send("Serum")
+	end
 end
 
 -- (the EAT button: food in front of you, or some in the sack when you could use it)
@@ -542,6 +600,22 @@ function on.Scared(d) -- (its scream: Controllers/StalkerAnims)
 	end
 end
 
+-- v180: a new piece of gear on somebody
+function on.Equipped(d)
+	local def = Config.Items[d.Kind]
+	chips(d.Pos, "Amber", 8)
+	SfxController.Fx("Equip", nil, 0.8)
+	SfxController.Fx("LevelUp", nil, 0.4, 1.3)
+	if def then
+		require(UI.RunUI).Float(d.Pos + Vector3.new(0, 2.4, 0), d.Kind, def.Name)
+	end
+end
+
+function on.CrateIn(d)
+	SfxController.Fx("PlaceDown", d.Pos, 0.7, 1.1)
+	require(UI.RunUI).Float(d.Pos, d.Kind, "+1")
+end
+
 -- something flies into a machine
 local grinding = 0
 function on.Toss(d)
@@ -638,7 +712,9 @@ function RunHands.Init()
 	takePrompt = prompt("Take", "TAKE", Enum.KeyCode.E, Enum.KeyCode.ButtonX)
 	takePrompt.Style = Enum.ProximityPromptStyle.Custom -- (the label over the thing says it, no bubble)
 	takePrompt.Triggered:Connect(function()
-		if targetFood() then
+		if RunHands.GearAct() then
+			RunHands.Equip()
+		elseif targetFood() then
 			RunHands.EatNow()
 		else
 			RunHands.Take()
@@ -665,7 +741,7 @@ function RunHands.Init()
 	end)
 	Actions.Bind("PH_RunFood", function(_, state)
 		if state == Enum.UserInputState.Begin and not State.Downed and free() then
-			if targetFood() then
+			if targetFood() or (RunHands.GearAct() and not RunHands.Holding) then
 				RunHands.Take()
 			else
 				RunHands.EatNow()
@@ -717,6 +793,12 @@ function RunHands.Init()
 		end
 		return Enum.ContextActionResult.Pass
 	end, false, Enum.KeyCode.X, Enum.KeyCode.DPadDown)
+	Actions.Bind("PH_RunSerum", function(_, state)
+		if state == Enum.UserInputState.Begin then
+			RunHands.DrinkSerum()
+		end
+		return Enum.ContextActionResult.Pass
+	end, false, Enum.KeyCode.J)
 	Actions.Bind("PH_RunLight", function(_, state)
 		if state == Enum.UserInputState.Begin then
 			RunHands.ToggleLight()

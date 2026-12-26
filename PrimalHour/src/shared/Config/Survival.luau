@@ -17,10 +17,10 @@ local Survival = {
 		-- (v177: a much bigger map. What each circle opens: Places and RaidRings below)
 		-- (v178: bigger again, 760 studs instead of 520 from the camp to the edge)
 		{ Light = 42, Open = 124, Fuel = 45 },
-		{ Light = 50, Open = 256, Fuel = 80 },
-		{ Light = 60, Open = 404, Fuel = 120 },
-		{ Light = 72, Open = 568, Fuel = 170 },
-		{ Light = 86, Open = 806, Fuel = 225 }, -- (everything)
+		{ Light = 50, Open = 264, Fuel = 80 },
+		{ Light = 60, Open = 452, Fuel = 120 },
+		{ Light = 72, Open = 690, Fuel = 170 },
+		{ Light = 86, Open = 1010, Fuel = 225 }, -- (everything)
 	},
 	StartFuel = 28,
 	AfterLevel = 0.35, -- a new level starts this full (plus what was left over)
@@ -68,27 +68,30 @@ local Survival = {
 		BruteHorn = { Name = "Brute Horn", Trade = true },
 		Seed = { Name = "Seed" }, -- drop it and it grows into a tree
 		Battery = { Name = "Battery" }, -- goes straight into your flashlight
+		Serum = { Name = "Dino Serum", Star = 5 }, -- v180: from the Dino Lab. You keep it and drink it when you want
 	},
 	CookStuds = 15, -- this close to the fire you can cook
 	CookSeconds = 4,
 	FoodUnit = 24,
 	-- What a creature leaves behind (v178): Meat only from wild dinos, never from what attacks the camp. Chance = of its
-	-- own thing (Raid: x RaidDrops)
+	-- own thing (Raid: x RaidDrops), MeatChance = of its meat
+	-- v180: much rarer (a whole night leaves two or three things, not a heap), and what nobody picks up fades away
 	Drops = {
-		Microceratus = { Meat = "MeatS", Id = "TinyFrill", Chance = 0.7 },
-		Ouranosaurus = { Meat = "MeatM", Id = "SailFin", Chance = 1 },
-		Styracosaurus = { Meat = "MeatM", Id = "NoseHorn", Chance = 1 },
-		Deinonychus = { Meat = "MeatS", Id = "RaptorFeather", Chance = 0.6 },
-		Stegosaurus = { Meat = "MeatL", Id = "BackPlate", Chance = 1 },
-		MoonRaptor = { Id = "MoonFeather", Chance = 1 },
-		HuskPup = { Id = "HuskTooth", Chance = 0.3 },
-		HuskRunner = { Id = "HuskMask", Chance = 0.35 },
-		HuskThrower = { Id = "RedStone", Chance = 0.45 },
-		HuskHunter = { Id = "Sickle", Chance = 0.6 },
-		HuskWitch = { Id = "VoidStone", Chance = 0.7 },
-		HuskBrute = { Id = "BruteHorn", Chance = 0.8 },
+		Microceratus = { Meat = "MeatS", MeatChance = 0.75, Id = "TinyFrill", Chance = 0.35 },
+		Ouranosaurus = { Meat = "MeatM", MeatChance = 0.85, Id = "SailFin", Chance = 0.45 },
+		Styracosaurus = { Meat = "MeatM", MeatChance = 0.85, Id = "NoseHorn", Chance = 0.5 },
+		Deinonychus = { Meat = "MeatS", MeatChance = 0.7, Id = "RaptorFeather", Chance = 0.3 },
+		Stegosaurus = { Meat = "MeatL", Id = "BackPlate", Chance = 0.6 },
+		MoonRaptor = { Id = "MoonFeather", Chance = 0.8 },
+		HuskPup = { Id = "HuskTooth", Chance = 0.05 },
+		HuskRunner = { Id = "HuskMask", Chance = 0.08 },
+		HuskThrower = { Id = "RedStone", Chance = 0.1 },
+		HuskHunter = { Id = "Sickle", Chance = 0.15 },
+		HuskWitch = { Id = "VoidStone", Chance = 0.2 },
+		HuskBrute = { Id = "BruteHorn", Chance = 0.22 },
 	},
-	RaidDrops = 0.5,
+	RaidDrops = 0.7,
+	DropFade = 110, -- seconds until a creature's thing on the ground fades away (in a sack or a crate it stays)
 	ItemsMax = 270, -- lying around at the same time
 	-- things from the lost houses, by ring (W = weight)
 	Junk = {
@@ -125,7 +128,7 @@ local Survival = {
 
 	-- What breaks into pieces. Tool = what you need (nil = both tools work).
 	Breaks = {
-		Tree = { Tool = "Axe", Health = 11, Gives = "Wood", Seed = 0.5 }, -- (Health and wood grow with the size of the tree)
+		Tree = { Tool = "Axe", Health = 11, Gives = "Wood", Seed = 0.3 }, -- (Health and wood grow with the size of the tree)
 		Amber = { Tool = "Pick", Health = 15, Gives = "Amber", Count = 2 },
 		Scrap = { Health = 7, Gives = "Scrap", Count = 3 },
 	},
@@ -133,8 +136,9 @@ local Survival = {
 
 	-- Chests (v178, Survival/Chests): the further from the camp, the better. In every one is ONE main thing (W = weight),
 	-- in the better ones also a small helper, plus Junk pieces for the grinder. Kinds of things:
-	--   Item = heals and traps (everybody close by gets them), Loose = hops out, What = gear (Tier; Step = one better than the
-	--   team has, at most Tier), Gun = one of Guns[n]. Gear floats over the chest until somebody takes it.
+	--   Item = heals and traps (one for everybody close by), Loose = things, What = gear (Tier; Step = one better than the
+	--   team has, at most Tier), Gun = one of Guns[n]. v180: everything falls out as a real thing: equip it, store it, or
+	--   drag it to a friend.
 	-- Hold = seconds to open, Curse = beat one of these groups first. (Pickaxes are only in the mines.)
 	ChestRings = { 256, 420 }, -- closer: Wood, then Iron, then Gold
 	GoldChance = 0.55, -- in the outer ring: a cursed golden one, else iron
@@ -177,37 +181,56 @@ local Survival = {
 	-- Workbench (v176, like the one in 99 Nights: the bench itself has levels). Cost = scrap from the shared pile
 	-- (Costs = one price per step). Bench = the level it needs. Build = you put it down yourself (Survival/Builds);
 	-- Max = that many for the whole team. No axe or pickaxe here: better ones are only in chests.
-	BenchLevels = { 12, 30, 55 }, -- to level 2, 3, 4
-	BenchTabs = { { Id = "Camp", Name = "CAMP" }, { Id = "Base", Name = "BASE" }, { Id = "You", Name = "YOU" } },
+	-- v180: everything costs about half of what it did, and there is a tab full of traps
+	BenchLevels = { 7, 16, 30 }, -- to level 2, 3, 4
+	BenchTabs = { { Id = "Camp", Name = "CAMP" }, { Id = "Base", Name = "BASE" }, { Id = "Trap", Name = "TRAPS" }, { Id = "You", Name = "YOU" } },
 	Bench = {
-		{ Id = "BedHay", Tab = "Camp", Name = "HAY BED", Build = true, Max = 1, Cost = 8, Info = "Every night counts +1 day!" },
-		{ Id = "Farm", Tab = "Camp", Name = "FARM", Build = true, Max = 3, Cost = 12, Bench = 2, Info = "Grows food every day." },
-		{ Id = "Bed", Tab = "Camp", Name = "BED", Build = true, Max = 1, Cost = 18, Bench = 2, Info = "Every night counts +1 day!" },
-		{ Id = "Clock", Tab = "Camp", Name = "SUN CLOCK", Build = true, Max = 1, Cost = 6, Bench = 2, Info = "Shows when night comes." },
-		{ Id = "Pot", Tab = "Camp", Name = "COOK POT", Build = true, Max = 1, Cost = 16, Bench = 3, Info = "Cooked meat fills you more." },
-		{ Id = "BedBig", Tab = "Camp", Name = "KING BED", Build = true, Max = 1, Cost = 32, Bench = 3, Info = "Every night counts +1 day!" },
-		{ Id = "Drill", Tab = "Camp", Name = "AMBER DRILL", Build = true, Max = 2, Cost = 40, Bench = 4, Info = "Feeds the fire by itself." },
-		{ Id = "Time", Tab = "Camp", Name = "TIME GATE", Build = true, Max = 1, Cost = 45, Bench = 4, Info = "Skips a whole night!" },
-		{ Id = "Wall", Tab = "Base", Name = "WOOD WALL", Build = true, Cost = 3, Info = "Keeps dinos out." },
-		{ Id = "Gate", Tab = "Base", Name = "GATE", Build = true, Cost = 5, Info = "You can walk through, dinos can't." },
-		{ Id = "Spikes", Tab = "Base", Name = "SPIKES", Build = true, Cost = 5, Info = "Hurt dinos that walk on them." },
-		{ Id = "Crate", Tab = "Base", Name = "CRATE", Build = true, Max = 6, Cost = 6, Info = "Keep your things in it." },
-		{ Id = "Torch", Tab = "Base", Name = "TORCH", Build = true, Max = 8, Cost = 8, Bench = 2, Info = "A small safe light." },
-		{ Id = "Strong", Tab = "Base", Name = "IRON WALL", Build = true, Cost = 9, Bench = 3, Info = "Very strong!" },
-		{ Id = "Radar", Tab = "Base", Name = "RADAR", Build = true, Max = 1, Cost = 20, Bench = 3, Info = "Shows you the chests." },
+		{ Id = "BedHay", Tab = "Camp", Name = "HAY BED", Build = true, Max = 1, Cost = 4, Info = "Every night counts +1 day!" },
+		{ Id = "Farm", Tab = "Camp", Name = "FARM", Build = true, Max = 3, Cost = 6, Bench = 2, Info = "Grows food every day." },
+		{ Id = "Bed", Tab = "Camp", Name = "BED", Build = true, Max = 1, Cost = 10, Bench = 2, Info = "Every night counts +1 day!" },
+		{ Id = "Clock", Tab = "Camp", Name = "SUN CLOCK", Build = true, Max = 1, Cost = 3, Info = "Shows when night comes." },
+		{ Id = "Pot", Tab = "Camp", Name = "COOK POT", Build = true, Max = 1, Cost = 8, Bench = 2, Info = "Cooked meat fills you more." },
+		{ Id = "BedBig", Tab = "Camp", Name = "KING BED", Build = true, Max = 1, Cost = 18, Bench = 3, Info = "Every night counts +1 day!" },
+		{ Id = "Drill", Tab = "Camp", Name = "AMBER DRILL", Build = true, Max = 2, Cost = 22, Bench = 4, Info = "Feeds the fire by itself." },
+		{ Id = "Time", Tab = "Camp", Name = "TIME GATE", Build = true, Max = 1, Cost = 25, Bench = 4, Info = "Skips a whole night!" },
+		{ Id = "Wall", Tab = "Base", Name = "WOOD WALL", Build = true, Cost = 1, Info = "Keeps dinos out." },
+		{ Id = "Gate", Tab = "Base", Name = "GATE", Build = true, Cost = 2, Info = "You can walk through, dinos can't." },
+		{ Id = "Crate", Tab = "Base", Name = "CRATE", Build = true, Max = 6, Cost = 3, Info = "Keep your things in it." },
+		{ Id = "Torch", Tab = "Base", Name = "TORCH", Build = true, Max = 10, Cost = 3, Info = "A small safe light." },
+		{ Id = "Strong", Tab = "Base", Name = "IRON WALL", Build = true, Cost = 4, Bench = 2, Info = "Very strong! Put it on a wood wall." },
+		{ Id = "Radar", Tab = "Base", Name = "RADAR", Build = true, Max = 1, Cost = 10, Bench = 3, Info = "Shows you the chests." },
 		{ Id = "Hammer", Tab = "Base", Name = "HAMMER", Hammer = true, Cost = 0, Info = "Take things down. You get the scrap back!" },
-		{ Id = "Turret", Tab = "Base", Name = "TURRET", Item = "AutoTurret", Cost = 24, Give = 1, Bench = 4, Info = "Shoots at dinos." },
-		{ Id = "Bandage", Tab = "You", Name = "BANDAGE", Item = "Bandage", Cost = 3, Give = 2, Info = "Heals you." },
-		{ Id = "Snare", Tab = "You", Name = "TRAP", Item = "TripwireSnare", Cost = 5, Give = 1, Info = "Stops a dino." },
-		{ Id = "Sack", Tab = "You", Name = "BIGGER SACK", Icon = "Backpack", Costs = { 10, 24, 45 }, Info = "Carry more things." },
-		{ Id = "Gun", Tab = "You", Name = "BETTER GUN", Icon = "WeaponDamage", Cost = 18, Bench = 3, Info = "Your gun hits harder." }, -- x the gun's level
+		{ Id = "Spikes", Tab = "Trap", Name = "SPIKES", Build = true, Cost = 2, Info = "Shoot up under dinos!" },
+		{ Id = "Boom", Tab = "Trap", Name = "BOOM BARREL", Build = true, Cost = 2, Info = "Blows up. BOOM!" },
+		{ Id = "Tar", Tab = "Trap", Name = "TAR PIT", Build = true, Cost = 3, Info = "Dinos get stuck. Burns next to fire!" },
+		{ Id = "Log", Tab = "Trap", Name = "SWING LOG", Build = true, Cost = 6, Bench = 2, Info = "Smashes dinos away!" },
+		{ Id = "Saw", Tab = "Trap", Name = "SAW", Build = true, Cost = 7, Bench = 2, Info = "Cuts everything on the rail." },
+		{ Id = "Darts", Tab = "Trap", Name = "DART FACE", Build = true, Max = 6, Cost = 9, Bench = 3, Info = "Shoots dinos in front of it." },
+		{ Id = "Flame", Tab = "Trap", Name = "FIRE PIT", Build = true, Cost = 9, Bench = 3, Info = "Spits fire at dinos!" },
+		{ Id = "Freezer", Tab = "Trap", Name = "ICE CLAW", Build = true, Max = 4, Cost = 12, Bench = 4, Info = "Freezes all dinos near it!" },
+		{ Id = "Zapper", Tab = "Trap", Name = "ZAP TOWER", Build = true, Max = 4, Cost = 14, Bench = 4, Info = "Lightning jumps from dino to dino!" },
+		{ Id = "Turret", Tab = "Trap", Name = "TURRET", Item = "AutoTurret", Cost = 14, Give = 1, Bench = 4, Info = "Shoots at dinos." },
+		{ Id = "Bandage", Tab = "You", Name = "BANDAGE", Item = "Bandage", Cost = 2, Give = 2, Info = "Heals you." },
+		{ Id = "Snare", Tab = "You", Name = "ROPE TRAP", Item = "TripwireSnare", Cost = 3, Give = 1, Info = "Stops a dino." },
+		{ Id = "Sack", Tab = "You", Name = "BIGGER SACK", Icon = "Backpack", Costs = { 6, 14, 26 }, Info = "Carry more things." },
+		{ Id = "Gun", Tab = "You", Name = "BETTER GUN", Icon = "WeaponDamage", Cost = 12, Bench = 3, Info = "Your gun hits harder." }, -- x the gun's level
 	},
 	-- Size = the ground it takes. Block = dinos can't walk through and break it. Snap = joins to the next one.
 	Builds = {
-		Wall = { Size = Vector3.new(8, 7, 1.4), Health = 200, Block = true, Snap = true },
-		Gate = { Size = Vector3.new(8, 8, 1.4), Health = 200, Block = true, Snap = true },
-		Strong = { Size = Vector3.new(8, 7, 1.4), Health = 620, Block = true, Snap = true },
-		Spikes = { Size = Vector3.new(6, 2, 6), Health = 100, Hurt = 16, Every = 0.7, Wear = 2.5 },
+		Wall = { Size = Vector3.new(8, 7, 1.4), Health = 260, Far = 22, Block = true, Snap = true },
+		Gate = { Size = Vector3.new(8, 8, 1.4), Health = 260, Far = 22, Block = true, Snap = true },
+		Strong = { Size = Vector3.new(8, 7, 1.4), Health = 800, Far = 22, Over = "Wall", Block = true, Snap = true },
+		-- v180 the traps (Survival/Traps). Hurt = damage, Every = seconds between, Wear = what one use costs it,
+		-- Far = how far outside the firelight you may put it
+		Spikes = { Size = Vector3.new(6, 2, 6), Trap = "Spikes", Far = 26, Health = 120, Hurt = 26, Every = 0.9, Wear = 2.4 },
+		Tar = { Size = Vector3.new(9.6, 1, 9.6), Trap = "Tar", Far = 26, Health = 150, Slow = 0.28, Every = 0.4, Wear = 0.3, Burn = 7 },
+		Boom = { Size = Vector3.new(3, 4, 3), Trap = "Boom", Far = 26, Health = 40, Hurt = 130, Range = 4.5, Blast = 14 },
+		Log = { Size = Vector3.new(10, 9, 5), Trap = "Log", Far = 26, Health = 160, Hurt = 55, Every = 3.2, Wear = 4 },
+		Saw = { Size = Vector3.new(9.8, 3, 3), Trap = "Saw", Far = 26, Health = 150, Hurt = 13, Every = 0.3, Wear = 0.8 },
+		Flame = { Size = Vector3.new(6.8, 2, 6.8), Trap = "Flame", Far = 26, Health = 150, Hurt = 10, Every = 0.35, Burst = 2.4, Rest = 4, Wear = 0.7 },
+		Darts = { Size = Vector3.new(3.6, 7.4, 3.6), Trap = "Darts", Far = 22, Health = 150, Hurt = 13, Every = 0.9, Range = 30, Wear = 0.6 },
+		Freezer = { Size = Vector3.new(4.4, 5, 4.4), Trap = "Freezer", Far = 22, Health = 150, Range = 11, Freeze = 2.6, Every = 9, Wear = 5 },
+		Zapper = { Size = Vector3.new(3.6, 8, 3.6), Trap = "Zapper", Far = 22, Health = 150, Hurt = 20, Chain = 4, Range = 18, Every = 2.2, Wear = 1.6 },
 		Crate = { Size = Vector3.new(4.2, 3, 3.4), Holds = 15 },
 		Torch = { Size = Vector3.new(2, 7, 2), Light = 18, Far = 60 },
 		BedHay = { Size = Vector3.new(3.8, 1, 6.6), Days = 1 },
@@ -220,7 +243,7 @@ local Survival = {
 		Drill = { Size = Vector3.new(5.2, 8, 4), Fuel = 4, Every = 16 },
 		Time = { Size = Vector3.new(4.8, 6, 4.8), Use = 30 },
 	},
-	BuildsMax = 90,
+	BuildsMax = 130,
 
 	-- The trader: comes on day First, then every Every days, stays until dark. v178: he has three wishes, one easy, one
 	-- harder and one really hard, and they are other ones every time. The harder the wish, the better what he gives.
@@ -229,8 +252,8 @@ local Survival = {
 	Trader = {
 		First = 2, Every = 2, At = 34,
 		Wants = {
-			{ { Id = "TinyFrill", N = 1 }, { Id = "HuskTooth", N = 2 }, { Id = "SailFin", N = 1 }, { Id = "HuskMask", N = 1 } },
-			{ { Id = "NoseHorn", N = 1 }, { Id = "RaptorFeather", N = 2 }, { Id = "RedStone", N = 2 }, { Id = "HuskMask", N = 3 }, { Id = "SailFin", N = 3 } },
+			{ { Id = "TinyFrill", N = 1 }, { Id = "HuskTooth", N = 1 }, { Id = "SailFin", N = 1 }, { Id = "HuskMask", N = 1 } },
+			{ { Id = "NoseHorn", N = 1 }, { Id = "RaptorFeather", N = 2 }, { Id = "RedStone", N = 1 }, { Id = "HuskMask", N = 2 }, { Id = "SailFin", N = 2 } },
 			{ { Id = "BackPlate", N = 1, Level = 3 }, { Id = "BruteHorn", N = 1 }, { Id = "Sickle", N = 1, Level = 3 }, { Id = "MoonFeather", N = 1 }, { Id = "VoidStone", N = 1, Level = 4 } },
 		},
 		Gives = {
@@ -244,7 +267,7 @@ local Survival = {
 	-- What is lying around. Refill = part of the empty ones that grow back every sunrise.
 	-- v177: amber (and the fuel cans) are rare, most amber is at the two mines; scrap piles are common
 	-- v178: amber and fuel cans are something special now: a handful on the whole map, plus the mines
-	Nodes = { Amber = 7, Scrap = 72, Berries = 44, Chests = 24, Battery = 22, Junk = 80, Fuel = 3, Refill = 0.55, RefillAmber = 0.12 },
+	Nodes = { Amber = 9, Scrap = 94, Berries = 56, Chests = 33, Battery = 27, Junk = 98, Fuel = 4, Refill = 0.55, RefillAmber = 0.12 },
 	MineAmber = 4, -- rocks at every mine
 
 	-- v177: the places of the map. At = studs from the camp, Pad = radius of its flat ground.
@@ -255,26 +278,34 @@ local Survival = {
 	-- and the gas station; level 4 the second raid ...
 	Places = {
 		{ Id = "LightTower", Kind = "Tower", Name = "LIGHT TOWER", Icon = "Target", Color = C(255, 220, 120), At = { 172, 204 }, Pad = 20, Ring = 1 },
-		{ Id = "MineA", Kind = "Mine", Name = "OLD MINE", Icon = "Amber", Color = C(255, 180, 70), At = { 300, 350 }, Pad = 30, Ring = 2, Tier = 2 },
-		{ Id = "MineB", Kind = "Mine", Name = "DEEP MINE", Icon = "Amber", Color = C(255, 180, 70), At = { 606, 690 }, Pad = 30, Ring = 3, Tier = 3 },
-		{ Id = "Gas", Kind = "Loot", Name = "GAS STATION", Icon = "Rocket", Color = C(230, 120, 90), At = { 296, 354 }, Pad = 30, Ring = 2 },
-		{ Id = "Barn", Kind = "Loot", Name = "OLD BARN", Icon = "Nest", Color = C(214, 110, 90), At = { 446, 520 }, Pad = 30, Ring = 3 },
-		{ Id = "Bus", Kind = "Loot", Name = "SCHOOL BUS", Icon = "Rocket", Color = C(240, 190, 80), At = { 444, 524 }, Pad = 26, Ring = 3 },
-		{ Id = "Tents", Kind = "Loot", Name = "LOST CAMP", Icon = "Nest", Color = C(150, 200, 140), At = { 604, 700 }, Pad = 26, Ring = 3 },
+		{ Id = "MineA", Kind = "Mine", Name = "OLD MINE", Icon = "Amber", Color = C(255, 180, 70), At = { 310, 400 }, Pad = 30, Ring = 2, Tier = 2 },
+		{ Id = "MineB", Kind = "Mine", Name = "DEEP MINE", Icon = "Amber", Color = C(255, 180, 70), At = { 730, 880 }, Pad = 30, Ring = 3, Tier = 3 },
+		{ Id = "Gas", Kind = "Loot", Name = "GAS STATION", Icon = "Rocket", Color = C(230, 120, 90), At = { 300, 400 }, Pad = 30, Ring = 2 },
+		{ Id = "Barn", Kind = "Loot", Name = "OLD BARN", Icon = "Nest", Color = C(214, 110, 90), At = { 500, 640 }, Pad = 30, Ring = 3 },
+		{ Id = "Bus", Kind = "Loot", Name = "SCHOOL BUS", Icon = "Rocket", Color = C(240, 190, 80), At = { 500, 640 }, Pad = 26, Ring = 3 },
+		{ Id = "Tents", Kind = "Loot", Name = "LOST CAMP", Icon = "Nest", Color = C(150, 200, 140), At = { 730, 890 }, Pad = 26, Ring = 3 },
 		{ Id = "Cabin", Kind = "Loot", Name = "OLD CABIN", Icon = "Nest", Color = C(200, 170, 130), At = { 168, 216 }, Pad = 24, Ring = 1 },
 		{ Id = "Cage1", Kind = "Cage", At = { 186, 226 }, Pad = 18, Ring = 1, Tier = 1 },
-		{ Id = "Cage2", Kind = "Cage", At = { 306, 368 }, Pad = 18, Ring = 2, Tier = 2 },
-		{ Id = "Cage3", Kind = "Cage", At = { 450, 530 }, Pad = 18, Ring = 3, Tier = 3 },
-		{ Id = "Cage4", Kind = "Cage", At = { 610, 706 }, Pad = 18, Ring = 3, Tier = 4 },
+		{ Id = "Cage2", Kind = "Cage", At = { 310, 410 }, Pad = 18, Ring = 2, Tier = 2 },
+		{ Id = "Cage3", Kind = "Cage", At = { 500, 640 }, Pad = 18, Ring = 3, Tier = 3 },
+		{ Id = "Cage4", Kind = "Cage", At = { 730, 890 }, Pad = 18, Ring = 3, Tier = 4 },
 	},
 
-	-- v177: the four lost scientists (Survival/Lost). Each sits in a cage somewhere, Guards sleep around it. Beat
-	-- them, open the cage, carry the scientist home to the campfire: from then on every night counts one day more.
+	-- v177: the four lost scientists (Survival/Lost). Each sits in a cage somewhere with guards around it. Do
+	-- the job of the cage, open it, carry the scientist home to the campfire: from then on every night counts one day more.
 	Lost = {
-		{ Name = "Dr. Rosa", Coat = C(232, 236, 242), Hair = C(196, 84, 44), Skin = C(240, 200, 164), Guards = { HuskRunner = 2 }, Task = "Key", Perk = "Heal", PerkText = "The fire heals you now!" },
-		{ Name = "Dr. Finn", Coat = C(176, 214, 238), Hair = C(58, 44, 40), Skin = C(150, 104, 74), Guards = { HuskRunner = 2, HuskThrower = 1 }, Task = "Seals", Perk = "Fire", PerkText = "The fire burns slower now!" },
-		{ Name = "Dr. Mei", Coat = C(236, 214, 178), Hair = C(30, 28, 36), Skin = C(246, 214, 176), Guards = { HuskThrower = 2 }, Task = "Wheel", Perk = "Tools", PerkText = "Axe and pickaxe are stronger now!" },
-		{ Name = "Dr. Otto", Coat = C(200, 226, 192), Hair = C(214, 214, 220), Skin = C(236, 188, 156), Guards = { HuskBrute = 1, HuskWitch = 1 }, Task = "Key", Perk = "Light", PerkText = "Your flashlight lasts longer now!" },
+		{ Name = "Dr. Rosa", Rig = "DocRosa", Coat = C(232, 236, 242), Hair = C(196, 84, 44), Skin = C(240, 200, 164), Perk = "Heal", PerkText = "The fire heals you now!" },
+		{ Name = "Dr. Finn", Rig = "DocFinn", Coat = C(176, 214, 238), Hair = C(58, 44, 40), Skin = C(150, 104, 74), Perk = "Fire", PerkText = "The fire burns slower now!" },
+		{ Name = "Dr. Mei", Rig = "DocMei", Coat = C(236, 214, 178), Hair = C(30, 28, 36), Skin = C(246, 214, 176), Perk = "Tools", PerkText = "Axe and pickaxe are stronger now!" },
+		{ Name = "Dr. Otto", Rig = "DocOtto", Coat = C(200, 226, 192), Hair = C(214, 214, 220), Skin = C(236, 188, 156), Perk = "Light", PerkText = "Your flashlight lasts longer now!" },
+	},
+	-- v180: how hard the next one is, by how many are home already. Guards = asleep round the cage, Wave = who comes
+	-- while you do the job, Chase = who runs after you on the way home (every ChaseEvery seconds or a bit later)
+	LostHard = {
+		{ Guards = { HuskPup = 2, HuskRunner = 1 }, Wave = { "HuskPup", "HuskPup" }, Chase = { "HuskPup", "HuskPup" }, ChaseEvery = 16, Seals = 3, SealHealth = 45, Turns = 3, Hold = 16, Runes = 3, Thieves = 1, ThiefHealth = 2.5 },
+		{ Guards = { HuskRunner = 2, HuskThrower = 1 }, Wave = { "HuskRunner", "HuskPup" }, Chase = { "HuskRunner", "HuskPup" }, ChaseEvery = 14, Seals = 4, SealHealth = 60, Turns = 4, Hold = 22, Runes = 4, Thieves = 2, ThiefHealth = 3.5 },
+		{ Guards = { HuskHunter = 1, HuskThrower = 2 }, Wave = { "HuskRunner", "HuskThrower" }, Chase = { "HuskRunner", "HuskRunner", "HuskThrower" }, ChaseEvery = 12, Seals = 5, SealHealth = 75, Turns = 4, Hold = 28, Runes = 5, Thieves = 2, ThiefHealth = 5 },
+		{ Guards = { HuskBrute = 1, HuskHunter = 1, HuskWitch = 1 }, Wave = { "HuskHunter", "HuskRunner" }, Chase = { "HuskHunter", "HuskRunner", "HuskWitch" }, ChaseEvery = 10, Seals = 6, SealHealth = 90, Turns = 5, Hold = 34, Runes = 6, Thieves = 3, ThiefHealth = 6 },
 	},
 	LostHome = 17, -- this close to the fire they are safe
 	LostBoard = Vector3.new(-15.5, 0, -7), -- the board with their pictures
@@ -361,12 +392,13 @@ local Survival = {
 	Bosses = {
 		-- (v176: beaten with an axe, about a minute of hitting; v177: the axes hit half as hard)
 		-- (v178: about a fifth less)
-		[5] = { Id = "ThornjawRex", Health = 720 },
-		[10] = { Id = "MossbackMatriarch", Health = 1360 },
-		[15] = { Id = "ThornjawRex", Health = 2250 },
-		[20] = { Id = "MossbackMatriarch", Health = 3400 },
-		[25] = { Id = "ThornjawRex", Health = 4800 },
-		[30] = { Id = "MossbackMatriarch", Health = 6400 },
+		-- (v180: six different ones, all of the Stalker's cult)
+		[5] = { Id = "HuskKing", Health = 720 },
+		[10] = { Id = "HuskHorn", Health = 1360 },
+		[15] = { Id = "HuskSail", Health = 2250 },
+		[20] = { Id = "HuskTomb", Health = 3400 },
+		[25] = { Id = "HuskBone", Health = 4800 },
+		[30] = { Id = "HuskLord", Health = 6400 },
 	},
 
 	-- The Stalker: hunts anyone out in the dark
@@ -390,7 +422,10 @@ local Survival = {
 	-- On the last floor is the vault. Only three of these six stand on a map, one in each of the outer rings.
 	-- Further out and every time it comes back they are tougher. The last ones are strong, never giant.
 	RaidHealth = { 0.9, 1.25, 1.6 }, RaidBite = { 0.85, 1.1, 1.35 },
-	RaidBack = 5, -- nights until a beaten one is full again, one level harder (at most 3)
+	-- v180: a beaten one sleeps this many real seconds (20 minutes), then it is full again, one level harder (at most 3)
+	RaidCooldown = 1200, RaidMost = 12, -- (never more of the pack than this at once)
+	-- what you do in them (Survival/RaidGoals). Engine / Signal = seconds to guard, FireTime = how long a bowl burns
+	RaidGoals = { Drums = 3, Engine = 38, Fires = 4, FireTime = 75, Signal = 42, Crystals = 4, CrystalHealth = 170, BeastHealth = 3.2 },
 	RaidScrap = { 3, 5, 8 }, RaidAmber = { 2, 3, 4 }, -- what lies around the open chest, by ring
 	Raids = {
 		Nest = {
@@ -418,8 +453,28 @@ local Survival = {
 			Rooms = { { { HuskRunner = 2, HuskPup = 2 }, { HuskThrower = 2 } }, { { HuskRunner = 2, HuskThrower = 1 }, { HuskHunter = 1, HuskWitch = 1 } }, { { HuskThrower = 2, HuskHunter = 1 }, { HuskWitch = 2 }, { HuskHunter = 1, HuskBrute = 1 } } },
 		},
 	},
-	RaidRings = { { 312, 336 }, { 466, 496 }, { 624, 660 } }, -- studs from camp; one building in each
+	RaidRings = { { 322, 384 }, { 512, 616 }, { 750, 868 } }, -- studs from camp; one building in each ...
+	RaidLuck = { 0.35, 0.5, 0.5 }, -- ... and with this much luck a second one (v180)
 	RaidResetStuds = 70, -- everybody this far away = the floor they were on starts over
+
+	-- v180: what a night boss leaves on the ground. Guns / Upgrades = pieces per player; an upgrade is one step better
+	-- than what the team has
+	BossLoot = { Guns = 1, Upgrades = 1, Scrap = 5, Amber = 3 },
+
+	-- v180: the serum of the Dino Lab. Drink it whenever you want; which dino you become is pure luck (W = weight)
+	Serum = {
+		Seconds = { Bad = 25, Okay = 40, Good = 50, Amazing = 60 },
+		Dinos = {
+			{ Id = "Compsognathus", W = 18, Luck = "Bad" }, { Id = "Gallimimus", W = 18, Luck = "Bad" },
+			{ Id = "Parasaurolophus", W = 14, Luck = "Okay" }, { Id = "Pachycephalosaurus", W = 13, Luck = "Okay" }, { Id = "Velociraptor", W = 14, Luck = "Okay" },
+			{ Id = "Triceratops", W = 12, Luck = "Good" }, { Id = "Ankylosaurus", W = 11, Luck = "Good" }, { Id = "Therizinosaurus", W = 11, Luck = "Good" },
+			{ Id = "TyrannusRex", W = 6, Luck = "Amazing" }, { Id = "AshbornCarnotaurus", W = 5, Luck = "Amazing" },
+		},
+	},
+
+	-- v180: the more players, the harder. For every player after the first one: x this much more
+	-- (how many come: Attack.PerPlayer, Wild.PerPlayer; the boss: PerBoss; the fire: Burn.PerPlayer)
+	Team = { Health = 0.22, Bite = 0.08, PerBoss = 0.75, Raid = 0.3 },
 
 	-- Prizes of the gold chests, one gun for every player there
 	Guns = {
@@ -429,11 +484,17 @@ local Survival = {
 	},
 	BossGuns = { "GlacierLance", "BlizzardCannon", "FrostbiteGreatsword", "MoltenCoreRifle" },
 	RaidGun = { 0.35, 0.75, 1 }, -- chance that a raid chest holds a gun, by ring (else a better tool or armour)
-	DinoTurn = 45, -- seconds as a dino from the DNA in the Dino Lab
-	DinoTurns = { "Velociraptor", "Triceratops", "TyrannusRex" }, -- by ring
+
 
 	-- What you keep (paid into the real save every sunrise)
 	Pay = { Coins = 60, PerNight = 35, Raid = 120, Boss = 700, BossDNA = 3 },
 }
+
+-- v180: gear on the ground ("Axe:2", "Gun:ThornBow:1", "Kit:Bandage:2") answers here too
+setmetatable(Survival.Items, {
+	__index = function(_, kind)
+		return require(script.Parent.Parent.Modules.RunGear).Def(kind)
+	end,
+})
 
 return Survival

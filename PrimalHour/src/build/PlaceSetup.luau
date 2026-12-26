@@ -65,7 +65,7 @@ local LOBBY_DINOS = { "Triceratops", "Parasaurolophus", "Gallimimus", "Ankylosau
 -- a survival run: everything Config.Survival can send, plus the Stalker and the flyer that hits the helicopter
 local function runDinos(): { string }
 	local Run = require(ReplicatedStorage.Shared.Config.Survival)
-	local out = { "Stalker", "Pteranodon", "TyrannusRex" }
+	local out = { "Stalker", "Pteranodon", "TyrannusRex", "Parasaurolophus" } -- (Parasaurolophus: the ending, Controllers/RunFinale)
 	local function add(id: string)
 		if not table.find(out, id) then
 			table.insert(out, id)
@@ -80,8 +80,8 @@ local function runDinos(): { string }
 			end
 		end
 	end
-	for _, id in Run.DinoTurns do
-		add(id)
+	for _, e in Run.Serum.Dinos do -- (v180: what a serum can turn you into)
+		add(e.Id)
 	end
 	for id in Run.Fight.Kinds do -- (v178: everything that can fight)
 		add(id)
@@ -137,6 +137,11 @@ function PlaceSetup.DinosAsync(): number
 			BoxDino.Rig(m.Name)
 			n += 1
 			task.wait()
+		end
+	end
+	if Place.IsSurvival then -- v180: the people of a run
+		for name, size in { DocRosa = 4.3, DocFinn = 4.4, DocMei = 4.1, DocOtto = 4.2, OldTrader = 4.5 } do
+			BoxDino.Rig(name, size)
 		end
 	end
 	return n

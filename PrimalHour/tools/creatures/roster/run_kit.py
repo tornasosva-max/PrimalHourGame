@@ -15,7 +15,9 @@ class RunCreature(creature_kit.Creature):
     def head(self, *a, **kw):
         """dino_kit's biped asks for its head here: the pack gets the skull instead"""
         if self.T.get('Husk'):
-            return self.skull(a[0], a[1], a[2], horns=self.T.get('HornSize', 1.0), points=self.T.get('Points', 2))
+            self.H = self.skull(a[0], a[1], a[2], horns=self.T.get('HornSize', 1.0), points=self.T.get('Points', 2), sn=self.T.get('Snout', 0.24),
+                                w=self.T.get('SkullW', 0.13), hood=self.T.get('Hood', True))
+            return self.H
         self.H = super().head(*a, **kw)
         return self.H
 
@@ -321,6 +323,161 @@ class RunCreature(creature_kit.Creature):
         L(0.42, 0.63, 0.085, z - 0.20, z - 0.03, 'A1', 'tail1')
         L(0.61, 0.80, 0.055, z - 0.26, z - 0.13, 'A3', 'tail2')
         self.spike((0, 0.78, z - 0.20), (0, 1, -0.1), 0.18, 0.09, 'X6', 'X5', 'tail2')
+
+    # ================================================================== v180: the night bosses of a run. One body each, all of the cult
+    def banner(self, x, y, z, h, w, bone='body'):
+        """a pole with a torn red flag"""
+        K = self.K
+        K.span(y - 0.018, y + 0.018, x - 0.018, x + 0.018, z, z + h, 'X1', bone)
+        self.spike((x, y, z + h - 0.01), (0, 0, 1), 0.10, 0.05, 'X6', 'GX', bone)
+        for i, (a, b, d) in enumerate(((0.02, 0.4, 0.34), (0.4, 0.75, 0.26), (0.75, 1.0, 0.38))):
+            K.span(y + a * w, y + b * w, x - 0.012, x + 0.012, z + h * 0.92 - d, z + h * 0.92, 'X2' if i % 2 == 0 else 'X3', bone)
+        K.span(y + 0.25 * w, y + 0.6 * w, x - 0.018, x + 0.018, z + h * 0.92 - 0.18, z + h * 0.92 - 0.08, 'X5', bone)
+
+    def geo_husktyrant(self):
+        self.geo_biped()
+
+    def build_husktyrant(self):
+        """Skull King / Blood Sail: a huge biped"""
+        K, L, side, T = self.K, self.L, self.side, self.T
+        self.build_biped()
+        sl, zc, hh, hw = self.sl, self.zc, self.hh, self.hw
+        ztop = zc + hh + 0.07 * sl
+        self.ribs((-0.38, -0.27, -0.16, -0.05, 0.06), hw + 0.03 * sl, zc - hh * 0.65, zc + hh * 0.5, sl)
+        for i, zz in enumerate((0.25, 0.0, -0.25)):                                                 # and in the chest
+            side(-0.632, -0.618, 0.03, hw * (0.62 - i * 0.1), zc + zz * hh, zc + zz * hh + 0.03, 'GC', 'body')
+        L(-0.66, -0.50, hw * 0.92, zc + hh * 0.55, zc + hh * 1.10, 'X2', 'body')                    # scarf
+        self.rags(-0.675, -0.645, (-0.14, -0.05, 0.04, 0.13), zc + hh * 0.6, (0.26, 0.16, 0.32, 0.20), w=0.085)
+        for sx, s in ((1, 'L'), (-1, 'R')):                                                         # bone knee plates, wraps
+            K.span(-0.07, 0.10, 0.12 * sx, 0.33 * sx, 0.60 * self.lf, 0.80 * self.lf, 'X5', 'leg.' + s)
+            self.spike((0.23 * sx, -0.05, 0.74 * self.lf), (0.2 * sx, -1, 0.5), 0.15, 0.07, 'X6', 'GX', 'leg.' + s)
+            K.span(0.11, 0.29, 0.14 * sx, 0.29 * sx, 0.30, 0.37, 'X2', 'leg.' + s)
+        if T.get('King'):
+            H = self.H
+            f = H['f']
+            for x, y, d, n in ((0.0, 0.02, (0, 0.12, 1), 0.30), (0.075, 0.03, (0.35, 0.15, 1), 0.25), (0.135, 0.06, (0.8, 0.2, 0.9), 0.19)):   # crown
+                for sx in ((1, -1) if x else (1,)):
+                    self.spike((x * sx * f, H['yf'] + (0.08 + y) * f, H['z1'] + 0.01 * f), (d[0] * sx, d[1], d[2]), n * f, 0.06 * f, 'X1', 'GX', 'head')
+            L(H['yf'] + 0.05 * f, H['yf'] + 0.16 * f, H['skW'] + 0.02 * f, H['z1'] - 0.005 * f, H['z1'] + 0.045 * f, 'X1', 'head')
+            for sx in (1, -1):                                                                      # a mane of bones
+                for y, z, dz, n in ((-0.46, 1.05, 0.9, 0.34), (-0.44, 0.55, 0.35, 0.32), (-0.42, 0.0, -0.1, 0.26)):
+                    self.spike((hw * 0.95 * sx, y, zc + hh * z), (sx, 0.55, dz), n, 0.10, 'X6', 'X5', 'body')
+            L(-0.34, 0.40, hw * 0.98, ztop - 0.045, ztop + 0.02, 'X2', 'body')                      # the king's cape
+            for i, y in enumerate((-0.34, -0.215, -0.09, 0.035, 0.16, 0.285)):
+                d = (0.30, 0.20, 0.38, 0.24, 0.42, 0.30)[i]
+                side(y, y + 0.12, hw + 0.03, hw + 0.055, zc + hh * 0.9 - d, zc + hh + 0.06, 'X2' if i % 2 == 0 else 'X3', 'body')
+            for i, y in enumerate((-0.26, -0.06, 0.14, 0.34)):
+                self.spike((0, y, ztop), (0, 0.6, 1), 0.27 - 0.03 * i, 0.11, 'X6', 'X5', 'body')
+        if T.get('Wreck'):
+            for y, z0, z1 in ((-0.20, 0.10, 0.26), (0.05, 0.20, 0.38), (0.22, 0.06, 0.20)):         # light through the holes of the sail
+                side(y, y + 0.045, 0.028, 0.038, ztop + z0, ztop + z1, 'GC', 'body')
+            for i in range(7):                                                                      # bones between the cloth
+                h = (0.18, 0.30, 0.40, 0.46, 0.42, 0.32, 0.20)[i]
+                self.spike((0, -0.42 + i * 0.12, ztop + h - 0.03), (0, 0.3, 1), 0.13, 0.05, 'X6', 'GX', 'body')
+            for sx in (1, -1):
+                K.limb((hw * sx, -0.30, zc + 0.02), (hw * 1.02 * sx, 0.30, zc - 0.10), 0.05, 0.05, 'X1', 'body')      # chains of rope
+                self.spike((hw * 0.98 * sx, -0.42, zc + hh * 0.7), (sx, 0.2, 0.7), 0.28, 0.09, 'X6', 'GX', 'body')
+        ty = self.ty
+        for i, v in enumerate((0.62, 0.84, 1.06, 1.28)):
+            self.spike((0, ty(v), zc + (0.21, 0.19, 0.12, 0.11)[i]), (0, 0.7, 1), 0.17 - 0.02 * i, 0.075, 'X6', 'X5', ('tail1', 'tail1', 'tail2', 'tail2')[i])
+        self.spike((0, ty(1.66), zc - 0.02), (0, 1, 0.35), 0.24, 0.10, 'X6', 'GX', 'tail3')
+
+    def geo_huskbeast(self):
+        self.geo_quad()
+
+    def build_huskbeast(self):
+        """Gravehorn / Tombback / Old Bonecoat: a heavy four-legged one"""
+        K, L, side, T = self.K, self.L, self.side, self.T
+        super().build_quad()
+        zc, hh, hw = self.zc, self.hh, self.hw
+        ztop = zc + hh + 0.09
+        H = self.H
+        f = H['f']
+        self.ribs((-0.24, -0.13, -0.02, 0.09), hw + 0.03, zc - hh * 0.6, zc + hh * 0.4, 1.0)
+        for nm, sx, y, tt, xc in self.legs:
+            b = 'leg.' + nm
+            K.span(y - tt * 0.68, y + tt * 0.68, (xc - tt * 0.64) * sx, (xc + tt * 0.64) * sx, 0.12, 0.17, 'X2', b)
+            K.span(y - tt * 0.72, y - tt * 0.5, (xc - tt * 0.4) * sx, (xc + tt * 0.4) * sx, self.legLen * 0.45, self.legLen * 0.85, 'X5', b)
+        if T.get('Rider'):                                                                          # Gravehorn: saddle cloth and two flags
+            L(-0.22, 0.26, hw + 0.045, zc + hh * 0.2, ztop - 0.02, 'X2', 'body')
+            L(-0.17, 0.21, hw * 0.8, ztop - 0.03, ztop + 0.02, 'X3', 'body')
+            for i, y in enumerate((-0.18, -0.07, 0.04, 0.15)):
+                side(y, y + 0.10, hw + 0.03, hw + 0.06, zc + hh * 0.25 - (0.18, 0.10, 0.22, 0.14)[i], zc + hh * 0.3, 'X3' if i % 2 else 'X2', 'body')
+            for sx in (1, -1):
+                self.banner(0.17 * sx, 0.12, ztop - 0.02, 0.62, 0.30)
+            for x, z, d, n in ((0.0, 0.32, (0, 0.6, 1), 0.20), (0.12, 0.29, (0.45, 0.6, 1), 0.20), (0.23, 0.18, (1, 0.5, 0.7), 0.20), (0.27, 0.06, (1, 0.4, 0.1), 0.17)):
+                for sx in ((1, -1) if x else (1,)):                                                 # thorns round the frill
+                    self.spike((x * sx * f, H['yb'] + 0.20 * f, H['z1'] + z * f), (d[0] * sx, d[1], d[2]), n * f, 0.065 * f, 'X6', 'GX', 'head')
+        if T.get('Graves'):                                                                         # Tombback: a graveyard on its back
+            L(-0.40, 0.44, hw * 0.84, ztop - 0.05, ztop + 0.03, 'X1', 'body')
+            stones = ((-0.26, 0.15, 0.24, 0.10), (-0.20, -0.17, 0.30, 0.10), (0.04, 0.02, 0.44, 0.13), (0.26, 0.18, 0.27, 0.10), (0.30, -0.14, 0.33, 0.10))
+            for y, x, h, w in stones:
+                K.span(y - 0.03, y + 0.03, x - w * 0.7, x + w * 0.7, ztop + 0.02, ztop + h * 0.8, 'X4', 'body')
+                K.span(y - 0.028, y + 0.028, x - w * 0.48, x + w * 0.48, ztop + h * 0.8, ztop + h, 'X4', 'body')
+                K.span(y - 0.042, y + 0.042, x - w * 0.85, x + w * 0.85, ztop + 0.02, ztop + 0.06, 'X6', 'body')
+                K.span(y - 0.036, y + 0.036, x - 0.012, x + 0.012, ztop + h * 0.35, ztop + h * 0.8, 'GC', 'body')         # a glowing rune
+                K.span(y - 0.036, y + 0.036, x - w * 0.34, x + w * 0.34, ztop + h * 0.58, ztop + h * 0.65, 'GC', 'body')
+            for y, x in ((-0.04, 0.20), (0.14, -0.20), (-0.34, 0.0)):                                # candles
+                K.span(y - 0.022, y + 0.022, x - 0.022, x + 0.022, ztop + 0.02, ztop + 0.10, 'X5', 'body')
+                self.spike((x, y, ztop + 0.09), (0, 0, 1), 0.08, 0.034, 'GX', 'GX', 'body')
+            L(-0.10, 0.06, hw + 0.042, zc - hh * 0.9, zc + hh * 0.95, 'X4', 'body')                  # iron bands
+            L(-0.085, 0.045, hw + 0.05, zc - hh * 0.2, zc + hh * 0.1, 'X6', 'body')
+        if T.get('Bones'):                                                                          # Old Bonecoat: great ribs grown over its fur
+            for i, y in enumerate((-0.32, -0.12, 0.08, 0.28)):
+                for sx in (1, -1):
+                    a = (0.10 * sx, y, ztop + 0.10 - i * 0.02)
+                    b_ = ((hw + 0.06) * sx, y + 0.02, zc + hh * 0.75)
+                    c = ((hw + 0.09) * sx, y - 0.02, zc - hh * 0.35)
+                    K.limb(a, b_, 0.055, 0.055, 'X5', 'body', extend=0.03)
+                    K.limb(b_, c, 0.05, 0.05, 'X6', 'body', extend=0.02)
+            for i, y in enumerate((-0.30, -0.12, 0.08, 0.28)):
+                self.spike((0, y, ztop + 0.10 - i * 0.02), (0, 0.5, 1), 0.30 - i * 0.04, 0.11, 'X6', 'GX', 'body')
+
+    def geo_husklord(self):
+        self.geo_huskrobe()
+
+    def build_husklord(self):
+        """The Hollow Lord (night 30): the first of the cult. A tall robe, a burning crown behind the head, a great scythe"""
+        K, L, side = self.K, self.L, self.side
+        self.build_huskrobe()
+        hip, (shx, shz) = self.hip, self.sh
+        # broad shoulders of bone, each one a skull with burning eyes
+        for sx, s in ((1, 'L'), (-1, 'R')):
+            b = 'arm.' + s
+            sp = lambda y0, y1, a, c, z0, z1, k: K.span(y0, y1, a * sx, c * sx, z0, z1, k, b)
+            sp(-0.15, 0.12, shx - 0.03, shx + 0.20, shz - 0.02, shz + 0.12, 'X5')
+            sp(-0.12, 0.09, shx, shx + 0.17, shz + 0.12, shz + 0.155, 'X6')
+            sp(-0.165, -0.145, shx + 0.01, shx + 0.065, shz + 0.03, shz + 0.085, 'EY')
+            sp(-0.165, -0.145, shx + 0.10, shx + 0.155, shz + 0.03, shz + 0.085, 'EY')
+            sp(-0.172, -0.16, shx + 0.024, shx + 0.052, shz + 0.042, shz + 0.073, 'GE')
+            sp(-0.172, -0.16, shx + 0.114, shx + 0.142, shz + 0.042, shz + 0.073, 'GE')
+            for dx in (0.03, 0.075, 0.12):
+                sp(-0.165, -0.13, shx + dx, shx + dx + 0.025, shz - 0.05, shz - 0.01, 'TE')
+            self.spike(((shx + 0.18) * sx, -0.02, shz + 0.09), (sx, 0.1, 0.8), 0.26, 0.085, 'X6', 'GX', b)
+            self.spike(((shx + 0.08) * sx, 0.04, shz + 0.14), (0.4 * sx, 0.3, 1), 0.20, 0.07, 'X6', 'GX', b)
+        # the burning crown: a ring of black stone behind the head with flames
+        zc, yb = shz + 0.24, 0.17
+        n, r = 12, 0.33
+        pts = [(math.sin(i * math.tau / n) * r, yb, zc + math.cos(i * math.tau / n) * r) for i in range(n)]
+        for i in range(n):
+            K.limb(pts[i], pts[(i + 1) % n], 0.05, 0.045, 'X4', 'body', extend=0.02)
+            a = i * math.tau / n
+            if math.cos(a) > -0.6:
+                self.spike(pts[i], (math.sin(a), 0, math.cos(a)), 0.22 if i % 2 == 0 else 0.13, 0.065, 'GX', 'GC', 'body')
+        K.limb((0, 0.14, shz - 0.12), (0, yb, zc - r), 0.07, 0.05, 'X4', 'body')
+        # a long cape
+        L(0.15, 0.20, 0.27, 0.22, shz + 0.04, 'X3', 'body')
+        for i, x in enumerate((-0.24, -0.145, -0.05, 0.045, 0.14, 0.235)):
+            K.span(0.145, 0.205, x - 0.045, x + 0.045, (0.06, 0.14, 0.04, 0.12, 0.05, 0.13)[i], 0.26, 'X2' if i % 2 == 0 else 'X3', 'body')
+        # the scythe blade on top of the staff
+        x, y, z = -(shx + 0.07), -0.29, shz - 0.345 + 0.50
+        prev = (x, y, z)
+        for i, (dy, dz, w) in enumerate(((-0.16, 0.10, 0.10), (-0.32, 0.12, 0.09), (-0.46, 0.06, 0.07), (-0.57, -0.05, 0.05))):
+            nxt = (x, y + dy, z + dz)
+            K.limb(prev, nxt, 0.028, w, 'X5' if i % 2 == 0 else 'X6', 'arm.R', extend=0.03)
+            prev = nxt
+        for dy, dz in ((-0.10, 0.02), (-0.25, 0.055), (-0.40, 0.03)):
+            K.span(y + dy - 0.05, y + dy + 0.05, x - 0.019, x + 0.019, z + dz - 0.01, z + dz + 0.012, 'GC', 'arm.R')
 
     # ================================================================== the wild dinos (v179). dino_kit builds the body
     # (forms Quad and Biped), these traits make each one its own animal

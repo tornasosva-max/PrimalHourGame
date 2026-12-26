@@ -2258,7 +2258,7 @@ local function pickBoss(): string?
 	end)
 	local ids = {}
 	for id, cfg in NightBosses.List do
-		if cfg.Biome == biome and id ~= lastBossId then
+		if cfg.Biome == biome and id ~= lastBossId and not cfg.Run then
 			table.insert(ids, id)
 		end
 	end

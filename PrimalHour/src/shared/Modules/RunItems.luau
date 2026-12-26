@@ -272,6 +272,17 @@ local DEFS: { [string]: { Root: Bit, Bits: { Bit } } } = {
 			{ Size = V(0.9, 0.2, 0.5), At = CF(-0.45, 1.3, 0) * ANG(0, 0, -0.4), Color = C3(150, 240, 100) },
 		},
 	},
+	Serum = { -- a glowing bottle with a cork and a dino tooth on its string (v180)
+		Root = { Size = V(1.3, 1.5, 1.3), At = CF(), Color = C3(206, 90, 255), Material = NEON },
+		Bits = {
+			{ Size = V(1.5, 0.3, 1.5), At = CF(0, -0.8, 0), Color = C3(74, 58, 96) },
+			{ Size = V(1.5, 0.24, 1.5), At = CF(0, 0.72, 0), Color = C3(232, 226, 246) },
+			{ Size = V(0.6, 0.7, 0.6), At = CF(0, 1.1, 0), Color = C3(232, 226, 246) },
+			{ Size = V(0.74, 0.44, 0.74), At = CF(0, 1.6, 0), Color = C3(156, 104, 62) },
+			{ Size = V(0.5, 0.24, 1.4), At = CF(0.02, 0.28, 0), Color = C3(255, 200, 255), Material = NEON },
+			{ Size = V(0.3, 0.56, 0.24), At = CF(0.1, 0.5, -0.76) * ANG(0, 0, 0.2), Color = C3(250, 240, 214) },
+		},
+	},
 	Battery = {
 		Root = { Size = V(1.1, 1.9, 1.1), At = CF(), Color = C3(40, 44, 60) },
 		Bits = {
@@ -299,7 +310,59 @@ local function put(b: Bit, root: BasePart?): BasePart
 	return p
 end
 
+-- v180: gear lying around (Modules/RunGear): the real model of the axe, gun, sack ..., in an invisible box that falls
+-- and can be dragged like every other thing
+local function buildGear(kind: string, def: any): Model
+	local src: Model? = nil
+	if def.Gear == "Sack" then
+		src = require(script.Parent.BackpackBuilder).Build(def.Picture)
+	elseif def.Gear == "Armor" then
+		src = require(script.Parent.ArmorModels).Build(def.Picture)
+	end
+	local model = src or require(script.Parent.ItemModels).Build(def.Picture)
+	local _, box = model:GetBoundingBox()
+	local long = math.max(box.X, box.Y, box.Z, 0.1)
+	model:ScaleTo(model:GetScale() * (if def.Gear == "Gun" then 3.6 elseif def.Gear == "Kit" then 1.7 else 3) / long)
+	local at, size = model:GetBoundingBox()
+	local m = Instance.new("Model")
+	m.Name = kind
+	local root = Instance.new("Part")
+	root.Name = "Root"
+	root.Size = V(math.max(size.X, 0.7), math.max(size.Y, 0.7), math.max(size.Z, 0.7))
+	root.CFrame, root.Transparency = at, 1
+	root.CanTouch, root.CanQuery, root.CastShadow = false, false, false
+	root.CustomPhysicalProperties = PhysicalProperties.new(0.4, 0.9, 0.1)
+	for _, d in model:GetDescendants() do
+		if d:IsA("JointInstance") or d:IsA("WeldConstraint") or d:IsA("Highlight") then
+			d:Destroy()
+		end
+	end
+	for _, d in model:GetDescendants() do
+		if d:IsA("BasePart") then
+			if d.Transparency >= 1 then
+				d:Destroy()
+				continue
+			end
+			d.Name = "Bit"
+			d.Anchored, d.CanCollide, d.CanTouch, d.CanQuery, d.CastShadow, d.Massless = false, false, false, false, false, true
+			local w = Instance.new("WeldConstraint")
+			w.Part0, w.Part1 = root, d
+			w.Parent = d
+			d.Parent = m
+		end
+	end
+	model:Destroy()
+	root.Parent = m
+	m.PrimaryPart = root
+	m:SetAttribute("Item", kind)
+	return m
+end
+
 function RunItems.Build(kind: string): Model
+	local gear = require(script.Parent.RunGear).Def(kind)
+	if gear then
+		return buildGear(kind, gear)
+	end
 	local def = DEFS[kind] or DEFS.Scrap
 	local m = Instance.new("Model")
 	m.Name = kind

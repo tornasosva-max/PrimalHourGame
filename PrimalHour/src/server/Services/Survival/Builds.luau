@@ -1,7 +1,7 @@
 -- Survival/Builds (v176): everything the team puts up in the camp with the workbench: walls and gates, spikes,
 -- storage crates, beds, a farm, torches, machines. The client (Controllers/RunBuild) shows where it will stand and
 -- asks; this file checks, takes the scrap and keeps them alive. The hammer gives the scrap back.
---   * attackers stop at walls and break them (Survival/Fighters asks Builds.InWay / Hit); spikes hurt who walks on them
+--   * attackers stop at walls and break them (Survival/Fighters asks Builds.InWay / Hit); traps: Survival/Traps
 --   * every KIND of bed = one more day a night. Machines and furniture can't be broken.
 
 local CollectionService = game:GetService("CollectionService")
@@ -18,12 +18,13 @@ local DamageService = require(Services.DamageService)
 local DinoService = require(Services.DinoService)
 local DownedService = require(Services.DownedService)
 local Loose = require(Services.Survival.Loose)
+local Traps = require(Services.Survival.Traps)
 
 local Builds = {}
 
 local FLAT = Vector3.new(1, 0, 1)
 local Run: any
-type Built = { Id: string, Def: any, Model: Model, CFrame: CFrame, Half: Vector3, Health: number?, Cost: number, Items: { string }?, Prompt: any?, Next: number }
+type Built = { Show: (() -> ())?, Id: string, Def: any, Model: Model, CFrame: CFrame, Half: Vector3, Health: number?, Cost: number, Items: { string }?, Prompt: any?, Next: number }
 local list: { Built } = {}
 Builds.List = list
 
@@ -118,41 +119,66 @@ end
 
 local USE: { [string]: (Built) -> () } = {}
 
+-- v180 the storage crate: OPEN shows two rows of pictures, the crate and your sack. Tap a picture and it goes over to
+-- the other side. A thing you drag and let go over the crate falls in. The whole team shares it
 function USE.Crate(b: Built)
 	b.Items = {}
-	local items = b.Items :: { string }
-	local put, take
-	local function show()
-		b.Model:SetAttribute("Items", table.concat(items, ","))
-		put.ObjectText = `{#items}/{b.Def.Holds}`
-		take.ObjectText = `{#items}/{b.Def.Holds}`
-		take.Enabled = #items > 0
+	local open = prompt(spot(b, Vector3.new(0, 3.4, 0)), "OPEN", "", Enum.KeyCode.E, Enum.KeyCode.ButtonX, function(player)
+		Net.Get("Run"):FireClient(player, "Crate", { Model = b.Model })
+	end)
+	b.Show = function()
+		b.Model:SetAttribute("Items", table.concat(b.Items :: { string }, ","))
+		open.ObjectText = `Crate {#(b.Items :: { string })}/{b.Def.Holds}`
 	end
-	put = prompt(spot(b, Vector3.new(-1.4, 3.6, 0)), "PUT IN", "", Enum.KeyCode.E, Enum.KeyCode.ButtonX, function(player)
-		local sack = Run.P(player).Sack
-		if #sack == 0 then
-			toast(player, "Your sack is empty!")
+	b.Model:SetAttribute("Holds", b.Def.Holds)
+	b.Show()
+end
+
+-- into = from your sack into the crate; kind = one thing of this kind, nil = everything
+function Builds.Move(player: Player, model: any, into: any, kind: any)
+	local root = Run.Root(player)
+	if not root or not free(player) then
+		return
+	end
+	for _, b in list do
+		if b.Model == model and b.Items and b.Show and (b.CFrame.Position - root.Position).Magnitude < 16 then
+			local sack = Run.P(player).Sack
+			local from, to = if into then sack else b.Items, if into then b.Items else sack
+			local room = if into then b.Def.Holds - #b.Items else Loose.Room(player)
+			if room <= 0 then
+				toast(player, if into then "The crate is full!" else "Your sack is full!")
+				return
+			end
+			for i = #from, 1, -1 do
+				if room > 0 and (kind == nil or from[i] == kind) then
+					table.insert(to, table.remove(from, i) :: string)
+					room -= 1
+					if kind ~= nil then
+						break
+					end
+				end
+			end
+			Run.PublishPlayer(player)
+			b.Show()
 			return
 		end
-		while #sack > 0 and #items < b.Def.Holds do
-			table.insert(items, table.remove(sack) :: string)
+	end
+end
+
+-- something was let go here: over a crate it goes in (Survival/Loose)
+function Builds.IntoCrate(kind: string, pos: Vector3): boolean
+	for _, b in list do
+		if b.Items and b.Show and #b.Items < b.Def.Holds then
+			local o = b.CFrame:PointToObjectSpace(pos)
+			if math.abs(o.X) < b.Half.X + 1 and math.abs(o.Z) < b.Half.Z + 1 and o.Y > -1 and o.Y < 9 then
+				table.insert(b.Items, kind)
+				b.Show()
+				all("CrateIn", { Kind = kind, Pos = b.CFrame.Position + Vector3.new(0, 3, 0) })
+				return true
+			end
 		end
-		Run.PublishPlayer(player)
-		show()
-	end)
-	take = prompt(spot(b, Vector3.new(1.4, 3.6, 0)), "TAKE OUT", "", Enum.KeyCode.R, Enum.KeyCode.ButtonY, function(player)
-		local sack = Run.P(player).Sack
-		if Loose.Room(player) <= 0 then
-			toast(player, "Your sack is full!")
-			return
-		end
-		while #items > 0 and Loose.Room(player) > 0 do
-			table.insert(sack, table.remove(items) :: string)
-		end
-		Run.PublishPlayer(player)
-		show()
-	end)
-	show()
+	end
+	return false
 end
 
 local function ripe(b: Built, on: boolean)
@@ -232,6 +258,12 @@ function Builds.Place(player: Player, id: any, x: any, z: any, yaw: any)
 		return
 	end
 	local def = Config.Builds[id]
+	for _, o in table.clone(list) do -- (an iron wall over a wooden one: that one comes down and is paid back)
+		if def.Over == o.Id and ((o.CFrame.Position - cf.Position) * FLAT).Magnitude < 0.6 then
+			Run.AddGears(o.Cost)
+			remove(o)
+		end
+	end
 	local m = RunBuilds.Build(id)
 	m:PivotTo(cf)
 	m:SetAttribute("Cost", entry.Cost)
@@ -340,23 +372,12 @@ end
 function Builds.Step()
 	local t = os.clock()
 	for _, b in table.clone(list) do
-		if b.Def.Hurt and t > b.Next then
-			for m in DinoService.All() do
-				local d = DinoService.Get(m)
-				if d and not d.Dead and not d.Def.Flyer and (m:GetAttribute("Health") or 0) > 0 then
-					local o = b.CFrame:PointToObjectSpace(d.Root.Position)
-					local reach = (m:GetAttribute("Size") or 4) * 0.15
-					if math.abs(o.X) < b.Half.X + reach and math.abs(o.Z) < b.Half.Z + reach then
-						b.Next = t + b.Def.Every
-						DamageService.Apply(m, b.Def.Hurt, { Kind = "Spikes", Zone = "Body" })
-						DamageService.Slow(m, 0.55, 0.9)
-						b.Health = (b.Health :: number) - b.Def.Wear
-						all("SpikeHit", { Pos = d.Root.Position })
-					end
-				end
-			end
+		if b.Def.Trap then
+			Traps.Step(b, t, list)
 			if (b.Health :: number) <= 0 then
-				all("Broke", { Kind = "Scrap", Pos = b.CFrame.Position + Vector3.new(0, 1, 0) })
+				if b.Id ~= "Boom" then
+					all("Broke", { Kind = "Scrap", Pos = b.CFrame.Position + Vector3.new(0, 1, 0) })
+				end
 				remove(b)
 			end
 		elseif b.Def.Fuel and t > b.Next then
@@ -375,7 +396,7 @@ function Builds.Dawn()
 		if b.Id == "Farm" then
 			ripe(b, true)
 		elseif b.Health then
-			b.Health = math.min(b.Def.Health, b.Health + b.Def.Health * 0.35)
+			b.Health = math.min(b.Def.Health, b.Health + b.Def.Health * 0.6)
 		end
 	end
 end

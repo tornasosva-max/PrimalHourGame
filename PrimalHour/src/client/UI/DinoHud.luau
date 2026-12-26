@@ -353,7 +353,7 @@ function DinoHud.Update(sp: string?)
 		-- (only when something changed)
 		last = key
 		local name = string.upper(player:GetAttribute("DinoFormName") or Dinos[sp].DisplayName)
-		local text = if free then "T-REX" else `{name}  LV {level}`
+		local text = if free then (if sp == "TyrannusRex" then "T-REX" else name) else `{name}  LV {level}`
 		h.name.Text, h.pName.Text = text, text
 		for i = 0, 3 do
 			local n, _, _, kind = C.AbilityInfo(i)

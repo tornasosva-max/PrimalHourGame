@@ -63,6 +63,8 @@ local SURVIVAL = {
 	Controllers.RunFx,
 	Controllers.RunNight,
 	Controllers.RunBuild,
+		Controllers.RunTraps,
+		Controllers.RunPeople,
 	Controllers.RunHands,
 	Controllers.RunArrival,
 	UI.ShopKit,

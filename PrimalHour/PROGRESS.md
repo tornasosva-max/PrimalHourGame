@@ -3362,3 +3362,32 @@ world's, a shop and a full-screen skills page in the lobby; "dont lose that dino
   are shared): test it before its next publish.
 - **Published** 2026-12-25 (commit 75b9ab8): Survival 116862601856811 at 13:06 (online version 15) and the lobby 117158961346097 at 13:08. Before it the lobby was
   at version 497 (go back to that one if needed). The open world 77177898662932 was not touched and still has the old code and loading screen.
+
+## v180 (2026-12-25): own night bosses, six different raids, real rescues, better building, an ending
+Owner beat 30 nights with a friend and sent a long list. What was asked and where it lives:
+- **Night bosses** (`Config/NightBosses`, `BossAnims`, `BossFx`, `BossPowers`, rigs `BoxRigs/Husk{King,Horn,Sail,Tomb,Bone,Lord}`): The Bone King (5),
+  Gravehorn (10), Blood Sail (15), Tombback (20), Old Bonecoat (25), The Hollow Lord (30), each with its own model, animations and powers.
+- **Boss warning**: "Boss in N nights" under the day, and a big banner the day before.
+- **Drops** much rarer (`Config.Drops`), and what nobody picks up fades (`DropFade` 110 s). 40 dead attackers left 6 things. A little less meat.
+- **Gear falls on the ground** (`Modules/RunGear`, `Loose.Equip`, `Gather.Equip`): bosses, raids and chests drop it, you put it on, your old one falls out for a
+  friend. Full bar: the gun in your hand is swapped. Full bag: the thing stays on the ground. Nothing is ever lost.
+- **Crate** (`UI/RunCrate`): two sides, tap to move, TAKE ALL / PUT ALL IN.
+- **Building** (`Modules/RunBuilds`, `UI/RunUI` workbench with CAMP / BASE / TRAPS / YOU): a lot cheaper, walls snap. **Traps** (`Survival/Traps`,
+  `RunTraps`): spikes, tar, boom barrel, swinging log, saw, dart totem, fire grate, ice, zapper, turret.
+- **Scientists** (`Survival/Lost`): six jobs (key, dark stones, wheel, lock breaker, rune order, key thieves), four random ones a run, and every one you bring
+  home makes the next harder (`Config.LostHard`). Models for the scientists and the trader are made with the skill (`people_kit.py`), poses in
+  `Controllers/RunPeople`.
+- **Raids** (`Survival/Raids`, `Survival/RaidGoals`, buildings `build/Run/RunHalls`, `RunForts`): LOST HOTEL (search for keys), AIR HANGAR (fuel, then guard),
+  OLD TEMPLE (fire bowls), RADIO STATION (power, then the roof), AMBER FACTORY (smash the giant amber), DINO LAB (switches, then the tank). Bigger map, 4 or
+  5 raids on the maps looked at, 20 minutes until one can be done again.
+- **Dino serum** from the lab: you keep it (J) and drink it when you want. Which dino is luck (`Config.Serum`), only real dinosaurs.
+- **Harder with more players** (`Config.Team`, plus the old PerPlayer numbers).
+- **Ending** (`Controllers/RunFinale`, about 38 s, hold to skip): the fire goes out, the Stalker stands over you, the sunrise breaks its curse and a white dino
+  walks out of it... "But there are more of them".
+- **Test tools**: `ServerStorage.RunTest` got Boss(day), Power(model, name, player), Press(prompt, player), Lost, Finish(won). `Level` goes to 5 only.
+- **Checked in Studio** (one player): 417 scripts compile; lobby starts clean; all six bosses with all powers and their loot; all six raids from start to loot, and
+  the loot can be reached on foot (hotel floor by floor, the others with their gates open; the temple was not on that map); all six rescue jobs;
+  all nine floor traps placed and hit by Husks (the turret is an item you carry, not tried); crate, bench, trader, serum, full bar, full bag; the ending on a computer and on the iPhone simulator.
+- **Speed**: v179 and v180 side by side on the same laptop (on battery, phone simulator): both 28 FPS in the camp. Boss fight with 12 Husks: 23.
+- **NOT checked**: two or more players (so the harder-with-more-players numbers, giving gear to a friend), a real phone, a whole run by hand, balance by feel,
+  sounds by ear. **The open world was not tested with this code.**

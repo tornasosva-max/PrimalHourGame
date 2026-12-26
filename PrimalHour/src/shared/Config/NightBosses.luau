@@ -85,6 +85,38 @@ return {
 			Species = "ObsidianTrike", Health = 14500, PerHunter = 0.8, Damage = 1.1, PowerDamage = 1.4, Speed = 1.05,
 			Payout = 4500, Shards = 12, Color = C(255, 70, 40),
 		},
+		-- v180: the bosses of a survival run (Run = true: never picked in the open world). One for each boss night
+		-- (Config.Survival.Bosses), all of the Stalker's cult, each with its own body, light and powers
+		HuskKing = {
+			DisplayName = "The Bone King", Title = "He rules the pack", Biome = "Fernwood", Run = true,
+			Species = "HuskKing", Health = 7000, PerHunter = 0.8, Damage = 1.0, PowerDamage = 1.0, Speed = 1.05,
+			Payout = 2600, Shards = 8, Color = C(255, 122, 42),
+		},
+		HuskHorn = {
+			DisplayName = "Gravehorn", Title = "It carries the flags of the cult", Biome = "Fernwood", Run = true,
+			Species = "HuskHorn", Health = 7500, PerHunter = 0.8, Damage = 1.0, PowerDamage = 1.0, Speed = 1.05,
+			Payout = 2800, Shards = 8, Color = C(74, 255, 176),
+		},
+		HuskSail = {
+			DisplayName = "Blood Sail", Title = "The night turns red", Biome = "Fernwood", Run = true,
+			Species = "HuskSail", Health = 8500, PerHunter = 0.8, Damage = 1.05, PowerDamage = 1.1, Speed = 1.05,
+			Payout = 3000, Shards = 9, Color = C(255, 58, 90),
+		},
+		HuskTomb = {
+			DisplayName = "Tombback", Title = "A graveyard that walks", Biome = "Fernwood", Run = true,
+			Species = "HuskTomb", Health = 10000, PerHunter = 0.8, Damage = 1.05, PowerDamage = 1.15, Speed = 1.0,
+			Payout = 3500, Shards = 10, Color = C(90, 180, 255),
+		},
+		HuskBone = {
+			DisplayName = "Old Bonecoat", Title = "Its bones are on the outside", Biome = "Fernwood", Run = true,
+			Species = "HuskBone", Health = 12000, PerHunter = 0.8, Damage = 1.05, PowerDamage = 1.2, Speed = 1.0,
+			Payout = 4000, Shards = 11, Color = C(176, 106, 255),
+		},
+		HuskLord = {
+			DisplayName = "The Hollow Lord", Title = "The first of them all", Biome = "Fernwood", Run = true,
+			Species = "HuskLord", Health = 14000, PerHunter = 0.8, Damage = 1.1, PowerDamage = 1.25, Speed = 1.05,
+			Payout = 4500, Shards = 12, Color = C(255, 194, 58),
+		},
 	},
 	-- biomes in the order the boss bar / admin tools list them (The Fracture has no creatures, so no bosses)
 	BiomeOrder = { "Fernwood", "Riverbend", "TarPits", "Redstone", "Mirelight", "Cinder" },

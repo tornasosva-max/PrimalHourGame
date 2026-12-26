@@ -48,8 +48,10 @@ local ids: { string }? = nil
 function Calendar.BossFor(day: number): string
 	if not ids then
 		local list = {}
-		for id in NightBosses.List do
-			table.insert(list, id)
+		for id, cfg in NightBosses.List do
+			if not cfg.Run then -- (v180: those only live in survival runs)
+				table.insert(list, id)
+			end
 		end
 		table.sort(list)
 		ids = list

@@ -1374,6 +1374,140 @@ P.Fissure = { Name = "FISSURE", Cooldown = 20, Color = FIRE, Rage = true, Run = 
 		end })
 end }
 
+-- Survival runs (v180) ----------------------------------------------------------------------------------------
+-- One set for each boss of a run, in the colour of its light. (summon() always brings the Stalker's pups there)
+local EMBER, GRAVE, BLOOD = C(255, 122, 42), C(74, 255, 176), C(255, 58, 90)
+local CANDLE, VIOLET, GOLDEN = C(90, 180, 255), C(176, 106, 255), C(255, 194, 58)
+
+-- The Bone King (night 5)
+P.KingsCharge = { Name = "KING'S CHARGE", Cooldown = 13, Color = EMBER, Run = function(api, d, target, enraged)
+	charge(api, d, target, if enraged then 36 else 30, 74, nil, EMBER)
+end }
+
+P.FlyingBones = { Name = "FLYING BONES", Cooldown = 12, Color = EMBER, Run = function(api, d, _, enraged)
+	circles(api, d, { Radius = 7, Delay = 1.5, Damage = 20, Color = EMBER, Extra = if enraged then 2 else 1, Projectile = "Bone" })
+end }
+
+P.KingsCall = { Name = "KING'S CALL", Cooldown = 38, Color = EMBER, Run = function(api, d, target, enraged)
+	summon(api, d, "HuskPup", if enraged then 4 else 3, 30, target, EMBER)
+end }
+
+P.RoyalRampage = { Name = "ROYAL STAMPEDE", Cooldown = 24, Color = EMBER, Rage = true, Run = function(api, d, target)
+	chargeChain(api, d, target, 3, 32, 76, function(at)
+		fx("BossSpikeBurst", at, { Radius = 6, Style = "Bone", Color = EMBER })
+	end, EMBER)
+end }
+
+-- Gravehorn (night 10)
+P.WarDrums = { Name = "WAR DRUMS", Cooldown = 17, Color = GRAVE, Run = function(api, d, _, enraged)
+	shockRings(api, d, if enraged then 3 else 2, 75, 22, GRAVE)
+end }
+
+P.HornCharge = { Name = "HORN CHARGE", Cooldown = 12, Color = GRAVE, Run = function(api, d, target, enraged)
+	charge(api, d, target, if enraged then 38 else 32, 78, nil, GRAVE)
+end }
+
+P.BoneSpikes = { Name = "BONE SPIKES", Cooldown = 14, Color = GRAVE, Run = function(api, d, _, enraged)
+	spikeLines(api, d, { Dirs = dirsToPlayers(api, d, 110, if enraged then 2 else 1), Length = 75, Step = 6, Width = 7, Interval = 0.07, Damage = 24, Style = "Bone", Color = GRAVE })
+end }
+
+P.LastFlag = { Name = "WAR ROLL", Cooldown = 24, Color = GRAVE, Rage = true, Run = function(api, d)
+	rollers(api, d, { Dirs = radial(7), Length = 85, Width = 10, Speed = 42, Damage = 26, Style = "Boulder", Color = GRAVE, Delay = 1.4 })
+end }
+
+-- Blood Sail (night 15)
+P.BloodStep = { Name = "BLOOD STEP", Cooldown = 12, Color = BLOOD, Run = function(api, d, target, enraged)
+	ghostStep(api, d, target, if enraged then 36 else 30, BLOOD)
+end }
+
+P.RedPit = { Name = "RED PIT", Cooldown = 18, Color = BLOOD, Run = function(api, d, target, enraged)
+	local r = api.Root(target)
+	if r then
+		vortex(api, d, ground(api, r.Position), if enraged then 32 else 26, 4, 24, 12, BLOOD, 1.2)
+	end
+end }
+
+P.SailSpin = { Name = "SAIL SPIN", Cooldown = 16, Color = BLOOD, Run = function(api, d)
+	spin(api, d, 2.6, math.max(15, size(d) * 0.8), 14, BLOOD)
+end }
+
+P.BloodRain = { Name = "BLOOD RAIN", Cooldown = 22, Color = BLOOD, Rage = true, Run = function(api, d)
+	circles(api, d, { Radius = 7, Delay = 1.5, Damage = 24, Color = BLOOD, Extra = 3, Projectile = "Bone",
+		OnBlast = function(s)
+			patch(api, d, s, 7, 4, 8, BLOOD)
+		end })
+end }
+
+-- Tombback (night 20)
+P.FallingTombs = { Name = "FALLING TOMBS", Cooldown = 13, Color = CANDLE, Run = function(api, d, _, enraged)
+	circles(api, d, { Radius = 8, Delay = 1.6, Damage = 28, Color = CANDLE, Extra = if enraged then 3 else 2, Projectile = "Tomb" })
+end }
+
+P.GraveHands = { Name = "GRAVE HANDS", Cooldown = 15, Color = CANDLE, Run = function(api, d)
+	circles(api, d, { Radius = 8, Delay = 1.4, Damage = 16, Color = CANDLE, Extra = 1, Blast = "BossSpikeBurst", BlastStyle = "Bone",
+		OnHit = function(p)
+			api.Stun(p, 1.4)
+		end })
+end }
+
+P.GraveQuake = { Name = "GRAVE QUAKE", Cooldown = 18, Color = CANDLE, Run = function(api, d, _, enraged)
+	shockRings(api, d, if enraged then 3 else 2, 80, 26, CANDLE)
+end }
+
+P.Graveyard = { Name = "GRAVEYARD", Cooldown = 26, Color = CANDLE, Rage = true, Run = function(api, d)
+	shell(d, 6, 0.55, CANDLE)
+	spikeLines(api, d, { Dirs = radial(8), Length = 70, Step = 7, Width = 8, Interval = 0.08, Damage = 28, Style = "Bone", Color = CANDLE, Delay = 1.4 })
+end }
+
+-- Old Bonecoat (night 25)
+P.GhostBreath = { Name = "GHOST BREATH", Cooldown = 15, Color = VIOLET, Run = function(api, d, target)
+	breath(api, d, target, 46, 34, 2.4, 20, VIOLET, function(p)
+		slow(api, p, 2, 0.6, VIOLET)
+	end)
+end }
+
+P.TuskSpikes = { Name = "TUSK SPIKES", Cooldown = 13, Color = VIOLET, Run = function(api, d, _, enraged)
+	spikeLines(api, d, { Dirs = dirsToPlayers(api, d, 115, if enraged then 3 else 2), Length = 85, Step = 6, Width = 8, Interval = 0.06, Damage = 28, Style = "Bone", Color = VIOLET })
+end }
+
+P.BigStomp = { Name = "BIG STOMP", Cooldown = 17, Color = VIOLET, Run = function(api, d, target)
+	local r = api.Root(target)
+	if r then
+		leap(api, d, ground(api, r.Position), 17, 32, VIOLET, 20, nil, target)
+	end
+end }
+
+P.BoneCoat = { Name = "BONE COAT", Cooldown = 26, Color = VIOLET, Rage = true, Run = function(api, d)
+	shell(d, 7, 0.5, VIOLET)
+	circles(api, d, { Radius = 8, Delay = 1.6, Damage = 28, Color = VIOLET, Extra = 3, Projectile = "Bone" })
+end }
+
+-- The Hollow Lord (night 30)
+P.Scythe = { Name = "GREAT SCYTHE", Cooldown = 13, Color = GOLDEN, Run = function(api, d)
+	spin(api, d, 2.4, 19, 20, GOLDEN)
+end }
+
+P.FallingStars = { Name = "FALLING STARS", Cooldown = 13, Color = GOLDEN, Run = function(api, d, _, enraged)
+	circles(api, d, { Radius = 8, Delay = 1.6, Damage = 28, Color = GOLDEN, Extra = if enraged then 3 else 2, Projectile = "Star" })
+end }
+
+P.LordStep = { Name = "DARK STEP", Cooldown = 14, Color = GOLDEN, Run = function(api, d, target, enraged)
+	ghostStep(api, d, target, if enraged then 42 else 34, GOLDEN)
+end }
+
+P.LordsCall = { Name = "LAST CALL", Cooldown = 36, Color = GOLDEN, Run = function(api, d, target, enraged)
+	summon(api, d, "HuskPup", if enraged then 4 else 3, 30, target, GOLDEN)
+end }
+
+P.BurningCrown = { Name = "BURNING CROWN", Cooldown = 24, Color = GOLDEN, Rage = true, Run = function(api, d)
+	spikeLines(api, d, { Dirs = radial(8), Length = 80, Step = 7, Width = 8, Interval = 0.07, Damage = 30, Style = "Obsidian", Color = GOLDEN, Delay = 1.4 })
+	task.delay(2.2, function()
+		if api.Alive(d) then
+			shockRings(api, d, 2, 80, 26, GOLDEN)
+		end
+	end)
+end }
+
 -- Which powers each boss gets (night boss id first, then Apex species). The Rage one only once enraged.
 local SETS: { [string]: { Power } } = {
 	ThornjawRex = { P.VineSnare, P.ThornVolley, P.RaptorCall, P.JungleStampede },
@@ -1388,6 +1522,13 @@ local SETS: { [string]: { Power } } = {
 	Frostwing = { P.IcicleRain, P.FrostDive, P.Whiteout, P.IcePrison },
 	VolcanoRex = { P.MeteorShower, P.LavaCharge, P.MagmaRoar, P.Eruption },
 	ObsidianTrike = { P.MoltenCharge, P.LavaGeysers, P.ObsidianShell, P.Fissure },
+	-- survival runs (v180)
+	HuskKing = { P.KingsCharge, P.FlyingBones, P.KingsCall, P.RoyalRampage },
+	HuskHorn = { P.WarDrums, P.HornCharge, P.BoneSpikes, P.LastFlag },
+	HuskSail = { P.BloodStep, P.RedPit, P.SailSpin, P.BloodRain },
+	HuskTomb = { P.FallingTombs, P.GraveHands, P.GraveQuake, P.Graveyard },
+	HuskBone = { P.GhostBreath, P.TuskSpikes, P.BigStomp, P.BoneCoat },
+	HuskLord = { P.Scythe, P.FallingStars, P.LordStep, P.LordsCall, P.BurningCrown },
 	-- Apex dinos
 	TyrannusRex = { P.TyrantCharge, P.QuakeRoar, P.CallThePack },
 	HollowTitan = { P.Earthsplitter, P.BoulderRain, P.QuakeRoar },

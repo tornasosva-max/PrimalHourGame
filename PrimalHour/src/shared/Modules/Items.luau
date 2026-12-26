@@ -46,6 +46,10 @@ end
 -- Two quick bars (v108): slots 1-5 are the GUN bar (data.Hotbar: guns and melee), slots 6-10 the
 -- UTILITY bar (data.UtilityBar: heals, throwables, turrets, gadgets).
 Items.BarSize = 5
+-- v180: in a survival run the utility bar grows with what you find (only slots with something in them are shown), so
+-- nothing you pick up is ever lost
+Items.UtilitySize = if require(script.Parent.Place).IsSurvival then 10 else 5
+Items.LastSlot = Items.BarSize + Items.UtilitySize
 
 function Items.IsUtility(id: string?): boolean
 	local info = Items.Get(id)
@@ -59,7 +63,7 @@ function Items.SlotItem(data, slot: number): string
 	end
 	if slot >= 1 and slot <= 5 then
 		return (data.Hotbar or {})[slot] or ""
-	elseif slot >= 6 and slot <= 10 then
+	elseif slot >= 6 and slot <= Items.LastSlot then
 		return (data.UtilityBar or {})[slot - 5] or ""
 	end
 	return ""
@@ -83,25 +87,27 @@ function Items.FillUtility(data): (boolean, boolean)
 	data.UtilityBar = data.UtilityBar or {}
 	local ub = data.UtilityBar
 	local changedH, changedU = false, false
-	for i = 1, Items.BarSize do
+	for i = 1, Items.UtilitySize do
 		if type(ub[i]) ~= "string" or (ub[i] ~= "" and not Items.IsUtility(ub[i])) then
 			ub[i] = ""
 			changedU = true
 		end
-		data.Hotbar[i] = data.Hotbar[i] or ""
+		if i <= Items.BarSize then
+			data.Hotbar[i] = data.Hotbar[i] or ""
+		end
 	end
 	local function put(id: string)
 		if table.find(ub, id) then
 			return
 		end
-		for i = 1, Items.BarSize do
+		for i = 1, Items.UtilitySize do
 			if ub[i] == "" then
 				ub[i] = id
 				changedU = true
 				return
 			end
 		end
-		for i = 1, Items.BarSize do
+		for i = 1, Items.UtilitySize do
 			if not Items.Owns(data, ub[i]) then
 				ub[i] = id
 				changedU = true

@@ -443,6 +443,7 @@ local Audio = {
 		TinRobot = "Robot", WoollyRhino = "Rhino", Yeti = "Yeti", EmberHog = "Hog", MagmaGolem = "Golem",
 		-- v178 the Stalker's pack and (v179) the wild dinos
 		HuskPup = "Compy", HuskRunner = "Raptor", HuskHunter = "BigRaptor", HuskThrower = "Hisser", HuskWitch = "Wraith", HuskBrute = "Rhino",
+		HuskHorn = "Horned", HuskSail = "Spino", HuskTomb = "Tank", HuskBone = "Golem", HuskLord = "Night", -- (v180 bosses; the Bone King: big roar)
 		Microceratus = "Compy", Ouranosaurus = "Honker", Styracosaurus = "Horned", Deinonychus = "Raptor", Stegosaurus = "Tank", MoonRaptor = "Bird",
 	},
 

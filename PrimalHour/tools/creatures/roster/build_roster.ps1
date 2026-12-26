@@ -11,13 +11,15 @@ $studlib = (Resolve-Path "$here\..\..\..\..\.claude\skills\lihfolk-stud-voxel\sc
 $blender = $env:BLENDER_EXE
 if (-not $blender) { $blender = (Get-ChildItem 'C:\Program Files\Blender Foundation\*\blender.exe' | Sort-Object FullName -Descending | Select-Object -First 1).FullName }
 if (-not $Names) {
-    $Names = Select-String -Path "$here\species.py" -Pattern "^(?:add|creature|runner)\('(\w+)'" | ForEach-Object { $_.Matches[0].Groups[1].Value }
+    $Names = Select-String -Path "$here\species.py" -Pattern "^(?:add|creature|runner|boss|person)\('(\w+)'" | ForEach-Object { $_.Matches[0].Groups[1].Value }
 }
-# up to 4 Blenders at once, started straight from this session (inside Start-Job Blender stalled)
+# up to 4 Blenders at once, 2 when they also render (v180: 4 rendering at once crashed), started straight from this
+# session (inside Start-Job Blender stalled)
+$most = if ($mode -eq 'export') { 4 } else { 2 }
 $running = @()
 $logs = @{}
 foreach ($n in $Names) {
-    while (@($running | Where-Object { -not $_.HasExited }).Count -ge 4) { Start-Sleep -Milliseconds 250 }
+    while (@($running | Where-Object { -not $_.HasExited }).Count -ge $most) { Start-Sleep -Milliseconds 250 }
     $out = Join-Path $here "out\$n"
     $log = Join-Path ([IO.Path]::GetTempPath()) "ph_roster_$n.log"
     $logs[$n] = $log

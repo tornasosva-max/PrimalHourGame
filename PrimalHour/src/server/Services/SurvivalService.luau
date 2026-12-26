@@ -42,7 +42,7 @@ local DinoService = require(Services.DinoService)
 local DownedService = require(Services.DownedService)
 local EffectsService = require(Services.EffectsService)
 local HuntService = require(Services.HuntService)
-local ItemService = require(Services.ItemService)
+
 local MapPinService = require(Services.MapPinService)
 local RewardService = require(Services.RewardService)
 local Builds = require(Services.Survival.Builds)
@@ -115,7 +115,7 @@ local function P(player: Player): any
 		p = {
 			Sack = {}, SackTier = 1, Axe = 1, Pick = 1, Armor = 0,
 			Light = 0, Battery = 100, Spare = 0, On = false, -- (v177: the first flashlight is in the light tower)
-			Food = Config.Hunger.Max, Coins = 0, Dead = false,
+			Food = Config.Hunger.Max, Coins = 0, Dead = false, Serum = 0,
 		}
 		pouch[player.UserId] = p
 	end
@@ -202,6 +202,7 @@ local function publishPlayer(player: Player)
 	player:SetAttribute("Run_LightOn", p.On)
 	player:SetAttribute("Run_Battery", math.ceil(p.Battery))
 	player:SetAttribute("Run_Spare", p.Spare)
+	player:SetAttribute("Run_Serum", p.Serum)
 	player:SetAttribute("Food", math.round(p.Food))
 	player:SetAttribute("Run_Dead", p.Dead or nil)
 end
@@ -209,6 +210,13 @@ Run.PublishPlayer = publishPlayer
 Run.Plant = Gather.Plant
 Run.AddBattery = Gather.AddBattery
 Run.Shines = Gather.Shines
+Run.Equip = Gather.Equip
+Run.IntoCrate = Builds.IntoCrate
+
+-- v180: the more players, the harder (Config.Team): 1 alone, a bit more for every other player on the server
+function Run.Team(what: string): number
+	return 1 + Config.Team[what] * (math.max(1, #Players:GetPlayers()) - 1)
+end
 
 -- Campfire -------------------------------------------------------------------------------------------------
 
@@ -350,32 +358,53 @@ function Run.Bank(player: Player, coins: number)
 	end
 end
 
-function Run.GiveGun(player: Player, pool: { string }): string?
-	local data = DataService.GetData(player)
-	if not data then
-		return nil
-	end
+-- v180: a gun out of this list that this player doesn't have yet, if there is one (it falls to the ground as a thing)
+function Run.NewGun(player: Player?, pool: { string }): string
+	local data = player and DataService.GetData(player)
 	local free = {}
 	for _, id in pool do
-		if not data.Weapons[id] and Weapons.List[id] then
+		if Weapons.List[id] and not (data and data.Weapons[id]) then
 			table.insert(free, id)
 		end
 	end
 	if #free == 0 then
-		-- has them all: the gun in hand gets a level instead
-		for id, w in data.Weapons do
-			if (w.Tier or 1) < 5 and not Weapons.List[id].Tool then
-				w.Tier = (w.Tier or 1) + 1
-				DataService.Replicate(player, "Weapons")
-				return id
-			end
-		end
-		return nil
+		free = pool
 	end
-	local id = free[rng:NextInteger(1, #free)]
-	data.Weapons[id] = { Tier = 1 }
-	DataService.Replicate(player, "Weapons")
-	return id
+	return free[rng:NextInteger(1, #free)]
+end
+
+-- v180: the serum of the Dino Lab: keep it as long as you want. Which dino you become is luck (Config.Serum)
+function Run.AddSerum(player: Player, n: number)
+	local p = P(player)
+	p.Serum += n
+	publishPlayer(player)
+end
+
+local function drinkSerum(player: Player)
+	local p = P(player)
+	if p.Serum <= 0 or p.Dead or Run.State ~= "Play" or DownedService.IsDowned(player) or player:GetAttribute("DinoSpecies") then
+		return
+	end
+	local total = 0
+	for _, d in Config.Serum.Dinos do
+		total += d.W
+	end
+	local roll, pick = rng:NextNumber() * total, Config.Serum.Dinos[1]
+	for _, d in Config.Serum.Dinos do
+		roll -= d.W
+		if roll <= 0 then
+			pick = d
+			break
+		end
+	end
+	local seconds = Config.Serum.Seconds[pick.Luck]
+	if require(Services.DinoModeService).RunTurn(player, pick.Id, seconds) then
+		p.Serum -= 1
+		publishPlayer(player)
+		fire("DinoTurn", { Player = player, Species = pick.Id, Luck = pick.Luck, Seconds = seconds })
+	else
+		toast(player, "Not now!")
+	end
 end
 
 -- DNA: walk over it (everything else is a real thing, Survival/Loose) ------------------------------------------------
@@ -456,21 +485,10 @@ local function pickUps()
 			for _, player in standing() do
 				local root = Run.Root(player)
 				if root and (root.Position - d.Pos).Magnitude < 7.5 then
-					local p = P(player)
-					local took = false
-					if d.Kind == "DNA" and not p.Dead and not player:GetAttribute("DinoSpecies") then
-						took = require(Services.DinoModeService).RunTurn(player, d.Extra or "Velociraptor", Config.DinoTurn)
-						if took then
-							fire("DinoTurn", { Player = player, Species = d.Extra or "Velociraptor" })
-						end
-					end
-					if took then
-						drops[m] = nil
-						m:Destroy()
-						publishPlayer(player)
-						Net.Get("Run"):FireClient(player, "Got", { Kind = d.Kind, Pos = d.Pos, N = 1 })
-						break
-					end
+					drops[m] = nil
+					m:Destroy()
+					Run.AddSerum(player, 1)
+					break
 				end
 			end
 		end
@@ -545,7 +563,9 @@ function Run.SpawnDino(species: string, pos: Vector3, o: { Group: any?, Index: n
 		return nil
 	end
 	local k = Config.Fight.Kinds[species] -- (v176: made for an axe, not for guns)
-	local hp = math.max(12, math.floor((k and k.Health or m:GetAttribute("MaxHealth") or 50) * (o.Health or 1)))
+	-- v180: tougher and biting harder the more players there are
+	local hp = math.max(12, math.floor((k and k.Health or m:GetAttribute("MaxHealth") or 50) * (o.Health or 1) * Run.Team("Health")))
+	o.Bite = (o.Bite or 1) * Run.Team("Bite")
 	m:SetAttribute("MaxHealth", hp)
 	m:SetAttribute("Health", hp)
 	if k and k.Role then
@@ -694,6 +714,22 @@ local function bossDue(): (any, number)
 	return nil, 0
 end
 
+local function bossNow(boss: any): Model?
+	local p = randomPoint(gen().Light + 45, gen().Light + 70) or V3(0, 0, -120)
+	local m = DinoService.SpawnNightBoss(boss.Id, false, { Pos = p, Health = math.floor(boss.Health * Run.Team("PerBoss")), Subtext = "Fight it together!", Size = Config.Fight.BossSize })
+	if m then
+		runMobs[m] = "Boss"
+		m:SetAttribute("BossBaseHealth", nil) -- (its health is already made for everybody here)
+		m:SetAttribute("Power", (m:GetAttribute("Power") or 1) * Config.Fight.BossHit)
+		m:SetAttribute("BossDamage", (m:GetAttribute("BossDamage") or 1) * Config.Fight.BossHit)
+		local alive = standing()
+		if alive[1] then
+			DinoService.Hunt(m, alive[rng:NextInteger(1, #alive)])
+		end
+	end
+	return m
+end
+
 -- what the coming night brings, and the one after it (RunUI: the warning under the day)
 local function planNight()
 	local function kind(real: number, day: number): string
@@ -713,6 +749,25 @@ local function planNight()
 	end
 	RS:SetAttribute("Run_Tonight", Run.NightKind)
 	RS:SetAttribute("Run_Tomorrow", kind(Run.Nights + 1, Run.Night + 1 + Run.Beds + Run.Found))
+	-- v180: when the next boss comes: Run_BossIn nights from now (0 = tonight), on day Run_BossDay
+	local real, day = Run.Nights, Run.Night
+	local found, at, on = nil, nil, nil
+	for i = 0, 40 do
+		if kind(real, day) == "Big" then
+			for d = math.min(day, Config.Nights), Run.BossDone + 1, -1 do
+				if not found and Config.Bosses[d] and not (i == 0 and Run.IsNight) then
+					found, at, on = Config.Bosses[d], i, day
+				end
+			end
+		end
+		if found then
+			break
+		end
+		real, day = real + 1, day + 1 + Run.Beds + Run.Found
+	end
+	RS:SetAttribute("Run_BossId", found and found.Id)
+	RS:SetAttribute("Run_BossIn", at)
+	RS:SetAttribute("Run_BossDay", on)
 end
 
 -- a lost scientist came home (Survival/Lost)
@@ -751,20 +806,10 @@ local function startNight(blood: boolean)
 	local token = Run.Token
 	if boss then
 		Run.BossDone = day
+		planNight() -- (the warning looks at the next one now)
 		task.delay(9, function()
-			if Run.Token ~= token or not Run.IsNight then
-				return
-			end
-			local p = randomPoint(gen().Light + 45, gen().Light + 70) or V3(0, 0, -120)
-			local m = DinoService.SpawnNightBoss(boss.Id, false, { Pos = p, Health = boss.Health, Subtext = "Fight it together!", Size = Config.Fight.BossSize })
-			if m then
-				runMobs[m] = "Boss"
-				m:SetAttribute("Power", (m:GetAttribute("Power") or 1) * Config.Fight.BossHit)
-				m:SetAttribute("BossDamage", (m:GetAttribute("BossDamage") or 1) * Config.Fight.BossHit)
-				local alive = standing()
-				if alive[1] then
-					DinoService.Hunt(m, alive[rng:NextInteger(1, #alive)])
-				end
+			if Run.Token == token and Run.IsNight then
+				bossNow(boss)
 			end
 		end)
 	end
@@ -880,20 +925,26 @@ local function onKill(target: Model, killer: Player?, d: any)
 	if kind == "Boss" then
 		local cfg = require(Shared.Config.NightBosses).List[target:GetAttribute("Boss")]
 		Net.Get("Announce"):FireAllClients({ Icon = "Sun", Text = string.upper(target:GetAttribute("DisplayName") or "THE BOSS") .. " IS BEATEN!", Subtext = "Big prizes for everybody!", Color = Color3.fromRGB(255, 214, 60) })
+		-- v180: everything falls out as a real thing: a gun and an upgrade for every player. Equip it, or give it away
+		local loot, taken = Config.BossLoot, {}
 		for _, p in Players:GetPlayers() do
-			local gun = Run.GiveGun(p, if Run.Night < 15 then Config.Guns[3] else Config.BossGuns)
+			for _ = 1, loot.Guns do
+				Run.Drop(`Gun:{Run.NewGun(p, if Run.Night < 15 then Config.Guns[3] else Config.BossGuns)}:1`, pos, 1)
+			end
+			for _ = 1, loot.Upgrades do
+				Run.Drop(Gather.Upgrade(5, taken) or "Kit:MedSyringe:2", pos, 1)
+			end
 			Run.Bank(p, Config.Pay.Boss)
 			local save = DataService.GetSave(p)
 			if save and cfg then
 				local base = (require(Shared.Config.Dinos).List[cfg.Species] or {}).Base or "TyrannusRex"
 				save.DinoDNA[base] = (save.DinoDNA[base] or 0) + Config.Pay.BossDNA
 			end
-			Net.Get("Run"):FireClient(p, "Prize", { Item = gun, Name = gun and Weapons.List[gun].Name, Title = if gun then "NEW GUN!" else "BOSS BEATEN!", Coins = Config.Pay.Boss, Color = Color3.fromRGB(255, 90, 70) })
+			Net.Get("Run"):FireClient(p, "Prize", { Title = "BOSS BEATEN!", Name = "Grab the loot!", Coins = Config.Pay.Boss, Color = Color3.fromRGB(255, 90, 70) })
 		end
-		Run.Drop("Scrap", pos, 12)
-		Run.Drop("Amber", pos, 5)
-		Run.Drop("MeatL", pos, 1)
-		Run.Drop("BruteHorn", pos, 2)
+		Run.Drop("Scrap", pos, loot.Scrap)
+		Run.Drop("Amber", pos, loot.Amber)
+		Run.Drop("BruteHorn", pos, 1)
 		return
 	end
 	local bag = target:GetAttribute("Bag") -- (a thief: what it took comes back, and one more for you)
@@ -906,7 +957,7 @@ local function onKill(target: Model, killer: Player?, d: any)
 	if not drop then
 		return
 	end
-	if drop.Meat then
+	if drop.Meat and rng:NextNumber() < (drop.MeatChance or 1) then
 		Run.Drop(drop.Meat, pos, 1 + (killer and Run.Class(killer).Meat or 0))
 	end
 	if drop.Id and rng:NextNumber() < (drop.Chance or 1) * (if target:GetAttribute("Raid") then Config.RaidDrops else 1) then
@@ -963,13 +1014,14 @@ local function craft(player: Player, id: any)
 		toast(player, "You need more scrap!", "Warning")
 		return
 	end
-	if entry.Item and not ItemService.GiveConsumable(player, entry.Item, entry.Give) then
-		toast(player, "You can't carry more!", "Warning")
-		return
-	end
 	Run.Gears -= cost
-	if entry.Costs then
-		Gather.Give(player, id, Gather.Tier(player, id) + 1)
+	if entry.Item then
+		Gather.GiveKit(player, entry.Item, entry.Give) -- (what you can't carry falls down next to you)
+	elseif entry.Costs then
+		local ok, old = Gather.Equip(player, `{id}:{Gather.Tier(player, id) + 1}`)
+		if ok and old then
+			Run.Drop(old, root.Position + root.CFrame.LookVector * 3, 1) -- (the old one is for a friend)
+		end
 	elseif id == "Gun" then
 		local gun = require(Services.WeaponService).GetEquipped(player)
 		local data = DataService.GetData(player)
@@ -1030,7 +1082,7 @@ local function giveKit(player: Player)
 		if id == "Gears" then
 			Run.AddGears(n)
 		else
-			ItemService.GiveConsumable(player, id, n)
+			Gather.GiveKit(player, id, n)
 		end
 	end
 	player:SetAttribute("UltCharge", RunClasses.Charge.Start)
@@ -1189,7 +1241,7 @@ local function onDawn()
 	planNight()
 	regrow()
 	Builds.Dawn()
-	Raids.Dawn()
+	Raids.Reveal(Run.Open())
 	Trader.Day(Run.Night)
 	for _, p in Players:GetPlayers() do
 		local coins = Config.Pay.Coins + Config.Pay.PerNight * survived
@@ -1474,6 +1526,12 @@ function SurvivalService.Init()
 			Loose.LetGo(player)
 		elseif what == "Take" then
 			Loose.Take(player, id)
+		elseif what == "Equip" then
+			Loose.Equip(player, id)
+		elseif what == "Serum" then
+			drinkSerum(player)
+		elseif what == "Move" then -- (crate: Move, crate, into the crate?, kind or nothing = all)
+			Builds.Move(player, id, x, z)
 		elseif what == "Drop" then
 			Loose.Drop(player, id)
 		elseif what == "Cook" then
@@ -1655,12 +1713,18 @@ SurvivalService.Test = {
 		local out = {}
 		for _, r in Raids.All() do
 			if not id or r.Info.Id == id then
-				table.insert(out, { Id = r.Info.Id, Ring = r.Info.Ring, State = r.State, Stage = r.Stage, Group = r.Group, Mobs = #r.Mobs, Level = r.Level, CFrame = r.Info.CFrame, Chest = r.Info.Chest })
+				table.insert(out, { Id = r.Info.Id, Ring = r.Info.Ring, State = r.State, Phase = r.Phase, Mobs = #r.Mobs, Level = r.Level, CFrame = r.Info.CFrame, Chest = r.Info.Chest, Back = r.BackAt - os.clock() })
 			end
 		end
 		return out
 	end,
-	RaidDawn = Raids.Dawn,
+	RaidRaw = Raids.Get, -- (the raid itself, only for tests on the server)
+	RaidSkip = function(id: string) -- the 20 minutes are over
+		local r = Raids.Get(id)
+		if r then
+			r.BackAt = 0
+		end
+	end,
 	Places = function()
 		local out = {}
 		for _, info in map.Places do
@@ -1675,9 +1739,18 @@ SurvivalService.Test = {
 			for _, k in p.Left do
 				n += k
 			end
-			out[i] = { State = p.State, Name = p.Def.Name, Center = p.Center, Last = p.Last, Left = n, Lock = p.Cage.At.Position }
+			out[i] = { State = p.State, Name = p.Def.Name, Center = p.Center, Last = p.Last, Left = n, Lock = p.Cage.At.Position, Task = p.Task, Hard = p.Hard, Done = p.Done, Line = p.Sign.Text, Prompt = p.Lock, Take = p.Prompt, Order = p.Job.Order, Lamps = p.Job.Lamps }
 		end
 		return out
+	end,
+	Boss = function(day: number)
+		return bossNow(Config.Bosses[day])
+	end,
+	Power = function(m: Model, name: string, player: Player)
+		return DinoService.ForceBossPower(m, player, name)
+	end,
+	Press = function(prompt: ProximityPrompt, player: Player)
+		return require(Services.Survival.Press).Test(prompt, player)
 	end,
 	LostDo = function(what: string, i: number, player: Player)
 		if what == "Open" then

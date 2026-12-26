@@ -10,10 +10,10 @@ local ServerStorage = game:GetService("ServerStorage")
 local Shared = ReplicatedStorage.Shared
 local Config = require(Shared.Config.Survival)
 local Net = require(Shared.Modules.Net)
-local Weapons = require(Shared.Config.Weapons)
+
 local Services = ServerScriptService.Server.Services
 local Gather = require(Services.Survival.Gather)
-local ItemService = require(Services.ItemService)
+
 local Loose = require(Services.Survival.Loose)
 
 local Trader = {}
@@ -134,22 +134,18 @@ function Trader.Trade(player: Player, index: any)
 	end
 	local g = gift(player, wish.Give)
 	mine[index] = g -- (the finished row keeps showing what you got)
-	if g.Tier then
-		Gather.Give(player, g.Id, g.Tier)
+	local front = root.Position + root.CFrame.LookVector * 3
+	if g.Tier then -- (v180: he puts gear down in front of you: equip it, or give it to a friend)
+		Loose.Burst(`{g.Id}:{g.Tier}`, 1, front, 0.4)
 	elseif g.Gun then
-		local gun = Run.GiveGun(player, Config.Guns[g.Gun])
-		if gun then
-			Net.Get("Run"):FireClient(player, "Prize", { Item = gun, Name = Weapons.List[gun].Name, Title = "NEW GUN!", Color = Color3.fromRGB(255, 214, 60) })
-		else
-			ItemService.GiveConsumable(player, "MedSyringe", 4)
-		end
+		Loose.Burst(`Gun:{Run.NewGun(player, Config.Guns[g.Gun])}:1`, 1, front, 0.4)
 	elseif g.Item then
-		ItemService.GiveConsumable(player, g.Item, g.N)
+		Gather.GiveKit(player, g.Item, g.N)
 	elseif g.Loose then
-		Loose.Burst(g.Loose, g.N, root.Position + root.CFrame.LookVector * 3, 0.4)
+		Loose.Burst(g.Loose, g.N, front, 0.4)
 	end
 	Net.Get("Run"):FireClient(player, "Traded", { Index = index })
-	if not g.Tier and not g.Gun then -- (new gear gets its big prize card: no window in front of it)
+	if not g.Tier and not g.Gun then -- (gear lies in front of you: no window over it)
 		open(player)
 	end
 end

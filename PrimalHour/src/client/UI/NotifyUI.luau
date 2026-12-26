@@ -153,7 +153,10 @@ function NotifyUI.Toast(text: string, kind: string?)
 		task.delay(if bad then 1.8 else 3, function()
 			TweenService:Create(g, TweenInfo.new(0.35), { BackgroundTransparency = 1 }):Play()
 			TweenService:Create(t, TweenInfo.new(0.35), { TextTransparency = 1 }):Play()
-			TweenService:Create(t:FindFirstChildOfClass("UIStroke") :: UIStroke, TweenInfo.new(0.35), { Transparency = 1 }):Play()
+			local line = t:FindFirstChildOfClass("UIStroke")
+			if line then
+				TweenService:Create(line, TweenInfo.new(0.35), { Transparency = 1 }):Play()
+			end
 			task.wait(0.4)
 			g:Destroy()
 		end)

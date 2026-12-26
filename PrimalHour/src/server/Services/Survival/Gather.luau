@@ -11,9 +11,11 @@ local ServerStorage = game:GetService("ServerStorage")
 
 local Shared = ReplicatedStorage.Shared
 local Config = require(Shared.Config.Survival)
+local Consumables = require(Shared.Config.Consumables)
 local LootConfig = require(Shared.Config.Loot)
 local Weapons = require(Shared.Config.Weapons)
 local Net = require(Shared.Modules.Net)
+local RunGear = require(Shared.Modules.RunGear)
 local RunShape = require(Shared.Modules.RunShape)
 local Services = ServerScriptService.Server.Services
 local DataService = require(Services.DataService)
@@ -299,23 +301,107 @@ end
 
 Gather.Card = gearCard
 
--- a better tool or armour as a prize: whatever helps this player most
-function Gather.Prize(player: Player, ring: number): any?
-	local p = Run.P(player)
-	local order = { "Axe", "Armor", "Sack" } -- (v177: pickaxes are at the mines)
-	if p.Light > 0 then
-		table.insert(order, "Light")
+-- v180: a gun for the bar. Full bar: the gun in your hand (or the last one) makes room
+local function equipGun(player: Player, def: any): (boolean, string?, string?)
+	local data = DataService.GetData(player)
+	if not data then
+		return false
 	end
-	table.sort(order, function(a, b)
-		return p[FIELD[a]] / Gather.Max[a] < p[FIELD[b]] / Gather.Max[b]
-	end)
-	for _, what in order do
-		local tier = p[FIELD[what]] + 1
-		if tier <= Gather.Max[what] and tier <= ring + 1 and Gather.Give(player, what, tier, true) then
-			return gearCard(what, tier)
+	local own = data.Weapons[def.Id]
+	if own and (own.Tier or 1) >= def.Tier then
+		return false, nil, "You have it! Give it to a friend!"
+	elseif own then
+		local old = `Gun:{def.Id}:{own.Tier or 1}`
+		own.Tier = def.Tier
+		DataService.Replicate(player, "Weapons")
+		return true, old
+	end
+	local slots = {}
+	for i = 1, 5 do
+		slots[i] = data.Hotbar[i] or ""
+	end
+	local at, out = table.find(slots, ""), nil
+	if not at then
+		local hand = WeaponService.GetEquipped(player)
+		at = hand and Weapons.List[hand] and not Weapons.List[hand].Tool and table.find(slots, hand)
+		for i = 5, 1, -1 do
+			local w = Weapons.List[slots[i]]
+			if not at and w and not w.Tool then
+				at = i
+			end
+		end
+		if not at then
+			return false, nil, "Your bar is full!"
+		end
+		local old = slots[at]
+		out = `Gun:{old}:{(data.Weapons[old] or {}).Tier or 1}`
+		data.Weapons[old] = nil
+	end
+	data.Weapons[def.Id] = { Tier = def.Tier }
+	slots[at :: number] = def.Id
+	DataService.Replicate(player, "Weapons")
+	WeaponService.SetHotbar(player, slots)
+	return true, out
+end
+
+-- v180: put on a piece of gear from the ground. Returns done?, what falls out for it, and why not
+function Gather.Equip(player: Player, kind: string): (boolean, string?, string?)
+	local def = RunGear.Def(kind)
+	if not def then
+		return false
+	elseif def.Gear == "Kit" then
+		local data = DataService.GetData(player)
+		local n = data and math.min(def.N, Consumables[def.Id].MaxStack - (data.Consumables[def.Id] or 0)) or 0
+		if n <= 0 then
+			return false, nil, "You can't carry more! Give it to a friend!"
+		end
+		require(Services.ItemService).GiveConsumable(player, def.Id, n)
+		return true, if n < def.N then `Kit:{def.Id}:{def.N - n}` else nil
+	elseif def.Gear == "Gun" then
+		return equipGun(player, def)
+	end
+	local old = Gather.Tier(player, def.Gear)
+	if old >= def.Tier then
+		return false, nil, if old == def.Tier then "You have one! Give it to a friend!" else "Yours is better! Give it to a friend!"
+	end
+	Gather.Give(player, def.Gear, def.Tier, true)
+	return true, if old > 0 then `{def.Gear}:{old}` else nil
+end
+
+-- helpers for the bar (bench, trader, start kit): what doesn't fit falls down in front of you, nothing is ever lost
+function Gather.GiveKit(player: Player, id: string, n: number)
+	local ok, rest = Gather.Equip(player, `Kit:{id}:{n}`)
+	if not ok then
+		rest = `Kit:{id}:{n}`
+	end
+	local root = Run.Root(player)
+	if rest and root then
+		Loose.Burst(rest, 1, root.Position + root.CFrame.LookVector * 3, 0.5)
+	end
+end
+
+-- the kind of a better piece of gear for the team (bosses, raids): one step over what somebody still has, never the
+-- same twice in `taken`. top = the best tier it may be
+function Gather.Upgrade(top: number, taken: { [string]: boolean }): string?
+	local list = {}
+	for what, field in FIELD do
+		local low = math.huge
+		for _, p in Run.Alive() do
+			low = math.min(low, Run.P(p)[field])
+		end
+		local tier = low + 1
+		if low < math.huge and tier <= Gather.Max[what] and tier <= top and (what ~= "Light" or low > 0) and not taken[what] then
+			table.insert(list, { What = what, Tier = tier, Part = low / Gather.Max[what] + rng:NextNumber(0, 0.4) })
 		end
 	end
-	return nil
+	table.sort(list, function(a, b)
+		return a.Part < b.Part
+	end)
+	if not list[1] then
+		return nil
+	end
+	taken[list[1].What] = true
+	return `{list[1].What}:{list[1].Tier}`
 end
 
 -- Flashlight -------------------------------------------------------------------------------------------------------------

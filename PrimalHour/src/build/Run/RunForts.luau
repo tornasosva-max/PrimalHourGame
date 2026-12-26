@@ -1,16 +1,19 @@
--- RunForts (v177): the raid buildings. One floor plan, six looks. Three big halls on top of each other (64 x 76 studs,
--- 16 high) with wide stairs between them, so there is room to fight:
+-- RunForts (v177): the raid buildings. v180: every raid has its own building now. The Lost Hotel is built here; the other
+-- five are in RunHalls. Every building is a few rooms with links between them (PLANS below, RunHalls.Plans), and
+-- RunForts.Fort finds the way through any of them.
+-- The Lost Hotel: three big halls on top of each other (64 x 76 studs, 16 high) with wide stairs between them:
 --   floor 1   the entrance is in the middle of the front (-Z). Stairs up on the right (x 22..32, z 0 -> 26), behind a gate
 --   floor 2   stairs up on the left (x -32..-22, z 0 -> -26), behind a gate
 --   floor 3   the vault with the big chest at the back (x -14..14, z 24..38), behind a golden gate
 -- They come out of dark doorways ("dens"): two at the back of floors 1 and 2, two on the right of floor 3.
 -- Everything you can stand on is in the folder "Floors" (the dinos feel for it, DinoService.hoverY).
--- Survival/Raids runs the fight, Survival/Fighters finds the way with Fort.Way.
+-- Survival/Raids runs the raid, Survival/RaidGoals what you have to do, Survival/Fighters finds the way with Fort.Way.
 
 local Shared = game:GetService("ReplicatedStorage").Shared
 local BlockKit = require(Shared.Modules.BlockKit)
 local Config = require(Shared.Config.Survival)
 local RunProps = require(script.Parent.RunProps)
+local RunHalls = require(script.Parent.RunHalls)
 
 local RunForts = {}
 
@@ -29,69 +32,164 @@ RunForts.Floor = H
 -- Finding the way ------------------------------------------------------------------------------------------------
 
 local FLAT = V(1, 0, 1)
--- the foot and the head of both stairs (a few studs before and behind them)
-local FOOT = { V(27, 0, -4), V(-27, H, 4) }
-local HEAD = { V(27, H, RUN + 3.5), V(-27, H * 2, -RUN - 3.5) }
-local OUT, IN = V(0, 0, -HZ - 5), V(0, 0, -HZ + 5)
+local PLANS: { [string]: any } = table.clone(RunHalls.Plans)
+PLANS.Nest = {
+	Front = -HZ,
+	Rooms = { { -HX, -HZ, HX, HZ, 0, H }, { -HX, -HZ, HX, HZ, H, H * 2 }, { -HX, -HZ, HX, HZ, H * 2, H * 3 } },
+	Links = {
+		{ A = 1, B = 2, P = V(27, 0, -4), Q = V(27, H, RUN + 3.5), Ramp = { STAIR, HX, 0, RUN, 0, H } },
+		{ A = 2, B = 3, P = V(-27, H, 4), Q = V(-27, H * 2, -RUN - 3.5), Ramp = { -HX, -STAIR, 0, -RUN, H, H * 2 } },
+	},
+}
 
--- 0 = outside, 1 / 2 / 3 = the floors, 1.5 / 2.5 = on the stairs above them
-local function zone(o: Vector3): number
-	if math.abs(o.X) > HX + 0.7 or math.abs(o.Z) > HZ + 0.7 or o.Y < -6 or o.Y > H * 3 then
-		return 0
-	elseif o.X > STAIR and o.Z >= 0 and o.Z <= RUN and o.Y < H * o.Z / RUN + 9 then
-		return 1.5
-	elseif o.X < -STAIR and o.Z <= 0 and o.Z >= -RUN and o.Y > 14 and o.Y < H - H * o.Z / RUN + 9 then
-		return 2.5
+-- which room (0 = outside), and which ramp if you are on one
+local function zone(plan: any, o: Vector3): (number, any?)
+	for _, l in plan.Links do
+		local r = l.Ramp
+		if r and o.X > r[1] and o.X < r[2] then
+			local k = (o.Z - r[3]) / (r[4] - r[3])
+			local h = r[5] + (r[6] - r[5]) * k
+			if k >= 0 and k <= 1 and o.Y > h - 3 and o.Y < h + 9 then
+				return l.A, l
+			end
+		end
 	end
-	return math.clamp(math.floor((o.Y + 1) / H) + 1, 1, 3)
+	for i = #plan.Rooms, 1, -1 do
+		local r = plan.Rooms[i]
+		if o.X > r[1] - 0.7 and o.X < r[3] + 0.7 and o.Z > r[2] - 0.7 and o.Z < r[4] + 0.7 and o.Y > r[5] - (if i == 1 then 6 else 1.5) and o.Y < r[6] then
+			return i, nil
+		end
+	end
+	return 0, nil
+end
+
+-- does the straight line from a to b cross this ramp (or the hole over it)?
+local function crosses(a: Vector3, b: Vector3, r: { number }): boolean
+	local t0, t1 = 0, 1
+	for _, q in { { a.X, b.X, r[1] - 0.3, r[2] + 0.3 }, { a.Z, b.Z, math.min(r[3], r[4]) - 0.3, math.max(r[3], r[4]) + 0.3 } } do
+		local d = q[2] - q[1]
+		if math.abs(d) < 0.001 then
+			if q[1] < q[3] or q[1] > q[4] then
+				return false
+			end
+		else
+			local k0, k1 = (q[3] - q[1]) / d, (q[4] - q[1]) / d
+			t0, t1 = math.max(t0, math.min(k0, k1)), math.min(t1, math.max(k0, k1))
+		end
+	end
+	return t0 < t1
+end
+
+-- in one room from a to b: round the corner of a ramp that is in the way (nil = nothing is)
+local function round(plan: any, room: number, a: Vector3, b: Vector3): Vector3?
+	local R = plan.Rooms[room]
+	if not R then
+		return nil
+	end
+	for _, l in plan.Links do
+		local r = l.Ramp
+		if r and (l.A == room or l.B == room) and crosses(a, b, r) then
+			local best, bd = nil, math.huge
+			for _, x in { r[1] - 2.6, r[2] + 2.6 } do
+				for _, z in { math.min(r[3], r[4]) - 2.6, math.max(r[3], r[4]) + 2.6 } do
+					local c = V(x, a.Y, z)
+					if x > R[1] + 1 and x < R[3] - 1 and z > R[2] + 1 and z < R[4] - 1 and not crosses(a, c, r) then
+						local far = ((c - a) * FLAT).Magnitude
+						local d = far + ((b - c) * FLAT).Magnitude + (if crosses(c, b, r) then 20 else 0)
+						if far > 0.8 and d < bd then
+							best, bd = c, d
+						end
+					end
+				end
+			end
+			return best
+		end
+	end
+	return nil
 end
 
 -- the building as Raids and the dinos see it
-function RunForts.Fort(cf: CFrame, floors: Instance): any
-	local fort = { Floors = floors, CFrame = cf }
+function RunForts.Fort(id: string, cf: CFrame, floors: Instance): any
+	local plan = PLANS[id]
+	local fort = { Floors = floors, CFrame = cf, Rooms = #plan.Rooms }
 
+	-- all ways out of a room (0 = outside, through the front door), and the first step from everywhere to everywhere
+	local links = table.clone(plan.Links)
+	table.insert(links, { A = 0, B = 1, P = V(0, 0, plan.Front - 5), Q = V(0, 0, plan.Front + 5) })
+	local step: { [number]: { [number]: any } } = {}
+	for goal = 0, #plan.Rooms do
+		local seen, queue = { [goal] = true }, { goal }
+		while queue[1] do
+			local at = table.remove(queue, 1) :: number
+			for _, l in links do
+				local other = if l.A == at then l.B elseif l.B == at then l.A else nil
+				if other and not seen[other] then
+					seen[other] = true
+					step[other] = step[other] or {}
+					step[other][goal] = l
+					table.insert(queue, other)
+				end
+			end
+		end
+	end
+
+	-- the room (+ 0.5 on the ramp above it)
 	function fort.Zone(pos: Vector3): number
-		return zone(cf:PointToObjectSpace(pos))
+		local room, on = zone(plan, cf:PointToObjectSpace(pos))
+		return if on then room + 0.5 else room
 	end
-	-- which floor (somebody on the stairs counts for the floor below)
+	-- the room (somebody on a ramp counts for the room below)
 	function fort.RoomAt(pos: Vector3): number
-		return math.floor(fort.Zone(pos))
+		return (zone(plan, cf:PointToObjectSpace(pos)))
+	end
+	-- a wall between these two?
+	function fort.Apart(a: Vector3, b: Vector3): boolean
+		return not plan.Open and fort.RoomAt(a) ~= fort.RoomAt(b)
 	end
 
-	-- the next point on the way from one floor to another (nil = same floor, go straight). The second answer: true
-	-- while it is on the stairs or in a door (don't steer round anything there)
+	-- the next point on the way from one room to another (nil = same room, go straight). The second answer: true
+	-- while it is on a ramp or in a door (don't steer round anything there)
 	function fort.Way(from: Vector3, to: Vector3): (Vector3?, boolean)
 		local a, b = cf:PointToObjectSpace(from), cf:PointToObjectSpace(to)
-		local za, zb = zone(a), zone(b)
-		if za == zb then
-			return nil, za % 1 ~= 0
+		local ra, la = zone(plan, a)
+		local rb, lb = zone(plan, b)
+		if la then -- on a ramp: to the end of it that is on the way
+			if la == lb then
+				return nil, true
+			end
+			local next = rb ~= la.A and step[la.A][rb]
+			return cf * (if next == la then la.Q else la.P), true
 		end
-		local up = zb > za
-		local near, far
-		if za % 1 ~= 0 then -- on the stairs: to the end of them
-			local s = za // 1
-			return cf * (if up then HEAD[s] else FOOT[s]), true
-		elseif za == 0 or zb == 0 and za == 1 then
-			near, far = if up then OUT else IN, if up then IN else OUT
-		elseif up then
-			near, far = FOOT[za], HEAD[za]
-		else
-			near, far = HEAD[za - 1], FOOT[za - 1]
+		local link: any
+		if lb then -- (they are on a ramp: go to the end we are at)
+			link = if ra == lb.A or ra == lb.B then lb elseif ra ~= rb then step[ra][rb] else nil
+		elseif ra ~= rb then
+			link = step[ra][rb]
+		end
+		if not link then
+			local c = ra > 0 and ra == rb and round(plan, ra, a, b)
+			return if c then cf * c else nil, false
+		end
+		local near, far = link.P, link.Q
+		if link.B == ra then
+			near, far = far, near
 		end
 		local along = ((far - near) * FLAT).Unit
 		local off = (a - near) * FLAT
 		if (off - along * off:Dot(along)).Magnitude > 2.4 and off.Magnitude > 2.4 then
-			return cf * near, false
+			return cf * (round(plan, ra, a, near) or near), false
 		end
-		return if zb % 1 ~= 0 then to else cf * (far + along * 2), true
+		return if link == lb then to else cf * (far + along * 2), true
 	end
 
+	-- stay in your room
 	function fort.Keep(from: Vector3, goal: Vector3): Vector3
-		if fort.Zone(from) == 0 then
+		local room, on = zone(plan, cf:PointToObjectSpace(from))
+		if room == 0 or on then
 			return goal
 		end
-		local o = cf:PointToObjectSpace(goal)
-		return cf * V(math.clamp(o.X, -HX + 3, HX - 3), o.Y, math.clamp(o.Z, -HZ + 3, HZ - 3))
+		local r, o = plan.Rooms[room], cf:PointToObjectSpace(goal)
+		return cf * V(math.clamp(o.X, r[1] + 3, r[3] - 3), o.Y, math.clamp(o.Z, r[2] + 3, r[4] - 3))
 	end
 	return fort
 end
@@ -179,7 +277,7 @@ end
 
 type Look = {
 	Wall: Color3, Wall2: Color3, Trim: Color3, Roof: Color3, Floor: { Color3 }, Rug: Color3, Gate: Color3, Lamp: Color3, Glass: Color3,
-	Smooth: boolean?, Slits: boolean?, Cover: (any, number, number, Random) -> (), Front: (any, Random) -> (), Top: (any, Random) -> (),
+	Smooth: boolean?, Slits: boolean?, Cover: (any, number, number, Random) -> (), Front: ((any, Random) -> ())?, Top: ((any, Random) -> ())?,
 }
 local LOOKS: { [string]: Look } = {}
 
@@ -235,93 +333,11 @@ LOOKS.Nest = { -- the lost hotel
 LOOKS.Plane = { -- the air hangar
 	Wall = RGB(120, 132, 142), Wall2 = RGB(66, 76, 88), Trim = RGB(196, 158, 62), Roof = RGB(98, 112, 124), Floor = { RGB(108, 112, 120), RGB(98, 102, 110) },
 	Rug = RGB(88, 92, 100), Gate = RGB(196, 158, 62), Lamp = RGB(226, 236, 255), Glass = RGB(74, 104, 126), Smooth = true, Cover = boxes,
-	Front = function(p, _rng)
-		-- ribs of steel, warning stripes round the door
-		for x = -30, 30, 4 do
-			if math.abs(x) > 8 then
-				p:Trim(V(0.7, 45, 0.5), CF(x, 23.5, -38.95), Shade(RGB(120, 132, 142), 0.84))
-			end
-		end
-		for k = 0, 9 do
-			p:Trim(V(1.3, 1.3, 0.3), CF(-5.9 + k * 1.31, 11, -39.3), if k % 2 == 0 then RGB(206, 168, 60) else C.Ink)
-		end
-	end,
-	Top = function(p, _rng)
-		-- a round roof out of steps
-		for k, w in { 30, 27, 22, 15 } do
-			p:Box(-w, (k - 1) * 2.4, -36, w, k * 2.4, 36, if k % 2 == 0 then RGB(104, 118, 130) else RGB(92, 106, 118))
-		end
-		-- the plane that came down on it
-		local r = CF(6, 14.5, -6) * ANG(-0.16, 0.5, 0.1)
-		local white, stripe = RGB(206, 210, 214), RGB(186, 92, 50)
-		p:At(V(8, 7, 26), r, white)
-		p:At(V(8.2, 1.2, 26.1), r * CF(0, -0.6, 0), stripe, { studs = false })
-		p:At(V(6.2, 5.2, 4), r * CF(0, -0.4, -15), white)
-		p:At(V(4.4, 3.6, 3), r * CF(0, -0.8, -18), stripe)
-		p:At(V(6.4, 2.2, 1.6), r * CF(0, 2.2, -13.2), RGB(70, 100, 122), { studs = false, mat = GLASS, transp = 0.2 })
-		for k = -2, 2 do
-			p:At(V(8.3, 1.4, 1.6), r * CF(0, 1.6, k * 4.4), RGB(70, 100, 122), { studs = false, mat = GLASS, transp = 0.2 })
-		end
-		p:At(V(24, 0.9, 7), r * CF(-14, -2.2, 0), Shade(white, 0.95)) -- (one wing is gone)
-		p:At(V(9, 0.9, 7), r * CF(8, -2.4, 0) * ANG(0, 0, -0.3), Shade(white, 0.9))
-		p:At(V(5.4, 5, 9), r * CF(0, 0.8, 17), Shade(white, 0.94))
-		p:At(V(0.9, 8, 5), r * CF(0, 6.4, 19) * ANG(-0.25, 0, 0), stripe)
-		p:At(V(15, 0.7, 4), r * CF(0, 2.6, 19.5), white)
-		-- a wind sock
-		p:Box(-25.3, 3, 28.7, -24.7, 17, 29.3, C.Steel, { studs = false })
-		for k = 0, 3 do
-			p:At(V(1.8 - k * 0.3, 1.8 - k * 0.3, 1.6), CF(-25, 16 - k * 0.25, 30.5 + k * 1.6), if k % 2 == 0 then RGB(206, 96, 50) else C.White, { studs = false, deco = true })
-		end
-	end,
 }
 
 LOOKS.Temple = { -- the old temple
 	Wall = RGB(142, 134, 116), Wall2 = RGB(96, 90, 80), Trim = RGB(176, 142, 66), Roof = RGB(126, 120, 104), Floor = { RGB(136, 128, 112), RGB(126, 118, 104) },
 	Rug = RGB(108, 100, 86), Gate = C.GoldDark, Lamp = RGB(255, 196, 110), Glass = RGB(46, 50, 58), Slits = true, Cover = altar,
-	Front = function(p, _rng)
-		-- tall columns in front of the wall
-		for _, x in { -28, -16, 16, 28 } do
-			p:Box(x - 2.6, 0, -44.2, x + 2.6, 1.8, -39, C.StoneDark)
-			p:Drum(x, 1.8, -41.6, 4, 27, C.StoneLight)
-			p:Box(x - 2.4, 28.8, -44, x + 2.4, 31, -39, C.StoneDark)
-		end
-		p:Box(-31.4, 31, -44.6, 31.4, 34, -38.7, C.StoneLight)
-		p:Box(-31.7, 32, -44.9, 31.7, 32.8, -38.7, RGB(176, 142, 66), { studs = false })
-		for _, s in { -1, 1 } do -- glowing footprints beside the door
-			for k = -1, 1 do
-				p:Glow(V(0.5, 1.2, 0.16), CF(s * 10.5 + k * 0.8, 8.4, -38.8) * ANG(0, 0, -k * 0.35), RGB(64, 150, 144))
-			end
-			p:Glow(V(1.2, 0.9, 0.16), CF(s * 10.5, 7.4, -38.8), RGB(64, 150, 144))
-		end
-		-- roots and moss grow down the walls
-		for _, q in { { -31, 40, 13 }, { 24, 43, 8 }, { -9, 45, 6 }, { 30, 24, 10 } } do
-			p:Trim(V(3.4, q[3], 0.5), CF(q[1] * 0.97, q[2] - q[3] / 2, -39), RGB(74, 104, 58))
-			p:Trim(V(1.6, q[3] * 0.6, 0.6), CF(q[1] * 0.97 + 2.2, q[2] - q[3] * 0.3, -39), RGB(88, 120, 64))
-		end
-	end,
-	Top = function(p, _rng)
-		-- two more steps and the golden skull
-		p:Box(-26, 0, -30, 26, 4, 30, RGB(136, 128, 112))
-		p:Box(-26.4, 3, -30.4, 26.4, 3.8, 30.4, RGB(176, 142, 66), { studs = false })
-		p:Box(-18, 4, -22, 18, 8, 22, RGB(146, 138, 120))
-		p:Box(-10, 8, -14, 10, 10, 14, C.StoneDark)
-		local s = CF(0, 10, -6)
-		local gold, dark = RGB(206, 164, 72), RGB(158, 118, 46)
-		p:At(V(7, 5.4, 5.2), s * CF(0, 4.6, 2), gold)
-		p:At(V(8.2, 1.4, 2.4), s * CF(0, 7, 2.2), dark)
-		p:At(V(5.6, 3.5, 4), s * CF(0, 4.3, -2), gold)
-		p:At(V(4.7, 2.7, 4.2), s * CF(0, 3.8, -5.8), gold)
-		p:At(V(5.1, 1.2, 11), s * CF(0, 1.1, -2.3) * ANG(-0.13, 0, 0), dark)
-		for _, x in { -1, 1 } do
-			p:At(V(0.8, 2.3, 2.2), s * CF(x * 3.35, 5.3, 1.1), C.Ink, { studs = false, deco = true })
-			p:Glow(V(0.6, 0.8, 0.8), s * CF(x * 3.55, 5.2, 1), RGB(200, 70, 50))
-			p:At(V(0.7, 1.5, 1.7), s * CF(x * 2.65, 4.7, -2.1), C.Ink, { studs = false, deco = true })
-			for k = 0, 4 do
-				p:Trim(V(0.6, if k % 2 == 0 then 1.6 else 1, 0.6), s * CF(x * 2.05, 2.3, -7.4 + k * 1.5), C.Bone)
-			end
-			p:Torch(x * 22, -26, 9)
-		end
-	end,
 }
 
 LOOKS.Tower = { -- the radio station
@@ -332,48 +348,6 @@ LOOKS.Tower = { -- the radio station
 		else
 			desk(p, x, z, rng)
 		end
-	end,
-	Front = function(p, rng)
-		for _, s in { -1, 1 } do
-			sandbags(p, s * 13, -43, rng)
-			-- cables down the wall
-			p:Trim(V(0.5, 44, 0.5), CF(s * 14.5, 24, -39), C.Ink)
-			p:Trim(V(2.4, 3, 1), CF(s * 14.5, 6, -39.2), RGB(120, 126, 118))
-		end
-	end,
-	Top = function(p, _rng)
-		-- the mast: a lattice of steel with red lamps, and two big dishes
-		local x0, z0 = -6, 4
-		local red, white = RGB(178, 66, 50), RGB(214, 214, 206)
-		for k = 0, 5 do
-			local w0, w1 = 5 - k * 0.8, 5 - (k + 1) * 0.8
-			local y0, y1 = k * 8, (k + 1) * 8
-			local col = if k % 2 == 0 then red else white
-			for _, sx in { -1, 1 } do
-				for _, sz in { -1, 1 } do
-					p:Bar(V(x0 + sx * w0, y0, z0 + sz * w0), V(x0 + sx * w1, y1, z0 + sz * w1), 0.7, col, { studs = false })
-				end
-				p:Bar(V(x0 - w0, y0, z0 + sx * w0), V(x0 + w1, y1, z0 + sx * w1), 0.35, col, { studs = false, deco = true })
-				p:Bar(V(x0 + sx * w0, y0, z0 + w0), V(x0 + sx * w1, y1, z0 - w1), 0.35, col, { studs = false, deco = true })
-			end
-			p:Box(x0 - w1 - 0.3, y1 - 0.3, z0 - w1 - 0.3, x0 + w1 + 0.3, y1 + 0.2, z0 + w1 + 0.3, C.SteelDark, { studs = false, deco = true })
-		end
-		p:Box(x0 - 0.3, 48, z0 - 0.3, x0 + 0.3, 58, z0 + 0.3, white, { studs = false })
-		local lamp = p:Glow(V(1.4, 1.4, 1.4), CF(x0, 58.5, z0), RGB(255, 60, 44))
-		p:Light(lamp, RGB(255, 70, 50), 30, 1.4)
-		p:Glow(V(0.9, 0.9, 0.9), CF(x0 + 2.8, 24.5, z0 - 2.8), RGB(230, 60, 44))
-		for _, q in { { 18, -18, 0.4, 7 }, { 17, 14, -0.9, 9 } } do
-			p:Box(q[1] - 0.7, 0, q[2] - 0.7, q[1] + 0.7, 6, q[2] + 0.7, C.SteelDark, { studs = false })
-			local r = CF(q[1], 8, q[2]) * ANG(0, q[3], 0) * ANG(0.6, 0, 0)
-			local s = q[4]
-			p:At(V(s, s, 0.9), r, white, { studs = false })
-			p:At(V(s * 0.66, s * 1.3, 0.8), r * CF(0, 0, -0.1), white, { studs = false })
-			p:At(V(s * 1.3, s * 0.66, 0.7), r * CF(0, 0, -0.15), white, { studs = false })
-			p:At(V(0.4, 0.4, 4), r * CF(0, 0, -2.4), C.SteelDark, { studs = false, deco = true })
-			p:At(V(1, 1, 1), r * CF(0, 0, -4.6), red, { studs = false, deco = true })
-		end
-		p:Box(-28, 0, 12, -16, 7, 28, RGB(98, 112, 90))
-		p:Box(-28.6, 7, 11.4, -15.4, 8, 28.6, RGB(82, 92, 78))
 	end,
 }
 
@@ -387,77 +361,11 @@ LOOKS.Crystals = { -- the amber factory
 			crystal(p, CF(x - 2.8, 0, z + 1.4) * ANG(0, 0.6, 0.25), 1.2, 4, true)
 		end
 	end,
-	Front = function(p, _rng)
-		-- fat pipes along the front
-		for i, y in { 14.2, 29.6 } do
-			p:Box(-31, y, -41, -10, y + 1.8, -39.2, if i == 1 then C.Rust else RGB(112, 118, 124), { studs = false })
-			p:Box(-31, y - 9, -41, -29.2, y, -39.2, if i == 1 then C.Rust else RGB(112, 118, 124), { studs = false })
-			for x = -26, -12, 7 do
-				p:Trim(V(0.8, 2.4, 2.4), CF(x, y + 0.9, -40.1), C.SteelDark)
-			end
-		end
-		for i, k in { { 24, 2.4, 9, -0.2 }, { 27.5, 1.8, 6, 0.24 }, { 20.6, 1.6, 5, -0.3 } } do
-			crystal(p, CF(k[1], -0.4, -42) * ANG(0, i * 0.7, 0) * ANG(0, 0, k[4]), k[2], k[3], i % 2 == 1)
-		end
-	end,
-	Top = function(p, _rng)
-		-- a saw-tooth roof, two chimneys, and the amber that broke through
-		for k = 0, 3 do
-			local z = -34 + k * 13
-			p:Box(-30, 0, z + 6, 12, 7, z + 8, RGB(142, 86, 66))
-			p:At(V(42, 0.9, 11), CF(-9, 3.6, z + 1.2) * ANG(-0.62, 0, 0), RGB(84, 78, 80), { studs = false })
-			p:At(V(40, 4.4, 0.3), CF(-9, 3.6, z + 8.1), RGB(96, 104, 98), { studs = false, mat = GLASS, transp = 0.15 })
-		end
-		for i, z in { -20, 2 } do
-			p:Drum(23, 0, z, 7.6, 3, RGB(84, 58, 52))
-			p:Drum(23, 3, z, 6, 22 + i * 3, RGB(142, 86, 66))
-			p:Drum(23, 20 + i * 3, z, 6.6, 1.4, RGB(214, 204, 186), { studs = false })
-			p:Drum(23, 25 + i * 3, z, 7, 1.6, RGB(84, 58, 52))
-			if i == 1 then
-				p:Smoke(CF(23, 28.4, z), 1.6)
-			end
-		end
-		for i, k in { { 20, 24, 3.4, 15, -0.12 }, { 26, 19, 2.4, 9, -0.35 }, { 14, 28, 2.4, 10, 0.3 }, { 24, 31, 2, 7, 0.1 } } do
-			crystal(p, CF(k[1], -1, k[2]) * ANG(0, i, 0) * ANG(0, 0, k[5]), k[3], k[4], i % 2 == 1)
-		end
-	end,
 }
 
 LOOKS.Lab = { -- the dino lab
 	Wall = RGB(134, 138, 148), Wall2 = RGB(78, 82, 98), Trim = RGB(104, 78, 134), Roof = RGB(112, 116, 128), Floor = { RGB(104, 106, 116), RGB(96, 98, 108) },
 	Rug = RGB(82, 84, 98), Gate = RGB(104, 78, 134), Lamp = RGB(206, 196, 240), Glass = RGB(78, 92, 118), Smooth = true, Cover = pod,
-	Front = function(p, _rng)
-		-- a purple band, claw marks across it, and a gate house on both sides
-		p:Box(-32.9, 28, -39.3, 32.9, 30.4, -38.6, RGB(122, 86, 160), { studs = false })
-		for k = 0, 2 do
-			p:Trim(V(0.6, 12, 0.3), CF(15 + k * 2, 26, -39.45) * ANG(0, 0, 0.45), C.Ink)
-		end
-		for _, s in { -1, 1 } do
-			p:Box(s * 15 - 3, 0, -46, s * 15 + 3, 8, -39, RGB(150, 154, 166))
-			p:Box(s * 15 - 3.5, 8, -46.5, s * 15 + 3.5, 9, -39, RGB(104, 108, 124))
-			p:At(V(4, 2.6, 0.4), CF(s * 15, 5, -46.1), RGB(60, 70, 92), { studs = false, deco = true })
-		end
-	end,
-	Top = function(p, _rng)
-		-- a glass dome with the DNA in it, and a dish
-		p:Drum(0, 0, 6, 26, 3, RGB(104, 108, 124))
-		for k, d in { 24, 22, 17.5, 11 } do
-			p:Drum(0, 3 + (k - 1) * 4.4, 6, d, 4.4, RGB(166, 190, 214), { studs = false, mat = GLASS, transp = 0.62 })
-		end
-		for k = 0, 11 do
-			local a, y = k * 0.55, 4 + k * 1.25
-			local x, z = math.cos(a) * 3, math.sin(a) * 3
-			p:Glow(V(1.4, 1.4, 1.4), CF(x, y, 6 + z), RGB(170, 90, 210))
-			p:Glow(V(1.4, 1.4, 1.4), CF(-x, y, 6 - z), RGB(50, 140, 136))
-			p:Trim(V(5, 0.35, 0.35), CF(0, y, 6) * ANG(0, -a, 0), C.White)
-		end
-		p:Box(-24.6, 0, -24.6, -23.4, 6, -23.4, C.Steel, { studs = false })
-		p:At(V(9, 1.2, 9), CF(-24, 7.4, -24.5) * ANG(-0.7, 0.3, 0), C.White, { studs = false })
-		p:At(V(6, 0.8, 6), CF(-24, 8, -25) * ANG(-0.7, 0.3, 0), RGB(122, 86, 160), { studs = false })
-		p:Box(14, 0, -30, 28, 6, -18, RGB(150, 154, 166))
-		p:Drum(18, 6, -24, 4, 2, C.SteelDark)
-		p:Drum(24, 6, -24, 4, 2, C.SteelDark)
-	end,
 }
 
 -- Windows ----------------------------------------------------------------------------------------------------------
@@ -498,9 +406,12 @@ local COVERS = { -- per floor, clear of the stairs, the pillars and the dens
 }
 
 function RunForts.Build(id: string, parent: Instance, cf: CFrame, rng: Random): { [string]: any }
-	local p = pen(parent, "Landmark_" .. id, cf)
 	local look = LOOKS[id]
 	local def = Config.Raids[id]
+	if RunHalls.Has(id) then
+		return RunHalls.Build(id, parent, cf, rng, look, def.Name, window)
+	end
+	local p = pen(parent, "Landmark_" .. id, cf)
 	local wall = { studs = not look.Smooth }
 	local floors = Instance.new("Folder")
 	floors.Name = "Floors"
@@ -583,7 +494,9 @@ function RunForts.Build(id: string, parent: Instance, cf: CFrame, rng: Random): 
 		p:Trim(V(0.6, 1.2, 0.6), CF(x, 12.2, -44.6), C.SteelDark)
 	end
 	p:Sign(board, Enum.NormalId.Front, def.Name, RGB(222, 214, 196), 26)
-	look.Front(p, rng)
+	if look.Front then
+		look.Front(p, rng)
+	end
 
 	-- every floor: four pillars, lamps under the ceiling, cover to hide behind
 	for f = 0, 2 do
@@ -700,9 +613,25 @@ function RunForts.Build(id: string, parent: Instance, cf: CFrame, rng: Random): 
 		den(3, CF(HX, 0, z) * ANG(0, math.pi / 2, 0))
 	end
 
-	look.Top(pen(p.Model, "Top", cf * CF(0, top, 0)), rng)
+	if look.Top then
+		look.Top(pen(p.Model, "Top", cf * CF(0, top, 0)), rng)
+	end
+
+	-- (v180) cupboards to look for the key in, five on every floor, against the walls
+	local search: { { CFrame } } = {}
+	for f, list in {
+		{ { -30.4, -20, -1 }, { -30.4, 3, -1 }, { -30.4, 20, -1 }, { 30.4, -20, 1 }, { 30.4, -6, 1 } },
+		{ { -30.4, 9, -1 }, { -30.4, 28, -1 }, { 30.4, -28, 1 }, { 30.4, -12, 1 }, { 30.4, 33, 1 } },
+		{ { -30.4, 6, -1 }, { -30.4, 20, -1 }, { -30.4, 33, -1 }, { 30.4, -28, 1 }, { 30.4, 1, 1 } },
+	} do
+		search[f] = {}
+		for k, q in list do
+			search[f][k] = cf * CF(q[1], (f - 1) * H + 0.12, q[2]) * ANG(0, q[3] * math.pi / 2, 0)
+		end
+	end
 	return {
-		Model = p.Model, Floors = floors, Gates = gates, Dens = dens,
+		Model = p.Model, Floors = floors, Dens = dens, Spots = { Search = search },
+		Gates = { [2] = gates[2], [3] = gates[3], Vault = gates[4] },
 		Chest = cf * CF(0, v0 + 0.12, 32), Small = cf * CF(26, H + 0.05, -31) * ANG(0, math.pi / 2, 0),
 		-- something to eat after the first and the second floor, next to the stairs
 		Rest = { cf * CF(16, 1, -5), cf * CF(-16, H + 1, 5) },

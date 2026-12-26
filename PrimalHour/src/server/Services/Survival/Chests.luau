@@ -3,9 +3,8 @@
 --   * Iron: locked, you have to break the lock open (a longer hold); often a better tool, sack, light, armour or a gun
 --   * Gold: cursed. Touch it and Husks climb out of the ground round you. Beat them and it opens by itself; run away
 --     and it closes again
---   * small helpers go to everybody who stands near, junk and materials hop out
---   * gear floats over the open chest in a beam of light until somebody TAKES it: you see what it is, and the team can
---     decide who needs it most
+--   * v180: everything falls out of the chest as a real thing with a beam of light on it: equip it (your old one drops
+--     to the ground), put it in your sack, or drag it to a friend who needs it more
 --   * never gear that nobody can use, and after two iron or gold chests without gear the next one has some for sure
 -- What is inside: Config.Survival.Chests. What it looks like: client/Controllers/RunLoot.
 
@@ -16,13 +15,11 @@ local ServerStorage = game:GetService("ServerStorage")
 
 local Shared = ReplicatedStorage.Shared
 local Config = require(Shared.Config.Survival)
-local Consumables = require(Shared.Config.Consumables)
-local Weapons = require(Shared.Config.Weapons)
-local Net = require(Shared.Modules.Net)
+
 local Services = ServerScriptService.Server.Services
 local DinoService = require(Services.DinoService)
 local DownedService = require(Services.DownedService)
-local ItemService = require(Services.ItemService)
+
 local Gather = require(Services.Survival.Gather)
 local Loose = require(Services.Survival.Loose)
 
@@ -33,12 +30,9 @@ local rng = Random.new()
 local Run: any
 type Chest = { Model: Model, Tier: string, Prompt: ProximityPrompt, Open: boolean, Fight: { [Model]: boolean }?, FarSince: number? }
 local chests: { Chest } = {}
-local gifts: { [Model]: boolean } = {}
+
 local dry = 0 -- better chests in a row without gear
 
-local function tell(player: Player, kind: string, data: any?)
-	Net.Get("Run"):FireClient(player, kind, data or {})
-end
 
 local function near(pos: Vector3, studs: number): { Player }
 	local out = {}
@@ -88,83 +82,19 @@ local function pick(list: { any }, gearOnly: boolean): any
 	return fit[#fit] or list[1]
 end
 
--- Gear in a beam of light ------------------------------------------------------------------------------------------
-
-local function gift(at: Vector3, card: any, rarity: string, take: (Player) -> (boolean, string?))
-	local m = Instance.new("Model")
-	m.Name = "Gift"
-	local p = Instance.new("Part")
-	p.Name = "At"
-	p.Anchored, p.CanCollide, p.CanTouch, p.CanQuery, p.Transparency = true, false, false, false, 1
-	p.Size = Vector3.one * 2
-	p.CFrame = CFrame.new(at)
-	p.Parent = m
-	m.PrimaryPart = p
-	m:SetAttribute("Item", card.Item)
-	m:SetAttribute("Name", card.Name)
-	m:SetAttribute("Rarity", rarity)
-	local prompt = Instance.new("ProximityPrompt")
-	prompt.ActionText, prompt.ObjectText = "TAKE", card.Name
-	prompt.HoldDuration = 0.25
-	prompt.MaxActivationDistance = 11
-	prompt.RequiresLineOfSight = false
-	prompt.Parent = p
-	prompt.Triggered:Connect(function(player)
-		if not gifts[m] or Run.P(player).Dead or DownedService.IsDowned(player) then
-			return
-		end
-		local ok, why = take(player)
-		if not ok then
-			tell(player, "HaveBetter", { Text = why })
-			return
-		end
-		gifts[m] = nil
-		m:Destroy()
-		tell(player, "Prize", card)
-	end)
-	gifts[m] = true
-	CollectionService:AddTag(m, "RunGift")
-	m.Parent = workspace:FindFirstChild("RunNodes") or workspace
-end
-
-function Chests.GearGift(at: Vector3, what: string, tier: number)
-	gift(at, Gather.Card(what, tier), if tier >= 3 then "Epic" else "Rare", function(player)
-		if Gather.Tier(player, what) >= tier then
-			return false, "You have a better one!"
-		end
-		return Gather.Give(player, what, tier, true)
-	end)
-end
-
-function Chests.GunGift(at: Vector3, id: string, ring: number)
-	gift(at, { Item = id, Name = Weapons.List[id].Name, Title = "NEW GUN!" }, if ring >= 2 then "Epic" else "Rare", function(player)
-		local got = Run.GiveGun(player, { id })
-		return got ~= nil, "You have it already!"
-	end)
-end
-
 -- Opening ------------------------------------------------------------------------------------------------------------
 
-local function give(c: Chest, e: any, pos: Vector3): string
+local function give(e: any, pos: Vector3)
 	if e.What then
-		Chests.GearGift(pos + Vector3.new(0, 2.2, 0), e.What, gearTier(e) or e.Tier)
-		return if (gearTier(e) or 1) >= 3 then "Epic" else "Rare"
+		Loose.Burst(`{e.What}:{gearTier(e) or e.Tier}`, 1, pos, 0.8)
 	elseif e.Gun then
 		local pool = Config.Guns[e.Gun]
-		Chests.GunGift(pos + Vector3.new(0, 2.2, 0), pool[rng:NextInteger(1, #pool)], e.Gun)
-		return if e.Gun >= 2 then "Epic" else "Rare"
+		Loose.Burst(`Gun:{pool[rng:NextInteger(1, #pool)]}:1`, 1, pos, 0.8)
 	elseif e.Loose then
 		Loose.Burst(e.Loose, e.N or 1, pos, 0.8)
-		return "Good"
+	else
+		Loose.Burst(`Kit:{e.Item}:{e.N or 1}`, math.clamp(#near(pos, Config.ChestShare), 1, 4), pos, 0.8)
 	end
-	for _, p in near(pos, Config.ChestShare) do
-		if ItemService.GiveConsumable(p, e.Item, e.N or 1) then
-			tell(p, "Loot", { Item = e.Item, N = e.N or 1, Name = Consumables[e.Item].Name, Pos = pos })
-		else
-			Loose.Burst("Scrap", 1, pos, 0.8)
-		end
-	end
-	return "Good"
 end
 
 local function openNow(c: Chest)
@@ -194,7 +124,7 @@ local function openNow(c: Chest)
 			return
 		end
 		for i, e in list do
-			give(c, e, pos)
+			give(e, pos)
 			task.wait(0.22)
 		end
 		for _ = 1, def.Junk or 0 do
@@ -341,15 +271,12 @@ function Chests.Setup(run: any)
 end
 
 function Chests.Clear()
-	for m in gifts do
-		m:Destroy()
-	end
-	table.clear(gifts)
+
 	table.clear(chests)
 end
 
 Chests.All = chests -- (tests)
-Chests.Gifts = gifts
+
 Chests.OpenNow = openNow
 
 return Chests

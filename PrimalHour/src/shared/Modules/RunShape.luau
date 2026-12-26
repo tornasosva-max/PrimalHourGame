@@ -22,8 +22,8 @@ local WALL = 12 -- cliff steps
 RunShape.Cell = CELL
 RunShape.Level = LEVEL
 RunShape.Sea = SEA
-RunShape.Radius = 760 -- open ground out to here, then cliffs (v178: was 520)
-RunShape.Limit = 828 -- the map is built out to here
+RunShape.Radius = 960 -- open ground out to here, then cliffs (v178: 760, v180: 960)
+RunShape.Limit = 1024 -- the map is built out to here
 RunShape.CampRadius = 42
 
 -- Kind = what it is (Raid, Tower, Mine, Cage, Loot). Id = which model. Pad = radius of its flat ground
@@ -71,7 +71,7 @@ local function make(seed: number): Layout
 	-- the rivers: wavy lines; the first one flows past the camp, the others far out
 	local rivers: { River } = {}
 	local a = rng:NextNumber(0, math.pi * 2)
-	for i, off in { rng:NextNumber(92, 150), rng:NextNumber(270, 340), rng:NextNumber(520, 600) } do
+	for i, off in { rng:NextNumber(92, 150), rng:NextNumber(270, 340), rng:NextNumber(630, 720) } do
 		local dir = Vector2.new(math.cos(a), math.sin(a))
 		table.insert(rivers, {
 			Dir = dir, Side = Vector2.new(-dir.Y, dir.X), Off = off,
@@ -91,12 +91,23 @@ local function make(seed: number): Layout
 	for i, at in Config.RaidRings do
 		table.insert(want, { Id = ids[i], Kind = "Raid", At = at, Pad = 58, Ring = i })
 	end
+	-- v180: with some luck there are more of them: every ring may have a second one
+	local more = {}
+	for i, chance in Config.RaidLuck do
+		local id = ids[#Config.RaidRings + i]
+		if rng:NextNumber() < chance and id then
+			table.insert(more, { Id = id, Kind = "Raid", At = Config.RaidRings[i], Pad = 58, Ring = i, Extra = true })
+		end
+	end
 	for _, p in Config.Places do
 		table.insert(want, p)
 	end
+	for _, w in more do -- (last: what everybody needs has its place first)
+		table.insert(want, w)
+	end
 	local places: { Place } = {}
 	for _, w in want do
-		local p = Vector2.zero
+		local p, found = Vector2.zero, false
 		for try = 1, 600 do
 			local ease = math.max(0, try - 250) -- (no room? look a little further out and in, and closer to others)
 			local angle = rng:NextNumber(0, math.pi * 2)
@@ -110,8 +121,12 @@ local function make(seed: number): Layout
 				good = good and (o.Pos - p).Magnitude > o.Pad + w.Pad + math.max(2, 16 - ease * 0.05)
 			end
 			if good then
+				found = true
 				break
 			end
+		end
+		if w.Extra and not found then
+			continue
 		end
 		-- the front looks at the camp, square to the grid
 		local yaw = math.round(math.atan2(p.X, p.Y) / (math.pi / 2)) * (math.pi / 2)

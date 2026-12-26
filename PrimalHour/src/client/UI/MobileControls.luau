@@ -282,7 +282,9 @@ local ACTIONS = {
 	Drag = { down = function() Hands().Carry() end },
 	Eat = {
 		down = function()
-			if Hands().HasRaw() and Hands().AtFire() then
+			if Hands().GearAct() then
+				Hands().Equip()
+			elseif Hands().HasRaw() and Hands().AtFire() then
 				Hands().Cook()
 			else
 				Hands().EatNow()
@@ -631,11 +633,14 @@ local function refresh(b, ctx: string): boolean
 		lit = Camera().ShiftLock
 	elseif id == "Take" or id == "Drag" then
 		local kind = Hands().Target()
-		if not kind or (id == "Drag" and kind == "Battery") then
+		if not kind or (id == "Drag" and (kind == "Battery" or kind == "Serum")) then
 			return false
 		end
 	elseif id == "Eat" then
-		if Hands().HasRaw() and Hands().AtFire() then
+		local act = Hands().GearAct()
+		if act then
+			label = act
+		elseif Hands().HasRaw() and Hands().AtFire() then
 			label = "COOK"
 		elseif not Hands().CanEat() then
 			return false

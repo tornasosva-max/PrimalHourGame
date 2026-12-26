@@ -4,6 +4,8 @@
 --   * anything that burns and touches the fire is fuel; anything the grinder can eat turns into scrap
 --   * v175: raw meat at the fire is cooked and hops out again; EAT eats something cooked
 --   * a dropped seed plants itself and grows into a tree
+--   * v180: gear is a real thing too (Modules/RunGear): EQUIP puts it on and what you had falls out, or drag it to a
+--     friend. What creatures drop fades away when nobody wants it, so the camp stays tidy
 -- A thing that lies still is anchored and lets you walk through it, so a messy camp costs nothing.
 
 local CollectionService = game:GetService("CollectionService")
@@ -13,6 +15,7 @@ local ServerScriptService = game:GetService("ServerScriptService")
 local Shared = ReplicatedStorage.Shared
 local Config = require(Shared.Config.Survival)
 local Net = require(Shared.Modules.Net)
+local RunGear = require(Shared.Modules.RunGear)
 local RunItems = require(Shared.Modules.RunItems)
 local WorldShape = require(Shared.Modules.WorldShape)
 local DownedService = require(ServerScriptService.Server.Services.DownedService)
@@ -23,7 +26,7 @@ local FLAT = Vector3.new(1, 0, 1)
 local rng = Random.new()
 local Run: any
 local folder: Folder
-type Thing = { Kind: string, Root: BasePart, At: number, Held: Player?, Still: number, Moving: boolean }
+type Thing = { Kind: string, Root: BasePart, At: number, Held: Player?, Still: number, Moving: boolean, Fade: boolean }
 local things: { [Model]: Thing } = {}
 local count = 0
 local holding: { [Player]: Model } = {}
@@ -72,7 +75,7 @@ local function makeRoom()
 					near = math.min(near, (r.Position - t.Root.Position).Magnitude)
 				end
 			end
-			local score = (os.clock() - t.At) + (if near > 70 then 1000 else 0)
+			local score = (os.clock() - t.At) + (if near > 70 then 1000 else 0) - (if RunGear.Def(t.Kind) or t.Kind == "Serum" then 1e6 else 0)
 			if score > bestScore then
 				best, bestScore = m, score
 			end
@@ -90,10 +93,13 @@ function Loose.Spawn(kind: string, cf: CFrame, velocity: Vector3?): Model
 	local m = RunItems.Build(kind)
 	m:PivotTo(cf)
 	local root = m.PrimaryPart :: BasePart
-	local t: Thing = { Kind = kind, Root = root, At = os.clock(), Held = nil, Still = 0, Moving = velocity ~= nil }
+	local t: Thing = { Kind = kind, Root = root, At = os.clock(), Held = nil, Still = 0, Moving = velocity ~= nil, Fade = Config.Items[kind].Trade == true }
 	root.Anchored = velocity == nil
 	root.CanCollide = velocity ~= nil
 	CollectionService:AddTag(m, "RunItem")
+	if RunGear.Def(kind) or kind == "Serum" then
+		CollectionService:AddTag(m, "RunGear") -- (the client puts a beam of light on it)
+	end
 	m.Parent = folder
 	if velocity then
 		root:SetNetworkOwner(nil)
@@ -281,6 +287,8 @@ function Loose.Take(player: Player, m: any)
 	local pos = t.Root.Position
 	if t.Kind == "Battery" then
 		Run.AddBattery(player)
+	elseif t.Kind == "Serum" then
+		Run.AddSerum(player, 1)
 	else
 		if Loose.Room(player) <= 0 then
 			tell(player, "Full")
@@ -291,6 +299,28 @@ function Loose.Take(player: Player, m: any)
 	end
 	remove(m)
 	tell(player, "Got", { Kind = t.Kind, Pos = pos, N = 1 })
+end
+
+-- v180: put on what lies there. The old one falls out right where the new one was, for somebody else
+function Loose.Equip(player: Player, m: any)
+	local root = free(player)
+	local t = typeof(m) == "Instance" and things[m :: any]
+	if not root or not t or not RunGear.Def(t.Kind) or (t.Held and t.Held ~= player) or (t.Root.Position - root.Position).Magnitude > 19 then
+		return
+	end
+	local kind, pos = t.Kind, t.Root.Position
+	local ok, old, why = Run.Equip(player, kind)
+	if not ok then
+		tell(player, "HaveBetter", { Text = why })
+		return
+	end
+	remove(m)
+	if old then
+		local away = (pos - root.Position) * FLAT
+		away = if away.Magnitude > 0.5 then away.Unit else root.CFrame.LookVector
+		Loose.Spawn(old, CFrame.new(pos + Vector3.new(0, 1.4, 0)) * CFrame.Angles(0, rng:NextNumber(0, 6), 0), away * 6 + Vector3.new(0, 17, 0))
+	end
+	tell(player, "Equipped", { Kind = kind, Old = old, Pos = pos })
 end
 
 -- something cooked: from the ground or your hands (m), else the last bite in your sack
@@ -399,7 +429,7 @@ function Loose.Drop(player: Player, kind: any)
 		end
 	else
 		for k = #sack, 1, -1 do
-			if machineAt(root.Position, sack[k], "Drop") then
+			if not RunGear.Def(sack[k]) and machineAt(root.Position, sack[k], "Drop") then
 				i = k
 				break
 			end
@@ -410,7 +440,7 @@ function Loose.Drop(player: Player, kind: any)
 		return
 	end
 	local front = root.CFrame * CFrame.new(0, 0.6, -3.4)
-	local where = machineAt(root.Position, id, "Drop")
+	local where = not RunGear.Def(id) and machineAt(root.Position, id, "Drop") -- (gear only goes in when you drag it in)
 	if where then
 		if not feed(where, id, front.Position, player) then
 			return -- (the machine is full: keep it)
@@ -459,6 +489,14 @@ function Loose.Step(dt: number)
 				end
 				continue
 			end
+		end
+		if t.Fade and not who and now - t.At > Config.DropFade then
+			remove(m)
+			continue
+		end
+		if t.Held == nil and now - t.At < 3 and Run.IntoCrate(t.Kind, pos) then -- (let go over a crate: it goes in)
+			remove(m)
+			continue
 		end
 		local where = machineAt(pos, t.Kind, "Zone")
 		if where and (who or now - t.At > 0.5) then

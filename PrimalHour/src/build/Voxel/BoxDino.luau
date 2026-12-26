@@ -84,12 +84,16 @@ local function weld(a: BasePart, b: BasePart)
 	w.Parent = b
 end
 
-function BoxDino.Rig(species: string): { [string]: any }
+-- person (v180) = its size: not a dino but somebody you talk to (scientists, trader). Goes to ReplicatedStorage.RunPeople,
+-- stands on its pivot, smooth skin, nothing hits it
+local SKIN = { BE = true, BL = true, BK = true }
+function BoxDino.Rig(species: string, person: number?): { [string]: any }
 	local data = require(script.Parent.BoxRigs:FindFirstChild(species))
-	local def = Dinos.List[species]
+	local def = if person then { Size = person, Form = "Person" } else Dinos.List[species]
 	assert(def, "Unknown species " .. species)
-	local folder = ReplicatedStorage:FindFirstChild("DinoModels") or Instance.new("Folder")
-	folder.Name = "DinoModels"
+	local place = if person then "RunPeople" else "DinoModels"
+	local folder = ReplicatedStorage:FindFirstChild(place) or Instance.new("Folder")
+	folder.Name = place
 	folder.Parent = ReplicatedStorage
 
 	local heads: { [string]: Vector3 } = {}
@@ -206,7 +210,7 @@ function BoxDino.Rig(species: string): { [string]: any }
 		p.Color = Color3.fromHex(data.Colors[k])
 		if glow[k] then
 			p.Material = Enum.Material.Neon
-		elseif NO_STUD[k] then
+		elseif NO_STUD[k] or person and SKIN[k] then
 			p.Material = Enum.Material.SmoothPlastic
 		else
 			p.Material = Enum.Material.Plastic
@@ -217,7 +221,7 @@ function BoxDino.Rig(species: string): { [string]: any }
 		p.Anchored = false
 		p.CanCollide = false
 		p.CanTouch = false
-		p.CanQuery = not glow[k] -- weapons raycast against the boxes (weak-point zones)
+		p.CanQuery = not glow[k] and not person -- weapons raycast against the boxes (weak-point zones)
 		p.Massless = true
 		p.CastShadow = size.Magnitude > 1
 		local zone = KEY_ZONE[k] or m.Zone
@@ -230,7 +234,7 @@ function BoxDino.Rig(species: string): { [string]: any }
 			local l = Instance.new("PointLight")
 			l.Color = p.Color
 			-- v178: the Stalker's pack comes in groups: small eye lamps, or six of them paint the whole place red
-			local pack = species:sub(1, 4) == "Husk"
+			local pack = species:sub(1, 4) == "Husk" or person ~= nil
 			l.Range = if pack then 7 else li.Range
 			l.Brightness = if pack then 0.45 else li.Brightness
 			l.Shadows = false
@@ -239,6 +243,9 @@ function BoxDino.Rig(species: string): { [string]: any }
 		report.boxes += 1
 	end
 
+	if person then
+		root.PivotOffset = CFrame.new(0, -hip, 0)
+	end
 	model:SetAttribute("Species", species)
 	model:SetAttribute("Size", s)
 	model:SetAttribute("Form", def.Form)

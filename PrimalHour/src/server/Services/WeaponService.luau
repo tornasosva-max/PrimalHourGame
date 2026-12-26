@@ -325,7 +325,7 @@ end
 
 function WeaponService.EquipSlot(player: Player, slot: number)
 	local data = DataService.GetData(player)
-	if not data or type(slot) ~= "number" or slot < 0 or slot > 10 or slot % 1 ~= 0 then
+	if not data or type(slot) ~= "number" or slot < 0 or slot > Items.LastSlot or slot % 1 ~= 0 then
 		return
 	end
 	local s = getSession(player)
@@ -1006,7 +1006,7 @@ function WeaponService.SetUtilityBar(player: Player, slots: any)
 		return
 	end
 	local clean = {}
-	for i = 1, Items.BarSize do
+	for i = 1, Items.UtilitySize do
 		local id = slots[i]
 		clean[i] = if type(id) == "string" and Items.IsUtility(id) and Items.Owns(data, id) and not table.find(clean, id) then id else ""
 	end

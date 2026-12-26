@@ -157,7 +157,7 @@ RunUI.Float = floatText
 
 local bench: any = nil
 local tab = "Camp"
-local picks = { Camp = 1, Base = 1, You = 1 }
+local picks = { Camp = 1, Base = 1, Trap = 1, You = 1 }
 local openBench: () -> ()
 
 local function building(): any
@@ -297,8 +297,8 @@ function openBench()
 	State.SetMouseFree("Bench", true)
 	bench.Have = Plain.Text(w.Frame, "🔩 0", 18, { AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -52, 0, 10), Size = UDim2.fromOffset(120, 24), TextXAlignment = Enum.TextXAlignment.Right })
 	for i, t in Config.BenchTabs do
-		local b = Plain.Button(w.Body, 8, Color3.fromRGB(52, 55, 70), { Name = "Tab" .. t.Id, Position = UDim2.fromOffset((i - 1) * 80, 0), Size = UDim2.fromOffset(74, 28) })
-		Plain.Text(b, t.Name, 14, { Size = UDim2.fromScale(1, 1) })
+		local b = Plain.Button(w.Body, 8, Color3.fromRGB(52, 55, 70), { Name = "Tab" .. t.Id, Position = UDim2.fromOffset((i - 1) * 61, 0), Size = UDim2.fromOffset(57, 28) })
+		Plain.Text(b, t.Name, 13, { Size = UDim2.fromScale(1, 1) })
 		b.Activated:Connect(function()
 			if bench and tab ~= t.Id then
 				tab = t.Id
@@ -308,7 +308,7 @@ function openBench()
 		end)
 		bench.Tabs[t.Id] = b
 	end
-	bench.Up = Plain.Button(w.Body, 8, Plain.ORANGE, { Name = "Upgrade", Position = UDim2.fromOffset(244, 0), Size = UDim2.fromOffset(120, 28) })
+	bench.Up = Plain.Button(w.Body, 8, Plain.ORANGE, { Name = "Upgrade", Position = UDim2.fromOffset(248, 0), Size = UDim2.fromOffset(116, 28) })
 	bench.UpText = Plain.Text(bench.Up, "", 13, { Size = UDim2.fromScale(1, 1) })
 	bench.Up.Activated:Connect(function()
 		local price = Config.BenchLevels[RS:GetAttribute("Run_Bench") or 1]
@@ -373,6 +373,10 @@ local function giveArt(parent: GuiObject, give: any, size: number): string
 		artOf(parent, give.Item, { Item = give.Item }, size)
 		return `{give.N or 1} {string.upper(Consumables[give.Item].Name)}`
 	end
+	if give.Id == "Armor" then
+		RunItems.Picture(parent, `Armor:{give.Tier or 1}`, size, { AnchorPoint = MID, Position = UDim2.fromScale(0.5, 0.5), ZIndex = 3 })
+		return OFFER.Armor
+	end
 	artOf(parent, give.Id, { Tier = give.Tier, Icon = if give.Id == "Sack" then "Backpack" elseif give.Id == "Armor" then "Shield" else nil }, size)
 	return OFFER[give.Id] or give.Id
 end
@@ -408,7 +412,12 @@ local function openTrade(data: any)
 end
 -- Prize card --------------------------------------------------------------------------------------------------------
 
+local news: Frame? = nil -- (the two lines at the top, see Banner)
 local function prize(data: any)
+	if news then -- (never two big texts over each other)
+		news:Destroy()
+		news = nil
+	end
 	local h = holder(gui, { Name = "Prize", AnchorPoint = MID, Position = UDim2.fromScale(0.5, 0.33), Size = UDim2.fromOffset(460, 300) })
 	Cartoon.FitToScreen(h, 460, 760, 20)
 	Cartoon.Burst(h, data.Color or GOLD, 460, { AnchorPoint = MID, Position = UDim2.fromScale(0.5, 0.45), ImageTransparency = 0.25 })
@@ -419,7 +428,9 @@ local function prize(data: any)
 		if pic and pic:IsA("ImageLabel") then -- (the small round pictures: make them big here)
 			pic.Size = UDim2.fromOffset(140, 140)
 		end
-		Cartoon.TitleText(h, string.upper(data.Name or ""), 32, { TextXAlignment = CENTER, Position = UDim2.fromOffset(0, 212), Size = UDim2.new(1, 0, 0, 40), ZIndex = 4 })
+	end
+	if data.Name then
+		Cartoon.TitleText(h, string.upper(data.Name), 32, { TextXAlignment = CENTER, Position = UDim2.fromOffset(0, if data.Item then 212 else 120), Size = UDim2.new(1, 0, 0, 40), ZIndex = 4 })
 	end
 	if data.Coins then
 		Cartoon.Icon(h, "Coin", 40, { AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(0.5, -6, 0, 254), ZIndex = 4 })
@@ -595,7 +606,6 @@ end
 -- Messages from the server --------------------------------------------------------------------------------------------------
 
 -- v177: news is two quiet lines at the top, no card and no sun rays; a new one takes the old one's place
-local news: Frame? = nil
 local Banner = function(title: string, sub: string, color: Color3)
 	if news then
 		news:Destroy()
@@ -678,6 +688,10 @@ end
 function on.Bench()
 	openBench()
 end
+function on.Crate(d)
+	closeBench()
+	require(script.Parent.RunCrate).Open(top, d.Model)
+end
 function on.Trader(d)
 	openTrade(d)
 end
@@ -733,7 +747,11 @@ function on.Died(d)
 end
 function on.Dusk(d)
 	if d.Kind == "Big" then
-		Banner("THE DINOS ARE COMING!", "Stay together! Save the fire!", RED)
+		if RS:GetAttribute("Run_BossIn") == 0 then -- (v180: say who it is, before the dark)
+			Banner(`{RunHud.BossName()} IS COMING!`, "Heal up! Everybody to the fire!", RED)
+		else
+			Banner("THE DINOS ARE COMING!", "Stay together! Save the fire!", RED)
+		end
 		-- drums in the dark
 		task.spawn(function()
 			for _ = 1, 4 do
@@ -757,9 +775,32 @@ function on.Dawn(d)
 	local tonight = RS:GetAttribute("Run_Tonight")
 	Banner(`DAY {d.Day}`, if tonight == "Big" then "Big attack tonight!" elseif d.Gain > 1 then `You slept well: +{d.Gain} days!` else `+{d.Coins} coins`, if tonight == "Big" then RED else GOLD)
 	SfxController.Fx("Purchase")
+	-- v180: nobody should be surprised by a boss: two days, one day and the morning before
+	local left = RS:GetAttribute("Run_BossIn")
+	if left and left <= 2 then
+		task.delay(4.5, function()
+			local name = RunHud.BossName()
+			Banner(if left == 0 then "BOSS TONIGHT!" else `BOSS IN {left} {if left == 1 then "NIGHT" else "NIGHTS"}!`, `{name}. Build traps and get ready!`, RED)
+			sound("TrailerHit", 0.5)
+		end)
+	end
 end
 function on.Over(d)
 	closeTrade()
+	if d.Won then -- (v180: first the ending)
+		closeBench()
+		closeOut()
+		task.wait(1.2)
+		local ok, err = pcall(require(Controllers.RunFinale).Play)
+		if not ok then
+			warn("[PRIMAL HOUR] finale:", err)
+		end
+		-- (a friend may have gone on already)
+		if RS:GetAttribute("Run_State") == "Over" then
+			showOver(d)
+		end
+		return
+	end
 	task.delay(1.6, showOver, d)
 end
 function on.Votes(d)
@@ -795,14 +836,29 @@ end
 function on.LightsOn()
 	sound("PowerUp")
 end
+local RAID_JOB = {
+	Nest = "Find the hidden keys!", Plane = "Bring fuel to the plane!", Temple = "Light all the fires!",
+	Tower = "Send the signal!", Crystals = "Smash the giant amber!", Lab = "Turn on all the power!",
+}
 function on.RaidStart(d)
-	if d.Room == 1 then
-		sound("TrailerHit", 0.6)
-		Banner(d.Name, if d.Level > 1 then `Level {d.Level}: they are stronger!` else "3 floors. Beat them all!", d.Color)
-	else
-		sound("TrailerHit", 0.4)
-		Banner(`FLOOR {d.Room}`, if d.Room == 3 then "The last one!" else "Here they come!", d.Color)
+	sound("TrailerHit", 0.6)
+	Banner(d.Name, if d.First and d.Level > 1 then `Level {d.Level}: they are stronger!` else RAID_JOB[d.Id] or "Beat them all!", d.Color)
+end
+function on.RaidPhase(d)
+	sound("TrailerHit", 0.5)
+	Banner(d.Text, d.Sub, d.Color)
+end
+function on.RaidSearch(d)
+	if d.Found then
+		SfxController.Fx("LevelUpFanfare", nil, 0.5)
+		Banner("YOU FOUND THE KEY!", "The gate is open!", GOLD)
+	elseif d.By == player.UserId then
+		NotifyUI.Toast("No key in here!", "Info")
 	end
+end
+function on.RaidOpen()
+	SfxController.Fx("LevelUpFanfare", nil, 0.6)
+	Banner("THE VAULT IS OPEN!", "Go and get the chest!", GOLD)
 end
 function on.RaidWave(d)
 	if d.Group > 1 then
@@ -821,7 +877,7 @@ function on.RaidWon()
 	SfxController.Fx("LevelUpFanfare", nil, 0.7)
 end
 function on.RaidLost()
-	NotifyUI.Toast("The floor starts over!", "Warning")
+	NotifyUI.Toast("You left the raid! Go back in!", "Warning")
 end
 function on.HaveIt(d)
 	NotifyUI.Toast(if d.What == "Light" then "You have a flashlight already!" else "Your pickaxe is just as good!", "Info")
@@ -829,7 +885,7 @@ end
 -- the lost scientists (v177)
 function on.LostFind(d)
 	sound("Click")
-	NotifyUI.Toast(`Go and find {d.Name}!`, "Info")
+	NotifyUI.Toast(`Go and find {d.Name}! {string.rep("\u{1F480}", (d.Hard or 0) + 1)}`, "Info") -- (skulls = how hard)
 end
 function on.LostFar(d)
 	NotifyUI.Toast(`Make the fire bigger to reach {d.Name}!`, "Warning")
@@ -837,18 +893,15 @@ end
 function on.LostSafe(d)
 	NotifyUI.Toast(if d.Name then `{d.Name} is safe!` else "Everybody is on the way home!", "Info")
 end
-function on.LostGuards(d)
-	NotifyUI.Toast(if d.Task == "Seals" then `Smash the dark stones! {d.N} left` elseif d.Task == "Key" then "One of them has the key!" else "Beat the guards first!", "Warning")
+function on.LostKey(d)
+	NotifyUI.Toast(if d.Left and d.Left > 0 then `You got a key! {d.Left} left!` else "You got the key! Open the cage!", "Info")
 end
-function on.LostKey()
-	NotifyUI.Toast("You got the key! Open the cage!", "Info")
-end
-function on.LostSeal(d)
-	NotifyUI.Toast(if d.Left > 0 then `{d.Left} dark stone{if d.Left == 1 then "" else "s"} left!` else "The cage is free! Open it!", "Info")
-end
-function on.LostTurn(d)
-	if d.N < d.Of then
-		NotifyUI.Toast(`Turn {d.N} of {d.Of}! More of them are coming!`, "Warning")
+function on.LostRune(d)
+	if d.Good then
+		SfxController.Fx("PowerUp", d.Pos, 0.8, 0.8 + d.N * 0.12)
+	else
+		SfxController.Fx("PowerDown", d.Pos, 1)
+		NotifyUI.Toast("Wrong stone! Start again!", "Warning")
 	end
 end
 function on.LostHunt()
@@ -867,6 +920,9 @@ end
 function on.LostHome(d)
 	SfxController.Fx("LevelUpFanfare", nil, 0.7)
 	Banner(`{string.upper(d.Name)} IS SAFE`, `{d.Perk or "Days go by faster!"}  {d.N}/{d.Of}`, GOLD)
+	if d.N < d.Of then
+		task.delay(4, NotifyUI.Toast, "The next one is guarded better!", "Warning")
+	end
 end
 -- v178: chests and the special nights (the pictures are in Controllers/RunNight)
 function on.HaveBetter(d)
@@ -908,9 +964,16 @@ end
 function on.HitBack()
 	NotifyUI.Toast("Hit back!", "Info")
 end
+local LUCK = { Bad = { "BAD LUCK!", Color3.fromRGB(190, 190, 200) }, Okay = { "NOT BAD!", Color3.fromRGB(110, 220, 130) }, Good = { "GOOD LUCK!", Color3.fromRGB(90, 180, 255) }, Amazing = { "AMAZING LUCK!", GOLD } }
 function on.DinoTurn(d)
+	local def = require(Shared.Config.Dinos).List[d.Species]
+	local name = def and def.DisplayName or "dino"
 	if d.Player ~= player then
-		NotifyUI.Toast(`{d.Player.DisplayName} is a dino!`, "Info")
+		NotifyUI.Toast(`{d.Player.DisplayName} is a {name}!`, "Info")
+	else
+		local l = LUCK[d.Luck] or LUCK.Okay
+		Banner(l[1], `You are a {name} for {d.Seconds} seconds!`, l[2])
+		sound("PowerUp", 0.7)
 	end
 end
 function on.Fell(d)
