@@ -14,6 +14,7 @@ local BlockKit = require(Shared.Modules.BlockKit)
 local Config = require(Shared.Config.Survival)
 local RunProps = require(script.Parent.RunProps)
 local RunHalls = require(script.Parent.RunHalls)
+local RunSkin = require(script.Parent.RunSkin)
 
 local RunForts = {}
 
@@ -256,21 +257,34 @@ local function machine(p: any, x: number, z: number, rng: Random)
 	p:Glow(V(0.4, 0.4, 0.1), CF(x + 1.4, 3.2, z - 1.86), if rng:NextNumber() < 0.5 then RGB(200, 60, 50) else RGB(90, 170, 90))
 end
 
-local function pod(p: any, x: number, z: number, rng: Random)
-	if rng:NextNumber() < 0.5 then
-		desk(p, x, z, rng)
-		return
-	end
-	p:Drum(x, 0.12, z, 4.6, 1, C.SteelDark)
-	p:Drum(x, 6, z, 4.6, 1, C.SteelDark)
-	p:At(V(3.1, 5, 3.1), CF(x, 3.5, z), RGB(140, 220, 160), { studs = false, mat = GLASS, transp = 0.35 })
-	p:Trim(V(4.2, 0.08, 2.6), CF(x + 1.6, 0.2, z + 2.2), RGB(96, 170, 84))
-end
-
 local function altar(p: any, x: number, z: number, _rng: Random)
 	p:Box(x - 2.6, 0.12, z - 2.2, x + 2.6, 1, z + 2.2, C.StoneDark)
 	p:Box(x - 1.9, 1, z - 1.5, x + 1.9, 4, z + 1.5, C.StoneLight)
 	p:Box(x - 2.3, 4, z - 1.9, x + 2.3, 4.7, z + 1.9, C.GoldDark, { studs = false })
+end
+
+-- v181: every cover is a model of its own with its own skin
+RunForts.Covers = {
+	Boxes = boxes, Sandbags = sandbags, Sofa = sofa, Desk = desk, Machine = machine, Altar = altar,
+	Pod = function(p: any, x: number, z: number, _rng: Random)
+		p:Drum(x, 0.12, z, 4.6, 1, C.SteelDark)
+		p:Drum(x, 6, z, 4.6, 1, C.SteelDark)
+		p:At(V(3.1, 5, 3.1), CF(x, 3.5, z), RGB(140, 220, 160), { studs = false, mat = GLASS, transp = 0.35 })
+		p:Trim(V(4.2, 0.08, 2.6), CF(x + 1.6, 0.2, z + 2.2), RGB(96, 170, 84))
+	end,
+} :: { [string]: any }
+function RunForts.Cover(kind: string, parent: Instance, cf: CFrame)
+	local p = pen(parent, "Cover_" .. kind, cf)
+	RunForts.Covers[kind](p, 0, 0, Random.new(5))
+	RunSkin.Dress(p.Model, "Cover" .. kind, cf)
+end
+local function cover(...: string): (any, number, number, Random) -> ()
+	local kinds = { ... }
+	return function(p, x, z, rng)
+		local kind = kinds[rng:NextInteger(1, #kinds)]
+		local yaw = if kind == "Sofa" then rng:NextInteger(0, 3) * math.pi / 2 else rng:NextInteger(0, 1) * math.pi
+		RunForts.Cover(kind, p.Model, p.O * CF(x, 0, z) * ANG(0, yaw + rng:NextNumber(-0.12, 0.12), 0))
+	end
 end
 
 -- The six looks ---------------------------------------------------------------------------------------------------
@@ -283,7 +297,7 @@ local LOOKS: { [string]: Look } = {}
 
 LOOKS.Nest = { -- the lost hotel
 	Wall = RGB(176, 142, 112), Wall2 = RGB(104, 74, 62), Trim = RGB(214, 202, 176), Roof = RGB(92, 66, 58), Floor = { RGB(126, 92, 66), RGB(118, 86, 62) },
-	Rug = RGB(122, 44, 46), Gate = RGB(96, 88, 84), Lamp = RGB(255, 206, 130), Glass = RGB(82, 100, 112), Cover = sofa,
+	Rug = RGB(122, 44, 46), Gate = RGB(96, 88, 84), Lamp = RGB(255, 206, 130), Glass = RGB(82, 100, 112), Cover = cover("Sofa"),
 	Front = function(p, _rng)
 		-- striped awnings and little balconies
 		for _, x in { -24, 24 } do
@@ -332,40 +346,27 @@ LOOKS.Nest = { -- the lost hotel
 
 LOOKS.Plane = { -- the air hangar
 	Wall = RGB(120, 132, 142), Wall2 = RGB(66, 76, 88), Trim = RGB(196, 158, 62), Roof = RGB(98, 112, 124), Floor = { RGB(108, 112, 120), RGB(98, 102, 110) },
-	Rug = RGB(88, 92, 100), Gate = RGB(196, 158, 62), Lamp = RGB(226, 236, 255), Glass = RGB(74, 104, 126), Smooth = true, Cover = boxes,
+	Rug = RGB(88, 92, 100), Gate = RGB(196, 158, 62), Lamp = RGB(226, 236, 255), Glass = RGB(74, 104, 126), Smooth = true, Cover = cover("Boxes"),
 }
 
 LOOKS.Temple = { -- the old temple
 	Wall = RGB(142, 134, 116), Wall2 = RGB(96, 90, 80), Trim = RGB(176, 142, 66), Roof = RGB(126, 120, 104), Floor = { RGB(136, 128, 112), RGB(126, 118, 104) },
-	Rug = RGB(108, 100, 86), Gate = C.GoldDark, Lamp = RGB(255, 196, 110), Glass = RGB(46, 50, 58), Slits = true, Cover = altar,
+	Rug = RGB(108, 100, 86), Gate = C.GoldDark, Lamp = RGB(255, 196, 110), Glass = RGB(46, 50, 58), Slits = true, Cover = cover("Altar"),
 }
 
 LOOKS.Tower = { -- the radio station
 	Wall = RGB(110, 124, 100), Wall2 = RGB(70, 80, 66), Trim = RGB(172, 176, 160), Roof = RGB(82, 92, 78), Floor = { RGB(104, 96, 82), RGB(96, 88, 76) },
-	Rug = RGB(74, 84, 70), Gate = RGB(90, 96, 88), Lamp = RGB(255, 226, 160), Glass = RGB(72, 92, 96), Cover = function(p, x, z, rng)
-		if rng:NextNumber() < 0.5 then
-			sandbags(p, x, z, rng)
-		else
-			desk(p, x, z, rng)
-		end
-	end,
+	Rug = RGB(74, 84, 70), Gate = RGB(90, 96, 88), Lamp = RGB(255, 226, 160), Glass = RGB(72, 92, 96), Cover = cover("Sandbags", "Desk"),
 }
 
 LOOKS.Crystals = { -- the amber factory
 	Wall = RGB(142, 86, 66), Wall2 = RGB(84, 58, 52), Trim = RGB(176, 164, 144), Roof = RGB(76, 70, 72), Floor = { RGB(112, 104, 98), RGB(102, 94, 90) },
-	Rug = RGB(92, 84, 80), Gate = C.Rust, Lamp = RGB(255, 190, 100), Glass = RGB(86, 92, 88), Cover = function(p, x, z, rng)
-		if rng:NextNumber() < 0.65 then
-			machine(p, x, z, rng)
-		else
-			boxes(p, x, z, rng)
-			crystal(p, CF(x - 2.8, 0, z + 1.4) * ANG(0, 0.6, 0.25), 1.2, 4, true)
-		end
-	end,
+	Rug = RGB(92, 84, 80), Gate = C.Rust, Lamp = RGB(255, 190, 100), Glass = RGB(86, 92, 88), Cover = cover("Machine", "Machine", "Boxes"),
 }
 
 LOOKS.Lab = { -- the dino lab
 	Wall = RGB(134, 138, 148), Wall2 = RGB(78, 82, 98), Trim = RGB(104, 78, 134), Roof = RGB(112, 116, 128), Floor = { RGB(104, 106, 116), RGB(96, 98, 108) },
-	Rug = RGB(82, 84, 98), Gate = RGB(104, 78, 134), Lamp = RGB(206, 196, 240), Glass = RGB(78, 92, 118), Smooth = true, Cover = pod,
+	Rug = RGB(82, 84, 98), Gate = RGB(104, 78, 134), Lamp = RGB(206, 196, 240), Glass = RGB(78, 92, 118), Smooth = true, Cover = cover("Pod", "Desk"),
 }
 
 -- Windows ----------------------------------------------------------------------------------------------------------
@@ -374,22 +375,22 @@ LOOKS.Lab = { -- the dino lab
 local function window(p: any, look: Look, at: CFrame, w: number, h: number, rng: Random)
 	if look.Slits then -- old stone has no glass: two narrow slits under a heavy stone
 		for _, x in { -1.5, 1.5 } do
-			p:At(V(1.3, h, 2.1), at * CF(x, 0, 0), if rng:NextNumber() < 0.25 then RGB(120, 78, 30) else RGB(20, 18, 20), { studs = false, deco = true })
+			p:At(V(1.3, h, 2.1), at * CF(x, 0, 0), if rng:NextNumber() < 0.25 then RGB(120, 78, 30) else RGB(20, 18, 20), { studs = false, deco = true, name = "WindowTrim" })
 		end
-		p:At(V(w + 0.8, 1.2, 2.7), at * CF(0, h / 2 + 0.6, 0), look.Wall2, { studs = false, deco = true })
-		p:At(V(w + 0.8, 0.8, 2.9), at * CF(0, -h / 2 - 0.4, 0), look.Wall2, { studs = false, deco = true })
+		p:At(V(w + 0.8, 1.2, 2.7), at * CF(0, h / 2 + 0.6, 0), look.Wall2, { studs = false, deco = true, name = "WindowTrim" })
+		p:At(V(w + 0.8, 0.8, 2.9), at * CF(0, -h / 2 - 0.4, 0), look.Wall2, { studs = false, deco = true, name = "WindowTrim" })
 		return
 	end
-	p:At(V(w + 1.2, h + 1.2, 1.9), at, look.Trim, { studs = false, deco = true })
+	p:At(V(w + 1.2, h + 1.2, 1.9), at, look.Trim, { studs = false, deco = true, name = "WindowTrim" })
 	local roll = rng:NextNumber()
 	if roll < 0.22 then -- somebody left the light on
-		p:At(V(w, h, 2.1), at, look.Lamp:Lerp(Color3.new(), 0.42), { studs = false, deco = true, mat = NEON })
+		p:At(V(w, h, 2.1), at, look.Lamp:Lerp(Color3.new(), 0.42), { studs = false, deco = true, mat = NEON, name = "Window" })
 	else
-		p:At(V(w, h, 2.1), at, if roll < 0.5 then RGB(22, 24, 32) else look.Glass, { studs = false, deco = true })
+		p:At(V(w, h, 2.1), at, if roll < 0.5 then RGB(22, 24, 32) else look.Glass, { studs = false, deco = true, name = "Window" })
 	end
-	p:At(V(0.35, h, 2.3), at, look.Trim, { studs = false, deco = true })
-	p:At(V(w, 0.35, 2.3), at, look.Trim, { studs = false, deco = true })
-	p:At(V(w + 2, 0.6, 2.9), at * CF(0, -h / 2 - 0.7, 0), look.Wall2, { studs = false, deco = true })
+	p:At(V(0.35, h, 2.3), at, look.Trim, { studs = false, deco = true, name = "WindowTrim" })
+	p:At(V(w, 0.35, 2.3), at, look.Trim, { studs = false, deco = true, name = "WindowTrim" })
+	p:At(V(w + 2, 0.6, 2.9), at * CF(0, -h / 2 - 0.7, 0), look.Wall2, { studs = false, deco = true, name = "WindowTrim" })
 	if roll > 0.78 then -- boarded up
 		for k, tilt in { 0.18, -0.12 } do
 			p:At(V(w + 2, 1, 0.3), at * CF(0, h * (0.2 - (k - 1) * 0.42), -1.3) * ANG(0, 0, tilt), if k == 1 then C.Wood else C.WoodDark, { studs = false, deco = true })
@@ -511,7 +512,7 @@ function RunForts.Build(id: string, parent: Instance, cf: CFrame, rng: Random): 
 		for _, z in { -22, 8 } do
 			up:At(V(0.3, 1.6, 0.3), CF(0, H - 1.8, z), C.Ink, { studs = false, deco = true })
 			local lamp = up:Glow(V(3, 0.5, 3), CF(0, H - 2.8, z), look.Lamp:Lerp(Color3.new(), 0.1))
-			up:Light(lamp, look.Lamp, 46, 0.75)
+			up:Light(lamp, look.Lamp, 36, 0.75)
 		end
 		for _, q in COVERS[f + 1] do
 			look.Cover(up, q[1], q[2], rng)
@@ -629,6 +630,7 @@ function RunForts.Build(id: string, parent: Instance, cf: CFrame, rng: Random): 
 			search[f][k] = cf * CF(q[1], (f - 1) * H + 0.12, q[2]) * ANG(0, q[3] * math.pi / 2, 0)
 		end
 	end
+	RunSkin.Dress(p.Model, "Hall" .. id, cf)
 	return {
 		Model = p.Model, Floors = floors, Dens = dens, Spots = { Search = search },
 		Gates = { [2] = gates[2], [3] = gates[3], Vault = gates[4] },

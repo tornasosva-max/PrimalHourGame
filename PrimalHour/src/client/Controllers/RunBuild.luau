@@ -210,7 +210,7 @@ function RunBuild.Start(entry: any)
 		for _, p in m:GetDescendants() do
 			if p:IsA("BasePart") then
 				p.CanCollide, p.CanQuery, p.CastShadow = false, false, false
-				p.Transparency = if p.Name == "Root" then 1 else 0.45
+				p.Transparency = if p.Transparency >= 1 then 1 else 0.45
 				p:AddTag("CameraIgnore")
 			end
 		end

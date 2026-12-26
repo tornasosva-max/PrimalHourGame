@@ -227,6 +227,29 @@ end
 
 -- Putting down, taking away ------------------------------------------------------------------------------------------
 
+-- it stands (Place has checked it; Survival/Keep puts a saved camp back with it)
+function Builds.Put(id: string, cf: CFrame, health: number?, cost: number?, items: { string }?)
+	local def = Config.Builds[id]
+	local m = RunBuilds.Build(id)
+	m:PivotTo(cf)
+	m:SetAttribute("Cost", cost or 0)
+	CollectionService:AddTag(m, "RunBuild")
+	local hp = if def.Health then math.min(def.Health, health or def.Health) else nil
+	local b: Built = { Id = id, Def = def, Model = m, CFrame = cf, Half = def.Size / 2, Health = hp, Cost = cost or 0, Next = 0 }
+	table.insert(list, b)
+	m.Parent = workspace:FindFirstChild("World")
+	if USE[id] then
+		USE[id](b)
+	end
+	if items and b.Items and b.Show then
+		for _, kind in items do
+			table.insert(b.Items, kind)
+		end
+		b.Show()
+	end
+	changed()
+end
+
 function Builds.Place(player: Player, id: any, x: any, z: any, yaw: any)
 	local entry = Builds.Entry(id)
 	local root = Run.Root(player)
@@ -238,6 +261,10 @@ function Builds.Place(player: Player, id: any, x: any, z: any, yaw: any)
 	end
 	local cf = CFrame.new(x, WorldShape.Height(x, z), z) * CFrame.Angles(0, yaw, 0)
 	if ((cf.Position - root.Position) * FLAT).Magnitude > 26 or Run.Bench < (entry.Bench or 1) then
+		return
+	end
+	if entry.AfterBoss and not Run.BossPast then
+		toast(player, "Beat the first boss first!")
 		return
 	end
 	if entry.Max and Builds.Count(id) >= entry.Max then
@@ -264,18 +291,8 @@ function Builds.Place(player: Player, id: any, x: any, z: any, yaw: any)
 			remove(o)
 		end
 	end
-	local m = RunBuilds.Build(id)
-	m:PivotTo(cf)
-	m:SetAttribute("Cost", entry.Cost)
-	CollectionService:AddTag(m, "RunBuild")
-	local b: Built = { Id = id, Def = def, Model = m, CFrame = cf, Half = def.Size / 2, Health = def.Health, Cost = entry.Cost, Next = 0 }
-	table.insert(list, b)
-	m.Parent = workspace:FindFirstChild("World")
-	if USE[id] then
-		USE[id](b)
-	end
+	Builds.Put(id, cf, nil, entry.Cost)
 	Run.AddGears(-entry.Cost)
-	changed()
 	all("BuiltUp", { Id = id, Pos = cf.Position, By = player.UserId, Beds = if def.Days then Run.Beds else nil })
 end
 

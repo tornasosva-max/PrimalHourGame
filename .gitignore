@@ -23,3 +23,4 @@ PrimalHour/tools/creatures/**/out/
 # v170: place files made by tools/make_place.py (rebuilt from the source)
 PrimalHour/places/
 PrimalHour/tools/props/out/
+PrimalHour/tools/voxel/out/

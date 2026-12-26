@@ -88,19 +88,21 @@ def Strong(p):  # welded steel plates with rivets, stripes and spikes on top
 # TRAPS ------------------------------------------------------------------------------------------------------------------
 
 @prop
-def Spikes(p):  # a frame in the ground; sharp trunks shoot up out of it (group Pop)
-    for s in (-1, 1):
-        p.at((6.2, .5, .6), (0, .2, s * 2.8), DARK, 'planks')
-        p.at((.6, .5, 5.2), (s * 2.8, .2, 0), DARK, 'planks')
-        for t in (-1, 1):
-            p.pipe((s * 2.8, 0, t * 2.8), (s * 2.8, .75, t * 2.8), .5, SDARK, 'metal')
-    p.at((5.2, .12, 5.2), (0, .06, 0), '3B2B20', 'wood')
+def Spikes(p):  # a ring of mud and stones full of crossed stakes; more stakes shoot up out of it (group Pop)
+    p.pipe((0, 0, 0), (0, .3, 0), 6, '5A4230', 'smooth')
+    p.pipe((0, 0, 0), (0, .36, 0), 5, '3B2B20', 'smooth')
+    for k in range(10):
+        a = k / 10 * math.tau + .15
+        s = 1.2 + (k * 7 % 4) * .16
+        p.ball((s, .9 + (k % 3) * .2, s * .9), (math.cos(a) * 2.9, .2, math.sin(a) * 2.9), STONE if k % 2 else STONED, 'stone')
+    for k in range(6):  # stakes that lean outwards all the time
+        a = k / 6 * math.tau + .5
+        x, z = math.cos(a), math.sin(a)
+        p.spike((x * 1.5, .1, z * 1.5), (x * 2.8, 2.1 + k % 2 * .4, z * 2.8), .55, WOOD if k % 2 else LIGHT, BONE, tipmat='smooth', n=3)
+        p.pipe((x * 1.85, .55, z * 1.85), (x * 2.1, .95, z * 2.1), .72, ROPE, 'cloth')
     p.group('Pop')
-    for i in range(3):
-        for j in range(3):
-            x, z = -1.7 + i * 1.7, -1.7 + j * 1.7
-            p.spike((x, .1, z), (x + (i - 1) * .3, 2.6, z + (j - 1) * .3), .66, WOOD, STEEL, tipmat='metal', n=3)
-
+    for x, z, h in ((0, 0, 3.4), (1.1, .5, 2.7), (-1, .7, 2.8), (.3, -1.2, 2.7), (-.9, -.8, 2.5)):
+        p.spike((x, .1, z), (x * 1.25, h, z * 1.25), .72, WOOD, STEEL, tipmat='metal', n=3)
 
 @prop
 def Tar(p):  # a black pool with bubbles, bones sticking out
@@ -624,6 +626,72 @@ def Seat(p):  # half a trunk to sit on with a fur over it
     p.ball((1.2, .4, .8), (1.5, 1.55, .1), MOSS, 'grass')
 
 
+# THINGS YOU THROW DOWN FROM YOUR BAR (v181: they were plain blocks before) ----------------------------------------------
+
+@prop
+def Snare(p):  # a loop of thick rope between bent sticks, leaves over it
+    for k in range(14):
+        a, b = k / 14 * math.tau, (k + 1) / 14 * math.tau
+        p.pipe((math.cos(a) * 1.75, .22, math.sin(a) * 1.75), (math.cos(b) * 1.75, .22, math.sin(b) * 1.75), .36, ROPE if k % 2 else shade(ROPE, .8), 'cloth')
+    for k in range(4):  # pegs with a knot
+        a = k / 4 * math.tau + .4
+        x, z = math.cos(a), math.sin(a)
+        p.pipe((x * 1.9, 0, z * 1.9), (x * 2.25, 1.15, z * 2.25), .36, WOOD, 'wood')
+        p.pipe((x * 2.25, 1.15, z * 2.25), (x * 2.29, 1.3, z * 2.29), .28, LIGHT, 'wood')
+        p.ball((.6, .5, .6), (x * 1.95, .38, z * 1.95), shade(ROPE, .75), 'cloth')
+    p.pipe((-2.6, 0, .4), (-2.3, 2.4, .3), .4, BARK, 'wood')  # the bent stick that pulls it tight
+    p.pipe((-2.3, 2.4, .3), (-1.4, 3.3, .1), .32, BARK, 'wood')
+    rope(p, (-1.4, 3.3, .1), (-1.35, .3, 0), .16)
+    p.ball((.5, .4, .5), (-1.4, 3.25, .1), ROPE, 'cloth')
+    for k in range(7):  # leaves that hide it
+        a = k * 2.4
+        r = .35 + k * .17
+        p.at((1.1, .1, .5), (math.cos(a) * r, .12 + k * .02, math.sin(a) * r), MOSS if k % 2 else '7FA84E', 'grass', rot=(0, a, .1))
+
+
+@prop
+def MeatBait(p):  # a big piece of meat on a bone, on a leaf
+    for k in range(5):
+        a = k / 5 * math.tau
+        p.at((1.5, .1, .7), (math.cos(a) * .75, .08, math.sin(a) * .75), MOSS if k % 2 else '7FA84E', 'grass', rot=(0, -a, 0))
+    p.ball((1.9, 1.3, 1.4), (-.15, .75, 0), 'B23A34')
+    p.ball((1.3, 1, 1.1), (.55, .72, 0), 'C9524A')
+    p.ball((.9, .5, 1), (-.4, 1.18, 0), 'E8B9A0')
+    p.pipe((.8, .75, 0), (1.95, 1, 0), .32, BONE, 'smooth')
+    for s in (-1, 1):
+        p.ball((.46, .46, .46), (2.02, 1.02 + s * .08, s * .18), BONE)
+    p.pipe((-1.05, .75, 0), (-1.35, .7, 0), .4, BONED, 'smooth')
+
+
+@prop
+def FernBundle(p):  # a bunch of fern tied with rope, berries in it
+    for k in range(9):
+        a = k / 9 * math.tau
+        x, z = math.cos(a), math.sin(a)
+        c = ('5E9A3E', '7CB84A', '4B8236')[k % 3]
+        p.pipe((x * .15, .1, z * .15), (x * .55, 1.1, z * .55), .3, c, 'grass')
+        p.pipe((x * .55, 1.1, z * .55), (x * 1.25, 1.7, z * 1.25), .42, c, 'grass')
+        p.pipe((x * 1.25, 1.7, z * 1.25), (x * 1.75, 1.45, z * 1.75), .28, shade(c, 1.15), 'grass')
+    p.pipe((0, .5, 0), (0, .85, 0), 1, ROPE, 'cloth')
+    p.ball((.7, .7, .7), (0, 1.5, 0), '5E9A3E', 'grass')
+    for k in range(5):
+        a = k * 1.3
+        p.ball((.36, .36, .36), (math.cos(a) * .7, 1.62 + k % 2 * .2, math.sin(a) * .7), 'D8453C')
+
+
+@prop
+def DinoLure(p):  # a horn on a little stand that calls them
+    for k in range(3):
+        a = k / 3 * math.tau
+        p.pipe((math.cos(a) * .9, 0, math.sin(a) * .9), (0, 1.5, 0), .24, BARK, 'wood')
+    p.pipe((0, 1.3, 0), (0, 1.6, 0), .5, ROPE, 'cloth')
+    pts = [(.95, 1.55, .5), (.45, 1.6, .2), (-.1, 1.85, -.15), (-.55, 2.3, -.5), (-.75, 2.85, -.75)]
+    for k in range(4):
+        p.pipe(pts[k], pts[k + 1], .32 + k * .2, shade(BONE, .8 + k * .07), 'smooth')
+    p.pipe(pts[4], (-.79, 2.95, -.79), 1.15, GOLD, 'metal')
+    p.pipe((-.79, 2.95, -.79), (-.8, 2.98, -.8), .8, INK, 'smooth')
+
+
 if __name__ == '__main__':
     argv = sys.argv[sys.argv.index('--') + 1:] if '--' in sys.argv else ['all']
     mode, names = argv[0], argv[1:]
@@ -631,5 +699,10 @@ if __name__ == '__main__':
     pick = [p for p in PROPS if not names or p.name in names]
     if mode in ('all', 'export') and not (mode == 'all' and names):
         export(PROPS, os.path.join(HERE, '..', '..', 'src', 'shared', 'Modules', 'PropData.luau'))
+    if mode == 'dump':  # (v181: for tools/voxel)
+        import json
+        json.dump({p.name: [dict(sh=b['sh'], s=list(b['s']), p=list(b['p']), r=[x for row in b['r'] for x in row], c='%02X%02X%02X' % tuple(b['c']), m=b['m'],
+                                 solid=bool(b['solid']), n=b['n'] or '', g=b['g'] or '', t=b['t']) for b in p.bits] for p in PROPS}, open(os.path.join(HERE, '..', 'voxel', 'out', 'props.json'), 'w'))
+        print('DUMP_OK')
     if mode in ('all', 'render'):
         shots(pick, os.path.join(HERE, 'out'))

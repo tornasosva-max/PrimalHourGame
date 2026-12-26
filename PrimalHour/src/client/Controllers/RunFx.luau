@@ -94,6 +94,40 @@ function on.ShotHit(d)
 	end
 end
 
+-- v181: Dr. Rosa throws a heal: a little bottle that flies in a curve and bursts into green sparks
+local GREEN = C3(120, 255, 140)
+function on.HealToss(d)
+	if not near(d.From, 220) then
+		return
+	end
+	local bottle = part(Vector3.new(1, 1.2, 1), CFrame.new(d.From), GREEN, 0)
+	local cork = part(Vector3.new(0.5, 0.5, 0.5), CFrame.new(d.From), C3(150, 104, 60), 0)
+	cork.Material = Enum.Material.SmoothPlastic
+	local t0, dist = os.clock(), (d.To - d.From).Magnitude
+	SfxController.Fx("Whoosh", d.From, 0.6, 1.3)
+	local c
+	c = RunService.RenderStepped:Connect(function()
+		local k = math.min(1, (os.clock() - t0) / d.Time)
+		local cf = CFrame.new(d.From:Lerp(d.To, k) + Vector3.new(0, math.sin(k * math.pi) * (2 + dist * 0.16), 0)) * CFrame.Angles(k * 11, k * 4, 0)
+		bottle.CFrame, cork.CFrame = cf, cf * CFrame.new(0, 0.8, 0)
+		if k >= 1 then
+			c:Disconnect()
+			bottle:Destroy()
+			cork:Destroy()
+		end
+	end)
+end
+function on.HealHit(d)
+	if near(d.Pos, 200) then
+		bits(d.Pos, GREEN, 9, 0.8)
+		SfxController.Fx("Splat", d.Pos, 0.5, 1.5)
+	end
+	if table.find(d.Ids, player.UserId) then
+		SfxController.Fx("SeedPop", nil, 0.8, 1.3)
+		require(Controllers.Parent.UI.RunUI).Float(d.Pos + Vector3.new(0, 3, 0), "\u{1F49A}", `+{d.N}`)
+	end
+end
+
 local function stepShots()
 	local t = os.clock()
 	for i = #shots, 1, -1 do

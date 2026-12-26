@@ -4,8 +4,9 @@
 -- the leader. A countdown runs; when it ends (or the leader presses GO) the team goes to its own survival
 -- server together (TravelService). State is written on the pad's attributes for the clients:
 --   Count, Members ("id,id"), Leader (UserId), GoAt (server time, 0 = nobody there), Friends, Leaving
--- Remote "Lobby": c->s "Go" | "Friends" | "Leave";
---                 s->c "Launch" ({ Ids, Place }) | "Back" (text) | "Bump" (text) | "Board" (rows)
+-- v181: somebody who dropped out of a run gets a card with BACK TO YOUR RUN (Survival/Keep knows which one).
+-- Remote "Lobby": c->s "Go" | "Friends" | "Leave" | "Rejoin";
+--                 s->c "Launch" ({ Ids, Place }) | "Back" (text) | "Bump" (text) | "Board" (rows) | "Rejoin" ({ Night } or nil)
 
 local CollectionService = game:GetService("CollectionService")
 local DataStoreService = game:GetService("DataStoreService")
@@ -18,6 +19,7 @@ local Net = require(ReplicatedStorage.Shared.Modules.Net)
 local Services = ServerScriptService.Server.Services
 local DataService = require(Services.DataService)
 local TravelService = require(Services.TravelService)
+local Keep = require(Services.Survival.Keep)
 
 local LobbyService = {}
 
@@ -194,6 +196,36 @@ local function openWorld(player: Player)
 	TravelService.Go({ player }, "World")
 end
 
+-- v181: back into the run this player dropped out of
+local looking: { [Player]: boolean } = {}
+local function rejoin(player: Player)
+	if travelling[player] or looking[player] then
+		return
+	end
+	looking[player] = true
+	local run = Keep.Find(player.UserId)
+	looking[player] = nil
+	if player.Parent ~= Players or travelling[player] then
+		return
+	end
+	if not run then
+		Net.Get("Lobby"):FireClient(player, "Rejoin", nil)
+		Net.Get("Lobby"):FireClient(player, "Bump", "That run is over!")
+		return
+	end
+	travelling[player] = true
+	player:SetAttribute("Travelling", true)
+	remove(player)
+	freeze(player, true)
+	Net.Get("Lobby"):FireClient(player, "Launch", { Ids = { player.UserId }, Place = "Survival", Title = `BACK TO DAY {run.Night}` })
+	task.wait(2.5)
+	if not TravelService.CanGo("Survival") then
+		comeBack(player, "This works in the real game!")
+		return
+	end
+	TravelService.Go({ player }, "Survival", { RunId = run.RunId })
+end
+
 -- The board ------------------------------------------------------------------------------------------------
 
 local function refreshBoard()
@@ -276,10 +308,22 @@ function LobbyService.Init()
 	end
 	Players.PlayerRemoving:Connect(function(player)
 		remove(player)
-		travelling[player], bumpedAt[player] = nil, nil
+		travelling[player], bumpedAt[player], looking[player] = nil, nil, nil
 	end)
 	DataService.ProfileLoaded:Connect(function(player)
 		Net.Get("Lobby"):FireClient(player, "Board", board)
+		-- (the run may still be writing down that this player is gone: look again a bit later)
+		for _, wait in { 0, 12 } do
+			task.wait(wait)
+			if player.Parent ~= Players or travelling[player] then
+				return
+			end
+			local run = Keep.Find(player.UserId)
+			if run then
+				Net.Get("Lobby"):FireClient(player, "Rejoin", run)
+				return
+			end
+		end
 	end)
 	TravelService.Failed:Connect(function(player)
 		if travelling[player] then
@@ -288,6 +332,10 @@ function LobbyService.Init()
 	end)
 
 	Net.OnServerEvent("Lobby", 4, 8, function(player, action)
+		if action == "Rejoin" then
+			rejoin(player)
+			return
+		end
 		local pad = padOf[player]
 		if not pad or pad.Busy then
 			return

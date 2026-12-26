@@ -64,8 +64,10 @@ function TravelService.Go(players: { Player }, place: string, o: { RunId: string
 	if opts.RunId then
 		options.ReservedServerId = opts.RunId
 	end
-	if opts.Data then
-		options:SetTeleportData(opts.Data)
+	if opts.Data or opts.RunId then
+		local data = table.clone(opts.Data or {})
+		data.Run = opts.RunId -- (the run's server remembers it: Survival/Keep)
+		options:SetTeleportData(data)
 	end
 	for _, p in list do
 		travelling[p] = { Place = place, Options = options, Tries = 1 }

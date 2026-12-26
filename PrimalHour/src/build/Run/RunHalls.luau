@@ -13,6 +13,7 @@
 local Shared = game:GetService("ReplicatedStorage").Shared
 local BlockKit = require(Shared.Modules.BlockKit)
 local RunProps = require(script.Parent.RunProps)
+local RunSkin = require(script.Parent.RunSkin)
 
 local RunHalls = {}
 
@@ -172,7 +173,7 @@ end
 
 local function lamp(p: any, look: any, x: number, y: number, z: number, range: number?)
 	p:At(V(0.3, 1.6, 0.3), CF(x, y + 1, z), C.Ink, DECO)
-	p:Light(p:Glow(V(3, 0.5, 3), CF(x, y, z), look.Lamp:Lerp(Color3.new(), 0.1)), look.Lamp, range or 46, 0.75)
+	p:Light(p:Glow(V(3, 0.5, 3), CF(x, y, z), look.Lamp:Lerp(Color3.new(), 0.1)), look.Lamp, math.min(range or 46, 36), 0.75) -- (v181: not through the walls)
 end
 
 -- Things the goals use --------------------------------------------------------------------------------------------------
@@ -730,6 +731,7 @@ function RunHalls.Build(id: string, parent: Instance, cf: CFrame, rng: Random, l
 	floors.Name = "Floors"
 	floors.Parent = p.Model
 	local info = HALL[id](p, { Look = look, Floors = floors, Name = name, CFrame = cf, Cover = look.Cover, Window = window, Rng = rng })
+	RunSkin.Dress(p.Model, "Hall" .. id, cf) -- (v181: the studded model from Blender goes over the plain blocks)
 	info.Model, info.Floors = p.Model, floors
 	info.Chest, info.Small, info.Rest = cf * info.Chest, cf * info.Small, { cf * info.Rest }
 	for key, list in info.Spots do -- (the places are given in the building's own space)

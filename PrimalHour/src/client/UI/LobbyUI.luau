@@ -158,6 +158,43 @@ local function refreshCard()
 	end
 end
 
+-- BACK TO YOUR RUN (v181) --------------------------------------------------------------------------------------------
+
+local back: ImageLabel? = nil
+local function showRejoin(run: any?)
+	if back then
+		back:Destroy()
+		back = nil
+	end
+	if not run or trip then
+		return
+	end
+	local c = Cartoon.Card(gui, Cartoon.GREEN, {
+		Name = "Rejoin", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.42), Size = UDim2.fromOffset(430, 250), SliceScale = 0.5, ZIndex = 20,
+	})
+	Cartoon.FitToScreen(c, 430, 250, 40)
+	back = c
+	Cartoon.Icon(c, "Fire", 92, { AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 12), ZIndex = 22 })
+	Cartoon.TitleText(c, "YOUR RUN IS STILL ON!", 32, { TextXAlignment = CENTER, Position = UDim2.fromOffset(0, 104), Size = UDim2.new(1, 0, 0, 38), ZIndex = 22 })
+	local go = Cartoon.GlossButton({ Parent = c, Name = "Go", Text = `GO BACK: DAY {run.Night}`, Color = Cartoon.BLUE, Size = UDim2.fromOffset(330, 70), Position = UDim2.fromOffset(50, 156), TextSize = 32 })
+	for _, d in c:GetDescendants() do
+		if d:IsA("GuiObject") and d.ZIndex < 21 then
+			d.ZIndex += 21
+		end
+	end
+	go.Activated:Connect(function()
+		sound("Click")
+		showRejoin(nil)
+		Net.Get("Lobby"):FireServer("Rejoin")
+	end)
+	Cartoon.CloseButton(c, function()
+		sound("Click")
+		showRejoin(nil)
+	end, 24, 48)
+	Cartoon.PopIn(c)
+	sound("PowerUp", 0.5)
+end
+
 -- CLASSES / SKILLS / SHOP ----------------------------------------------------------------------------------------
 
 local menu: Frame
@@ -330,6 +367,7 @@ local function launch(info: any)
 	trip = t
 	GuiService.TouchControlsEnabled = false
 	card.Root.Visible = false
+	showRejoin(nil)
 	shownPad = nil
 	menu.Visible = false
 	require(script.Parent.Tablet).Close()
@@ -339,7 +377,7 @@ local function launch(info: any)
 		TweenService:Create(white, TweenInfo.new(0.9), { BackgroundTransparency = 0, BackgroundColor3 = Color3.fromRGB(190, 240, 255) }):Play()
 		return
 	end
-	teleportGui("SURVIVE 30 NIGHTS")
+	teleportGui(info.Title or "SURVIVE 30 NIGHTS")
 	sound("Rumble", 0.7)
 	sound("PowerUp")
 	-- 1. the pad's light swallows you   2. the fall through time
@@ -356,7 +394,7 @@ local function launch(info: any)
 	TweenService:Create(white, TweenInfo.new(0.7), { BackgroundTransparency = 1 }):Play()
 	task.wait(1)
 	if trip == t then
-		text.Text = "SURVIVE 30 NIGHTS"
+		text.Text = info.Title or "SURVIVE 30 NIGHTS"
 		text.Visible = true
 		Cartoon.PopIn(text, 0.3)
 		sound("TrailerHit", 0.7)
@@ -383,6 +421,8 @@ function LobbyUI.Init()
 		elseif kind == "Bump" then
 			sound("Click")
 			NotifyUI.Toast(data, "Warning")
+		elseif kind == "Rejoin" then
+			showRejoin(data)
 		elseif kind == "Board" and type(data) == "table" then
 			drawBoard(data)
 		end

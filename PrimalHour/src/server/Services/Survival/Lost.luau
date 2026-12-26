@@ -9,7 +9,8 @@
 --   * take the scientist on your back and carry them to the campfire. The pack smells it and comes after you
 --   * fall on the way and they sit down where you fell: somebody has to pick them up again
 --   * every scientist who is home lets each night count one day more (like a bed), so thirty days go by faster, and
---     does something for you as well (Perk: the fire heals, it burns slower, stronger tools, longer light)
+--     does something for you as well (Perk: the fire burns slower, stronger tools, longer light)
+--   * v181: once they are home they walk around and work for you, each in their own way (Survival/Helpers)
 -- Who they are and who guards them: Config.Survival.Lost.
 -- ReplicatedStorage: Run_Found (how many are safe), Run_FindPos / Run_FindName (where the board points).
 
@@ -25,6 +26,7 @@ local Services = ServerScriptService.Server.Services
 local DinoService = require(Services.DinoService)
 local DownedService = require(Services.DownedService)
 local Events = require(Services.Survival.Events)
+local Helpers = require(Services.Survival.Helpers)
 local Press = require(Services.Survival.Press)
 
 local Lost = {}
@@ -50,8 +52,18 @@ local people: { [number]: Person } = {}
 local Run: any
 local board: any = nil
 local shownFor: number? = nil
--- where they sit at the camp
-local HOME = { Vector3.new(9.4, 0, 9), Vector3.new(5.6, 0, 11.8), Vector3.new(1.2, 0, 13), Vector3.new(-5, 0, 12.4) }
+-- where they arrive in the camp
+local HOME = { Vector3.new(13, 0, 15), Vector3.new(4, 0, 19), Vector3.new(-7, 0, 18), Vector3.new(-17, 0, 10) }
+
+local function count(): number
+	local n = 0
+	for _, p in people do
+		if p.State == "Safe" then
+			n += 1
+		end
+	end
+	return n
+end
 
 local function tell(player: Player, kind: string, data: any?)
 	Net.Get("Run"):FireClient(player, kind, data or {})
@@ -117,16 +129,6 @@ end
 
 local function pose(p: Person, name: string)
 	p.Model:SetAttribute("Pose", name)
-end
-
-local function count(): number
-	local n = 0
-	for _, p in people do
-		if p.State == "Safe" then
-			n += 1
-		end
-	end
-	return n
 end
 
 local function hard(p: Person): any
@@ -515,7 +517,8 @@ local function chase(p: Person, player: Player, root: BasePart)
 	tell(player, "LostHunt")
 end
 
-local function home(p: Person)
+-- quiet = was home already (a run that goes on on a new server, Survival/Keep); hp = how they were
+local function home(p: Person, quiet: boolean?, hp: number?)
 	local player = p.By
 	if p.Weld then
 		p.Weld:Destroy()
@@ -527,6 +530,8 @@ local function home(p: Person)
 	local at = HOME[p.Index]
 	local y = WorldShape.Height(at.X, at.Z)
 	p.Model:PivotTo(CFrame.lookAt(Vector3.new(at.X, y, at.Z), Vector3.new(0, y, 0)))
+	p.Prompt.Enabled = false
+	Helpers.Add(p.Index, p.Def, p.Model, hp)
 	if player then
 		player:SetAttribute("Run_Carry", nil)
 	end
@@ -548,14 +553,52 @@ local function home(p: Person)
 	local n = count()
 	RS:SetAttribute("Run_Found", n)
 	Run.SetFound(n)
-	for _, q in game:GetService("Players"):GetPlayers() do
+	for _, q in if quiet then {} else game:GetService("Players"):GetPlayers() do
 		Run.Bank(q, 40)
 	end
-	Run.Fire("LostHome", { Name = p.Def.Name, Perk = p.Def.PerkText, N = n, Of = #Config.Lost, Pos = p.Model:GetPivot().Position })
+	if not quiet then
+		Run.Fire("LostHome", { Name = p.Def.Name, Perk = p.Def.PerkText, N = n, Of = #Config.Lost, Pos = p.Model:GetPivot().Position })
+	end
 	-- the others are guarded better from now on (not under somebody's feet: Lost.Step does it when nobody is near)
 	for _, q in people do
 		q.Harder = q.State == "Cage"
 	end
+end
+
+-- v181: they were home when the run was saved
+function Lost.Restore(all: { any })
+	for _, e in all do
+		local h = Helpers.List[e[1]]
+		if h then
+			h.Health, h.Down = e[2], e[2] <= 0
+			Helpers.Show(h)
+		end
+	end
+end
+function Lost.Keep(): { any }
+	local out = {}
+	for i, h in Helpers.List do
+		table.insert(out, { i, math.round(h.Health) })
+	end
+	return out
+end
+function Lost.Bring(i: number, quiet: boolean?)
+	local p = people[i]
+	if not p or p.State ~= "Cage" then
+		return
+	end
+	p.Done, p.Lock.Enabled, p.Sign.Parent.Enabled = true, false, false
+	for _, x in p.Things do
+		x:Destroy()
+	end
+	table.clear(p.Things)
+	for m in p.Mobs do
+		DinoService.Despawn(m)
+	end
+	table.clear(p.Mobs)
+	local door = p.Cage.Door :: Model
+	door:PivotTo(door:GetPivot() * CFrame.Angles(0, math.rad(110), 0))
+	home(p, quiet)
 end
 
 -- the guards are only there while somebody is near (they sleep on the server otherwise)
@@ -651,6 +694,7 @@ end
 function Lost.Setup(run: any, map: any)
 	Run = run
 	Lost.Clear()
+	Helpers.Setup(run)
 	local RunPlaces = require(ServerStorage.Build.Run.RunPlaces)
 	local folder = workspace:FindFirstChild("RunLost") or Instance.new("Folder")
 	folder.Name = "RunLost"

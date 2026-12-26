@@ -164,7 +164,9 @@ function PlaceSetup.RunAsync(publish: boolean?): { [string]: any }
 	local PropKit = require(script.Parent.Voxel.PropKit)
 	for _, m in ServerStorage:GetChildren() do
 		local kit = string.match(m.Name, "^Kit_(%w+)$")
-		if kit then
+		if kit and string.sub(kit, 1, 3) == "Run" then -- (v181: the studded models of the survival run)
+			report[m.Name] = require(script.Parent.Run.RunSkin).Install(m)
+		elseif kit then
 			local r = PropKit.Install(kit, m)
 			report["Kit_" .. kit] = `{r.installed} props, {#r.missing} unknown, {#r.sizeMismatch} wrong size`
 		end

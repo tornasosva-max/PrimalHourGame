@@ -13,6 +13,7 @@
 --   * beds at the workbench: every night counts one day more for each of them.
 --   * down: a friend can pick you up. Dead: you're back at sunrise, or at once while the team has hearts
 --     left. Everybody down = the run is over.
+--   * v181: somebody who drops out can come back, and a whole run can go on on a new server (Survival/Keep).
 --   * every sunrise pays coins into the real save (DataService.GetSave); everything else is only for the run.
 -- Numbers: Config.Survival. The client side is SurvivalController + RunUI, over the "Run" remote and the
 -- ReplicatedStorage / Player attributes that start with Run_.
@@ -51,7 +52,9 @@ local DamageService = require(Services.DamageService)
 local Events = require(Services.Survival.Events)
 local Fighters = require(Services.Survival.Fighters)
 local Gather = require(Services.Survival.Gather)
+local Keep = require(Services.Survival.Keep)
 local Loose = require(Services.Survival.Loose)
+local Helpers = require(Services.Survival.Helpers)
 local Lost = require(Services.Survival.Lost)
 local Places = require(Services.Survival.Places)
 local Raids = require(Services.Survival.Raids)
@@ -80,6 +83,7 @@ local Run: any = {
 	Bench = 1, -- the workbench's own level (v176)
 	Has = {}, -- what stands in the camp: Has.Pot, Has.Clock ...
 	Skip = false, -- the next night is jumped over
+	BossPast = false, -- the first boss is over: beds can be built (v181)
 	Stats = { Kills = 0, Raids = 0 },
 }
 SurvivalService.Run = Run
@@ -185,6 +189,7 @@ local function publish()
 	RS:SetAttribute("Run_Dark", Run.Dark)
 	RS:SetAttribute("Run_Beds", Run.Beds + Run.Found) -- (extra days a night)
 	RS:SetAttribute("Run_Bench", Run.Bench)
+	RS:SetAttribute("Run_BossPast", Run.BossPast)
 	local board = map and map.Camp.Bench:FindFirstChild("Board")
 	local sign = board and board:FindFirstChild("Counter", true)
 	if sign then
@@ -801,6 +806,7 @@ local function startNight(blood: boolean)
 	end
 	attack.NextAt = os.clock() + 5
 	local token = Run.Token
+	Run.BossBefore = Run.BossDone
 	if boss then
 		Run.BossDone = day
 		planNight() -- (the warning looks at the next one now)
@@ -920,6 +926,8 @@ local function onKill(target: Model, killer: Player?, d: any)
 	end
 	local pos = target:GetPivot().Position
 	if kind == "Boss" then
+		Run.BossPast = true
+		publish()
 		local cfg = require(Shared.Config.NightBosses).List[target:GetAttribute("Boss")]
 		Net.Get("Announce"):FireAllClients({ Icon = "Sun", Text = string.upper(target:GetAttribute("DisplayName") or "THE BOSS") .. " IS BEATEN!", Subtext = "Big prizes for everybody!", Color = Color3.fromRGB(255, 214, 60) })
 		-- v180: everything falls out as a real thing: a gun and an upgrade for every player. Equip it, or give it away
@@ -1141,6 +1149,7 @@ local function finish(won: boolean)
 	end
 	Run.State = "Over"
 	publish()
+	task.spawn(Keep.Forget)
 	table.clear(again)
 	for m, kind in runMobs do
 		if kind ~= "Wild" then
@@ -1233,6 +1242,7 @@ local function onDawn()
 	end
 	attack.Points = 0
 	Events.Stop()
+	Run.BossPast = Run.BossPast or Run.BossDone > 0
 	Run.Night += gain
 	Run.Nights += 1
 	planNight()
@@ -1337,10 +1347,12 @@ local function build()
 		m:Destroy()
 	end
 	-- a new random map every run (a fixed one only for tests in Studio, never in the real game)
-	local seed = (RunService:IsStudio() and RS:GetAttribute("RunSeedForce")) or RunShape.NewSeed(lastPlaces, function()
+	local old = if Run.Token == 0 then Keep.Load() else nil -- (v181: this server goes on with a saved run)
+	local seed = (old and old.Seed) or (RunService:IsStudio() and RS:GetAttribute("RunSeedForce")) or RunShape.NewSeed(lastPlaces, function()
 		return rng:NextInteger(1, 2 ^ 30)
 	end)
 	map = require(ServerStorage.Build.Run.RunBuilder).BuildAsync(seed)
+	Run.Seed = seed
 	lastPlaces = RunShape.Layout().Places
 	print(`[Survival] map {seed}: {map.Report.Blocks} blocks, {map.Report.Plants} plants, {map.Report.Seconds} s`)
 	local RunProps = require(ServerStorage.Build.Run.RunProps)
@@ -1358,7 +1370,7 @@ local function build()
 	Run.Found = 0
 	Lost.Setup(Run, map)
 	Run.Night, Run.Level, Run.Fuel, Run.Gears = 1, 1, Config.StartFuel, 0
-	Run.Nights, Run.Beds, Run.BossDone, Run.Endless = 1, 0, 0, false
+	Run.Nights, Run.Beds, Run.BossDone, Run.Endless, Run.BossPast, Run.BossBefore = 1, 0, 0, false, false, 0
 	Run.Bench = 1
 	planNight()
 	RS:SetAttribute("Run_Chewers", 0)
@@ -1376,6 +1388,17 @@ local function build()
 	prompt.Triggered:Connect(function(player)
 		Net.Get("Run"):FireClient(player, "Bench")
 	end)
+	Run.Old = old
+	if old then
+		local ok, err = pcall(Keep.Apply, old)
+		if not ok then
+			warn("[Survival] could not put everything back:", err)
+		end
+		planNight()
+		showFuel(true)
+		print(`[Survival] the run goes on: day {Run.Night}, {#Builds.List} things in the camp`)
+	end
+	RS:SetAttribute("Run_Old", old ~= nil or nil)
 	holdFloor(false)
 	Run.State = "Wait"
 	publish()
@@ -1388,10 +1411,18 @@ startRun = function()
 	Run.Token += 1
 	Run.State = "Play"
 	Run.Lives = Config.Lives[math.clamp(#Players:GetPlayers(), 1, #Config.Lives)]
-	DayNightService.SetPhase("Day", 0)
+	local old = Run.Old
+	Run.Old = nil
+	if old then
+		Run.Lives = old.Lives
+		DayNightService.SetPhase(old.Phase or "Day", old.Progress or 0)
+	else
+		DayNightService.SetPhase("Day", 0)
+	end
 	Run.IsNight = false
 	publish()
-	fire("Go", { Night = 1, Of = Config.Nights })
+	fire("Go", { Night = Run.Night, Of = Config.Nights, Again = old ~= nil })
+	task.delay(3, Keep.Save)
 	for _, p in Players:GetPlayers() do
 		task.spawn(giveKit, p)
 	end
@@ -1446,15 +1477,6 @@ local function slowStep(dt: number)
 	for _, player in Players:GetPlayers() do
 		Gather.Drain(player, dt)
 	end
-	if Run.Perks.Heal then -- (the doctor is home: sit in the light and get better)
-		for _, player in standing() do
-			local root = Run.Root(player)
-			local h = player.Character and player.Character:FindFirstChildOfClass("Humanoid")
-			if root and h and h.Health > 0 and h.Health < h.MaxHealth and (root.Position * FLAT).Magnitude < Run.LightRadius() then
-				h.Health = math.min(h.MaxHealth, h.Health + 2.5 * dt)
-			end
-		end
-	end
 	Gather.Step()
 	burn(dt)
 	wild()
@@ -1466,7 +1488,12 @@ function SurvivalService.Init()
 	dropFolder.Parent = workspace
 	Gather.Init(Run)
 	Fighters.Init()
+	Run.Phase = DayNightService.GetPhaseInfo
 	Events.Init()
+	Keep.Init({
+		Run = Run, Pouch = pouch, RunData = DataService.RunData, Phase = DayNightService.GetPhaseInfo, SetLevel = setLevel, Height = WorldShape.Height,
+		Lost = Lost, Builds = Builds, Chests = Chests, Raids = Raids, Gather = Gather, Loose = Loose,
+	})
 	build()
 
 	HuntService.RunKill = onKill
@@ -1475,6 +1502,24 @@ function SurvivalService.Init()
 	DayNightService.PhaseChanged:Connect(onPhase)
 
 	local function onPlayer(player: Player)
+		-- v181: back in a run they were in already (the same server, or a new one that goes on with it)
+		local was = pouch[player.UserId] and pouch[player.UserId].Seen
+		local saved = not was and Keep.Player(player.UserId)
+		local mine = P(player)
+		for k, v in saved and saved.P or {} do
+			mine[k] = v
+		end
+		if player.Parent ~= Players then
+			return
+		end
+		if was or saved then
+			player:SetAttribute("Run_Return", true) -- (no arrival film again)
+			player:SetAttribute("Run_Kills", mine.Kills)
+			task.delay(4, function()
+				fire("Returned", { Player = player })
+			end)
+		end
+		mine.Seen = true
 		publishPlayer(player)
 		task.spawn(giveKit, player) -- (somebody who joins later)
 		player.CharacterAdded:Connect(function(character)
@@ -1507,6 +1552,7 @@ function SurvivalService.Init()
 	end
 	Players.PlayerRemoving:Connect(function(player)
 		ready[player], again[player] = nil, nil
+		task.spawn(Keep.Left, player)
 		task.delay(0.5, checkOver)
 	end)
 
@@ -1592,6 +1638,7 @@ function SurvivalService.Init()
 			pickUps()
 			Loose.Step(0.2)
 			Builds.Step()
+			Helpers.Step(0.2)
 			for _, player in standing() do
 				local root = Run.Root(player)
 				if root and root.Position.Y < -30 then
@@ -1793,6 +1840,24 @@ SurvivalService.Test = {
 	Chew = function(m: Model)
 		runMobs[m] = "Attack"
 		chewer(m)
+	end,
+	Helper = function(what: string, i: number, ...)
+		local h = Helpers.List[i]
+		if what == "Bring" then
+			Lost.Bring(i)
+		elseif what == "Hurt" and h then
+			Helpers.Hurt(h, ...)
+		elseif what == "Press" and h then
+			Helpers.Press(h, ...)
+		elseif what == "Now" and h then
+			h.NextAct = 0
+		elseif h then
+			return { Pos = h.Pos, Health = h.Health, Down = h.Down, Job = h.Job, Load = h.Load, With = h.With and h.With.Name, Goal = h.Goal, Prompt = h.Prompt.Enabled and h.Prompt.ActionText }
+		end
+		return nil
+	end,
+	Keep = function(what: string, ...)
+		return (Keep :: any)[what](...)
 	end,
 	RunState = function(key: string)
 		return Run[key]

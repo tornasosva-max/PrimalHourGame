@@ -60,6 +60,11 @@ local function chest(d: any): Vector3
 	return Vector3.new(d.Root.Position.X, y, d.Root.Position.Z)
 end
 
+-- v181: the scientists of the camp can be bitten too (Survival/Helpers fills these in)
+Fighters.Prey = nil :: any -- (d) -> the one it goes for instead of a player, or nil
+Fighters.Splash = nil :: any -- (pos, radius, amount) -> did it hit one of them?
+Fighters.HurtPrey = nil :: any
+
 local function hurt(d: any, player: Player, amount: number)
 	DinoService.Hurt(d, player, amount * (d.BiteK or 1))
 end
@@ -292,6 +297,9 @@ local function shoot(d: any, k: any, target: Vector3, turned: number?)
 				return
 			end
 		end
+		if Fighters.Splash and Fighters.Splash(pos, 2.3, k.Bite * (d.BiteK or 1)) then
+			break
+		end
 	end
 	all("ShotHit", { Pos = pos, Color = k.Color })
 end
@@ -379,6 +387,9 @@ local function slam(d: any, k: any)
 				hurt(d, p, k.Bite)
 			end
 		end
+		if Fighters.Splash then
+			Fighters.Splash(at, k.Radius, k.Bite * (d.BiteK or 1))
+		end
 		if Builds then
 			Builds.HitNear(at, k.Radius, k.Bite * (d.BiteK or 1) * Config.Fight.Smash)
 		end
@@ -451,7 +462,63 @@ end
 
 -- One step -------------------------------------------------------------------------------------------------------
 
+-- after a scientist
+local function hound(d: any, k: any, h: any)
+	local t = os.clock()
+	local at = h.Pos + Vector3.new(0, 3, 0)
+	local gap = ((h.Pos - d.Root.Position) * FLAT).Magnitude
+	if t < (d.MoveLockUntil or 0) then
+		return
+	end
+	if k.Role == "Shoot" and gap < k.Far and not cast(chest(d), at) then
+		DinoService.Stop(d)
+		DinoService.Face(d, at)
+		if t > (d.NextBite or 0) then
+			d.NextBite = t + k.Every * 1.2
+			d.Model:SetAttribute("AbilityKind", "Spit")
+			d.Model:SetAttribute("AbilityDuration", 0.6)
+			d.Model:SetAttribute("AbilityAt", now())
+			d.MoveLockUntil = t + 0.75
+			task.delay(0.55, function()
+				if alive(d) then
+					shoot(d, k, at)
+				end
+			end)
+		end
+	elseif gap > k.Reach then
+		Fighters.Go(d, h.Pos, k.Speed)
+	elseif k.Role == "Tank" then
+		DinoService.Face(d, at)
+		if t > (d.NextBite or 0) then
+			d.NextBite = t + k.Every * 1.2
+			slam(d, k)
+		else
+			DinoService.Stop(d)
+		end
+	else
+		DinoService.Stop(d)
+		DinoService.Face(d, at)
+		if t > (d.NextBite or 0) then
+			d.NextBite = t + k.Every * 1.2
+			wind(d, k.Wind, "Bite")
+			task.delay(k.Wind, function()
+				if alive(d) and ((h.Pos - d.Root.Position) * FLAT).Magnitude < k.Reach + 1.5 then
+					Fighters.HurtPrey(h, k.Bite * (d.BiteK or 1))
+				end
+			end)
+		end
+	end
+end
+
 function Fighters.Brain(d: any): boolean
+	local kind = KINDS[d.Species]
+	if Fighters.Prey and kind and kind.Role and not d.Fort and not d.Leave then
+		local h = Fighters.Prey(d)
+		if h then
+			hound(d, kind, h)
+			return true
+		end
+	end
 	if d.Task then -- (busy with the campfire)
 		if d.Task(d) then
 			return true

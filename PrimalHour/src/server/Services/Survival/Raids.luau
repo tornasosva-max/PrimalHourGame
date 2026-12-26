@@ -266,6 +266,16 @@ local function comeBack(r: Raid)
 	Raids.Reveal(Run.Open())
 end
 
+-- v181: a run that goes on on a new server: this level, and beaten for so many seconds more (0 = not beaten)
+function Raids.Sleep(r: Raid, level: number, seconds: number)
+	r.Level = level
+	if seconds > 0 then
+		r.State, r.BackAt = "Done", os.clock() + seconds
+		r.Chest:SetAttribute("Open", true)
+		publish(r)
+	end
+end
+
 local last = os.clock()
 -- called twice a second
 function Raids.Step()

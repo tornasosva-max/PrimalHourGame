@@ -10,6 +10,7 @@ local Config = require(Shared.Config.Survival)
 local PropModel = require(game:GetService("ReplicatedStorage").Shared.Modules.PropModel)
 local VoxelKit = require(script.Parent.Parent.Voxel.VoxelKit)
 local PropKit = require(script.Parent.Parent.Voxel.PropKit)
+local RunSkin = require(script.Parent.RunSkin)
 
 local RunProps = {}
 
@@ -349,6 +350,7 @@ function RunProps.Chest(parent: Instance, cf: CFrame, kind: string): Model
 	if kind ~= "Wood" then
 		p:Light(inside, shine, 12, 1)
 	end
+	RunSkin.Dress(p.Model, "Chest" .. kind, cf)
 	BlockKit.Ink(p.Model)
 	return p.Model
 end
@@ -389,6 +391,7 @@ function RunProps.Totem(parent: Instance, cf: CFrame): Model
 	p:At(V(0.34, 1.7, 0.1), CF(0.62, 3.1, -1) * ANG(0, 0, 0.1), RGB(184, 50, 63), { studs = false, deco = true, mat = M.Fabric })
 	local core = p:At(V(1, 0.5, 1), CF(0, 6.1, 0), violet, glow)
 	p:Light(core, violet, 12, 0.8)
+	RunSkin.Dress(p.Model, "Totem", cf)
 	p.Model.PrimaryPart = base
 	BlockKit.Ink(p.Model)
 	return p.Model

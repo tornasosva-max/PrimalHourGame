@@ -368,7 +368,16 @@ function RunArrival.Init()
 		while not player:GetAttribute("PH_IntroPlay") and not player:GetAttribute("PH_Loaded") do
 			task.wait(0.1)
 		end
-		if player:GetAttribute("PH_IntroPlay") then
+		if player:GetAttribute("PH_IntroPlay") and player:GetAttribute("Run_Return") then
+			-- v181: back in a run they know: straight to the camp
+			player:SetAttribute("PH_IntroState", "Playing")
+			task.wait(0.4)
+			player:SetAttribute("PH_IntroState", "Done")
+			player:SetAttribute("PH_IntroPlay", nil)
+			Net.Get("Run"):FireServer("Ready")
+			task.wait(1.5)
+			require(Controllers.Parent.UI.RunUI).Title("WELCOME BACK!", `Day {ReplicatedStorage:GetAttribute("Run_Night") or 1}`)
+		elseif player:GetAttribute("PH_IntroPlay") then
 			RunArrival.Play()
 		else
 			Net.Get("Run"):FireServer("Ready")

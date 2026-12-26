@@ -12,6 +12,7 @@ local BlockKit = require(Shared.Modules.BlockKit)
 local GameConfig = require(Shared.Config.Game)
 local Config = require(Shared.Config.Survival)
 local RunProps = require(script.Parent.RunProps)
+local RunSkin = require(script.Parent.RunSkin)
 
 local RunPlaces = {}
 
@@ -88,14 +89,14 @@ end
 -- a window: dark glass behind a frame with a cross and a sill (thick = how thick the wall is)
 local function window(p: any, at: CFrame, w: number, h: number, frame: Color3, boarded: boolean?, thick: number?)
 	local d = thick or 1
-	p:At(V(w, h, d + 0.24), at, RGB(46, 60, 72), { deco = true, mat = Enum.Material.Glass })
+	p:At(V(w, h, d + 0.24), at, RGB(46, 60, 72), { deco = true, mat = Enum.Material.Glass, name = "Window" })
 	for _, s in { -1, 1 } do
-		p:At(V(0.4, h + 0.8, d + 0.6), at * CF(s * (w / 2 + 0.2), 0, 0), frame, SMALL)
+		p:At(V(0.4, h + 0.8, d + 0.6), at * CF(s * (w / 2 + 0.2), 0, 0), frame, { studs = false, deco = true, name = "WindowTrim" })
 	end
-	p:At(V(w + 0.8, 0.4, d + 0.6), at * CF(0, h / 2 + 0.2, 0), frame, SMALL)
-	p:At(V(w + 1.3, 0.34, d + 1.1), at * CF(0, -h / 2 - 0.17, 0), frame, SMALL)
-	p:At(V(0.2, h, d + 0.4), at, frame, SMALL)
-	p:At(V(w, 0.2, d + 0.4), at * CF(0, h * 0.08, 0), frame, SMALL)
+	p:At(V(w + 0.8, 0.4, d + 0.6), at * CF(0, h / 2 + 0.2, 0), frame, { studs = false, deco = true, name = "WindowTrim" })
+	p:At(V(w + 1.3, 0.34, d + 1.1), at * CF(0, -h / 2 - 0.17, 0), frame, { studs = false, deco = true, name = "WindowTrim" })
+	p:At(V(0.2, h, d + 0.4), at, frame, { studs = false, deco = true, name = "WindowTrim" })
+	p:At(V(w, 0.2, d + 0.4), at * CF(0, h * 0.08, 0), frame, { studs = false, deco = true, name = "WindowTrim" })
 	if boarded then
 		p:At(V(w + 1.8, 0.9, 0.24), at * CF(0, h * 0.18, -d / 2 - 0.5) * ANG(0, 0, 0.2), C.Wood, SMALL)
 		p:At(V(w + 1.8, 0.9, 0.24), at * CF(0, -h * 0.2, -d / 2 - 0.5) * ANG(0, 0, -0.14), C.WoodDark, SMALL)
@@ -636,7 +637,7 @@ function RunPlaces.Rune(parent: Instance, cf: CFrame, color: Color3): Model
 	return p.Model
 end
 
-local function cage(p: any, rng: Random, out: Out, place: any)
+local function cage(p: any, _rng: Random, out: Out, place: any)
 	-- (v178: round rusty bars, a roof that runs to a point with a skull and hanging chains)
 	local iron, rusty = { mat = Enum.Material.Metal }, { deco = true, mat = Enum.Material.Metal }
 	local BAR, DARK = RGB(104, 98, 98), RGB(58, 54, 58)
@@ -692,7 +693,7 @@ local function cage(p: any, rng: Random, out: Out, place: any)
 	p:Torch(7.5, -6, 6)
 	-- bones and broken boxes: something lives here
 	for k = 1, 5 do
-		local a = k * 1.26 + rng:NextNumber(-0.3, 0.3)
+		local a = k * 1.26 + math.sin(k * 5) * 0.3
 		local at = CF(math.cos(a) * 9, 0.24, math.sin(a) * 9) * ANG(0, a * 2, 0)
 		p:Limb((at * CF(0, 0, -1.2)).Position, (at * CF(0, 0, 1.2)).Position, 0.34, if k % 2 == 0 then C.Bone else C.BoneDark)
 		p:Ball(V(0.7, 0.5, 0.5), at * CF(0, 0, 1.35), C.Bone, { deco = true })
@@ -782,6 +783,7 @@ function RunPlaces.Board(parent: Instance, cf: CFrame): { Model: Model, Plates: 
 		stamp.Parent = gui
 		table.insert(plates, paper)
 	end
+	RunSkin.Dress(p.Model, "Board", cf)
 	return { Model = p.Model, Plates = plates, At = back }
 end
 
@@ -797,6 +799,7 @@ function RunPlaces.Build(place: any, parent: Instance, cf: CFrame, rng: Random):
 	local p = pen(parent, "Place_" .. place.Id, cf)
 	local out: Out = { Model = p.Model, Chests = {}, Loose = {}, Rocks = {} }
 	BUILD[place.Id](p, rng, out, def)
+	RunSkin.Dress(p.Model, "Place" .. (if string.sub(place.Id, 1, 4) == "Cage" then "Cage1" else place.Id), cf)
 	for i, c in out.Chests do
 		out.Chests[i] = cf * c
 	end

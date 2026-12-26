@@ -4,6 +4,9 @@
 --   Cage   shakes the bars, waves for help when somebody comes     Free   jumps and waves both arms
 --   Carry  hangs over your shoulder, legs kicking                  Home   warms up at the fire, nods, waves now and then
 --   Trade  breathes, looks at you, holds out a coin
+--   Work   chops, digs, looks for food (v181)                     Down   lies there and waits for a bandage
+-- v181: a scientist who is home has a Role and walks (Survival/Helpers). The server only says where (At, Yaw); the steps
+-- between, the name, the health bar and what they carry are made here.
 -- And the board at the camp gets a real picture of everybody who is missing.
 
 local CollectionService = game:GetService("CollectionService")
@@ -13,21 +16,25 @@ local RunService = game:GetService("RunService")
 
 local RunPeople = {}
 
+local Shared = ReplicatedStorage.Shared
+local Controllers = script.Parent
+local Plain = require(Controllers.Parent.UI.Plain)
+
 local ANG, CF = CFrame.Angles, CFrame.new
 local FAR = 130
 
-type Person = { Model: Model, Root: BasePart, M: { [string]: Motor6D }, Seed: number, Look: number, Up: number }
+type Person = { Model: Model, Root: BasePart, M: { [string]: Motor6D }, Seed: number, Look: number, Up: number, At: Vector3?, Yaw: number, Go: number, Step: number, Tag: any, Load: any, Tool: any }
 local people: { [Instance]: Person } = {}
 
 local function add(m: Instance)
-	if not m:IsA("Model") or not m:IsDescendantOf(workspace) then
+	if people[m] or not m:IsA("Model") or not m:IsDescendantOf(workspace) then
 		return
 	end
 	local root = m:FindFirstChild("Root") or m:WaitForChild("Root", 10)
-	if not root then
+	if not root or people[m] then
 		return
 	end
-	local p: Person = { Model = m, Root = root :: BasePart, M = {}, Seed = math.random() * 10, Look = 0, Up = 0 }
+	local p: Person = { Model = m, Root = root :: BasePart, M = {}, Seed = math.random() * 10, Look = 0, Up = 0, At = nil, Yaw = 0, Go = 0, Step = 0, Tag = nil, Load = nil, Tool = nil }
 	people[m] = p
 end
 
@@ -48,6 +55,135 @@ local function set(p: Person, name: string, cf: CFrame)
 end
 
 local S = math.sin
+
+-- v181 the ones who walk ---------------------------------------------------------------------------------------------------
+
+local TOOLS = { Gather = "RunAxe2", Fight = "Blunderbuss" }
+local RED, GREEN = Color3.fromRGB(255, 84, 74), Color3.fromRGB(110, 230, 120)
+
+local function still(m: Model)
+	for _, d in m:GetDescendants() do
+		if d:IsA("BasePart") then
+			d.Anchored, d.CanCollide, d.CanQuery, d.CanTouch, d.CastShadow = true, false, false, false, false
+		end
+	end
+end
+
+-- the name and the health over the head
+local function tag(p: Person)
+	local b = Instance.new("BillboardGui")
+	b.Name, b.Adornee = "HelperTag", p.Model:FindFirstChild("Skull") or p.Root
+	b.Size, b.StudsOffsetWorldSpace = UDim2.fromOffset(150, 40), Vector3.new(0, 2.6, 0)
+	b.LightInfluence, b.MaxDistance = 0, 60
+	b.ResetOnSpawn = false
+	local name = Plain.Text(b, p.Model:GetAttribute("Name") or "", 15, { Size = UDim2.new(1, 0, 0, 20) })
+	local back = Instance.new("Frame")
+	back.AnchorPoint, back.Position, back.Size = Vector2.new(0.5, 0), UDim2.new(0.5, 0, 0, 22), UDim2.fromOffset(84, 9)
+	back.BackgroundColor3, back.BorderSizePixel = Color3.fromRGB(24, 24, 32), 0
+	local bar = Instance.new("Frame")
+	bar.BorderSizePixel, bar.Size, bar.BackgroundColor3 = 0, UDim2.fromScale(1, 1), GREEN
+	for _, f in { back, bar } do
+		local c = Instance.new("UICorner")
+		c.CornerRadius = UDim.new(1, 0)
+		c.Parent = f
+	end
+	bar.Parent = back
+	back.Parent = b
+	b.Parent = Players.LocalPlayer:WaitForChild("PlayerGui")
+	local function show()
+		local m = p.Model
+		local k = (m:GetAttribute("Health") or 1) / (m:GetAttribute("MaxHealth") or 1)
+		local down = m:GetAttribute("Down")
+		bar.Size = UDim2.fromScale(math.max(0.02, k), 1)
+		bar.BackgroundColor3 = if k < 0.45 then RED else GREEN
+		back.Visible = k < 1 and not down
+		name.Text = if down then `\u{1FA79} {m:GetAttribute("Name")}` else m:GetAttribute("Name")
+		name.TextColor3 = if down then RED else Color3.new(1, 1, 1)
+		b.MaxDistance = if down then 320 else 60
+		b.Adornee = if down then p.Root else p.Model:FindFirstChild("Skull") or p.Root
+	end
+	for _, a in { "Health", "Down" } do
+		p.Model:GetAttributeChangedSignal(a):Connect(show)
+	end
+	show()
+	p.Tag = b
+end
+
+local function drop(p: Person)
+	for _, x in { p.Tag, p.Load and p.Load.Model, p.Tool } do
+		if x then
+			x:Destroy()
+		end
+	end
+	p.Tag, p.Load, p.Tool = nil, nil, nil
+end
+
+-- every frame, right before it is drawn: glide to where the server says
+local function glide(dt: number)
+	for m, p in people do
+		if not m.Parent then
+			drop(p)
+			continue
+		end
+		local at = m:GetAttribute("At")
+		if not at then
+			continue
+		end
+		if not p.Tag then
+			tag(p)
+		end
+		local yaw = m:GetAttribute("Yaw") or 0
+		local was = p.At or at
+		if (at - was).Magnitude > 30 then
+			was = at
+		end
+		local now = was:Lerp(at, 1 - math.exp(-dt * 7))
+		p.At = now
+		local turn = (yaw - p.Yaw + math.pi) % (math.pi * 2) - math.pi
+		p.Yaw += turn * math.min(1, dt * 8)
+		local speed = ((now - was) * Vector3.new(1, 0, 1)).Magnitude / math.max(dt, 1e-3)
+		p.Go += (speed - p.Go) * math.min(1, dt * 9)
+		p.Step += dt * (3.5 + p.Go * 0.75)
+		if (now - workspace.CurrentCamera.CFrame.Position).Magnitude < FAR + 40 then
+			p.Root.CFrame = CF(now) * ANG(0, p.Yaw, 0) * p.Root.PivotOffset:Inverse()
+			local hand = p.M.ArmR and p.M.ArmR.Part1
+			-- what they carry, in front of the chest
+			local kind = m:GetAttribute("Load")
+			if (p.Load and p.Load.Kind) ~= kind then
+				if p.Load then
+					p.Load.Model:Destroy()
+				end
+				p.Load = nil
+				if kind then
+					local x = require(Shared.Modules.RunItems).Build(kind)
+					still(x)
+					x.Parent = workspace.CurrentCamera
+					p.Load = { Kind = kind, Model = x }
+				end
+			end
+			if p.Load then
+				p.Load.Model:PivotTo(CF(now) * ANG(0, p.Yaw, 0) * CF(0, 3.1 + math.abs(S(p.Step)) * 0.12, -1.9))
+			end
+			-- their tool, in the hand
+			local id = TOOLS[m:GetAttribute("Role") or ""]
+			if id and not p.Tool and hand then
+				local ok, x = pcall(require(Shared.Modules.ItemModels).Build, id)
+				if ok and x then
+					still(x)
+					x.Parent = workspace.CurrentCamera
+					p.Tool = x
+				else
+					p.Tool = Instance.new("Model")
+				end
+			end
+			if p.Tool and hand and p.Tool.PrimaryPart then
+				local down = m:GetAttribute("Down")
+				p.Tool:PivotTo(hand.CFrame * CF(0, -hand.Size.Y * 0.5, 0) * ANG(if m:GetAttribute("Role") == "Fight" then -math.pi / 2 else 0, 0, 0) * CF(0, if down then -2 else 0, 0))
+			end
+		end
+	end
+end
+
 local function step(dt: number)
 	local me = Players.LocalPlayer.Character
 	local my = me and me.PrimaryPart
@@ -55,6 +191,7 @@ local function step(dt: number)
 	local now = os.clock()
 	for m, p in people do
 		if not m.Parent then
+			drop(p)
 			people[m] = nil
 			continue
 		end
@@ -79,7 +216,36 @@ local function step(dt: number)
 		p.Look += (look - p.Look) * math.min(1, dt * 5)
 		p.Up += ((if near then 1 else 0) - p.Up) * math.min(1, dt * 4)
 		local breath = S(t * 1.8) * 0.02
-		if pose == "Carry" then
+		if pose == "Down" then -- flat on the back, breathing, one arm up when you come near
+			set(p, "Pelvis", CF(0, -2.1, 0) * ANG(1.5, 0, 0))
+			set(p, "Head", ANG(0.1 + breath * 3, S(t * 0.8) * 0.2, 0))
+			set(p, "ArmL", ANG(0.2 + p.Up * (1.2 + S(t * 6) * 0.2), 0, -0.4))
+			set(p, "ArmR", ANG(0.1, 0, 0.5))
+			set(p, "LegL", ANG(0.05, 0, -0.12))
+			set(p, "LegR", ANG(0.25, 0, 0.12))
+		elseif m:GetAttribute("At") and (p.Go > 1.2 or pose == "Work" or workspace:GetServerTimeNow() - (m:GetAttribute("ActAt") or 0) < 0.6) then
+			-- walking, working, throwing
+			local w = math.clamp(p.Go / 9, 0, 1)
+			local s = S(p.Step)
+			local ago = workspace:GetServerTimeNow() - (m:GetAttribute("ActAt") or 0)
+			set(p, "Pelvis", CF(0, math.abs(s) * 0.16 * w, 0) * ANG(-0.08 * w, s * 0.07 * w, 0))
+			set(p, "Head", ANG(0.05, p.Look * 0.5, s * 0.03))
+			set(p, "LegL", ANG(s * 0.75 * w, 0, 0))
+			set(p, "LegR", ANG(-s * 0.75 * w, 0, 0))
+			local left, right = -s * 0.6 * w, s * 0.6 * w
+			if m:GetAttribute("Load") then
+				left, right = 1.25, 1.25
+			end
+			if pose == "Work" then
+				right = 1.4 + S(t * 9) * 0.95
+				left = 0.7 + S(t * 9 - 0.4) * 0.4
+			end
+			if ago >= 0 and ago < 0.6 then
+				right = if m:GetAttribute("Role") == "Fight" then 1.57 + 0.5 * math.max(0, 1 - ago * 6) else 2.9 - math.clamp((ago - 0.2) * 7, 0, 2.2)
+			end
+			set(p, "ArmL", ANG(left, 0, 0))
+			set(p, "ArmR", ANG(right, 0, 0))
+		elseif pose == "Carry" then
 			set(p, "Pelvis", ANG(S(t * 9) * 0.04, 0, S(t * 4.5) * 0.05))
 			set(p, "Head", ANG(0.45 + S(t * 3) * 0.12, p.Look * 0.3, 0))
 			set(p, "ArmL", ANG(2.5 + S(t * 6) * 0.25, 0, 0.15))
@@ -187,7 +353,19 @@ function RunPeople.Init()
 		task.spawn(plate, x)
 	end
 	CollectionService:GetInstanceAddedSignal("LostPlate"):Connect(plate)
+	-- (one that was far away can come back without a signal: look for them now and then)
+	task.spawn(function()
+		while true do
+			task.wait(1)
+			for _, m in CollectionService:GetTagged("RunPerson") do
+				if not people[m] and m:FindFirstChild("Root") then
+					add(m)
+				end
+			end
+		end
+	end)
 	RunService.PreSimulation:Connect(step)
+	RunService.PreRender:Connect(glide)
 end
 
 return RunPeople

@@ -67,6 +67,24 @@ local function placePart(name: string, position: Vector3, size: Vector3, color: 
 	return p
 end
 
+-- v181: the same, but with a real model on it (tools/props). The part itself is only where it is
+local function placeProp(player: Player, name: string, position: Vector3, model: string): BasePart
+	local p = placePart(name, position, Vector3.new(1, 1, 1), Color3.new(1, 1, 1))
+	p.Transparency, p.CastShadow, p.CanQuery = 1, false, false
+	local PropModel = require(Shared.Modules.PropModel)
+	local m = PropModel.Build(model)
+	local root = rootOf(player)
+	local look = if root then (position - root.Position) * Vector3.new(1, 0, 1) else Vector3.zero
+	m:PivotTo(if look.Magnitude > 0.1 then CFrame.lookAt(position, position + look) else CFrame.new(position))
+	for _, d in m:GetDescendants() do
+		if d:IsA("BasePart") then
+			d.CanCollide, d.CanQuery = false, false
+		end
+	end
+	m.Parent = p
+	return p
+end
+
 -- Gadgets ----------------------------------------------------------------------------------------
 
 local gadgetHandlers: { [string]: (Player, any, Vector3) -> boolean } = {}
@@ -91,8 +109,7 @@ gadgetHandlers.MotionScanner = function(player, def)
 end
 
 gadgetHandlers.DinoCall = function(player, def, aim)
-	local lure = placePart("DinoLure", groundAt(aim), Vector3.new(1, 1, 1), Color3.fromRGB(255, 200, 80), Enum.Material.Neon)
-	lure.Transparency = 0.5
+	local lure = placeProp(player, "DinoLure", groundAt(aim), "DinoLure")
 	lure:SetAttribute("Radius", def.Radius)
 	lure:SetAttribute("Until", now() + def.Duration)
 	lure:SetAttribute("Owner", player.UserId)
@@ -174,7 +191,7 @@ end
 
 local function bait(kind: string)
 	return function(player, def, aim)
-		local p = placePart(kind, groundAt(aim), Vector3.new(1.4, 0.8, 1.4), if kind == "MeatBait" then Color3.fromRGB(160, 40, 40) else Color3.fromRGB(70, 140, 60), Enum.Material.Grass)
+		local p = placeProp(player, kind, groundAt(aim), kind)
 		p:SetAttribute("Radius", def.Radius)
 		p:SetAttribute("Until", now() + def.Duration)
 		p:SetAttribute("Attracts", def.Attracts)
@@ -221,7 +238,7 @@ end
 
 consumableHandlers.TripwireSnare = function(player, def, aim)
 	local pos = groundAt(aim)
-	local p = placePart("Snare", pos, Vector3.new(4, 0.3, 4), Color3.fromRGB(140, 120, 90), Enum.Material.Fabric)
+	local p = placeProp(player, "Snare", pos, "Snare")
 	CollectionService:AddTag(p, "RunBuilt")
 	task.spawn(function()
 		local expires = os.clock() + 300

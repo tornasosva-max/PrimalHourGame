@@ -180,7 +180,14 @@ local function benchCost(entry: any): number?
 	return entry.Cost
 end
 
+local function noBoss(entry: any): boolean -- (v181: beds only after the first boss)
+	return entry.AfterBoss and not RS:GetAttribute("Run_BossPast")
+end
+
 local function locked(entry: any): boolean
+	if noBoss(entry) then
+		return true
+	end
 	return (RS:GetAttribute("Run_Bench") or 1) < (entry.Bench or 1)
 end
 
@@ -232,7 +239,7 @@ local function refreshBench()
 	bench.Up.BackgroundColor3 = if up and have >= up then Plain.ORANGE else GREY_BUTTON
 	for i, t in bench.Tiles do
 		local cost, no = benchCost(t.Entry), locked(t.Entry)
-		t.Cost.Text = if no then `LEVEL {t.Entry.Bench}` elseif t.Entry.Hammer then "" elseif cost then `🔩 {cost}` else "✔"
+		t.Cost.Text = if noBoss(t.Entry) then "BOSS" elseif no then `LEVEL {t.Entry.Bench}` elseif t.Entry.Hammer then "" elseif cost then `🔩 {cost}` else "✔"
 		t.Cost.TextColor3 = if no or not cost then Plain.GREY elseif have >= cost then Color3.fromRGB(150, 255, 140) else Plain.WHITE
 		t.Shade.Visible = no
 		t.Edge.Transparency = if i == picks[tab] then 0 else 1
@@ -249,7 +256,7 @@ local function refreshBench()
 	local cost = benchCost(entry)
 	local ok = cost ~= nil and have >= cost and not locked(entry)
 	bench.Make.BackgroundColor3 = if ok then Plain.GREEN else GREY_BUTTON
-	bench.MakeText.Text = if locked(entry) then `NEEDS LEVEL {entry.Bench}`
+	bench.MakeText.Text = if noBoss(entry) then "BEAT THE FIRST BOSS" elseif locked(entry) then `NEEDS LEVEL {entry.Bench}`
 		elseif entry.Hammer then "USE"
 		elseif cost then `{if entry.Build then "BUILD" else "MAKE"}  🔩 {cost}`
 		elseif entry.Id == "Gun" then "HOLD A GUN"
@@ -974,6 +981,19 @@ function on.DinoTurn(d)
 		local l = LUCK[d.Luck] or LUCK.Okay
 		Banner(l[1], `You are a {name} for {d.Seconds} seconds!`, l[2])
 		sound("PowerUp", 0.7)
+	end
+end
+function on.HelperDown(d) -- (v181: the scientists can be knocked out)
+	NotifyUI.Toast(`{d.Name} is down! Bring a bandage!`, "Warning")
+	SfxController.Fx("Splat", d.Pos, 0.9, 0.7)
+end
+function on.HelperUp(d)
+	SfxController.Fx("LevelUpFanfare", d.Pos, 0.5, 1.2)
+end
+function on.Returned(d) -- (v181: a friend who had dropped out)
+	if d.Player and d.Player ~= player then
+		NotifyUI.Toast(`{d.Player.DisplayName} is back!`, "Info")
+		sound("PowerUp", 0.4)
 	end
 end
 function on.Fell(d)

@@ -167,6 +167,8 @@ local function feed(where: string, kind: string, from: Vector3, player: Player?)
 	return true
 end
 
+Loose.Feed, Loose.Remove = feed, remove -- (Survival/Helpers)
+
 -- the machine this position belongs to, for a thing of this kind
 local function machineAt(pos: Vector3, kind: string, reach: string): string?
 	local def = Config.Items[kind]

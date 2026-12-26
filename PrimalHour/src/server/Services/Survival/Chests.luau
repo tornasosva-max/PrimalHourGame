@@ -275,7 +275,15 @@ function Chests.Clear()
 	table.clear(chests)
 end
 
-Chests.All = chests -- (tests)
+Chests.All = chests
+
+-- v181: open and empty already (a run that goes on on a new server)
+function Chests.Empty(c: Chest)
+	c.Open = true
+	c.Prompt.Enabled = false
+	c.Model:SetAttribute("State", "Open")
+	c.Model:SetAttribute("Open", true)
+end
 
 Chests.OpenNow = openNow
 

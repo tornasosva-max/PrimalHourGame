@@ -70,11 +70,14 @@ local function show(b: Break, full: boolean)
 	end
 end
 
-local function fell(b: Break, player: Player)
-	-- the client lets it fall over; the logs lie where it lands (v175: a big tree gives one big log for two small ones)
+Gather.Show = show
+
+-- the tree falls over and leaves a stump
+local function topple(b: Break, from: Vector3?): Vector3
 	table.remove(breaks, table.find(breaks, b) :: number)
-	local root = Run.Root(player)
-	local dir = if root then ((b.Pos - root.Position) * FLAT) else Vector3.xAxis
+	b.Full = false
+	local dir = if from then ((b.Pos - from) * FLAT) else Vector3.xAxis
+	-- the client lets it fall over; the logs lie where it lands (v175: a big tree gives one big log for two small ones)
 	dir = if dir.Magnitude > 0.1 then dir.Unit else Vector3.xAxis
 	local collider = b.Model:FindFirstChild("TrunkCollider")
 	if collider then
@@ -89,6 +92,24 @@ local function fell(b: Break, player: Player)
 	stump.CFrame = CFrame.new(b.Pos + Vector3.new(0, 0.5, 0))
 	stump.Color, stump.Material = Color3.fromRGB(206, 160, 100), Enum.Material.SmoothPlastic
 	stump.Parent = workspace:FindFirstChild("RunNodes")
+	return dir
+end
+
+-- v181: a scientist takes it (Survival/Helpers): the pieces are in their hands, not on the ground
+function Gather.Harvest(b: Break, from: Vector3, most: number): { string }
+	local kind = Config.Breaks[b.Kind].Gives
+	if b.Kind == "Tree" then
+		topple(b, from)
+	else
+		show(b, false)
+		all("Broke", { Kind = b.Kind, Pos = b.Pos + Vector3.new(0, 2, 0) })
+	end
+	return table.create(math.min(most, b.Count), kind)
+end
+
+local function fell(b: Break, player: Player)
+	local root = Run.Root(player)
+	local dir = topple(b, root and root.Position)
 	local mine = token
 	task.delay(0.95, function()
 		if token == mine then

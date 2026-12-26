@@ -110,7 +110,15 @@ local function onPlayerAdded(player: Player)
 	profiles[player] = profile
 	player:SetAttribute("SessionStart", os.time())
 	if SURVIVAL then
-		runData[player.UserId] = runData[player.UserId] or freshRun(profile.Data)
+		if not runData[player.UserId] then
+			-- v181: this server may go on with a run that was saved (Survival/Keep): what they had then
+			local old = require(script.Parent.Survival.Keep).Player(player.UserId)
+			local data = freshRun(profile.Data)
+			for key, value in old and old.Data or {} do
+				data[key] = value
+			end
+			runData[player.UserId] = data
+		end
 	end
 	local live = if SURVIVAL then runData[player.UserId] else profile.Data
 
@@ -222,6 +230,10 @@ function DataService.GetSave(player: Player)
 end
 
 -- A new run: everybody's run things are gone.
+function DataService.RunData(userId: number): any? -- (also of somebody who is away)
+	return runData[userId]
+end
+
 function DataService.ResetRun()
 	table.clear(runData)
 	for player, profile in profiles do

@@ -99,8 +99,8 @@ local Survival = {
 	},
 	-- the two machines: how close a thing (or you with DROP) has to be
 	Fire = { Zone = 5.2, Drop = 12 },
-	Grinder = { Pos = Vector3.new(15.5, 0, 6), Zone = 4.6, Drop = 9 },
-	BenchPos = Vector3.new(16, 0, -5),
+	Grinder = { Pos = Vector3.new(25, 0, 14), Zone = 4.6, Drop = 9 },
+	BenchPos = Vector3.new(24, 0, -15), -- (v181: more room between the things of the camp)
 
 	-- Your gear. Everybody starts with tier 1; a better one always replaces the old one.
 	Tools = {
@@ -178,17 +178,17 @@ local Survival = {
 
 	-- Workbench (v176, like the one in 99 Nights: the bench itself has levels). Cost = scrap from the shared pile
 	-- (Costs = one price per step). Bench = the level it needs. Build = you put it down yourself (Survival/Builds);
-	-- Max = that many for the whole team. No axe or pickaxe here: better ones are only in chests.
+	-- AfterBoss (v181) = only when the first boss is beaten: time to get ready for it. Max = that many for the whole team. No axe or pickaxe here: better ones are only in chests.
 	-- v180: everything costs about half of what it did, and there is a tab full of traps
 	BenchLevels = { 7, 16, 30 }, -- to level 2, 3, 4
 	BenchTabs = { { Id = "Camp", Name = "CAMP" }, { Id = "Base", Name = "BASE" }, { Id = "Trap", Name = "TRAPS" }, { Id = "You", Name = "YOU" } },
 	Bench = {
-		{ Id = "BedHay", Tab = "Camp", Name = "HAY BED", Build = true, Max = 1, Cost = 4, Info = "Every night counts +1 day!" },
+		{ Id = "BedHay", Tab = "Camp", Name = "HAY BED", Build = true, Max = 1, Cost = 4, AfterBoss = true, Info = "Every night counts +1 day!" },
 		{ Id = "Farm", Tab = "Camp", Name = "FARM", Build = true, Max = 3, Cost = 6, Bench = 2, Info = "Grows food every day." },
-		{ Id = "Bed", Tab = "Camp", Name = "BED", Build = true, Max = 1, Cost = 10, Bench = 2, Info = "Every night counts +1 day!" },
+		{ Id = "Bed", Tab = "Camp", Name = "BED", Build = true, Max = 1, Cost = 10, AfterBoss = true, Bench = 2, Info = "Every night counts +1 day!" },
 		{ Id = "Clock", Tab = "Camp", Name = "SUN CLOCK", Build = true, Max = 1, Cost = 3, Info = "Shows when night comes." },
 		{ Id = "Pot", Tab = "Camp", Name = "COOK POT", Build = true, Max = 1, Cost = 8, Bench = 2, Info = "Cooked meat fills you more." },
-		{ Id = "BedBig", Tab = "Camp", Name = "KING BED", Build = true, Max = 1, Cost = 18, Bench = 3, Info = "Every night counts +1 day!" },
+		{ Id = "BedBig", Tab = "Camp", Name = "KING BED", Build = true, Max = 1, Cost = 18, AfterBoss = true, Bench = 3, Info = "Every night counts +1 day!" },
 		{ Id = "Drill", Tab = "Camp", Name = "AMBER DRILL", Build = true, Max = 2, Cost = 22, Bench = 4, Info = "Feeds the fire by itself." },
 		{ Id = "Time", Tab = "Camp", Name = "TIME GATE", Build = true, Max = 1, Cost = 25, Bench = 4, Info = "Skips a whole night!" },
 		{ Id = "Wall", Tab = "Base", Name = "WOOD WALL", Build = true, Cost = 1, Info = "Keeps dinos out." },
@@ -292,10 +292,19 @@ local Survival = {
 	-- v177: the four lost scientists (Survival/Lost). Each sits in a cage somewhere with guards around it. Do
 	-- the job of the cage, open it, carry the scientist home to the campfire: from then on every night counts one day more.
 	Lost = {
-		{ Name = "Dr. Rosa", Rig = "DocRosa", Coat = C(232, 236, 242), Hair = C(196, 84, 44), Skin = C(240, 200, 164), Perk = "Heal", PerkText = "The fire heals you now!" },
-		{ Name = "Dr. Finn", Rig = "DocFinn", Coat = C(176, 214, 238), Hair = C(58, 44, 40), Skin = C(150, 104, 74), Perk = "Fire", PerkText = "The fire burns slower now!" },
-		{ Name = "Dr. Mei", Rig = "DocMei", Coat = C(236, 214, 178), Hair = C(30, 28, 36), Skin = C(246, 214, 176), Perk = "Tools", PerkText = "Axe and pickaxe are stronger now!" },
-		{ Name = "Dr. Otto", Rig = "DocOtto", Coat = C(200, 226, 192), Hair = C(214, 214, 220), Skin = C(236, 188, 156), Perk = "Light", PerkText = "Your flashlight lasts longer now!" },
+		{ Name = "Dr. Rosa", Rig = "DocRosa", Coat = C(232, 236, 242), Hair = C(196, 84, 44), Skin = C(240, 200, 164), Role = "Heal", Perk = "Heal", PerkText = "Throws heals at you!" },
+		{ Name = "Dr. Finn", Rig = "DocFinn", Coat = C(176, 214, 238), Hair = C(58, 44, 40), Skin = C(150, 104, 74), Role = "Food", Perk = "Fire", PerkText = "Brings food to the fire!" },
+		{ Name = "Dr. Mei", Rig = "DocMei", Coat = C(236, 214, 178), Hair = C(30, 28, 36), Skin = C(246, 214, 176), Role = "Gather", Perk = "Tools", PerkText = "Gets wood and bolts!" },
+		{ Name = "Dr. Otto", Rig = "DocOtto", Coat = C(200, 226, 192), Hair = C(214, 214, 220), Skin = C(236, 188, 156), Role = "Fight", Perk = "Light", PerkText = "Fights the dinos with you!" },
+	},
+	-- v181: what they do at home (Survival/Helpers). Speeds in studs a second (you walk 17)
+	Helpers = {
+		Health = 130, Bandage = 65, -- (one bandage heals this much, or gets them up again)
+		Walk = 6.5, Out = 11, Run = 14, Far = 250, -- (Far = studs from the camp they go for something)
+		Notice = 13, Hunters = 2, -- a dino this close goes for them; never more than so many at once
+		ThrowFar = 48, ThrowEvery = 4.5, ThrowHit = 5.5, ThrowHeal = 22,
+		HuntSeconds = 6, WorkSeconds = 6, Carry = 2, Rest = { 14, 24 },
+		Shoot = 38, ShootEvery = 1.3, Damage = 14, DamagePerNight = 1,
 	},
 	-- v180: how hard the next one is, by how many are home already. Guards = asleep round the cage, Wave = who comes
 	-- while you do the job, Chase = who runs after you on the way home (every ChaseEvery seconds or a bit later)
@@ -306,7 +315,7 @@ local Survival = {
 		{ Guards = { HuskBrute = 1, HuskHunter = 1, HuskWitch = 1 }, Wave = { "HuskHunter", "HuskRunner" }, Chase = { "HuskHunter", "HuskRunner", "HuskWitch" }, ChaseEvery = 10, Seals = 6, SealHealth = 90, Turns = 5, Hold = 34, Runes = 6, Thieves = 3, ThiefHealth = 6 },
 	},
 	LostHome = 17, -- this close to the fire they are safe
-	LostBoard = Vector3.new(-15.5, 0, -7), -- the board with their pictures
+	LostBoard = Vector3.new(-26, 0, -13), -- the board with their pictures
 
 	-- Wild dinos by day: none at all until the light has been made bigger once, then only a few. They walk
 	-- around and leave you alone until you come close.
