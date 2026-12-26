@@ -3392,3 +3392,5 @@ Owner beat 30 nights with a friend and sent a long list. What was asked and wher
 - **Speed**: v179 and v180 side by side on the same laptop (on battery, phone simulator): both 28 FPS in the camp. Boss fight with 12 Husks: 23.
 - **NOT checked**: two or more players (so the harder-with-more-players numbers, giving gear to a friend), a real phone, a whole run by hand, balance by feel,
   sounds by ear. **The open world was not tested with this code.**
+- **PUBLISHED 2026-12-25** to Survival only (116862601856811; the version before it, 15, is the one to go back to). Lobby and open world not touched: they still have v179 and the
+  older code. Studio stacked 11 "Modifying packages" notices on top of each other: press OK on every one, never Revert Changes.
