@@ -512,7 +512,7 @@ function RunForts.Build(id: string, parent: Instance, cf: CFrame, rng: Random): 
 		for _, z in { -22, 8 } do
 			up:At(V(0.3, 1.6, 0.3), CF(0, H - 1.8, z), C.Ink, { studs = false, deco = true })
 			local lamp = up:Glow(V(3, 0.5, 3), CF(0, H - 2.8, z), look.Lamp:Lerp(Color3.new(), 0.1))
-			up:Light(lamp, look.Lamp, 36, 0.75)
+			up:Light(lamp, look.Lamp, 36, 0.42)
 		end
 		for _, q in COVERS[f + 1] do
 			look.Cover(up, q[1], q[2], rng)

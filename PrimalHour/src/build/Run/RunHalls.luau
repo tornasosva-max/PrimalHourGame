@@ -173,7 +173,7 @@ end
 
 local function lamp(p: any, look: any, x: number, y: number, z: number, range: number?)
 	p:At(V(0.3, 1.6, 0.3), CF(x, y + 1, z), C.Ink, DECO)
-	p:Light(p:Glow(V(3, 0.5, 3), CF(x, y, z), look.Lamp:Lerp(Color3.new(), 0.1)), look.Lamp, math.min(range or 46, 36), 0.75) -- (v181: not through the walls)
+	p:Light(p:Glow(V(3, 0.5, 3), CF(x, y, z), look.Lamp:Lerp(Color3.new(), 0.1)), look.Lamp, math.min(range or 46, 36), 0.42) -- (v181: not through the walls, and no white glare)
 end
 
 -- Things the goals use --------------------------------------------------------------------------------------------------

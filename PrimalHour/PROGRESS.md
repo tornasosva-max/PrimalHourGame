@@ -3394,3 +3394,34 @@ Owner beat 30 nights with a friend and sent a long list. What was asked and wher
   sounds by ear. **The open world was not tested with this code.**
 - **PUBLISHED 2026-12-25** to Survival only (116862601856811; the version before it, 15, is the one to go back to). Lobby and open world not touched: they still have v179 and the
   older code. Studio stacked 11 "Modifying packages" notices on top of each other: press OK on every one, never Revert Changes.
+
+## v181 (2026-12-25): studded buildings, scientists with jobs, reconnect, new code in the open world
+The owner's list and where it lives:
+- **Buildings, camp and building things remade with the dino skill** (Blender, `tools/voxel`): 6 raid buildings, 9 small places, chests, covers, totem,
+  board, campfire, bench, grinder, seats and 31 props. The blocks from `RunHalls/RunForts/RunPlaces/RunProps` and `PropData` stay the truth for walking,
+  gates and objectives: they turn invisible and `Run/RunSkin` (halls, places, chests) / `Modules/PropModel` (props) put the meshes over them. No kit in the
+  place = the old blocks show.
+  - Make them again: `tools/voxel/build.ps1` (dump props -> read the blocks from a place with `workspace.VoxSource` -> `vox.py make` -> `vox.py kits`).
+    Hand-made details: `extras.py`. Look at one: `look.ps1 HallLab:ai,PlaceBarn`. It also writes `RunSkinData` and `PropSkinData` (never edit those by hand).
+  - Uploaded kits (private): Things 132908070317241, HallsA 138838044933242, HallsB 130514823121561, Places 89003139185966. Update in place with PATCH
+    `/assets/v1/assets/<id>`. The Assistant's upload permission belongs to the Primal Hour experience, so an online place of it must be open.
+  - Building meshes stand 0.12 higher than the blocks: their floor was exactly as high as the dirt and flickered.
+- **Survival place, how to make it**: `make_place.py Survival` -> open -> insert the five kits into ServerStorage as `Kit_Fernwood` (137241538780005),
+  `Kit_RunVoxThings`, `Kit_RunVoxHallsA`, `Kit_RunVoxHallsB`, `Kit_RunVoxPlaces` -> `PlaceSetup.RunAsync(true)` -> save.
+- **Scientists** (`Survival/Helpers`, `Config.Survival`, `RunPeople`): in the camp each one walks around and has a job: heals (throws it at you), food (brings
+  meat, cooks it), wood and materials, fighting. They have HP, a bandage heals them or gets them back up.
+- **Reconnect** (`Survival/Keep`): the run is saved as it goes (map seed, day, fire, bench, builds, chests, raids, scientists, things on the ground, and what every
+  player had). Lose the connection -> the lobby shows YOUR RUN IS STILL ON! / GO BACK -> same server, or a new one that builds the same run again.
+  The run id comes from the lobby, so **lobby and Survival must be published together**.
+- **Camp** things stand farther apart. **Beds** only after the first boss (server and bench: BOSS / BEAT THE FIRST BOSS).
+- **Traps** that looked like squares (spikes, snare, meat bait, fern bundle, dino lure...) are real models.
+- **Faster**: plants on the survival map use the light mesh (`RenderFidelity.Performance`, set in PlaceSetup). Same spot in the camp, four directions: from
+  906k-1473k triangles to 338k-608k. Indoor lamps dimmer (white rooms glared).
+- **Open world on the same code**: `make_place.py Code` packs all scripts into `places/Code.rbxm`; uploaded as a private model, inserted into the open world
+  place (77177898662932) and the five folders swapped (423 scripts, same bytes as the repo). This replaces `sync.luau`, which Studio no longer lets run. The
+  studded props are in there too (`ReplicatedStorage.RunKit`). Saved as a draft, not published.
+- **Checked in Studio** (one player): all scripts compile; a saved run comes back (day, fire, scrap, builds, scientists); lobby card and its trip start; chest
+  opens; bench, bed lock, preview; snare and baits; raid start in the lab, hotel and radio station; scientists fight at night; open world: intro, HUD, store, daily
+  gifts, hunting a dino, free T-Rex.
+- **NOT checked**: the real reconnect between two real servers and the real save (Studio has neither), two or more players, a real phone, a whole raid to the
+  end in the new buildings, balance by feel.

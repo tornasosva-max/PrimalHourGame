@@ -168,6 +168,13 @@ function PlaceSetup.RunAsync(publish: boolean?): { [string]: any }
 			report[m.Name] = require(script.Parent.Run.RunSkin).Install(m)
 		elseif kit then
 			local r = PropKit.Install(kit, m)
+			if Place.IsSurvival then -- (v181: thousands of plants on one map: phones get the light version)
+				for _, d in PropKit.Folder(kit):GetDescendants() do
+					if d:IsA("MeshPart") then
+						d.RenderFidelity = Enum.RenderFidelity.Performance
+					end
+				end
+			end
 			report["Kit_" .. kit] = `{r.installed} props, {#r.missing} unknown, {#r.sizeMismatch} wrong size`
 		end
 	end

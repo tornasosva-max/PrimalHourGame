@@ -79,6 +79,9 @@ function RunSkin.Dress(model: Model, key: string, cf: CFrame)
 			end
 		end
 	end
+	if string.match(key, "^Hall") or string.match(key, "^Place") then
+		cf += Vector3.new(0, 0.12, 0) -- (their floor is as high as the dirt below it: a hair up, or the two flicker)
+	end
 	for _, piece in data do -- { mesh, path, x, y, z, glow? }
 		local where, mesh = at[piece[2]], (kit :: any):FindFirstChild(piece[1], true)
 		if where and mesh then
@@ -104,7 +107,7 @@ function RunSkin.Install(imported: Instance): number
 			d.Anchored, d.CanCollide, d.CanTouch, d.CanQuery = true, false, false, false
 			d.CastShadow = not glow and d.Size.Magnitude > 3
 			-- (white walls would glare in the sun: a big house is toned down a little)
-			local tone = if string.sub(d.Name, 1, 4) == "Hall" then 0.86 elseif string.sub(d.Name, 1, 5) == "Place" then 0.92 else 1
+			local tone = if string.sub(d.Name, 1, 7) == "HallLab" then 0.74 elseif string.sub(d.Name, 1, 4) == "Hall" then 0.84 elseif string.sub(d.Name, 1, 5) == "Place" then 0.92 else 1
 			d.Color = if glow then Color3.fromHex(glow) else Color3.new(tone, tone, tone)
 			d.Material = if glow then Enum.Material.Neon else Enum.Material.Plastic
 			d.PivotOffset = CFrame.identity
