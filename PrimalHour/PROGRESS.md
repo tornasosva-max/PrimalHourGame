@@ -3425,3 +3425,5 @@ The owner's list and where it lives:
   gifts, hunting a dino, free T-Rex.
 - **NOT checked**: the real reconnect between two real servers and the real save (Studio has neither), two or more players, a real phone, a whole raid to the
   end in the new buildings, balance by feel.
+- **PUBLISHED 2026-12-25, about 21:42-21:47** (owner's yes), all three places. Online versions: Survival 22 (go back = 17), lobby 501 (go back = 499), open world 9 (go back = 5).
+  The open world is published with File > Publish while the place itself is open; Studio then closes the place. After Publish As, Studio opens the online copy: close it.
